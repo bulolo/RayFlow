@@ -74,7 +74,7 @@ export default function Home() {
         </p>
         <div className="hero-buttons">
           <a href="http://localhost:8080/" className="btn-gradient">免费试用演示</a>
-          <a href="https://github.com" target="_blank" rel="noopener noreferrer" className="btn-secondary">
+          <a href="https://github.com/bulolo/RayFlow" target="_blank" rel="noopener noreferrer" className="btn-secondary">
             GitHub 开源
           </a>
         </div>
@@ -127,7 +127,7 @@ export default function Home() {
               <li>Apache 2.0 自由协议</li>
               <li>社区论坛与技术文档支持</li>
             </ul>
-            <a href="https://github.com" target="_blank" rel="noopener noreferrer" className="btn-price">
+            <a href="https://github.com/bulolo/RayFlow" target="_blank" rel="noopener noreferrer" className="btn-price">
               GitHub 源码获取
             </a>
           </div>
@@ -245,7 +245,7 @@ export default function Home() {
             <h4>开发资源</h4>
             <ul>
               <li><a href="/docs">产品文档</a></li>
-              <li><a href="https://github.com" target="_blank" rel="noopener noreferrer">GitHub 源码</a></li>
+              <li><a href="https://github.com/bulolo/RayFlow" target="_blank" rel="noopener noreferrer">GitHub 源码</a></li>
               <li><a href="https://flink.apache.org" target="_blank" rel="noopener noreferrer">Apache Flink</a></li>
             </ul>
           </div>
