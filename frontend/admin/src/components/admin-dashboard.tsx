@@ -137,7 +137,7 @@ export function AdminDashboard() {
 
   return (
     <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 bg-slate-950 px-4 py-6 shadow-[4px_0_24px_rgba(0,0,0,0.15)] overflow-hidden lg:block">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-72 bg-slate-950 px-4 py-6 shadow-[4px_0_24px_rgba(0,0,0,0.15)] overflow-hidden lg:block">
         {/* 动态流动数据网格与光晕 */}
         <div className="absolute inset-0 data-stream-bg opacity-[0.12] pointer-events-none" />
         <div className="absolute top-[-100px] right-[-100px] w-[250px] h-[250px] rounded-full bg-primary/20 blur-[70px] pointer-events-none" />
@@ -207,7 +207,7 @@ export function AdminDashboard() {
         </div>
       </aside>
 
-      <main className="lg:pl-64">
+      <main className="lg:pl-72">
         <header className="sticky top-0 z-10 border-b border-slate-200/60 bg-white/75 backdrop-blur-md">
           <div className="flex h-16 items-center justify-between gap-4 px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-4">
