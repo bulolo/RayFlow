@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * Flink 集群管理
  */
-@Tag(name = "Flink 集群管理")
+@Tag(name = "Flink Cluster Management")
 @RestController
 @RequestMapping("/api/flink/clusters")
 @RequiredArgsConstructor
@@ -21,26 +21,26 @@ public class ClusterController {
 
     private final FlinkClusterService clusterService;
 
-    @Operation(summary = "获取集群列表")
+    @Operation(summary = "获取集群列表", operationId = "listFlinkClusters")
     @GetMapping
     public R<List<FlinkCluster>> list() {
         return R.ok(clusterService.list());
     }
 
-    @Operation(summary = "获取集群详情")
+    @Operation(summary = "获取集群详情", operationId = "getFlinkCluster")
     @GetMapping("/{id}")
     public R<FlinkCluster> detail(@PathVariable Long id) {
         return R.ok(clusterService.getById(id));
     }
 
-    @Operation(summary = "添加集群")
+    @Operation(summary = "添加集群", operationId = "createFlinkCluster")
     @PostMapping
     public R<Void> create(@RequestBody FlinkCluster cluster) {
         clusterService.save(cluster);
         return R.ok();
     }
 
-    @Operation(summary = "更新集群")
+    @Operation(summary = "更新集群", operationId = "updateFlinkCluster")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @RequestBody FlinkCluster cluster) {
         cluster.setId(id);
@@ -48,13 +48,13 @@ public class ClusterController {
         return R.ok();
     }
 
-    @Operation(summary = "检查集群连通性")
+    @Operation(summary = "检查集群连通性", operationId = "checkFlinkCluster")
     @PostMapping("/{id}/check")
     public R<Boolean> check(@PathVariable Long id) {
         return R.ok(clusterService.checkCluster(id));
     }
 
-    @Operation(summary = "删除集群")
+    @Operation(summary = "删除集群", operationId = "deleteFlinkCluster")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
         clusterService.removeById(id);

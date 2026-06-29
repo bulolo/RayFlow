@@ -103,7 +103,7 @@ CREATE INDEX IF NOT EXISTS idx_paimon_catalog_name ON rf_paimon_catalog(catalog_
 
 -- 初始管理员 (密码: admin123, BCrypt 加密)
 INSERT INTO rf_user (username, password, nickname, role, status)
-VALUES ('admin', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVKIUi', 'Administrator', 'ADMIN', 1)
+VALUES ('admin', '$2b$10$DEwwfZDUoV8ZjmA/sD85neU80KNLKiULfn9tYpmJvb0QmgMTi6M2e', 'Administrator', 'ADMIN', 1)
 ON CONFLICT (username) DO NOTHING;
 
 -- 示例集群

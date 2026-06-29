@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 /**
  * Flink 作业管理
  */
-@Tag(name = "Flink 作业管理")
+@Tag(name = "Flink Job Management")
 @RestController
 @RequestMapping("/api/flink/jobs")
 @RequiredArgsConstructor
@@ -24,7 +24,7 @@ public class FlinkJobController {
     private final FlinkJobService flinkJobService;
     private final FlinkSavepointService flinkSavepointService;
 
-    @Operation(summary = "分页查询作业列表")
+    @Operation(summary = "分页查询作业列表", operationId = "listFlinkJobs")
     @GetMapping
     public R<IPage<FlinkJob>> list(
             @RequestParam(defaultValue = "1") int current,
@@ -33,19 +33,19 @@ public class FlinkJobController {
         return R.ok(flinkJobService.pageJobs(page));
     }
 
-    @Operation(summary = "获取作业详情")
+    @Operation(summary = "获取作业详情", operationId = "getFlinkJob")
     @GetMapping("/{id}")
     public R<FlinkJob> detail(@PathVariable Long id) {
         return R.ok(flinkJobService.getById(id));
     }
 
-    @Operation(summary = "提交作业")
+    @Operation(summary = "提交作业", operationId = "submitFlinkJob")
     @PostMapping
     public R<FlinkJob> submit(@RequestBody FlinkJob job) {
         return R.ok(flinkJobService.submitJob(job));
     }
 
-    @Operation(summary = "更新作业")
+    @Operation(summary = "更新作业", operationId = "updateFlinkJob")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @RequestBody FlinkJob job) {
         job.setId(id);
@@ -53,14 +53,14 @@ public class FlinkJobController {
         return R.ok();
     }
 
-    @Operation(summary = "取消作业")
+    @Operation(summary = "取消作业", operationId = "cancelFlinkJob")
     @PostMapping("/{id}/cancel")
     public R<Void> cancel(@PathVariable Long id) {
         flinkJobService.cancelJob(id);
         return R.ok();
     }
 
-    @Operation(summary = "触发 Savepoint")
+    @Operation(summary = "触发 Savepoint", operationId = "triggerFlinkSavepoint")
     @PostMapping("/{id}/savepoints")
     public R<Object> triggerSavepoint(@PathVariable Long id, @RequestBody SavepointRequest request) {
         return R.ok(flinkSavepointService.trigger(
@@ -70,7 +70,7 @@ public class FlinkJobController {
         ));
     }
 
-    @Operation(summary = "删除作业")
+    @Operation(summary = "删除作业", operationId = "deleteFlinkJob")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
         flinkJobService.removeById(id);

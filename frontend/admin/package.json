@@ -1,30 +1,41 @@
 {
-  "name": "admin",
+  "name": "rayflow-admin",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "packageManager": "pnpm@10.25.0",
-  "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview"
+    "dev": "next dev -p 8001 -H 0.0.0.0",
+    "build": "next build --webpack",
+    "start": "next start -p 8001",
+    "lint": "eslint .",
+    "gen-sdk": "orval --config orval.config.ts"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^6.0.3",
+    "@types/node": "^20.19.41",
     "@types/react": "^19.2.15",
     "@types/react-dom": "^19.2.3",
-    "typescript": "^5.9.3",
-    "vite": "^8.1.0"
+    "autoprefixer": "^10.5.0",
+    "eslint": "^9.39.4",
+    "eslint-config-next": "16.1.6",
+    "orval": "^8.11.0",
+    "postcss": "^8.5.15",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@ant-design/icons": "^6.3.2",
-    "@ant-design/pro-components": "^2.8.10",
-    "antd": "^5.29.3",
+    "@radix-ui/react-slot": "^1.2.4",
+    "@tanstack/react-query": "^5.100.11",
+    "@tanstack/react-table": "^8.21.3",
     "axios": "^1.18.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.562.0",
+    "next": "16.1.6",
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "react-router-dom": "^7.18.0",
-    "recharts": "^3.9.0",
+    "sonner": "^2.0.7",
+    "tailwind-merge": "^2.6.1",
+    "zod": "^4.4.3",
     "zustand": "^5.0.14"
   }
 }

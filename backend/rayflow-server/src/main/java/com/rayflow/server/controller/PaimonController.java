@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * Paimon 管理
  */
-@Tag(name = "Paimon 管理")
+@Tag(name = "Paimon Management")
 @RestController
 @RequestMapping("/api/paimon/catalogs")
 @RequiredArgsConstructor
@@ -21,26 +21,26 @@ public class PaimonController {
 
     private final PaimonCatalogService paimonCatalogService;
 
-    @Operation(summary = "获取 Catalog 列表")
+    @Operation(summary = "获取 Catalog 列表", operationId = "listPaimonCatalogs")
     @GetMapping
     public R<List<PaimonCatalog>> list() {
         return R.ok(paimonCatalogService.list());
     }
 
-    @Operation(summary = "获取 Catalog 详情")
+    @Operation(summary = "获取 Catalog 详情", operationId = "getPaimonCatalog")
     @GetMapping("/{id}")
     public R<PaimonCatalog> detail(@PathVariable Long id) {
         return R.ok(paimonCatalogService.getById(id));
     }
 
-    @Operation(summary = "创建 Catalog")
+    @Operation(summary = "创建 Catalog", operationId = "createPaimonCatalog")
     @PostMapping
     public R<Void> create(@RequestBody PaimonCatalog catalog) {
         paimonCatalogService.save(catalog);
         return R.ok();
     }
 
-    @Operation(summary = "更新 Catalog")
+    @Operation(summary = "更新 Catalog", operationId = "updatePaimonCatalog")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @RequestBody PaimonCatalog catalog) {
         catalog.setId(id);
@@ -48,7 +48,7 @@ public class PaimonController {
         return R.ok();
     }
 
-    @Operation(summary = "删除 Catalog")
+    @Operation(summary = "删除 Catalog", operationId = "deletePaimonCatalog")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
         paimonCatalogService.removeById(id);

@@ -11,11 +11,11 @@ import java.util.Map;
 /**
  * 健康检查
  */
-@Tag(name = "系统")
+@Tag(name = "System")
 @RestController
 public class HealthController {
 
-    @Operation(summary = "健康检查")
+    @Operation(summary = "健康检查", operationId = "getHealth")
     @GetMapping("/health")
     public R<Map<String, String>> health() {
         return R.ok(Map.of(

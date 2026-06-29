@@ -3,6 +3,7 @@ package com.rayflow.server.exception;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.R;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.BindException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -18,9 +19,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
-    public R<Void> handleBusinessException(BusinessException e) {
+    public ResponseEntity<R<Void>> handleBusinessException(BusinessException e) {
         log.warn("Business exception: {}", e.getMessage());
-        return R.fail(e.getCode(), e.getMessage());
+        HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
+        if (e.getCode() >= 400 && e.getCode() <= 599) {
+            status = HttpStatus.valueOf(e.getCode());
+        }
+        return ResponseEntity.status(status).body(R.fail(e.getCode(), e.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

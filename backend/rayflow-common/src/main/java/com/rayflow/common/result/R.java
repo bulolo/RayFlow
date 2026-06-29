@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 public class R<T> {
 
     private int code;
-    private String message;
+    private String msg;
     private T data;
 
     public static <T> R<T> ok() {
@@ -24,15 +24,15 @@ public class R<T> {
         return new R<>(200, "success", data);
     }
 
-    public static <T> R<T> ok(String message, T data) {
-        return new R<>(200, message, data);
+    public static <T> R<T> ok(String msg, T data) {
+        return new R<>(200, msg, data);
     }
 
-    public static <T> R<T> fail(String message) {
-        return new R<>(500, message, null);
+    public static <T> R<T> fail(String msg) {
+        return new R<>(500, msg, null);
     }
 
-    public static <T> R<T> fail(int code, String message) {
-        return new R<>(code, message, null);
+    public static <T> R<T> fail(int code, String msg) {
+        return new R<>(code, msg, null);
     }
 }

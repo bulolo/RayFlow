@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * 用户管理
  */
-@Tag(name = "用户管理")
+@Tag(name = "User Management")
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
@@ -24,7 +24,7 @@ public class UserController {
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
 
-    @Operation(summary = "获取用户列表")
+    @Operation(summary = "获取用户列表", operationId = "listUsers")
     @GetMapping
     public R<List<User>> list() {
         List<User> users = userService.list();
@@ -32,7 +32,7 @@ public class UserController {
         return R.ok(users);
     }
 
-    @Operation(summary = "创建用户")
+    @Operation(summary = "创建用户", operationId = "createUser")
     @PostMapping
     public R<Void> create(@RequestBody User user) {
         user.setPassword(passwordEncoder.encode(user.getPassword()));
@@ -40,7 +40,7 @@ public class UserController {
         return R.ok();
     }
 
-    @Operation(summary = "更新用户")
+    @Operation(summary = "更新用户", operationId = "updateUser")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @RequestBody User user) {
         user.setId(id);
@@ -56,7 +56,7 @@ public class UserController {
         return R.ok();
     }
 
-    @Operation(summary = "删除用户")
+    @Operation(summary = "删除用户", operationId = "deleteUser")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
         userService.removeById(id);

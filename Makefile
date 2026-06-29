@@ -7,12 +7,14 @@
 
 .PHONY: help dev-up dev-down dev-build dev-logs dev-clean \
 	build-backend build-admin build-website \
-	run-backend run-admin run-website
+	run-backend run-admin run-website \
+	gen-swagger gen-sdk
 
 # ------------------------------------------------------------------------------
 # 基础配置
 # ------------------------------------------------------------------------------
 DEV_COMPOSE := docker compose -f docker-compose.dev.yml
+OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 
 # ------------------------------------------------------------------------------
 # 帮助信息
@@ -38,6 +40,8 @@ help:
 	@echo "  make run-backend         本地启动后端"
 	@echo "  make run-admin           本地启动 Admin 前端"
 	@echo "  make run-website         本地启动 Website"
+	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
+	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
 	@echo ""
 
 # ------------------------------------------------------------------------------
@@ -83,7 +87,16 @@ run-backend:
 	cd backend && mvn -pl rayflow-server -am spring-boot:run
 
 run-admin:
-	cd frontend/admin && pnpm dev -- --port 8001
+	cd frontend/admin && pnpm dev
 
 run-website:
 	cd frontend/website && pnpm dev
+
+# ------------------------------------------------------------------------------
+# 代码生成
+# ------------------------------------------------------------------------------
+gen-swagger:
+	OPENAPI_URL=$(OPENAPI_URL) python3 scripts/generate_sdk.py --openapi-only
+
+gen-sdk:
+	OPENAPI_URL=$(OPENAPI_URL) python3 scripts/generate_sdk.py

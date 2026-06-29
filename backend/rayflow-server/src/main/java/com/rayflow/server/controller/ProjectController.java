@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * 项目管理
  */
-@Tag(name = "项目管理")
+@Tag(name = "Project Management")
 @RestController
 @RequestMapping("/api/projects")
 @RequiredArgsConstructor
@@ -21,20 +21,20 @@ public class ProjectController {
 
     private final ProjectService projectService;
 
-    @Operation(summary = "获取项目列表")
+    @Operation(summary = "获取项目列表", operationId = "listProjects")
     @GetMapping
     public R<List<Project>> list() {
         return R.ok(projectService.list());
     }
 
-    @Operation(summary = "创建项目")
+    @Operation(summary = "创建项目", operationId = "createProject")
     @PostMapping
     public R<Void> create(@RequestBody Project project) {
         projectService.save(project);
         return R.ok();
     }
 
-    @Operation(summary = "更新项目")
+    @Operation(summary = "更新项目", operationId = "updateProject")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @RequestBody Project project) {
         project.setId(id);
@@ -42,7 +42,7 @@ public class ProjectController {
         return R.ok();
     }
 
-    @Operation(summary = "删除项目")
+    @Operation(summary = "删除项目", operationId = "deleteProject")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
         projectService.removeById(id);

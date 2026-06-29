@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * Fluss 管理
  */
-@Tag(name = "Fluss 管理")
+@Tag(name = "Fluss Management")
 @RestController
 @RequestMapping("/api/fluss/topics")
 @RequiredArgsConstructor
@@ -21,26 +21,26 @@ public class FlussController {
 
     private final FlussTopicService flussTopicService;
 
-    @Operation(summary = "获取 Topic 列表")
+    @Operation(summary = "获取 Topic 列表", operationId = "listFlussTopics")
     @GetMapping
     public R<List<FlussTopic>> list() {
         return R.ok(flussTopicService.list());
     }
 
-    @Operation(summary = "获取 Topic 详情")
+    @Operation(summary = "获取 Topic 详情", operationId = "getFlussTopic")
     @GetMapping("/{id}")
     public R<FlussTopic> detail(@PathVariable Long id) {
         return R.ok(flussTopicService.getById(id));
     }
 
-    @Operation(summary = "创建 Topic")
+    @Operation(summary = "创建 Topic", operationId = "createFlussTopic")
     @PostMapping
     public R<Void> create(@RequestBody FlussTopic topic) {
         flussTopicService.save(topic);
         return R.ok();
     }
 
-    @Operation(summary = "更新 Topic")
+    @Operation(summary = "更新 Topic", operationId = "updateFlussTopic")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @RequestBody FlussTopic topic) {
         topic.setId(id);
@@ -48,7 +48,7 @@ public class FlussController {
         return R.ok();
     }
 
-    @Operation(summary = "删除 Topic")
+    @Operation(summary = "删除 Topic", operationId = "deleteFlussTopic")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
         flussTopicService.removeById(id);
