@@ -5,7 +5,7 @@
 # 核心功能: 开发环境启停, 后端/前端构建, 代码生成
 # ==============================================================================
 
-.PHONY: help dev-up dev-down dev-build dev-logs dev-clean \
+.PHONY: help dev-init prod-init dev-up dev-down dev-build dev-logs dev-clean \
 	build-backend build-admin build-website \
 	run-backend run-admin run-website \
 	gen-swagger gen-sdk
@@ -24,7 +24,11 @@ help:
 	@echo " 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台"
 	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 	@echo ""
-	@echo " 🛠️  [开发环境]"
+	@echo " 🛠️  [环境配置]"
+	@echo "  make dev-init            初始化开发环境配置 (复制 .env.example)"
+	@echo "  make prod-init           初始化生产环境配置"
+	@echo ""
+	@echo " 🛠️  [开发运行]"
 	@echo "  make dev-up              启动全栈开发环境 (Docker Compose)"
 	@echo "  make dev-down            停止开发环境"
 	@echo "  make dev-build           构建开发环境镜像"
@@ -45,9 +49,30 @@ help:
 	@echo ""
 
 # ------------------------------------------------------------------------------
+# 开发/生产环境初始化
+# ------------------------------------------------------------------------------
+dev-init:
+	@echo "🔧 [RayFlow] 正在初始化开发环境配置..."
+	@if [ ! -f "backend/.env" ]; then \
+		cp backend/.env.example backend/.env; \
+		echo "✅ 开发环境配置文件已生成: backend/.env"; \
+	else \
+		echo "💡 backend/.env 已存在，跳过拷贝。"; \
+	fi
+
+prod-init:
+	@echo "🚀 [RayFlow] 正在初始化生产环境配置..."
+	@if [ ! -f "deploy/.env" ]; then \
+		cp backend/.env.example deploy/.env; \
+		echo "✅ 生产环境配置文件已生成: deploy/.env"; \
+	else \
+		echo "💡 deploy/.env 已存在，跳过拷贝。"; \
+	fi
+
+# ------------------------------------------------------------------------------
 # 开发环境 (Docker Compose)
 # ------------------------------------------------------------------------------
-dev-up:
+dev-up: dev-init
 	@echo "🐳 [DEV] 正在启动 RayFlow 开发环境..."
 	@echo "    - 统一入口: http://localhost:8080"
 	@echo "    - API(直连): http://localhost:3000"

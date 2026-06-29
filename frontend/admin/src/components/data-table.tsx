@@ -49,7 +49,7 @@ export function DataTable<TData>({
             value={globalFilter}
             onChange={(event) => setGlobalFilter(event.target.value)}
             placeholder={searchPlaceholder}
-            className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary/80 focus:ring-4 focus:ring-primary/10"
+            className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10"
           />
         </label>
         <div className="whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -57,13 +57,13 @@ export function DataTable<TData>({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-slate-200/60 bg-white shadow-sm">
         <table className="w-full border-collapse text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50/75 text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <thead className="border-b border-slate-200/60 bg-slate-50/50 text-xs font-semibold uppercase tracking-wider text-slate-500">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <th key={header.id} className="px-5 py-3 font-semibold text-slate-600">
+                  <th key={header.id} className="px-5 py-3.5 font-semibold text-slate-600">
                     {header.isPlaceholder
                       ? null
                       : flexRender(header.column.columnDef.header, header.getContext())}
@@ -75,7 +75,7 @@ export function DataTable<TData>({
           <tbody className="divide-y divide-slate-100 bg-white">
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
-                <tr key={row.id} className="transition duration-150 hover:bg-slate-50/40">
+                <tr key={row.id} className="transition duration-150 hover:bg-slate-50/30">
                   {row.getVisibleCells().map((cell) => (
                     <td key={cell.id} className="px-5 py-3.5 text-slate-600 font-medium">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}

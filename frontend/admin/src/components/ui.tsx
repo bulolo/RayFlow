@@ -36,7 +36,7 @@ export function Card({ className, ...props }: ComponentPropsWithoutRef<'section'
   return (
     <section
       className={cn(
-        'rounded-2xl border border-slate-200/80 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.03),0_1px_2px_rgba(15,23,42,0.01)] transition-all duration-200',
+        'rounded-xl border border-slate-200/60 bg-white shadow-[0_2px_12px_-3px_rgba(15,23,42,0.04),0_4px_24px_-2px_rgba(15,23,42,0.02)] transition-all duration-300 ease-out',
         className,
       )}
       {...props}
@@ -52,11 +52,11 @@ export function Badge({
   tone?: 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 }) {
   const tones = {
-    neutral: 'bg-slate-100 text-slate-600 ring-slate-500/10',
-    success: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15',
-    warning: 'bg-amber-50 text-amber-800 ring-amber-600/15',
-    danger: 'bg-rose-50 text-rose-700 ring-rose-600/15',
-    info: 'bg-blue-50 text-blue-700 ring-blue-600/15',
+    neutral: 'bg-slate-100/80 text-slate-600 ring-slate-500/10 border border-slate-200/50',
+    success: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 border border-emerald-200/30',
+    warning: 'bg-amber-50/80 text-amber-800 ring-amber-600/20 border border-amber-200/30',
+    danger: 'bg-rose-50 text-rose-700 ring-rose-600/20 border border-rose-200/30',
+    info: 'bg-blue-50 text-blue-700 ring-blue-600/20 border border-blue-200/30',
   };
 
   return (
@@ -70,3 +70,7 @@ export function Badge({
     />
   );
 }
+
+export * from './ui/modal';
+export * from './ui/toggle';
+export * from './ui/field';

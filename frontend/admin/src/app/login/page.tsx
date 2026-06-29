@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { LockKeyhole, UserRound, Waypoints } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { Button, Card } from '@/components/ui';
-import { setSession } from '@/lib/auth';
+import { useUIStore } from '@/lib/store';
 import { useLogin } from '@/lib/sdk';
 
 export default function LoginPage() {
@@ -13,6 +13,7 @@ export default function LoginPage() {
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('admin123');
   const login = useLogin();
+  const { setSession } = useUIStore();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

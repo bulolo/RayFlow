@@ -1,3 +1,5 @@
+import { toast } from 'sonner';
+
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
 
 export class ApiError extends Error {
@@ -18,6 +20,8 @@ function getToken(): string | null {
 function handleUnauthorized() {
   if (typeof window === 'undefined') return;
   window.localStorage.removeItem('rf_token');
+  // 同时擦除 Cookie
+  document.cookie = 'rf_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
   if (window.location.pathname !== '/login') {
     window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
   }
@@ -56,6 +60,11 @@ export async function customFetch<T>(url: string, init?: RequestInit): Promise<T
         : typeof body === 'string'
           ? body
           : response.statusText || '请求失败';
+    
+    // 如果不是登录接口的 401，我们直接弹出右下角错误提示
+    if (response.status !== 401 || (typeof window !== 'undefined' && window.location.pathname !== '/login')) {
+      toast.error(message);
+    }
     throw new ApiError(response.status, message);
   }
 
@@ -69,7 +78,9 @@ export async function customFetch<T>(url: string, init?: RequestInit): Promise<T
     if (envelope.code === 200) {
       return envelope.data as T;
     }
-    throw new ApiError(response.status, envelope.msg || envelope.message || '操作失败');
+    const msg = envelope.msg || envelope.message || '操作失败';
+    toast.error(msg);
+    throw new ApiError(response.status, msg);
   }
 
   return body as T;
