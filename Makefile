@@ -8,7 +8,7 @@
 .PHONY: help dev-init prod-init dev-up dev-down dev-build dev-logs dev-clean \
 	build-backend build-admin build-website \
 	run-backend run-admin run-website \
-	gen-swagger gen-sdk sync-ce publish-ce-github
+	gen-swagger gen-sdk sync-ce publish-ce-github set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -46,6 +46,9 @@ help:
 	@echo "  make run-website         本地启动 Website"
 	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
+	@echo ""
+	@echo " 🚀 [版本管理]"
+	@echo "  make set-version v=0.2.0 统一修改项目版本号 (pom.xml, package.json)"
 	@echo ""
 # ee-only:start
 	@echo " 🚀 [开源同步]"
@@ -131,6 +134,9 @@ gen-swagger:
 
 gen-sdk:
 	OPENAPI_URL=$(OPENAPI_URL) python3 scripts/generate_sdk.py
+
+set-version:
+	@python3 scripts/version.py $(v)
 
 # ee-only:start
 sync-ce:
