@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   type FlinkCluster,
   type FlinkJob,
@@ -81,7 +82,21 @@ function normalizeJobs(data: { records?: FlinkJob[] } | FlinkJob[] | undefined) 
 }
 
 export function AdminDashboard() {
-  const [activeView, setActiveView] = useState<ViewKey>('overview');
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const rawView = pathname.split('/').filter(Boolean)[0];
+  const activeView = (['overview', 'jobs', 'fluss', 'paimon'].includes(rawView || '') 
+    ? rawView 
+    : 'overview') as ViewKey;
+
+  const setActiveView = (view: ViewKey) => {
+    if (view === 'overview') {
+      router.push('/');
+    } else {
+      router.push(`/${view}`);
+    }
+  };
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [hasToken, setHasToken] = useState(false);
@@ -1178,44 +1193,44 @@ function GlobalSettings() {
 function JobTable({ data, onEdit }: { data: FlinkJob[]; onEdit?: (row: FlinkJob) => void }) {
   const columns = useMemo<ColumnDef<FlinkJob>[]>(
     () => [
-      { accessorKey: 'jobName', header: 'Job Name' },
-      { accessorKey: 'jobType', header: 'Type' },
+      { accessorKey: 'jobName', header: '作业名称' },
+      { accessorKey: 'jobType', header: '类型' },
       {
         accessorKey: 'status',
-        header: 'Status',
+        header: '状态',
         cell: ({ row }) => <Badge tone={statusTone(row.original.status)}>{row.original.status}</Badge>,
       },
-      { accessorKey: 'parallelism', header: 'Parallelism' },
-      { accessorKey: 'flinkJobId', header: 'Flink Job ID' },
+      { accessorKey: 'parallelism', header: '并行度' },
+      { accessorKey: 'flinkJobId', header: 'Flink 作业 ID' },
       ...(onEdit
         ? [{
             id: 'actions',
-            header: 'Actions',
+            header: '操作',
             cell: ({ row }) => <Button onClick={() => onEdit(row.original)}>编辑</Button>,
           } satisfies ColumnDef<FlinkJob>]
         : []),
     ],
     [onEdit],
   );
-  return <DataTable columns={columns} data={data} searchPlaceholder="搜索 job" />;
+  return <DataTable columns={columns} data={data} searchPlaceholder="搜索作业" />;
 }
 
 function ClusterTable({ data, onEdit }: { data: FlinkCluster[]; onEdit?: (row: FlinkCluster) => void }) {
   const columns = useMemo<ColumnDef<FlinkCluster>[]>(
     () => [
-      { accessorKey: 'clusterName', header: 'Cluster' },
-      { accessorKey: 'clusterType', header: 'Type' },
-      { accessorKey: 'address', header: 'JobManager' },
+      { accessorKey: 'clusterName', header: '集群名称' },
+      { accessorKey: 'clusterType', header: '部署类型' },
+      { accessorKey: 'address', header: '服务地址 (JobManager)' },
       {
         accessorKey: 'status',
-        header: 'Status',
+        header: '状态',
         cell: ({ row }) => <Badge tone={statusTone(row.original.status)}>{row.original.status}</Badge>,
       },
-      { accessorKey: 'flinkVersion', header: 'Flink' },
+      { accessorKey: 'flinkVersion', header: 'Flink 版本' },
       ...(onEdit
         ? [{
             id: 'actions',
-            header: 'Actions',
+            header: '操作',
             cell: ({ row }) => <Button onClick={() => onEdit(row.original)}>编辑</Button>,
           } satisfies ColumnDef<FlinkCluster>]
         : []),
@@ -1228,47 +1243,47 @@ function ClusterTable({ data, onEdit }: { data: FlinkCluster[]; onEdit?: (row: F
 function FlussTable({ data, onEdit }: { data: FlussTopic[]; onEdit?: (row: FlussTopic) => void }) {
   const columns = useMemo<ColumnDef<FlussTopic>[]>(
     () => [
-      { accessorKey: 'topicName', header: 'Topic' },
-      { accessorKey: 'bucketCount', header: 'Buckets' },
-      { accessorKey: 'replicationFactor', header: 'Replicas' },
+      { accessorKey: 'topicName', header: '主题名称' },
+      { accessorKey: 'bucketCount', header: '分区数量 (Buckets)' },
+      { accessorKey: 'replicationFactor', header: '副本系数 (Replicas)' },
       {
         accessorKey: 'status',
-        header: 'Status',
+        header: '状态',
         cell: ({ row }) => <Badge tone={statusTone(row.original.status)}>{row.original.status ?? 'UNKNOWN'}</Badge>,
       },
       ...(onEdit
         ? [{
             id: 'actions',
-            header: 'Actions',
+            header: '操作',
             cell: ({ row }) => <Button onClick={() => onEdit(row.original)}>编辑</Button>,
           } satisfies ColumnDef<FlussTopic>]
         : []),
     ],
     [onEdit],
   );
-  return <DataTable columns={columns} data={data} searchPlaceholder="搜索 topic" />;
+  return <DataTable columns={columns} data={data} searchPlaceholder="搜索主题" />;
 }
 
 function PaimonTable({ data, onEdit }: { data: PaimonCatalog[]; onEdit?: (row: PaimonCatalog) => void }) {
   const columns = useMemo<ColumnDef<PaimonCatalog>[]>(
     () => [
-      { accessorKey: 'catalogName', header: 'Catalog' },
-      { accessorKey: 'metastoreType', header: 'Metastore' },
-      { accessorKey: 'warehouse', header: 'Warehouse' },
+      { accessorKey: 'catalogName', header: '目录名称' },
+      { accessorKey: 'metastoreType', header: '元数据类型 (Metastore)' },
+      { accessorKey: 'warehouse', header: '仓库路径 (Warehouse)' },
       {
         accessorKey: 'status',
-        header: 'Status',
+        header: '状态',
         cell: ({ row }) => <Badge tone={statusTone(row.original.status)}>{row.original.status ?? 'UNKNOWN'}</Badge>,
       },
       ...(onEdit
         ? [{
             id: 'actions',
-            header: 'Actions',
+            header: '操作',
             cell: ({ row }) => <Button onClick={() => onEdit(row.original)}>编辑</Button>,
           } satisfies ColumnDef<PaimonCatalog>]
         : []),
     ],
     [onEdit],
   );
-  return <DataTable columns={columns} data={data} searchPlaceholder="搜索 catalog" />;
+  return <DataTable columns={columns} data={data} searchPlaceholder="搜索目录" />;
 }
