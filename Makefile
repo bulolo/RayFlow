@@ -48,7 +48,7 @@ help:
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
 	@echo ""
 	@echo " 🚀 [版本管理]"
-	@echo "  make set-version v=0.2.0 统一修改项目版本号 (pom.xml, package.json)"
+	@echo "  make set-version v=0.0.1 统一修改项目版本号 (pom.xml, package.json)"
 	@echo ""
 # ee-only:start
 	@echo " 🚀 [开源同步]"
