@@ -8,7 +8,7 @@
 .PHONY: help dev-init prod-init dev-up dev-down dev-build dev-logs dev-clean \
 	build-backend build-admin build-website \
 	run-backend run-admin run-website \
-	gen-swagger gen-sdk
+	gen-swagger gen-sdk publish-ce-github
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -46,6 +46,9 @@ help:
 	@echo "  make run-website         本地启动 Website"
 	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
+	@echo ""
+	@echo " 🚀 [开源同步]"
+	@echo "  make publish-ce-github   同步 origin/main 代码到 GitHub 官方库"
 	@echo ""
 
 # ------------------------------------------------------------------------------
@@ -125,3 +128,6 @@ gen-swagger:
 
 gen-sdk:
 	OPENAPI_URL=$(OPENAPI_URL) python3 scripts/generate_sdk.py
+
+publish-ce-github:
+	@bash scripts/publish_ce_github.sh
