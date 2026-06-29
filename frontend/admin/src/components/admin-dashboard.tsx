@@ -50,9 +50,9 @@ type ViewKey = 'overview' | 'jobs' | 'fluss' | 'paimon';
 
 const navItems: Array<{ key: ViewKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { key: 'overview', label: '总览', icon: Gauge },
-  { key: 'jobs', label: 'Flink Jobs', icon: PlayCircle },
-  { key: 'fluss', label: 'Fluss Topics', icon: Network },
-  { key: 'paimon', label: 'Paimon Catalogs', icon: Database },
+  { key: 'jobs', label: 'Flink 作业', icon: PlayCircle },
+  { key: 'fluss', label: 'Fluss 主题', icon: Network },
+  { key: 'paimon', label: 'Paimon 目录', icon: Database },
 ];
 
 const fallbackJobs: FlinkJob[] = [
@@ -62,9 +62,9 @@ const fallbackJobs: FlinkJob[] = [
 
 const viewTitles: Record<ViewKey, string> = {
   overview: '总览',
-  jobs: 'Flink Jobs',
-  fluss: 'Fluss Topics',
-  paimon: 'Paimon Catalogs',
+  jobs: 'Flink 作业',
+  fluss: 'Fluss 主题',
+  paimon: 'Paimon 目录',
 };
 
 function statusTone(status?: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
@@ -85,6 +85,8 @@ export function AdminDashboard() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [hasToken, setHasToken] = useState(false);
+  const [orgOpen, setOrgOpen] = useState(false);
+  const [selectedOrg, setSelectedOrg] = useState('默认组织');
   const health = useGetHealth();
   const currentUser = useGetCurrentUser({ query: { enabled: hasToken, retry: false } });
   const logout = useLogout();
@@ -120,18 +122,18 @@ export function AdminDashboard() {
 
   return (
     <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 border-r border-border bg-white/92 px-4 py-5 shadow-sm backdrop-blur lg:block">
-        <div className="mb-7 flex items-center gap-3 px-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-500 text-white">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 border-r border-slate-200/70 bg-white/95 px-4 py-6 shadow-[1px_0_5px_rgba(15,23,42,0.01)] backdrop-blur-md lg:block">
+        <div className="mb-8 flex items-center gap-3 px-2.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-primary to-blue-600 text-white shadow-md shadow-primary/20">
             <Waypoints className="h-5 w-5" />
           </div>
           <div>
-            <div className="text-base font-semibold text-slate-950">RayFlow</div>
-            <div className="text-xs text-slate-500">Streaming Ops Console</div>
+            <div className="text-base font-bold tracking-tight text-slate-900">RayFlow</div>
+            <div className="text-[10px] font-semibold tracking-wider text-slate-400">湖仓湖流一体</div>
           </div>
         </div>
 
-        <nav className="space-y-1">
+        <nav className="space-y-1.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const selected = activeView === item.key;
@@ -140,107 +142,121 @@ export function AdminDashboard() {
                 key={item.key}
                 onClick={() => setActiveView(item.key)}
                 className={cn(
-                  'flex h-10 w-full items-center gap-3 rounded-md px-3 text-left text-sm font-medium transition',
+                  'flex h-10 w-full items-center gap-3 rounded-lg px-3.5 text-left text-sm font-semibold transition duration-150',
                   selected
-                    ? 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-100'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950',
+                    ? 'bg-primary/10 text-primary border border-primary/20 shadow-[0_1px_2px_rgba(37,99,235,0.05)]'
+                    : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900',
                 )}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className={cn('h-4.5 w-4.5 transition duration-150', selected ? 'text-primary' : 'text-slate-400 group-hover:text-slate-600')} />
                 {item.label}
               </button>
             );
           })}
         </nav>
 
-        <div className="absolute bottom-5 left-4 right-4 space-y-3">
+        <div className="absolute bottom-6 left-4 right-4 space-y-4">
           <div className="space-y-1">
             <a
-              className="flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium text-slate-500 transition hover:bg-slate-50 hover:text-slate-800"
+              className="flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold text-slate-400 transition hover:bg-slate-50 hover:text-slate-700"
               href="/doc.html"
               target="_blank"
             >
               <BookOpen className="h-4 w-4" />
-              API Docs
+              API 接口文档
             </a>
           </div>
-          <div className="border-t border-border pt-3">
+          <div className="border-t border-slate-100 pt-4">
             <div className="mb-3 flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-300">
-                RayFlow
+              <span className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-slate-400">
+                RayFlow Console
               </span>
               <div className="flex items-center gap-1.5">
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                <span className="rounded-md border border-emerald-100 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">
                   DEV
                 </span>
-                <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
+                <span className="rounded-md border border-blue-100 bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-blue-700">
                   v{appVersion}
                 </span>
               </div>
             </div>
-            <div className="flex items-center justify-center text-[10px] text-slate-400">
-              <span>© 2026 RayFlow</span>
+            <div className="flex items-center justify-center text-[10px] font-medium text-slate-400">
+              <span>© 2026 RayFlow Team</span>
             </div>
           </div>
         </div>
       </aside>
 
       <main className="lg:pl-64">
-        <header className="sticky top-0 z-10 border-b border-border bg-white/80 backdrop-blur">
-          <div className="flex h-16 items-center justify-between gap-4 px-5 lg:px-8">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="lg:hidden flex h-9 w-9 items-center justify-center rounded-md bg-sky-500 text-white">
+        <header className="sticky top-0 z-10 border-b border-slate-200/60 bg-white/75 backdrop-blur-md">
+          <div className="flex h-16 items-center justify-between gap-4 px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-4">
+              <div className="lg:hidden flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-primary to-blue-600 text-white shadow-sm">
                 <Waypoints className="h-4 w-4" />
               </div>
-              <div>
-                <h1 className="truncate text-lg font-semibold text-slate-950">
-                  {viewTitles[activeView]}
-                </h1>
-                <p className="text-xs text-slate-500">统一入口 localhost:8080 · Admin 8001 · API 3000</p>
+              <div className="lg:hidden">
+                <div className="text-base font-bold text-slate-900">RayFlow</div>
+              </div>
+              
+              {/* 租户（组织）切换器 */}
+              <div className="relative hidden lg:block">
+                <button
+                  onClick={() => setOrgOpen(!orgOpen)}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-sm hover:border-slate-300 transition duration-150 text-xs font-bold text-slate-700 active:scale-[0.98]"
+                >
+                  <div className="flex h-5 w-5 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Network className="h-3.5 w-3.5" />
+                  </div>
+                  <span>{selectedOrg}</span>
+                  <ChevronRight className="h-3 w-3 rotate-90 text-slate-400" />
+                </button>
+
+                {orgOpen && (
+                  <>
+                    <div className="fixed inset-0 z-30" onClick={() => setOrgOpen(false)} />
+                    <div className="absolute left-0 mt-2 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl z-40 animate-in fade-in-50 slide-in-from-top-1 duration-100">
+                      {['默认组织', '大数据中心', '金融运维部'].map((org) => (
+                        <button
+                          key={org}
+                          onClick={() => {
+                            setSelectedOrg(org);
+                            setOrgOpen(false);
+                          }}
+                          className={cn(
+                            "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-bold transition duration-150",
+                            selectedOrg === org
+                              ? "bg-primary/10 text-primary"
+                              : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                          )}
+                        >
+                          {org}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <label className="relative hidden sm:block">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  className="h-9 w-64 rounded-md border border-border bg-white pl-9 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  placeholder="搜索 job / topic / catalog"
-                />
-              </label>
-              <Badge tone={statusTone(health.data?.status)}>{health.data?.status ?? 'CHECKING'}</Badge>
-              <Button
-                onClick={() => {
-                  void health.refetch();
-                  if (hasToken) {
-                    void currentUser.refetch();
-                    void clusters.refetch();
-                    void jobs.refetch();
-                    void fluss.refetch();
-                    void paimon.refetch();
-                  }
-                }}
-              >
-                <RefreshCw className="h-4 w-4" />
-                刷新
-              </Button>
+            <div className="flex items-center gap-2.5">
               <Button
                 aria-label="系统设置"
                 onClick={() => setSettingsOpen(true)}
                 title="系统设置"
+                className="h-9 w-9 p-0"
               >
                 <Settings className="h-4 w-4" />
               </Button>
               {user ? (
-                <div className="flex items-center gap-2 rounded-lg border border-border bg-white px-2 py-1.5">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-100 text-slate-600">
-                    <UserRound className="h-4 w-4" />
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1 shadow-sm">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-600 font-semibold text-sm">
+                    <UserRound className="h-4 w-4 text-slate-500" />
                   </div>
                   <div className="hidden leading-tight md:block">
-                    <div className="text-xs font-semibold text-slate-900">{user.nickname}</div>
-                    <div className="text-[10px] uppercase tracking-wide text-slate-400">{user.role}</div>
+                    <div className="text-xs font-semibold text-slate-800">{user.nickname}</div>
+                    <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{user.role}</div>
                   </div>
                   <button
-                    className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                    className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 ml-1"
                     onClick={() => {
                       logout.mutate(undefined, {
                         onSettled: () => {
@@ -256,7 +272,7 @@ export function AdminDashboard() {
                   </button>
                 </div>
               ) : (
-                <Button asChild variant="primary">
+                <Button asChild variant="primary" className="h-9">
                   <Link href="/login">
                     <UserRound className="h-4 w-4" />
                     登录
@@ -267,7 +283,18 @@ export function AdminDashboard() {
           </div>
         </header>
 
-        <div className="space-y-6 px-5 py-6 lg:px-8">
+        <div className="space-y-6 px-6 py-6 lg:px-8">
+          <div className="border-b border-slate-100 pb-5">
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+              {viewTitles[activeView]}
+            </h1>
+            <p className="mt-1 text-xs font-semibold text-slate-400">
+              {activeView === 'overview' && '实时流处理与湖仓一体控制台'}
+              {activeView === 'jobs' && '提交作业、配置发布策略并监控运行状态。'}
+              {activeView === 'fluss' && '创建 Topic、配置分区副本和数据保留策略。'}
+              {activeView === 'paimon' && '登记 Catalog、Warehouse 及对象存储连接参数。'}
+            </p>
+          </div>
           {activeView === 'overview' ? (
             <>
               <OverviewCards
@@ -319,10 +346,10 @@ function OverviewCards({
   catalogs: number;
 }) {
   const cards = [
-    { label: '运行中 Jobs', value: runningJobs, icon: Activity, tone: 'text-emerald-600', sub: '实时作业状态' },
-    { label: '健康集群', value: `${healthyClusters}/${clusters}`, icon: Server, tone: 'text-sky-600', sub: '计算资源池' },
-    { label: 'Fluss Topics', value: topics, icon: Network, tone: 'text-violet-600', sub: '实时消息主题' },
-    { label: 'Paimon Catalogs', value: catalogs, icon: Boxes, tone: 'text-amber-600', sub: '湖仓资产入口' },
+    { label: '运行中作业', value: runningJobs, icon: Activity, tone: 'text-emerald-600', bg: 'bg-emerald-50', sub: '实时作业状态' },
+    { label: '健康集群', value: `${healthyClusters}/${clusters}`, icon: Server, tone: 'text-blue-600', bg: 'bg-blue-50', sub: '计算资源池' },
+    { label: 'Fluss 主题', value: topics, icon: Network, tone: 'text-violet-600', bg: 'bg-violet-50', sub: '实时消息主题' },
+    { label: 'Paimon 目录', value: catalogs, icon: Boxes, tone: 'text-amber-600', bg: 'bg-amber-50', sub: '湖仓资产入口' },
   ];
 
   return (
@@ -330,14 +357,14 @@ function OverviewCards({
       {cards.map((card) => {
         const Icon = card.icon;
         return (
-          <Card key={card.label} className="p-4">
+          <Card key={card.label} className="p-5 hover:shadow-md hover:-translate-y-0.5 duration-200 cursor-pointer">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-sm text-slate-500">{card.label}</div>
+                <div className="text-sm font-medium text-slate-500">{card.label}</div>
                 <div className="mt-2 text-2xl font-semibold text-slate-950">{card.value}</div>
                 <div className="mt-1 text-xs text-slate-500">{card.sub}</div>
               </div>
-              <div className="rounded-lg bg-slate-50 p-2">
+              <div className={cn('rounded-xl p-2.5 shadow-sm', card.bg)}>
                 <Icon className={cn('h-5 w-5', card.tone)} />
               </div>
             </div>
@@ -366,28 +393,28 @@ function OverviewPanel({
   ] as const;
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[1.25fr_0.75fr]">
-      <Card className="p-5">
-        <div className="mb-4 flex items-center justify-between">
+    <div className="grid gap-6 xl:grid-cols-[1.25fr_0.75fr]">
+      <Card className="p-6">
+        <div className="mb-5 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold text-slate-950">调度视图</h2>
-            <p className="text-sm text-slate-500">最近需要关注的作业与资源状态</p>
+            <h2 className="text-base font-bold text-slate-900">调度视图</h2>
+            <p className="text-xs font-medium text-slate-400">最近需要关注的作业与资源状态</p>
           </div>
-          <Button variant="primary">
+          <Button variant="primary" className="h-9">
             <Sparkles className="h-4 w-4" />
             新建发布
           </Button>
         </div>
         <div className="grid gap-3">
           {jobs.slice(0, 4).map((job) => (
-            <div key={job.id} className="flex items-center justify-between rounded-lg border border-border bg-slate-50/60 p-3">
+            <div key={job.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/40 p-3.5 hover:bg-slate-50/80 transition duration-150">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-md bg-white text-sky-600 shadow-sm">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-primary shadow-sm border border-slate-100">
                   <CircleDot className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-slate-950">{job.jobName}</div>
-                  <div className="text-xs text-slate-500">{job.jobType} · parallelism {job.parallelism ?? 1}</div>
+                  <div className="truncate text-sm font-semibold text-slate-800">{job.jobName}</div>
+                  <div className="text-xs text-slate-400 font-medium">{job.jobType} · parallelism {job.parallelism ?? 1}</div>
                 </div>
               </div>
               <Badge tone={statusTone(job.status)}>{job.status}</Badge>
@@ -396,14 +423,14 @@ function OverviewPanel({
         </div>
       </Card>
 
-      <Card className="p-5">
-        <h2 className="text-base font-semibold text-slate-950">待处理事项</h2>
-        <div className="mt-4 space-y-3">
+      <Card className="p-6">
+        <h2 className="text-base font-bold text-slate-900">待处理事项</h2>
+        <div className="mt-5 space-y-3.5">
           {riskItems.map(([label, value, tone]) => (
-            <div key={label} className="flex items-center justify-between rounded-md bg-slate-50 px-3 py-2">
+            <div key={label} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/30 px-4 py-3 hover:bg-slate-50/70 transition duration-150">
               <div>
-                <div className="text-sm font-medium text-slate-900">{label}</div>
-                <div className="mt-0.5 text-xs text-slate-500">{value}</div>
+                <div className="text-sm font-semibold text-slate-800">{label}</div>
+                <div className="mt-0.5 text-xs text-slate-400 font-medium">{value}</div>
               </div>
               <Badge tone={tone}>{tone.toUpperCase()}</Badge>
             </div>
@@ -411,17 +438,17 @@ function OverviewPanel({
         </div>
       </Card>
 
-      <Card className="p-5 xl:col-span-2">
-        <div className="mb-4 flex items-center justify-between">
+      <Card className="p-6 xl:col-span-2">
+        <div className="mb-5 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold text-slate-950">数据资产概览</h2>
-            <p className="text-sm text-slate-500">Fluss Topic 与 Paimon Catalog 的当前登记情况</p>
+            <h2 className="text-base font-bold text-slate-900">数据资产概览</h2>
+            <p className="text-xs font-medium text-slate-400">Fluss 主题与 Paimon 目录的当前登记情况</p>
           </div>
-          <Badge tone="info">{fluss.length + paimon.length} assets</Badge>
+          <Badge tone="info">{fluss.length + paimon.length} 个资产</Badge>
         </div>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <AssetSummary title="Fluss Topics" items={fluss.map((topic) => [topic.topicName ?? '-', `${topic.bucketCount ?? 0} buckets`, topic.status ?? 'UNKNOWN'])} />
-          <AssetSummary title="Paimon Catalogs" items={paimon.map((catalog) => [catalog.catalogName ?? '-', catalog.metastoreType ?? '-', catalog.status ?? 'UNKNOWN'])} />
+        <div className="grid gap-5 lg:grid-cols-2">
+          <AssetSummary title="Fluss 主题" items={fluss.map((topic) => [topic.topicName ?? '-', `${topic.bucketCount ?? 0} 个分区`, topic.status ?? '未知'])} />
+          <AssetSummary title="Paimon 目录" items={paimon.map((catalog) => [catalog.catalogName ?? '-', catalog.metastoreType ?? '-', catalog.status ?? '未知'])} />
         </div>
       </Card>
     </div>
@@ -448,14 +475,14 @@ function ResourcePanel({
 
 function AssetSummary({ items, title }: { items: Array<[string, string, string]>; title: string }) {
   return (
-    <div className="rounded-lg border border-border bg-slate-50/60 p-4">
-      <div className="mb-3 text-sm font-semibold text-slate-950">{title}</div>
+    <div className="rounded-xl border border-slate-100 bg-slate-50/40 p-4">
+      <div className="mb-3.5 text-sm font-bold text-slate-800">{title}</div>
       <div className="space-y-2">
-        {(items.length ? items : [['暂无数据', '等待登记资源', 'UNKNOWN']]).slice(0, 5).map(([name, meta, status]) => (
-          <div key={`${title}-${name}`} className="flex items-center justify-between gap-3 rounded-md bg-white px-3 py-2">
+        {(items.length ? items : [['暂无数据', '等待登记资源', '未知']]).slice(0, 5).map(([name, meta, status]) => (
+          <div key={`${title}-${name}`} className="flex items-center justify-between gap-3 rounded-lg border border-slate-100/50 bg-white px-3 py-2.5 shadow-sm">
             <div className="min-w-0">
-              <div className="truncate text-sm font-medium text-slate-900">{name}</div>
-              <div className="text-xs text-slate-500">{meta}</div>
+              <div className="truncate text-sm font-semibold text-slate-800">{name}</div>
+              <div className="text-xs text-slate-400 font-medium">{meta}</div>
             </div>
             <Badge tone={statusTone(status)}>{status}</Badge>
           </div>
@@ -642,9 +669,9 @@ function PaimonCatalogsPage({ catalogs }: { catalogs: PaimonCatalog[] }) {
 
 function OperationTile({ description, title }: { description: string; title: string }) {
   return (
-    <div className="rounded-lg border border-border bg-slate-50 p-4">
-      <div className="text-sm font-semibold text-slate-950">{title}</div>
-      <p className="mt-1 text-sm leading-6 text-slate-500">{description}</p>
+    <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:shadow-[0_4px_20px_rgba(15,23,42,0.04)] hover:border-slate-300 transition-all duration-300 p-5 cursor-pointer">
+      <div className="text-sm font-bold text-slate-800">{title}</div>
+      <p className="mt-1.5 text-xs leading-5 font-medium text-slate-400">{description}</p>
     </div>
   );
 }
@@ -664,22 +691,22 @@ function CreateModal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-2xl overflow-hidden rounded-xl border border-border bg-white shadow-2xl">
-        <div className="flex h-14 items-center justify-between border-b border-border px-5">
-          <h2 className="text-base font-semibold text-slate-950">{title}</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex h-14 items-center justify-between border-b border-slate-100 px-6">
+          <h2 className="text-sm font-bold text-slate-800">{title}</h2>
           <button
             aria-label="关闭"
-            className="rounded-md p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
             onClick={() => onOpenChange(false)}
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="p-5">{children}</div>
-        <div className="flex justify-end gap-2 border-t border-border bg-slate-50 px-5 py-4">
-          <Button onClick={() => onOpenChange(false)}>取消</Button>
-          <Button variant="primary">{submitLabel}</Button>
+        <div className="p-6">{children}</div>
+        <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/50 px-6 py-4">
+          <Button onClick={() => onOpenChange(false)} className="h-9">取消</Button>
+          <Button variant="primary" className="h-9">{submitLabel}</Button>
         </div>
       </div>
     </div>
@@ -751,19 +778,19 @@ function SettingsModal({
   const active = settingsTabs.find((tab) => tab.key === activeTab) ?? settingsTabs[0];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-sm">
-      <div className="flex h-[min(760px,88vh)] w-full max-w-6xl overflow-hidden rounded-xl border border-border bg-white shadow-2xl">
-        <aside className="hidden w-72 shrink-0 border-r border-border bg-slate-50/80 p-4 md:block">
-          <div className="mb-5 flex items-start justify-between gap-3">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm">
+      <div className="flex h-[min(760px,88vh)] w-full max-w-6xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <aside className="hidden w-72 shrink-0 border-r border-slate-100 bg-slate-50/50 p-5 md:block">
+          <div className="mb-6 flex items-start justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-950">
-                <Settings className="h-4 w-4 text-sky-600" />
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-800">
+                <Settings className="h-4 w-4 text-primary" />
                 系统设置
               </div>
-              <p className="mt-1 text-xs leading-5 text-slate-500">平台级配置集中维护。</p>
+              <p className="mt-1 text-[11px] font-medium leading-4 text-slate-400">平台级配置集中维护。</p>
             </div>
           </div>
-          <nav className="space-y-1">
+          <nav className="space-y-1.5">
             {settingsTabs.map((tab, index) => {
               const Icon = tab.icon;
               const selected = activeTab === tab.key;
@@ -771,23 +798,23 @@ function SettingsModal({
               return (
                 <div key={tab.key}>
                   {showGroup ? (
-                    <div className="px-3 pb-1.5 pt-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                    <div className="px-3 pb-1.5 pt-3.5 text-[9px] font-extrabold uppercase tracking-[0.2em] text-slate-400">
                       {tab.group}
                     </div>
                   ) : null}
                   <button
                     className={cn(
-                      'flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition',
+                      'flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition duration-150',
                       selected
-                        ? 'bg-white text-sky-700 shadow-sm ring-1 ring-inset ring-sky-100'
-                        : 'text-slate-600 hover:bg-white hover:text-slate-950',
+                        ? 'bg-white text-primary shadow-sm border border-slate-200/60'
+                        : 'text-slate-500 hover:bg-white hover:text-slate-900 hover:border-slate-100 border border-transparent',
                     )}
                     onClick={() => setActiveTab(tab.key)}
                   >
-                    <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+                    <Icon className="mt-0.5 h-4.5 w-4.5 shrink-0" />
                     <span>
-                      <span className="block text-sm font-medium">{tab.label}</span>
-                      <span className="mt-0.5 block text-xs text-slate-400">{tab.description}</span>
+                      <span className="block text-xs font-bold">{tab.label}</span>
+                      <span className="mt-0.5 block text-[10px] font-medium text-slate-400">{tab.description}</span>
                     </span>
                   </button>
                 </div>
@@ -797,27 +824,27 @@ function SettingsModal({
         </aside>
 
         <section className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-16 shrink-0 items-center justify-between border-b border-border px-5">
+          <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-100 px-6">
             <div>
-              <h2 className="text-base font-semibold text-slate-950">{active.label}</h2>
-              <p className="text-xs text-slate-500">{active.description}</p>
+              <h2 className="text-sm font-bold text-slate-800">{active.label}</h2>
+              <p className="text-xs font-medium text-slate-400">{active.description}</p>
             </div>
             <button
               aria-label="关闭系统设置"
-              className="rounded-md p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
               onClick={() => onOpenChange(false)}
             >
               <X className="h-4 w-4" />
             </button>
           </header>
 
-          <div className="flex gap-2 overflow-x-auto border-b border-border px-5 py-3 md:hidden">
+          <div className="flex gap-2 overflow-x-auto border-b border-slate-100 px-6 py-3.5 md:hidden">
             {settingsTabs.map((tab) => (
               <button
                 key={tab.key}
                 className={cn(
-                  'h-8 shrink-0 rounded-md px-3 text-sm font-medium',
-                  activeTab === tab.key ? 'bg-sky-50 text-sky-700' : 'text-slate-500',
+                  'h-8 shrink-0 rounded-lg px-3 text-xs font-semibold border transition duration-150',
+                  activeTab === tab.key ? 'bg-primary/10 text-primary border-primary/20 shadow-sm' : 'text-slate-500 border-transparent hover:bg-slate-50',
                 )}
                 onClick={() => setActiveTab(tab.key)}
               >
@@ -902,9 +929,9 @@ function Toggle({ checked = false }: { checked?: boolean }) {
 function Field({ label, placeholder, type = 'text' }: { label: string; placeholder?: string; type?: string }) {
   return (
     <label>
-      <span className="mb-1.5 block text-xs font-medium text-slate-500">{label}</span>
+      <span className="mb-1.5 block text-xs font-semibold text-slate-500">{label}</span>
       <input
-        className="h-9 w-full rounded-md border border-border bg-white px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+        className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-150 focus:border-primary/80 focus:ring-4 focus:ring-primary/10"
         placeholder={placeholder}
         type={type}
       />
@@ -927,8 +954,8 @@ function AlertChannelsSettings() {
           <div className="grid gap-3 p-5 md:grid-cols-2">
             <Field label="渠道名称" placeholder="Production DingTalk" />
             <label>
-              <span className="mb-1.5 block text-xs font-medium text-slate-500">渠道类型</span>
-              <select className="h-9 w-full rounded-md border border-border bg-white px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15">
+              <span className="mb-1.5 block text-xs font-semibold text-slate-500">渠道类型</span>
+              <select className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-150 focus:border-primary/80 focus:ring-4 focus:ring-primary/10">
                 <option>DingTalk</option>
                 <option>Webhook</option>
                 <option>Email</option>

@@ -41,7 +41,7 @@ export function DataTable<TData>({
   });
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <label className="relative w-full max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -49,21 +49,21 @@ export function DataTable<TData>({
             value={globalFilter}
             onChange={(event) => setGlobalFilter(event.target.value)}
             placeholder={searchPlaceholder}
-            className="h-9 w-full rounded-md border border-border bg-white pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+            className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary/80 focus:ring-4 focus:ring-primary/10"
           />
         </label>
-        <div className="whitespace-nowrap text-sm text-slate-500">
-          {table.getFilteredRowModel().rows.length} 条
+        <div className="whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-slate-400">
+          共 {table.getFilteredRowModel().rows.length} 项
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-border">
-        <table className="w-full border-collapse text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50/75 text-xs font-semibold uppercase tracking-wider text-slate-500">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <th key={header.id} className="px-4 py-3 font-semibold">
+                  <th key={header.id} className="px-5 py-3 font-semibold text-slate-600">
                     {header.isPlaceholder
                       ? null
                       : flexRender(header.column.columnDef.header, header.getContext())}
@@ -72,12 +72,12 @@ export function DataTable<TData>({
               </tr>
             ))}
           </thead>
-          <tbody className="divide-y divide-border bg-white">
+          <tbody className="divide-y divide-slate-100 bg-white">
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
-                <tr key={row.id} className="hover:bg-slate-50/70">
+                <tr key={row.id} className="transition duration-150 hover:bg-slate-50/40">
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="px-4 py-3 text-slate-700">
+                    <td key={cell.id} className="px-5 py-3.5 text-slate-600 font-medium">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}
@@ -85,7 +85,7 @@ export function DataTable<TData>({
               ))
             ) : (
               <tr>
-                <td className="px-4 py-10 text-center text-slate-500" colSpan={columns.length}>
+                <td className="px-5 py-12 text-center text-sm text-slate-400" colSpan={columns.length}>
                   暂无数据
                 </td>
               </tr>
@@ -94,20 +94,31 @@ export function DataTable<TData>({
         </table>
       </div>
 
-      <div className="flex items-center justify-end gap-2">
-        <Button
-          disabled={!table.getCanPreviousPage()}
-          onClick={() => table.previousPage()}
-          variant="ghost"
-        >
-          上一页
-        </Button>
-        <span className="text-sm text-slate-500">
-          {table.getState().pagination.pageIndex + 1} / {table.getPageCount() || 1}
-        </span>
-        <Button disabled={!table.getCanNextPage()} onClick={() => table.nextPage()} variant="ghost">
-          下一页
-        </Button>
+      <div className="flex items-center justify-between">
+        <div className="text-xs text-slate-400 font-medium">
+          显示第 {table.getState().pagination.pageIndex * table.getState().pagination.pageSize + 1} 到 {Math.min((table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize, table.getFilteredRowModel().rows.length)} 条，总 {table.getFilteredRowModel().rows.length} 条
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            disabled={!table.getCanPreviousPage()}
+            onClick={() => table.previousPage()}
+            variant="ghost"
+            className="h-8 px-2.5 text-xs text-slate-500 hover:text-slate-800 disabled:opacity-40"
+          >
+            上一页
+          </Button>
+          <span className="text-xs font-semibold text-slate-500 min-w-8 text-center px-2 py-1 rounded bg-slate-100">
+            {table.getState().pagination.pageIndex + 1} / {table.getPageCount() || 1}
+          </span>
+          <Button
+            disabled={!table.getCanNextPage()}
+            onClick={() => table.nextPage()}
+            variant="ghost"
+            className="h-8 px-2.5 text-xs text-slate-500 hover:text-slate-800 disabled:opacity-40"
+          >
+            下一页
+          </Button>
+        </div>
       </div>
     </div>
   );
