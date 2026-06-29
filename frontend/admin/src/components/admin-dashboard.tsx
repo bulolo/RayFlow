@@ -137,18 +137,23 @@ export function AdminDashboard() {
 
   return (
     <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 border-r border-slate-200/70 bg-white/95 px-4 py-6 shadow-[1px_0_5px_rgba(15,23,42,0.01)] backdrop-blur-md lg:block">
-        <div className="mb-8 flex items-center gap-3 px-2.5">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 bg-slate-950 px-4 py-6 shadow-[4px_0_24px_rgba(0,0,0,0.15)] overflow-hidden lg:block">
+        {/* 动态流动数据网格与光晕 */}
+        <div className="absolute inset-0 data-stream-bg opacity-[0.12] pointer-events-none" />
+        <div className="absolute top-[-100px] right-[-100px] w-[250px] h-[250px] rounded-full bg-primary/20 blur-[70px] pointer-events-none" />
+        <div className="absolute bottom-[-100px] left-[-100px] w-[200px] h-[200px] rounded-full bg-blue-500/10 blur-[60px] pointer-events-none" />
+
+        <div className="relative z-10 mb-8 flex items-center gap-3 px-2.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-primary to-blue-600 text-white shadow-md shadow-primary/20">
             <Waypoints className="h-5 w-5" />
           </div>
           <div>
-            <div className="text-base font-bold tracking-tight text-slate-900">RayFlow</div>
+            <div className="text-base font-bold tracking-tight text-white">RayFlow</div>
             <div className="text-[10px] font-semibold tracking-wider text-slate-400">湖仓湖流一体</div>
           </div>
         </div>
 
-        <nav className="space-y-1.5">
+        <nav className="relative z-10 space-y-1.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const selected = activeView === item.key;
@@ -159,21 +164,21 @@ export function AdminDashboard() {
                 className={cn(
                   'flex h-10 w-full items-center gap-3 rounded-lg px-3.5 text-left text-sm font-semibold transition duration-150',
                   selected
-                    ? 'bg-primary/10 text-primary border border-primary/20 shadow-[0_1px_2px_rgba(37,99,235,0.05)]'
-                    : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900',
+                    ? 'bg-primary/20 text-white border border-primary/25 shadow-md shadow-primary/10'
+                    : 'text-slate-400 hover:bg-white/5 hover:text-white',
                 )}
               >
-                <Icon className={cn('h-4.5 w-4.5 transition duration-150', selected ? 'text-primary' : 'text-slate-400 group-hover:text-slate-600')} />
+                <Icon className={cn('h-4.5 w-4.5 transition duration-150', selected ? 'text-primary' : 'text-slate-500 group-hover:text-white')} />
                 {item.label}
               </button>
             );
           })}
         </nav>
 
-        <div className="absolute bottom-6 left-4 right-4 space-y-4">
+        <div className="absolute bottom-6 left-4 right-4 space-y-4 z-10">
           <div className="space-y-1">
             <a
-              className="flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold text-slate-400 transition hover:bg-slate-50 hover:text-slate-700"
+              className="flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold text-slate-400 transition hover:bg-white/5 hover:text-white"
               href="/doc.html"
               target="_blank"
             >
@@ -181,21 +186,21 @@ export function AdminDashboard() {
               API 接口文档
             </a>
           </div>
-          <div className="border-t border-slate-100 pt-4">
+          <div className="border-t border-white/10 pt-4">
             <div className="mb-3 flex items-center justify-between">
-              <span className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-slate-400">
+              <span className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-slate-500">
                 RayFlow Console
               </span>
               <div className="flex items-center gap-1.5">
-                <span className="rounded-md border border-emerald-100 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">
+                <span className="rounded-md border border-emerald-950 bg-emerald-950/40 px-1.5 py-0.5 text-[9px] font-bold text-emerald-400">
                   DEV
                 </span>
-                <span className="rounded-md border border-blue-100 bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-blue-700">
+                <span className="rounded-md border border-blue-950 bg-blue-950/40 px-1.5 py-0.5 text-[9px] font-bold text-blue-400">
                   v{appVersion}
                 </span>
               </div>
             </div>
-            <div className="flex items-center justify-center text-[10px] font-medium text-slate-400">
+            <div className="flex items-center justify-center text-[10px] font-medium text-slate-500">
               <span>© 2026 RayFlow Team</span>
             </div>
           </div>
