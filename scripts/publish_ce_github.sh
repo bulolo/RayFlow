@@ -10,7 +10,7 @@
 set -eo pipefail
 
 # ---- 配置 ----
-SRC_BRANCH="main"
+SRC_BRANCH="ce"
 GITHUB_REMOTE="github"
 GITHUB_BRANCH="main"
 

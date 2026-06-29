@@ -8,7 +8,7 @@
 .PHONY: help dev-init prod-init dev-up dev-down dev-build dev-logs dev-clean \
 	build-backend build-admin build-website \
 	run-backend run-admin run-website \
-	gen-swagger gen-sdk publish-ce-github
+	gen-swagger gen-sdk sync-ce publish-ce-github
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -47,9 +47,12 @@ help:
 	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
 	@echo ""
+# ee-only:start
 	@echo " 🚀 [开源同步]"
-	@echo "  make publish-ce-github   同步 origin/main 代码到 GitHub 官方库"
+	@echo "  make sync-ce             将本地开发代码同步至开源 ce 分支"
+	@echo "  make publish-ce-github   同步 origin/ce 代码到 GitHub 官方库"
 	@echo ""
+# ee-only:end
 
 # ------------------------------------------------------------------------------
 # 开发/生产环境初始化
@@ -129,5 +132,10 @@ gen-swagger:
 gen-sdk:
 	OPENAPI_URL=$(OPENAPI_URL) python3 scripts/generate_sdk.py
 
+# ee-only:start
+sync-ce:
+	@bash scripts/sync_ce.sh
+
 publish-ce-github:
 	@bash scripts/publish_ce_github.sh
+# ee-only:end
