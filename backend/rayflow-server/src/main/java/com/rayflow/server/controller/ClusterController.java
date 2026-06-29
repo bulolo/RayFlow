@@ -1,0 +1,63 @@
+package com.rayflow.server.controller;
+
+import com.rayflow.common.result.R;
+import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.service.FlinkClusterService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/**
+ * Flink 集群管理
+ */
+@Tag(name = "Flink 集群管理")
+@RestController
+@RequestMapping("/api/flink/clusters")
+@RequiredArgsConstructor
+public class ClusterController {
+
+    private final FlinkClusterService clusterService;
+
+    @Operation(summary = "获取集群列表")
+    @GetMapping
+    public R<List<FlinkCluster>> list() {
+        return R.ok(clusterService.list());
+    }
+
+    @Operation(summary = "获取集群详情")
+    @GetMapping("/{id}")
+    public R<FlinkCluster> detail(@PathVariable Long id) {
+        return R.ok(clusterService.getById(id));
+    }
+
+    @Operation(summary = "添加集群")
+    @PostMapping
+    public R<Void> create(@RequestBody FlinkCluster cluster) {
+        clusterService.save(cluster);
+        return R.ok();
+    }
+
+    @Operation(summary = "更新集群")
+    @PutMapping("/{id}")
+    public R<Void> update(@PathVariable Long id, @RequestBody FlinkCluster cluster) {
+        cluster.setId(id);
+        clusterService.updateById(cluster);
+        return R.ok();
+    }
+
+    @Operation(summary = "检查集群连通性")
+    @PostMapping("/{id}/check")
+    public R<Boolean> check(@PathVariable Long id) {
+        return R.ok(clusterService.checkCluster(id));
+    }
+
+    @Operation(summary = "删除集群")
+    @DeleteMapping("/{id}")
+    public R<Void> delete(@PathVariable Long id) {
+        clusterService.removeById(id);
+        return R.ok();
+    }
+}

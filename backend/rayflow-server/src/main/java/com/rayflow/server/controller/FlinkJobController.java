@@ -1,0 +1,79 @@
+package com.rayflow.server.controller;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.rayflow.common.result.R;
+import com.rayflow.server.model.dto.SavepointRequest;
+import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.service.FlinkSavepointService;
+import com.rayflow.server.service.FlinkJobService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * Flink 作业管理
+ */
+@Tag(name = "Flink 作业管理")
+@RestController
+@RequestMapping("/api/flink/jobs")
+@RequiredArgsConstructor
+public class FlinkJobController {
+
+    private final FlinkJobService flinkJobService;
+    private final FlinkSavepointService flinkSavepointService;
+
+    @Operation(summary = "分页查询作业列表")
+    @GetMapping
+    public R<IPage<FlinkJob>> list(
+            @RequestParam(defaultValue = "1") int current,
+            @RequestParam(defaultValue = "20") int size) {
+        Page<FlinkJob> page = new Page<>(current, size);
+        return R.ok(flinkJobService.pageJobs(page));
+    }
+
+    @Operation(summary = "获取作业详情")
+    @GetMapping("/{id}")
+    public R<FlinkJob> detail(@PathVariable Long id) {
+        return R.ok(flinkJobService.getById(id));
+    }
+
+    @Operation(summary = "提交作业")
+    @PostMapping
+    public R<FlinkJob> submit(@RequestBody FlinkJob job) {
+        return R.ok(flinkJobService.submitJob(job));
+    }
+
+    @Operation(summary = "更新作业")
+    @PutMapping("/{id}")
+    public R<Void> update(@PathVariable Long id, @RequestBody FlinkJob job) {
+        job.setId(id);
+        flinkJobService.updateById(job);
+        return R.ok();
+    }
+
+    @Operation(summary = "取消作业")
+    @PostMapping("/{id}/cancel")
+    public R<Void> cancel(@PathVariable Long id) {
+        flinkJobService.cancelJob(id);
+        return R.ok();
+    }
+
+    @Operation(summary = "触发 Savepoint")
+    @PostMapping("/{id}/savepoints")
+    public R<Object> triggerSavepoint(@PathVariable Long id, @RequestBody SavepointRequest request) {
+        return R.ok(flinkSavepointService.trigger(
+                id,
+                request.getTargetDirectory(),
+                Boolean.TRUE.equals(request.getCancelJob())
+        ));
+    }
+
+    @Operation(summary = "删除作业")
+    @DeleteMapping("/{id}")
+    public R<Void> delete(@PathVariable Long id) {
+        flinkJobService.removeById(id);
+        return R.ok();
+    }
+}

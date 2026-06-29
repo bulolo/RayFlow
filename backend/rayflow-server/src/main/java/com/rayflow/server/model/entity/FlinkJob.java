@@ -1,0 +1,69 @@
+package com.rayflow.server.model.entity;
+
+import com.baomidou.mybatisplus.annotation.*;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+
+/**
+ * Flink 作业实体
+ */
+@Data
+@TableName("rf_flink_job")
+public class FlinkJob {
+
+    @TableId(type = IdType.AUTO)
+    private Long id;
+
+    /** 项目 ID */
+    private Long projectId;
+
+    /** 作业名称 */
+    private String jobName;
+
+    /** 作业类型: JAR / SQL */
+    @TableField("job_type")
+    private String jobType;
+
+    /** 执行模式: standalone / yarn-session / yarn-per-job / k8s-session / k8s-application */
+    private String executionMode;
+
+    /** Flink 集群 ID */
+    private Long clusterId;
+
+    /** Flink Job ID (运行后分配) */
+    private String flinkJobId;
+
+    /** 作业状态: CREATED / RUNNING / FINISHED / FAILED / CANCELED / SUSPENDED */
+    private String status;
+
+    /** JAR 路径或 SQL 内容 */
+    private String content;
+
+    /** 启动参数 (JSON) */
+    private String args;
+
+    /** Flink 配置 (JSON) */
+    private String flinkConfig;
+
+    /** 并行度 */
+    private Integer parallelism;
+
+    /** 最后 Savepoint 路径 */
+    private String savepointPath;
+
+    /** 描述 */
+    private String description;
+
+    /** 创建人 */
+    private Long createdBy;
+
+    @TableField(fill = FieldFill.INSERT)
+    private LocalDateTime createdAt;
+
+    @TableField(fill = FieldFill.INSERT_UPDATE)
+    private LocalDateTime updatedAt;
+
+    @TableLogic
+    private Integer deleted;
+}

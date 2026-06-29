@@ -1,0 +1,13 @@
+package com.rayflow.server.service;
+
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.rayflow.server.mapper.UserMapper;
+import com.rayflow.server.model.entity.User;
+import org.springframework.stereotype.Service;
+
+/**
+ * 用户服务
+ */
+@Service
+public class UserService extends ServiceImpl<UserMapper, User> {
+}

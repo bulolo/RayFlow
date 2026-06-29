@@ -1,0 +1,6 @@
+# syntax=docker/dockerfile:1.7
+FROM maven:3.9-eclipse-temurin-17
+WORKDIR /app
+COPY . .
+EXPOSE 3000
+CMD ["sh", "-c", "mvn -pl rayflow-server -am package -DskipTests && java -jar rayflow-server/target/*.jar"]

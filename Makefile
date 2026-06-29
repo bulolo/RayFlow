@@ -1,0 +1,89 @@
+# ==============================================================================
+# Makefile - RayFlow 项目管理脚本
+# ==============================================================================
+# 支持环境: macOS, Linux
+# 核心功能: 开发环境启停, 后端/前端构建, 代码生成
+# ==============================================================================
+
+.PHONY: help dev-up dev-down dev-build dev-logs dev-clean \
+	build-backend build-admin build-website \
+	run-backend run-admin run-website
+
+# ------------------------------------------------------------------------------
+# 基础配置
+# ------------------------------------------------------------------------------
+DEV_COMPOSE := docker compose -f docker-compose.dev.yml
+
+# ------------------------------------------------------------------------------
+# 帮助信息
+# ------------------------------------------------------------------------------
+help:
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@echo " 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台"
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@echo ""
+	@echo " 🛠️  [开发环境]"
+	@echo "  make dev-up              启动全栈开发环境 (Docker Compose)"
+	@echo "  make dev-down            停止开发环境"
+	@echo "  make dev-build           构建开发环境镜像"
+	@echo "  make dev-logs            查看开发环境日志"
+	@echo "  make dev-clean           清理开发环境 (含数据卷)"
+	@echo ""
+	@echo " 🔨 [本地构建]"
+	@echo "  make build-backend       编译后端 (Maven)"
+	@echo "  make build-admin         构建前端 Admin"
+	@echo "  make build-website       构建前端 Website"
+	@echo ""
+	@echo " 🚀 [本地运行]"
+	@echo "  make run-backend         本地启动后端"
+	@echo "  make run-admin           本地启动 Admin 前端"
+	@echo "  make run-website         本地启动 Website"
+	@echo ""
+
+# ------------------------------------------------------------------------------
+# 开发环境 (Docker Compose)
+# ------------------------------------------------------------------------------
+dev-up:
+	@echo "🐳 [DEV] 正在启动 RayFlow 开发环境..."
+	@echo "    - 统一入口: http://localhost:8080"
+	@echo "    - API(直连): http://localhost:3000"
+	@echo "    - Admin(容器内): admin:8001"
+	@echo "    - Postgres: localhost:5433"
+	$(DEV_COMPOSE) up --build
+
+dev-down:
+	$(DEV_COMPOSE) down
+
+dev-build:
+	$(DEV_COMPOSE) build
+
+dev-logs:
+	$(DEV_COMPOSE) logs -f
+
+dev-clean:
+	$(DEV_COMPOSE) down -v --remove-orphans
+	@echo "✅ 开发环境已清理"
+
+# ------------------------------------------------------------------------------
+# 本地构建
+# ------------------------------------------------------------------------------
+build-backend:
+	cd backend && mvn clean package -DskipTests
+
+build-admin:
+	cd frontend/admin && pnpm install && pnpm build
+
+build-website:
+	cd frontend/website && pnpm install && pnpm build
+
+# ------------------------------------------------------------------------------
+# 本地运行
+# ------------------------------------------------------------------------------
+run-backend:
+	cd backend && mvn -pl rayflow-server -am spring-boot:run
+
+run-admin:
+	cd frontend/admin && pnpm dev -- --port 8001
+
+run-website:
+	cd frontend/website && pnpm dev
