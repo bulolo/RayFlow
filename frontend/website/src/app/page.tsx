@@ -19,6 +19,8 @@ function FeatureCard({ icon, title, description }: FeatureCardProps) {
   );
 }
 
+const docsUrl = process.env.NEXT_PUBLIC_DOCS_URL || 'http://localhost:8003';
+
 export default function Home() {
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [email, setEmail] = useState('');
@@ -55,7 +57,7 @@ export default function Home() {
           <a href="#features" className="nav-item">产品特性</a>
           <a href="#pricing" className="nav-item">部署方案</a>
           <a href="#contact-demo" onClick={handleScrollToForm} className="nav-item">预约演示</a>
-          <a href="/docs" className="nav-item">文档</a>
+          <a href={docsUrl} className="nav-item">文档</a>
         </nav>
         <div className="nav-actions">
           <a href="http://localhost:8080/login" className="btn-ghost">登录控制台</a>
@@ -244,7 +246,7 @@ export default function Home() {
           <div className="footer-column">
             <h4>开发资源</h4>
             <ul>
-              <li><a href="/docs">产品文档</a></li>
+              <li><a href={docsUrl}>产品文档</a></li>
               <li><a href="https://github.com/bulolo/RayFlow" target="_blank" rel="noopener noreferrer">GitHub 源码</a></li>
               <li><a href="https://flink.apache.org" target="_blank" rel="noopener noreferrer">Apache Flink</a></li>
             </ul>

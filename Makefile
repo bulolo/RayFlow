@@ -2,18 +2,23 @@
 # Makefile - RayFlow 项目管理脚本
 # ==============================================================================
 # 支持环境: macOS, Linux
-# 核心功能: 开发环境启停, 后端/前端构建, 代码生成
+# 核心功能: 开发环境启停, 生产环境部署, 静态站点, 后端/前端构建, 代码生成
 # ==============================================================================
 
-.PHONY: help dev-init prod-init dev-up dev-down dev-build dev-logs dev-clean \
-	build-backend build-admin build-website \
-	run-backend run-admin run-website \
+.PHONY: help \
+	check-dev-env dev-init dev-up dev-down dev-build dev-rebuild dev-restart dev-restart-backend dev-logs dev-logs-backend dev-clean \
+	check-prod-env prod-init prod-up prod-up-build prod-down prod-rebuild prod-restart prod-logs prod-clean \
+	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
+	build-backend build-admin build-docs build-website \
+	run-backend run-admin run-docs run-website \
 	gen-swagger gen-sdk sync-ce publish-ce-github set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
 # ------------------------------------------------------------------------------
 DEV_COMPOSE := docker compose -f docker-compose.dev.yml
+PROD_COMPOSE := docker compose -f deploy/docker-compose.yml
+STATIC_COMPOSE := docker compose -f deploy/docker-compose.static.yml
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 
 # ------------------------------------------------------------------------------
@@ -32,17 +37,39 @@ help:
 	@echo "  make dev-up              启动全栈开发环境 (Docker Compose)"
 	@echo "  make dev-down            停止开发环境"
 	@echo "  make dev-build           构建开发环境镜像"
+	@echo "  make dev-rebuild         重建并后台启动开发环境"
+	@echo "  make dev-restart         重启开发环境所有服务"
+	@echo "  make dev-restart-backend 仅重启后端服务"
 	@echo "  make dev-logs            查看开发环境日志"
+	@echo "  make dev-logs-backend    查看后端服务日志"
 	@echo "  make dev-clean           清理开发环境 (含数据卷)"
+	@echo ""
+	@echo " 🚀 [生产环境]"
+	@echo "  make prod-init           初始化生产环境配置"
+	@echo "  make prod-up             启动生产集群 (拉取远端镜像)"
+	@echo "  make prod-up-build       本地构建并启动生产集群"
+	@echo "  make prod-rebuild        无缓存重新构建并启动生产环境"
+	@echo "  make prod-down           停止生产集群"
+	@echo "  make prod-restart        重启生产环境所有服务"
+	@echo "  make prod-logs           查看生产环境日志"
+	@echo "  make prod-clean          清理生产环境 (含数据卷，危险)"
+	@echo ""
+	@echo " 🌐 [静态站点]"
+	@echo "  make prod-static-up       启动 Docs 文档站 + Website 官网 (拉取远端镜像)"
+	@echo "  make prod-static-up-build 本地构建并启动 Docs 文档站 + Website 官网"
+	@echo "  make prod-static-down     停止 Docs 文档站 + Website 官网"
+	@echo "  make prod-static-logs     查看 Docs 文档站 + Website 官网日志"
 	@echo ""
 	@echo " 🔨 [本地构建]"
 	@echo "  make build-backend       编译后端 (Maven)"
 	@echo "  make build-admin         构建前端 Admin"
+	@echo "  make build-docs          构建 Docs 文档站"
 	@echo "  make build-website       构建前端 Website"
 	@echo ""
 	@echo " 🚀 [本地运行]"
 	@echo "  make run-backend         本地启动后端"
 	@echo "  make run-admin           本地启动 Admin 前端"
+	@echo "  make run-docs            本地启动 Docs 文档站"
 	@echo "  make run-website         本地启动 Website"
 	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
@@ -60,6 +87,13 @@ help:
 # ------------------------------------------------------------------------------
 # 开发/生产环境初始化
 # ------------------------------------------------------------------------------
+check-dev-env:
+	@if [ ! -f "backend/.env" ]; then \
+		echo "❌ [RayFlow] 错误: 未检测到开发环境配置文件 backend/.env"; \
+		echo "💡 [RayFlow] 请先执行 'make dev-init' 生成配置文件。"; \
+		exit 1; \
+	fi
+
 dev-init:
 	@echo "🔧 [RayFlow] 正在初始化开发环境配置..."
 	@if [ ! -f "backend/.env" ]; then \
@@ -67,6 +101,12 @@ dev-init:
 		echo "✅ 开发环境配置文件已生成: backend/.env"; \
 	else \
 		echo "💡 backend/.env 已存在，跳过拷贝。"; \
+	fi
+
+check-prod-env:
+	@if [ ! -f "deploy/.env" ]; then \
+		echo "❌ [RayFlow] 未找到 deploy/.env，请先执行: make prod-init"; \
+		exit 1; \
 	fi
 
 prod-init:
@@ -81,26 +121,103 @@ prod-init:
 # ------------------------------------------------------------------------------
 # 开发环境 (Docker Compose)
 # ------------------------------------------------------------------------------
-dev-up: dev-init
+dev-up: check-dev-env
 	@echo "🐳 [DEV] 正在启动 RayFlow 开发环境..."
 	@echo "    - 统一入口: http://localhost:8080"
 	@echo "    - API(直连): http://localhost:3000"
 	@echo "    - Admin(容器内): admin:8001"
+	@echo "    - Docs: http://localhost:8003"
+	@echo "    - Website: http://localhost:8004"
 	@echo "    - Postgres: localhost:5433"
 	$(DEV_COMPOSE) up --build
 
 dev-down:
-	$(DEV_COMPOSE) down
+	@echo "🛑 [DEV] 正在停止 RayFlow 开发环境..."
+	$(DEV_COMPOSE) down --remove-orphans
 
-dev-build:
+dev-build: check-dev-env
+	@echo "🐳 [DEV] 正在构建 RayFlow 开发镜像..."
 	$(DEV_COMPOSE) build
+
+dev-rebuild: check-dev-env
+	@echo "🔧 [DEV] 正在重建并后台启动 RayFlow 开发环境..."
+	$(DEV_COMPOSE) up -d --build
+
+dev-restart:
+	$(DEV_COMPOSE) restart
+
+dev-restart-backend:
+	$(DEV_COMPOSE) restart backend
 
 dev-logs:
 	$(DEV_COMPOSE) logs -f
 
+dev-logs-backend:
+	$(DEV_COMPOSE) logs -f backend
+
 dev-clean:
+	@echo "🧹 [DEV] 正在尝试清理 RayFlow 开发环境..."
+	@echo "⚠️  警告：此操作将删除开发环境容器和数据卷。"
+	@read -p "您确定要继续吗？[y/N] " ans && [ $${ans:-N} = y ] || (echo "❌ 操作已取消"; exit 1)
 	$(DEV_COMPOSE) down -v --remove-orphans
 	@echo "✅ 开发环境已清理"
+
+# ------------------------------------------------------------------------------
+# 生产环境 (Docker Compose)
+# ------------------------------------------------------------------------------
+prod-up: check-prod-env
+	@echo "🚀 [PROD] 正在启动 RayFlow 生产集群..."
+	$(PROD_COMPOSE) pull
+	$(PROD_COMPOSE) up -d
+	@echo "✅ RayFlow 生产集群已启动"
+
+prod-up-build: check-prod-env
+	@echo "🚀 [PROD] 本地构建并启动 RayFlow 生产集群..."
+	$(PROD_COMPOSE) up -d --build
+	@echo "✅ RayFlow 生产集群已启动"
+
+prod-rebuild: check-prod-env
+	@echo "🔧 [PROD] 无缓存重新构建 RayFlow 生产环境..."
+	$(PROD_COMPOSE) build --no-cache
+	$(PROD_COMPOSE) up -d
+
+prod-down: check-prod-env
+	@echo "🛑 [PROD] 正在停止 RayFlow 生产集群..."
+	$(PROD_COMPOSE) down --remove-orphans
+
+prod-restart: check-prod-env
+	$(PROD_COMPOSE) restart
+
+prod-logs: check-prod-env
+	$(PROD_COMPOSE) logs -f
+
+prod-clean: check-prod-env
+	@echo "🛑 [危险] 正在尝试清理 RayFlow 生产环境..."
+	@echo "⚠️  警告：此操作将删除生产环境容器和数据卷。"
+	@read -p "您确定要继续吗？[y/N] " ans && [ $${ans:-N} = y ] || (echo "❌ 操作已取消"; exit 1)
+	$(PROD_COMPOSE) down -v --remove-orphans
+	@echo "✅ 生产环境已清理"
+
+# ------------------------------------------------------------------------------
+# 静态站点 (Docs + Website)
+# ------------------------------------------------------------------------------
+prod-static-up:
+	@echo "🌐 [STATIC] 正在启动 RayFlow Docs 文档站 + Website 官网..."
+	$(STATIC_COMPOSE) pull
+	$(STATIC_COMPOSE) up -d
+	@echo "✅ RayFlow Docs 文档站 + Website 官网已启动"
+
+prod-static-up-build:
+	@echo "🌐 [STATIC] 本地构建并启动 RayFlow Docs 文档站 + Website 官网..."
+	$(STATIC_COMPOSE) up -d --build
+	@echo "✅ RayFlow Docs 文档站 + Website 官网已启动"
+
+prod-static-down:
+	@echo "🛑 [STATIC] 正在停止 RayFlow Docs 文档站 + Website 官网..."
+	$(STATIC_COMPOSE) down
+
+prod-static-logs:
+	$(STATIC_COMPOSE) logs -f
 
 # ------------------------------------------------------------------------------
 # 本地构建
@@ -110,6 +227,9 @@ build-backend:
 
 build-admin:
 	cd frontend/admin && pnpm install && pnpm build
+
+build-docs:
+	cd frontend/docs && pnpm install && pnpm docs:build
 
 build-website:
 	cd frontend/website && pnpm install && pnpm build
@@ -122,6 +242,9 @@ run-backend:
 
 run-admin:
 	cd frontend/admin && pnpm dev
+
+run-docs:
+	cd frontend/docs && pnpm docs:dev --host 0.0.0.0 --port 8003
 
 run-website:
 	cd frontend/website && pnpm dev

@@ -13,7 +13,7 @@ RayFlow 是一个面向流处理与流式数据湖的统一开发与任务管理
 
 [English](./README_EN.md) | 简体中文
 
-[开源仓库](https://github.com/bulolo/RayFlow) | [官网首页](http://localhost:8004) | [管理后台](http://localhost:8080)
+[开源仓库](https://github.com/bulolo/RayFlow) | [官网首页](http://localhost:8004) | [文档站](http://localhost:8003) | [管理后台](http://localhost:8080)
 
 <p>
   <a href="https://github.com/bulolo/RayFlow">
@@ -89,6 +89,7 @@ RayFlow/
 │
 ├── frontend/
 │   ├── admin/                      # 🎯 后台管理控制台 (Next.js 16, 端口: 8001)
+│   ├── docs/                       # 📚 文档站点 (VitePress, 端口: 8003)
 │   └── website/                    # 🌐 官方展示推广网站 (Next.js 16, 端口: 8004)
 │
 ├── deploy/                         # 🚀 生产环境部署配置 (Dockerfile / Docker Compose / Nginx)
@@ -124,6 +125,7 @@ make dev-up
 ```
 服务启动完毕后，可在本地浏览器访问以下入口：
 - 🎯 **Admin 控制台**: http://localhost:8080
+- 📚 **Docs 文档站**: http://localhost:8003
 - 🌐 **Website 官网**: http://localhost:8004
 - 🚀 **后端 API (直连)**: http://localhost:3000
 - 🐘 **PostgreSQL**: localhost:5433
@@ -137,9 +139,13 @@ make dev-up
 | 命令 | 执行动作说明 |
 |------|------|
 | `make dev-init` | **配置初始化**：自动检测并生成 `backend/.env` 连接配置。 |
-| `make dev-up` | **启动开发全栈**：自动执行 dev-init 并启动所有服务，前台输出聚合日志。 |
+| `make dev-up` | **启动开发全栈**：启动后端、Admin、Docs、Nginx、Postgres、Redis，前台输出聚合日志。 |
 | `make dev-down` | **停止服务**：停止开发容器，保留数据卷，下次启动数据不丢失。 |
 | `make dev-clean` | **重置开发环境**：停止容器并彻底清空数据卷（⚠️ Postgres 库数据将丢失）。 |
+| `make prod-up-build` | **生产环境本地构建启动**：按 `deploy/docker-compose.yml` 构建并后台启动生产集群。 |
+| `make prod-static-up-build` | **静态站点本地构建启动**：按 OwlApi 模式构建并启动 Docs 文档站与 Website 官网。 |
+| `make build-docs` | **构建文档站**：本地构建 VitePress 静态文档。 |
+| `make run-docs` | **运行文档站**：本地启动 VitePress 开发服务，默认 `http://localhost:8003`。 |
 | `make sync-ce` | **开源脱水过滤**：*(仅限 ee 分支)* 自动物理清除私有脚本与 Makefile EE 标记，生成开源 `ce` 分支推至 Codeup。 |
 | `make publish-ce-github` | **同步推送**：拉取最新 Codeup 的 `ce` 代码，比对 Commit 差异并推送到 GitHub 开源官方库。 |
 
