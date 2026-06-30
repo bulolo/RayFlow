@@ -33,29 +33,27 @@ public class PaimonController {
     @Operation(summary = "获取 Catalog 详情", operationId = "getPaimonCatalog")
     @GetMapping("/{id}")
     public R<PaimonCatalog> detail(@PathVariable Long id) {
-        return R.ok(paimonCatalogService.getById(id));
+        return R.ok(paimonCatalogService.getRequired(id));
     }
 
     @Operation(summary = "创建 Catalog", operationId = "createPaimonCatalog")
     @PostMapping
     public R<Void> create(@Valid @RequestBody PaimonCatalogRequest request) {
-        paimonCatalogService.save(toEntity(request));
+        paimonCatalogService.createCatalog(toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "更新 Catalog", operationId = "updatePaimonCatalog")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody PaimonCatalogRequest request) {
-        PaimonCatalog catalog = toEntity(request);
-        catalog.setId(id);
-        paimonCatalogService.updateById(catalog);
+        paimonCatalogService.updateCatalog(id, toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "删除 Catalog", operationId = "deletePaimonCatalog")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
-        paimonCatalogService.removeById(id);
+        paimonCatalogService.deleteCatalog(id);
         return R.ok();
     }
 
