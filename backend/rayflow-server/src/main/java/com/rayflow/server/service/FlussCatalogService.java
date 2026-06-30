@@ -5,21 +5,37 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlussCatalogMapper;
 import com.rayflow.server.model.entity.FlussCatalog;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.util.List;
 
 /**
  * Fluss Catalog 服务
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class FlussCatalogService extends ServiceImpl<FlussCatalogMapper, FlussCatalog> {
 
+    private final TenantAccessService tenantAccessService;
+
+    public List<FlussCatalog> listCurrentTenantCatalogs() {
+        return lambdaQuery()
+                .eq(FlussCatalog::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .orderByDesc(FlussCatalog::getId)
+                .list();
+    }
+
     public FlussCatalog getRequired(Long id) {
-        FlussCatalog catalog = getById(id);
+        FlussCatalog catalog = lambdaQuery()
+                .eq(FlussCatalog::getId, id)
+                .eq(FlussCatalog::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .last("LIMIT 1")
+                .one();
         if (catalog == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
@@ -28,14 +44,14 @@ public class FlussCatalogService extends ServiceImpl<FlussCatalogMapper, FlussCa
 
     public void createCatalog(FlussCatalog catalog) {
         validateCatalog(catalog, null);
+        catalog.setTenantId(tenantAccessService.requireCurrentTenantId());
         save(catalog);
     }
 
     public void updateCatalog(Long id, FlussCatalog catalog) {
-        if (getById(id) == null) {
-            throw new BusinessException(ResultCode.NOT_FOUND);
-        }
-        catalog.setId(id);
+        FlussCatalog existing = getRequired(id);
+        catalog.setId(existing.getId());
+        catalog.setTenantId(existing.getTenantId());
         validateCatalog(catalog, id);
         updateById(catalog);
     }
@@ -74,6 +90,7 @@ public class FlussCatalogService extends ServiceImpl<FlussCatalogMapper, FlussCa
 
     private void validateCatalog(FlussCatalog catalog, Long currentId) {
         Long duplicateCount = lambdaQuery()
+                .eq(FlussCatalog::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .eq(FlussCatalog::getCatalogName, catalog.getCatalogName())
                 .ne(currentId != null, FlussCatalog::getId, currentId)
                 .count();

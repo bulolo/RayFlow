@@ -28,7 +28,7 @@ public class PaimonController {
     @Operation(summary = "获取 Catalog 列表", operationId = "listPaimonCatalogs")
     @GetMapping
     public R<List<PaimonCatalog>> list() {
-        return R.ok(paimonCatalogService.list());
+        return R.ok(paimonCatalogService.listCurrentTenantCatalogs());
     }
 
     @Operation(summary = "获取 Catalog 详情", operationId = "getPaimonCatalog")

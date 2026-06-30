@@ -184,30 +184,30 @@ export function PaimonPanel() {
     <div className="space-y-5">
       <section className="grid gap-4 md:grid-cols-3">
         <Card className="p-4">
-          <div className="text-sm text-slate-500 font-semibold">Catalogs</div>
+          <div className="text-sm text-slate-500 font-semibold">目录数量</div>
           <div className="mt-2 text-2xl font-bold text-slate-900">{currentCatalogs.length}</div>
           <div className="mt-1 text-xs text-slate-400 font-semibold">湖仓入口</div>
         </Card>
         <Card className="p-4">
-          <div className="text-sm text-slate-500 font-semibold">Warehouse</div>
+          <div className="text-sm text-slate-500 font-semibold">存储路径</div>
           <div className="mt-2 text-2xl font-bold text-slate-900">{currentCatalogs.filter((catalog) => catalog.warehouse).length}</div>
           <div className="mt-1 text-xs text-slate-400 font-semibold">已配置路径</div>
         </Card>
         <Card className="p-4">
           <div className="text-sm text-slate-500 font-semibold">启用中</div>
           <div className="mt-2 text-2xl font-bold text-slate-900">{activeCount}</div>
-          <div className="mt-1 text-xs text-slate-400 font-semibold">可用 Catalog</div>
+          <div className="mt-1 text-xs text-slate-400 font-semibold">可用目录</div>
         </Card>
       </section>
 
       <Card className="p-5">
-        <div className="mb-5 flex items-center justify-between">
+        <div className="mb-5 flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Catalog 管理</h2>
-            <p className="text-sm text-slate-500 font-medium">登记 Catalog、Warehouse 和对象存储连接参数。</p>
+            <div className="label-xs">Paimon 目录</div>
+            <p className="mt-1 text-sm font-medium text-slate-500">管理 Catalog、Warehouse 和对象存储连接参数。</p>
           </div>
           <Button onClick={openCreate} variant="primary" className="rounded-lg">
-            新建 Catalog
+            添加 Catalog
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -221,7 +221,7 @@ export function PaimonPanel() {
         />
       </Card>
 
-      <Modal disabled={saving} onOpenChange={setCreateOpen} onSubmit={handleCreate} open={createOpen} submitLabel="创建 Catalog" title="新建 Paimon Catalog">
+      <Modal disabled={saving} onOpenChange={setCreateOpen} onSubmit={handleCreate} open={createOpen} submitLabel="添加 Catalog" title="添加 Paimon Catalog">
         <PaimonCatalogForm error={formError} form={createForm} onChange={setCreateForm} />
       </Modal>
 

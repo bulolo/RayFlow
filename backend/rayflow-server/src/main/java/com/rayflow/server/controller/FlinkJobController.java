@@ -39,7 +39,7 @@ public class FlinkJobController {
     @Operation(summary = "获取作业详情", operationId = "getFlinkJob")
     @GetMapping("/{id}")
     public R<FlinkJob> detail(@PathVariable Long id) {
-        return R.ok(flinkJobService.getById(id));
+        return R.ok(flinkJobService.getRequired(id));
     }
 
     @Operation(summary = "提交作业", operationId = "submitFlinkJob")
@@ -51,8 +51,11 @@ public class FlinkJobController {
     @Operation(summary = "更新作业", operationId = "updateFlinkJob")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlinkJobRequest request) {
+        FlinkJob existing = flinkJobService.getRequired(id);
         FlinkJob job = toEntity(request);
-        job.setId(id);
+        job.setId(existing.getId());
+        job.setTenantId(existing.getTenantId());
+        job.setCreatedBy(existing.getCreatedBy());
         flinkJobService.updateById(job);
         return R.ok();
     }
@@ -77,6 +80,7 @@ public class FlinkJobController {
     @Operation(summary = "删除作业", operationId = "deleteFlinkJob")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
+        flinkJobService.getRequired(id);
         flinkJobService.removeById(id);
         return R.ok();
     }

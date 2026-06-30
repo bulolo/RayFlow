@@ -27,7 +27,7 @@ public class FlussCatalogController {
     @Operation(summary = "获取 Catalog 列表", operationId = "listFlussCatalogs")
     @GetMapping
     public R<List<FlussCatalog>> list() {
-        return R.ok(flussCatalogService.list());
+        return R.ok(flussCatalogService.listCurrentTenantCatalogs());
     }
 
     @Operation(summary = "获取 Catalog 详情", operationId = "getFlussCatalog")
@@ -59,6 +59,7 @@ public class FlussCatalogController {
     @Operation(summary = "删除 Catalog", operationId = "deleteFlussCatalog")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
+        flussCatalogService.getRequired(id);
         flussCatalogService.removeById(id);
         return R.ok();
     }

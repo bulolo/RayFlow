@@ -1,0 +1,70 @@
+package com.rayflow.server.config;
+
+import com.rayflow.server.model.entity.Tenant;
+import com.rayflow.server.model.entity.TenantUser;
+import com.rayflow.server.model.entity.User;
+import com.rayflow.server.service.TenantService;
+import com.rayflow.server.service.TenantUserService;
+import com.rayflow.server.service.UserService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+@Slf4j
+@Component
+@Order(20)
+@RequiredArgsConstructor
+public class BootstrapTenantInitializer implements ApplicationRunner {
+
+    private final TenantService tenantService;
+    private final TenantUserService tenantUserService;
+    private final UserService userService;
+
+    @Override
+    public void run(ApplicationArguments args) {
+        Tenant tenant = tenantService.lambdaQuery()
+                .eq(Tenant::getTenantSlug, "default")
+                .last("LIMIT 1")
+                .one();
+
+        if (tenant == null) {
+            tenant = new Tenant();
+            tenant.setTenantName("默认组织");
+            tenant.setTenantSlug("default");
+            tenant.setStatus("ACTIVE");
+            tenant.setDescription("系统初始化默认组织");
+            tenantService.save(tenant);
+            log.info("Bootstrap default tenant created");
+        }
+
+        List<User> users = userService.list();
+        for (User user : users) {
+            boolean exists = tenantUserService.lambdaQuery()
+                    .eq(TenantUser::getTenantId, tenant.getId())
+                    .eq(TenantUser::getUserId, user.getId())
+                    .exists();
+            if (!exists) {
+                TenantUser membership = new TenantUser();
+                membership.setTenantId(tenant.getId());
+                membership.setUserId(user.getId());
+                membership.setTenantRole(resolveTenantRole(user));
+                tenantUserService.save(membership);
+            }
+        }
+    }
+
+    private static String resolveTenantRole(User user) {
+        if ("superadmin@rayflow.cn".equalsIgnoreCase(user.getUsername())) {
+            return "ADMIN";
+        }
+        if ("admin@rayflow.cn".equalsIgnoreCase(user.getUsername())) {
+            return "ADMIN";
+        }
+        return "ADMIN".equalsIgnoreCase(user.getRole()) ? "ADMIN" : "USER";
+    }
+}

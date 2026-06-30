@@ -33,6 +33,9 @@ public class FlinkCluster {
     /** 描述 */
     private String description;
 
+    /** 租户 ID */
+    private Long tenantId;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 

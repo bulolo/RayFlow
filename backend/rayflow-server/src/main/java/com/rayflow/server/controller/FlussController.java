@@ -27,38 +27,33 @@ public class FlussController {
     @Operation(summary = "获取 Topic 列表", operationId = "listFlussTopics")
     @GetMapping
     public R<List<FlussTopic>> list(@RequestParam(required = false) Long catalogId) {
-        if (catalogId != null) {
-            return R.ok(flussTopicService.lambdaQuery().eq(FlussTopic::getCatalogId, catalogId).list());
-        }
-        return R.ok(flussTopicService.list());
+        return R.ok(flussTopicService.listTopics(catalogId));
     }
 
     @Operation(summary = "获取 Topic 详情", operationId = "getFlussTopic")
     @GetMapping("/{id}")
     public R<FlussTopic> detail(@PathVariable Long id) {
-        return R.ok(flussTopicService.getById(id));
+        return R.ok(flussTopicService.getRequired(id));
     }
 
     @Operation(summary = "创建 Topic", operationId = "createFlussTopic")
     @PostMapping
     public R<Void> create(@Valid @RequestBody FlussTopicRequest request) {
-        flussTopicService.save(toEntity(request));
+        flussTopicService.createTopic(toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "更新 Topic", operationId = "updateFlussTopic")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlussTopicRequest request) {
-        FlussTopic topic = toEntity(request);
-        topic.setId(id);
-        flussTopicService.updateById(topic);
+        flussTopicService.updateTopic(id, toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "删除 Topic", operationId = "deleteFlussTopic")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
-        flussTopicService.removeById(id);
+        flussTopicService.deleteTopic(id);
         return R.ok();
     }
 

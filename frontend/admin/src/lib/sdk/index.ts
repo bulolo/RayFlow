@@ -6,6 +6,8 @@ export * from './flink-job-management';
 export * from './fluss-catalog-management';
 export * from './fluss-management';
 export * from './paimon-management';
+export * from './platform-tenant-management';
 export * from './project-management';
 export * from './system';
+export * from './tenant-management';
 export * from './user-management';

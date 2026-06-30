@@ -17,12 +17,37 @@ CREATE TABLE IF NOT EXISTS rf_user (
     deleted         INT          NOT NULL DEFAULT 0
 );
 
+-- 组织表
+CREATE TABLE IF NOT EXISTS rf_tenant (
+    id              BIGSERIAL PRIMARY KEY,
+    tenant_name     VARCHAR(128) NOT NULL,
+    tenant_slug     VARCHAR(64)  NOT NULL UNIQUE,
+    status          VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
+    description     TEXT,
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted         INT          NOT NULL DEFAULT 0
+);
+
+-- 组织成员表
+CREATE TABLE IF NOT EXISTS rf_tenant_user (
+    id              BIGSERIAL PRIMARY KEY,
+    tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    user_id         BIGINT       NOT NULL REFERENCES rf_user(id),
+    tenant_role     VARCHAR(32)  NOT NULL DEFAULT 'USER',
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted         INT          NOT NULL DEFAULT 0,
+    CONSTRAINT uk_tenant_user UNIQUE (tenant_id, user_id)
+);
+
 -- 项目表
 CREATE TABLE IF NOT EXISTS rf_project (
     id              BIGSERIAL PRIMARY KEY,
     project_name    VARCHAR(128) NOT NULL,
     description     TEXT,
     project_type    VARCHAR(32)  NOT NULL DEFAULT 'flink',
+    tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
     created_by      BIGINT,
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -38,6 +63,7 @@ CREATE TABLE IF NOT EXISTS rf_flink_cluster (
     status          VARCHAR(32)  NOT NULL DEFAULT 'RUNNING',
     flink_version   VARCHAR(32),
     description     TEXT,
+    tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted         INT          NOT NULL DEFAULT 0
@@ -59,6 +85,7 @@ CREATE TABLE IF NOT EXISTS rf_flink_job (
     parallelism     INT          DEFAULT 1,
     savepoint_path  VARCHAR(512),
     description     TEXT,
+    tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
     created_by      BIGINT,
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -73,6 +100,7 @@ CREATE TABLE IF NOT EXISTS rf_fluss_catalog (
     default_database    VARCHAR(128) NOT NULL DEFAULT 'default',
     status              VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
     description         TEXT,
+    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
     created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted             INT          NOT NULL DEFAULT 0
@@ -88,6 +116,7 @@ CREATE TABLE IF NOT EXISTS rf_fluss_topic (
     replication_factor  INT          DEFAULT 1,
     status              VARCHAR(32)  NOT NULL DEFAULT 'CREATED',
     description         TEXT,
+    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
     created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted             INT          NOT NULL DEFAULT 0
@@ -102,6 +131,20 @@ CREATE TABLE IF NOT EXISTS rf_paimon_catalog (
     options         TEXT,
     status          VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
     description     TEXT,
+    tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted         INT          NOT NULL DEFAULT 0
+);
+
+-- 通知渠道表
+CREATE TABLE IF NOT EXISTS rf_notification_channel (
+    id              BIGSERIAL PRIMARY KEY,
+    name            VARCHAR(128) NOT NULL,
+    type            VARCHAR(32)  NOT NULL,
+    config_json     TEXT,
+    enabled         INT          NOT NULL DEFAULT 1,
+    tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted         INT          NOT NULL DEFAULT 0
@@ -112,10 +155,15 @@ CREATE INDEX IF NOT EXISTS idx_flink_job_project ON rf_flink_job(project_id);
 CREATE INDEX IF NOT EXISTS idx_flink_job_status ON rf_flink_job(status);
 CREATE INDEX IF NOT EXISTS idx_flink_job_cluster ON rf_flink_job(cluster_id);
 CREATE INDEX IF NOT EXISTS idx_user_username ON rf_user(username);
+CREATE INDEX IF NOT EXISTS idx_tenant_slug ON rf_tenant(tenant_slug);
+CREATE INDEX IF NOT EXISTS idx_tenant_user_tenant ON rf_tenant_user(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_tenant_user_user ON rf_tenant_user(user_id);
+CREATE INDEX IF NOT EXISTS idx_project_tenant ON rf_project(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_cluster_tenant ON rf_flink_cluster(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_job_tenant ON rf_flink_job(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_fluss_catalog_tenant ON rf_fluss_catalog(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_fluss_topic_namespace ON rf_fluss_topic(namespace_name);
+CREATE INDEX IF NOT EXISTS idx_fluss_topic_tenant ON rf_fluss_topic(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_paimon_catalog_name ON rf_paimon_catalog(catalog_name);
-
--- 示例集群
-INSERT INTO rf_flink_cluster (cluster_name, cluster_type, address, status, flink_version, description)
-VALUES ('Local Standalone', 'standalone', 'http://localhost:8081', 'RUNNING', '2.0.0', '本地开发集群')
-ON CONFLICT DO NOTHING;
+CREATE INDEX IF NOT EXISTS idx_paimon_catalog_tenant ON rf_paimon_catalog(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_notification_channel_tenant ON rf_notification_channel(tenant_id);

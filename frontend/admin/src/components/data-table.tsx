@@ -49,21 +49,21 @@ export function DataTable<TData>({
             value={globalFilter}
             onChange={(event) => setGlobalFilter(event.target.value)}
             placeholder={searchPlaceholder}
-            className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10"
+            className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
         </label>
-        <div className="whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <div className="label-xs whitespace-nowrap">
           共 {table.getFilteredRowModel().rows.length} 项
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-slate-200/60 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-border/80 bg-white shadow-sm">
         <table className="w-full border-collapse text-left text-sm">
-          <thead className="border-b border-slate-200/60 bg-slate-50/50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <th key={header.id} className="px-5 py-3.5 font-semibold text-slate-600">
+                  <th key={header.id} className="px-5 py-3 font-semibold">
                     {header.isPlaceholder
                       ? null
                       : flexRender(header.column.columnDef.header, header.getContext())}
@@ -72,12 +72,12 @@ export function DataTable<TData>({
               </tr>
             ))}
           </thead>
-          <tbody className="divide-y divide-slate-100 bg-white">
+          <tbody className="divide-y divide-border-subtle bg-white">
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
-                <tr key={row.id} className="transition duration-150 hover:bg-slate-50/30">
+                <tr key={row.id} className="transition-colors hover:bg-slate-50/50">
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="px-5 py-3.5 text-slate-600 font-medium">
+                    <td key={cell.id} className="px-5 py-3 text-slate-600">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}
@@ -95,7 +95,7 @@ export function DataTable<TData>({
       </div>
 
       <div className="flex items-center justify-between">
-        <div className="text-xs text-slate-400 font-medium">
+        <div className="text-xs font-medium text-slate-400">
           显示第 {table.getState().pagination.pageIndex * table.getState().pagination.pageSize + 1} 到 {Math.min((table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize, table.getFilteredRowModel().rows.length)} 条，总 {table.getFilteredRowModel().rows.length} 条
         </div>
         <div className="flex items-center gap-2">
@@ -103,18 +103,18 @@ export function DataTable<TData>({
             disabled={!table.getCanPreviousPage()}
             onClick={() => table.previousPage()}
             variant="ghost"
-            className="h-8 px-2.5 text-xs text-slate-500 hover:text-slate-800 disabled:opacity-40"
+            className="h-8 px-2.5 text-xs text-slate-500 disabled:opacity-40"
           >
             上一页
           </Button>
-          <span className="text-xs font-semibold text-slate-500 min-w-8 text-center px-2 py-1 rounded bg-slate-100">
+          <span className="min-w-8 rounded bg-slate-100 px-2 py-1 text-center text-xs font-semibold text-slate-500">
             {table.getState().pagination.pageIndex + 1} / {table.getPageCount() || 1}
           </span>
           <Button
             disabled={!table.getCanNextPage()}
             onClick={() => table.nextPage()}
             variant="ghost"
-            className="h-8 px-2.5 text-xs text-slate-500 hover:text-slate-800 disabled:opacity-40"
+            className="h-8 px-2.5 text-xs text-slate-500 disabled:opacity-40"
           >
             下一页
           </Button>

@@ -11,7 +11,7 @@
 	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
-	gen-swagger gen-sdk init-test-paimon sync-ce publish-ce-github set-version
+	gen-swagger gen-sdk init-test-paimon init-test-flink sync-ce publish-ce-github set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -21,6 +21,7 @@ PROD_COMPOSE := docker compose --env-file deploy/.env -f deploy/docker-compose.y
 STATIC_COMPOSE := docker compose -f deploy/docker-compose.static.yml
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 PAIMON_TEST_SQL ?= scripts/init-test-paimon.sql
+FLINK_TEST_SQL ?= scripts/init-test-flink.sql
 
 # ------------------------------------------------------------------------------
 # 帮助信息
@@ -75,6 +76,7 @@ help:
 	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
 	@echo "  make init-test-paimon    初始化测试 Paimon Catalog 到目录管理"
+	@echo "  make init-test-flink     初始化测试 Flink 集群到集群管理"
 	@echo ""
 	@echo " 🚀 [版本管理]"
 	@echo "  make set-version v=0.0.1 统一修改项目版本号 (pom.xml, package.json)"
@@ -302,6 +304,19 @@ init-test-paimon:
 	fi
 	@$(DEV_COMPOSE) exec -T postgres psql -U rayflow -d rayflow < "$(PAIMON_TEST_SQL)"
 	@echo "✅ [Paimon] 测试 Catalog 已初始化到目录管理"
+
+init-test-flink:
+	@echo "🚀 [Flink] 正在初始化测试 Flink 集群到集群管理..."
+	@if ! $(DEV_COMPOSE) ps --status running --services | grep -q '^postgres$$'; then \
+		echo "❌ [Flink] Postgres 未运行，请先执行 make dev-up 或 make dev-rebuild"; \
+		exit 1; \
+	fi
+	@if [ ! -f "$(FLINK_TEST_SQL)" ]; then \
+		echo "❌ [Flink] 未找到 SQL 文件: $(FLINK_TEST_SQL)"; \
+		exit 1; \
+	fi
+	@$(DEV_COMPOSE) exec -T postgres psql -U rayflow -d rayflow < "$(FLINK_TEST_SQL)"
+	@echo "✅ [Flink] 测试 Flink 集群已初始化到集群管理"
 
 set-version:
 	@python3 scripts/version.py $(v)

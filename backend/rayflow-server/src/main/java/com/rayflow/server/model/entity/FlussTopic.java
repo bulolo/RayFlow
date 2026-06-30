@@ -29,6 +29,8 @@ public class FlussTopic {
 
     private String description;
 
+    private Long tenantId;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 

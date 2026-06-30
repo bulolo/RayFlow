@@ -158,7 +158,7 @@ export function FlussPanel() {
       setCatalogCreateForm(emptyCatalogForm);
       toast.success(`Catalog「${catalogCreateForm.catalogName}」注册成功`);
     } catch (err: any) {
-      toast.error(err.response?.data?.message || '注册 Catalog 失败');
+      toast.error(err.response?.data?.message || '添加 Catalog 失败');
     }
   }
 
@@ -258,17 +258,17 @@ export function FlussPanel() {
         <Card className="p-4">
           <div className="text-sm text-slate-500 font-semibold">Fluss 目录</div>
           <div className="mt-2 text-2xl font-bold text-slate-900">{currentCatalogs.length}</div>
-          <div className="mt-1 text-xs text-slate-400 font-semibold">已登记的流仓入口</div>
+          <div className="mt-1 text-xs text-slate-400 font-semibold">已创建的流仓入口</div>
         </Card>
         <Card className="p-4">
-          <div className="text-sm text-slate-500 font-semibold">已规划流表 (Topics)</div>
+          <div className="text-sm text-slate-500 font-semibold">流表数量</div>
           <div className="mt-2 text-2xl font-bold text-slate-900">
             {activeCatalog ? currentTopics.length : '-'}
           </div>
           <div className="mt-1 text-xs text-slate-400 font-semibold">当前目录下的数据流表</div>
         </Card>
         <Card className="p-4">
-          <div className="text-sm text-slate-500 font-semibold">总物理分片 (Buckets)</div>
+          <div className="text-sm text-slate-500 font-semibold">总物理分片</div>
           <div className="mt-2 text-2xl font-bold text-slate-900">
             {activeCatalog ? totalBuckets : '-'}
           </div>
@@ -278,13 +278,13 @@ export function FlussPanel() {
 
       {/* Fluss Catalog 列表 */}
       <Card className="p-5">
-        <div className="mb-5 flex items-center justify-between">
+        <div className="mb-5 flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Fluss Catalog 目录注册</h2>
-            <p className="text-sm text-slate-500 font-medium">配置并管理 Fluss 集群的 Catalog 物理入口连接凭证。</p>
+            <div className="label-xs">Fluss 目录</div>
+            <p className="mt-1 text-sm font-medium text-slate-500">管理 Fluss Catalog 的物理入口与连接凭证。</p>
           </div>
           <Button onClick={() => setCatalogCreateOpen(true)} variant="primary" className="rounded-lg">
-            登记 Fluss Catalog
+            添加 Fluss Catalog
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -302,14 +302,14 @@ export function FlussPanel() {
       {/* Fluss Topics (流数据表) 列表 - 联动展示 */}
       {activeCatalog ? (
         <Card className="p-5">
-          <div className="mb-5 flex items-center justify-between">
+          <div className="mb-5 flex items-center justify-between gap-4">
             <div>
-              <h2 className="text-base font-bold text-slate-900">
-                流表管理 · <Badge tone="info">{activeCatalog.catalogName}</Badge>
-              </h2>
-              <p className="text-sm text-slate-500 font-medium">
-                在当前流仓目录下管理数据库命名空间、数据流主题与物理分片。
-              </p>
+              <div className="label-xs">流表</div>
+              <div className="mt-1 flex items-center gap-2">
+                <span className="text-base font-bold text-slate-900">流表管理</span>
+                <Badge tone="info">{activeCatalog.catalogName}</Badge>
+              </div>
+              <p className="mt-1 text-sm font-medium text-slate-500">在当前流仓目录下管理命名空间、流表主题与物理分片。</p>
             </div>
             <Button
               onClick={() => {
@@ -322,14 +322,14 @@ export function FlussPanel() {
               className="rounded-lg flex items-center gap-1.5"
             >
               <Plus className="h-4 w-4" />
-              新建流表 Topic
+              创建流表 Topic
             </Button>
           </div>
           <FlussTopicTable data={currentTopics} onEdit={setEditingTopic} onDelete={handleDeleteTopic} />
         </Card>
       ) : (
         <Card className="p-8 text-center text-slate-400 font-medium">
-          请在上方注册或选择一个 Fluss Catalog 目录以管理其下属的流数据表。
+          请先在上方添加或选择一个 Fluss Catalog，以管理其下属的流数据表。
         </Card>
       )}
 
@@ -337,8 +337,8 @@ export function FlussPanel() {
       <Modal
         onOpenChange={setCatalogCreateOpen}
         open={catalogCreateOpen}
-        submitLabel="注册 Catalog"
-        title="登记 Fluss Catalog"
+        submitLabel="添加 Catalog"
+        title="添加 Fluss Catalog"
         onSubmit={handleCreateCatalog}
         disabled={savingCatalog}
       >
@@ -416,7 +416,7 @@ export function FlussPanel() {
         onOpenChange={setTopicCreateOpen}
         open={topicCreateOpen}
         submitLabel="创建 Topic"
-        title="新建 Fluss Topic"
+        title="创建 Fluss Topic"
         onSubmit={handleCreateTopic}
         disabled={savingTopic}
       >

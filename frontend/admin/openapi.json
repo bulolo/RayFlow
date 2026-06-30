@@ -243,6 +243,118 @@
         }
       }
     },
+    "/api/platform/tenants/{id}": {
+      "put": {
+        "tags": [
+          "Platform Tenant Management"
+        ],
+        "summary": "更新平台组织",
+        "operationId": "updatePlatformTenant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Platform Tenant Management"
+        ],
+        "summary": "删除平台组织",
+        "operationId": "deletePlatformTenant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/paimon/catalogs/{id}": {
       "get": {
         "tags": [
@@ -1088,7 +1200,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/User"
+                    "$ref": "#/components/schemas/TenantUserResponse"
                   }
                 }
               }
@@ -1232,6 +1344,99 @@
               "*/*": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/tenants": {
+      "get": {
+        "tags": [
+          "Platform Tenant Management"
+        ],
+        "summary": "获取平台组织列表",
+        "operationId": "listPlatformTenants",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TenantResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Platform Tenant Management"
+        ],
+        "summary": "创建平台组织",
+        "operationId": "createPlatformTenant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantResponse"
                 }
               }
             }
@@ -2140,6 +2345,50 @@
         }
       }
     },
+    "/api/tenants/my": {
+      "get": {
+        "tags": [
+          "Tenant Management"
+        ],
+        "summary": "获取当前用户的组织列表",
+        "operationId": "listMyTenants",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TenantResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/me": {
       "get": {
         "tags": [
@@ -2229,6 +2478,62 @@
           },
           "description": {
             "type": "string"
+          }
+        }
+      },
+      "TenantRequest": {
+        "required": [
+          "tenantName",
+          "tenantSlug"
+        ],
+        "type": "object",
+        "properties": {
+          "tenantName": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "tenantSlug": {
+            "pattern": "[a-z0-9][a-z0-9-]{1,62}",
+            "type": "string"
+          },
+          "status": {
+            "pattern": "ACTIVE|INACTIVE",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "TenantResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tenantName": {
+            "type": "string"
+          },
+          "tenantSlug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -2508,6 +2813,10 @@
           "description": {
             "type": "string"
           },
+          "tenantId": {
+            "type": "integer",
+            "format": "int64"
+          },
           "createdBy": {
             "type": "integer",
             "format": "int64"
@@ -2599,19 +2908,19 @@
           }
         }
       },
-      "User": {
+      "TenantUserResponse": {
         "type": "object",
         "properties": {
           "id": {
             "type": "integer",
             "format": "int64"
           },
+          "tenantId": {
+            "type": "integer",
+            "format": "int64"
+          },
           "username": {
             "type": "string"
-          },
-          "password": {
-            "type": "string",
-            "writeOnly": true
           },
           "nickname": {
             "type": "string"
@@ -2637,10 +2946,6 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
-          },
-          "deleted": {
-            "type": "integer",
-            "format": "int32"
           }
         }
       },
@@ -2659,6 +2964,10 @@
           },
           "projectType": {
             "type": "string"
+          },
+          "tenantId": {
+            "type": "integer",
+            "format": "int64"
           },
           "createdBy": {
             "type": "integer",
@@ -2703,6 +3012,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "tenantId": {
+            "type": "integer",
+            "format": "int64"
           },
           "createdAt": {
             "type": "string",
@@ -2784,6 +3097,10 @@
           "description": {
             "type": "string"
           },
+          "tenantId": {
+            "type": "integer",
+            "format": "int64"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -2820,6 +3137,10 @@
           "description": {
             "type": "string"
           },
+          "tenantId": {
+            "type": "integer",
+            "format": "int64"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -2851,14 +3172,14 @@
             "type": "integer",
             "format": "int64"
           },
-          "total": {
-            "type": "integer",
-            "format": "int64"
-          },
           "pages": {
             "type": "integer",
             "format": "int64",
             "deprecated": true
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -2886,6 +3207,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "tenantId": {
+            "type": "integer",
+            "format": "int64"
           },
           "createdAt": {
             "type": "string",

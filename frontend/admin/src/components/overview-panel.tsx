@@ -90,7 +90,7 @@ function OverviewCards({
       {cards.map((card) => {
         const Icon = card.icon;
         return (
-          <Card key={card.label} className="p-6 hover:shadow-[0_12px_30px_-4px_rgba(15,23,42,0.06),0_4px_12px_-2px_rgba(15,23,42,0.02)] hover:-translate-y-0.5 duration-300 ease-out cursor-pointer">
+          <Card key={card.label} className="card-hover p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-sm font-semibold text-slate-500">{card.label}</div>
@@ -122,7 +122,7 @@ function OverviewPanelLayout({
   const riskItems = [
     ['Savepoint 策略', '2 个作业未配置定期 Savepoint', 'warning'],
     ['告警渠道', '默认告警渠道可用，生产渠道待确认', 'info'],
-    ['集群容量', clusters.length ? '集群资源池已登记' : '还没有登记运行集群', clusters.length ? 'success' : 'warning'],
+    ['集群容量', clusters.length ? '集群资源池已配置' : '还没有配置运行集群', clusters.length ? 'success' : 'warning'],
   ] as const;
 
   return (
@@ -130,17 +130,18 @@ function OverviewPanelLayout({
       <Card className="p-6">
         <div className="mb-5 flex items-center justify-between">
           <div>
+            <div className="label-xs">运行概览</div>
             <h2 className="text-base font-bold text-slate-900">调度视图</h2>
             <p className="text-xs font-semibold text-slate-400">最近需要关注的作业与资源状态</p>
           </div>
           <Button variant="primary" className="h-9 rounded-lg">
             <Sparkles className="h-4 w-4" />
-            新建发布
+            创建发布
           </Button>
         </div>
         <div className="grid gap-3">
           {jobs.slice(0, 4).map((job) => (
-            <div key={job.id} className="flex items-center justify-between rounded-lg border border-slate-200/50 bg-white p-3.5 hover:border-primary/20 hover:shadow-[0_2px_8px_-2px_rgba(15,23,42,0.04)] hover:-translate-y-0.5 transition-all duration-300 ease-out">
+            <div key={job.id} className="flex items-center justify-between rounded-lg border border-border-subtle bg-white p-3.5 transition-colors hover:border-primary/20 hover:bg-slate-50/50">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded bg-primary/5 text-primary border border-primary/10">
                   <CircleDot className="h-4 w-4 animate-pulse" />
@@ -157,10 +158,11 @@ function OverviewPanelLayout({
       </Card>
 
       <Card className="p-6">
+        <div className="label-xs">运维提示</div>
         <h2 className="text-base font-bold text-slate-900">待处理事项</h2>
         <div className="mt-5 space-y-3">
           {riskItems.map(([label, value, tone]) => (
-            <div key={label} className="flex items-center justify-between rounded-lg border border-slate-200/50 bg-white px-4 py-3 hover:border-primary/20 hover:shadow-[0_2px_8px_-2px_rgba(15,23,42,0.04)] hover:-translate-y-0.5 transition-all duration-300 ease-out">
+            <div key={label} className="flex items-center justify-between rounded-lg border border-border-subtle bg-white px-4 py-3 transition-colors hover:border-primary/20 hover:bg-slate-50/50">
               <div>
                 <div className="text-sm font-bold text-slate-800">{label}</div>
                 <div className="mt-0.5 text-xs text-slate-400 font-semibold">{value}</div>
@@ -174,8 +176,9 @@ function OverviewPanelLayout({
       <Card className="p-6 xl:col-span-2">
         <div className="mb-5 flex items-center justify-between">
           <div>
+            <div className="label-xs">数据资源</div>
             <h2 className="text-base font-bold text-slate-900">数据资产概览</h2>
-            <p className="text-xs font-semibold text-slate-400">Fluss 主题与 Paimon 目录的当前登记情况</p>
+            <p className="text-xs font-semibold text-slate-400">Fluss 主题与 Paimon 目录的当前配置情况</p>
           </div>
           <Badge tone="info">{fluss.length + paimon.length} 个资产</Badge>
         </div>
@@ -190,11 +193,11 @@ function OverviewPanelLayout({
 
 function AssetSummary({ items, title }: { items: Array<[string, string, string]>; title: string }) {
   return (
-    <div className="rounded-xl border border-slate-200/55 bg-slate-50/25 p-4 shadow-[inset_0_1px_2px_rgba(15,23,42,0.01)]">
+    <div className="rounded-lg border border-border-subtle bg-slate-50/60 p-4">
       <div className="mb-3.5 text-sm font-bold text-slate-800">{title}</div>
       <div className="space-y-2">
-        {(items.length ? items : [['暂无数据', '等待登记资源', '未知']]).slice(0, 5).map(([name, meta, status]) => (
-          <div key={`${title}-${name}`} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200/50 bg-white px-3.5 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.015)] hover:border-primary/20 transition-colors duration-200">
+        {(items.length ? items : [['暂无数据', '等待配置资源', '未知']]).slice(0, 5).map(([name, meta, status]) => (
+          <div key={`${title}-${name}`} className="flex items-center justify-between gap-3 rounded-lg border border-border-subtle bg-white px-3.5 py-2.5 transition-colors hover:border-primary/20">
             <div className="min-w-0">
               <div className="truncate text-sm font-bold text-slate-800">{name}</div>
               <div className="text-xs text-slate-400 font-semibold">{meta}</div>

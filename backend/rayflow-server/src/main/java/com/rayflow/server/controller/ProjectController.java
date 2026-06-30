@@ -27,29 +27,27 @@ public class ProjectController {
     @Operation(summary = "获取项目列表", operationId = "listProjects")
     @GetMapping
     public R<List<Project>> list() {
-        return R.ok(projectService.list());
+        return R.ok(projectService.listCurrentTenantProjects());
     }
 
     @Operation(summary = "创建项目", operationId = "createProject")
     @PostMapping
     public R<Void> create(@Valid @RequestBody ProjectRequest request) {
-        projectService.save(toEntity(request));
+        projectService.createProject(toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "更新项目", operationId = "updateProject")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody ProjectRequest request) {
-        Project project = toEntity(request);
-        project.setId(id);
-        projectService.updateById(project);
+        projectService.updateProject(id, toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "删除项目", operationId = "deleteProject")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
-        projectService.removeById(id);
+        projectService.deleteProject(id);
         return R.ok();
     }
 

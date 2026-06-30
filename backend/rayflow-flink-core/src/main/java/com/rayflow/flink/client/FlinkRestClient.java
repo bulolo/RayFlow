@@ -115,6 +115,56 @@ public class FlinkRestClient {
         }
     }
 
+    /**
+     * 上传 JAR 包
+     * POST /jars/upload
+     */
+    @SuppressWarnings("unchecked")
+    public String uploadJar(java.io.File jarFile) {
+        String url = baseUrl + "/jars/upload";
+        log.info("Flink REST: POST {} (upload jar={})", url, jarFile.getName());
+        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+        headers.setContentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA);
+        org.springframework.util.MultiValueMap<String, Object> body = new org.springframework.util.LinkedMultiValueMap<>();
+        body.add("jarfile", new org.springframework.core.io.FileSystemResource(jarFile));
+        org.springframework.http.HttpEntity<org.springframework.util.MultiValueMap<String, Object>> requestEntity = 
+                new org.springframework.http.HttpEntity<>(body, headers);
+        Map<String, Object> response = restTemplate.postForObject(url, requestEntity, Map.class);
+        if (response != null && "success".equalsIgnoreCase(String.valueOf(response.get("status")))) {
+            String filename = (String) response.get("filename");
+            return new java.io.File(filename).getName();
+        }
+        throw new RuntimeException("Failed to upload JAR to Flink JobManager: " + response);
+    }
+
+    /**
+     * 运行已上传的 JAR 包
+     * POST /jars/:jarId/run
+     */
+    @SuppressWarnings("unchecked")
+    public String runJar(String jarId, String entryClass, String programArgs, Integer parallelism, String savepointPath) {
+        String url = baseUrl + "/jars/" + jarId + "/run";
+        log.info("Flink REST: POST {} (run jar)", url);
+        Map<String, Object> body = new LinkedHashMap<>();
+        if (entryClass != null && !entryClass.isBlank()) {
+            body.put("entryClass", entryClass);
+        }
+        if (programArgs != null && !programArgs.isBlank()) {
+            body.put("programArgs", programArgs);
+        }
+        if (parallelism != null) {
+            body.put("parallelism", parallelism);
+        }
+        if (savepointPath != null && !savepointPath.isBlank()) {
+            body.put("savepointPath", savepointPath);
+        }
+        Map<String, Object> response = restTemplate.postForObject(url, body, Map.class);
+        if (response != null && response.containsKey("jobid")) {
+            return (String) response.get("jobid");
+        }
+        throw new RuntimeException("Failed to run JAR on Flink JobManager: " + response);
+    }
+
     private static String normalizeBaseUrl(String value) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("Flink JobManager URL is required");

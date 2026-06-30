@@ -4,22 +4,38 @@
 
 :root {
   --background: 210 20% 98%;
-  --foreground: 224 71.4% 4.1%;
-  --muted: 220 14.3% 95.9%;
-  --muted-foreground: 220 8.9% 46.1%;
+  --foreground: 240 10% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 10%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 10% 10%;
+  --primary: 221 83% 53%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 20% 96%;
+  --secondary-foreground: 240 6% 10%;
+  --muted: 210 20% 96%;
+  --muted-foreground: 215 16% 47%;
+  --accent: 210 20% 96%;
+  --accent-foreground: 240 6% 10%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 98%;
+  --success: 160 84% 39%;
+  --success-foreground: 0 0% 100%;
+  --warning: 38 92% 50%;
+  --warning-foreground: 0 0% 100%;
   --border: 220 13% 91%;
-  --primary: 221.2 83% 48%;
-  --primary-foreground: 210 40% 98%;
-  --accent: 210 40% 96.1%;
-  --accent-foreground: 222.2 47.4% 11.2%;
-  --success: 142.1 70% 29%;
-  --success-foreground: 138 76% 96%;
-  --warning: 24.6 95% 44%;
-  --warning-foreground: 33 100% 96%;
+  --border-subtle: 220 13% 95%;
+  --input: 220 13% 91%;
+  --ring: 221 83% 53%;
+  --radius: 0.5rem;
+  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.04), 0 1px 2px -1px rgb(0 0 0 / 0.04);
+  --shadow-card-hover: 0 8px 20px -8px rgb(0 0 0 / 0.08), 0 2px 6px -3px rgb(0 0 0 / 0.05);
+  --shadow-modal: 0 24px 48px -12px rgb(0 0 0 / 0.18), 0 0 0 1px rgb(0 0 0 / 0.03);
 }
 
 * {
   box-sizing: border-box;
+  border-color: hsl(var(--border) / 0.85);
 }
 
 html,
@@ -29,12 +45,11 @@ body {
 
 body {
   margin: 0;
-  background:
-    radial-gradient(circle at top center, rgba(37, 99, 235, 0.03), transparent 60rem),
-    hsl(var(--background));
+  background: hsl(var(--background));
   color: hsl(var(--foreground));
-  font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  letter-spacing: 0.015em;
+  font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums lining-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -42,7 +57,8 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 
@@ -52,8 +68,56 @@ a {
 }
 
 ::selection {
-  background: rgba(37, 99, 235, 0.12);
+  background: hsl(var(--primary) / 0.14);
   color: hsl(var(--primary));
+}
+
+.label-xs {
+  font-size: 10px;
+  line-height: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: hsl(var(--muted-foreground));
+}
+
+.glass-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: hsl(0 0% 100% / 0.95);
+  backdrop-filter: blur(12px);
+}
+
+.card-hover {
+  transition:
+    box-shadow 200ms ease,
+    transform 200ms ease,
+    border-color 200ms ease;
+}
+
+.card-hover:hover {
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
+}
+
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--border)) transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: hsl(var(--border));
+  border-radius: 9999px;
 }
 
 @keyframes stream-flow {
@@ -66,7 +130,7 @@ a {
 }
 
 .data-stream-bg {
-  background-image: 
+  background-image:
     linear-gradient(rgba(37, 99, 235, 0.02) 1px, transparent 1px),
     linear-gradient(90deg, rgba(37, 99, 235, 0.02) 1px, transparent 1px);
   background-size: 32px 32px;

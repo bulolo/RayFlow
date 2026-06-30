@@ -24,6 +24,9 @@ public class Project {
     /** 项目类型: flink / fluss / paimon */
     private String projectType;
 
+    /** 租户 ID */
+    private Long tenantId;
+
     /** 创建人 */
     private Long createdBy;
 

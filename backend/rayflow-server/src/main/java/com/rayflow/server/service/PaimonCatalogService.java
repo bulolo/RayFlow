@@ -18,6 +18,7 @@ import java.net.URI;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -29,6 +30,7 @@ import java.util.Map;
 public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, PaimonCatalog> {
 
     private final ObjectMapper objectMapper;
+    private final TenantAccessService tenantAccessService;
 
     @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
     private int connectTimeoutMs;
@@ -36,8 +38,19 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
     @Value("${rayflow.flink.rest-read-timeout-ms:10000}")
     private int readTimeoutMs;
 
+    public List<PaimonCatalog> listCurrentTenantCatalogs() {
+        return lambdaQuery()
+                .eq(PaimonCatalog::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .orderByDesc(PaimonCatalog::getId)
+                .list();
+    }
+
     public PaimonCatalog getRequired(Long id) {
-        PaimonCatalog catalog = getById(id);
+        PaimonCatalog catalog = lambdaQuery()
+                .eq(PaimonCatalog::getId, id)
+                .eq(PaimonCatalog::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .last("LIMIT 1")
+                .one();
         if (catalog == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
@@ -46,14 +59,14 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
 
     public void createCatalog(PaimonCatalog catalog) {
         validateCatalog(catalog, null);
+        catalog.setTenantId(tenantAccessService.requireCurrentTenantId());
         save(catalog);
     }
 
     public void updateCatalog(Long id, PaimonCatalog catalog) {
-        if (getById(id) == null) {
-            throw new BusinessException(ResultCode.NOT_FOUND);
-        }
-        catalog.setId(id);
+        PaimonCatalog existing = getRequired(id);
+        catalog.setId(existing.getId());
+        catalog.setTenantId(existing.getTenantId());
         validateCatalog(catalog, id);
         updateById(catalog);
     }
@@ -86,6 +99,7 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
         }
 
         Long duplicateCount = lambdaQuery()
+                .eq(PaimonCatalog::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .eq(PaimonCatalog::getCatalogName, catalog.getCatalogName())
                 .ne(currentId != null, PaimonCatalog::getId, currentId)
                 .count();

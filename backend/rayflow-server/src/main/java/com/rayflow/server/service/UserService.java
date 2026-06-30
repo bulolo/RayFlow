@@ -12,6 +12,12 @@ import org.springframework.stereotype.Service;
 @Service
 public class UserService extends ServiceImpl<UserMapper, User> {
 
+    public User findByUsername(String username) {
+        return this.getOne(Wrappers.<User>lambdaQuery()
+                .eq(User::getUsername, username)
+                .last("LIMIT 1"));
+    }
+
     public User findActiveByUsername(String username) {
         return this.getOne(Wrappers.<User>lambdaQuery()
                 .eq(User::getUsername, username)

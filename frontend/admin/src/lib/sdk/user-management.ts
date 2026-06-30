@@ -33,10 +33,10 @@ import type {
   DeleteUser500,
   ListUsers400,
   ListUsers500,
+  TenantUserResponse,
   UpdateUser200,
   UpdateUser400,
   UpdateUser500,
-  User,
   UserCreateRequest,
   UserUpdateRequest
 } from './sdk.schemas';
@@ -216,9 +216,9 @@ export const useDeleteUser = <TError = DeleteUser400 | DeleteUser500,
 /**
  * @summary 获取用户列表
  */
-export const listUsers = async ( options?: RequestInit): Promise<User[]> => {
+export const listUsers = async ( options?: RequestInit): Promise<TenantUserResponse[]> => {
 
-  return customFetch<User[]>(getListUsersUrl(),
+  return customFetch<TenantUserResponse[]>(getListUsersUrl(),
   {
     ...options,
     method: 'GET'

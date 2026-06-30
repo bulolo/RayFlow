@@ -55,6 +55,9 @@ public class FlinkJob {
     /** 描述 */
     private String description;
 
+    /** 租户 ID */
+    private Long tenantId;
+
     /** 创建人 */
     private Long createdBy;
 

@@ -17,6 +17,11 @@ function getToken(): string | null {
   return window.localStorage.getItem('rf_token');
 }
 
+function getTenantSlug(): string | null {
+  if (typeof window === 'undefined') return null;
+  return window.localStorage.getItem('rf_tenant_slug');
+}
+
 function handleUnauthorized() {
   if (typeof window === 'undefined') return;
   window.localStorage.removeItem('rf_token');
@@ -30,8 +35,10 @@ function handleUnauthorized() {
 export async function customFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   const token = getToken();
+  const tenantSlug = getTenantSlug();
 
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (tenantSlug) headers.set('X-Tenant-Slug', tenantSlug);
   if (init?.body !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
@@ -51,7 +58,12 @@ export async function customFetch<T>(url: string, init?: RequestInit): Promise<T
   }
 
   if (!response.ok) {
-    if (response.status === 401) handleUnauthorized();
+    if (response.status === 401) {
+      handleUnauthorized();
+      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        return new Promise<T>(() => {});
+      }
+    }
     const message =
       body && typeof body === 'object' && 'msg' in body
         ? String((body as { msg: unknown }).msg)
@@ -62,7 +74,7 @@ export async function customFetch<T>(url: string, init?: RequestInit): Promise<T
           : response.statusText || '请求失败';
     
     // 如果不是登录接口的 401，我们直接弹出右下角错误提示
-    if (response.status !== 401 || (typeof window !== 'undefined' && window.location.pathname !== '/login')) {
+    if (response.status !== 401 || (typeof window !== 'undefined' && window.location.pathname === '/login')) {
       toast.error(message);
     }
     throw new ApiError(response.status, message);

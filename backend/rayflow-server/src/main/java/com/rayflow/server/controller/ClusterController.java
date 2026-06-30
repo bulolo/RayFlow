@@ -27,28 +27,26 @@ public class ClusterController {
     @Operation(summary = "获取集群列表", operationId = "listFlinkClusters")
     @GetMapping
     public R<List<FlinkCluster>> list() {
-        return R.ok(clusterService.list());
+        return R.ok(clusterService.listCurrentTenantClusters());
     }
 
     @Operation(summary = "获取集群详情", operationId = "getFlinkCluster")
     @GetMapping("/{id}")
     public R<FlinkCluster> detail(@PathVariable Long id) {
-        return R.ok(clusterService.getById(id));
+        return R.ok(clusterService.getRequired(id));
     }
 
     @Operation(summary = "添加集群", operationId = "createFlinkCluster")
     @PostMapping
     public R<Void> create(@Valid @RequestBody FlinkClusterRequest request) {
-        clusterService.save(toEntity(request));
+        clusterService.createCluster(toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "更新集群", operationId = "updateFlinkCluster")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlinkClusterRequest request) {
-        FlinkCluster cluster = toEntity(request);
-        cluster.setId(id);
-        clusterService.updateById(cluster);
+        clusterService.updateCluster(id, toEntity(request));
         return R.ok();
     }
 
@@ -61,7 +59,7 @@ public class ClusterController {
     @Operation(summary = "删除集群", operationId = "deleteFlinkCluster")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
-        clusterService.removeById(id);
+        clusterService.deleteCluster(id);
         return R.ok();
     }
 

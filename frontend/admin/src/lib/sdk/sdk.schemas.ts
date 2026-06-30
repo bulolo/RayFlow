@@ -37,6 +37,33 @@ export interface ProjectRequest {
   description?: string;
 }
 
+export interface TenantRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  tenantName: string;
+  /** @pattern [a-z0-9][a-z0-9-]{1,62} */
+  tenantSlug: string;
+  /** @pattern ACTIVE|INACTIVE */
+  status?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  description?: string;
+}
+
+export interface TenantResponse {
+  id?: number;
+  tenantName?: string;
+  tenantSlug?: string;
+  status?: string;
+  description?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface PaimonCatalogRequest {
   /**
      * @minLength 0
@@ -192,6 +219,7 @@ export interface FlinkJob {
   parallelism?: number;
   savepointPath?: string;
   description?: string;
+  tenantId?: number;
   createdBy?: number;
   createdAt?: string;
   updatedAt?: string;
@@ -225,10 +253,10 @@ export interface LoginResponse {
   user?: UserProfile;
 }
 
-export interface User {
+export interface TenantUserResponse {
   id?: number;
+  tenantId?: number;
   username?: string;
-  password?: string;
   nickname?: string;
   email?: string;
   role?: string;
@@ -236,7 +264,6 @@ export interface User {
   lastLoginAt?: string;
   createdAt?: string;
   updatedAt?: string;
-  deleted?: number;
 }
 
 export interface Project {
@@ -244,6 +271,7 @@ export interface Project {
   projectName?: string;
   description?: string;
   projectType?: string;
+  tenantId?: number;
   createdBy?: number;
   createdAt?: string;
   updatedAt?: string;
@@ -258,6 +286,7 @@ export interface PaimonCatalog {
   options?: string;
   status?: string;
   description?: string;
+  tenantId?: number;
   createdAt?: string;
   updatedAt?: string;
   deleted?: number;
@@ -284,6 +313,7 @@ export interface FlussTopic {
   replicationFactor?: number;
   status?: string;
   description?: string;
+  tenantId?: number;
   createdAt?: string;
   updatedAt?: string;
   deleted?: number;
@@ -296,6 +326,7 @@ export interface FlussCatalog {
   defaultDatabase?: string;
   status?: string;
   description?: string;
+  tenantId?: number;
   createdAt?: string;
   updatedAt?: string;
   deleted?: number;
@@ -305,9 +336,9 @@ export interface IPageFlinkJob {
   size?: number;
   records?: FlinkJob[];
   current?: number;
-  total?: number;
   /** @deprecated */
   pages?: number;
+  total?: number;
 }
 
 export interface FlinkCluster {
@@ -318,6 +349,7 @@ export interface FlinkCluster {
   status?: string;
   flinkVersion?: string;
   description?: string;
+  tenantId?: number;
   createdAt?: string;
   updatedAt?: string;
   deleted?: number;
@@ -346,6 +378,16 @@ export type DeleteProject200 = { [key: string]: unknown };
 export type DeleteProject400 = { [key: string]: unknown };
 
 export type DeleteProject500 = { [key: string]: unknown };
+
+export type UpdatePlatformTenant400 = { [key: string]: unknown };
+
+export type UpdatePlatformTenant500 = { [key: string]: unknown };
+
+export type DeletePlatformTenant200 = { [key: string]: unknown };
+
+export type DeletePlatformTenant400 = { [key: string]: unknown };
+
+export type DeletePlatformTenant500 = { [key: string]: unknown };
 
 export type GetPaimonCatalog400 = { [key: string]: unknown };
 
@@ -447,6 +489,14 @@ export type CreateProject400 = { [key: string]: unknown };
 
 export type CreateProject500 = { [key: string]: unknown };
 
+export type ListPlatformTenants400 = { [key: string]: unknown };
+
+export type ListPlatformTenants500 = { [key: string]: unknown };
+
+export type CreatePlatformTenant400 = { [key: string]: unknown };
+
+export type CreatePlatformTenant500 = { [key: string]: unknown };
+
 export type ListPaimonCatalogs400 = { [key: string]: unknown };
 
 export type ListPaimonCatalogs500 = { [key: string]: unknown };
@@ -543,6 +593,10 @@ export type GetHealth200 = {[key: string]: string};
 export type GetHealth400 = { [key: string]: unknown };
 
 export type GetHealth500 = { [key: string]: unknown };
+
+export type ListMyTenants400 = { [key: string]: unknown };
+
+export type ListMyTenants500 = { [key: string]: unknown };
 
 export type GetCurrentUser400 = { [key: string]: unknown };
 

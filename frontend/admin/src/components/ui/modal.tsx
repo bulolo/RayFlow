@@ -23,9 +23,9 @@ export function Modal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-[4px]">
-      <div className="w-full max-w-2xl overflow-hidden rounded-xl border border-slate-200/50 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.12),0_1px_3px_rgba(15,23,42,0.02)] animate-in fade-in-50 zoom-in-95 duration-200">
-        <div className="flex h-14 items-center justify-between border-b border-slate-100 px-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[4px]">
+      <div className="w-full max-w-2xl overflow-hidden rounded-lg border border-border-subtle bg-white shadow-[var(--shadow-modal)]">
+        <div className="flex h-14 items-center justify-between border-b border-border-subtle px-6">
           <h2 className="text-sm font-bold text-slate-800">{title}</h2>
           <button
             aria-label="关闭"
@@ -37,7 +37,7 @@ export function Modal({
           </button>
         </div>
         <div className="p-6">{children}</div>
-        <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/30 px-6 py-4">
+        <div className="flex justify-end gap-2 border-t border-border-subtle bg-slate-50/50 px-6 py-4">
           <Button onClick={() => onOpenChange(false)} className="h-9 rounded-lg" disabled={disabled}>
             取消
           </Button>

@@ -29,6 +29,8 @@ public class PaimonCatalog {
 
     private String description;
 
+    private Long tenantId;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 
