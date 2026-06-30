@@ -12,7 +12,6 @@ import {
   Waypoints,
 } from 'lucide-react';
 import { useGetCurrentUser, useLogout } from '@/lib/sdk';
-import { clearSession, getCurrentUser, getToken, type AuthUser } from '@/lib/auth';
 import { useUIStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui';
@@ -25,6 +24,8 @@ export function Header() {
     selectedOrg,
     setSelectedOrg,
     setSettingsOpen,
+    sessionHydrated,
+    hydrateSession,
     user,
     token,
     clearSession,
@@ -32,6 +33,10 @@ export function Header() {
 
   const currentUser = useGetCurrentUser({ query: { enabled: Boolean(token), retry: false } });
   const logout = useLogout();
+
+  useEffect(() => {
+    hydrateSession();
+  }, [hydrateSession]);
 
   useEffect(() => {
     if (currentUser.data && token) {
@@ -98,7 +103,9 @@ export function Header() {
           >
             <Settings className="h-4 w-4" />
           </Button>
-          {user ? (
+          {!sessionHydrated ? (
+            <div className="h-9 w-[86px] rounded-lg border border-slate-200/60 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.02)]" />
+          ) : user ? (
             <div className="flex items-center gap-2 rounded-lg border border-slate-200/60 bg-white px-2.5 py-1 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
               <div className="flex h-7 w-7 items-center justify-center rounded bg-primary/5 text-primary font-semibold text-sm">
                 <UserRound className="h-4 w-4" />
