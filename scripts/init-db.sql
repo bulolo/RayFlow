@@ -65,9 +65,23 @@ CREATE TABLE IF NOT EXISTS rf_flink_job (
     deleted         INT          NOT NULL DEFAULT 0
 );
 
+-- Fluss Catalog 表
+CREATE TABLE IF NOT EXISTS rf_fluss_catalog (
+    id                  BIGSERIAL PRIMARY KEY,
+    catalog_name        VARCHAR(128) NOT NULL,
+    bootstrap_servers   VARCHAR(512) NOT NULL,
+    default_database    VARCHAR(128) NOT NULL DEFAULT 'default',
+    status              VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
+    description         TEXT,
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted             INT          NOT NULL DEFAULT 0
+);
+
 -- Fluss Topic 表
 CREATE TABLE IF NOT EXISTS rf_fluss_topic (
     id                  BIGSERIAL PRIMARY KEY,
+    catalog_id          BIGINT       NOT NULL,
     topic_name          VARCHAR(256) NOT NULL,
     namespace_name      VARCHAR(128) NOT NULL DEFAULT 'default',
     bucket_count        INT          DEFAULT 1,

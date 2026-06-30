@@ -13,6 +13,9 @@ import lombok.Data;
 @Data
 public class FlussTopicRequest {
 
+    @jakarta.validation.constraints.NotNull(message = "Catalog ID 不能为空")
+    private Long catalogId;
+
     @NotBlank(message = "Topic 名称不能为空")
     @Size(max = 256, message = "Topic 名称不能超过 256 字符")
     private String topicName;

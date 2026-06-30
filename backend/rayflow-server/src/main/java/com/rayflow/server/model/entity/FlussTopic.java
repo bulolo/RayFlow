@@ -15,6 +15,8 @@ public class FlussTopic {
     @TableId(type = IdType.AUTO)
     private Long id;
 
+    private Long catalogId;
+
     private String topicName;
 
     private String namespaceName;

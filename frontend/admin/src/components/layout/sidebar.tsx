@@ -14,7 +14,7 @@ import {
 import { useGetHealth } from '@/lib/sdk';
 import { cn } from '@/lib/utils';
 
-type ViewKey = 'overview' | 'jobs' | 'fluss' | 'paimon';
+type ViewKey = 'overview' | 'jobs' | 'catalogs';
 
 const navItems: Array<{ 
   key: ViewKey; 
@@ -24,8 +24,7 @@ const navItems: Array<{
 }> = [
   { key: 'overview', label: '总览', path: '/', icon: Gauge },
   { key: 'jobs', label: 'Flink 作业', path: '/jobs', icon: PlayCircle },
-  { key: 'fluss', label: 'Fluss 主题', path: '/fluss', icon: Network },
-  { key: 'paimon', label: 'Paimon 目录', path: '/paimon', icon: Database },
+  { key: 'catalogs', label: '数据目录', path: '/catalogs', icon: Database },
 ];
 
 export function Sidebar() {

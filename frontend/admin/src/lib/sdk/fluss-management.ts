@@ -37,6 +37,7 @@ import type {
   GetFlussTopic500,
   ListFlussTopics400,
   ListFlussTopics500,
+  ListFlussTopicsParams,
   UpdateFlussTopic200,
   UpdateFlussTopic400,
   UpdateFlussTopic500
@@ -306,20 +307,27 @@ export const useDeleteFlussTopic = <TError = DeleteFlussTopic400 | DeleteFlussTo
       > => {
       return useMutation(getDeleteFlussTopicMutationOptions(options), queryClient);
     }
-    export const getListFlussTopicsUrl = () => {
+    export const getListFlussTopicsUrl = (params?: ListFlussTopicsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/fluss/topics`
+  return stringifiedParams.length > 0 ? `/api/fluss/topics?${stringifiedParams}` : `/api/fluss/topics`
 }
 
 /**
  * @summary 获取 Topic 列表
  */
-export const listFlussTopics = async ( options?: RequestInit): Promise<FlussTopic[]> => {
+export const listFlussTopics = async (params?: ListFlussTopicsParams, options?: RequestInit): Promise<FlussTopic[]> => {
 
-  return customFetch<FlussTopic[]>(getListFlussTopicsUrl(),
+  return customFetch<FlussTopic[]>(getListFlussTopicsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -332,23 +340,23 @@ export const listFlussTopics = async ( options?: RequestInit): Promise<FlussTopi
 
 
 
-export const getListFlussTopicsQueryKey = () => {
+export const getListFlussTopicsQueryKey = (params?: ListFlussTopicsParams,) => {
     return [
-    `/api/fluss/topics`
+    `/api/fluss/topics`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListFlussTopicsQueryOptions = <TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListFlussTopicsQueryOptions = <TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics500>(params?: ListFlussTopicsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListFlussTopicsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListFlussTopicsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlussTopics>>> = ({ signal }) => listFlussTopics({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlussTopics>>> = ({ signal }) => listFlussTopics(params, { signal, ...requestOptions });
 
 
 
@@ -362,7 +370,7 @@ export type ListFlussTopicsQueryError = ListFlussTopics400 | ListFlussTopics500
 
 
 export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics500>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>> & Pick<
+ params: undefined |  ListFlussTopicsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlussTopics>>,
           TError,
@@ -372,7 +380,7 @@ export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTo
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>> & Pick<
+ params?: ListFlussTopicsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlussTopics>>,
           TError,
@@ -382,7 +390,7 @@ export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTo
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListFlussTopicsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -390,11 +398,11 @@ export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTo
  */
 
 export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListFlussTopicsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListFlussTopicsQueryOptions(options)
+  const queryOptions = getListFlussTopicsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

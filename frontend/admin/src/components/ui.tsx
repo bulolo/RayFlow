@@ -74,3 +74,4 @@ export function Badge({
 export * from './ui/modal';
 export * from './ui/toggle';
 export * from './ui/field';
+export * from './ui/textarea';

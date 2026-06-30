@@ -57,6 +57,7 @@ export interface PaimonCatalogRequest {
 }
 
 export interface FlussTopicRequest {
+  catalogId: number;
   /**
      * @minLength 0
      * @maxLength 256
@@ -78,6 +79,27 @@ export interface FlussTopicRequest {
      */
   replicationFactor?: number;
   /** @pattern CREATED|ACTIVE|INACTIVE */
+  status?: string;
+  description?: string;
+}
+
+export interface FlussCatalogRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  catalogName: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  bootstrapServers: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  defaultDatabase?: string;
+  /** @pattern ACTIVE|INACTIVE */
   status?: string;
   description?: string;
 }
@@ -241,12 +263,37 @@ export interface PaimonCatalog {
   deleted?: number;
 }
 
+export interface PaimonCatalogDetailResponse {
+  id?: number;
+  catalogName?: string;
+  warehouse?: string;
+  metastoreType?: string;
+  options?: string;
+  status?: string;
+  description?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface FlussTopic {
   id?: number;
+  catalogId?: number;
   topicName?: string;
   namespaceName?: string;
   bucketCount?: number;
   replicationFactor?: number;
+  status?: string;
+  description?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  deleted?: number;
+}
+
+export interface FlussCatalog {
+  id?: number;
+  catalogName?: string;
+  bootstrapServers?: string;
+  defaultDatabase?: string;
   status?: string;
   description?: string;
   createdAt?: string;
@@ -332,6 +379,22 @@ export type DeleteFlussTopic400 = { [key: string]: unknown };
 
 export type DeleteFlussTopic500 = { [key: string]: unknown };
 
+export type GetFlussCatalog400 = { [key: string]: unknown };
+
+export type GetFlussCatalog500 = { [key: string]: unknown };
+
+export type UpdateFlussCatalog200 = { [key: string]: unknown };
+
+export type UpdateFlussCatalog400 = { [key: string]: unknown };
+
+export type UpdateFlussCatalog500 = { [key: string]: unknown };
+
+export type DeleteFlussCatalog200 = { [key: string]: unknown };
+
+export type DeleteFlussCatalog400 = { [key: string]: unknown };
+
+export type DeleteFlussCatalog500 = { [key: string]: unknown };
+
 export type GetFlinkJob400 = { [key: string]: unknown };
 
 export type GetFlinkJob500 = { [key: string]: unknown };
@@ -394,6 +457,14 @@ export type CreatePaimonCatalog400 = { [key: string]: unknown };
 
 export type CreatePaimonCatalog500 = { [key: string]: unknown };
 
+export type CheckPaimonCatalog400 = { [key: string]: unknown };
+
+export type CheckPaimonCatalog500 = { [key: string]: unknown };
+
+export type ListFlussTopicsParams = {
+catalogId?: number;
+};
+
 export type ListFlussTopics400 = { [key: string]: unknown };
 
 export type ListFlussTopics500 = { [key: string]: unknown };
@@ -403,6 +474,20 @@ export type CreateFlussTopic200 = { [key: string]: unknown };
 export type CreateFlussTopic400 = { [key: string]: unknown };
 
 export type CreateFlussTopic500 = { [key: string]: unknown };
+
+export type ListFlussCatalogs400 = { [key: string]: unknown };
+
+export type ListFlussCatalogs500 = { [key: string]: unknown };
+
+export type CreateFlussCatalog200 = { [key: string]: unknown };
+
+export type CreateFlussCatalog400 = { [key: string]: unknown };
+
+export type CreateFlussCatalog500 = { [key: string]: unknown };
+
+export type CheckFlussCatalog400 = { [key: string]: unknown };
+
+export type CheckFlussCatalog500 = { [key: string]: unknown };
 
 export type ListFlinkJobsParams = {
 current?: number;

@@ -39,7 +39,7 @@ export function OverviewPanel() {
 
   const clusters = useListFlinkClusters({ query: { enabled: hasToken } });
   const jobs = useListFlinkJobs({ current: 1, size: 20 }, { query: { enabled: hasToken } });
-  const fluss = useListFlussTopics({ query: { enabled: hasToken } });
+  const fluss = useListFlussTopics(undefined, { query: { enabled: hasToken } });
   const paimon = useListPaimonCatalogs({ query: { enabled: hasToken } });
 
   const jobRows = normalizeJobs(jobs.data);

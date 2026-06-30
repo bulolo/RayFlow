@@ -4,7 +4,7 @@ export function proxy(request: NextRequest) {
   const token = request.cookies.get('rf_token')?.value;
   const { pathname } = request.nextUrl;
 
-  // 1. 如果未登录且试图访问受保护路径 (如后台 /jobs, /fluss, /paimon, 根路径 / 等)
+  // 1. 如果未登录且试图访问受保护路径 (如后台 /jobs, /catalogs, 根路径 / 等)
   if (!token && pathname !== '/login') {
     const url = request.nextUrl.clone();
     url.pathname = '/login';

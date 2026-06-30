@@ -3,6 +3,7 @@
 import { useMemo, useState, useEffect } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
+  Activity,
   ChevronRight,
   Pencil,
   Trash2,
@@ -10,14 +11,17 @@ import {
 import {
   type PaimonCatalog,
   type PaimonCatalogRequest,
+  useCheckPaimonCatalog,
   useCreatePaimonCatalog,
   useDeletePaimonCatalog,
+  useGetPaimonCatalog,
   useListPaimonCatalogs,
   useUpdatePaimonCatalog,
 } from '@/lib/sdk';
 import { getToken } from '@/lib/auth';
-import { Badge, Button, Card, Field, Modal } from '@/components/ui';
+import { Badge, Button, Card, Field, Modal, Textarea } from '@/components/ui';
 import { DataTable } from '@/components/data-table';
+import { toast } from 'sonner';
 
 function statusTone(status?: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
   if (!status) return 'neutral';
@@ -25,6 +29,13 @@ function statusTone(status?: string): 'success' | 'warning' | 'danger' | 'info' 
   if (['CREATED', 'PENDING', 'STOPPED'].includes(status)) return 'warning';
   if (['FAILED', 'UNREACHABLE', 'ERROR'].includes(status)) return 'danger';
   return 'info';
+}
+
+function statusLabel(status?: string) {
+  if (!status) return '未知';
+  if (status === 'ACTIVE') return '启用';
+  if (status === 'INACTIVE') return '停用';
+  return status;
 }
 
 const emptyForm: PaimonCatalogRequest = {
@@ -36,12 +47,12 @@ const emptyForm: PaimonCatalogRequest = {
   description: '',
 };
 
-function toForm(catalog: PaimonCatalog): PaimonCatalogRequest {
+function toForm(catalog: Pick<PaimonCatalog, 'catalogName' | 'warehouse' | 'metastoreType' | 'options' | 'status' | 'description'>): PaimonCatalogRequest {
   return {
     catalogName: catalog.catalogName ?? '',
     warehouse: catalog.warehouse ?? '',
     metastoreType: catalog.metastoreType ?? 'filesystem',
-    options: '',
+    options: catalog.options ?? '',
     status: catalog.status ?? 'ACTIVE',
     description: catalog.description ?? '',
   };
@@ -86,13 +97,18 @@ export function PaimonPanel() {
   const createCatalog = useCreatePaimonCatalog();
   const updateCatalog = useUpdatePaimonCatalog();
   const deleteCatalog = useDeletePaimonCatalog();
-  const currentCatalogs = paimon.data ?? [];
+  const checkCatalog = useCheckPaimonCatalog();
 
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState<PaimonCatalogRequest>(emptyForm);
   const [editingCatalog, setEditingCatalog] = useState<PaimonCatalog | null>(null);
   const [editForm, setEditForm] = useState<PaimonCatalogRequest>(emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const editingCatalogDetail = useGetPaimonCatalog(editingCatalog?.id ?? 0, {
+    query: { enabled: hasToken && Boolean(editingCatalog?.id), retry: false },
+  });
+  const currentCatalogs = paimon.data ?? [];
 
   const saving = createCatalog.isPending || updateCatalog.isPending || deleteCatalog.isPending;
   const activeCount = currentCatalogs.filter((catalog) => catalog.status === 'ACTIVE').length;
@@ -108,6 +124,12 @@ export function PaimonPanel() {
     setFormError(null);
     setEditingCatalog(catalog);
   }
+
+  useEffect(() => {
+    if (editingCatalogDetail.data) {
+      setEditForm(toForm(editingCatalogDetail.data));
+    }
+  }, [editingCatalogDetail.data]);
 
   async function handleCreate() {
     const data = normalizeForm(createForm);
@@ -148,6 +170,16 @@ export function PaimonPanel() {
     void paimon.refetch();
   }
 
+  async function handleCheck(catalog: PaimonCatalog) {
+    if (!catalog.id) return;
+    const ok = await checkCatalog.mutateAsync({ id: catalog.id });
+    if (ok) {
+      toast.success(`Catalog「${catalog.catalogName ?? catalog.id}」连通正常`);
+      return;
+    }
+    toast.error(`Catalog「${catalog.catalogName ?? catalog.id}」连通失败`);
+  }
+
   return (
     <div className="space-y-5">
       <section className="grid gap-4 md:grid-cols-3">
@@ -162,7 +194,7 @@ export function PaimonPanel() {
           <div className="mt-1 text-xs text-slate-400 font-semibold">已配置路径</div>
         </Card>
         <Card className="p-4">
-          <div className="text-sm text-slate-500 font-semibold">Active</div>
+          <div className="text-sm text-slate-500 font-semibold">启用中</div>
           <div className="mt-2 text-2xl font-bold text-slate-900">{activeCount}</div>
           <div className="mt-1 text-xs text-slate-400 font-semibold">可用 Catalog</div>
         </Card>
@@ -179,7 +211,14 @@ export function PaimonPanel() {
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <PaimonTable data={currentCatalogs} deleting={deleteCatalog.isPending} onDelete={handleDelete} onEdit={openEdit} />
+        <PaimonTable
+          checking={checkCatalog.isPending}
+          data={currentCatalogs}
+          deleting={deleteCatalog.isPending}
+          onCheck={handleCheck}
+          onDelete={handleDelete}
+          onEdit={openEdit}
+        />
       </Card>
 
       <Modal disabled={saving} onOpenChange={setCreateOpen} onSubmit={handleCreate} open={createOpen} submitLabel="创建 Catalog" title="新建 Paimon Catalog">
@@ -196,7 +235,12 @@ export function PaimonPanel() {
         submitLabel="保存 Catalog"
         title={`编辑 Catalog · ${editingCatalog?.catalogName ?? ''}`}
       >
-        <PaimonCatalogForm error={formError} form={editForm} onChange={setEditForm} />
+        <PaimonCatalogForm
+          error={formError}
+          form={editForm}
+          loading={editingCatalogDetail.isLoading}
+          onChange={setEditForm}
+        />
       </Modal>
     </div>
   );
@@ -205,12 +249,25 @@ export function PaimonPanel() {
 function PaimonCatalogForm({
   error,
   form,
+  loading = false,
   onChange,
 }: {
   error?: string | null;
   form: PaimonCatalogRequest;
+  loading?: boolean;
   onChange: (form: PaimonCatalogRequest) => void;
 }) {
+  if (loading) {
+    return (
+      <div className="space-y-3">
+        <div className="h-9 animate-pulse rounded-lg bg-slate-100" />
+        <div className="h-9 animate-pulse rounded-lg bg-slate-100" />
+        <div className="h-24 animate-pulse rounded-lg bg-slate-100" />
+        <div className="h-56 animate-pulse rounded-lg bg-slate-100" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="grid gap-3 md:grid-cols-2">
@@ -233,12 +290,14 @@ function PaimonCatalogForm({
             <option value="rest">rest</option>
           </select>
         </label>
-        <Field
-          label="Warehouse"
-          onChange={(event) => onChange({ ...form, warehouse: event.target.value })}
-          placeholder="s3://warehouse/paimon"
-          value={form.warehouse}
-        />
+        <div className="md:col-span-2">
+          <Field
+            label="Warehouse"
+            onChange={(event) => onChange({ ...form, warehouse: event.target.value })}
+            placeholder="s3://warehouse/paimon"
+            value={form.warehouse}
+          />
+        </div>
         <label className="block">
           <span className="mb-1.5 block text-xs font-semibold text-slate-500">状态</span>
           <select
@@ -246,22 +305,29 @@ function PaimonCatalogForm({
             onChange={(event) => onChange({ ...form, status: event.target.value })}
             value={form.status}
           >
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="INACTIVE">INACTIVE</option>
+            <option value="ACTIVE">启用</option>
+            <option value="INACTIVE">停用</option>
           </select>
         </label>
-        <Field
-          label="描述"
-          onChange={(event) => onChange({ ...form, description: event.target.value })}
-          placeholder="生产湖仓 Catalog"
-          value={form.description ?? ''}
-        />
-        <Field
-          label="Options(JSON)"
-          onChange={(event) => onChange({ ...form, options: event.target.value })}
-          placeholder='{"s3.endpoint":"https://..."}'
-          value={form.options ?? ''}
-        />
+        <div className="md:col-span-2">
+          <Textarea
+            className="min-h-24 resize-y"
+            label="描述"
+            onChange={(event) => onChange({ ...form, description: event.target.value })}
+            placeholder="生产湖仓 Catalog"
+            value={form.description ?? ''}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <Textarea
+            className="min-h-64 resize-y font-mono text-[13px]"
+            label="Options(JSON)"
+            onChange={(event) => onChange({ ...form, options: event.target.value })}
+            placeholder={'{\n  "s3.endpoint": "https://..."\n}'}
+            spellCheck={false}
+            value={form.options ?? ''}
+          />
+        </div>
       </div>
       {error ? <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700">{error}</div> : null}
     </div>
@@ -269,13 +335,17 @@ function PaimonCatalogForm({
 }
 
 function PaimonTable({
+  checking,
   data,
   deleting,
+  onCheck,
   onDelete,
   onEdit,
 }: {
+  checking?: boolean;
   data: PaimonCatalog[];
   deleting?: boolean;
+  onCheck?: (row: PaimonCatalog) => void;
   onDelete?: (row: PaimonCatalog) => void;
   onEdit?: (row: PaimonCatalog) => void;
 }) {
@@ -287,7 +357,7 @@ function PaimonTable({
       {
         accessorKey: 'status',
         header: '状态',
-        cell: ({ row }) => <Badge tone={statusTone(row.original.status)}>{row.original.status ?? 'UNKNOWN'}</Badge>,
+        cell: ({ row }) => <Badge tone={statusTone(row.original.status)}>{statusLabel(row.original.status)}</Badge>,
       },
       ...(onEdit
         ? [{
@@ -295,6 +365,10 @@ function PaimonTable({
             header: '操作',
             cell: ({ row }) => (
               <div className="flex items-center gap-2">
+                <Button disabled={checking} onClick={() => onCheck?.(row.original)} variant="secondary" className="h-8 rounded-lg px-2.5 text-xs">
+                  <Activity className="h-3.5 w-3.5" />
+                  测试连通性
+                </Button>
                 <Button onClick={() => onEdit(row.original)} className="h-8 rounded-lg px-2.5 text-xs">
                   <Pencil className="h-3.5 w-3.5" />
                   编辑
@@ -308,7 +382,7 @@ function PaimonTable({
           } satisfies ColumnDef<PaimonCatalog>]
         : []),
     ],
-    [deleting, onDelete, onEdit],
+    [checking, deleting, onCheck, onDelete, onEdit],
   );
   return <DataTable columns={columns} data={data} searchPlaceholder="搜索目录" />;
 }

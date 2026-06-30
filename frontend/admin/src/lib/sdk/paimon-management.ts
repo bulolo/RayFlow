@@ -25,6 +25,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CheckPaimonCatalog400,
+  CheckPaimonCatalog500,
   CreatePaimonCatalog200,
   CreatePaimonCatalog400,
   CreatePaimonCatalog500,
@@ -36,6 +38,7 @@ import type {
   ListPaimonCatalogs400,
   ListPaimonCatalogs500,
   PaimonCatalog,
+  PaimonCatalogDetailResponse,
   PaimonCatalogRequest,
   UpdatePaimonCatalog200,
   UpdatePaimonCatalog400,
@@ -76,9 +79,9 @@ export const getGetPaimonCatalogUrl = (id: number,) => {
 /**
  * @summary 获取 Catalog 详情
  */
-export const getPaimonCatalog = async (id: number, options?: RequestInit): Promise<PaimonCatalog> => {
+export const getPaimonCatalog = async (id: number, options?: RequestInit): Promise<PaimonCatalogDetailResponse> => {
 
-  return customFetch<PaimonCatalog>(getGetPaimonCatalogUrl(id),
+  return customFetch<PaimonCatalogDetailResponse>(getGetPaimonCatalogUrl(id),
   {
     ...options,
     method: 'GET'
@@ -475,4 +478,74 @@ export const useCreatePaimonCatalog = <TError = CreatePaimonCatalog400 | CreateP
         TContext
       > => {
       return useMutation(getCreatePaimonCatalogMutationOptions(options), queryClient);
+    }
+    export const getCheckPaimonCatalogUrl = (id: number,) => {
+
+
+
+
+  return `/api/paimon/catalogs/${id}/check`
+}
+
+/**
+ * @summary 检查 Catalog 连通性
+ */
+export const checkPaimonCatalog = async (id: number, options?: RequestInit): Promise<boolean> => {
+
+  return customFetch<boolean>(getCheckPaimonCatalogUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCheckPaimonCatalogMutationOptions = <TError = CheckPaimonCatalog400 | CheckPaimonCatalog500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkPaimonCatalog>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkPaimonCatalog>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['checkPaimonCatalog'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkPaimonCatalog>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  checkPaimonCatalog(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckPaimonCatalogMutationResult = NonNullable<Awaited<ReturnType<typeof checkPaimonCatalog>>>
+
+    export type CheckPaimonCatalogMutationError = CheckPaimonCatalog400 | CheckPaimonCatalog500
+
+    /**
+ * @summary 检查 Catalog 连通性
+ */
+export const useCheckPaimonCatalog = <TError = CheckPaimonCatalog400 | CheckPaimonCatalog500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkPaimonCatalog>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkPaimonCatalog>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getCheckPaimonCatalogMutationOptions(options), queryClient);
     }

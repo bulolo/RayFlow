@@ -3,6 +3,7 @@ export * from './sdk.schemas';
 export * from './auth';
 export * from './flink-cluster-management';
 export * from './flink-job-management';
+export * from './fluss-catalog-management';
 export * from './fluss-management';
 export * from './paimon-management';
 export * from './project-management';

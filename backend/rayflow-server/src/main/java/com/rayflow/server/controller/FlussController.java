@@ -26,7 +26,10 @@ public class FlussController {
 
     @Operation(summary = "获取 Topic 列表", operationId = "listFlussTopics")
     @GetMapping
-    public R<List<FlussTopic>> list() {
+    public R<List<FlussTopic>> list(@RequestParam(required = false) Long catalogId) {
+        if (catalogId != null) {
+            return R.ok(flussTopicService.lambdaQuery().eq(FlussTopic::getCatalogId, catalogId).list());
+        }
         return R.ok(flussTopicService.list());
     }
 

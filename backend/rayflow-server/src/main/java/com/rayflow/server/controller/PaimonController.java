@@ -1,6 +1,7 @@
 package com.rayflow.server.controller;
 
 import com.rayflow.common.result.R;
+import com.rayflow.server.model.dto.PaimonCatalogDetailResponse;
 import com.rayflow.server.model.dto.PaimonCatalogRequest;
 import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.service.PaimonCatalogService;
@@ -32,8 +33,8 @@ public class PaimonController {
 
     @Operation(summary = "获取 Catalog 详情", operationId = "getPaimonCatalog")
     @GetMapping("/{id}")
-    public R<PaimonCatalog> detail(@PathVariable Long id) {
-        return R.ok(paimonCatalogService.getRequired(id));
+    public R<PaimonCatalogDetailResponse> detail(@PathVariable Long id) {
+        return R.ok(PaimonCatalogDetailResponse.from(paimonCatalogService.getRequired(id)));
     }
 
     @Operation(summary = "创建 Catalog", operationId = "createPaimonCatalog")
@@ -48,6 +49,12 @@ public class PaimonController {
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody PaimonCatalogRequest request) {
         paimonCatalogService.updateCatalog(id, toEntity(request));
         return R.ok();
+    }
+
+    @Operation(summary = "检查 Catalog 连通性", operationId = "checkPaimonCatalog")
+    @PostMapping("/{id}/check")
+    public R<Boolean> check(@PathVariable Long id) {
+        return R.ok(paimonCatalogService.checkCatalog(id));
     }
 
     @Operation(summary = "删除 Catalog", operationId = "deletePaimonCatalog")
