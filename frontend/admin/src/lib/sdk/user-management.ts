@@ -36,7 +36,9 @@ import type {
   UpdateUser200,
   UpdateUser400,
   UpdateUser500,
-  User
+  User,
+  UserCreateRequest,
+  UserUpdateRequest
 } from './sdk.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -74,14 +76,14 @@ export const getUpdateUserUrl = (id: number,) => {
  * @summary 更新用户
  */
 export const updateUser = async (id: number,
-    user: User, options?: RequestInit): Promise<UpdateUser200> => {
+    userUpdateRequest: UserUpdateRequest, options?: RequestInit): Promise<UpdateUser200> => {
 
   return customFetch<UpdateUser200>(getUpdateUserUrl(id),
   {
     ...options,
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(user)
+    body: JSON.stringify(userUpdateRequest)
   }
 );}
 
@@ -90,8 +92,8 @@ export const updateUser = async (id: number,
 
 
 export const getUpdateUserMutationOptions = <TError = UpdateUser400 | UpdateUser500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,{id: number;data: User}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,{id: number;data: User}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,{id: number;data: UserUpdateRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,{id: number;data: UserUpdateRequest}, TContext> => {
 
 const mutationKey = ['updateUser'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -103,7 +105,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateUser>>, {id: number;data: User}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateUser>>, {id: number;data: UserUpdateRequest}> = (props) => {
           const {id,data} = props ?? {};
 
           return  updateUser(id,data,requestOptions)
@@ -117,18 +119,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type UpdateUserMutationResult = NonNullable<Awaited<ReturnType<typeof updateUser>>>
-    export type UpdateUserMutationBody = User
+    export type UpdateUserMutationBody = UserUpdateRequest
     export type UpdateUserMutationError = UpdateUser400 | UpdateUser500
 
     /**
  * @summary 更新用户
  */
 export const useUpdateUser = <TError = UpdateUser400 | UpdateUser500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,{id: number;data: User}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,{id: number;data: UserUpdateRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateUser>>,
         TError,
-        {id: number;data: User},
+        {id: number;data: UserUpdateRequest},
         TContext
       > => {
       return useMutation(getUpdateUserMutationOptions(options), queryClient);
@@ -314,14 +316,14 @@ export const getCreateUserUrl = () => {
 /**
  * @summary 创建用户
  */
-export const createUser = async (user: User, options?: RequestInit): Promise<CreateUser200> => {
+export const createUser = async (userCreateRequest: UserCreateRequest, options?: RequestInit): Promise<CreateUser200> => {
 
   return customFetch<CreateUser200>(getCreateUserUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(user)
+    body: JSON.stringify(userCreateRequest)
   }
 );}
 
@@ -330,8 +332,8 @@ export const createUser = async (user: User, options?: RequestInit): Promise<Cre
 
 
 export const getCreateUserMutationOptions = <TError = CreateUser400 | CreateUser500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,{data: User}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,{data: User}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,{data: UserCreateRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,{data: UserCreateRequest}, TContext> => {
 
 const mutationKey = ['createUser'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -343,7 +345,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createUser>>, {data: User}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createUser>>, {data: UserCreateRequest}> = (props) => {
           const {data} = props ?? {};
 
           return  createUser(data,requestOptions)
@@ -357,18 +359,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CreateUserMutationResult = NonNullable<Awaited<ReturnType<typeof createUser>>>
-    export type CreateUserMutationBody = User
+    export type CreateUserMutationBody = UserCreateRequest
     export type CreateUserMutationError = CreateUser400 | CreateUser500
 
     /**
  * @summary 创建用户
  */
 export const useCreateUser = <TError = CreateUser400 | CreateUser500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,{data: User}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,{data: UserCreateRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createUser>>,
         TError,
-        {data: User},
+        {data: UserCreateRequest},
         TContext
       > => {
       return useMutation(getCreateUserMutationOptions(options), queryClient);

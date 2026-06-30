@@ -19,6 +19,9 @@ services:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - SPRING_PROFILES_ACTIVE=dev
+      - JWT_SECRET=rayflow-dev-jwt-secret-at-least-32-bytes
+      - RAYFLOW_ADMIN_USERNAME=admin
+      - RAYFLOW_ADMIN_PASSWORD=admin123
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://localhost:3000/health >/dev/null || exit 1"]
       interval: 10s

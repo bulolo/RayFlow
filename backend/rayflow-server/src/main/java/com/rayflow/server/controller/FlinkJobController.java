@@ -3,13 +3,16 @@ package com.rayflow.server.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
+import com.rayflow.server.model.dto.FlinkJobRequest;
 import com.rayflow.server.model.dto.SavepointRequest;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.service.FlinkSavepointService;
 import com.rayflow.server.service.FlinkJobService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -41,13 +44,14 @@ public class FlinkJobController {
 
     @Operation(summary = "提交作业", operationId = "submitFlinkJob")
     @PostMapping
-    public R<FlinkJob> submit(@RequestBody FlinkJob job) {
-        return R.ok(flinkJobService.submitJob(job));
+    public R<FlinkJob> submit(@Valid @RequestBody FlinkJobRequest request) {
+        return R.ok(flinkJobService.submitJob(toEntity(request)));
     }
 
     @Operation(summary = "更新作业", operationId = "updateFlinkJob")
     @PutMapping("/{id}")
-    public R<Void> update(@PathVariable Long id, @RequestBody FlinkJob job) {
+    public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlinkJobRequest request) {
+        FlinkJob job = toEntity(request);
         job.setId(id);
         flinkJobService.updateById(job);
         return R.ok();
@@ -75,5 +79,11 @@ public class FlinkJobController {
     public R<Void> delete(@PathVariable Long id) {
         flinkJobService.removeById(id);
         return R.ok();
+    }
+
+    private static FlinkJob toEntity(FlinkJobRequest request) {
+        FlinkJob job = new FlinkJob();
+        BeanUtils.copyProperties(request, job);
+        return job;
     }
 }

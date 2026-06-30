@@ -2,9 +2,12 @@ package com.rayflow.flink.client;
 
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 
+import java.net.URI;
 import java.util.Map;
+import java.util.LinkedHashMap;
 
 /**
  * Flink REST API 客户端
@@ -18,8 +21,15 @@ public class FlinkRestClient {
     private final RestTemplate restTemplate;
 
     public FlinkRestClient(String jobManagerUrl) {
-        this.baseUrl = jobManagerUrl;
-        this.restTemplate = new RestTemplate();
+        this(jobManagerUrl, 3000, 10000);
+    }
+
+    public FlinkRestClient(String jobManagerUrl, int connectTimeoutMs, int readTimeoutMs) {
+        this.baseUrl = normalizeBaseUrl(jobManagerUrl);
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(connectTimeoutMs);
+        requestFactory.setReadTimeout(readTimeoutMs);
+        this.restTemplate = new RestTemplate(requestFactory);
     }
 
     /**
@@ -72,10 +82,11 @@ public class FlinkRestClient {
     @SuppressWarnings("unchecked")
     public Map<String, Object> triggerSavepoint(String jobId, String targetDir, boolean cancelJob) {
         String url = baseUrl + "/jobs/" + jobId + "/savepoints";
-        Map<String, Object> body = Map.of(
-            "target-directory", targetDir,
-            "cancel-job", cancelJob
-        );
+        Map<String, Object> body = new LinkedHashMap<>();
+        if (targetDir != null && !targetDir.isBlank()) {
+            body.put("target-directory", targetDir);
+        }
+        body.put("cancel-job", cancelJob);
         log.info("Flink REST: POST {} (savepoint)", url);
         return restTemplate.postForObject(url, body, Map.class);
     }
@@ -102,5 +113,27 @@ public class FlinkRestClient {
             log.warn("Flink cluster unreachable: {}", baseUrl);
             return false;
         }
+    }
+
+    private static String normalizeBaseUrl(String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Flink JobManager URL is required");
+        }
+        URI uri = URI.create(value.trim());
+        String scheme = uri.getScheme();
+        if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+            throw new IllegalArgumentException("Flink JobManager URL must use http or https");
+        }
+        if (uri.getHost() == null || uri.getHost().isBlank()) {
+            throw new IllegalArgumentException("Flink JobManager URL must include a host");
+        }
+        if (uri.getUserInfo() != null) {
+            throw new IllegalArgumentException("Flink JobManager URL must not include user info");
+        }
+        String normalized = uri.toString();
+        while (normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        return normalized;
     }
 }

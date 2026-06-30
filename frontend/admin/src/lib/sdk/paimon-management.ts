@@ -36,6 +36,7 @@ import type {
   ListPaimonCatalogs400,
   ListPaimonCatalogs500,
   PaimonCatalog,
+  PaimonCatalogRequest,
   UpdatePaimonCatalog200,
   UpdatePaimonCatalog400,
   UpdatePaimonCatalog500
@@ -176,14 +177,14 @@ export const getUpdatePaimonCatalogUrl = (id: number,) => {
  * @summary 更新 Catalog
  */
 export const updatePaimonCatalog = async (id: number,
-    paimonCatalog: PaimonCatalog, options?: RequestInit): Promise<UpdatePaimonCatalog200> => {
+    paimonCatalogRequest: PaimonCatalogRequest, options?: RequestInit): Promise<UpdatePaimonCatalog200> => {
 
   return customFetch<UpdatePaimonCatalog200>(getUpdatePaimonCatalogUrl(id),
   {
     ...options,
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(paimonCatalog)
+    body: JSON.stringify(paimonCatalogRequest)
   }
 );}
 
@@ -192,8 +193,8 @@ export const updatePaimonCatalog = async (id: number,
 
 
 export const getUpdatePaimonCatalogMutationOptions = <TError = UpdatePaimonCatalog400 | UpdatePaimonCatalog500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePaimonCatalog>>, TError,{id: number;data: PaimonCatalog}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updatePaimonCatalog>>, TError,{id: number;data: PaimonCatalog}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePaimonCatalog>>, TError,{id: number;data: PaimonCatalogRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePaimonCatalog>>, TError,{id: number;data: PaimonCatalogRequest}, TContext> => {
 
 const mutationKey = ['updatePaimonCatalog'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -205,7 +206,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePaimonCatalog>>, {id: number;data: PaimonCatalog}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePaimonCatalog>>, {id: number;data: PaimonCatalogRequest}> = (props) => {
           const {id,data} = props ?? {};
 
           return  updatePaimonCatalog(id,data,requestOptions)
@@ -219,18 +220,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type UpdatePaimonCatalogMutationResult = NonNullable<Awaited<ReturnType<typeof updatePaimonCatalog>>>
-    export type UpdatePaimonCatalogMutationBody = PaimonCatalog
+    export type UpdatePaimonCatalogMutationBody = PaimonCatalogRequest
     export type UpdatePaimonCatalogMutationError = UpdatePaimonCatalog400 | UpdatePaimonCatalog500
 
     /**
  * @summary 更新 Catalog
  */
 export const useUpdatePaimonCatalog = <TError = UpdatePaimonCatalog400 | UpdatePaimonCatalog500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePaimonCatalog>>, TError,{id: number;data: PaimonCatalog}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePaimonCatalog>>, TError,{id: number;data: PaimonCatalogRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updatePaimonCatalog>>,
         TError,
-        {id: number;data: PaimonCatalog},
+        {id: number;data: PaimonCatalogRequest},
         TContext
       > => {
       return useMutation(getUpdatePaimonCatalogMutationOptions(options), queryClient);
@@ -416,14 +417,14 @@ export const getCreatePaimonCatalogUrl = () => {
 /**
  * @summary 创建 Catalog
  */
-export const createPaimonCatalog = async (paimonCatalog: PaimonCatalog, options?: RequestInit): Promise<CreatePaimonCatalog200> => {
+export const createPaimonCatalog = async (paimonCatalogRequest: PaimonCatalogRequest, options?: RequestInit): Promise<CreatePaimonCatalog200> => {
 
   return customFetch<CreatePaimonCatalog200>(getCreatePaimonCatalogUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(paimonCatalog)
+    body: JSON.stringify(paimonCatalogRequest)
   }
 );}
 
@@ -432,8 +433,8 @@ export const createPaimonCatalog = async (paimonCatalog: PaimonCatalog, options?
 
 
 export const getCreatePaimonCatalogMutationOptions = <TError = CreatePaimonCatalog400 | CreatePaimonCatalog500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPaimonCatalog>>, TError,{data: PaimonCatalog}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof createPaimonCatalog>>, TError,{data: PaimonCatalog}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPaimonCatalog>>, TError,{data: PaimonCatalogRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPaimonCatalog>>, TError,{data: PaimonCatalogRequest}, TContext> => {
 
 const mutationKey = ['createPaimonCatalog'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -445,7 +446,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPaimonCatalog>>, {data: PaimonCatalog}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPaimonCatalog>>, {data: PaimonCatalogRequest}> = (props) => {
           const {data} = props ?? {};
 
           return  createPaimonCatalog(data,requestOptions)
@@ -459,18 +460,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CreatePaimonCatalogMutationResult = NonNullable<Awaited<ReturnType<typeof createPaimonCatalog>>>
-    export type CreatePaimonCatalogMutationBody = PaimonCatalog
+    export type CreatePaimonCatalogMutationBody = PaimonCatalogRequest
     export type CreatePaimonCatalogMutationError = CreatePaimonCatalog400 | CreatePaimonCatalog500
 
     /**
  * @summary 创建 Catalog
  */
 export const useCreatePaimonCatalog = <TError = CreatePaimonCatalog400 | CreatePaimonCatalog500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPaimonCatalog>>, TError,{data: PaimonCatalog}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPaimonCatalog>>, TError,{data: PaimonCatalogRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createPaimonCatalog>>,
         TError,
-        {data: PaimonCatalog},
+        {data: PaimonCatalogRequest},
         TContext
       > => {
       return useMutation(getCreatePaimonCatalogMutationOptions(options), queryClient);

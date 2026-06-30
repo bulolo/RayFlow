@@ -34,6 +34,7 @@ import type {
   ListProjects400,
   ListProjects500,
   Project,
+  ProjectRequest,
   UpdateProject200,
   UpdateProject400,
   UpdateProject500
@@ -74,14 +75,14 @@ export const getUpdateProjectUrl = (id: number,) => {
  * @summary 更新项目
  */
 export const updateProject = async (id: number,
-    project: Project, options?: RequestInit): Promise<UpdateProject200> => {
+    projectRequest: ProjectRequest, options?: RequestInit): Promise<UpdateProject200> => {
 
   return customFetch<UpdateProject200>(getUpdateProjectUrl(id),
   {
     ...options,
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(project)
+    body: JSON.stringify(projectRequest)
   }
 );}
 
@@ -90,8 +91,8 @@ export const updateProject = async (id: number,
 
 
 export const getUpdateProjectMutationOptions = <TError = UpdateProject400 | UpdateProject500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProject>>, TError,{id: number;data: Project}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateProject>>, TError,{id: number;data: Project}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProject>>, TError,{id: number;data: ProjectRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateProject>>, TError,{id: number;data: ProjectRequest}, TContext> => {
 
 const mutationKey = ['updateProject'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -103,7 +104,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateProject>>, {id: number;data: Project}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateProject>>, {id: number;data: ProjectRequest}> = (props) => {
           const {id,data} = props ?? {};
 
           return  updateProject(id,data,requestOptions)
@@ -117,18 +118,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type UpdateProjectMutationResult = NonNullable<Awaited<ReturnType<typeof updateProject>>>
-    export type UpdateProjectMutationBody = Project
+    export type UpdateProjectMutationBody = ProjectRequest
     export type UpdateProjectMutationError = UpdateProject400 | UpdateProject500
 
     /**
  * @summary 更新项目
  */
 export const useUpdateProject = <TError = UpdateProject400 | UpdateProject500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProject>>, TError,{id: number;data: Project}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProject>>, TError,{id: number;data: ProjectRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateProject>>,
         TError,
-        {id: number;data: Project},
+        {id: number;data: ProjectRequest},
         TContext
       > => {
       return useMutation(getUpdateProjectMutationOptions(options), queryClient);
@@ -314,14 +315,14 @@ export const getCreateProjectUrl = () => {
 /**
  * @summary 创建项目
  */
-export const createProject = async (project: Project, options?: RequestInit): Promise<CreateProject200> => {
+export const createProject = async (projectRequest: ProjectRequest, options?: RequestInit): Promise<CreateProject200> => {
 
   return customFetch<CreateProject200>(getCreateProjectUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(project)
+    body: JSON.stringify(projectRequest)
   }
 );}
 
@@ -330,8 +331,8 @@ export const createProject = async (project: Project, options?: RequestInit): Pr
 
 
 export const getCreateProjectMutationOptions = <TError = CreateProject400 | CreateProject500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,{data: Project}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,{data: Project}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,{data: ProjectRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,{data: ProjectRequest}, TContext> => {
 
 const mutationKey = ['createProject'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -343,7 +344,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createProject>>, {data: Project}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createProject>>, {data: ProjectRequest}> = (props) => {
           const {data} = props ?? {};
 
           return  createProject(data,requestOptions)
@@ -357,18 +358,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CreateProjectMutationResult = NonNullable<Awaited<ReturnType<typeof createProject>>>
-    export type CreateProjectMutationBody = Project
+    export type CreateProjectMutationBody = ProjectRequest
     export type CreateProjectMutationError = CreateProject400 | CreateProject500
 
     /**
  * @summary 创建项目
  */
 export const useCreateProject = <TError = CreateProject400 | CreateProject500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,{data: Project}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProject>>, TError,{data: ProjectRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createProject>>,
         TError,
-        {data: Project},
+        {data: ProjectRequest},
         TContext
       > => {
       return useMutation(getCreateProjectMutationOptions(options), queryClient);

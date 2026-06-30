@@ -5,6 +5,204 @@
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
  * OpenAPI spec version: 0.1.0
  */
+export interface UserUpdateRequest {
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  password?: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  nickname?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  email?: string;
+  /** @pattern ADMIN|USER */
+  role?: string;
+  status?: number;
+}
+
+export interface ProjectRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  projectName: string;
+  /** @pattern flink|fluss|paimon */
+  projectType?: string;
+  description?: string;
+}
+
+export interface PaimonCatalogRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  catalogName: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  warehouse: string;
+  /** @pattern filesystem|hive|jdbc|rest */
+  metastoreType?: string;
+  options?: string;
+  /** @pattern ACTIVE|INACTIVE */
+  status?: string;
+  description?: string;
+}
+
+export interface FlussTopicRequest {
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  topicName: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  namespaceName?: string;
+  /**
+     * @minimum 1
+     * @maximum 4096
+     */
+  bucketCount?: number;
+  /**
+     * @minimum 1
+     * @maximum 9
+     */
+  replicationFactor?: number;
+  /** @pattern CREATED|ACTIVE|INACTIVE */
+  status?: string;
+  description?: string;
+}
+
+export interface FlinkJobRequest {
+  projectId?: number;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  jobName: string;
+  /** @pattern JAR|SQL */
+  jobType?: string;
+  /** @pattern standalone|yarn-session|yarn-per-job|k8s-session|k8s-application */
+  executionMode?: string;
+  clusterId?: number;
+  content?: string;
+  args?: string;
+  flinkConfig?: string;
+  /**
+     * @minimum 1
+     * @maximum 1024
+     */
+  parallelism?: number;
+  description?: string;
+}
+
+export interface FlinkClusterRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  clusterName: string;
+  /** @pattern standalone|yarn|k8s */
+  clusterType: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     * @pattern https?://[^\s]+
+     */
+  address: string;
+  /** @pattern RUNNING|STOPPED|UNREACHABLE */
+  status?: string;
+  /**
+     * @minLength 0
+     * @maxLength 32
+     */
+  flinkVersion?: string;
+  description?: string;
+}
+
+export interface UserCreateRequest {
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  username: string;
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  password: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  nickname?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  email?: string;
+  /** @pattern ADMIN|USER */
+  role?: string;
+  status?: number;
+}
+
+export interface FlinkJob {
+  id?: number;
+  projectId?: number;
+  jobName?: string;
+  jobType?: string;
+  executionMode?: string;
+  clusterId?: number;
+  flinkJobId?: string;
+  status?: string;
+  content?: string;
+  args?: string;
+  flinkConfig?: string;
+  parallelism?: number;
+  savepointPath?: string;
+  description?: string;
+  createdBy?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  deleted?: number;
+}
+
+export interface SavepointRequest {
+  targetDirectory?: string;
+  cancelJob?: boolean;
+}
+
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+export interface UserProfile {
+  id?: number;
+  username?: string;
+  nickname?: string;
+  email?: string;
+  role?: string;
+  status?: number;
+  lastLoginAt?: string;
+}
+
+export interface LoginResponse {
+  token?: string;
+  tokenType?: string;
+  expiresIn?: number;
+  user?: UserProfile;
+}
+
 export interface User {
   id?: number;
   username?: string;
@@ -56,25 +254,13 @@ export interface FlussTopic {
   deleted?: number;
 }
 
-export interface FlinkJob {
-  id?: number;
-  projectId?: number;
-  jobName?: string;
-  jobType?: string;
-  executionMode?: string;
-  clusterId?: number;
-  flinkJobId?: string;
-  status?: string;
-  content?: string;
-  args?: string;
-  flinkConfig?: string;
-  parallelism?: number;
-  savepointPath?: string;
-  description?: string;
-  createdBy?: number;
-  createdAt?: string;
-  updatedAt?: string;
-  deleted?: number;
+export interface IPageFlinkJob {
+  size?: number;
+  records?: FlinkJob[];
+  current?: number;
+  total?: number;
+  /** @deprecated */
+  pages?: number;
 }
 
 export interface FlinkCluster {
@@ -88,42 +274,6 @@ export interface FlinkCluster {
   createdAt?: string;
   updatedAt?: string;
   deleted?: number;
-}
-
-export interface SavepointRequest {
-  targetDirectory?: string;
-  cancelJob?: boolean;
-}
-
-export interface LoginRequest {
-  username: string;
-  password: string;
-}
-
-export interface UserProfile {
-  id?: number;
-  username?: string;
-  nickname?: string;
-  email?: string;
-  role?: string;
-  status?: number;
-  lastLoginAt?: string;
-}
-
-export interface LoginResponse {
-  token?: string;
-  tokenType?: string;
-  expiresIn?: number;
-  user?: UserProfile;
-}
-
-export interface IPageFlinkJob {
-  size?: number;
-  records?: FlinkJob[];
-  current?: number;
-  total?: number;
-  /** @deprecated */
-  pages?: number;
 }
 
 export type UpdateUser200 = { [key: string]: unknown };

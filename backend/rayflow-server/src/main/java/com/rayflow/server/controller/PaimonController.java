@@ -1,11 +1,14 @@
 package com.rayflow.server.controller;
 
 import com.rayflow.common.result.R;
+import com.rayflow.server.model.dto.PaimonCatalogRequest;
 import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.service.PaimonCatalogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -35,14 +38,15 @@ public class PaimonController {
 
     @Operation(summary = "创建 Catalog", operationId = "createPaimonCatalog")
     @PostMapping
-    public R<Void> create(@RequestBody PaimonCatalog catalog) {
-        paimonCatalogService.save(catalog);
+    public R<Void> create(@Valid @RequestBody PaimonCatalogRequest request) {
+        paimonCatalogService.save(toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "更新 Catalog", operationId = "updatePaimonCatalog")
     @PutMapping("/{id}")
-    public R<Void> update(@PathVariable Long id, @RequestBody PaimonCatalog catalog) {
+    public R<Void> update(@PathVariable Long id, @Valid @RequestBody PaimonCatalogRequest request) {
+        PaimonCatalog catalog = toEntity(request);
         catalog.setId(id);
         paimonCatalogService.updateById(catalog);
         return R.ok();
@@ -53,5 +57,11 @@ public class PaimonController {
     public R<Void> delete(@PathVariable Long id) {
         paimonCatalogService.removeById(id);
         return R.ok();
+    }
+
+    private static PaimonCatalog toEntity(PaimonCatalogRequest request) {
+        PaimonCatalog catalog = new PaimonCatalog();
+        BeanUtils.copyProperties(request, catalog);
+        return catalog;
     }
 }

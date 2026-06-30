@@ -9,10 +9,13 @@ services:
       - DB_PORT=5432
       - DB_NAME=rayflow
       - DB_USER=rayflow
-      - DB_PASSWORD=rayflow123
+      - DB_PASSWORD=${DB_PASSWORD:?DB_PASSWORD is required}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - SPRING_PROFILES_ACTIVE=prod
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - RAYFLOW_ADMIN_USERNAME=${RAYFLOW_ADMIN_USERNAME:-}
+      - RAYFLOW_ADMIN_PASSWORD=${RAYFLOW_ADMIN_PASSWORD:-}
     depends_on:
       - postgres
       - redis
@@ -42,7 +45,7 @@ services:
     environment:
       POSTGRES_DB: rayflow
       POSTGRES_USER: rayflow
-      POSTGRES_PASSWORD: rayflow123
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     volumes:
       - rayflow_pgdata:/var/lib/postgresql/data
       - ../scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql

@@ -101,11 +101,6 @@ CREATE INDEX IF NOT EXISTS idx_user_username ON rf_user(username);
 CREATE INDEX IF NOT EXISTS idx_fluss_topic_namespace ON rf_fluss_topic(namespace_name);
 CREATE INDEX IF NOT EXISTS idx_paimon_catalog_name ON rf_paimon_catalog(catalog_name);
 
--- 初始管理员 (密码: admin123, BCrypt 加密)
-INSERT INTO rf_user (username, password, nickname, role, status)
-VALUES ('admin', '$2b$10$DEwwfZDUoV8ZjmA/sD85neU80KNLKiULfn9tYpmJvb0QmgMTi6M2e', 'Administrator', 'ADMIN', 1)
-ON CONFLICT (username) DO NOTHING;
-
 -- 示例集群
 INSERT INTO rf_flink_cluster (cluster_name, cluster_type, address, status, flink_version, description)
 VALUES ('Local Standalone', 'standalone', 'http://localhost:8081', 'RUNNING', '2.0.0', '本地开发集群')

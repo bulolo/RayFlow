@@ -17,7 +17,7 @@
 # 基础配置
 # ------------------------------------------------------------------------------
 DEV_COMPOSE := docker compose -f docker-compose.dev.yml
-PROD_COMPOSE := docker compose -f deploy/docker-compose.yml
+PROD_COMPOSE := docker compose --env-file deploy/.env -f deploy/docker-compose.yml
 STATIC_COMPOSE := docker compose -f deploy/docker-compose.static.yml
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 
@@ -102,6 +102,19 @@ dev-init:
 	else \
 		echo "💡 backend/.env 已存在，跳过拷贝。"; \
 	fi
+	@if ! grep -q '^JWT_SECRET=' backend/.env; then \
+		echo 'JWT_SECRET=rayflow-dev-jwt-secret-at-least-32-bytes' >> backend/.env; \
+	elif grep -q '^JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' backend/.env; then \
+		sed -i.bak 's|^JWT_SECRET=.*|JWT_SECRET=rayflow-dev-jwt-secret-at-least-32-bytes|' backend/.env && rm -f backend/.env.bak; \
+	fi
+	@if ! grep -q '^RAYFLOW_ADMIN_USERNAME=' backend/.env; then \
+		echo 'RAYFLOW_ADMIN_USERNAME=admin' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_ADMIN_PASSWORD=' backend/.env; then \
+		echo 'RAYFLOW_ADMIN_PASSWORD=admin123' >> backend/.env; \
+	elif grep -q '^RAYFLOW_ADMIN_PASSWORD=change-me-before-start' backend/.env; then \
+		sed -i.bak 's|^RAYFLOW_ADMIN_PASSWORD=.*|RAYFLOW_ADMIN_PASSWORD=admin123|' backend/.env && rm -f backend/.env.bak; \
+	fi
 
 check-prod-env:
 	@if [ ! -f "deploy/.env" ]; then \
@@ -117,6 +130,23 @@ prod-init:
 	else \
 		echo "💡 deploy/.env 已存在，跳过拷贝。"; \
 	fi
+	@if grep -q '^JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' deploy/.env; then \
+		sed -i.bak "s|^JWT_SECRET=.*|JWT_SECRET=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
+	elif ! grep -q '^JWT_SECRET=' deploy/.env; then \
+		echo 'JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' >> deploy/.env; \
+		sed -i.bak "s|^JWT_SECRET=.*|JWT_SECRET=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
+	fi
+	@if grep -q '^DB_PASSWORD=rayflow123' deploy/.env; then \
+		sed -i.bak "s|^DB_PASSWORD=.*|DB_PASSWORD=$$(openssl rand -hex 16)|" deploy/.env && rm -f deploy/.env.bak; \
+	fi
+	@if ! grep -q '^RAYFLOW_ADMIN_USERNAME=' deploy/.env; then \
+		echo 'RAYFLOW_ADMIN_USERNAME=admin' >> deploy/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_ADMIN_PASSWORD=' deploy/.env; then \
+		echo 'RAYFLOW_ADMIN_PASSWORD=change-me-before-start' >> deploy/.env; \
+	fi
+	@echo "✅ JWT_SECRET 和 DB_PASSWORD 已自动随机生成。"
+	@echo "⚠️  请在生产启动前修改 deploy/.env 中的 RAYFLOW_ADMIN_PASSWORD。"
 
 # ------------------------------------------------------------------------------
 # 开发环境 (Docker Compose)
@@ -238,7 +268,7 @@ build-website:
 # 本地运行
 # ------------------------------------------------------------------------------
 run-backend:
-	cd backend && mvn -pl rayflow-server -am spring-boot:run
+	cd backend && set -a && . ./.env && set +a && mvn -pl rayflow-server -am spring-boot:run
 
 run-admin:
 	cd frontend/admin && pnpm dev

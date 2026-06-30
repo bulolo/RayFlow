@@ -1,11 +1,14 @@
 package com.rayflow.server.controller;
 
 import com.rayflow.common.result.R;
+import com.rayflow.server.model.dto.FlinkClusterRequest;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.service.FlinkClusterService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -35,14 +38,15 @@ public class ClusterController {
 
     @Operation(summary = "添加集群", operationId = "createFlinkCluster")
     @PostMapping
-    public R<Void> create(@RequestBody FlinkCluster cluster) {
-        clusterService.save(cluster);
+    public R<Void> create(@Valid @RequestBody FlinkClusterRequest request) {
+        clusterService.save(toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "更新集群", operationId = "updateFlinkCluster")
     @PutMapping("/{id}")
-    public R<Void> update(@PathVariable Long id, @RequestBody FlinkCluster cluster) {
+    public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlinkClusterRequest request) {
+        FlinkCluster cluster = toEntity(request);
         cluster.setId(id);
         clusterService.updateById(cluster);
         return R.ok();
@@ -59,5 +63,14 @@ public class ClusterController {
     public R<Void> delete(@PathVariable Long id) {
         clusterService.removeById(id);
         return R.ok();
+    }
+
+    private static FlinkCluster toEntity(FlinkClusterRequest request) {
+        FlinkCluster cluster = new FlinkCluster();
+        BeanUtils.copyProperties(request, cluster);
+        if (cluster.getStatus() == null || cluster.getStatus().isBlank()) {
+            cluster.setStatus("RUNNING");
+        }
+        return cluster;
     }
 }

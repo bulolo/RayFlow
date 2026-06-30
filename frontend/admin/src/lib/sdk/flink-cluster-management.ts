@@ -34,6 +34,7 @@ import type {
   DeleteFlinkCluster400,
   DeleteFlinkCluster500,
   FlinkCluster,
+  FlinkClusterRequest,
   GetFlinkCluster400,
   GetFlinkCluster500,
   ListFlinkClusters400,
@@ -178,14 +179,14 @@ export const getUpdateFlinkClusterUrl = (id: number,) => {
  * @summary 更新集群
  */
 export const updateFlinkCluster = async (id: number,
-    flinkCluster: FlinkCluster, options?: RequestInit): Promise<UpdateFlinkCluster200> => {
+    flinkClusterRequest: FlinkClusterRequest, options?: RequestInit): Promise<UpdateFlinkCluster200> => {
 
   return customFetch<UpdateFlinkCluster200>(getUpdateFlinkClusterUrl(id),
   {
     ...options,
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(flinkCluster)
+    body: JSON.stringify(flinkClusterRequest)
   }
 );}
 
@@ -194,8 +195,8 @@ export const updateFlinkCluster = async (id: number,
 
 
 export const getUpdateFlinkClusterMutationOptions = <TError = UpdateFlinkCluster400 | UpdateFlinkCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkCluster>>, TError,{id: number;data: FlinkCluster}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateFlinkCluster>>, TError,{id: number;data: FlinkCluster}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkCluster>>, TError,{id: number;data: FlinkClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateFlinkCluster>>, TError,{id: number;data: FlinkClusterRequest}, TContext> => {
 
 const mutationKey = ['updateFlinkCluster'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -207,7 +208,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFlinkCluster>>, {id: number;data: FlinkCluster}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFlinkCluster>>, {id: number;data: FlinkClusterRequest}> = (props) => {
           const {id,data} = props ?? {};
 
           return  updateFlinkCluster(id,data,requestOptions)
@@ -221,18 +222,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type UpdateFlinkClusterMutationResult = NonNullable<Awaited<ReturnType<typeof updateFlinkCluster>>>
-    export type UpdateFlinkClusterMutationBody = FlinkCluster
+    export type UpdateFlinkClusterMutationBody = FlinkClusterRequest
     export type UpdateFlinkClusterMutationError = UpdateFlinkCluster400 | UpdateFlinkCluster500
 
     /**
  * @summary 更新集群
  */
 export const useUpdateFlinkCluster = <TError = UpdateFlinkCluster400 | UpdateFlinkCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkCluster>>, TError,{id: number;data: FlinkCluster}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkCluster>>, TError,{id: number;data: FlinkClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateFlinkCluster>>,
         TError,
-        {id: number;data: FlinkCluster},
+        {id: number;data: FlinkClusterRequest},
         TContext
       > => {
       return useMutation(getUpdateFlinkClusterMutationOptions(options), queryClient);
@@ -418,14 +419,14 @@ export const getCreateFlinkClusterUrl = () => {
 /**
  * @summary 添加集群
  */
-export const createFlinkCluster = async (flinkCluster: FlinkCluster, options?: RequestInit): Promise<CreateFlinkCluster200> => {
+export const createFlinkCluster = async (flinkClusterRequest: FlinkClusterRequest, options?: RequestInit): Promise<CreateFlinkCluster200> => {
 
   return customFetch<CreateFlinkCluster200>(getCreateFlinkClusterUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(flinkCluster)
+    body: JSON.stringify(flinkClusterRequest)
   }
 );}
 
@@ -434,8 +435,8 @@ export const createFlinkCluster = async (flinkCluster: FlinkCluster, options?: R
 
 
 export const getCreateFlinkClusterMutationOptions = <TError = CreateFlinkCluster400 | CreateFlinkCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkCluster>>, TError,{data: FlinkCluster}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof createFlinkCluster>>, TError,{data: FlinkCluster}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkCluster>>, TError,{data: FlinkClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createFlinkCluster>>, TError,{data: FlinkClusterRequest}, TContext> => {
 
 const mutationKey = ['createFlinkCluster'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -447,7 +448,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFlinkCluster>>, {data: FlinkCluster}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFlinkCluster>>, {data: FlinkClusterRequest}> = (props) => {
           const {data} = props ?? {};
 
           return  createFlinkCluster(data,requestOptions)
@@ -461,18 +462,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CreateFlinkClusterMutationResult = NonNullable<Awaited<ReturnType<typeof createFlinkCluster>>>
-    export type CreateFlinkClusterMutationBody = FlinkCluster
+    export type CreateFlinkClusterMutationBody = FlinkClusterRequest
     export type CreateFlinkClusterMutationError = CreateFlinkCluster400 | CreateFlinkCluster500
 
     /**
  * @summary 添加集群
  */
 export const useCreateFlinkCluster = <TError = CreateFlinkCluster400 | CreateFlinkCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkCluster>>, TError,{data: FlinkCluster}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkCluster>>, TError,{data: FlinkClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createFlinkCluster>>,
         TError,
-        {data: FlinkCluster},
+        {data: FlinkClusterRequest},
         TContext
       > => {
       return useMutation(getCreateFlinkClusterMutationOptions(options), queryClient);

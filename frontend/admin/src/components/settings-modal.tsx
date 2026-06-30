@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   type FlinkCluster,
+  type FlinkClusterRequest,
   useCreateFlinkCluster,
   useListFlinkClusters,
 } from '@/lib/sdk';
@@ -51,19 +52,21 @@ export function SettingsModal() {
     address: '',
     flinkVersion: '',
     description: '',
-    status: 'CREATED',
+    status: 'RUNNING',
   });
 
   async function handleCreateCluster(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const data: FlinkClusterRequest = {
+      clusterName: form.clusterName?.trim() ?? '',
+      clusterType: form.clusterType ?? 'standalone',
+      address: form.address?.trim() ?? '',
+      flinkVersion: form.flinkVersion?.trim(),
+      description: form.description?.trim(),
+      status: form.status ?? 'RUNNING',
+    };
     await createCluster.mutateAsync({
-      data: {
-        ...form,
-        clusterName: form.clusterName?.trim(),
-        address: form.address?.trim(),
-        flinkVersion: form.flinkVersion?.trim(),
-        description: form.description?.trim(),
-      },
+      data,
     });
     setForm({
       clusterName: '',
@@ -71,7 +74,7 @@ export function SettingsModal() {
       address: '',
       flinkVersion: '',
       description: '',
-      status: 'CREATED',
+      status: 'RUNNING',
     });
     void clusters.refetch();
   }

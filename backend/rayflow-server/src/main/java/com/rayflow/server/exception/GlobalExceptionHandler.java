@@ -3,6 +3,7 @@ package com.rayflow.server.exception;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.R;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.BindException;
@@ -46,6 +47,13 @@ public class GlobalExceptionHandler {
                 .reduce((a, b) -> a + "; " + b)
                 .orElse("参数绑定失败");
         return R.fail(400, message);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public R<Void> handleDataIntegrityViolation(DataIntegrityViolationException e) {
+        log.warn("Data integrity violation: {}", e.getMostSpecificCause().getMessage());
+        return R.fail(400, "数据约束校验失败");
     }
 
     @ExceptionHandler(Exception.class)

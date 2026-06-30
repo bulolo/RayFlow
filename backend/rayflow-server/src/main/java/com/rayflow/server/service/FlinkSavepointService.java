@@ -6,6 +6,7 @@ import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
@@ -20,6 +21,12 @@ public class FlinkSavepointService {
     private final FlinkJobService flinkJobService;
     private final FlinkClusterService flinkClusterService;
 
+    @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
+    private int connectTimeoutMs;
+
+    @Value("${rayflow.flink.rest-read-timeout-ms:10000}")
+    private int readTimeoutMs;
+
     public Map<String, Object> trigger(Long jobId, String targetDirectory, boolean cancelJob) {
         FlinkJob job = flinkJobService.getById(jobId);
         if (job == null) {
@@ -32,7 +39,7 @@ public class FlinkSavepointService {
         if (cluster == null) {
             throw new BusinessException(ResultCode.FLINK_CLUSTER_NOT_FOUND);
         }
-        return new FlinkRestClient(cluster.getAddress())
+        return new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs)
                 .triggerSavepoint(job.getFlinkJobId(), targetDirectory, cancelJob);
     }
 }
