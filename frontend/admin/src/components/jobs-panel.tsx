@@ -330,6 +330,18 @@ export function JobsPanel() {
   const isRunning = selectedJob?.status === 'RUNNING';
   const isSql = draft.jobType === 'SQL';
 
+  // 状态驱动的智能动态轮询：仅在当前有作业处于 RUNNING 状态时，每 3 秒自动拉取一次最新状态，任务结束即停止，避免接口过度承压
+  useEffect(() => {
+    const hasRunningJob = baseJobs.some((job) => job.status === 'RUNNING');
+    if (!hasRunningJob) return;
+
+    const timer = setInterval(() => {
+      jobs.refetch();
+    }, 3000);
+
+    return () => clearInterval(timer);
+  }, [baseJobs, jobs]);
+
   useEffect(() => {
     if (!selectedJobId && currentJobs[0]?.id) {
       setSelectedJobId(currentJobs[0].id);
@@ -754,58 +766,66 @@ export function JobsPanel() {
     <>
       <div className="flex h-[calc(100vh-112px)] min-h-[720px] overflow-hidden rounded-lg border border-border-subtle bg-white shadow-card max-lg:h-[760px]">
         <aside
-          className="flex shrink-0 flex-col border-r border-border-subtle bg-zinc-50/60"
+          className="flex shrink-0 flex-col border-r border-slate-200 bg-zinc-50/60"
           style={{ width: sidebarWidth }}
         >
-          <div className="flex h-14 items-center justify-between border-b border-border-subtle bg-white px-4">
-            <div>
-              <div className="text-[11px] font-black uppercase tracking-[0.15em] text-slate-500">作业导航</div>
-              <div className="mt-0.5 text-[11px] font-semibold text-slate-500">
-                总数 {currentJobs.length} / 运行 {runningCount} / 异常 {failedCount}
-              </div>
+          <div className="flex h-14 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 shrink-0">
+            <div className="flex h-9 flex-1 items-center gap-1.5 rounded-lg border border-slate-200 bg-zinc-50/80 px-2.5">
+              <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <input
+                value={jobSearch}
+                onChange={(event) => setJobSearch(event.target.value)}
+                placeholder="搜索作业..."
+                className="min-w-0 flex-1 bg-transparent text-xs outline-none"
+              />
             </div>
-            <div className="flex items-center gap-1.5">
-              <Button onClick={() => setGroupOpen(true)} className="h-8 rounded-lg px-2" title="新建目录">
+            <div className="flex items-center gap-1 shrink-0">
+              <Button 
+                onClick={() => setGroupOpen(true)} 
+                className="h-8 rounded-lg px-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-650 active:scale-95 transition-all shadow-sm" 
+                title="新建目录"
+              >
                 <FolderPlus className="h-4 w-4" />
               </Button>
-              <Button onClick={() => setCreateOpen(true)} className="h-8 rounded-lg px-2" title="新建作业">
+              <Button 
+                onClick={() => setCreateOpen(true)} 
+                className="h-8 rounded-lg px-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-650 active:scale-95 transition-all shadow-sm" 
+                title="新建作业"
+              >
                 <Plus className="h-4 w-4" />
               </Button>
             </div>
           </div>
-          <div className="border-b border-border-subtle bg-white p-3">
-            <div className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-zinc-50/80 px-3">
-              <Search className="h-4 w-4 text-slate-400" />
-              <input
-                value={jobSearch}
-                onChange={(event) => setJobSearch(event.target.value)}
-                placeholder="搜索任务"
-                className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-              />
-            </div>
-          </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
-            {groupTree.map((group) => (
-              <JobGroupNode
-                key={group.key}
-                collapsedGroups={collapsedGroups}
-                draggingJobId={draggingJobId}
-                node={group}
-                selectedJobId={selectedJob?.id}
-                onDrop={handleGroupDrop}
-                onJobContextMenu={openJobContextMenu}
-                onJobSelect={(job) => job.id && setSelectedJobId(job.id)}
-                onGroupContextMenu={openGroupContextMenu}
-                onToggle={toggleGroup}
-                onDragEnd={() => setDraggingJobId(null)}
-                onDragStart={(event, job) => {
-                  if (!job.id) return;
-                  setDraggingJobId(job.id);
-                  event.dataTransfer.effectAllowed = 'move';
-                  event.dataTransfer.setData('text/plain', String(job.id));
-                }}
-              />
-            ))}
+            {groupTree.length === 0 || (groupTree.length === 1 && groupTree[0].key === DEFAULT_JOB_GROUP && groupTree[0].total === 0) ? (
+              <div className="flex h-48 flex-col items-center justify-center text-center text-slate-400 p-4 select-none animate-in fade-in-50 duration-200">
+                <Search className="h-6 w-6 text-slate-300 mb-2 stroke-[1.5]" />
+                <span className="text-xs font-semibold">未找到匹配作业</span>
+                <span className="text-[10px] text-slate-400 mt-1">请尝试更换搜索词，或新建作业</span>
+              </div>
+            ) : (
+              groupTree.map((group) => (
+                <JobGroupNode
+                  key={group.key}
+                  collapsedGroups={collapsedGroups}
+                  draggingJobId={draggingJobId}
+                  node={group}
+                  selectedJobId={selectedJob?.id}
+                  onDrop={handleGroupDrop}
+                  onJobContextMenu={openJobContextMenu}
+                  onJobSelect={(job) => job.id && setSelectedJobId(job.id)}
+                  onGroupContextMenu={openGroupContextMenu}
+                  onToggle={toggleGroup}
+                  onDragEnd={() => setDraggingJobId(null)}
+                  onDragStart={(event, job) => {
+                    if (!job.id) return;
+                    setDraggingJobId(job.id);
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', String(job.id));
+                  }}
+                />
+              ))
+            )}
           </div>
         </aside>
         <div
@@ -819,33 +839,6 @@ export function JobsPanel() {
         </div>
 
           <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-white px-6">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-blue-700">
-                  {draft.jobType || 'SQL'}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-base font-bold tracking-tight text-slate-900">{draft.jobName || '未选择作业'}</span>
-                {draft.clusterId && (
-                  <span className="shrink-0 rounded-md border border-border-subtle bg-zinc-50 px-2 py-1 text-[11px] font-bold text-slate-600">
-                    {clusterNameById.get(draft.clusterId) || draft.clusterId}
-                  </span>
-                )}
-                {selectedJob?.status && (
-                  <span className="shrink-0">
-                    <Badge tone={statusTone(selectedJob.status)}>{selectedJob.status}</Badge>
-                  </span>
-                )}
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {isRunning ? (
-                  <Button onClick={handleCancel} className="h-8 rounded-lg px-3 text-xs font-bold text-amber-600 hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700">
-                    <Square className="h-3.5 w-3.5" />
-                    停止
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-
             <div
               className="grid min-h-0 flex-1 bg-zinc-50/60"
               style={{ gridTemplateColumns: `minmax(0, 1fr) 5px ${settingsWidth}px` }}
@@ -867,23 +860,28 @@ export function JobsPanel() {
                       onQuery={handlePreview}
                       onRun={handleRun}
                       onSave={handleSave}
+                      onCancel={handleCancel}
                       queryDisabled={!selectedJob || previewLoading}
                       runDisabled={!selectedJob || saving}
                       saveDisabled={!selectedJob || saving}
+                      cancelDisabled={cancelJob.isPending}
+                      jobName={draft.jobName || '未命名作业'}
+                      clusterName={draft.clusterId ? clusterNameById.get(draft.clusterId) : undefined}
+                      status={selectedJob?.status}
                     />
                   ) : (
-                    <div className="grid gap-4 p-5">
-                      <Field
-                        label="JAR 路径 (后端本地文件)"
-                        value={draft.content ?? ''}
-                        onChange={(event) => setDraft({ ...draft, content: event.target.value })}
-                      />
-                      <Field
-                        label="入口类 (Main Class，可选)"
-                        value={draft.mainClass ?? ''}
-                        onChange={(event) => setDraft({ ...draft, mainClass: event.target.value })}
-                      />
-                    </div>
+                    <JarConfigPanel
+                      draft={draft}
+                      onChange={setDraft}
+                      onSave={handleSave}
+                      onRun={handleRun}
+                      onCancel={handleCancel}
+                      runDisabled={!selectedJob || saving}
+                      saveDisabled={!selectedJob || saving}
+                      cancelDisabled={cancelJob.isPending}
+                      clusterName={draft.clusterId ? clusterNameById.get(draft.clusterId) : undefined}
+                      status={selectedJob?.status}
+                    />
                   )}
                 </div>
                 {isSql && (
@@ -906,9 +904,11 @@ export function JobsPanel() {
                 <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-slate-300 group-hover:bg-primary" />
               </div>
 
-              <aside className="min-h-0 overflow-y-auto border-l border-border-subtle bg-zinc-50/70 p-4">
-                <RightPanelTabs activeTab={rightPanelTab} onChange={setRightPanelTab} />
-                <div className="mt-4">
+              <aside className="flex min-h-0 flex-col border-l border-slate-200 bg-zinc-50/50">
+                <div className="flex h-12 shrink-0 items-center justify-center border-b border-slate-200 bg-slate-50/50 backdrop-blur-sm px-3">
+                  <RightPanelTabs activeTab={rightPanelTab} onChange={setRightPanelTab} />
+                </div>
+                <div className="flex-1 min-h-0 overflow-y-auto p-4">
                   {rightPanelTab === 'config' && (
                     <SettingsPanel draft={draft} clusterList={clusterList} groupOptions={groupOptions} onChange={setDraft} />
                   )}
@@ -1125,9 +1125,14 @@ function SqlEditor({
   onQuery,
   onRun,
   onSave,
+  onCancel,
   queryDisabled,
   runDisabled,
   saveDisabled,
+  cancelDisabled,
+  jobName,
+  clusterName,
+  status,
 }: {
   content: string;
   lineNumbers: number[];
@@ -1139,43 +1144,121 @@ function SqlEditor({
   onQuery: () => void;
   onRun: () => void;
   onSave: () => void;
+  onCancel: () => void;
   queryDisabled: boolean;
   runDisabled: boolean;
   saveDisabled: boolean;
+  cancelDisabled: boolean;
+  jobName: string;
+  clusterName?: string;
+  status?: string;
 }) {
+  function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    // 拦截 Tab 键做 2 空格缩进，而不是转移焦点
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const textarea = event.currentTarget;
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const value = textarea.value;
+      const newValue = value.substring(0, start) + '  ' + value.substring(end);
+      onChange(newValue);
+      setTimeout(() => {
+        textarea.selectionStart = textarea.selectionEnd = start + 2;
+      }, 0);
+    }
+    
+    // Cmd + S 或 Ctrl + S 快捷键保存
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      if (!saveDisabled) onSave();
+    }
+
+    // Cmd + Enter 或 Ctrl + Enter 快捷键一键查询预览
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+      event.preventDefault();
+      if (!queryDisabled) onQuery();
+    }
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-white font-mono">
-      <div className="flex h-10 shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50 px-3">
-        <div className="flex items-center gap-2">
-          <FileCode2 className="h-4 w-4 text-primary" />
-          <span className="text-xs font-bold text-slate-600">SQL 编辑器</span>
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50/50 backdrop-blur-sm px-4">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex h-6 w-6 items-center justify-center rounded bg-blue-50 border border-blue-100 shrink-0">
+            <FileCode2 className="h-3.5 w-3.5 text-primary" />
+          </div>
+          <span className="shrink-0 rounded-md bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/50 px-2 py-0.5 text-[9px] font-bold text-blue-600 uppercase tracking-wide">
+            SQL
+          </span>
+          <span className="text-xs font-bold text-slate-800 truncate max-w-[150px] tracking-tight" title={jobName}>
+            {jobName}
+          </span>
+          {clusterName && (
+            <span className="hidden md:inline-block shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[9px] font-bold text-slate-500">
+              集群: {clusterName}
+            </span>
+          )}
+          {status && status !== 'CREATED' && (
+            <span className="shrink-0 inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 text-[9px] font-bold text-emerald-700">
+              <span className="h-1 w-1 rounded-full bg-emerald-500 animate-pulse" />
+              {status}
+            </span>
+          )}
         </div>
-        <div className="flex items-center gap-1.5">
-          <Button onClick={onSave} disabled={saveDisabled} className="h-7 rounded-md px-2 text-[11px] font-bold">
-            <Save className="h-3.5 w-3.5" />
+        <div className="flex items-center gap-2 shrink-0">
+          <Button 
+            onClick={onSave} 
+            disabled={saveDisabled} 
+            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-50 transition-all duration-150 active:scale-95 shadow-sm"
+          >
+            <Save className="h-3.5 w-3.5 text-slate-500" />
             保存
           </Button>
-          <Button onClick={onFormat} className="h-7 rounded-md px-2 text-[11px] font-bold">
-            <Wand2 className="h-3.5 w-3.5" />
+          <Button 
+            onClick={onFormat} 
+            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition-all duration-150 active:scale-95 shadow-sm"
+          >
+            <Wand2 className="h-3.5 w-3.5 text-primary" />
             格式化
           </Button>
-          <Button onClick={onQuery} disabled={queryDisabled} className="h-7 rounded-md px-2 text-[11px] font-bold">
-            查询
+          <Button 
+            onClick={onQuery} 
+            disabled={queryDisabled} 
+            className="h-8 rounded-lg border border-blue-200 bg-blue-50/50 px-3 text-[11px] font-bold text-blue-600 hover:bg-blue-50 hover:text-blue-750 disabled:opacity-50 transition-all duration-150 active:scale-95 shadow-sm"
+          >
+            查询预览
           </Button>
-          <Button onClick={onRun} disabled={runDisabled} variant="primary" className="h-7 rounded-md px-2 text-[11px] font-bold">
-            <Play className="h-3.5 w-3.5" />
-            运行
-          </Button>
-          <span className="ml-2 text-[10px] font-semibold text-slate-400">共 {lineNumbers.length} 行</span>
+          {status === 'RUNNING' ? (
+            <Button 
+              onClick={onCancel} 
+              disabled={cancelDisabled} 
+              className="h-8 rounded-lg bg-rose-600 border border-rose-700 px-3 text-[11px] font-bold text-white hover:bg-rose-500 hover:shadow-[0_2px_8px_rgba(244,63,94,0.3)] disabled:opacity-50 transition-all duration-150 active:scale-95"
+            >
+              <Square className="h-3.5 w-3.5 fill-current" />
+              停止运行
+            </Button>
+          ) : (
+            <Button 
+              onClick={onRun} 
+              disabled={runDisabled} 
+              className="h-8 rounded-lg bg-emerald-600 border border-emerald-700 px-3 text-[11px] font-bold text-white hover:bg-emerald-500 hover:shadow-[0_2px_8px_rgba(16,185,129,0.3)] disabled:opacity-50 transition-all duration-150 active:scale-95"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              运行作业
+            </Button>
+          )}
+          <div className="ml-2 h-4 w-px bg-slate-200" />
+          <span className="text-[10px] font-bold text-slate-400 tracking-wider">LINES: {lineNumbers.length}</span>
         </div>
       </div>
-      <div className="grid min-h-0 flex-1" style={{ gridTemplateColumns: '3rem minmax(0, 1fr)' }}>
+      <div className="grid min-h-0 flex-1" style={{ gridTemplateColumns: '3.5rem minmax(0, 1fr)' }}>
         <div
           ref={lineNumbersRef}
-          className="select-none overflow-hidden border-r border-slate-200 bg-slate-50 py-3 pr-2 text-right text-xs leading-5 text-slate-400"
+          className="select-none overflow-hidden border-r border-slate-100 bg-slate-50/30 py-3 pr-3 text-right text-xs leading-6 text-slate-400 font-medium"
         >
           {lineNumbers.map((n) => (
-            <div key={n}>{n}</div>
+            <div key={n} className="h-6">{n}</div>
           ))}
         </div>
         <div className="relative flex min-h-0 min-w-0">
@@ -1183,12 +1266,110 @@ function SqlEditor({
             ref={textareaRef}
             value={content}
             onScroll={onScroll}
+            onKeyDown={handleKeyDown}
             onChange={(event) => onChange(event.target.value)}
             spellCheck={false}
-            className="relative z-10 block h-full min-h-0 w-full flex-1 resize-none overflow-auto bg-white p-3 text-xs leading-5 text-slate-900 outline-none"
+            className="relative z-10 block h-full min-h-0 w-full flex-1 resize-none overflow-auto bg-white p-3 text-xs leading-6 text-slate-800 outline-none font-mono focus:bg-slate-50/[0.1] transition-colors"
             placeholder="-- 编写 Flink SQL"
+            style={{ tabSize: 2 }}
           />
         </div>
+      </div>
+    </div>
+  );
+}
+
+function JarConfigPanel({
+  draft,
+  onChange,
+  onSave,
+  onRun,
+  onCancel,
+  saveDisabled,
+  runDisabled,
+  cancelDisabled,
+  clusterName,
+  status,
+}: {
+  draft: FlinkJobRequest;
+  onChange: (value: FlinkJobRequest) => void;
+  onSave: () => void;
+  onRun: () => void;
+  onCancel: () => void;
+  saveDisabled: boolean;
+  runDisabled: boolean;
+  cancelDisabled: boolean;
+  clusterName?: string;
+  status?: string;
+}) {
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-white">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50/50 backdrop-blur-sm px-4">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex h-6 w-6 items-center justify-center rounded bg-blue-50 border border-blue-100 shrink-0">
+            <FileCode2 className="h-3.5 w-3.5 text-primary" />
+          </div>
+          <span className="shrink-0 rounded-md bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/50 px-2 py-0.5 text-[9px] font-bold text-amber-600 uppercase tracking-wide">
+            JAR
+          </span>
+          <span className="text-xs font-bold text-slate-850 truncate max-w-[150px] tracking-tight" title={draft.jobName}>
+            {draft.jobName || '未命名作业'}
+          </span>
+          {clusterName && (
+            <span className="hidden md:inline-block shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[9px] font-bold text-slate-500">
+              集群: {clusterName}
+            </span>
+          )}
+          {status && status !== 'CREATED' && (
+            <span className="shrink-0 inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 text-[9px] font-bold text-emerald-700">
+              <span className="h-1 w-1 rounded-full bg-emerald-500 animate-pulse" />
+              {status}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button 
+            onClick={onSave} 
+            disabled={saveDisabled} 
+            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-50 transition-all duration-150 active:scale-95 shadow-sm"
+          >
+            <Save className="h-3.5 w-3.5 text-slate-500" />
+            保存
+          </Button>
+          {status === 'RUNNING' ? (
+            <Button 
+              onClick={onCancel} 
+              disabled={cancelDisabled} 
+              className="h-8 rounded-lg bg-rose-600 border border-rose-700 px-3 text-[11px] font-bold text-white hover:bg-rose-500 hover:shadow-[0_2px_8px_rgba(244,63,94,0.3)] disabled:opacity-50 transition-all duration-150 active:scale-95"
+            >
+              <Square className="h-3.5 w-3.5 fill-current" />
+              停止运行
+            </Button>
+          ) : (
+            <Button 
+              onClick={onRun} 
+              disabled={runDisabled} 
+              className="h-8 rounded-lg bg-emerald-600 border border-emerald-700 px-3 text-[11px] font-bold text-white hover:bg-emerald-500 hover:shadow-[0_2px_8px_rgba(16,185,129,0.3)] disabled:opacity-50 transition-all duration-150 active:scale-95"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              运行作业
+            </Button>
+          )}
+        </div>
+      </div>
+      <div className="flex-1 overflow-y-auto p-6 space-y-4">
+        <Field
+          label="JAR 路径 (后端本地文件)"
+          placeholder="e.g. /opt/flink/usrlib/my-job.jar"
+          value={draft.content ?? ''}
+          onChange={(event) => onChange({ ...draft, content: event.target.value })}
+        />
+        <Field
+          label="入口类 (Main Class，可选)"
+          placeholder="e.g. com.example.MyFlinkJob"
+          value={draft.mainClass ?? ''}
+          onChange={(event) => onChange({ ...draft, mainClass: event.target.value })}
+        />
       </div>
     </div>
   );
@@ -1341,9 +1522,9 @@ function PreviewPanel({
         ) : (
           <table className="w-full border-collapse text-left text-[11px]">
             <thead>
-              <tr className="sticky top-0 border-b border-slate-200 bg-slate-50 text-slate-500">
+              <tr className="sticky top-0 border-b border-slate-200 bg-slate-50 text-slate-550">
                 {data.columns.map((col: any) => (
-                  <th key={col.name} className="px-3 py-1.5 font-semibold">
+                  <th key={col.name} className="px-3 py-2 font-semibold select-none">
                     {col.name}
                   </th>
                 ))}
@@ -1351,10 +1532,18 @@ function PreviewPanel({
             </thead>
             <tbody>
               {data.data.map((row: any, idx: number) => (
-                <tr key={idx} className="border-b border-slate-100 hover:bg-slate-50">
+                <tr key={idx} className="border-b border-slate-100/70 hover:bg-blue-50/30 even:bg-slate-50/20 transition-colors">
                   {data.columns.map((col: any) => (
-                    <td key={col.name} className="max-w-xs truncate px-3 py-1">
-                      {row[col.name] !== null && row[col.name] !== undefined ? String(row[col.name]) : 'null'}
+                    <td key={col.name} className="max-w-xs truncate px-3 py-1.5 transition-colors">
+                      {row[col.name] !== null && row[col.name] !== undefined ? (
+                        row[col.name] === '' ? (
+                          <span className="text-slate-300 italic text-[10px] select-none">empty</span>
+                        ) : (
+                          String(row[col.name])
+                        )
+                      ) : (
+                        <span className="text-slate-350 italic text-[10px] font-normal select-none">null</span>
+                      )}
                     </td>
                   ))}
                 </tr>
@@ -1376,22 +1565,22 @@ function RightPanelTabs({
 }) {
   const tabs: Array<{ key: RightPanelTab; label: string }> = [
     { key: 'config', label: '配置' },
-    { key: 'versions', label: '历史版本' },
-    { key: 'savepoints', label: '保存点' },
+    { key: 'versions', label: '版本' },
+    { key: 'savepoints', label: '快照' },
     { key: 'info', label: '信息' },
   ];
 
   return (
-    <div className="grid grid-cols-4 rounded-lg border border-border-subtle bg-white p-1">
+    <div className="grid grid-cols-4 rounded-xl border border-slate-200 bg-slate-100/85 p-1 shadow-inner w-full">
       {tabs.map((tab) => (
         <button
           key={tab.key}
           type="button"
           onClick={() => onChange(tab.key)}
-          className={`h-8 rounded-md text-xs font-bold transition ${
+          className={`h-8 rounded-lg text-xs font-bold transition-all duration-200 ${
             activeTab === tab.key
-              ? 'bg-primary text-white shadow-sm'
-              : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+              ? 'bg-white text-primary shadow-sm ring-1 ring-black/[0.01] border-slate-200/50'
+              : 'text-slate-500 hover:text-slate-850 hover:bg-white/40'
           }`}
         >
           {tab.label}
@@ -1409,12 +1598,12 @@ function VersionsPanel({
   job: FlinkJob | null;
 }) {
   return (
-    <div className="rounded-lg border border-border-subtle bg-white p-4">
-      <div className="text-xs font-bold text-slate-500">历史版本</div>
-      <div className="mt-3 rounded-lg border border-dashed border-slate-200 bg-slate-50 p-3 text-xs font-semibold leading-5 text-slate-500">
-        当前后端还没有独立的版本记录表。这里先展示当前草稿信息，后续接入发布/版本表后可展示每次保存或发布的版本快照。
+    <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.015)]">
+      <div className="text-xs font-bold text-slate-550 border-b border-slate-100 pb-2">历史版本</div>
+      <div className="mt-3 rounded-lg border border-dashed border-slate-200 bg-slate-50 p-3 text-[11px] font-semibold leading-relaxed text-slate-400">
+        当前后端还没有独立的版本记录表。这里展示当前草稿快照，后续接入后可展示每次发布版本。
       </div>
-      <div className="mt-4 space-y-2 text-xs font-semibold text-slate-600">
+      <div className="mt-4 space-y-1 text-xs text-slate-600">
         <InfoRow label="当前作业" value={draft.jobName || job?.jobName || '-'} />
         <InfoRow label="作业类型" value={draft.jobType || job?.jobType || '-'} />
         <InfoRow label="更新时间" value={job?.updatedAt || '-'} />
@@ -1433,19 +1622,23 @@ function SavepointsPanel({
   onTrigger: () => void;
 }) {
   return (
-    <div className="rounded-lg border border-border-subtle bg-white p-4">
-      <div className="text-xs font-bold text-slate-500">保存点</div>
-      <div className="mt-3 space-y-2 text-xs font-semibold text-slate-600">
+    <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.015)]">
+      <div className="text-xs font-bold text-slate-550 border-b border-slate-100 pb-2">保存点 (Savepoints)</div>
+      <div className="mt-3 space-y-1 text-xs text-slate-600">
         <InfoRow label="Flink Job ID" value={job?.flinkJobId || '-'} />
         <InfoRow label="当前状态" value={job?.status || '-'} />
         <InfoRow label="恢复路径" value={job?.savepointPath || '-'} />
       </div>
-      <Button onClick={onTrigger} disabled={!job || !isRunning} className="mt-4 h-8 rounded-lg">
+      <Button 
+        onClick={onTrigger} 
+        disabled={!job || !isRunning} 
+        className="mt-4 h-8 w-full rounded-lg bg-primary text-white border-transparent hover:bg-primary/95 transition-all shadow-sm active:scale-95 flex items-center justify-center gap-1.5"
+      >
         <Camera className="h-3.5 w-3.5" />
         触发 Savepoint
       </Button>
       {!isRunning && (
-        <div className="mt-3 text-xs font-semibold text-slate-400">只有运行中的作业可以触发 Savepoint。</div>
+        <div className="mt-3 text-[10px] font-semibold text-slate-400 text-center">只有运行中的作业可以触发 Savepoint。</div>
       )}
     </div>
   );
@@ -1453,12 +1646,12 @@ function SavepointsPanel({
 
 function JobInfoPanel({ job }: { job: FlinkJob | null }) {
   return (
-    <div className="rounded-lg border border-border-subtle bg-white p-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="text-xs font-bold text-slate-500">信息</div>
-        <Badge tone={statusTone(job?.status)}>{job?.status || 'UNKNOWN'}</Badge>
+    <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.015)]">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2">
+        <div className="text-xs font-bold text-slate-550">信息详情</div>
+        <Badge tone={statusTone(job?.status)} className="text-[10px] font-bold uppercase tracking-wider">{job?.status || 'UNKNOWN'}</Badge>
       </div>
-      <div className="mt-3 space-y-2 text-xs font-semibold text-slate-600">
+      <div className="mt-3 space-y-1 text-xs text-slate-600">
         <InfoRow label="作业 ID" value={job?.id ? String(job.id) : '-'} />
         <InfoRow label="Flink Job ID" value={job?.flinkJobId || '-'} />
         <InfoRow label="作业名称" value={job?.jobName || '-'} />
@@ -1484,8 +1677,8 @@ function SettingsPanel({
   onChange: (value: FlinkJobRequest) => void;
 }) {
   return (
-    <div className="rounded-lg border border-border-subtle bg-white p-4">
-      <div className="mb-3 text-xs font-bold text-slate-500">配置</div>
+    <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.015)]">
+      <div className="mb-3 text-xs font-bold text-slate-550 border-b border-slate-100 pb-2">作业参数配置</div>
       <div className="space-y-3">
         <Field label="作业名称" value={draft.jobName ?? ''} onChange={(event) => onChange({ ...draft, jobName: event.target.value })} />
         <label className="block">
@@ -1549,9 +1742,9 @@ function SettingsPanel({
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <div className="text-[10px] font-bold uppercase text-slate-400">{label}</div>
-      <div className="mt-1 break-all text-slate-700">{value}</div>
+    <div className="flex items-center justify-between py-2 border-b border-slate-100/80 last:border-0 gap-4">
+      <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0 tracking-wider">{label}</span>
+      <span className="text-xs font-semibold text-slate-700 break-all text-right select-all">{value}</span>
     </div>
   );
 }

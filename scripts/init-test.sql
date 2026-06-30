@@ -323,3 +323,367 @@ WHERE t.tenant_slug = 'default'
     WHERE j.job_name = 'flink-sql-select-preview-demo'
       AND j.tenant_id = t.id
   );
+
+-- ==============================================================================
+-- 编排调试真实作业 1: ods-user-log-sync (ODS层 日志批采集入湖)
+-- ==============================================================================
+UPDATE rf_flink_job
+SET
+  cluster_id = (SELECT id FROM rf_flink_cluster WHERE cluster_name = 'flink-dev' AND tenant_id = rf_flink_job.tenant_id LIMIT 1),
+  job_type = 'SQL',
+  job_group = 'scheduler-demo',
+  execution_mode = 'standalone',
+  status = 'CREATED',
+  content = $$
+SET 'execution.runtime-mode' = 'BATCH';
+
+-- ods-user-log-sync: 批采集用户访问日志数据并同步至 ODS
+CREATE TEMPORARY TABLE user_activity_source (
+  user_id STRING,
+  behavior STRING,
+  item_id BIGINT,
+  category_id INT,
+  timestamp_ms BIGINT
+) WITH (
+  'connector' = 'datagen',
+  'number-of-rows' = '100',
+  'fields.user_id.length' = '6',
+  'fields.behavior.length' = '8'
+);
+
+CREATE TEMPORARY TABLE ods_user_log_sink (
+  user_id STRING,
+  behavior STRING,
+  item_id BIGINT,
+  category_id INT,
+  event_time TIMESTAMP(3)
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO ods_user_log_sink
+SELECT 
+  user_id, 
+  behavior, 
+  item_id, 
+  category_id, 
+  TO_TIMESTAMP(FROM_UNIXTIME(timestamp_ms / 1000))
+FROM user_activity_source;
+$$,
+  args = '',
+  flink_config = '{}',
+  parallelism = 1,
+  savepoint_path = NULL,
+  description = '批任务 - 编排链源头：ods-user-log-sync - 批采集日志并同步 ODS',
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE job_name = 'ods-user-log-sync'
+  AND tenant_id = (SELECT id FROM rf_tenant WHERE tenant_slug = 'default');
+
+INSERT INTO rf_flink_job (
+  job_name,
+  job_group,
+  job_type,
+  execution_mode,
+  cluster_id,
+  status,
+  content,
+  args,
+  flink_config,
+  parallelism,
+  description,
+  tenant_id
+)
+SELECT
+  'ods-user-log-sync',
+  'scheduler-demo',
+  'SQL',
+  'standalone',
+  c.id,
+  'CREATED',
+  $$
+SET 'execution.runtime-mode' = 'BATCH';
+
+-- ods-user-log-sync: 批采集用户访问日志数据并同步至 ODS
+CREATE TEMPORARY TABLE user_activity_source (
+  user_id STRING,
+  behavior STRING,
+  item_id BIGINT,
+  category_id INT,
+  timestamp_ms BIGINT
+) WITH (
+  'connector' = 'datagen',
+  'number-of-rows' = '100',
+  'fields.user_id.length' = '6',
+  'fields.behavior.length' = '8'
+);
+
+CREATE TEMPORARY TABLE ods_user_log_sink (
+  user_id STRING,
+  behavior STRING,
+  item_id BIGINT,
+  category_id INT,
+  event_time TIMESTAMP(3)
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO ods_user_log_sink
+SELECT 
+  user_id, 
+  behavior, 
+  item_id, 
+  category_id, 
+  TO_TIMESTAMP(FROM_UNIXTIME(timestamp_ms / 1000))
+FROM user_activity_source;
+$$,
+  '',
+  '{}',
+  1,
+  '批任务 - 编排链源头：ods-user-log-sync - 批采集日志并同步 ODS',
+  t.id
+FROM rf_tenant t
+JOIN rf_flink_cluster c ON c.cluster_name = 'flink-dev' AND c.tenant_id = t.id
+WHERE t.tenant_slug = 'default'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_job j
+    WHERE j.job_name = 'ods-user-log-sync'
+      AND j.tenant_id = t.id
+  );
+
+-- ==============================================================================
+-- 编排调试真实作业 2: dwd-click-event-cleanup (DWD层 日志批清洗明细)
+-- ==============================================================================
+UPDATE rf_flink_job
+SET
+  cluster_id = (SELECT id FROM rf_flink_cluster WHERE cluster_name = 'flink-dev' AND tenant_id = rf_flink_job.tenant_id LIMIT 1),
+  job_type = 'SQL',
+  job_group = 'scheduler-demo',
+  execution_mode = 'standalone',
+  status = 'CREATED',
+  content = $$
+SET 'execution.runtime-mode' = 'BATCH';
+
+-- dwd-click-event-cleanup: 批清洗 ODS 原始日志，剔除空用户与非点击事件
+CREATE TEMPORARY TABLE ods_user_log_source (
+  user_id STRING,
+  behavior STRING,
+  item_id BIGINT,
+  category_id INT,
+  event_time TIMESTAMP(3)
+) WITH (
+  'connector' = 'datagen',
+  'number-of-rows' = '100'
+);
+
+CREATE TEMPORARY TABLE dwd_click_event_sink (
+  user_id STRING,
+  item_id BIGINT,
+  category_id INT,
+  action_time TIMESTAMP(3)
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO dwd_click_event_sink
+SELECT 
+  TRIM(user_id), 
+  item_id, 
+  category_id, 
+  event_time
+FROM ods_user_log_source
+WHERE user_id IS NOT NULL AND behavior = 'click';
+$$,
+  args = '',
+  flink_config = '{}',
+  parallelism = 1,
+  savepoint_path = NULL,
+  description = '批任务 - 编排链中游：dwd-click-event-cleanup - 批清洗 ODS 日志明细',
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE job_name = 'dwd-click-event-cleanup'
+  AND tenant_id = (SELECT id FROM rf_tenant WHERE tenant_slug = 'default');
+
+INSERT INTO rf_flink_job (
+  job_name,
+  job_group,
+  job_type,
+  execution_mode,
+  cluster_id,
+  status,
+  content,
+  args,
+  flink_config,
+  parallelism,
+  description,
+  tenant_id
+)
+SELECT
+  'dwd-click-event-cleanup',
+  'scheduler-demo',
+  'SQL',
+  'standalone',
+  c.id,
+  'CREATED',
+  $$
+SET 'execution.runtime-mode' = 'BATCH';
+
+-- dwd-click-event-cleanup: 批清洗 ODS 原始日志，剔除空用户与非点击事件
+CREATE TEMPORARY TABLE ods_user_log_source (
+  user_id STRING,
+  behavior STRING,
+  item_id BIGINT,
+  category_id INT,
+  event_time TIMESTAMP(3)
+) WITH (
+  'connector' = 'datagen',
+  'number-of-rows' = '100'
+);
+
+CREATE TEMPORARY TABLE dwd_click_event_sink (
+  user_id STRING,
+  item_id BIGINT,
+  category_id INT,
+  action_time TIMESTAMP(3)
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO dwd_click_event_sink
+SELECT 
+  TRIM(user_id), 
+  item_id, 
+  category_id, 
+  event_time
+FROM ods_user_log_source
+WHERE user_id IS NOT NULL AND behavior = 'click';
+$$,
+  '',
+  '{}',
+  1,
+  '批任务 - 编排链中游：dwd-click-event-cleanup - 批清洗 ODS 日志明细',
+  t.id
+FROM rf_tenant t
+JOIN rf_flink_cluster c ON c.cluster_name = 'flink-dev' AND c.tenant_id = t.id
+WHERE t.tenant_slug = 'default'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_job j
+    WHERE j.job_name = 'dwd-click-event-cleanup'
+      AND j.tenant_id = t.id
+  );
+
+-- ==============================================================================
+-- 编排调试真实作业 3: dws-user-behavior-hourly (DWS层 日志批聚合指标)
+-- ==============================================================================
+UPDATE rf_flink_job
+SET
+  cluster_id = (SELECT id FROM rf_flink_cluster WHERE cluster_name = 'flink-dev' AND tenant_id = rf_flink_job.tenant_id LIMIT 1),
+  job_type = 'SQL',
+  job_group = 'scheduler-demo',
+  execution_mode = 'standalone',
+  status = 'CREATED',
+  content = $$
+SET 'execution.runtime-mode' = 'BATCH';
+
+-- dws-user-behavior-hourly: 批聚合用户的点击频率，构建 DWS 聚合层
+CREATE TEMPORARY TABLE dwd_click_event_source (
+  user_id STRING,
+  item_id BIGINT,
+  category_id INT,
+  action_time TIMESTAMP(3)
+) WITH (
+  'connector' = 'datagen',
+  'number-of-rows' = '100'
+);
+
+CREATE TEMPORARY TABLE dws_user_behavior_sink (
+  category_id INT,
+  click_count BIGINT
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO dws_user_behavior_sink
+SELECT 
+  category_id,
+  COUNT(user_id) AS click_count
+FROM dwd_click_event_source
+GROUP BY category_id;
+$$,
+  args = '',
+  flink_config = '{}',
+  parallelism = 1,
+  savepoint_path = NULL,
+  description = '批任务 - 编排链终端：dws-user-behavior-hourly - 批聚合用户点击指标',
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE job_name = 'dws-user-behavior-hourly'
+  AND tenant_id = (SELECT id FROM rf_tenant WHERE tenant_slug = 'default');
+
+INSERT INTO rf_flink_job (
+  job_name,
+  job_group,
+  job_type,
+  execution_mode,
+  cluster_id,
+  status,
+  content,
+  args,
+  flink_config,
+  parallelism,
+  description,
+  tenant_id
+)
+SELECT
+  'dws-user-behavior-hourly',
+  'scheduler-demo',
+  'SQL',
+  'standalone',
+  c.id,
+  'CREATED',
+  $$
+SET 'execution.runtime-mode' = 'BATCH';
+
+-- dws-user-behavior-hourly: 批聚合用户的点击频率，构建 DWS 聚合层
+CREATE TEMPORARY TABLE dwd_click_event_source (
+  user_id STRING,
+  item_id BIGINT,
+  category_id INT,
+  action_time TIMESTAMP(3)
+) WITH (
+  'connector' = 'datagen',
+  'number-of-rows' = '100'
+);
+
+CREATE TEMPORARY TABLE dws_user_behavior_sink (
+  category_id INT,
+  click_count BIGINT
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO dws_user_behavior_sink
+SELECT 
+  category_id,
+  COUNT(user_id) AS click_count
+FROM dwd_click_event_source
+GROUP BY category_id;
+$$,
+  '',
+  '{}',
+  1,
+  '批任务 - 编排链终端：dws-user-behavior-hourly - 批聚合用户点击指标',
+  t.id
+FROM rf_tenant t
+JOIN rf_flink_cluster c ON c.cluster_name = 'flink-dev' AND c.tenant_id = t.id
+WHERE t.tenant_slug = 'default'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_job j
+    WHERE j.job_name = 'dws-user-behavior-hourly'
+      AND j.tenant_id = t.id
+  );
+
+

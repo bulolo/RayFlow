@@ -33,7 +33,11 @@ public class RayFlowSqlRunner {
             env.setParallelism(parallelism);
         }
 
-        EnvironmentSettings settings = EnvironmentSettings.newInstance().inStreamingMode().build();
+        String upperSql = sql.toUpperCase(Locale.ROOT);
+        boolean isBatch = upperSql.contains("EXECUTION.RUNTIME-MODE") && upperSql.contains("BATCH");
+        EnvironmentSettings settings = isBatch
+                ? EnvironmentSettings.newInstance().inBatchMode().build()
+                : EnvironmentSettings.newInstance().inStreamingMode().build();
         StreamTableEnvironment tableEnv = StreamTableEnvironment.create(env, settings);
         if (jobName != null && !jobName.isBlank()) {
             tableEnv.getConfig().getConfiguration().setString("pipeline.name", jobName);

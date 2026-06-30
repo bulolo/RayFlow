@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   Building2,
+  Calendar,
   ChevronRight,
   Gauge,
   LogOut,
@@ -22,6 +23,7 @@ import { Button } from '@/components/ui';
 const navItems = [
   { label: '总览', path: '/', icon: Gauge },
   { label: '数据开发', path: '/jobs', icon: PlayCircle },
+  { label: '任务调度', path: '/scheduler', icon: Calendar },
 ];
 
 export function Header() {
