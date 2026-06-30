@@ -24,6 +24,10 @@ public class FlinkClusterRequest {
     @Pattern(regexp = "https?://[^\\s]+", message = "JobManager 地址必须是 http(s) URL")
     private String address;
 
+    @Size(max = 256, message = "SQL Gateway 地址不能超过 256 字符")
+    @Pattern(regexp = "https?://[^\\s]+", message = "SQL Gateway 地址必须是 http(s) URL")
+    private String gatewayAddress;
+
     @Pattern(regexp = "RUNNING|STOPPED|UNREACHABLE", message = "集群状态不合法")
     private String status;
 

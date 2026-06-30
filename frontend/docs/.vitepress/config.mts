@@ -37,6 +37,7 @@ export default defineConfig({
             { text: '系统架构', link: '/guide/architecture' },
             { text: '控制台使用', link: '/guide/admin-console' },
             { text: '流湖组件集成', link: '/guide/integrations' },
+            { text: 'Flink 任务提交', link: '/guide/flink-submission' },
           ],
         },
       ],

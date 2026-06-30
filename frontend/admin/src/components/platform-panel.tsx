@@ -28,16 +28,12 @@ const statusLabel: Record<string, string> = {
 };
 
 export function PlatformPanel() {
-  const [hasToken, setHasToken] = useState(false);
+  const [hasToken, setHasToken] = useState(() => Boolean(getToken()));
   const user = useUIStore((state) => state.user);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<TenantResponse | null>(null);
   const [form, setForm] = useState<TenantRequest>(emptyForm);
   const [keyword, setKeyword] = useState('');
-
-  useEffect(() => {
-    setHasToken(Boolean(getToken()));
-  }, []);
 
   const tenants = useListPlatformTenants({ query: { enabled: hasToken && user?.role === 'ADMIN' } });
   const createTenant = useCreatePlatformTenant();

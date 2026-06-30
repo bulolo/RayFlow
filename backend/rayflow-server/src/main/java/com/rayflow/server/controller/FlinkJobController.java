@@ -42,10 +42,22 @@ public class FlinkJobController {
         return R.ok(flinkJobService.getRequired(id));
     }
 
-    @Operation(summary = "提交作业", operationId = "submitFlinkJob")
+    @Operation(summary = "创建作业", operationId = "submitFlinkJob")
     @PostMapping
     public R<FlinkJob> submit(@Valid @RequestBody FlinkJobRequest request) {
+        return R.ok(flinkJobService.createJob(toEntity(request)));
+    }
+
+    @Operation(summary = "创建并启动作业", operationId = "submitAndStartFlinkJob")
+    @PostMapping("/submit")
+    public R<FlinkJob> submitAndStart(@Valid @RequestBody FlinkJobRequest request) {
         return R.ok(flinkJobService.submitJob(toEntity(request)));
+    }
+
+    @Operation(summary = "启动作业", operationId = "startFlinkJob")
+    @PostMapping("/{id}/start")
+    public R<FlinkJob> start(@PathVariable Long id) {
+        return R.ok(flinkJobService.startJob(id));
     }
 
     @Operation(summary = "更新作业", operationId = "updateFlinkJob")
@@ -56,6 +68,8 @@ public class FlinkJobController {
         job.setId(existing.getId());
         job.setTenantId(existing.getTenantId());
         job.setCreatedBy(existing.getCreatedBy());
+        job.setFlinkJobId(existing.getFlinkJobId());
+        job.setStatus(existing.getStatus());
         flinkJobService.updateById(job);
         return R.ok();
     }

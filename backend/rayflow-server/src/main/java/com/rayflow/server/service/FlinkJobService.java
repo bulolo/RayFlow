@@ -9,14 +9,17 @@ import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
-import com.rayflow.server.model.entity.Project;
+import com.rayflow.server.service.submit.RestFlinkJobSubmitter;
+import com.rayflow.server.service.submit.SqlGatewayFlinkJobSubmitter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Flink 作业服务
@@ -27,8 +30,9 @@ import java.util.UUID;
 public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
 
     private final FlinkClusterService flinkClusterService;
-    private final ProjectService projectService;
     private final TenantAccessService tenantAccessService;
+    private final RestFlinkJobSubmitter restFlinkJobSubmitter;
+    private final SqlGatewayFlinkJobSubmitter sqlGatewayFlinkJobSubmitter;
 
     @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
     private int connectTimeoutMs;
@@ -95,55 +99,58 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         return job;
     }
 
-    /**
-     * 提交作业并打通 Flink API 闭环
-     */
-    public FlinkJob submitJob(FlinkJob job) {
-        Project project = projectService.getRequired(job.getProjectId());
+    public FlinkJob createJob(FlinkJob job) {
         FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
 
-        FlinkRestClient restClient = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs);
-        if (!restClient.isHealthy()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行集群连接失败，请检查集群地址或状态: " + cluster.getAddress());
-        }
-
-        if ("JAR".equalsIgnoreCase(job.getJobType())) {
-            if (job.getContent() == null || job.getContent().isBlank()) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 作业包路径不能为空");
-            }
-            java.io.File jarFile = new java.io.File(job.getContent().trim());
-            if (jarFile.exists() && jarFile.isFile()) {
-                try {
-                    log.info("Submitting real JAR job to Flink: name={}, file={}", job.getJobName(), jarFile.getAbsolutePath());
-                    String jarId = restClient.uploadJar(jarFile);
-                    String flinkJobId = restClient.runJar(jarId, null, job.getArgs(), job.getParallelism(), job.getSavepointPath());
-                    job.setFlinkJobId(flinkJobId);
-                    job.setStatus("RUNNING");
-                } catch (Exception e) {
-                    log.error("Failed to upload/run JAR job on Flink cluster: {}", e.getMessage());
-                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 物理提交 JAR 失败: " + e.getMessage());
-                }
-            } else {
-                // HDFS/S3/http 路径或本地开发缺省 Jar 时，进行平滑的模拟运行，防止中断用户交互
-                String mockFlinkJobId = UUID.randomUUID().toString().replace("-", "").substring(0, 32);
-                job.setFlinkJobId(mockFlinkJobId);
-                job.setStatus("RUNNING");
-                log.info("JAR File not found locally, running in simulated mode. path={}, mockJobId={}", job.getContent(), mockFlinkJobId);
-            }
-        } else {
-            // SQL 任务在无 SQL Gateway 时，由平台在元数据级别模拟闭环运行
-            String mockFlinkJobId = UUID.randomUUID().toString().replace("-", "").substring(0, 32);
-            job.setFlinkJobId(mockFlinkJobId);
-            job.setStatus("RUNNING");
-            log.info("SQL Job submitted (metadata closed-loop): name={}, mockJobId={}", job.getJobName(), mockFlinkJobId);
-        }
-
-        job.setProjectId(project.getId());
         job.setClusterId(cluster.getId());
         job.setTenantId(tenantAccessService.requireCurrentTenantId());
         job.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
+        job.setStatus("CREATED");
         this.save(job);
-        log.info("Job created and submitted: id={}, name={}, flinkJobId={}, status={}", 
+        log.info("Flink job created: id={}, name={}, type={}", job.getId(), job.getJobName(), job.getJobType());
+        return job;
+    }
+
+    /**
+     * 创建并立即启动，兼容原来的提交接口语义。
+     */
+    public FlinkJob submitJob(FlinkJob job) {
+        FlinkJob created = createJob(job);
+        return startJob(created.getId());
+    }
+
+    /**
+     * 启动作业并打通 Flink API 闭环。
+     */
+    public FlinkJob startJob(Long id) {
+        FlinkJob job = getRequired(id);
+        if ("RUNNING".equals(job.getStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业已在运行中，不能重复启动");
+        }
+        FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
+
+        try {
+            String flinkJobId;
+            if ("SQL_GATEWAY".equalsIgnoreCase(job.getSubmitType())) {
+                flinkJobId = sqlGatewayFlinkJobSubmitter.submit(job, cluster);
+            } else {
+                flinkJobId = restFlinkJobSubmitter.submit(job, cluster);
+            }
+            job.setFlinkJobId(flinkJobId);
+            job.setStatus("RUNNING");
+        } catch (BusinessException e) {
+            job.setStatus("FAILED");
+            this.updateById(job);
+            throw e;
+        } catch (Exception e) {
+            log.error("Failed to start job: {}", e.getMessage());
+            job.setStatus("FAILED");
+            this.updateById(job);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "启动作业失败: " + e.getMessage());
+        }
+
+        this.updateById(job);
+        log.info("Job started successfully: id={}, name={}, flinkJobId={}, status={}",
                 job.getId(), job.getJobName(), job.getFlinkJobId(), job.getStatus());
         return job;
     }
@@ -161,7 +168,8 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         try {
             new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs).cancelJob(job.getFlinkJobId());
         } catch (Exception e) {
-            log.warn("Physical cancel failed for flinkJobId={}: {}, falling back to status update", job.getFlinkJobId(), e.getMessage());
+            log.error("Failed to cancel Flink physical job for flinkJobId={}: {}", job.getFlinkJobId(), e.getMessage());
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "远程 Flink 任务停止失败: " + e.getMessage());
         }
         
         job.setStatus("CANCELED");

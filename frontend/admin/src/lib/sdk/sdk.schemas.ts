@@ -26,17 +26,6 @@ export interface UserUpdateRequest {
   status?: number;
 }
 
-export interface ProjectRequest {
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  projectName: string;
-  /** @pattern flink|fluss|paimon */
-  projectType?: string;
-  description?: string;
-}
-
 export interface TenantRequest {
   /**
      * @minLength 0
@@ -81,6 +70,32 @@ export interface PaimonCatalogRequest {
   /** @pattern ACTIVE|INACTIVE */
   status?: string;
   description?: string;
+}
+
+export type NotificationChannelRequestConfig = {[key: string]: string};
+
+export interface NotificationChannelRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  name: string;
+  /** @pattern feishu|webhook|dingtalk|wecom|inapp */
+  type: string;
+  config?: NotificationChannelRequestConfig;
+  enabled?: boolean;
+}
+
+export type NotificationChannelResponseConfig = {[key: string]: string};
+
+export interface NotificationChannelResponse {
+  id?: number;
+  name?: string;
+  type?: string;
+  config?: NotificationChannelResponseConfig;
+  enabled?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface FlussTopicRequest {
@@ -132,18 +147,21 @@ export interface FlussCatalogRequest {
 }
 
 export interface FlinkJobRequest {
-  projectId?: number;
   /**
      * @minLength 0
      * @maxLength 256
      */
   jobName: string;
+  jobGroup?: string;
   /** @pattern JAR|SQL */
   jobType?: string;
+  /** @pattern REST|SQL_GATEWAY */
+  submitType?: string;
   /** @pattern standalone|yarn-session|yarn-per-job|k8s-session|k8s-application */
   executionMode?: string;
   clusterId?: number;
   content?: string;
+  mainClass?: string;
   args?: string;
   flinkConfig?: string;
   /**
@@ -152,6 +170,7 @@ export interface FlinkJobRequest {
      */
   parallelism?: number;
   description?: string;
+  savepointPath?: string;
 }
 
 export interface FlinkClusterRequest {
@@ -168,6 +187,12 @@ export interface FlinkClusterRequest {
      * @pattern https?://[^\s]+
      */
   address: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     * @pattern https?://[^\s]+
+     */
+  gatewayAddress?: string;
   /** @pattern RUNNING|STOPPED|UNREACHABLE */
   status?: string;
   /**
@@ -204,16 +229,36 @@ export interface UserCreateRequest {
   status?: number;
 }
 
+export interface FlinkSqlPreviewRequest {
+  clusterId: number;
+  sql: string;
+  limit?: number;
+}
+
+export interface ColumnInfo {
+  name?: string;
+  type?: string;
+}
+
+export type FlinkSqlPreviewResponseDataItem = {[key: string]: { [key: string]: unknown }};
+
+export interface FlinkSqlPreviewResponse {
+  columns?: ColumnInfo[];
+  data?: FlinkSqlPreviewResponseDataItem[];
+}
+
 export interface FlinkJob {
   id?: number;
-  projectId?: number;
   jobName?: string;
+  jobGroup?: string;
   jobType?: string;
+  submitType?: string;
   executionMode?: string;
   clusterId?: number;
   flinkJobId?: string;
   status?: string;
   content?: string;
+  mainClass?: string;
   args?: string;
   flinkConfig?: string;
   parallelism?: number;
@@ -266,18 +311,6 @@ export interface TenantUserResponse {
   updatedAt?: string;
 }
 
-export interface Project {
-  id?: number;
-  projectName?: string;
-  description?: string;
-  projectType?: string;
-  tenantId?: number;
-  createdBy?: number;
-  createdAt?: string;
-  updatedAt?: string;
-  deleted?: number;
-}
-
 export interface PaimonCatalog {
   id?: number;
   catalogName?: string;
@@ -302,6 +335,10 @@ export interface PaimonCatalogDetailResponse {
   description?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface NotificationChannelListResponse {
+  list?: NotificationChannelResponse[];
 }
 
 export interface FlussTopic {
@@ -336,9 +373,9 @@ export interface IPageFlinkJob {
   size?: number;
   records?: FlinkJob[];
   current?: number;
+  total?: number;
   /** @deprecated */
   pages?: number;
-  total?: number;
 }
 
 export interface FlinkCluster {
@@ -349,6 +386,7 @@ export interface FlinkCluster {
   status?: string;
   flinkVersion?: string;
   description?: string;
+  gatewayAddress?: string;
   tenantId?: number;
   createdAt?: string;
   updatedAt?: string;
@@ -366,18 +404,6 @@ export type DeleteUser200 = { [key: string]: unknown };
 export type DeleteUser400 = { [key: string]: unknown };
 
 export type DeleteUser500 = { [key: string]: unknown };
-
-export type UpdateProject200 = { [key: string]: unknown };
-
-export type UpdateProject400 = { [key: string]: unknown };
-
-export type UpdateProject500 = { [key: string]: unknown };
-
-export type DeleteProject200 = { [key: string]: unknown };
-
-export type DeleteProject400 = { [key: string]: unknown };
-
-export type DeleteProject500 = { [key: string]: unknown };
 
 export type UpdatePlatformTenant400 = { [key: string]: unknown };
 
@@ -404,6 +430,16 @@ export type DeletePaimonCatalog200 = { [key: string]: unknown };
 export type DeletePaimonCatalog400 = { [key: string]: unknown };
 
 export type DeletePaimonCatalog500 = { [key: string]: unknown };
+
+export type UpdateNotificationChannel400 = { [key: string]: unknown };
+
+export type UpdateNotificationChannel500 = { [key: string]: unknown };
+
+export type DeleteNotificationChannel200 = { [key: string]: unknown };
+
+export type DeleteNotificationChannel400 = { [key: string]: unknown };
+
+export type DeleteNotificationChannel500 = { [key: string]: unknown };
 
 export type GetFlussTopic400 = { [key: string]: unknown };
 
@@ -479,16 +515,6 @@ export type CreateUser400 = { [key: string]: unknown };
 
 export type CreateUser500 = { [key: string]: unknown };
 
-export type ListProjects400 = { [key: string]: unknown };
-
-export type ListProjects500 = { [key: string]: unknown };
-
-export type CreateProject200 = { [key: string]: unknown };
-
-export type CreateProject400 = { [key: string]: unknown };
-
-export type CreateProject500 = { [key: string]: unknown };
-
 export type ListPlatformTenants400 = { [key: string]: unknown };
 
 export type ListPlatformTenants500 = { [key: string]: unknown };
@@ -510,6 +536,18 @@ export type CreatePaimonCatalog500 = { [key: string]: unknown };
 export type CheckPaimonCatalog400 = { [key: string]: unknown };
 
 export type CheckPaimonCatalog500 = { [key: string]: unknown };
+
+export type ListNotificationChannels400 = { [key: string]: unknown };
+
+export type ListNotificationChannels500 = { [key: string]: unknown };
+
+export type CreateNotificationChannel400 = { [key: string]: unknown };
+
+export type CreateNotificationChannel500 = { [key: string]: unknown };
+
+export type TestNotificationChannel400 = { [key: string]: unknown };
+
+export type TestNotificationChannel500 = { [key: string]: unknown };
 
 export type ListFlussTopicsParams = {
 catalogId?: number;
@@ -539,6 +577,10 @@ export type CheckFlussCatalog400 = { [key: string]: unknown };
 
 export type CheckFlussCatalog500 = { [key: string]: unknown };
 
+export type ExecuteFlinkSqlPreview400 = { [key: string]: unknown };
+
+export type ExecuteFlinkSqlPreview500 = { [key: string]: unknown };
+
 export type ListFlinkJobsParams = {
 current?: number;
 size?: number;
@@ -552,6 +594,10 @@ export type SubmitFlinkJob400 = { [key: string]: unknown };
 
 export type SubmitFlinkJob500 = { [key: string]: unknown };
 
+export type StartFlinkJob400 = { [key: string]: unknown };
+
+export type StartFlinkJob500 = { [key: string]: unknown };
+
 export type TriggerFlinkSavepoint200 = { [key: string]: unknown };
 
 export type TriggerFlinkSavepoint400 = { [key: string]: unknown };
@@ -563,6 +609,10 @@ export type CancelFlinkJob200 = { [key: string]: unknown };
 export type CancelFlinkJob400 = { [key: string]: unknown };
 
 export type CancelFlinkJob500 = { [key: string]: unknown };
+
+export type SubmitAndStartFlinkJob400 = { [key: string]: unknown };
+
+export type SubmitAndStartFlinkJob500 = { [key: string]: unknown };
 
 export type ListFlinkClusters400 = { [key: string]: unknown };
 
@@ -601,4 +651,3 @@ export type ListMyTenants500 = { [key: string]: unknown };
 export type GetCurrentUser400 = { [key: string]: unknown };
 
 export type GetCurrentUser500 = { [key: string]: unknown };
-

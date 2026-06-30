@@ -1,23 +1,32 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   Building2,
   ChevronRight,
+  Gauge,
   LogOut,
   Network,
+  PlayCircle,
   Settings,
   UserRound,
   Waypoints,
 } from 'lucide-react';
-import { useGetCurrentUser, useListMyTenants, useLogout } from '@/lib/sdk';
+import { useGetCurrentUser, useGetHealth, useListMyTenants, useLogout } from '@/lib/sdk';
 import { useUIStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui';
 
+const navItems = [
+  { label: '总览', path: '/', icon: Gauge },
+  { label: '数据开发', path: '/jobs', icon: PlayCircle },
+];
+
 export function Header() {
   const [orgOpen, setOrgOpen] = useState(false);
+  const pathname = usePathname();
 
   const {
     selectedOrg,
@@ -35,7 +44,9 @@ export function Header() {
 
   const currentUser = useGetCurrentUser({ query: { enabled: Boolean(token), retry: false } });
   const myTenants = useListMyTenants({ query: { enabled: sessionHydrated && Boolean(token), retry: false } });
+  const health = useGetHealth();
   const logout = useLogout();
+  const appVersion = health.data?.version ?? '0.0.1';
 
   useEffect(() => {
     hydrateSession();
@@ -53,18 +64,46 @@ export function Header() {
     }
   }, [myTenants.data, setTenantOptions]);
 
+  const isSelected = (path: string) => {
+    if (path === '/') return pathname === '/';
+    return pathname.startsWith(path);
+  };
+
   return (
     <header className="glass-header border-b border-border-subtle">
-      <div className="flex h-20 items-center justify-between gap-4 px-6 lg:px-8">
-        <div className="flex min-w-0 items-center gap-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-white shadow-sm lg:hidden">
+      <div className="flex h-16 items-center justify-between gap-4 px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-5">
+          <Link href="/" className="flex shrink-0 items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-white shadow-sm">
             <Waypoints className="h-4 w-4" />
-          </div>
-          <div className="lg:hidden">
-            <div className="text-base font-bold text-slate-900">RayFlow</div>
-          </div>
+            </div>
+            <div>
+              <div className="text-base font-bold tracking-tight text-slate-900">RayFlow</div>
+              <div className="text-[10px] font-bold text-slate-400">湖仓湖流一体</div>
+            </div>
+          </Link>
 
-          <div className="relative hidden lg:block">
+          <nav className="hidden items-center gap-1 md:flex">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const selected = isSelected(item.path);
+              const className = cn(
+                'flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors',
+                selected
+                  ? 'bg-primary/10 text-primary'
+                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900',
+              );
+              return (
+                <Link key={item.path} href={item.path} className={className}>
+                  <Icon className="h-4 w-4" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <div className="relative hidden md:block">
             <button
               onClick={() => setOrgOpen(!orgOpen)}
               className="flex items-center gap-2 rounded-lg border border-border-subtle bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
@@ -79,7 +118,7 @@ export function Header() {
             {orgOpen && (
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setOrgOpen(false)} />
-                <div className="absolute left-0 z-40 mt-2 w-48 rounded-lg border border-border-subtle bg-white p-1.5 shadow-[var(--shadow-card-hover)]">
+                <div className="absolute right-0 z-40 mt-2 w-48 rounded-lg border border-border-subtle bg-white p-1.5 shadow-[var(--shadow-card-hover)]">
                   {(tenantOptions.length ? tenantOptions : []).map((tenant) => (
                     <button
                       key={tenant.id}
@@ -101,8 +140,9 @@ export function Header() {
               </>
             )}
           </div>
-        </div>
-        <div className="flex items-center gap-2.5">
+          <div className="hidden h-9 items-center rounded-lg border border-border-subtle bg-white px-3 text-xs font-bold text-slate-600 shadow-sm md:flex">
+            v{appVersion}
+          </div>
           {user?.role === 'ADMIN' ? (
             <Button
               onClick={() => setPlatformOpen(true)}

@@ -7,4 +7,4 @@ RayFlow uses a three-layer structure:
 - `frontend/website`: Next.js website.
 - `frontend/docs`: VitePress documentation site.
 
-Core domains are grouped by Flink jobs and clusters, Fluss topics, Paimon catalogs, projects, and users. The current implementation provides CRUD and integration extension points; production-grade authentication, submission execution, and SDK-specific clients should be hardened next.
+Core domains are grouped by Flink jobs and clusters, Fluss topics, Paimon catalogs, tenants, and users. The current implementation provides CRUD and integration extension points; production-grade authentication, submission execution, and SDK-specific clients should be hardened next.

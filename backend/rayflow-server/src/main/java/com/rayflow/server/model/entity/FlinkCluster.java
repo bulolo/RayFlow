@@ -33,6 +33,9 @@ public class FlinkCluster {
     /** 描述 */
     private String description;
 
+    /** SQL Gateway 地址 */
+    private String gatewayAddress;
+
     /** 租户 ID */
     private Long tenantId;
 

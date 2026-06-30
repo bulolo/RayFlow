@@ -24,11 +24,10 @@
 | --- | --- | --- |
 | `GET` | `/flink/clusters` | 查询集群列表。 |
 
-## 项目与元数据
+## 元数据
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/projects` | 查询项目列表。 |
 | `GET` | `/fluss/topics` | 查询 Fluss Topic。 |
 | `GET` | `/paimon/catalogs` | 查询 Paimon Catalog。 |
 | `GET` | `/users` | 查询用户列表。 |

@@ -1,5 +1,3 @@
-import { toast } from 'sonner';
-
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
 
 export class ApiError extends Error {
@@ -10,6 +8,25 @@ export class ApiError extends Error {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+function isHtmlText(text: string): boolean {
+  return /<\/?[a-z][\s\S]*>/i.test(text) || text.trim().startsWith('<!DOCTYPE');
+}
+
+function httpErrorMessage(status: number, statusText?: string): string {
+  const messages: Record<number, string> = {
+    400: '请求参数不正确',
+    401: '登录已失效，请重新登录',
+    403: '没有权限执行该操作',
+    404: '请求的资源不存在',
+    408: '请求超时，请稍后重试',
+    500: '服务器内部错误',
+    502: '网关连接后端失败，请检查后端服务是否正常',
+    503: '服务暂不可用，请稍后重试',
+    504: '网关请求后端超时，请稍后重试',
+  };
+  return messages[status] ?? statusText ?? '请求失败';
 }
 
 function getToken(): string | null {
@@ -43,7 +60,13 @@ export async function customFetch<T>(url: string, init?: RequestInit): Promise<T
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(`${BASE_URL}${url}`, { ...init, headers });
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}${url}`, { ...init, headers });
+  } catch {
+    const message = '服务暂不可用，请检查后端服务或网关配置';
+    throw new ApiError(0, message);
+  }
   let body: unknown = null;
 
   if (![204, 205, 304].includes(response.status)) {
@@ -64,7 +87,7 @@ export async function customFetch<T>(url: string, init?: RequestInit): Promise<T
         return new Promise<T>(() => {});
       }
     }
-    const message =
+    const rawMessage =
       body && typeof body === 'object' && 'msg' in body
         ? String((body as { msg: unknown }).msg)
         : body && typeof body === 'object' && 'message' in body
@@ -72,11 +95,9 @@ export async function customFetch<T>(url: string, init?: RequestInit): Promise<T
         : typeof body === 'string'
           ? body
           : response.statusText || '请求失败';
-    
-    // 如果不是登录接口的 401，我们直接弹出右下角错误提示
-    if (response.status !== 401 || (typeof window !== 'undefined' && window.location.pathname === '/login')) {
-      toast.error(message);
-    }
+    const message = typeof rawMessage === 'string' && isHtmlText(rawMessage)
+      ? httpErrorMessage(response.status, response.statusText)
+      : rawMessage || httpErrorMessage(response.status, response.statusText);
     throw new ApiError(response.status, message);
   }
 
@@ -91,7 +112,6 @@ export async function customFetch<T>(url: string, init?: RequestInit): Promise<T
       return envelope.data as T;
     }
     const msg = envelope.msg || envelope.message || '操作失败';
-    toast.error(msg);
     throw new ApiError(response.status, msg);
   }
 

@@ -41,19 +41,6 @@ CREATE TABLE IF NOT EXISTS rf_tenant_user (
     CONSTRAINT uk_tenant_user UNIQUE (tenant_id, user_id)
 );
 
--- 项目表
-CREATE TABLE IF NOT EXISTS rf_project (
-    id              BIGSERIAL PRIMARY KEY,
-    project_name    VARCHAR(128) NOT NULL,
-    description     TEXT,
-    project_type    VARCHAR(32)  NOT NULL DEFAULT 'flink',
-    tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
-    created_by      BIGINT,
-    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted         INT          NOT NULL DEFAULT 0
-);
-
 -- Flink 集群表
 CREATE TABLE IF NOT EXISTS rf_flink_cluster (
     id              BIGSERIAL PRIMARY KEY,
@@ -63,6 +50,7 @@ CREATE TABLE IF NOT EXISTS rf_flink_cluster (
     status          VARCHAR(32)  NOT NULL DEFAULT 'RUNNING',
     flink_version   VARCHAR(32),
     description     TEXT,
+    gateway_address VARCHAR(256),
     tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -72,14 +60,16 @@ CREATE TABLE IF NOT EXISTS rf_flink_cluster (
 -- Flink 作业表
 CREATE TABLE IF NOT EXISTS rf_flink_job (
     id              BIGSERIAL PRIMARY KEY,
-    project_id      BIGINT       REFERENCES rf_project(id),
     job_name        VARCHAR(256) NOT NULL,
+    job_group       VARCHAR(128),
     job_type        VARCHAR(32)  NOT NULL DEFAULT 'JAR',
+    submit_type     VARCHAR(32)  NOT NULL DEFAULT 'REST',
     execution_mode  VARCHAR(64)  NOT NULL DEFAULT 'standalone',
     cluster_id      BIGINT       REFERENCES rf_flink_cluster(id),
     flink_job_id    VARCHAR(64),
     status          VARCHAR(32)  NOT NULL DEFAULT 'CREATED',
     content         TEXT,
+    main_class      VARCHAR(512),
     args            TEXT,
     flink_config    TEXT,
     parallelism     INT          DEFAULT 1,
@@ -91,6 +81,8 @@ CREATE TABLE IF NOT EXISTS rf_flink_job (
     updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted         INT          NOT NULL DEFAULT 0
 );
+ALTER TABLE rf_flink_job ADD COLUMN IF NOT EXISTS job_group VARCHAR(128);
+ALTER TABLE rf_flink_job ADD COLUMN IF NOT EXISTS main_class VARCHAR(512);
 
 -- Fluss Catalog 表
 CREATE TABLE IF NOT EXISTS rf_fluss_catalog (
@@ -151,14 +143,12 @@ CREATE TABLE IF NOT EXISTS rf_notification_channel (
 );
 
 -- 索引
-CREATE INDEX IF NOT EXISTS idx_flink_job_project ON rf_flink_job(project_id);
 CREATE INDEX IF NOT EXISTS idx_flink_job_status ON rf_flink_job(status);
 CREATE INDEX IF NOT EXISTS idx_flink_job_cluster ON rf_flink_job(cluster_id);
 CREATE INDEX IF NOT EXISTS idx_user_username ON rf_user(username);
 CREATE INDEX IF NOT EXISTS idx_tenant_slug ON rf_tenant(tenant_slug);
 CREATE INDEX IF NOT EXISTS idx_tenant_user_tenant ON rf_tenant_user(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_tenant_user_user ON rf_tenant_user(user_id);
-CREATE INDEX IF NOT EXISTS idx_project_tenant ON rf_project(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_cluster_tenant ON rf_flink_cluster(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_job_tenant ON rf_flink_job(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_fluss_catalog_tenant ON rf_fluss_catalog(tenant_id);

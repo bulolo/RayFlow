@@ -209,7 +209,8 @@ export function SettingsModal() {
   const [form, setForm] = useState<FlinkCluster>({
     clusterName: '',
     clusterType: 'standalone',
-    address: 'http://192.168.103.230:8081',
+    address: 'http://host.docker.internal:8081',
+    gatewayAddress: '',
     flinkVersion: '',
     description: '',
     status: 'RUNNING',
@@ -221,22 +222,22 @@ export function SettingsModal() {
       clusterName: form.clusterName?.trim() ?? '',
       clusterType: form.clusterType ?? 'standalone',
       address: form.address?.trim() ?? '',
+      gatewayAddress: form.gatewayAddress?.trim() || undefined,
       flinkVersion: form.flinkVersion?.trim(),
       description: form.description?.trim(),
       status: form.status ?? 'RUNNING',
     };
-    await createCluster.mutateAsync({
-      data,
-    });
+    await createCluster.mutateAsync({ data });
     setForm({
       clusterName: '',
       clusterType: 'standalone',
-      address: 'http://192.168.103.230:8081',
+      address: 'http://host.docker.internal:8081',
+      gatewayAddress: '',
       flinkVersion: '',
       description: '',
       status: 'RUNNING',
     });
-    void clusters.refetch();
+    await clusters.refetch();
   }
 
   if (!open) return null;
@@ -262,7 +263,9 @@ export function SettingsModal() {
           form={form}
           onFormChange={setForm}
           onSubmit={handleCreateCluster}
-          refetchClusters={() => void clusters.refetch()}
+          refetchClusters={async () => {
+            await clusters.refetch();
+          }}
         />
       )}
       {activeTab === 'users' && <UserManagementSettings />}
@@ -334,15 +337,17 @@ function ClusterSettings({
   creating: boolean;
   form: FlinkCluster;
   onFormChange: React.Dispatch<React.SetStateAction<FlinkCluster>>;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  refetchClusters: () => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  refetchClusters: () => Promise<void>;
 }) {
   const [creatingPage, setCreatingPage] = useState(false);
   const [editingCluster, setEditingCluster] = useState<FlinkCluster | null>(null);
+  const [statusOverrides, setStatusOverrides] = useState<Record<number, string>>({});
   const [editForm, setEditForm] = useState<FlinkClusterRequest>({
     clusterName: '',
     clusterType: 'standalone',
-    address: 'http://192.168.103.230:8081',
+    address: 'http://host.docker.internal:8081',
+    gatewayAddress: '',
     flinkVersion: '',
     description: '',
     status: 'RUNNING',
@@ -353,6 +358,14 @@ function ClusterSettings({
   const checkCluster = useCheckFlinkCluster();
 
   const [checking, setChecking] = useState(false);
+  const visibleClusters = useMemo(
+    () => clusters.map((cluster) => (
+      cluster.id && statusOverrides[cluster.id]
+        ? { ...cluster, status: statusOverrides[cluster.id] }
+        : cluster
+    )),
+    [clusters, statusOverrides],
+  );
 
   useEffect(() => {
     if (editingCluster) {
@@ -360,6 +373,7 @@ function ClusterSettings({
         clusterName: editingCluster.clusterName ?? '',
         clusterType: editingCluster.clusterType ?? 'standalone',
         address: editingCluster.address ?? '',
+        gatewayAddress: editingCluster.gatewayAddress ?? '',
         flinkVersion: editingCluster.flinkVersion ?? '',
         description: editingCluster.description ?? '',
         status: editingCluster.status ?? 'RUNNING',
@@ -375,8 +389,13 @@ function ClusterSettings({
         id: editingCluster.id,
         data: editForm,
       });
+      setStatusOverrides((value) => {
+        const next = { ...value };
+        delete next[editingCluster.id!];
+        return next;
+      });
       setEditingCluster(null);
-      refetchClusters();
+      await refetchClusters();
       toast.success('集群配置已更新');
     } catch (err: any) {
       toast.error(err.response?.data?.message || '更新集群失败');
@@ -388,7 +407,12 @@ function ClusterSettings({
     if (!window.confirm(`确认删除 Flink 集群「${cluster.clusterName ?? cluster.id}」？`)) return;
     try {
       await deleteCluster.mutateAsync({ id: cluster.id });
-      refetchClusters();
+      setStatusOverrides((value) => {
+        const next = { ...value };
+        delete next[cluster.id!];
+        return next;
+      });
+      await refetchClusters();
       toast.success('集群已删除');
     } catch (err: any) {
       toast.error(err.response?.data?.message || '删除集群失败');
@@ -397,19 +421,47 @@ function ClusterSettings({
 
   async function handleCheck(cluster: FlinkCluster) {
     if (!cluster.id) return;
+    async function persistStatus(status: 'RUNNING' | 'UNREACHABLE') {
+      await updateCluster.mutateAsync({
+        id: cluster.id!,
+        data: {
+          clusterName: cluster.clusterName ?? '',
+          clusterType: cluster.clusterType ?? 'standalone',
+          address: cluster.address ?? '',
+          flinkVersion: cluster.flinkVersion ?? '',
+          description: cluster.description ?? '',
+          status,
+        },
+      });
+      setStatusOverrides((value) => ({
+        ...value,
+        [cluster.id!]: status,
+      }));
+    }
+
     setChecking(true);
     try {
       const ok = await checkCluster.mutateAsync({ id: cluster.id });
+      const nextStatus = ok ? 'RUNNING' : 'UNREACHABLE';
+      await persistStatus(nextStatus);
       if (ok) {
         toast.success(`集群「${cluster.clusterName}」连接正常`);
       } else {
         toast.error(`集群「${cluster.clusterName}」连接失败，请检查服务地址`);
       }
     } catch (err: any) {
+      try {
+        await persistStatus('UNREACHABLE');
+      } catch {
+        setStatusOverrides((value) => ({
+          ...value,
+          [cluster.id!]: 'UNREACHABLE',
+        }));
+      }
       toast.error('检查连通性失败');
     } finally {
       setChecking(false);
-      refetchClusters();
+      await refetchClusters();
     }
   }
 
@@ -428,7 +480,7 @@ function ClusterSettings({
               <select value={editForm.clusterType ?? 'standalone'} onChange={(event) => setEditForm({ ...editForm, clusterType: event.target.value })} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10">
                 <option value="standalone">standalone</option>
                 <option value="yarn">yarn</option>
-                <option value="kubernetes">kubernetes</option>
+                <option value="k8s">k8s</option>
               </select>
             </label>
             <label className="lg:col-span-2">
@@ -438,6 +490,10 @@ function ClusterSettings({
             <label>
               <span className="mb-1.5 block text-xs font-semibold text-slate-500">版本</span>
               <input value={editForm.flinkVersion ?? ''} onChange={(event) => setEditForm({ ...editForm, flinkVersion: event.target.value })} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10" />
+            </label>
+            <label className="lg:col-span-3">
+              <span className="mb-1.5 block text-xs font-semibold text-slate-500">SQL Gateway 地址 (可选)</span>
+              <input value={editForm.gatewayAddress ?? ''} onChange={(event) => setEditForm({ ...editForm, gatewayAddress: event.target.value })} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10" placeholder="http://localhost:8083" />
             </label>
             <label className="lg:col-span-6">
               <span className="mb-1.5 block text-xs font-semibold text-slate-500">备注</span>
@@ -460,9 +516,14 @@ function ClusterSettings({
       <div className="max-w-5xl space-y-6">
         <SettingsSectionHeader action={<Button onClick={() => setCreatingPage(false)}>返回列表</Button>} description="管理运行集群入口、类型和版本信息。" title="添加集群" />
         <SettingsCard title="集群信息">
-          <form className="grid gap-3 p-5 lg:grid-cols-6" onSubmit={(e) => {
-            onSubmit(e);
-            setCreatingPage(false);
+          <form className="grid gap-3 p-5 lg:grid-cols-6" onSubmit={async (e) => {
+            try {
+              await onSubmit(e);
+              setCreatingPage(false);
+              toast.success('集群已添加');
+            } catch (err: any) {
+              toast.error(err.response?.data?.message || err.message || '添加集群失败');
+            }
           }}>
             <label className="lg:col-span-2">
               <span className="mb-1.5 block text-xs font-semibold text-slate-500">集群名称</span>
@@ -473,7 +534,7 @@ function ClusterSettings({
               <select value={form.clusterType ?? 'standalone'} onChange={(event) => onFormChange((value) => ({ ...value, clusterType: event.target.value }))} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10">
                 <option value="standalone">standalone</option>
                 <option value="yarn">yarn</option>
-                <option value="kubernetes">kubernetes</option>
+                <option value="k8s">k8s</option>
               </select>
             </label>
             <label className="lg:col-span-2">
@@ -482,7 +543,11 @@ function ClusterSettings({
             </label>
             <label>
               <span className="mb-1.5 block text-xs font-semibold text-slate-500">版本</span>
-              <input value={form.flinkVersion ?? ''} onChange={(event) => onFormChange((value) => ({ ...value, flinkVersion: event.target.value }))} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10" placeholder="2.0.0" />
+              <input value={form.flinkVersion ?? ''} onChange={(event) => onFormChange((value) => ({ ...value, flinkVersion: event.target.value }))} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10" placeholder="2.3.0" />
+            </label>
+            <label className="lg:col-span-3">
+              <span className="mb-1.5 block text-xs font-semibold text-slate-500">SQL Gateway 地址 (可选)</span>
+              <input value={form.gatewayAddress ?? ''} onChange={(event) => onFormChange((value) => ({ ...value, gatewayAddress: event.target.value }))} className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10" placeholder="http://localhost:8083" />
             </label>
             <label className="lg:col-span-6">
               <span className="mb-1.5 block text-xs font-semibold text-slate-500">备注</span>
@@ -504,7 +569,7 @@ function ClusterSettings({
       <SettingsCard title="集群列表">
         <div className="p-5">
           <ClusterTable
-            data={clusters}
+            data={visibleClusters}
             onEdit={setEditingCluster}
             onDelete={handleDelete}
             onCheck={handleCheck}

@@ -4,13 +4,13 @@ Admin 控制台面向平台管理员和实时开发人员，提供 RayFlow 的�
 
 ## 概览
 
-概览页用于快速查看核心资源状态，包括 Flink 作业、集群、Fluss Topic、Paimon Catalog 和项目资源。
+概览页用于快速查看核心资源状态，包括 Flink 作业、集群、Fluss Topic、Paimon Catalog 和租户资源。
 
 ## Flink 作业
 
 作业页用于管理 Flink 任务：
 
-- 查看作业列表、状态、并行度和所属项目。
+- 查看作业列表、状态、并行度和运行集群。
 - 创建 SQL 或 JAR 类型作业记录。
 - 对运行中的作业发起取消操作。
 - 创建 Savepoint 请求并记录快照路径。

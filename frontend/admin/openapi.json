@@ -131,118 +131,6 @@
         }
       }
     },
-    "/api/projects/{id}": {
-      "put": {
-        "tags": [
-          "Project Management"
-        ],
-        "summary": "更新项目",
-        "operationId": "updateProject",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProjectRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Project Management"
-        ],
-        "summary": "删除项目",
-        "operationId": "deleteProject",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/platform/tenants/{id}": {
       "put": {
         "tags": [
@@ -472,6 +360,118 @@
         ],
         "summary": "删除 Catalog",
         "operationId": "deletePaimonCatalog",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notification-channels/{id}": {
+      "put": {
+        "tags": [
+          "Notification Channel Management"
+        ],
+        "summary": "更新告警渠道",
+        "operationId": "updateNotificationChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationChannelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannelResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Notification Channel Management"
+        ],
+        "summary": "删除告警渠道",
+        "operationId": "deleteNotificationChannel",
         "parameters": [
           {
             "name": "id",
@@ -1258,99 +1258,6 @@
         }
       }
     },
-    "/api/projects": {
-      "get": {
-        "tags": [
-          "Project Management"
-        ],
-        "summary": "获取项目列表",
-        "operationId": "listProjects",
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Project"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Project Management"
-        ],
-        "summary": "创建项目",
-        "operationId": "createProject",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProjectRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/platform/tenants": {
       "get": {
         "tags": [
@@ -1544,6 +1451,148 @@
         ],
         "summary": "检查 Catalog 连通性",
         "operationId": "checkPaimonCatalog",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notification-channels": {
+      "get": {
+        "tags": [
+          "Notification Channel Management"
+        ],
+        "summary": "获取当前组织告警渠道列表",
+        "operationId": "listNotificationChannels",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannelListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Notification Channel Management"
+        ],
+        "summary": "创建告警渠道",
+        "operationId": "createNotificationChannel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationChannelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannelResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notification-channels/{id}/test": {
+      "post": {
+        "tags": [
+          "Notification Channel Management"
+        ],
+        "summary": "发送测试告警",
+        "operationId": "testNotificationChannel",
         "parameters": [
           {
             "name": "id",
@@ -1838,6 +1887,57 @@
         }
       }
     },
+    "/api/flink/sql/preview": {
+      "post": {
+        "tags": [
+          "Flink SQL Debugging"
+        ],
+        "summary": "提交 SQL 调试预览",
+        "operationId": "executeFlinkSqlPreview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlinkSqlPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkSqlPreviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/flink/jobs": {
       "get": {
         "tags": [
@@ -1904,7 +2004,7 @@
         "tags": [
           "Flink Job Management"
         ],
-        "summary": "提交作业",
+        "summary": "创建作业",
         "operationId": "submitFlinkJob",
         "requestBody": {
           "content": {
@@ -1916,6 +2016,58 @@
           },
           "required": true
         },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJob"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/jobs/{id}/start": {
+      "post": {
+        "tags": [
+          "Flink Job Management"
+        ],
+        "summary": "启动作业",
+        "operationId": "startFlinkJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
         "responses": {
           "400": {
             "description": "Bad Request",
@@ -2057,6 +2209,57 @@
               "*/*": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/jobs/submit": {
+      "post": {
+        "tags": [
+          "Flink Job Management"
+        ],
+        "summary": "创建并启动作业",
+        "operationId": "submitAndStartFlinkJob",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlinkJobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJob"
                 }
               }
             }
@@ -2461,26 +2664,6 @@
           }
         }
       },
-      "ProjectRequest": {
-        "required": [
-          "projectName"
-        ],
-        "type": "object",
-        "properties": {
-          "projectName": {
-            "maxLength": 128,
-            "minLength": 0,
-            "type": "string"
-          },
-          "projectType": {
-            "pattern": "flink|fluss|paimon",
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          }
-        }
-      },
       "TenantRequest": {
         "required": [
           "tenantName",
@@ -2570,6 +2753,65 @@
           }
         }
       },
+      "NotificationChannelRequest": {
+        "required": [
+          "name",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "type": {
+            "pattern": "feishu|webhook|dingtalk|wecom|inapp",
+            "type": "string"
+          },
+          "config": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NotificationChannelResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "config": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "FlussTopicRequest": {
         "required": [
           "catalogId",
@@ -2649,10 +2891,6 @@
         ],
         "type": "object",
         "properties": {
-          "projectId": {
-            "type": "integer",
-            "format": "int64"
-          },
           "jobName": {
             "maxLength": 256,
             "minLength": 0,
@@ -2660,6 +2898,10 @@
           },
           "jobType": {
             "pattern": "JAR|SQL",
+            "type": "string"
+          },
+          "submitType": {
+            "pattern": "REST|SQL_GATEWAY",
             "type": "string"
           },
           "executionMode": {
@@ -2671,6 +2913,9 @@
             "format": "int64"
           },
           "content": {
+            "type": "string"
+          },
+          "mainClass": {
             "type": "string"
           },
           "args": {
@@ -2686,6 +2931,9 @@
             "format": "int32"
           },
           "description": {
+            "type": "string"
+          },
+          "savepointPath": {
             "type": "string"
           }
         }
@@ -2708,6 +2956,12 @@
             "type": "string"
           },
           "address": {
+            "maxLength": 256,
+            "minLength": 0,
+            "pattern": "https?://[^\\s]+",
+            "type": "string"
+          },
+          "gatewayAddress": {
             "maxLength": 256,
             "minLength": 0,
             "pattern": "https?://[^\\s]+",
@@ -2764,6 +3018,57 @@
           }
         }
       },
+      "FlinkSqlPreviewRequest": {
+        "required": [
+          "clusterId",
+          "sql"
+        ],
+        "type": "object",
+        "properties": {
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sql": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ColumnInfo": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "FlinkSqlPreviewResponse": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ColumnInfo"
+            }
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      },
       "FlinkJob": {
         "type": "object",
         "properties": {
@@ -2771,14 +3076,13 @@
             "type": "integer",
             "format": "int64"
           },
-          "projectId": {
-            "type": "integer",
-            "format": "int64"
-          },
           "jobName": {
             "type": "string"
           },
           "jobType": {
+            "type": "string"
+          },
+          "submitType": {
             "type": "string"
           },
           "executionMode": {
@@ -2795,6 +3099,9 @@
             "type": "string"
           },
           "content": {
+            "type": "string"
+          },
+          "mainClass": {
             "type": "string"
           },
           "args": {
@@ -2949,44 +3256,6 @@
           }
         }
       },
-      "Project": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "projectName": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "projectType": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "createdBy": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "deleted": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
       "PaimonCatalog": {
         "type": "object",
         "properties": {
@@ -3063,6 +3332,17 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "NotificationChannelListResponse": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationChannelResponse"
+            }
           }
         }
       },
@@ -3172,14 +3452,14 @@
             "type": "integer",
             "format": "int64"
           },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
           "pages": {
             "type": "integer",
             "format": "int64",
             "deprecated": true
-          },
-          "total": {
-            "type": "integer",
-            "format": "int64"
           }
         }
       },
@@ -3206,6 +3486,9 @@
             "type": "string"
           },
           "description": {
+            "type": "string"
+          },
+          "gatewayAddress": {
             "type": "string"
           },
           "tenantId": {

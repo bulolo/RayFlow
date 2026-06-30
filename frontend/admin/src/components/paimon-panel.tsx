@@ -80,10 +80,9 @@ function validateOptions(options?: string) {
 }
 
 export function PaimonPanel() {
-  const [hasToken, setHasToken] = useState(false);
+  const [hasToken, setHasToken] = useState(() => Boolean(getToken()));
 
   useEffect(() => {
-    setHasToken(Boolean(getToken()));
     const syncToken = () => setHasToken(Boolean(getToken()));
     window.addEventListener('storage', syncToken);
     window.addEventListener('rayflow-auth-change', syncToken);

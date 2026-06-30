@@ -2,10 +2,16 @@ package com.rayflow.flink.client;
 
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.core5.util.Timeout;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
 
@@ -26,9 +32,13 @@ public class FlinkRestClient {
 
     public FlinkRestClient(String jobManagerUrl, int connectTimeoutMs, int readTimeoutMs) {
         this.baseUrl = normalizeBaseUrl(jobManagerUrl);
-        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(connectTimeoutMs);
-        requestFactory.setReadTimeout(readTimeoutMs);
+        RequestConfig requestConfig = RequestConfig.custom()
+                .setConnectTimeout(Timeout.ofMilliseconds(connectTimeoutMs))
+                .setConnectionRequestTimeout(Timeout.ofMilliseconds(connectTimeoutMs))
+                .setResponseTimeout(Timeout.ofMilliseconds(readTimeoutMs))
+                .build();
+        HttpComponentsClientHttpRequestFactory requestFactory = new HttpComponentsClientHttpRequestFactory(
+                HttpClients.custom().setDefaultRequestConfig(requestConfig).build());
         this.restTemplate = new RestTemplate(requestFactory);
     }
 
@@ -72,7 +82,7 @@ public class FlinkRestClient {
     public void cancelJob(String jobId) {
         String url = baseUrl + "/jobs/" + jobId;
         log.info("Flink REST: PATCH {} (cancel)", url);
-        restTemplate.patchForObject(url, null, Void.class);
+        restTemplate.exchange(url, HttpMethod.PATCH, null, Void.class);
     }
 
     /**
@@ -151,6 +161,7 @@ public class FlinkRestClient {
         }
         if (programArgs != null && !programArgs.isBlank()) {
             body.put("programArgs", programArgs);
+            body.put("programArgsList", splitProgramArgs(programArgs));
         }
         if (parallelism != null) {
             body.put("parallelism", parallelism);
@@ -163,6 +174,32 @@ public class FlinkRestClient {
             return (String) response.get("jobid");
         }
         throw new RuntimeException("Failed to run JAR on Flink JobManager: " + response);
+    }
+
+    private static List<String> splitProgramArgs(String programArgs) {
+        List<String> args = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean singleQuoted = false;
+        boolean doubleQuoted = false;
+        for (int i = 0; i < programArgs.length(); i++) {
+            char ch = programArgs.charAt(i);
+            if (ch == '\'' && !doubleQuoted) {
+                singleQuoted = !singleQuoted;
+            } else if (ch == '"' && !singleQuoted) {
+                doubleQuoted = !doubleQuoted;
+            } else if (Character.isWhitespace(ch) && !singleQuoted && !doubleQuoted) {
+                if (!current.isEmpty()) {
+                    args.add(current.toString());
+                    current.setLength(0);
+                }
+            } else {
+                current.append(ch);
+            }
+        }
+        if (!current.isEmpty()) {
+            args.add(current.toString());
+        }
+        return args;
     }
 
     private static String normalizeBaseUrl(String value) {

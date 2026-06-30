@@ -71,6 +71,15 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     public boolean checkCluster(Long id) {
         FlinkCluster cluster = getRequired(id);
         log.info("Cluster check: id={}, address={}", id, cluster.getAddress());
-        return new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs).isHealthy();
+        boolean healthy;
+        try {
+            healthy = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs).isHealthy();
+        } catch (Exception e) {
+            healthy = false;
+            log.warn("Cluster check failed: id={}, address={}, error={}", id, cluster.getAddress(), e.getMessage());
+        }
+        cluster.setStatus(healthy ? "RUNNING" : "UNREACHABLE");
+        updateById(cluster);
+        return healthy;
     }
 }

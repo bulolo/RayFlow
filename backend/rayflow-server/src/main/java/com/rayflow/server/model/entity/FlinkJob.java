@@ -15,15 +15,18 @@ public class FlinkJob {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 项目 ID */
-    private Long projectId;
-
     /** 作业名称 */
     private String jobName;
+
+    /** 作业目录/分组 */
+    private String jobGroup;
 
     /** 作业类型: JAR / SQL */
     @TableField("job_type")
     private String jobType;
+
+    /** 提交方式: REST / SQL_GATEWAY */
+    private String submitType;
 
     /** 执行模式: standalone / yarn-session / yarn-per-job / k8s-session / k8s-application */
     private String executionMode;
@@ -39,6 +42,9 @@ public class FlinkJob {
 
     /** JAR 路径或 SQL 内容 */
     private String content;
+
+    /** JAR 入口类 */
+    private String mainClass;
 
     /** 启动参数 (JSON) */
     private String args;

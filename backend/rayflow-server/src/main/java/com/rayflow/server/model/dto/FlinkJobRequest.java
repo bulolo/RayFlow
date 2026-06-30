@@ -13,14 +13,18 @@ import lombok.Data;
 @Data
 public class FlinkJobRequest {
 
-    private Long projectId;
-
     @NotBlank(message = "作业名称不能为空")
     @Size(max = 256, message = "作业名称不能超过 256 字符")
     private String jobName;
 
+    @Size(max = 128, message = "作业目录不能超过 128 字符")
+    private String jobGroup;
+
     @Pattern(regexp = "JAR|SQL", message = "作业类型不合法")
     private String jobType = "JAR";
+
+    @Pattern(regexp = "REST|SQL_GATEWAY", message = "提交方式不合法")
+    private String submitType = "REST";
 
     @Pattern(regexp = "standalone|yarn-session|yarn-per-job|k8s-session|k8s-application", message = "执行模式不合法")
     private String executionMode = "standalone";
@@ -28,6 +32,8 @@ public class FlinkJobRequest {
     private Long clusterId;
 
     private String content;
+
+    private String mainClass;
 
     private String args;
 
@@ -38,4 +44,6 @@ public class FlinkJobRequest {
     private Integer parallelism = 1;
 
     private String description;
+
+    private String savepointPath;
 }

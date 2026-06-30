@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui';
+import { cn } from '@/lib/utils';
 
 export interface ModalProps {
   children: React.ReactNode;
@@ -9,6 +10,8 @@ export interface ModalProps {
   title: string;
   onSubmit?: () => void | Promise<void>;
   disabled?: boolean;
+  className?: string;
+  bodyClassName?: string;
 }
 
 export function Modal({
@@ -19,13 +22,15 @@ export function Modal({
   title,
   onSubmit,
   disabled = false,
+  className,
+  bodyClassName,
 }: ModalProps) {
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[4px]">
-      <div className="w-full max-w-2xl overflow-hidden rounded-lg border border-border-subtle bg-white shadow-[var(--shadow-modal)]">
-        <div className="flex h-14 items-center justify-between border-b border-border-subtle px-6">
+      <div className={cn('flex max-h-[calc(100vh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border-subtle bg-white shadow-[var(--shadow-modal)]', className)}>
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-border-subtle px-6">
           <h2 className="text-sm font-bold text-slate-800">{title}</h2>
           <button
             aria-label="关闭"
@@ -36,8 +41,8 @@ export function Modal({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="p-6">{children}</div>
-        <div className="flex justify-end gap-2 border-t border-border-subtle bg-slate-50/50 px-6 py-4">
+        <div className={cn('min-h-0 flex-1 overflow-y-auto p-6', bodyClassName)}>{children}</div>
+        <div className="flex shrink-0 justify-end gap-2 border-t border-border-subtle bg-slate-50/50 px-6 py-4">
           <Button onClick={() => onOpenChange(false)} className="h-9 rounded-lg" disabled={disabled}>
             取消
           </Button>

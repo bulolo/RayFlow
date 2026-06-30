@@ -62,6 +62,7 @@ logging:
 
 # RayFlow 自定义配置
 rayflow:
+  version: ${RAYFLOW_VERSION:0.0.1}
   jwt:
     secret: ${JWT_SECRET}
     expiration: 86400000  # 24 hours
@@ -73,3 +74,4 @@ rayflow:
     savepoint-dir: /tmp/rayflow/savepoints
     rest-connect-timeout-ms: ${FLINK_REST_CONNECT_TIMEOUT_MS:3000}
     rest-read-timeout-ms: ${FLINK_REST_READ_TIMEOUT_MS:10000}
+    sql-runner-jar: ${FLINK_SQL_RUNNER_JAR:}

@@ -30,8 +30,8 @@ features:
     title: Paimon Catalog 挂载
     details: 将数据湖 Catalog 纳入统一控制台，配合流批一体链路进行管理。
   - icon: 🧭
-    title: 项目隔离
-    details: 以 Project 收口作业、集群和数据资源，为多团队协作保留扩展边界。
+    title: 租户隔离
+    details: 以租户收口作业、集群和数据资源，为多团队协作保留扩展边界。
   - icon: 🔐
     title: 认证与 SDK
     details: 后端提供 JWT 认证接口，前端通过 Orval 生成强类型 API SDK。
