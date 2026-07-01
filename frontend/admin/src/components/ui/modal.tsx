@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { Button } from '@/components/ui';
+import { Button } from './button';
 import { cn } from '@/lib/utils';
 
 export interface ModalProps {

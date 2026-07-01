@@ -1,6 +1,7 @@
 package com.rayflow.server.controller;
 
 import com.rayflow.common.result.R;
+import com.rayflow.server.model.dto.FlinkClusterCheckResponse;
 import com.rayflow.server.model.dto.FlinkClusterRequest;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.service.FlinkClusterService;
@@ -52,7 +53,7 @@ public class ClusterController {
 
     @Operation(summary = "检查集群连通性", operationId = "checkFlinkCluster")
     @PostMapping("/{id}/check")
-    public R<Boolean> check(@PathVariable Long id) {
+    public R<FlinkClusterCheckResponse> check(@PathVariable Long id) {
         return R.ok(clusterService.checkCluster(id));
     }
 

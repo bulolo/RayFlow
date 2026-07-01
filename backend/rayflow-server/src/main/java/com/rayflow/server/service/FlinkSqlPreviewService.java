@@ -2,16 +2,22 @@ package com.rayflow.server.service;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
-import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.dto.FlinkSqlPreviewRequest;
 import com.rayflow.server.model.dto.FlinkSqlPreviewResponse;
+import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
+import com.rayflow.server.service.submit.SqlRunnerJarResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -24,8 +30,12 @@ public class FlinkSqlPreviewService {
 
     private static final int DEFAULT_PREVIEW_LIMIT = 50;
     private static final int MAX_PREVIEW_LIMIT = 200;
+    private static final String PREVIEW_CLUSTER_NAME = "内置";
 
     private final FlinkClusterService flinkClusterService;
+    private final VariableService variableService;
+    private final FlinkSqlPreviewResultStore previewResultStore;
+    private final SqlRunnerJarResolver sqlRunnerJarResolver;
 
     @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
     private int connectTimeoutMs;
@@ -33,161 +43,181 @@ public class FlinkSqlPreviewService {
     @Value("${rayflow.flink.rest-read-timeout-ms:10000}")
     private int readTimeoutMs;
 
+    @Value("${rayflow.preview.callback-base-url:}")
+    private String previewCallbackBaseUrl;
+
+    @Value("${rayflow.preview.callback-token:rayflow-preview-token}")
+    private String previewCallbackToken;
+
+    @Value("${rayflow.preview.wait-timeout-ms:60000}")
+    private long previewWaitTimeoutMs;
+
     @SuppressWarnings("unchecked")
     public FlinkSqlPreviewResponse executePreview(FlinkSqlPreviewRequest request) {
-        FlinkCluster cluster = flinkClusterService.getRequired(request.getClusterId());
-        if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该集群未配置 SQL Gateway，无法运行 SQL 调试");
-        }
+        flinkClusterService.getRequired(request.getClusterId());
+        FlinkCluster cluster = resolvePreviewCluster();
+        request.setSql(variableService.renderSqlForCurrentTenant(request.getSql()));
 
-        // 解析并清理 SQL
-        List<String> rawStatements = splitStatements(request.getSql());
-        List<String> cleanStatements = new ArrayList<>();
-        for (String stmt : rawStatements) {
-            String clean = cleanStatement(stmt);
-            if (!clean.isEmpty()) {
-                cleanStatements.add(clean);
-            }
-        }
-
-        if (cleanStatements.isEmpty()) {
+        FlinkSqlStatementInspector.SqlAnalysis analysis = FlinkSqlStatementInspector.analyze(request.getSql());
+        if (analysis.statements().isEmpty()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 内容不能为空");
         }
 
-        // 校验最后一条语句必须是 SELECT
-        String lastStmt = cleanStatements.get(cleanStatements.size() - 1);
-        if (!lastStmt.toUpperCase(Locale.ROOT).startsWith("SELECT")) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 调试功能仅支持执行 SELECT 查询，请确保最后一条语句为 SELECT 查询");
+        int limit = normalizeLimit(request.getLimit());
+        String lastStmt = analysis.statements().get(analysis.statements().size() - 1);
+        if (analysis.hasInsert() || isRunnerPreviewQueryLike(lastStmt)) {
+            return executeRunnerPreview(cluster, request, analysis, limit);
+        }
+        if (isGatewayPreviewQueryLike(lastStmt)) {
+            return executeGatewayPreview(cluster, analysis, limit);
+        }
+        throw new BusinessException(
+                ResultCode.BAD_REQUEST.getCode(),
+                "查询预览当前仅支持 SELECT / WITH / VALUES / TABLE / SHOW / DESC / DESCRIBE / EXPLAIN，或单条 INSERT INTO ... SELECT ...。当前最后一条语句为: " + extractStatementType(lastStmt)
+        );
+    }
+
+    private FlinkCluster resolvePreviewCluster() {
+        try {
+            return flinkClusterService.getRequiredGlobalByName(PREVIEW_CLUSTER_NAME);
+        } catch (BusinessException e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到查询预览专用集群: " + PREVIEW_CLUSTER_NAME);
+        }
+    }
+
+    private FlinkSqlPreviewResponse executeRunnerPreview(
+            FlinkCluster cluster,
+            FlinkSqlPreviewRequest request,
+            FlinkSqlStatementInspector.SqlAnalysis analysis,
+            int targetLimit
+    ) {
+        String lastStmt = analysis.statements().get(analysis.statements().size() - 1);
+        if (analysis.hasInsert() && !analysis.singleInsert()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "查询预览当前仅支持单条 INSERT INTO ... SELECT ...");
+        }
+        if (!analysis.hasInsert() && !isRunnerPreviewQueryLike(lastStmt)) {
+            throw new BusinessException(
+                    ResultCode.BAD_REQUEST.getCode(),
+                    "查询预览当前仅支持 SELECT / WITH / VALUES / TABLE，或单条 INSERT INTO ... SELECT ..."
+            );
+        }
+        if (previewCallbackBaseUrl == null || previewCallbackBaseUrl.isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未配置 rayflow.preview.callback-base-url，无法执行查询预览");
         }
 
-        FlinkSqlGatewayClient client = new FlinkSqlGatewayClient(cluster.getGatewayAddress(), connectTimeoutMs, readTimeoutMs);
-        String sessionHandle = null;
-        String selectOpHandle = null;
+        FlinkRestClient restClient = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs);
+        if (!restClient.isHealthy()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行集群连接失败，请检查集群地址或状态: " + cluster.getAddress());
+        }
 
-        List<FlinkSqlPreviewResponse.ColumnInfo> columns = new ArrayList<>();
-        List<Map<String, Object>> data = new ArrayList<>();
-
+        String previewId = previewResultStore.createPendingSession();
+        String jobId = null;
         try {
-            sessionHandle = client.openSession("rayflow-sql-preview-" + System.currentTimeMillis());
-            executePipelineNameSet(client, sessionHandle, request.getJobName());
+            File runnerJar = sqlRunnerJarResolver.resolve();
+            String jarId = restClient.uploadJar(runnerJar);
+            String sqlBase64 = Base64.getUrlEncoder()
+                    .withoutPadding()
+                    .encodeToString(request.getSql().getBytes(StandardCharsets.UTF_8));
+            String jobNameBase64 = Base64.getUrlEncoder()
+                    .withoutPadding()
+                    .encodeToString(normalizePreviewJobName(request.getJobName()).getBytes(StandardCharsets.UTF_8));
 
-            // 1. 同步执行除了最后一条 SELECT 以外的前置 DDL / SET 语句
-            for (int i = 0; i < cleanStatements.size() - 1; i++) {
-                String ddl = cleanStatements.get(i);
-                log.info("SQL Preview Service: executing pre-statement: {}", ddl);
-                String op = client.executeStatement(sessionHandle, ddl);
-                waitOperationFinished(client, sessionHandle, op, 30000);
-            }
+            String programArgs = "--sql-base64 " + sqlBase64
+                    + " --job-name-base64 " + jobNameBase64
+                    + " --parallelism " + 1
+                    + " --preview true"
+                    + " --preview-id " + previewId
+                    + " --preview-limit " + targetLimit
+                    + " --preview-callback-url " + buildCallbackUrl(previewId)
+                    + " --preview-callback-token " + previewCallbackToken;
 
-            // 2. 提交最后的 SELECT 语句
-            log.info("SQL Preview Service: submitting select query: {}", lastStmt);
-            selectOpHandle = client.executeStatement(sessionHandle, lastStmt);
-
-            // 3. 轮询等待其处于 RUNNING 或者是 FINISHED 状态
-            waitOperationActive(client, sessionHandle, selectOpHandle, 30000);
-
-            // 4. 分页获取查询结果
-            int targetLimit = normalizeLimit(request.getLimit());
-            String nextToken = "0";
-            boolean columnInitialized = false;
-            int collectedCount = 0;
-            long fetchStart = System.currentTimeMillis();
-
-            while (nextToken != null && collectedCount < targetLimit && System.currentTimeMillis() - fetchStart < 30000) {
-                Map<String, Object> resultResponse = client.getExecutionResult(sessionHandle, selectOpHandle, nextToken);
-                if (resultResponse == null) {
-                    break;
-                }
-
-                String resultType = String.valueOf(resultResponse.getOrDefault("resultType", ""));
-                if ("NOT_READY".equalsIgnoreCase(resultType)) {
-                    sleepQuietly(500);
-                    continue;
-                }
-
-                Map<String, Object> results = (Map<String, Object>) resultResponse.get("results");
-                if (results == null) {
-                    if ("EOS".equalsIgnoreCase(resultType)) {
-                        break;
-                    }
-                    sleepQuietly(500);
-                    break;
-                }
-
-                // 初始化列名称定义 (仅做一次)
-                if (!columnInitialized) {
-                    List<Map<String, Object>> rawColumns = (List<Map<String, Object>>) results.get("columns");
-                    if (rawColumns != null) {
-                        for (Map<String, Object> col : rawColumns) {
-                            columns.add(new FlinkSqlPreviewResponse.ColumnInfo(
-                                    String.valueOf(col.get("name")),
-                                    String.valueOf(col.get("type"))
-                            ));
-                        }
-                        columnInitialized = true;
-                    }
-                }
-
-                // 转换并搜集行数据
-                List<Map<String, Object>> rawData = (List<Map<String, Object>>) results.get("data");
-                if (rawData != null && !rawData.isEmpty()) {
-                    for (Map<String, Object> row : rawData) {
-                        List<Object> fields = (List<Object>) row.get("fields");
-                        if (fields != null) {
-                            Map<String, Object> record = new LinkedHashMap<>();
-                            for (int i = 0; i < Math.min(fields.size(), columns.size()); i++) {
-                                record.put(columns.get(i).getName(), fields.get(i));
-                            }
-                            data.add(record);
-                            collectedCount++;
-                            if (collectedCount >= targetLimit) {
-                                break;
-                            }
-                        }
-                    }
-                }
-
-                // 解析下一页数据 token
-                String nextResultUri = (String) resultResponse.get("nextResultUri");
-                if (nextResultUri != null && !nextResultUri.isBlank()) {
-                    int lastSlash = nextResultUri.lastIndexOf('/');
-                    if (lastSlash >= 0) {
-                        nextToken = nextResultUri.substring(lastSlash + 1);
-                    } else {
-                        nextToken = null;
-                    }
-                } else {
-                    nextToken = null;
-                }
-
-                // 若当前分页暂无新数据但仍有下文，微调休眠
-                if ((rawData == null || rawData.isEmpty()) && nextToken != null) {
-                    sleepQuietly(500);
-                }
-            }
-
-            return new FlinkSqlPreviewResponse(columns, data);
-
+            jobId = restClient.runJar(
+                    jarId,
+                    "com.rayflow.flink.sqlrunner.RayFlowSqlRunner",
+                    programArgs,
+                    1,
+                    null
+            );
+            return waitPreviewResult(previewId, jobId, restClient);
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
-            log.error("Failed to run SQL preview query: {}", e.getMessage());
-            throw new BusinessException(
-                    ResultCode.BAD_REQUEST.getCode(),
-                    "SQL 调试执行失败，请确认 SQL Gateway 已启动且集群已配置正确地址: " + e.getMessage());
-        } finally {
-            // 5. 务必取消运行中的 SELECT 查询作业以立刻关闭 Flink 任务、退还 Slot 资源
-            if (selectOpHandle != null) {
-                try {
-                    client.cancelOperation(sessionHandle, selectOpHandle);
-                } catch (Exception e) {
-                    log.warn("Failed to cancel preview operation: {}", e.getMessage());
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "查询预览提交失败: " + e.getMessage());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private FlinkSqlPreviewResponse executeGatewayPreview(
+            FlinkCluster cluster,
+            FlinkSqlStatementInspector.SqlAnalysis analysis,
+            int targetLimit
+    ) {
+        if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该集群未配置 SQL Gateway，当前语句无法进行查询预览");
+        }
+
+        FlinkSqlGatewayClient client = new FlinkSqlGatewayClient(cluster.getGatewayAddress(), connectTimeoutMs, readTimeoutMs);
+        if (!client.isHealthy()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink SQL Gateway 连接失败，请检查网关地址或状态: " + cluster.getGatewayAddress());
+        }
+
+        String sessionHandle = client.openSession("rayflow-preview-session-" + System.currentTimeMillis());
+        String previewOpHandle = null;
+        try {
+            List<String> statements = analysis.statements();
+            for (int i = 0; i < statements.size(); i++) {
+                String statement = statements.get(i);
+                previewOpHandle = client.executeStatement(sessionHandle, statement);
+                waitGatewayOperationFinished(client, sessionHandle, previewOpHandle, previewWaitTimeoutMs);
+                if (i < statements.size() - 1) {
+                    previewOpHandle = null;
                 }
             }
-            if (sessionHandle != null) {
-                client.closeSession(sessionHandle);
+
+            if (previewOpHandle == null) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "查询预览未找到可执行的结果语句");
+            }
+            return collectGatewayPreviewResult(client, sessionHandle, previewOpHandle, targetLimit);
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "查询预览提交失败: " + e.getMessage());
+        } finally {
+            if (previewOpHandle != null) {
+                client.cancelOperation(sessionHandle, previewOpHandle);
+            }
+            client.closeSession(sessionHandle);
+        }
+    }
+
+    private FlinkSqlPreviewResponse waitPreviewResult(String previewId, String jobId, FlinkRestClient restClient) {
+        long deadline = System.currentTimeMillis() + previewWaitTimeoutMs;
+        while (System.currentTimeMillis() < deadline) {
+            FlinkSqlPreviewResultStore.PreviewSession session = previewResultStore.get(previewId);
+            if (session != null) {
+                if (session.getStatus() == FlinkSqlPreviewResultStore.Status.SUCCESS) {
+                    FlinkSqlPreviewResponse response = new FlinkSqlPreviewResponse();
+                    response.setPreviewType(session.getPreviewType() == null ? "TABLE" : session.getPreviewType());
+                    response.setColumns(session.getColumns());
+                    response.setData(session.getData());
+                    response.setTruncated(session.isTruncated());
+                    response.setMessage("SINK_TABLE".equals(session.getPreviewType()) ? "INSERT 预览结果，不会写入真实目标" : "查询预览结果");
+                    return response;
+                }
+                if (session.getStatus() == FlinkSqlPreviewResultStore.Status.FAILED) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), session.getErrorMessage());
+                }
+            }
+            sleepQuietly(500);
+        }
+        if (jobId != null && !jobId.isBlank()) {
+            try {
+                restClient.cancelJob(jobId);
+            } catch (Exception e) {
+                log.warn("Failed to cancel timed-out preview job {}: {}", jobId, e.getMessage());
             }
         }
+        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待查询预览结果超时");
     }
 
     private int normalizeLimit(Integer limit) {
@@ -197,15 +227,48 @@ public class FlinkSqlPreviewService {
         return Math.min(limit, MAX_PREVIEW_LIMIT);
     }
 
-    private void executePipelineNameSet(FlinkSqlGatewayClient client, String sessionHandle, String jobName) {
-        String normalizedJobName = jobName == null || jobName.isBlank() ? "rayflow-sql-preview" : jobName.trim();
-        String statement = "SET 'pipeline.name' = '" + escapeSqlLiteral(normalizedJobName) + "'";
-        String opHandle = client.executeStatement(sessionHandle, statement);
-        waitOperationFinished(client, sessionHandle, opHandle, 30000);
+    private boolean isRunnerPreviewQueryLike(String statement) {
+        String type = extractStatementType(statement);
+        return "SELECT".equals(type)
+                || "WITH".equals(type)
+                || "VALUES".equals(type)
+                || "TABLE".equals(type);
     }
 
-    private String escapeSqlLiteral(String value) {
-        return value.replace("'", "''");
+    private boolean isGatewayPreviewQueryLike(String statement) {
+        String type = extractStatementType(statement);
+        return "SHOW".equals(type)
+                || "DESC".equals(type)
+                || "DESCRIBE".equals(type)
+                || "EXPLAIN".equals(type);
+    }
+
+    private String extractStatementType(String statement) {
+        String normalized = statement == null ? "" : statement.trim();
+        if (normalized.isEmpty()) {
+            return "EMPTY";
+        }
+        int end = normalized.length();
+        for (int i = 0; i < normalized.length(); i++) {
+            if (Character.isWhitespace(normalized.charAt(i))) {
+                end = i;
+                break;
+            }
+        }
+        return normalized.substring(0, Math.max(end, 1)).toUpperCase();
+    }
+
+    private String buildCallbackUrl(String previewId) {
+        String base = previewCallbackBaseUrl;
+        while (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        return base + "/internal/flink/sql-preview-results/" + previewId;
+    }
+
+    private String normalizePreviewJobName(String jobName) {
+        String normalized = jobName == null || jobName.isBlank() ? "rayflow-insert-preview" : jobName.trim();
+        return normalized + "-preview";
     }
 
     private void sleepQuietly(long millis) {
@@ -216,85 +279,202 @@ public class FlinkSqlPreviewService {
         }
     }
 
-    private void waitOperationFinished(FlinkSqlGatewayClient client, String sessionHandle, String opHandle, long timeoutMs) {
-        long start = System.currentTimeMillis();
-        String status = "RUNNING";
-        while (System.currentTimeMillis() - start < timeoutMs) {
-            status = client.getOperationStatus(sessionHandle, opHandle);
+    private void waitGatewayOperationFinished(
+            FlinkSqlGatewayClient client,
+            String sessionHandle,
+            String operationHandle,
+            long timeoutMs
+    ) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        String status = "PENDING";
+        while (System.currentTimeMillis() < deadline) {
+            status = client.getOperationStatus(sessionHandle, operationHandle);
             if ("FINISHED".equalsIgnoreCase(status)) {
                 return;
             }
-            if ("ERROR".equalsIgnoreCase(status) || "CANCELED".equalsIgnoreCase(status) || "TIMEOUT".equalsIgnoreCase(status)) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "前置配置/定义 SQL 执行失败，状态为: " + status);
+            if ("ERROR".equalsIgnoreCase(status) || "CANCELED".equalsIgnoreCase(status) || "TIMEOUT".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "查询预览执行失败，当前状态为: " + status);
             }
-            try {
-                Thread.sleep(500);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 提交流程被中断");
-            }
+            sleepQuietly(500);
         }
-        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待前置 SQL 执行超时，状态为: " + status);
+        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待查询预览结果超时，当前状态为: " + status);
     }
 
-    private void waitOperationActive(FlinkSqlGatewayClient client, String sessionHandle, String opHandle, long timeoutMs) {
-        long start = System.currentTimeMillis();
-        String status = "INITIALIZED";
-        while (System.currentTimeMillis() - start < timeoutMs) {
-            status = client.getOperationStatus(sessionHandle, opHandle);
-            if ("RUNNING".equalsIgnoreCase(status) || "FINISHED".equalsIgnoreCase(status)) {
-                return;
-            }
-            if ("ERROR".equalsIgnoreCase(status) || "CANCELED".equalsIgnoreCase(status) || "TIMEOUT".equalsIgnoreCase(status)) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SELECT 作业提交运行失败，状态为: " + status);
-            }
-            try {
-                Thread.sleep(500);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 提交流程被中断");
-            }
-        }
-        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待 Flink 运行查询作业超时，状态为: " + status);
-    }
+    @SuppressWarnings("unchecked")
+    private FlinkSqlPreviewResponse collectGatewayPreviewResult(
+            FlinkSqlGatewayClient client,
+            String sessionHandle,
+            String operationHandle,
+            int targetLimit
+    ) {
+        List<FlinkSqlPreviewResponse.ColumnInfo> columns = new ArrayList<>();
+        List<Map<String, Object>> rows = new ArrayList<>();
+        boolean truncated = false;
+        String token = "0";
 
-    private List<String> splitStatements(String sql) {
-        List<String> statements = new ArrayList<>();
-        StringBuilder sb = new StringBuilder();
-        boolean inSingleQuote = false;
-        boolean inDoubleQuote = false;
-        for (int i = 0; i < sql.length(); i++) {
-            char c = sql.charAt(i);
-            if (c == '\'' && !inDoubleQuote) {
-                inSingleQuote = !inSingleQuote;
-            } else if (c == '"' && !inSingleQuote) {
-                inDoubleQuote = !inDoubleQuote;
+        while (token != null && !token.isBlank()) {
+            Map<String, Object> page = client.getExecutionResult(sessionHandle, operationHandle, token);
+            if (columns.isEmpty()) {
+                columns.addAll(parseGatewayColumns(page));
             }
-            if (c == ';' && !inSingleQuote && !inDoubleQuote) {
-                if (!sb.toString().trim().isEmpty()) {
-                    statements.add(sb.toString().trim());
-                    sb.setLength(0);
+
+            Map<String, Object> results = page == null ? null : (Map<String, Object>) page.get("results");
+            List<?> data = results == null ? null : (List<?>) results.get("data");
+            if (data != null) {
+                for (Object item : data) {
+                    if (rows.size() >= targetLimit) {
+                        truncated = true;
+                        break;
+                    }
+                    rows.add(parseGatewayRow(item, columns));
                 }
-            } else {
-                sb.append(c);
+            }
+            if (truncated) {
+                break;
+            }
+
+            token = extractNextResultToken(page);
+            if (token == null || token.isBlank() || "0".equals(token)) {
+                break;
             }
         }
-        if (!sb.toString().trim().isEmpty()) {
-            statements.add(sb.toString().trim());
-        }
-        return statements;
+
+        FlinkSqlPreviewResponse response = new FlinkSqlPreviewResponse();
+        response.setPreviewType("TABLE");
+        response.setColumns(columns);
+        response.setData(rows);
+        response.setTruncated(truncated);
+        response.setMessage("查询预览结果");
+        return response;
     }
 
-    private String cleanStatement(String stmt) {
-        String[] lines = stmt.split("\n");
-        StringBuilder sb = new StringBuilder();
-        for (String line : lines) {
-            String trimmed = line.trim();
-            if (trimmed.startsWith("--") || trimmed.startsWith("#")) {
-                continue;
-            }
-            sb.append(line).append("\n");
+    @SuppressWarnings("unchecked")
+    private List<FlinkSqlPreviewResponse.ColumnInfo> parseGatewayColumns(Map<String, Object> page) {
+        List<FlinkSqlPreviewResponse.ColumnInfo> columns = new ArrayList<>();
+        if (page == null) {
+            return columns;
         }
-        return sb.toString().trim();
+
+        Object resultSchemaObj = page.get("resultSchema");
+        if (resultSchemaObj instanceof Map<?, ?> resultSchema) {
+            Object columnsObj = resultSchema.get("columns");
+            if (columnsObj instanceof List<?> resultColumns) {
+                for (Object item : resultColumns) {
+                    if (item instanceof Map<?, ?> column) {
+                        String name = stringValue(column.get("name"));
+                        String type = stringValue(column.get("logicalType"));
+                        if (type == null || type.isBlank()) {
+                            type = stringValue(column.get("type"));
+                        }
+                        columns.add(new FlinkSqlPreviewResponse.ColumnInfo(name, type == null ? "STRING" : type));
+                    }
+                }
+            }
+        }
+
+        if (!columns.isEmpty()) {
+            return columns;
+        }
+
+        Map<String, Object> results = (Map<String, Object>) page.get("results");
+        Object resultColumnsObj = results == null ? null : results.get("columns");
+        if (resultColumnsObj instanceof List<?> resultColumns) {
+            for (Object item : resultColumns) {
+                if (item instanceof Map<?, ?> column) {
+                    String name = stringValue(column.get("name"));
+                    String type = extractGatewayColumnType(column.get("logicalType"));
+                    if (type == null || type.isBlank()) {
+                        type = stringValue(column.get("type"));
+                    }
+                    columns.add(new FlinkSqlPreviewResponse.ColumnInfo(name, type == null ? "STRING" : type));
+                }
+            }
+        }
+
+        if (!columns.isEmpty()) {
+            return columns;
+        }
+
+        Object dataObj = results == null ? null : results.get("data");
+        if (dataObj instanceof List<?> data && !data.isEmpty()) {
+            Object first = data.get(0);
+            if (first instanceof Map<?, ?> rowMap) {
+                Object fieldsObj = rowMap.get("fields");
+                if (fieldsObj instanceof List<?> fields) {
+                    for (int i = 0; i < fields.size(); i++) {
+                        columns.add(new FlinkSqlPreviewResponse.ColumnInfo("column_" + (i + 1), "STRING"));
+                    }
+                }
+            }
+        }
+        return columns;
+    }
+
+    private String extractGatewayColumnType(Object logicalType) {
+        if (logicalType == null) {
+            return null;
+        }
+        if (logicalType instanceof Map<?, ?> logicalTypeMap) {
+            Object type = logicalTypeMap.get("type");
+            return type == null ? logicalTypeMap.toString() : String.valueOf(type);
+        }
+        return String.valueOf(logicalType);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> parseGatewayRow(Object item, List<FlinkSqlPreviewResponse.ColumnInfo> columns) {
+        List<?> fields = null;
+        if (item instanceof Map<?, ?> rowMap) {
+            Object fieldsObj = rowMap.get("fields");
+            if (fieldsObj instanceof List<?> fieldList) {
+                fields = fieldList;
+            }
+        } else if (item instanceof List<?> fieldList) {
+            fields = fieldList;
+        }
+
+        Map<String, Object> row = new LinkedHashMap<>();
+        if (fields == null) {
+            row.put("value", item);
+            return row;
+        }
+
+        for (int i = 0; i < fields.size(); i++) {
+            String name = i < columns.size() && columns.get(i).getName() != null && !columns.get(i).getName().isBlank()
+                    ? columns.get(i).getName()
+                    : "column_" + (i + 1);
+            row.put(name, normalizeGatewayValue(fields.get(i)));
+        }
+        return row;
+    }
+
+    private Object normalizeGatewayValue(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Number || value instanceof Boolean || value instanceof CharSequence) {
+            return value;
+        }
+        return String.valueOf(value);
+    }
+
+    private String extractNextResultToken(Map<String, Object> page) {
+        if (page == null) {
+            return null;
+        }
+        Object nextToken = page.get("nextResultUri");
+        if (nextToken instanceof String uri && !uri.isBlank()) {
+            int slash = uri.lastIndexOf('/');
+            return slash >= 0 ? uri.substring(slash + 1) : uri;
+        }
+        Object token = page.get("nextToken");
+        if (token != null) {
+            return String.valueOf(token);
+        }
+        return null;
+    }
+
+    private String stringValue(Object value) {
+        return value == null ? null : String.valueOf(value);
     }
 }

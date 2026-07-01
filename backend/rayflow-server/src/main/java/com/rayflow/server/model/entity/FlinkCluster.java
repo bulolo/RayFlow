@@ -36,6 +36,12 @@ public class FlinkCluster {
     /** SQL Gateway 地址 */
     private String gatewayAddress;
 
+    /** SQL Gateway 状态: RUNNING / UNREACHABLE / NOT_CONFIGURED */
+    private String gatewayStatus;
+
+    /** 集群作用域: PLATFORM / TENANT */
+    private String clusterScope;
+
     /** 租户 ID */
     private Long tenantId;
 

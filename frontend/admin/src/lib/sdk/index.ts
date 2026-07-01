@@ -12,3 +12,4 @@ export * from './platform-tenant-management';
 export * from './system';
 export * from './tenant-management';
 export * from './user-management';
+export * from './variable-management';

@@ -31,6 +31,24 @@ public class FlinkSqlGatewayClient {
     }
 
     /**
+     * 探测 SQL Gateway 连通性
+     */
+    public boolean isHealthy() {
+        String sessionHandle = null;
+        try {
+            sessionHandle = openSession("rayflow-health-check-" + System.currentTimeMillis());
+            return true;
+        } catch (Exception e) {
+            log.warn("Flink SQL Gateway unreachable: {}", baseUrl);
+            return false;
+        } finally {
+            if (sessionHandle != null && !sessionHandle.isBlank()) {
+                closeSession(sessionHandle);
+            }
+        }
+    }
+
+    /**
      * 开启一个 SQL Gateway Session
      * POST /v1/sessions
      */

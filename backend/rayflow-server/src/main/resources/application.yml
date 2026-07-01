@@ -75,3 +75,7 @@ rayflow:
     rest-connect-timeout-ms: ${FLINK_REST_CONNECT_TIMEOUT_MS:3000}
     rest-read-timeout-ms: ${FLINK_REST_READ_TIMEOUT_MS:10000}
     sql-runner-jar: ${FLINK_SQL_RUNNER_JAR:}
+  preview:
+    callback-base-url: ${RAYFLOW_PREVIEW_CALLBACK_BASE_URL:}
+    callback-token: ${RAYFLOW_PREVIEW_CALLBACK_TOKEN:rayflow-preview-token}
+    wait-timeout-ms: ${RAYFLOW_PREVIEW_WAIT_TIMEOUT_MS:60000}

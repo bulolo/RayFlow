@@ -3,8 +3,31 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.0.1
  */
+export interface VariableRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  variableName: string;
+  variableValue?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  description?: string;
+}
+
+export interface VariableResponse {
+  id?: number;
+  variableName?: string;
+  variableValue?: string;
+  description?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface UserUpdateRequest {
   /**
      * @minLength 8
@@ -152,6 +175,10 @@ export interface FlinkJobRequest {
      * @maxLength 256
      */
   jobName: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
   jobGroup?: string;
   /** @pattern JAR|SQL */
   jobType?: string;
@@ -232,6 +259,7 @@ export interface UserCreateRequest {
 export interface FlinkSqlPreviewRequest {
   clusterId: number;
   sql: string;
+  jobName?: string;
   limit?: number;
 }
 
@@ -243,8 +271,11 @@ export interface ColumnInfo {
 export type FlinkSqlPreviewResponseDataItem = {[key: string]: { [key: string]: unknown }};
 
 export interface FlinkSqlPreviewResponse {
+  previewType?: string;
   columns?: ColumnInfo[];
   data?: FlinkSqlPreviewResponseDataItem[];
+  truncated?: boolean;
+  message?: string;
 }
 
 export interface FlinkJob {
@@ -276,6 +307,13 @@ export interface SavepointRequest {
   cancelJob?: boolean;
 }
 
+export interface FlinkClusterCheckResponse {
+  clusterReachable?: boolean;
+  clusterStatus?: string;
+  gatewayStatus?: string;
+  flinkVersion?: string;
+}
+
 export interface LoginRequest {
   username: string;
   password: string;
@@ -296,6 +334,10 @@ export interface LoginResponse {
   tokenType?: string;
   expiresIn?: number;
   user?: UserProfile;
+}
+
+export interface VariableListResponse {
+  list?: VariableResponse[];
 }
 
 export interface TenantUserResponse {
@@ -373,9 +415,9 @@ export interface IPageFlinkJob {
   size?: number;
   records?: FlinkJob[];
   current?: number;
-  total?: number;
   /** @deprecated */
   pages?: number;
+  total?: number;
 }
 
 export interface FlinkCluster {
@@ -387,11 +429,23 @@ export interface FlinkCluster {
   flinkVersion?: string;
   description?: string;
   gatewayAddress?: string;
+  gatewayStatus?: string;
+  clusterScope?: string;
   tenantId?: number;
   createdAt?: string;
   updatedAt?: string;
   deleted?: number;
 }
+
+export type UpdateVariable400 = { [key: string]: unknown };
+
+export type UpdateVariable500 = { [key: string]: unknown };
+
+export type DeleteVariable200 = { [key: string]: unknown };
+
+export type DeleteVariable400 = { [key: string]: unknown };
+
+export type DeleteVariable500 = { [key: string]: unknown };
 
 export type UpdateUser200 = { [key: string]: unknown };
 
@@ -504,6 +558,14 @@ export type DeleteFlinkCluster200 = { [key: string]: unknown };
 export type DeleteFlinkCluster400 = { [key: string]: unknown };
 
 export type DeleteFlinkCluster500 = { [key: string]: unknown };
+
+export type ListVariables400 = { [key: string]: unknown };
+
+export type ListVariables500 = { [key: string]: unknown };
+
+export type CreateVariable400 = { [key: string]: unknown };
+
+export type CreateVariable500 = { [key: string]: unknown };
 
 export type ListUsers400 = { [key: string]: unknown };
 
@@ -651,3 +713,4 @@ export type ListMyTenants500 = { [key: string]: unknown };
 export type GetCurrentUser400 = { [key: string]: unknown };
 
 export type GetCurrentUser500 = { [key: string]: unknown };
+

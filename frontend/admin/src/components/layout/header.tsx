@@ -11,19 +11,19 @@ import {
   LogOut,
   Network,
   PlayCircle,
-  Settings,
   UserRound,
   Waypoints,
 } from 'lucide-react';
 import { useGetCurrentUser, useGetHealth, useListMyTenants, useLogout } from '@/lib/sdk';
-import { useUIStore } from '@/lib/store';
+import { useUIStore } from '@/stores/ui-store';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui';
 
 const navItems = [
   { label: '总览', path: '/', icon: Gauge },
-  { label: '数据开发', path: '/jobs', icon: PlayCircle },
+  { label: '数据开发', path: '/development', icon: PlayCircle },
   { label: '任务调度', path: '/scheduler', icon: Calendar },
+  { label: '配置中心', path: '/config-center', icon: Building2 },
 ];
 
 export function Header() {
@@ -35,7 +35,6 @@ export function Header() {
     setSelectedTenant,
     setTenantOptions,
     tenantOptions,
-    setSettingsOpen,
     setPlatformOpen,
     sessionHydrated,
     hydrateSession,
@@ -77,11 +76,11 @@ export function Header() {
         <div className="flex min-w-0 items-center gap-5">
           <Link href="/" className="flex shrink-0 items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-white shadow-sm">
-            <Waypoints className="h-4 w-4" />
+              <Waypoints className="h-4 w-4" />
             </div>
             <div>
               <div className="text-base font-bold tracking-tight text-slate-900">RayFlow</div>
-              <div className="text-[10px] font-bold text-slate-400">湖仓湖流一体</div>
+              <div className="text-[10px] font-bold text-slate-400">数据开发治理平台</div>
             </div>
           </Link>
 
@@ -154,14 +153,6 @@ export function Header() {
               平台管理
             </Button>
           ) : null}
-          <Button
-            aria-label="系统设置"
-            onClick={() => setSettingsOpen(true)}
-            title="系统设置"
-            className="h-9 w-9 rounded-lg p-0"
-          >
-            <Settings className="h-4 w-4" />
-          </Button>
           {!sessionHydrated ? (
             <div className="h-9 w-[96px] rounded-lg border border-border-subtle bg-white shadow-sm" />
           ) : user ? (

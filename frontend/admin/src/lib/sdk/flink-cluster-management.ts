@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.0.1
  */
 import {
   useMutation,
@@ -34,6 +34,7 @@ import type {
   DeleteFlinkCluster400,
   DeleteFlinkCluster500,
   FlinkCluster,
+  FlinkClusterCheckResponse,
   FlinkClusterRequest,
   GetFlinkCluster400,
   GetFlinkCluster500,
@@ -489,9 +490,9 @@ export const useCreateFlinkCluster = <TError = CreateFlinkCluster400 | CreateFli
 /**
  * @summary 检查集群连通性
  */
-export const checkFlinkCluster = async (id: number, options?: RequestInit): Promise<boolean> => {
+export const checkFlinkCluster = async (id: number, options?: RequestInit): Promise<FlinkClusterCheckResponse> => {
 
-  return customFetch<boolean>(getCheckFlinkClusterUrl(id),
+  return customFetch<FlinkClusterCheckResponse>(getCheckFlinkClusterUrl(id),
   {
     ...options,
     method: 'POST'

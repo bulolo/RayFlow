@@ -1,8 +1,7 @@
 'use client';
 
 import { Header } from './header';
-import { SettingsModal } from '../settings-modal';
-import { PlatformModal } from '../platform-modal';
+import { Platform } from '@/features/platform/components/platform';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -13,8 +12,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     <div className="min-h-screen bg-background">
       <Header />
       {children}
-      <SettingsModal />
-      <PlatformModal />
+      <Platform />
     </div>
   );
 }

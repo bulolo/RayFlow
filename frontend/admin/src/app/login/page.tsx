@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { LockKeyhole, UserRound, Waypoints } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { Button } from '@/components/ui';
-import { useUIStore } from '@/lib/store';
+import { useUIStore } from '@/stores/ui-store';
 import { useLogin } from '@/lib/sdk';
 
 export default function LoginPage() {
@@ -42,7 +42,7 @@ export default function LoginPage() {
                 </div>
                 <div>
                   <div className="text-base font-bold tracking-tight text-white">RayFlow</div>
-                  <div className="label-xs mt-1 text-slate-400">湖仓湖流一体</div>
+                  <div className="label-xs mt-1 text-slate-400">数据开发治理平台</div>
                 </div>
               </Link>
               <div className="mt-16">
@@ -71,13 +71,13 @@ export default function LoginPage() {
 
           <section className="flex flex-col justify-between items-center bg-white p-8 sm:p-12 lg:p-14">
             <div />
-            
+
             <div className="w-full max-w-sm my-auto space-y-7">
               <div>
                 <h2 className="text-2xl font-bold text-slate-900 tracking-tight">账号登录</h2>
                 <p className="mt-2 text-xs font-semibold text-slate-400">使用 RayFlow 账号登录控制台。</p>
               </div>
-              
+
               <form className="space-y-4" onSubmit={handleSubmit}>
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-semibold text-slate-500">用户名</span>

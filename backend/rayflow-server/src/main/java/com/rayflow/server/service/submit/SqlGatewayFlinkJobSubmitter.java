@@ -39,15 +39,11 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         String sessionHandle = client.openSession("rayflow-submit-session-" + job.getId());
         try {
             executePipelineNameSet(client, sessionHandle, job.getJobName());
-            List<String> rawStatements = splitStatements(job.getContent());
+            FlinkSqlStatementInspector.SqlAnalysis sqlAnalysis = FlinkSqlStatementInspector.analyze(job.getContent());
             List<String> ddlOrSetStatements = new ArrayList<>();
             List<String> insertStatements = new ArrayList<>();
 
-            for (String stmt : rawStatements) {
-                String cleanStmt = cleanStatement(stmt);
-                if (cleanStmt.isEmpty()) {
-                    continue;
-                }
+            for (String cleanStmt : sqlAnalysis.statements()) {
                 String upper = cleanStmt.toUpperCase(Locale.ROOT);
                 if (upper.startsWith("INSERT ")) {
                     insertStatements.add(cleanStmt);
@@ -65,7 +61,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
 
             // 2. 构造并执行 DML (INSERT) 语句
             if (insertStatements.isEmpty()) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink SQL 任务必须包含至少一个 INSERT 语句");
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL Gateway 物理提交暂仅支持包含 INSERT INTO 的 SQL 作业");
             }
 
             String dmlSql;
@@ -133,44 +129,4 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         return value.replace("'", "''");
     }
 
-    private List<String> splitStatements(String sql) {
-        List<String> statements = new ArrayList<>();
-        StringBuilder sb = new StringBuilder();
-        boolean inSingleQuote = false;
-        boolean inDoubleQuote = false;
-        for (int i = 0; i < sql.length(); i++) {
-            char c = sql.charAt(i);
-            if (c == '\'' && !inDoubleQuote) {
-                inSingleQuote = !inSingleQuote;
-            } else if (c == '"' && !inSingleQuote) {
-                inDoubleQuote = !inDoubleQuote;
-            }
-            if (c == ';' && !inSingleQuote && !inDoubleQuote) {
-                if (!sb.toString().trim().isEmpty()) {
-                    statements.add(sb.toString().trim());
-                    sb.setLength(0);
-                }
-            } else {
-                sb.append(c);
-            }
-        }
-        if (!sb.toString().trim().isEmpty()) {
-            statements.add(sb.toString().trim());
-        }
-        return statements;
-    }
-
-    private String cleanStatement(String stmt) {
-        // 清洗 SQL，移除首尾空白，并忽略全部由注释组成的语句
-        String[] lines = stmt.split("\n");
-        StringBuilder sb = new StringBuilder();
-        for (String line : lines) {
-            String trimmed = line.trim();
-            if (trimmed.startsWith("--") || trimmed.startsWith("#")) {
-                continue;
-            }
-            sb.append(line).append("\n");
-        }
-        return sb.toString().trim();
-    }
 }

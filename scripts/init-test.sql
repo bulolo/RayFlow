@@ -1,6 +1,13 @@
 -- ==============================================================================
 -- RayFlow 测试数据初始化脚本
+-- 依赖: scripts/init-db.sql 已完成基础表结构初始化
 -- ==============================================================================
+
+\set ON_ERROR_STOP on
+
+-- ------------------------------------------------------------------------------
+-- 默认组织
+-- ------------------------------------------------------------------------------
 
 INSERT INTO rf_tenant (tenant_name, tenant_slug, status, description)
 SELECT '默认组织', 'default', 'ACTIVE', '系统初始化默认组织'
@@ -10,7 +17,47 @@ WHERE NOT EXISTS (
   WHERE tenant_slug = 'default'
 );
 
--- Paimon 测试 Catalog
+SELECT id AS default_tenant_id
+FROM rf_tenant
+WHERE tenant_slug = 'default'
+LIMIT 1
+\gset
+
+-- ------------------------------------------------------------------------------
+-- 变量
+-- ------------------------------------------------------------------------------
+
+UPDATE rf_variable
+SET
+  variable_value = '1',
+  description = '数据开发默认示例变量：控制 datagen 每秒生成行数',
+  tenant_id = :default_tenant_id,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE variable_name = 'demo_rows_per_second'
+  AND tenant_id = :default_tenant_id;
+
+INSERT INTO rf_variable (
+  variable_name,
+  variable_value,
+  description,
+  tenant_id
+)
+SELECT
+  'demo_rows_per_second',
+  '1',
+  '数据开发默认示例变量：控制 datagen 每秒生成行数',
+  :default_tenant_id
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM rf_variable v
+    WHERE v.variable_name = 'demo_rows_per_second'
+      AND v.tenant_id = :default_tenant_id
+  );
+
+-- ------------------------------------------------------------------------------
+-- Paimon Catalog
+-- ------------------------------------------------------------------------------
 UPDATE rf_paimon_catalog
 SET
   warehouse = 's3://lakedata/paimon',
@@ -26,11 +73,11 @@ SET
   }',
   status = 'ACTIVE',
   description = '测试 Paimon Catalog',
-  tenant_id = (SELECT id FROM rf_tenant WHERE tenant_slug = 'default'),
+  tenant_id = :default_tenant_id,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE catalog_name = 'paimon'
-  AND tenant_id = (SELECT id FROM rf_tenant WHERE tenant_slug = 'default');
+  AND tenant_id = :default_tenant_id;
 
 INSERT INTO rf_paimon_catalog (
   catalog_name,
@@ -56,17 +103,17 @@ SELECT
   }',
   'ACTIVE',
   '测试 Paimon Catalog',
-  t.id
-FROM rf_tenant t
-WHERE t.tenant_slug = 'default'
-  AND NOT EXISTS (
+  :default_tenant_id
+WHERE NOT EXISTS (
     SELECT 1
     FROM rf_paimon_catalog c
     WHERE c.catalog_name = 'paimon'
-      AND c.tenant_id = t.id
+      AND c.tenant_id = :default_tenant_id
   );
 
--- Flink 测试集群
+-- ------------------------------------------------------------------------------
+-- Flink 集群
+-- ------------------------------------------------------------------------------
 UPDATE rf_flink_cluster
 SET
   cluster_type = 'standalone',
@@ -74,12 +121,14 @@ SET
   gateway_address = 'http://flink-sql-gateway:8083',
   status = 'RUNNING',
   flink_version = '2.3.0',
-  description = '测试 Flink Cluster',
-  tenant_id = (SELECT id FROM rf_tenant WHERE tenant_slug = 'default'),
+  description = '内置 Flink Cluster',
+  gateway_status = 'RUNNING',
+  cluster_scope = 'PLATFORM',
+  tenant_id = NULL,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
-WHERE cluster_name = 'flink-dev'
-  AND tenant_id = (SELECT id FROM rf_tenant WHERE tenant_slug = 'default');
+WHERE cluster_name = '内置'
+  AND cluster_scope = 'PLATFORM';
 
 INSERT INTO rf_flink_cluster (
   cluster_name,
@@ -89,30 +138,89 @@ INSERT INTO rf_flink_cluster (
   status,
   flink_version,
   description,
+  gateway_status,
+  cluster_scope,
   tenant_id
 )
 SELECT
-  'flink-dev',
+  '内置',
   'standalone',
   'http://flink-jobmanager:8081',
   'http://flink-sql-gateway:8083',
   'RUNNING',
   '2.3.0',
+  '内置 Flink Cluster',
+  'RUNNING',
+  'PLATFORM',
+  NULL
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_flink_cluster c
+  WHERE c.cluster_name = '内置'
+    AND c.cluster_scope = 'PLATFORM'
+);
+
+SELECT id AS platform_cluster_id
+FROM rf_flink_cluster
+WHERE cluster_name = '内置'
+  AND cluster_scope = 'PLATFORM'
+LIMIT 1
+\gset
+
+UPDATE rf_flink_cluster
+SET
+  cluster_type = 'standalone',
+  address = 'http://192.168.103.232:8081',
+  gateway_address = NULL,
+  status = 'RUNNING',
+  flink_version = '1.20.3',
+  description = '测试 Flink Cluster',
+  gateway_status = 'NOT_CONFIGURED',
+  cluster_scope = 'TENANT',
+  tenant_id = :default_tenant_id,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE cluster_name = 'flink-dev'
+  AND tenant_id = :default_tenant_id;
+
+INSERT INTO rf_flink_cluster (
+  cluster_name,
+  cluster_type,
+  address,
+  gateway_address,
+  status,
+  flink_version,
+  description,
+  gateway_status,
+  cluster_scope,
+  tenant_id
+)
+SELECT
+  'flink-dev',
+  'standalone',
+  'http://192.168.103.232:8081',
+  NULL,
+  'RUNNING',
+  '1.20.3',
   '测试 Flink Cluster',
-  t.id
-FROM rf_tenant t
-WHERE t.tenant_slug = 'default'
-  AND NOT EXISTS (
+  'NOT_CONFIGURED',
+  'TENANT',
+  :default_tenant_id
+WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_cluster c
     WHERE c.cluster_name = 'flink-dev'
-      AND c.tenant_id = t.id
+      AND c.tenant_id = :default_tenant_id
   );
 
--- Flink SQL Demo: datagen source 写入 blackhole sink
+-- ------------------------------------------------------------------------------
+-- Flink 作业
+-- ------------------------------------------------------------------------------
+
+-- Demo: datagen source 写入 blackhole sink
 UPDATE rf_flink_job
 SET
-  cluster_id = (SELECT id FROM rf_flink_cluster WHERE cluster_name = 'flink-dev' AND tenant_id = rf_flink_job.tenant_id LIMIT 1),
+  cluster_id = :platform_cluster_id,
   job_type = 'SQL',
   job_group = 'demo',
   execution_mode = 'standalone',
@@ -123,7 +231,7 @@ CREATE TEMPORARY TABLE demo_source (
   name STRING
 ) WITH (
   'connector' = 'datagen',
-  'rows-per-second' = '1',
+  'rows-per-second' = '${demo_rows_per_second}',
   'fields.id.kind' = 'sequence',
   'fields.id.start' = '1',
   'fields.id.end' = '1000000',
@@ -149,7 +257,7 @@ $$,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'flink-sql-datagen-demo'
-  AND tenant_id = (SELECT id FROM rf_tenant WHERE tenant_slug = 'default');
+  AND tenant_id = :default_tenant_id;
 
 INSERT INTO rf_flink_job (
   job_name,
@@ -170,7 +278,7 @@ SELECT
   'demo',
   'SQL',
   'standalone',
-  c.id,
+  :platform_cluster_id,
   'CREATED',
   $$
 CREATE TEMPORARY TABLE demo_source (
@@ -178,7 +286,7 @@ CREATE TEMPORARY TABLE demo_source (
   name STRING
 ) WITH (
   'connector' = 'datagen',
-  'rows-per-second' = '1',
+  'rows-per-second' = '${demo_rows_per_second}',
   'fields.id.kind' = 'sequence',
   'fields.id.start' = '1',
   'fields.id.end' = '1000000',
@@ -200,21 +308,18 @@ $$,
   '{}',
   1,
   '最小 Flink SQL 测试任务：datagen source 写入 blackhole sink',
-  t.id
-FROM rf_tenant t
-JOIN rf_flink_cluster c ON c.cluster_name = 'flink-dev' AND c.tenant_id = t.id
-WHERE t.tenant_slug = 'default'
-  AND NOT EXISTS (
+  :default_tenant_id
+WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_job j
     WHERE j.job_name = 'flink-sql-datagen-demo'
-      AND j.tenant_id = t.id
+      AND j.tenant_id = :default_tenant_id
   );
 
--- Flink SQL Demo: SELECT 查询预览
+-- Demo: SELECT 查询预览
 UPDATE rf_flink_job
 SET
-  cluster_id = (SELECT id FROM rf_flink_cluster WHERE cluster_name = 'flink-dev' AND tenant_id = rf_flink_job.tenant_id LIMIT 1),
+  cluster_id = :platform_cluster_id,
   job_type = 'SQL',
   job_group = 'demo',
   submit_type = 'REST',
@@ -256,7 +361,7 @@ $$,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'flink-sql-select-preview-demo'
-  AND tenant_id = (SELECT id FROM rf_tenant WHERE tenant_slug = 'default');
+  AND tenant_id = :default_tenant_id;
 
 INSERT INTO rf_flink_job (
   job_name,
@@ -278,7 +383,7 @@ SELECT
   'demo',
   'SQL',
   'standalone',
-  c.id,
+  :platform_cluster_id,
   'REST',
   'CREATED',
   $$
@@ -313,15 +418,12 @@ $$,
   '{}',
   1,
   'Flink SQL 查询 Demo：datagen 数据源实时 select 结果展示',
-  t.id
-FROM rf_tenant t
-JOIN rf_flink_cluster c ON c.cluster_name = 'flink-dev' AND c.tenant_id = t.id
-WHERE t.tenant_slug = 'default'
-  AND NOT EXISTS (
+  :default_tenant_id
+WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_job j
     WHERE j.job_name = 'flink-sql-select-preview-demo'
-      AND j.tenant_id = t.id
+      AND j.tenant_id = :default_tenant_id
   );
 
 -- ==============================================================================
@@ -329,7 +431,7 @@ WHERE t.tenant_slug = 'default'
 -- ==============================================================================
 UPDATE rf_flink_job
 SET
-  cluster_id = (SELECT id FROM rf_flink_cluster WHERE cluster_name = 'flink-dev' AND tenant_id = rf_flink_job.tenant_id LIMIT 1),
+  cluster_id = :platform_cluster_id,
   job_type = 'SQL',
   job_group = 'scheduler-demo',
   execution_mode = 'standalone',
@@ -378,7 +480,7 @@ $$,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'ods-user-log-sync'
-  AND tenant_id = (SELECT id FROM rf_tenant WHERE tenant_slug = 'default');
+  AND tenant_id = :default_tenant_id;
 
 INSERT INTO rf_flink_job (
   job_name,
@@ -399,7 +501,7 @@ SELECT
   'scheduler-demo',
   'SQL',
   'standalone',
-  c.id,
+  :platform_cluster_id,
   'CREATED',
   $$
 SET 'execution.runtime-mode' = 'BATCH';
@@ -441,15 +543,12 @@ $$,
   '{}',
   1,
   '批任务 - 编排链源头：ods-user-log-sync - 批采集日志并同步 ODS',
-  t.id
-FROM rf_tenant t
-JOIN rf_flink_cluster c ON c.cluster_name = 'flink-dev' AND c.tenant_id = t.id
-WHERE t.tenant_slug = 'default'
-  AND NOT EXISTS (
+  :default_tenant_id
+WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_job j
     WHERE j.job_name = 'ods-user-log-sync'
-      AND j.tenant_id = t.id
+      AND j.tenant_id = :default_tenant_id
   );
 
 -- ==============================================================================
@@ -457,7 +556,7 @@ WHERE t.tenant_slug = 'default'
 -- ==============================================================================
 UPDATE rf_flink_job
 SET
-  cluster_id = (SELECT id FROM rf_flink_cluster WHERE cluster_name = 'flink-dev' AND tenant_id = rf_flink_job.tenant_id LIMIT 1),
+  cluster_id = :platform_cluster_id,
   job_type = 'SQL',
   job_group = 'scheduler-demo',
   execution_mode = 'standalone',
@@ -503,7 +602,7 @@ $$,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'dwd-click-event-cleanup'
-  AND tenant_id = (SELECT id FROM rf_tenant WHERE tenant_slug = 'default');
+  AND tenant_id = :default_tenant_id;
 
 INSERT INTO rf_flink_job (
   job_name,
@@ -524,7 +623,7 @@ SELECT
   'scheduler-demo',
   'SQL',
   'standalone',
-  c.id,
+  :platform_cluster_id,
   'CREATED',
   $$
 SET 'execution.runtime-mode' = 'BATCH';
@@ -563,15 +662,12 @@ $$,
   '{}',
   1,
   '批任务 - 编排链中游：dwd-click-event-cleanup - 批清洗 ODS 日志明细',
-  t.id
-FROM rf_tenant t
-JOIN rf_flink_cluster c ON c.cluster_name = 'flink-dev' AND c.tenant_id = t.id
-WHERE t.tenant_slug = 'default'
-  AND NOT EXISTS (
+  :default_tenant_id
+WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_job j
     WHERE j.job_name = 'dwd-click-event-cleanup'
-      AND j.tenant_id = t.id
+      AND j.tenant_id = :default_tenant_id
   );
 
 -- ==============================================================================
@@ -579,7 +675,7 @@ WHERE t.tenant_slug = 'default'
 -- ==============================================================================
 UPDATE rf_flink_job
 SET
-  cluster_id = (SELECT id FROM rf_flink_cluster WHERE cluster_name = 'flink-dev' AND tenant_id = rf_flink_job.tenant_id LIMIT 1),
+  cluster_id = :platform_cluster_id,
   job_type = 'SQL',
   job_group = 'scheduler-demo',
   execution_mode = 'standalone',
@@ -620,7 +716,7 @@ $$,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'dws-user-behavior-hourly'
-  AND tenant_id = (SELECT id FROM rf_tenant WHERE tenant_slug = 'default');
+  AND tenant_id = :default_tenant_id;
 
 INSERT INTO rf_flink_job (
   job_name,
@@ -641,7 +737,7 @@ SELECT
   'scheduler-demo',
   'SQL',
   'standalone',
-  c.id,
+  :platform_cluster_id,
   'CREATED',
   $$
 SET 'execution.runtime-mode' = 'BATCH';
@@ -675,15 +771,10 @@ $$,
   '{}',
   1,
   '批任务 - 编排链终端：dws-user-behavior-hourly - 批聚合用户点击指标',
-  t.id
-FROM rf_tenant t
-JOIN rf_flink_cluster c ON c.cluster_name = 'flink-dev' AND c.tenant_id = t.id
-WHERE t.tenant_slug = 'default'
-  AND NOT EXISTS (
+  :default_tenant_id
+WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_job j
     WHERE j.job_name = 'dws-user-behavior-hourly'
-      AND j.tenant_id = t.id
+      AND j.tenant_id = :default_tenant_id
   );
-
-

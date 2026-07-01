@@ -82,10 +82,9 @@ export async function customFetch<T>(url: string, init?: RequestInit): Promise<T
 
   if (!response.ok) {
     if (response.status === 401) {
+      const message = httpErrorMessage(response.status, response.statusText);
       handleUnauthorized();
-      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-        return new Promise<T>(() => {});
-      }
+      throw new ApiError(response.status, message);
     }
     const rawMessage =
       body && typeof body === 'object' && 'msg' in body

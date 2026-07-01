@@ -11,9 +11,13 @@ import org.springframework.web.client.RestTemplate;
 
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * Flink REST API 客户端
@@ -22,6 +26,12 @@ import java.util.LinkedHashMap;
 @Slf4j
 @Data
 public class FlinkRestClient {
+
+    @Data
+    public static class ClusterProbeResult {
+        private final boolean healthy;
+        private final String flinkVersion;
+    }
 
     private final String baseUrl;
     private final RestTemplate restTemplate;
@@ -49,6 +59,17 @@ public class FlinkRestClient {
     @SuppressWarnings("unchecked")
     public Map<String, Object> getOverview() {
         String url = baseUrl + "/overview";
+        log.debug("Flink REST: GET {}", url);
+        return restTemplate.getForObject(url, Map.class);
+    }
+
+    /**
+     * 获取 UI 配置
+     * GET /config
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getConfig() {
+        String url = baseUrl + "/config";
         log.debug("Flink REST: GET {}", url);
         return restTemplate.getForObject(url, Map.class);
     }
@@ -126,6 +147,24 @@ public class FlinkRestClient {
     }
 
     /**
+     * 探测集群健康状态与版本号
+     */
+    public ClusterProbeResult probeCluster() {
+        try {
+            Map<String, Object> overview = getOverview();
+            String flinkVersion = readString(overview.get("flink-version"));
+            if (flinkVersion == null || flinkVersion.isBlank()) {
+                Map<String, Object> config = getConfig();
+                flinkVersion = readString(config.get("flink-version"));
+            }
+            return new ClusterProbeResult(true, flinkVersion);
+        } catch (Exception e) {
+            log.warn("Flink cluster probe failed: {}", baseUrl);
+            return new ClusterProbeResult(false, null);
+        }
+    }
+
+    /**
      * 上传 JAR 包
      * POST /jars/upload
      */
@@ -176,6 +215,76 @@ public class FlinkRestClient {
         throw new RuntimeException("Failed to run JAR on Flink JobManager: " + response);
     }
 
+    @SuppressWarnings("unchecked")
+    public String findLatestJobIdByName(String jobName, long notBeforeEpochMillis, long timeoutMs) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < deadline) {
+            Map<String, Object> overview = getJobsOverview();
+            Object rawJobs = overview == null ? null : overview.get("jobs");
+            if (rawJobs instanceof List<?> jobs) {
+                String jobId = jobs.stream()
+                        .filter(Map.class::isInstance)
+                        .map(item -> (Map<String, Object>) item)
+                        .filter(item -> Objects.equals(readString(item.get("name")), jobName))
+                        .filter(item -> readLong(item.get("start-time")) >= notBeforeEpochMillis)
+                        .max(Comparator.comparingLong(item -> readLong(item.get("start-time"))))
+                        .map(item -> readString(item.get("jid")))
+                        .orElse(null);
+                if (jobId != null && !jobId.isBlank()) {
+                    return jobId;
+                }
+            }
+            try {
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    public Set<String> listJobIdsByName(String jobName) {
+        Set<String> jobIds = new HashSet<>();
+        Map<String, Object> overview = getJobsOverview();
+        Object rawJobs = overview == null ? null : overview.get("jobs");
+        if (rawJobs instanceof List<?> jobs) {
+            for (Object item : jobs) {
+                if (!(item instanceof Map<?, ?> map)) {
+                    continue;
+                }
+                if (!Objects.equals(readString(map.get("name")), jobName)) {
+                    continue;
+                }
+                String jobId = readString(map.get("jid"));
+                if (jobId != null && !jobId.isBlank()) {
+                    jobIds.add(jobId);
+                }
+            }
+        }
+        return jobIds;
+    }
+
+    public String waitForNewJobIdByName(String jobName, Set<String> existingJobIds, long timeoutMs) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < deadline) {
+            Set<String> currentJobIds = listJobIdsByName(jobName);
+            for (String jobId : currentJobIds) {
+                if (!existingJobIds.contains(jobId)) {
+                    return jobId;
+                }
+            }
+            try {
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return null;
+    }
+
     private static List<String> splitProgramArgs(String programArgs) {
         List<String> args = new ArrayList<>();
         StringBuilder current = new StringBuilder();
@@ -222,5 +331,27 @@ public class FlinkRestClient {
             normalized = normalized.substring(0, normalized.length() - 1);
         }
         return normalized;
+    }
+
+    private static String readString(Object value) {
+        if (value == null) {
+            return null;
+        }
+        String text = String.valueOf(value).trim();
+        return text.isEmpty() ? null : text;
+    }
+
+    private static long readLong(Object value) {
+        if (value == null) {
+            return Long.MIN_VALUE;
+        }
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        try {
+            return Long.parseLong(String.valueOf(value).trim());
+        } catch (NumberFormatException ignored) {
+            return Long.MIN_VALUE;
+        }
     }
 }

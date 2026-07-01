@@ -12,7 +12,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: 'RayFlow Admin',
-  description: 'Flink, Fluss and Paimon operations console',
+  description: 'Flink、Fluss 与 Paimon 运维控制台',
 };
 
 export default function RootLayout({

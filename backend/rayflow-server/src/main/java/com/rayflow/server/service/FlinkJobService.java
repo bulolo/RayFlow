@@ -16,9 +16,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.Map;
 
 /**
@@ -33,6 +30,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     private final TenantAccessService tenantAccessService;
     private final RestFlinkJobSubmitter restFlinkJobSubmitter;
     private final SqlGatewayFlinkJobSubmitter sqlGatewayFlinkJobSubmitter;
+    private final VariableService variableService;
 
     @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
     private int connectTimeoutMs;
@@ -128,13 +126,14 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业已在运行中，不能重复启动");
         }
         FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
+        FlinkJob runtimeJob = copyJobForRuntime(job);
 
         try {
             String flinkJobId;
-            if ("SQL_GATEWAY".equalsIgnoreCase(job.getSubmitType())) {
-                flinkJobId = sqlGatewayFlinkJobSubmitter.submit(job, cluster);
+            if ("SQL_GATEWAY".equalsIgnoreCase(runtimeJob.getSubmitType())) {
+                flinkJobId = sqlGatewayFlinkJobSubmitter.submit(runtimeJob, cluster);
             } else {
-                flinkJobId = restFlinkJobSubmitter.submit(job, cluster);
+                flinkJobId = restFlinkJobSubmitter.submit(runtimeJob, cluster);
             }
             job.setFlinkJobId(flinkJobId);
             job.setStatus("RUNNING");
@@ -153,6 +152,34 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         log.info("Job started successfully: id={}, name={}, flinkJobId={}, status={}",
                 job.getId(), job.getJobName(), job.getFlinkJobId(), job.getStatus());
         return job;
+    }
+
+    private FlinkJob copyJobForRuntime(FlinkJob source) {
+        FlinkJob runtime = new FlinkJob();
+        runtime.setId(source.getId());
+        runtime.setJobName(source.getJobName());
+        runtime.setJobGroup(source.getJobGroup());
+        runtime.setJobType(source.getJobType());
+        runtime.setSubmitType(source.getSubmitType());
+        runtime.setExecutionMode(source.getExecutionMode());
+        runtime.setClusterId(source.getClusterId());
+        runtime.setFlinkJobId(source.getFlinkJobId());
+        runtime.setStatus(source.getStatus());
+        runtime.setContent("SQL".equalsIgnoreCase(source.getJobType())
+                ? variableService.renderSql(source.getContent(), source.getTenantId())
+                : source.getContent());
+        runtime.setMainClass(source.getMainClass());
+        runtime.setArgs(source.getArgs());
+        runtime.setFlinkConfig(source.getFlinkConfig());
+        runtime.setParallelism(source.getParallelism());
+        runtime.setSavepointPath(source.getSavepointPath());
+        runtime.setDescription(source.getDescription());
+        runtime.setTenantId(source.getTenantId());
+        runtime.setCreatedBy(source.getCreatedBy());
+        runtime.setCreatedAt(source.getCreatedAt());
+        runtime.setUpdatedAt(source.getUpdatedAt());
+        runtime.setDeleted(source.getDeleted());
+        return runtime;
     }
 
     /**

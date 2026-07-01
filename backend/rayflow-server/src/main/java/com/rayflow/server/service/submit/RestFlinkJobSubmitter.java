@@ -5,6 +5,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -12,19 +13,20 @@ import org.springframework.stereotype.Component;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Set;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
+
+    private final SqlRunnerJarResolver sqlRunnerJarResolver;
 
     @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
     private int connectTimeoutMs;
 
     @Value("${rayflow.flink.rest-read-timeout-ms:10000}")
     private int readTimeoutMs;
-
-    @Value("${rayflow.flink.sql-runner-jar:}")
-    private String sqlRunnerJarPath;
 
     @Override
     public String submit(FlinkJob job, FlinkCluster cluster) {
@@ -53,64 +55,69 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
             if (isBlank(job.getContent())) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 作业内容不能为空");
             }
-            File runnerJar = resolveSqlRunnerJar();
-            try {
-                log.info("REST Submitter: Submitting SQL job to Flink via RayFlow SQL runner: id={}, name={}, runner={}", job.getId(), job.getJobName(), runnerJar.getAbsolutePath());
-                String jarId = restClient.uploadJar(runnerJar);
-                String sqlBase64 = Base64.getUrlEncoder()
-                        .withoutPadding()
-                        .encodeToString(job.getContent().getBytes(StandardCharsets.UTF_8));
-                String jobNameBase64 = Base64.getUrlEncoder()
-                        .withoutPadding()
-                        .encodeToString(job.getJobName().getBytes(StandardCharsets.UTF_8));
-                String programArgs = "--sql-base64 " + sqlBase64
-                        + " --job-name-base64 " + jobNameBase64
-                        + " --parallelism " + (job.getParallelism() == null ? 1 : job.getParallelism());
-                return restClient.runJar(
-                        jarId,
-                        "com.rayflow.flink.sqlrunner.RayFlowSqlRunner",
-                        programArgs,
-                        job.getParallelism(),
-                        job.getSavepointPath()
-                );
-            } catch (BusinessException e) {
-                throw e;
-            } catch (Exception e) {
-                log.error("Failed to upload/run SQL job on Flink cluster: {}", e.getMessage());
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 物理提交 SQL 失败: " + e.getMessage());
-            }
+            return submitSqlJob(restClient, job);
         } else {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持的 Flink 作业类型: " + job.getJobType());
         }
     }
 
-    private File resolveSqlRunnerJar() {
-        File configured = isBlank(sqlRunnerJarPath) ? null : new File(sqlRunnerJarPath.trim());
-        if (configured != null && configured.exists() && configured.isFile()) {
-            return configured;
-        }
-
-        String userDir = System.getProperty("user.dir", ".");
-        File[] candidates = new File[] {
-                new File(userDir, "../rayflow-flink-sql-runner/target/rayflow-flink-sql-runner-0.0.1.jar"),
-                new File(userDir, "rayflow-flink-sql-runner/target/rayflow-flink-sql-runner-0.0.1.jar"),
-                new File(userDir, "backend/rayflow-flink-sql-runner/target/rayflow-flink-sql-runner-0.0.1.jar"),
-                new File("/app/rayflow-flink-sql-runner.jar")
-        };
-        for (File candidate : candidates) {
-            if (candidate.exists() && candidate.isFile()) {
-                return candidate;
+    private String submitSqlJob(FlinkRestClient restClient, FlinkJob job) {
+        Set<String> existingJobIds = restClient.listJobIdsByName(job.getJobName());
+        try {
+            return runSqlRunner(restClient, job);
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            String recoveredJobId = recoverSubmittedJobId(restClient, job.getJobName(), existingJobIds, e);
+            if (recoveredJobId != null) {
+                return recoveredJobId;
             }
+            log.error("Failed to submit SQL job on Flink cluster: {}", e.getMessage());
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行作业提交失败: " + e.getMessage());
         }
+    }
 
-        String message = "SQL Runner JAR 不存在，请先构建 backend/rayflow-flink-sql-runner，或配置 rayflow.flink.sql-runner-jar";
-        if (configured != null) {
-            message += ": " + configured.getAbsolutePath();
-        }
-        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
+    private String runSqlRunner(FlinkRestClient restClient, FlinkJob job) {
+        File runnerJar = sqlRunnerJarResolver.resolve();
+        log.info("REST Submitter: Submitting SQL job to Flink via RayFlow SQL runner: id={}, name={}, runner={}", job.getId(), job.getJobName(), runnerJar.getAbsolutePath());
+        String jarId = restClient.uploadJar(runnerJar);
+        String sqlBase64 = Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(job.getContent().getBytes(StandardCharsets.UTF_8));
+        String jobNameBase64 = Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(job.getJobName().getBytes(StandardCharsets.UTF_8));
+        String programArgs = "--sql-base64 " + sqlBase64
+                + " --job-name-base64 " + jobNameBase64
+                + " --parallelism " + (job.getParallelism() == null ? 1 : job.getParallelism());
+        return restClient.runJar(
+                jarId,
+                "com.rayflow.flink.sqlrunner.RayFlowSqlRunner",
+                programArgs,
+                job.getParallelism(),
+                job.getSavepointPath()
+        );
     }
 
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    private String recoverSubmittedJobId(FlinkRestClient restClient, String jobName, Set<String> existingJobIds, Exception error) {
+        try {
+            String recoveredJobId = restClient.waitForNewJobIdByName(jobName, existingJobIds, 10000);
+            if (recoveredJobId != null && !recoveredJobId.isBlank()) {
+                log.warn(
+                        "Recovered SQL job after submit callback error. jobName={}, flinkJobId={}, reason={}",
+                        jobName,
+                        recoveredJobId,
+                        error.getMessage()
+                );
+                return recoveredJobId;
+            }
+        } catch (Exception recoverError) {
+            log.warn("Failed to recover submitted SQL job by name. jobName={}, reason={}", jobName, recoverError.getMessage());
+        }
+        return null;
     }
 }

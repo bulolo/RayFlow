@@ -51,7 +51,9 @@ CREATE TABLE IF NOT EXISTS rf_flink_cluster (
     flink_version   VARCHAR(32),
     description     TEXT,
     gateway_address VARCHAR(256),
-    tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    gateway_status  VARCHAR(32)  NOT NULL DEFAULT 'NOT_CONFIGURED',
+    cluster_scope   VARCHAR(32)  NOT NULL DEFAULT 'TENANT',
+    tenant_id       BIGINT       REFERENCES rf_tenant(id),
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted         INT          NOT NULL DEFAULT 0
@@ -81,8 +83,6 @@ CREATE TABLE IF NOT EXISTS rf_flink_job (
     updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted         INT          NOT NULL DEFAULT 0
 );
-ALTER TABLE rf_flink_job ADD COLUMN IF NOT EXISTS job_group VARCHAR(128);
-ALTER TABLE rf_flink_job ADD COLUMN IF NOT EXISTS main_class VARCHAR(512);
 
 -- Fluss Catalog 表
 CREATE TABLE IF NOT EXISTS rf_fluss_catalog (
@@ -142,6 +142,18 @@ CREATE TABLE IF NOT EXISTS rf_notification_channel (
     deleted         INT          NOT NULL DEFAULT 0
 );
 
+-- 变量表
+CREATE TABLE IF NOT EXISTS rf_variable (
+    id              BIGSERIAL PRIMARY KEY,
+    variable_name   VARCHAR(128) NOT NULL,
+    variable_value  TEXT,
+    description     VARCHAR(512),
+    tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted         INT          NOT NULL DEFAULT 0
+);
+
 -- 索引
 CREATE INDEX IF NOT EXISTS idx_flink_job_status ON rf_flink_job(status);
 CREATE INDEX IF NOT EXISTS idx_flink_job_cluster ON rf_flink_job(cluster_id);
@@ -157,3 +169,5 @@ CREATE INDEX IF NOT EXISTS idx_fluss_topic_tenant ON rf_fluss_topic(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_paimon_catalog_name ON rf_paimon_catalog(catalog_name);
 CREATE INDEX IF NOT EXISTS idx_paimon_catalog_tenant ON rf_paimon_catalog(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_notification_channel_tenant ON rf_notification_channel(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_variable_tenant ON rf_variable(tenant_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_variable_tenant_name ON rf_variable(tenant_id, variable_name) WHERE deleted = 0;
