@@ -63,22 +63,22 @@ RayFlow 是一个面向流处理与流式数据湖的统一开发与任务管理
 <table>
   <tr>
     <td width="50%">
-      <img src="./frontend/docs/docs/public/1.png" alt="流计算开发编辑器">
+      <img src="./frontend/docs/docs/public/screenshots/1.png" alt="流计算开发编辑器">
       <p align="center"><b>流计算开发编辑器</b><br>独立的浅色高级操作工具栏、CodeMirror 6 亮色行号与变量抽屉</p>
     </td>
     <td width="50%">
-      <img src="./frontend/docs/docs/public/2.png" alt="多作业运维大看板">
+      <img src="./frontend/docs/docs/public/screenshots/2.png" alt="多作业运维大看板">
       <p align="center"><b>多作业运维大看板</b><br>全状态大表格，单作业操作 Loading 反馈与并发锁定防护</p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="./frontend/docs/docs/public/3.png" alt="Fluss Topic 元数据管控">
+      <img src="./frontend/docs/docs/public/screenshots/3.png" alt="Fluss Topic 元数据管控">
       <p align="center"><b>Fluss Topic 元数据管控</b><br>秒级海量实时流事件 Topic 状态列表与元数据详情</p>
     </td>
     <td width="50%">
-      <img src="./frontend/docs/docs/public/logo.png" alt="RayFlow Logo" width="120" style="display: block; margin: 0 auto;">
-      <p align="center"><b>流湖仓一体编排</b><br>释放实时流、流式湖仓与 Flink 全生命周期管理能效</p>
+      <img src="./frontend/docs/docs/public/screenshots/4.png" alt="Paimon Catalog 数据湖探索">
+      <p align="center"><b>Paimon Catalog 数据湖探索</b><br>冰川湖仓 Catalog 层级节点树与物理元数据深度探索</p>
     </td>
   </tr>
 </table>
