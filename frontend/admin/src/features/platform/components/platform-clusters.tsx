@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Activity } from 'lucide-react';
 import { toast } from 'sonner';
@@ -33,11 +33,11 @@ export function PlatformClusters() {
   const checkCluster = useCheckFlinkCluster();
 
   const data = useMemo(
-    () => (clusters.data ?? []).filter((item) => item.clusterScope === 'PLATFORM'),
+    () => (clusters.data?.list ?? []).filter((item) => item.clusterScope === 'PLATFORM'),
     [clusters.data],
   );
 
-  async function handleCheck(cluster: FlinkCluster) {
+  const handleCheck = useCallback(async (cluster: FlinkCluster) => {
     if (!cluster.id) return;
     try {
       const result = await checkCluster.mutateAsync({ id: cluster.id });
@@ -56,7 +56,7 @@ export function PlatformClusters() {
     } catch (error) {
       toast.error(getErrorMessage(error, '检查平台集群失败'));
     }
-  }
+  }, [checkCluster, clusters]);
 
   const columns = useMemo<ColumnDef<FlinkCluster>[]>(
     () => [
@@ -113,7 +113,7 @@ export function PlatformClusters() {
         ),
       },
     ],
-    [checkCluster.isPending],
+    [checkCluster.isPending, handleCheck],
   );
 
   return (

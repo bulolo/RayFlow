@@ -127,48 +127,34 @@ services:
       timeout: 3s
       retries: 10
 
-  # Flink JobManager
-  flink-jobmanager:
+  # Flink all-in-one: JobManager + TaskManager + SQL Gateway
+  flink:
     image: flink:2.3.0
-    container_name: rayflow_flink_jobmanager_dev
+    container_name: rayflow_flink_dev
     ports:
       - "8081:8081"
-    command: jobmanager
-    environment:
-      - |
-        FLINK_PROPERTIES=
-        jobmanager.rpc.address: flink-jobmanager
-
-  # Flink TaskManager
-  flink-taskmanager:
-    image: flink:2.3.0
-    container_name: rayflow_flink_taskmanager_dev
-    depends_on:
-      - flink-jobmanager
-    command: taskmanager
-    environment:
-      - |
-        FLINK_PROPERTIES=
-        jobmanager.rpc.address: flink-jobmanager
-        taskmanager.numberOfTaskSlots: 4
-
-  # Flink SQL Gateway
-  flink-sql-gateway:
-    image: flink:2.3.0
-    container_name: rayflow_flink_sql_gateway_dev
-    ports:
       - "8083:8083"
-    depends_on:
-      - flink-jobmanager
-    command: /opt/flink/bin/sql-gateway.sh start-foreground
+    command: >
+      bash -c "
+        /opt/flink/bin/jobmanager.sh start-foreground &
+        /opt/flink/bin/taskmanager.sh start-foreground &
+        /opt/flink/bin/sql-gateway.sh start-foreground &
+        wait -n
+      "
     environment:
       - |
         FLINK_PROPERTIES=
         jobmanager.rpc.address: flink-jobmanager
         rest.address: flink-jobmanager
         rest.port: 8081
+        taskmanager.numberOfTaskSlots: 4
         sql-gateway.endpoint.rest.address: 0.0.0.0
         sql-gateway.endpoint.rest.port: 8083
+    networks:
+      default:
+        aliases:
+          - flink-jobmanager
+          - flink-sql-gateway
 
 volumes:
   rayflow_pgdata:

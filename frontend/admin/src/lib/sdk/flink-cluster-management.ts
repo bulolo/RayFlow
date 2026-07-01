@@ -40,6 +40,8 @@ import type {
   GetFlinkCluster500,
   ListFlinkClusters400,
   ListFlinkClusters500,
+  ListFlinkClustersParams,
+  PageResponseFlinkCluster,
   UpdateFlinkCluster200,
   UpdateFlinkCluster400,
   UpdateFlinkCluster500
@@ -309,20 +311,27 @@ export const useDeleteFlinkCluster = <TError = DeleteFlinkCluster400 | DeleteFli
       > => {
       return useMutation(getDeleteFlinkClusterMutationOptions(options), queryClient);
     }
-    export const getListFlinkClustersUrl = () => {
+    export const getListFlinkClustersUrl = (params?: ListFlinkClustersParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/flink/clusters`
+  return stringifiedParams.length > 0 ? `/api/flink/clusters?${stringifiedParams}` : `/api/flink/clusters`
 }
 
 /**
  * @summary 获取集群列表
  */
-export const listFlinkClusters = async ( options?: RequestInit): Promise<FlinkCluster[]> => {
+export const listFlinkClusters = async (params?: ListFlinkClustersParams, options?: RequestInit): Promise<PageResponseFlinkCluster> => {
 
-  return customFetch<FlinkCluster[]>(getListFlinkClustersUrl(),
+  return customFetch<PageResponseFlinkCluster>(getListFlinkClustersUrl(params),
   {
     ...options,
     method: 'GET'
@@ -335,23 +344,23 @@ export const listFlinkClusters = async ( options?: RequestInit): Promise<FlinkCl
 
 
 
-export const getListFlinkClustersQueryKey = () => {
+export const getListFlinkClustersQueryKey = (params?: ListFlinkClustersParams,) => {
     return [
-    `/api/flink/clusters`
+    `/api/flink/clusters`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListFlinkClustersQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkClusters>>, TError = ListFlinkClusters400 | ListFlinkClusters500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListFlinkClustersQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkClusters>>, TError = ListFlinkClusters400 | ListFlinkClusters500>(params?: ListFlinkClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListFlinkClustersQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListFlinkClustersQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlinkClusters>>> = ({ signal }) => listFlinkClusters({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlinkClusters>>> = ({ signal }) => listFlinkClusters(params, { signal, ...requestOptions });
 
 
 
@@ -365,7 +374,7 @@ export type ListFlinkClustersQueryError = ListFlinkClusters400 | ListFlinkCluste
 
 
 export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlinkClusters>>, TError = ListFlinkClusters400 | ListFlinkClusters500>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>> & Pick<
+ params: undefined |  ListFlinkClustersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkClusters>>,
           TError,
@@ -375,7 +384,7 @@ export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlink
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlinkClusters>>, TError = ListFlinkClusters400 | ListFlinkClusters500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>> & Pick<
+ params?: ListFlinkClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkClusters>>,
           TError,
@@ -385,7 +394,7 @@ export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlink
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlinkClusters>>, TError = ListFlinkClusters400 | ListFlinkClusters500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListFlinkClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -393,11 +402,11 @@ export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlink
  */
 
 export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlinkClusters>>, TError = ListFlinkClusters400 | ListFlinkClusters500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListFlinkClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListFlinkClustersQueryOptions(options)
+  const queryOptions = getListFlinkClustersQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -484,7 +493,7 @@ export const useCreateFlinkCluster = <TError = CreateFlinkCluster400 | CreateFli
 
 
 
-  return `/api/flink/clusters/${id}/check`
+  return `/api/flink/clusters/${id}:check`
 }
 
 /**

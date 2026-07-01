@@ -1,9 +1,9 @@
 package com.rayflow.server.controller;
 
 import com.rayflow.common.result.R;
-import com.rayflow.server.model.dto.VariableListResponse;
 import com.rayflow.server.model.dto.VariableRequest;
 import com.rayflow.server.model.dto.VariableResponse;
+import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.VariableService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,8 +21,11 @@ public class VariableController {
 
     @Operation(summary = "获取当前组织变量列表", operationId = "listVariables")
     @GetMapping
-    public R<VariableListResponse> list() {
-        return R.ok(new VariableListResponse(variableService.listCurrentTenantVariables()));
+    public R<PageResponse<VariableResponse>> list(
+            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return R.ok(PageResponse.of(variableService.listCurrentTenantVariables(), isPager, page, size));
     }
 
     @Operation(summary = "创建变量", operationId = "createVariable")

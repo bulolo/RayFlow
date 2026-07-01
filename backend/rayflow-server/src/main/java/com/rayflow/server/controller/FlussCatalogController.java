@@ -3,6 +3,7 @@ package com.rayflow.server.controller;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.dto.FlussCatalogRequest;
 import com.rayflow.server.model.entity.FlussCatalog;
+import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.FlussCatalogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -10,8 +11,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 /**
  * Fluss Catalog 管理
@@ -26,8 +25,11 @@ public class FlussCatalogController {
 
     @Operation(summary = "获取 Catalog 列表", operationId = "listFlussCatalogs")
     @GetMapping
-    public R<List<FlussCatalog>> list() {
-        return R.ok(flussCatalogService.listCurrentTenantCatalogs());
+    public R<PageResponse<FlussCatalog>> list(
+            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return R.ok(PageResponse.of(flussCatalogService.listCurrentTenantCatalogs(), isPager, page, size));
     }
 
     @Operation(summary = "获取 Catalog 详情", operationId = "getFlussCatalog")
@@ -51,7 +53,7 @@ public class FlussCatalogController {
     }
 
     @Operation(summary = "检查 Catalog 连通性", operationId = "checkFlussCatalog")
-    @PostMapping("/{id}/check")
+    @PostMapping("/{id}:check")
     public R<Boolean> check(@PathVariable Long id) {
         return R.ok(flussCatalogService.checkCatalog(id));
     }

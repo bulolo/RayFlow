@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Settings2 } from 'lucide-react';
 import { settingsTabs, type SettingsTabKey } from '@/features/settings/config';
 import { AlertChannels } from '@/features/settings/components/alert-channels';
 import { Catalogs } from '@/features/settings/components/catalogs';
@@ -20,9 +21,9 @@ export function SettingsPage() {
       <div className="mb-6 flex flex-col gap-2 border-b border-border pb-4 md:flex-row md:items-center md:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
-              Console Settings
-            </span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-primary shadow-sm">
+              <Settings2 className="h-4 w-4" />
+            </div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">配置中心</h1>
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">
@@ -42,7 +43,7 @@ export function SettingsPage() {
           {activeTab === 'catalogs' && <Catalogs />}
           {activeTab === 'clusters' && (
             <Clusters
-              clusters={clusterSettings.clusters.data ?? []}
+              clusters={clusterSettings.clusters.data?.list ?? []}
               createError={clusterSettings.createCluster.error}
               creating={clusterSettings.createCluster.isPending}
               form={clusterSettings.form}

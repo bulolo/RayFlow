@@ -4,6 +4,7 @@ import com.rayflow.common.result.R;
 import com.rayflow.server.model.dto.PaimonCatalogDetailResponse;
 import com.rayflow.server.model.dto.PaimonCatalogRequest;
 import com.rayflow.server.model.entity.PaimonCatalog;
+import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.PaimonCatalogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -11,8 +12,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 /**
  * Paimon 管理
@@ -27,8 +26,11 @@ public class PaimonController {
 
     @Operation(summary = "获取 Catalog 列表", operationId = "listPaimonCatalogs")
     @GetMapping
-    public R<List<PaimonCatalog>> list() {
-        return R.ok(paimonCatalogService.listCurrentTenantCatalogs());
+    public R<PageResponse<PaimonCatalog>> list(
+            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return R.ok(PageResponse.of(paimonCatalogService.listCurrentTenantCatalogs(), isPager, page, size));
     }
 
     @Operation(summary = "获取 Catalog 详情", operationId = "getPaimonCatalog")
@@ -52,7 +54,7 @@ public class PaimonController {
     }
 
     @Operation(summary = "检查 Catalog 连通性", operationId = "checkPaimonCatalog")
-    @PostMapping("/{id}/check")
+    @PostMapping("/{id}:check")
     public R<Boolean> check(@PathVariable Long id) {
         return R.ok(paimonCatalogService.checkCatalog(id));
     }

@@ -1284,6 +1284,38 @@
         ],
         "summary": "获取当前组织变量列表",
         "operationId": "listVariables",
+        "parameters": [
+          {
+            "name": "is_pager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
         "responses": {
           "500": {
             "description": "Internal Server Error",
@@ -1310,7 +1342,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/VariableListResponse"
+                  "$ref": "#/components/schemas/PageResponseVariableResponse"
                 }
               }
             }
@@ -1374,6 +1406,46 @@
         ],
         "summary": "获取用户列表",
         "operationId": "listUsers",
+        "parameters": [
+          {
+            "name": "is_pager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "500": {
             "description": "Internal Server Error",
@@ -1400,10 +1472,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TenantUserResponse"
-                  }
+                  "$ref": "#/components/schemas/PageResponseTenantUserResponse"
                 }
               }
             }
@@ -1467,6 +1536,46 @@
         ],
         "summary": "获取平台组织列表",
         "operationId": "listPlatformTenants",
+        "parameters": [
+          {
+            "name": "is_pager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "500": {
             "description": "Internal Server Error",
@@ -1493,10 +1602,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TenantResponse"
-                  }
+                  "$ref": "#/components/schemas/PageResponseTenantResponse"
                 }
               }
             }
@@ -1560,6 +1666,38 @@
         ],
         "summary": "获取 Catalog 列表",
         "operationId": "listPaimonCatalogs",
+        "parameters": [
+          {
+            "name": "is_pager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
         "responses": {
           "500": {
             "description": "Internal Server Error",
@@ -1586,10 +1724,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PaimonCatalog"
-                  }
+                  "$ref": "#/components/schemas/PageResponsePaimonCatalog"
                 }
               }
             }
@@ -1646,7 +1781,7 @@
         }
       }
     },
-    "/api/paimon/catalogs/{id}/check": {
+    "/api/paimon/catalogs/{id}:check": {
       "post": {
         "tags": [
           "Paimon Management"
@@ -1705,6 +1840,46 @@
         ],
         "summary": "获取当前组织告警渠道列表",
         "operationId": "listNotificationChannels",
+        "parameters": [
+          {
+            "name": "is_pager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "500": {
             "description": "Internal Server Error",
@@ -1731,7 +1906,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/NotificationChannelListResponse"
+                  "$ref": "#/components/schemas/PageResponseNotificationChannelResponse"
                 }
               }
             }
@@ -1788,7 +1963,7 @@
         }
       }
     },
-    "/api/notification-channels/{id}/test": {
+    "/api/notification-channels/{id}:test": {
       "post": {
         "tags": [
           "Notification Channel Management"
@@ -1849,12 +2024,42 @@
         "operationId": "listFlussTopics",
         "parameters": [
           {
-            "name": "catalogId",
+            "name": "catalog_id",
             "in": "query",
             "required": false,
             "schema": {
               "type": "integer",
               "format": "int64"
+            }
+          },
+          {
+            "name": "is_pager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
             }
           }
         ],
@@ -1884,10 +2089,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/FlussTopic"
-                  }
+                  "$ref": "#/components/schemas/PageResponseFlussTopic"
                 }
               }
             }
@@ -1951,6 +2153,38 @@
         ],
         "summary": "获取 Catalog 列表",
         "operationId": "listFlussCatalogs",
+        "parameters": [
+          {
+            "name": "is_pager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
         "responses": {
           "500": {
             "description": "Internal Server Error",
@@ -1977,10 +2211,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/FlussCatalog"
-                  }
+                  "$ref": "#/components/schemas/PageResponseFlussCatalog"
                 }
               }
             }
@@ -2037,7 +2268,7 @@
         }
       }
     },
-    "/api/fluss/catalogs/{id}/check": {
+    "/api/fluss/catalogs/{id}:check": {
       "post": {
         "tags": [
           "Fluss Catalog Management"
@@ -2089,7 +2320,7 @@
         }
       }
     },
-    "/api/flink/sql/preview": {
+    "/api/flink/sql:preview": {
       "post": {
         "tags": [
           "Flink SQL Debugging"
@@ -2149,7 +2380,17 @@
         "operationId": "listFlinkJobs",
         "parameters": [
           {
-            "name": "current",
+            "name": "is_pager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "page",
             "in": "query",
             "required": false,
             "schema": {
@@ -2166,6 +2407,30 @@
               "type": "integer",
               "format": "int32",
               "default": 20
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "job_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -2195,7 +2460,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/IPageFlinkJob"
+                  "$ref": "#/components/schemas/PageResponseFlinkJob"
                 }
               }
             }
@@ -2252,24 +2517,23 @@
         }
       }
     },
-    "/api/flink/jobs/{id}/start": {
+    "/api/flink/jobs:submit": {
       "post": {
         "tags": [
           "Flink Job Management"
         ],
-        "summary": "启动作业",
-        "operationId": "startFlinkJob",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
+        "summary": "创建并启动作业",
+        "operationId": "submitAndStartFlinkJob",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlinkJobRequest"
+              }
             }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
           "500": {
             "description": "Internal Server Error",
@@ -2304,7 +2568,7 @@
         }
       }
     },
-    "/api/flink/jobs/{id}/savepoints": {
+    "/api/flink/jobs/{id}:triggerSavepoint": {
       "post": {
         "tags": [
           "Flink Job Management"
@@ -2366,7 +2630,59 @@
         }
       }
     },
-    "/api/flink/jobs/{id}/cancel": {
+    "/api/flink/jobs/{id}:start": {
+      "post": {
+        "tags": [
+          "Flink Job Management"
+        ],
+        "summary": "启动作业",
+        "operationId": "startFlinkJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJob"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/jobs/{id}:cancel": {
       "post": {
         "tags": [
           "Flink Job Management"
@@ -2418,57 +2734,6 @@
         }
       }
     },
-    "/api/flink/jobs/submit": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "创建并启动作业",
-        "operationId": "submitAndStartFlinkJob",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkJobRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJob"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/flink/clusters": {
       "get": {
         "tags": [
@@ -2476,6 +2741,38 @@
         ],
         "summary": "获取集群列表",
         "operationId": "listFlinkClusters",
+        "parameters": [
+          {
+            "name": "is_pager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
         "responses": {
           "500": {
             "description": "Internal Server Error",
@@ -2502,10 +2799,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/FlinkCluster"
-                  }
+                  "$ref": "#/components/schemas/PageResponseFlinkCluster"
                 }
               }
             }
@@ -2562,7 +2856,7 @@
         }
       }
     },
-    "/api/flink/clusters/{id}/check": {
+    "/api/flink/clusters/{id}:check": {
       "post": {
         "tags": [
           "Flink Cluster Management"
@@ -2757,6 +3051,46 @@
         ],
         "summary": "获取当前用户的组织列表",
         "operationId": "listMyTenants",
+        "parameters": [
+          {
+            "name": "is_pager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "500": {
             "description": "Internal Server Error",
@@ -2783,10 +3117,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TenantResponse"
-                  }
+                  "$ref": "#/components/schemas/PageResponseTenantResponse"
                 }
               }
             }
@@ -3501,7 +3832,7 @@
           }
         }
       },
-      "VariableListResponse": {
+      "PageResponseVariableResponse": {
         "type": "object",
         "properties": {
           "list": {
@@ -3509,6 +3840,44 @@
             "items": {
               "$ref": "#/components/schemas/VariableResponse"
             }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "Pagination": {
+        "type": "object",
+        "properties": {
+          "is_pager": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PageResponseTenantUserResponse": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantUserResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
           }
         }
       },
@@ -3550,6 +3919,34 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "PageResponseTenantResponse": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "PageResponsePaimonCatalog": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaimonCatalog"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
           }
         }
       },
@@ -3632,7 +4029,7 @@
           }
         }
       },
-      "NotificationChannelListResponse": {
+      "PageResponseNotificationChannelResponse": {
         "type": "object",
         "properties": {
           "list": {
@@ -3640,6 +4037,9 @@
             "items": {
               "$ref": "#/components/schemas/NotificationChannelResponse"
             }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
           }
         }
       },
@@ -3692,6 +4092,20 @@
           }
         }
       },
+      "PageResponseFlussTopic": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlussTopic"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
       "FlussCatalog": {
         "type": "object",
         "properties": {
@@ -3732,31 +4146,31 @@
           }
         }
       },
-      "IPageFlinkJob": {
+      "PageResponseFlussCatalog": {
         "type": "object",
         "properties": {
-          "size": {
-            "type": "integer",
-            "format": "int64"
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlussCatalog"
+            }
           },
-          "records": {
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "PageResponseFlinkJob": {
+        "type": "object",
+        "properties": {
+          "list": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FlinkJob"
             }
           },
-          "current": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "pages": {
-            "type": "integer",
-            "format": "int64",
-            "deprecated": true
-          },
-          "total": {
-            "type": "integer",
-            "format": "int64"
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
           }
         }
       },
@@ -3809,6 +4223,20 @@
           "deleted": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "PageResponseFlinkCluster": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlinkCluster"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
           }
         }
       }

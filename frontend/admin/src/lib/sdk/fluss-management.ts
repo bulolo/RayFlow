@@ -38,6 +38,7 @@ import type {
   ListFlussTopics400,
   ListFlussTopics500,
   ListFlussTopicsParams,
+  PageResponseFlussTopic,
   UpdateFlussTopic200,
   UpdateFlussTopic400,
   UpdateFlussTopic500
@@ -325,9 +326,9 @@ export const useDeleteFlussTopic = <TError = DeleteFlussTopic400 | DeleteFlussTo
 /**
  * @summary 获取 Topic 列表
  */
-export const listFlussTopics = async (params?: ListFlussTopicsParams, options?: RequestInit): Promise<FlussTopic[]> => {
+export const listFlussTopics = async (params?: ListFlussTopicsParams, options?: RequestInit): Promise<PageResponseFlussTopic> => {
 
-  return customFetch<FlussTopic[]>(getListFlussTopicsUrl(params),
+  return customFetch<PageResponseFlussTopic>(getListFlussTopicsUrl(params),
   {
     ...options,
     method: 'GET'

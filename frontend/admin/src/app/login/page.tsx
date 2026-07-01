@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LockKeyhole, UserRound, Waypoints } from 'lucide-react';
 import { FormEvent, useState } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui';
 import { useUIStore } from '@/stores/ui-store';
 import { useLogin } from '@/lib/sdk';
+import { getErrorMessage } from '@/lib/error-message';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -17,17 +19,21 @@ export default function LoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const response = await login.mutateAsync({
-      data: {
-        username: username.trim(),
-        password,
-      },
-    });
-    if (response.token) {
-      setSession(response.token, response.user);
+    try {
+      const response = await login.mutateAsync({
+        data: {
+          username: username.trim(),
+          password,
+        },
+      });
+      if (response.token) {
+        setSession(response.token, response.user);
+      }
+      const redirect = new URLSearchParams(window.location.search).get('redirect');
+      router.replace(redirect || '/');
+    } catch (error) {
+      toast.error(getErrorMessage(error, '登录失败，请稍后重试'));
     }
-    const redirect = new URLSearchParams(window.location.search).get('redirect');
-    router.replace(redirect || '/');
   }
 
   return (

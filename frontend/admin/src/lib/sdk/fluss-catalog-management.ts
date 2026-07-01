@@ -39,6 +39,8 @@ import type {
   GetFlussCatalog500,
   ListFlussCatalogs400,
   ListFlussCatalogs500,
+  ListFlussCatalogsParams,
+  PageResponseFlussCatalog,
   UpdateFlussCatalog200,
   UpdateFlussCatalog400,
   UpdateFlussCatalog500
@@ -308,20 +310,27 @@ export const useDeleteFlussCatalog = <TError = DeleteFlussCatalog400 | DeleteFlu
       > => {
       return useMutation(getDeleteFlussCatalogMutationOptions(options), queryClient);
     }
-    export const getListFlussCatalogsUrl = () => {
+    export const getListFlussCatalogsUrl = (params?: ListFlussCatalogsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/fluss/catalogs`
+  return stringifiedParams.length > 0 ? `/api/fluss/catalogs?${stringifiedParams}` : `/api/fluss/catalogs`
 }
 
 /**
  * @summary 获取 Catalog 列表
  */
-export const listFlussCatalogs = async ( options?: RequestInit): Promise<FlussCatalog[]> => {
+export const listFlussCatalogs = async (params?: ListFlussCatalogsParams, options?: RequestInit): Promise<PageResponseFlussCatalog> => {
 
-  return customFetch<FlussCatalog[]>(getListFlussCatalogsUrl(),
+  return customFetch<PageResponseFlussCatalog>(getListFlussCatalogsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -334,23 +343,23 @@ export const listFlussCatalogs = async ( options?: RequestInit): Promise<FlussCa
 
 
 
-export const getListFlussCatalogsQueryKey = () => {
+export const getListFlussCatalogsQueryKey = (params?: ListFlussCatalogsParams,) => {
     return [
-    `/api/fluss/catalogs`
+    `/api/fluss/catalogs`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListFlussCatalogsQueryOptions = <TData = Awaited<ReturnType<typeof listFlussCatalogs>>, TError = ListFlussCatalogs400 | ListFlussCatalogs500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListFlussCatalogsQueryOptions = <TData = Awaited<ReturnType<typeof listFlussCatalogs>>, TError = ListFlussCatalogs400 | ListFlussCatalogs500>(params?: ListFlussCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListFlussCatalogsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListFlussCatalogsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlussCatalogs>>> = ({ signal }) => listFlussCatalogs({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlussCatalogs>>> = ({ signal }) => listFlussCatalogs(params, { signal, ...requestOptions });
 
 
 
@@ -364,7 +373,7 @@ export type ListFlussCatalogsQueryError = ListFlussCatalogs400 | ListFlussCatalo
 
 
 export function useListFlussCatalogs<TData = Awaited<ReturnType<typeof listFlussCatalogs>>, TError = ListFlussCatalogs400 | ListFlussCatalogs500>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussCatalogs>>, TError, TData>> & Pick<
+ params: undefined |  ListFlussCatalogsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussCatalogs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlussCatalogs>>,
           TError,
@@ -374,7 +383,7 @@ export function useListFlussCatalogs<TData = Awaited<ReturnType<typeof listFluss
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListFlussCatalogs<TData = Awaited<ReturnType<typeof listFlussCatalogs>>, TError = ListFlussCatalogs400 | ListFlussCatalogs500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussCatalogs>>, TError, TData>> & Pick<
+ params?: ListFlussCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussCatalogs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlussCatalogs>>,
           TError,
@@ -384,7 +393,7 @@ export function useListFlussCatalogs<TData = Awaited<ReturnType<typeof listFluss
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListFlussCatalogs<TData = Awaited<ReturnType<typeof listFlussCatalogs>>, TError = ListFlussCatalogs400 | ListFlussCatalogs500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListFlussCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -392,11 +401,11 @@ export function useListFlussCatalogs<TData = Awaited<ReturnType<typeof listFluss
  */
 
 export function useListFlussCatalogs<TData = Awaited<ReturnType<typeof listFlussCatalogs>>, TError = ListFlussCatalogs400 | ListFlussCatalogs500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListFlussCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListFlussCatalogsQueryOptions(options)
+  const queryOptions = getListFlussCatalogsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -483,7 +492,7 @@ export const useCreateFlussCatalog = <TError = CreateFlussCatalog400 | CreateFlu
 
 
 
-  return `/api/fluss/catalogs/${id}/check`
+  return `/api/fluss/catalogs/${id}:check`
 }
 
 /**

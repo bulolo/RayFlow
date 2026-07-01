@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
-import { AlertCircle, CheckCircle2, Clock, GitBranch, History, Link2, Play, Plus, RefreshCw, Save, Settings, Sliders, Terminal, Trash2, X } from 'lucide-react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { AlertCircle, Calendar, CheckCircle2, Clock, GitBranch, History, Link2, Play, Plus, RefreshCw, Save, Settings, Sliders, Terminal, Trash2, X } from 'lucide-react';
 import { Badge, Button, Select, Modal, Field, Textarea } from '@/components/ui';
+import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { useNotificationChannels } from '@/lib/notification-channels';
 import {
   atomicJobs,
@@ -18,7 +19,19 @@ import {
   ScheduleConfigModal,
 } from '@/features/scheduler/components/scheduler-modals';
 import type { VersionSnapshot, Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
-import { createWorkflow, edgeStrategyLabel, nextEdgeStrategy, wouldCauseCycle } from '@/features/scheduler/utils';
+import { edgeStrategyLabel, nextEdgeStrategy, wouldCauseCycle } from '@/features/scheduler/utils';
+
+function schedulerStatusLabel(status?: string) {
+  const labels: Record<string, string> = {
+    FAILED: '失败',
+    FINISHED: '已完成',
+    IDLE: '空闲',
+    PENDING: '等待中',
+    RUNNING: '运行中',
+    SUCCESS: '成功',
+  };
+  return status ? labels[status] ?? status : '-';
+}
 
 export function SchedulerWorkspace() {
   const channelsQuery = useNotificationChannels();
@@ -27,6 +40,9 @@ export function SchedulerWorkspace() {
   const [viewMode, setViewMode] = useState<'workflows' | 'designer'>('workflows');
   const [selectedWorkflow, setSelectedWorkflow] = useState<Workflow | null>(initialSelectedWorkflow);
   const [workflowsList, setWorkflowsList] = useState<Workflow[]>(initialWorkflows);
+  const [workflowKeyword, setWorkflowKeyword] = useState('');
+  const [workflowPage, setWorkflowPage] = useState(1);
+  const [workflowPageSize, setWorkflowPageSize] = useState(10);
   const [designerNodes, setDesignerNodes] = useState<WorkflowNode[]>(initialDesignerNodes);
   const [designerEdges, setDesignerEdges] = useState<WorkflowEdge[]>(initialDesignerEdges);
 
@@ -45,6 +61,28 @@ export function SchedulerWorkspace() {
   const [debugConsoleOpen, setDebugConsoleOpen] = useState(false);
   const [debugLogs, setDebugLogs] = useState<string[]>([]);
   const consoleBottomRef = useRef<HTMLDivElement>(null);
+  const formatTime = () => new Date().toTimeString().split(' ')[0];
+
+  const filteredWorkflows = useMemo(() => {
+    const keyword = workflowKeyword.trim().toLowerCase();
+    if (!keyword) return workflowsList;
+    return workflowsList.filter((workflow) =>
+      [
+        workflow.name,
+        workflow.description,
+        workflow.period,
+        workflow.cron,
+        workflow.status,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(keyword),
+    );
+  }, [workflowKeyword, workflowsList]);
+  const workflowTotal = filteredWorkflows.length;
+  const workflowPageCount = Math.max(1, Math.ceil(workflowTotal / workflowPageSize));
+  const workflowRows = filteredWorkflows.slice((workflowPage - 1) * workflowPageSize, workflowPage * workflowPageSize);
 
   // 建议 B: 版本快照管理状态
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
@@ -290,8 +328,6 @@ export function SchedulerWorkspace() {
     // 初始化所有节点为 PENDING 等待状态
     setDesignerNodes(prev => prev.map(n => ({ ...n, status: 'PENDING', duration: '等待中' })));
 
-    const formatTime = () => new Date().toTimeString().split(' ')[0];
-
     // 建议 D: 动态翻译全局参数
     const activeVariables = selectedWorkflow.variables ?? [];
 
@@ -364,7 +400,7 @@ export function SchedulerWorkspace() {
         action: () => {
           // 节点 2 SUCCESS
           setDesignerNodes(prev => prev.map(n => n.id === '2' ? { ...n, status: 'SUCCESS', duration: '2.1s' } : n));
-          setDebugLogs(prev => [...prev, `[${formatTime()}] [dwd-click-event-cleanup] [SUCCESS] JAR 任务执行通过！状态: FINISHED, 耗时 2.1s.`]);
+          setDebugLogs(prev => [...prev, `[${formatTime()}] [dwd-click-event-cleanup] [SUCCESS] JAR 任务执行通过！状态：已完成，耗时 2.1s。`]);
           setDebugLogs(prev => [...prev, `[${formatTime()}] [SYSTEM] 检测到下游连接线依赖条件: WAIT_SUCCESS (成功触发). 正在拉起节点 3: flink-sql-select-preview-demo ...`]);
 
           // 运行节点 3
@@ -375,7 +411,7 @@ export function SchedulerWorkspace() {
         delay: 10500,
         action: () => {
           setDebugLogs(prev => [...prev, `[${formatTime()}] [flink-sql-select-preview-demo] [INFO] 正在建立 Flink 调试结果临时数据接收管道...`]);
-          setDebugLogs(prev => [...prev, `[${formatTime()}] [flink-sql-select-preview-demo] [INFO] SQL 任务提交成功. 状态: RUNNING`]);
+          setDebugLogs(prev => [...prev, `[${formatTime()}] [flink-sql-select-preview-demo] [INFO] SQL 任务提交成功，状态：运行中`]);
         }
       },
       {
@@ -406,25 +442,42 @@ export function SchedulerWorkspace() {
     });
   };
 
+  const openWorkflowLogs = (workflow: Workflow) => {
+    setSelectedWorkflow(workflow);
+    if (debugLogs.length === 0) {
+      setDebugLogs([
+        `[${formatTime()}] [SYSTEM] 已载入工作流「${workflow.name}」最近一次运行日志。`,
+        `[${formatTime()}] [SCHEDULER] 调度周期：${workflow.period}，Cron：${workflow.cron}`,
+        `[${formatTime()}] [SCHEDULER] 最近执行时间：${workflow.lastRunTime || '暂无记录'}，下次计划时间：${workflow.nextRunTime || '-'}`,
+      ]);
+    }
+    setDebugConsoleOpen(true);
+    setViewMode('designer');
+  };
+
   return (
     <main className="min-h-0 overflow-y-auto px-6 py-6 lg:px-8 animate-in fade-in-50 duration-200">
       {/* 头部 */}
-      <div className="mb-6 flex flex-col gap-2 md:flex-row md:items-center md:justify-between border-b border-border pb-4">
+      <div className="mb-6 flex flex-col gap-4 border-b border-border pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">高交互可视化</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-primary shadow-sm">
+              <Calendar className="h-4 w-4" />
+            </div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">任务调度</h1>
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            审计项已闭环！双击画布内卡片设置「节点重试/超时容错」，右上角「历史版本」支持 V1/V2 镜像快照回滚，集成「全局时间变量插值」运行。
+            管理工作流编排、依赖关系、调度策略和调试运行。
           </p>
         </div>
 
         {viewMode === 'designer' && selectedWorkflow && (
-          <div className="flex items-center gap-2">
-            <Badge tone="neutral" className="text-xs font-semibold">
-              当前编辑: {selectedWorkflow.name}
-            </Badge>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-white px-3 py-2 shadow-sm">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-slate-400">当前编排</div>
+              <div className="truncate text-sm font-bold text-slate-900">{selectedWorkflow.name}</div>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               onClick={() => {
                 setViewMode('workflows');
@@ -472,6 +525,15 @@ export function SchedulerWorkspace() {
               调试运行
             </Button>
             <Button
+              onClick={() => setDebugConsoleOpen((open) => !open)}
+              variant="secondary"
+              size="sm"
+              className="active:scale-95 transition-all"
+            >
+              <Terminal className="h-3.5 w-3.5" />
+              运行日志
+            </Button>
+            <Button
               variant="primary"
               size="sm"
               className="active:scale-95 transition-all"
@@ -481,6 +543,7 @@ export function SchedulerWorkspace() {
               <Save className="h-3.5 w-3.5" />
               保存 DAG 编排
             </Button>
+            </div>
           </div>
         )}
       </div>
@@ -488,150 +551,162 @@ export function SchedulerWorkspace() {
       {/* 工作流列表 */}
       {viewMode === 'workflows' && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <GitBranch className="h-4.5 w-4.5 text-primary" />
-              <span className="text-sm font-bold text-foreground">工作流管理列表 ({workflowsList.length} 条)</span>
-            </div>
-            <Button
-              onClick={handleOpenCreateModal}
-              variant="primary"
-              size="sm"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              新建工作流
-            </Button>
-          </div>
+          <TableToolbar
+            action={(
+              <Button onClick={handleOpenCreateModal} variant="primary" size="sm">
+                <Plus className="h-3.5 w-3.5" />
+                新建工作流
+              </Button>
+            )}
+            count={workflowTotal}
+            onSearchChange={(value) => {
+              setWorkflowKeyword(value);
+              setWorkflowPage(1);
+            }}
+            searchPlaceholder="搜索工作流名称、描述、周期或状态"
+            searchValue={workflowKeyword}
+          />
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {workflowsList.map((wf) => (
-              <div
-                key={wf.id}
-                className="rounded-xl border border-border-subtle bg-white p-5 shadow-card hover:shadow-card-hover transition-all group flex flex-col justify-between animate-in fade-in duration-200"
-              >
-                <div>
-                  <div className="flex items-start justify-between min-w-0 w-full gap-4">
-                    <span className="text-sm font-bold text-foreground group-hover:text-primary transition-colors truncate flex-1 min-w-0 pr-2" title={wf.name}>
-                      {wf.name}
-                    </span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const nextStatus = wf.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
-                          setWorkflowsList(prev => prev.map(w => w.id === wf.id ? { ...w, status: nextStatus } : w));
-                          showToast(`工作流已${nextStatus === 'ACTIVE' ? '开启自动调度' : '暂停调度托管'}`);
-                        }}
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border transition-all duration-150 active:scale-95 shadow-sm select-none ${wf.status === 'ACTIVE'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100/50'
-                            : 'bg-zinc-50 text-muted-foreground border-border hover:bg-zinc-100/50'
+          <TableShell>
+            <table className="w-full border-collapse text-left text-sm">
+              <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
+                <tr>
+                  <th className="px-5 py-3 font-semibold">工作流</th>
+                  <th className="px-5 py-3 font-semibold">状态</th>
+                  <th className="px-5 py-3 font-semibold">节点</th>
+                  <th className="px-5 py-3 font-semibold">失败策略</th>
+                  <th className="px-5 py-3 font-semibold">告警渠道</th>
+                  <th className="px-5 py-3 font-semibold">最近执行</th>
+                  <th className="px-5 py-3 text-right font-semibold">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle bg-white">
+                {workflowRows.length ? (
+                  workflowRows.map((wf) => (
+                    <tr key={wf.id} className="transition-colors hover:bg-slate-50/50">
+                      <td className="max-w-[300px] px-5 py-3">
+                        <div className="flex min-w-0 items-start gap-2">
+                          <GitBranch className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                          <div className="min-w-0">
+                            <div className="truncate font-bold text-slate-900" title={wf.name}>{wf.name}</div>
+                            <div className="mt-0.5 line-clamp-1 text-xs font-medium text-slate-400" title={wf.description}>{wf.description}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3">
+                        <button
+                          onClick={() => {
+                            const nextStatus = wf.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
+                            setWorkflowsList(prev => prev.map(w => w.id === wf.id ? { ...w, status: nextStatus } : w));
+                            showToast(`工作流已${nextStatus === 'ACTIVE' ? '开启自动调度' : '暂停调度托管'}`);
+                          }}
+                          className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs font-semibold transition-colors ${wf.status === 'ACTIVE'
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100/60'
+                            : 'border-border bg-zinc-50 text-muted-foreground hover:bg-zinc-100/60'
                           }`}
-                        title="点击直接切换启用/暂停调度"
-                      >
-                        <span className={`h-1.5 w-1.5 rounded-full ${wf.status === 'ACTIVE' ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground/50'}`} />
-                        {wf.status === 'ACTIVE' ? '已启用' : '已暂停'}
-                      </button>
-
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setWorkflowToDelete(wf);
-                          setDeleteConfirmOpen(true);
-                        }}
-                        className="h-6 w-6 rounded bg-zinc-50 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 transition-colors flex items-center justify-center border border-border/40"
-                        title="删除整个工作流"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground mt-2 line-clamp-2 leading-relaxed h-10">
-                    {wf.description}
-                  </p>
-
-                  <div className="mt-4 pt-3 border-t border-border-subtle space-y-1.5 text-sm text-muted-foreground">
-                    <div className="flex justify-between">
-                      <span>包含节点:</span>
-                      <span className="text-foreground font-semibold">{wf.nodeCount} 个</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>变量:</span>
-                      <span className="text-foreground font-semibold font-mono">
-                        {wf.variables.length > 0 ? `已声明 ${wf.variables.length} 个` : '无'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>失败策略:</span>
-                      <span className="text-foreground font-semibold">
-                        {wf.failureStrategy === 'BLOCK_ALL' ? '强行阻断 (BLOCK)' : '忽略继续 (CONTINUE)'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>告警渠道:</span>
-                      <span className="text-foreground font-semibold">
-                        {wf.alertChannelId ? (
-                          channelsList.find(c => c.id === wf.alertChannelId)?.name ?? `通道 ID: ${wf.alertChannelId}`
-                        ) : (
-                          <span className="text-muted-foreground font-normal text-sm">未绑定</span>
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-5 pt-3 border-t border-border-subtle/50 flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">最近执行: {wf.lastRunTime}</span>
-                  <div className="flex gap-1.5">
-                    <Button
-                      onClick={() => {
-                        setWorkflowToConfig({ ...wf });
-                        setScheduleModalOpen(true);
-                      }}
-                      variant="secondary"
-                      size="sm"
-                    >
-                      <Clock className="h-3 w-3" />
-                      控制设置
-                    </Button>
-                    <Button
-                      onClick={() => {
-                        setSelectedWorkflow(wf);
-                        // 初始化对应的 nodes
-                        if (wf.id === 1) {
-                          setDesignerNodes([
-                            { id: '1', jobName: 'ods-user-log-sync', type: 'SQL', status: 'SUCCESS', duration: '2m 14s', x: 30, y: 150, maxRetries: 3, retryInterval: 30, timeoutMinutes: 15, onTimeout: 'ALARM_ONLY' },
-                            { id: '2', jobName: 'dwd-click-event-cleanup', type: 'JAR', status: 'RUNNING', duration: '处理中...', x: 300, y: 70, maxRetries: 0, retryInterval: 60, timeoutMinutes: 30, onTimeout: 'KILL_AND_ALARM' },
-                            { id: '3', jobName: 'flink-sql-select-preview-demo', type: 'SQL', status: 'PENDING', duration: '挂起中', x: 570, y: 150, maxRetries: 2, retryInterval: 120, timeoutMinutes: 0, onTimeout: 'ALARM_ONLY' }
-                          ]);
-                          setDesignerEdges([
-                            { from: '1', to: '2', strategy: 'WAIT_SUCCESS' },
-                            { from: '2', to: '3', strategy: 'WAIT_SUCCESS' }
-                          ]);
-                        } else {
-                          setDesignerNodes([]);
-                          setDesignerEdges([]);
-                        }
-                        setViewMode('designer');
-                      }}
-                      variant="secondary"
-                      size="sm"
-                    >
-                      <Settings className="h-3 w-3" />
-                      编排依赖
-                    </Button>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={wf.nodeCount === 0}
-                    >
-                      <Play className="h-3 w-3" />
-                      运行
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+                          title="点击切换启用/暂停"
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${wf.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-muted-foreground/50'}`} />
+                          {wf.status === 'ACTIVE' ? '已启用' : '已暂停'}
+                        </button>
+                      </td>
+                      <td className="px-5 py-3 text-xs font-semibold text-slate-500">{wf.nodeCount} 个</td>
+                      <td className="px-5 py-3 text-xs font-semibold text-slate-500">
+                        {wf.failureStrategy === 'BLOCK_ALL' ? '阻断' : '继续'}
+                      </td>
+                      <td className="max-w-[180px] truncate px-5 py-3 text-xs font-semibold text-slate-500">
+                        {wf.alertChannelId ? channelsList.find(c => c.id === wf.alertChannelId)?.name ?? `通道 ${wf.alertChannelId}` : '未绑定'}
+                      </td>
+                      <td className="px-5 py-3 text-xs font-semibold text-slate-500">{wf.lastRunTime}</td>
+                      <td className="px-5 py-3">
+                        <div className="flex justify-end gap-1.5">
+                          <Button
+                            onClick={() => {
+                              setWorkflowToConfig({ ...wf });
+                              setScheduleModalOpen(true);
+                            }}
+                            variant="ghost"
+                            className="h-7 w-7 p-0"
+                            title="控制设置"
+                            aria-label="控制设置"
+                          >
+                            <Clock className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            onClick={() => {
+                              setSelectedWorkflow(wf);
+                              if (wf.id === 1) {
+                                setDesignerNodes([
+                                  { id: '1', jobName: 'ods-user-log-sync', type: 'SQL', status: 'SUCCESS', duration: '2m 14s', x: 30, y: 150, maxRetries: 3, retryInterval: 30, timeoutMinutes: 15, onTimeout: 'ALARM_ONLY' },
+                                  { id: '2', jobName: 'dwd-click-event-cleanup', type: 'JAR', status: 'RUNNING', duration: '处理中...', x: 300, y: 70, maxRetries: 0, retryInterval: 60, timeoutMinutes: 30, onTimeout: 'KILL_AND_ALARM' },
+                                  { id: '3', jobName: 'flink-sql-select-preview-demo', type: 'SQL', status: 'PENDING', duration: '挂起中', x: 570, y: 150, maxRetries: 2, retryInterval: 120, timeoutMinutes: 0, onTimeout: 'ALARM_ONLY' },
+                                ]);
+                                setDesignerEdges([
+                                  { from: '1', to: '2', strategy: 'WAIT_SUCCESS' },
+                                  { from: '2', to: '3', strategy: 'WAIT_SUCCESS' },
+                                ]);
+                              } else {
+                                setDesignerNodes([]);
+                                setDesignerEdges([]);
+                              }
+                              setViewMode('designer');
+                            }}
+                            variant="ghost"
+                            className="h-7 w-7 p-0"
+                            title="编排依赖"
+                            aria-label="编排依赖"
+                          >
+                            <Settings className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button variant="ghost" className="h-7 w-7 p-0" disabled={wf.nodeCount === 0} title="运行" aria-label="运行">
+                            <Play className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            onClick={() => {
+                              openWorkflowLogs(wf);
+                            }}
+                            variant="ghost"
+                            className="h-7 w-7 p-0"
+                            title="运行日志"
+                            aria-label="运行日志"
+                          >
+                            <Terminal className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            onClick={() => {
+                              setWorkflowToDelete(wf);
+                              setDeleteConfirmOpen(true);
+                            }}
+                            variant="ghost"
+                            className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
+                            title="删除"
+                            aria-label="删除"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <TableEmpty colSpan={7} message="暂无工作流" />
+                )}
+              </tbody>
+            </table>
+            <TablePagination
+              end={Math.min(workflowPage * workflowPageSize, workflowTotal)}
+              onPageChange={setWorkflowPage}
+              onPageSizeChange={(size) => {
+                setWorkflowPage(1);
+                setWorkflowPageSize(size);
+              }}
+              page={workflowPage}
+              pageCount={workflowPageCount}
+              pageSize={workflowPageSize}
+              start={(workflowPage - 1) * workflowPageSize + 1}
+              total={workflowTotal}
+            />
+          </TableShell>
         </div>
       )}
 
@@ -644,7 +719,7 @@ export function SchedulerWorkspace() {
               <div className="border-b border-border-subtle pb-3 mb-2">
                 <span className="text-sm font-bold text-foreground tracking-tight block pt-0.5">原子作业源</span>
                 <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
-                  按住卡片并**拖到右侧画布**中，松开鼠标即可快捷添加节点。
+                  按住作业并拖到右侧画布，松开即可添加节点。
                 </p>
               </div>
 
@@ -806,7 +881,7 @@ export function SchedulerWorkspace() {
                         {node.status === 'RUNNING' && <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />}
                         {node.status === 'SUCCESS' && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
                         {node.status === 'FAILED' && <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-ping" />}
-                        {node.status}
+                        {schedulerStatusLabel(node.status)}
                       </span>
                     </div>
 
@@ -892,11 +967,11 @@ export function SchedulerWorkspace() {
                   <span className="font-bold text-zinc-400">Flink 作业流调度调试控制台</span>
                   {isDebugging ? (
                     <span className="inline-flex items-center gap-1 rounded bg-amber-950/80 border border-amber-800 px-1.5 py-0.2 text-xs text-amber-400 font-bold animate-pulse">
-                      RUNNING
+                      运行中
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded bg-emerald-950/80 border border-emerald-800 px-1.5 py-0.2 text-xs text-emerald-400 font-bold">
-                      FINISHED
+                      已完成
                     </span>
                   )}
                 </div>
@@ -905,7 +980,7 @@ export function SchedulerWorkspace() {
                     onClick={() => setDebugLogs([])}
                     className="text-zinc-550 hover:text-zinc-300 transition-colors"
                   >
-                    Clear Logs
+                    清空日志
                   </button>
                   <button
                     onClick={() => {
@@ -923,7 +998,7 @@ export function SchedulerWorkspace() {
               {/* 日志内容 */}
               <div className="flex-1 overflow-y-auto space-y-1 pr-1 font-mono leading-relaxed select-text">
                 {debugLogs.length === 0 ? (
-                  <div className="text-zinc-600 italic select-none">Waiting for debug job to start execution...</div>
+                  <div className="text-zinc-600 italic select-none">等待调试运行开始...</div>
                 ) : (
                   debugLogs.map((log, index) => {
                     let colorClass = 'text-zinc-300';

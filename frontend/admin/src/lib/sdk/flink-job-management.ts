@@ -35,10 +35,10 @@ import type {
   FlinkJobRequest,
   GetFlinkJob400,
   GetFlinkJob500,
-  IPageFlinkJob,
   ListFlinkJobs400,
   ListFlinkJobs500,
   ListFlinkJobsParams,
+  PageResponseFlinkJob,
   SavepointRequest,
   StartFlinkJob400,
   StartFlinkJob500,
@@ -336,9 +336,9 @@ export const useDeleteFlinkJob = <TError = DeleteFlinkJob400 | DeleteFlinkJob500
 /**
  * @summary 分页查询作业列表
  */
-export const listFlinkJobs = async (params?: ListFlinkJobsParams, options?: RequestInit): Promise<IPageFlinkJob> => {
+export const listFlinkJobs = async (params?: ListFlinkJobsParams, options?: RequestInit): Promise<PageResponseFlinkJob> => {
 
-  return customFetch<IPageFlinkJob>(getListFlinkJobsUrl(params),
+  return customFetch<PageResponseFlinkJob>(getListFlinkJobsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -495,25 +495,25 @@ export const useSubmitFlinkJob = <TError = SubmitFlinkJob400 | SubmitFlinkJob500
       > => {
       return useMutation(getSubmitFlinkJobMutationOptions(options), queryClient);
     }
-    export const getStartFlinkJobUrl = (id: number,) => {
+    export const getSubmitAndStartFlinkJobUrl = () => {
 
 
 
 
-  return `/api/flink/jobs/${id}/start`
+  return `/api/flink/jobs:submit`
 }
 
 /**
- * @summary 启动作业
+ * @summary 创建并启动作业
  */
-export const startFlinkJob = async (id: number, options?: RequestInit): Promise<FlinkJob> => {
+export const submitAndStartFlinkJob = async (flinkJobRequest: FlinkJobRequest, options?: RequestInit): Promise<FlinkJob> => {
 
-  return customFetch<FlinkJob>(getStartFlinkJobUrl(id),
+  return customFetch<FlinkJob>(getSubmitAndStartFlinkJobUrl(),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(flinkJobRequest)
   }
 );}
 
@@ -521,11 +521,11 @@ export const startFlinkJob = async (id: number, options?: RequestInit): Promise<
 
 
 
-export const getStartFlinkJobMutationOptions = <TError = StartFlinkJob400 | StartFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof startFlinkJob>>, TError,{id: number}, TContext> => {
+export const getSubmitAndStartFlinkJobMutationOptions = <TError = SubmitAndStartFlinkJob400 | SubmitAndStartFlinkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitAndStartFlinkJob>>, TError,{data: FlinkJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitAndStartFlinkJob>>, TError,{data: FlinkJobRequest}, TContext> => {
 
-const mutationKey = ['startFlinkJob'];
+const mutationKey = ['submitAndStartFlinkJob'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -535,10 +535,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startFlinkJob>>, {id: number}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitAndStartFlinkJob>>, {data: FlinkJobRequest}> = (props) => {
+          const {data} = props ?? {};
 
-          return  startFlinkJob(id,requestOptions)
+          return  submitAndStartFlinkJob(data,requestOptions)
         }
 
 
@@ -548,29 +548,29 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type StartFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof startFlinkJob>>>
-
-    export type StartFlinkJobMutationError = StartFlinkJob400 | StartFlinkJob500
+    export type SubmitAndStartFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof submitAndStartFlinkJob>>>
+    export type SubmitAndStartFlinkJobMutationBody = FlinkJobRequest
+    export type SubmitAndStartFlinkJobMutationError = SubmitAndStartFlinkJob400 | SubmitAndStartFlinkJob500
 
     /**
- * @summary 启动作业
+ * @summary 创建并启动作业
  */
-export const useStartFlinkJob = <TError = StartFlinkJob400 | StartFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useSubmitAndStartFlinkJob = <TError = SubmitAndStartFlinkJob400 | SubmitAndStartFlinkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitAndStartFlinkJob>>, TError,{data: FlinkJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof startFlinkJob>>,
+        Awaited<ReturnType<typeof submitAndStartFlinkJob>>,
         TError,
-        {id: number},
+        {data: FlinkJobRequest},
         TContext
       > => {
-      return useMutation(getStartFlinkJobMutationOptions(options), queryClient);
+      return useMutation(getSubmitAndStartFlinkJobMutationOptions(options), queryClient);
     }
     export const getTriggerFlinkSavepointUrl = (id: number,) => {
 
 
 
 
-  return `/api/flink/jobs/${id}/savepoints`
+  return `/api/flink/jobs/${id}:triggerSavepoint`
 }
 
 /**
@@ -636,12 +636,82 @@ export const useTriggerFlinkSavepoint = <TError = TriggerFlinkSavepoint400 | Tri
       > => {
       return useMutation(getTriggerFlinkSavepointMutationOptions(options), queryClient);
     }
+    export const getStartFlinkJobUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/jobs/${id}:start`
+}
+
+/**
+ * @summary 启动作业
+ */
+export const startFlinkJob = async (id: number, options?: RequestInit): Promise<FlinkJob> => {
+
+  return customFetch<FlinkJob>(getStartFlinkJobUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartFlinkJobMutationOptions = <TError = StartFlinkJob400 | StartFlinkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startFlinkJob>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['startFlinkJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startFlinkJob>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  startFlinkJob(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof startFlinkJob>>>
+
+    export type StartFlinkJobMutationError = StartFlinkJob400 | StartFlinkJob500
+
+    /**
+ * @summary 启动作业
+ */
+export const useStartFlinkJob = <TError = StartFlinkJob400 | StartFlinkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startFlinkJob>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getStartFlinkJobMutationOptions(options), queryClient);
+    }
     export const getCancelFlinkJobUrl = (id: number,) => {
 
 
 
 
-  return `/api/flink/jobs/${id}/cancel`
+  return `/api/flink/jobs/${id}:cancel`
 }
 
 /**
@@ -705,74 +775,4 @@ export const useCancelFlinkJob = <TError = CancelFlinkJob400 | CancelFlinkJob500
         TContext
       > => {
       return useMutation(getCancelFlinkJobMutationOptions(options), queryClient);
-    }
-    export const getSubmitAndStartFlinkJobUrl = () => {
-
-
-
-
-  return `/api/flink/jobs/submit`
-}
-
-/**
- * @summary 创建并启动作业
- */
-export const submitAndStartFlinkJob = async (flinkJobRequest: FlinkJobRequest, options?: RequestInit): Promise<FlinkJob> => {
-
-  return customFetch<FlinkJob>(getSubmitAndStartFlinkJobUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(flinkJobRequest)
-  }
-);}
-
-
-
-
-
-export const getSubmitAndStartFlinkJobMutationOptions = <TError = SubmitAndStartFlinkJob400 | SubmitAndStartFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitAndStartFlinkJob>>, TError,{data: FlinkJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof submitAndStartFlinkJob>>, TError,{data: FlinkJobRequest}, TContext> => {
-
-const mutationKey = ['submitAndStartFlinkJob'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitAndStartFlinkJob>>, {data: FlinkJobRequest}> = (props) => {
-          const {data} = props ?? {};
-
-          return  submitAndStartFlinkJob(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SubmitAndStartFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof submitAndStartFlinkJob>>>
-    export type SubmitAndStartFlinkJobMutationBody = FlinkJobRequest
-    export type SubmitAndStartFlinkJobMutationError = SubmitAndStartFlinkJob400 | SubmitAndStartFlinkJob500
-
-    /**
- * @summary 创建并启动作业
- */
-export const useSubmitAndStartFlinkJob = <TError = SubmitAndStartFlinkJob400 | SubmitAndStartFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitAndStartFlinkJob>>, TError,{data: FlinkJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof submitAndStartFlinkJob>>,
-        TError,
-        {data: FlinkJobRequest},
-        TContext
-      > => {
-      return useMutation(getSubmitAndStartFlinkJobMutationOptions(options), queryClient);
     }

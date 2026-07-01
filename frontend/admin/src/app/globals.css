@@ -136,3 +136,14 @@ a {
   background-size: 32px 32px;
   animation: stream-flow 8s linear infinite;
 }
+
+/* 强制覆盖 CodeMirror 6 的行号背景和数字颜色，确保为高亮/亮色主题 */
+.cm-editor .cm-gutters {
+  background-color: #f1f5f9 !important;
+  color: #475569 !important;
+  border-right: 1px solid #cbd5e1 !important;
+}
+
+.cm-editor .cm-gutter-element {
+  color: #475569 !important;
+}

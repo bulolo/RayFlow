@@ -3,6 +3,7 @@ package com.rayflow.server.controller;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.dto.FlussTopicRequest;
 import com.rayflow.server.model.entity.FlussTopic;
+import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.FlussTopicService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -10,8 +11,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 /**
  * Fluss 管理
@@ -26,8 +25,12 @@ public class FlussController {
 
     @Operation(summary = "获取 Topic 列表", operationId = "listFlussTopics")
     @GetMapping
-    public R<List<FlussTopic>> list(@RequestParam(required = false) Long catalogId) {
-        return R.ok(flussTopicService.listTopics(catalogId));
+    public R<PageResponse<FlussTopic>> list(
+            @RequestParam(name = "catalog_id", required = false) Long catalogId,
+            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return R.ok(PageResponse.of(flussTopicService.listTopics(catalogId), isPager, page, size));
     }
 
     @Operation(summary = "获取 Topic 详情", operationId = "getFlussTopic")

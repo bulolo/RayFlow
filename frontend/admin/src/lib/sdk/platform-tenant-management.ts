@@ -32,6 +32,8 @@ import type {
   DeletePlatformTenant500,
   ListPlatformTenants400,
   ListPlatformTenants500,
+  ListPlatformTenantsParams,
+  PageResponseTenantResponse,
   TenantRequest,
   TenantResponse,
   UpdatePlatformTenant400,
@@ -202,20 +204,27 @@ export const useDeletePlatformTenant = <TError = DeletePlatformTenant400 | Delet
       > => {
       return useMutation(getDeletePlatformTenantMutationOptions(options), queryClient);
     }
-    export const getListPlatformTenantsUrl = () => {
+    export const getListPlatformTenantsUrl = (params?: ListPlatformTenantsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/platform/tenants`
+  return stringifiedParams.length > 0 ? `/api/platform/tenants?${stringifiedParams}` : `/api/platform/tenants`
 }
 
 /**
  * @summary 获取平台组织列表
  */
-export const listPlatformTenants = async ( options?: RequestInit): Promise<TenantResponse[]> => {
+export const listPlatformTenants = async (params?: ListPlatformTenantsParams, options?: RequestInit): Promise<PageResponseTenantResponse> => {
 
-  return customFetch<TenantResponse[]>(getListPlatformTenantsUrl(),
+  return customFetch<PageResponseTenantResponse>(getListPlatformTenantsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -228,23 +237,23 @@ export const listPlatformTenants = async ( options?: RequestInit): Promise<Tenan
 
 
 
-export const getListPlatformTenantsQueryKey = () => {
+export const getListPlatformTenantsQueryKey = (params?: ListPlatformTenantsParams,) => {
     return [
-    `/api/platform/tenants`
+    `/api/platform/tenants`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListPlatformTenantsQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListPlatformTenantsQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants500>(params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListPlatformTenantsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListPlatformTenantsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlatformTenants>>> = ({ signal }) => listPlatformTenants({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlatformTenants>>> = ({ signal }) => listPlatformTenants(params, { signal, ...requestOptions });
 
 
 
@@ -258,7 +267,7 @@ export type ListPlatformTenantsQueryError = ListPlatformTenants400 | ListPlatfor
 
 
 export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants500>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>> & Pick<
+ params: undefined |  ListPlatformTenantsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPlatformTenants>>,
           TError,
@@ -268,7 +277,7 @@ export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPla
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>> & Pick<
+ params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPlatformTenants>>,
           TError,
@@ -278,7 +287,7 @@ export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPla
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -286,11 +295,11 @@ export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPla
  */
 
 export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListPlatformTenantsQueryOptions(options)
+  const queryOptions = getListPlatformTenantsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

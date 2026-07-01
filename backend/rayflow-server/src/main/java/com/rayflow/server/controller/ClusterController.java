@@ -4,6 +4,7 @@ import com.rayflow.common.result.R;
 import com.rayflow.server.model.dto.FlinkClusterCheckResponse;
 import com.rayflow.server.model.dto.FlinkClusterRequest;
 import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.FlinkClusterService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -11,8 +12,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 /**
  * Flink 集群管理
@@ -27,8 +26,11 @@ public class ClusterController {
 
     @Operation(summary = "获取集群列表", operationId = "listFlinkClusters")
     @GetMapping
-    public R<List<FlinkCluster>> list() {
-        return R.ok(clusterService.listCurrentTenantClusters());
+    public R<PageResponse<FlinkCluster>> list(
+            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return R.ok(PageResponse.of(clusterService.listCurrentTenantClusters(), isPager, page, size));
     }
 
     @Operation(summary = "获取集群详情", operationId = "getFlinkCluster")
@@ -52,7 +54,7 @@ public class ClusterController {
     }
 
     @Operation(summary = "检查集群连通性", operationId = "checkFlinkCluster")
-    @PostMapping("/{id}/check")
+    @PostMapping("/{id}:check")
     public R<FlinkClusterCheckResponse> check(@PathVariable Long id) {
         return R.ok(clusterService.checkCluster(id));
     }

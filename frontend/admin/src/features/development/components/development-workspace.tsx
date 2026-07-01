@@ -4,10 +4,19 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Folder,
   FolderPlus,
+  Camera,
+  CheckSquare,
+  Pencil,
+  Play,
   Plus,
   RefreshCw,
   Search,
+  Square,
   Trash2,
+  X,
+  PanelLeftClose,
+  PanelRightClose,
+  Loader2,
 } from 'lucide-react';
 import {
   type FlinkJob,
@@ -29,11 +38,12 @@ import {
   useUpdateVariable,
   useVariables,
 } from '@/lib/variables';
-import { Button, Field, Modal, SelectField } from '@/components/ui';
+import { Badge, Button, Field, Modal, SelectField } from '@/components/ui';
+import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { VariablesPanel } from '@/features/development/components/variables-panel';
 import { JobGroupNode } from '@/features/development/components/job-group-node';
 import { JobTreeItem } from '@/features/development/components/job-tree-item';
-import { LeftPanelTabs, RightPanelTabs, type LeftPanelTab, type RightPanelTab } from '@/features/development/components/panel-rails';
+import { LeftPanelTabs, RightPanelTabs, type DevelopmentViewMode, type LeftPanelTab, type RightPanelTab } from '@/features/development/components/panel-rails';
 import {
   JarConfigPanel,
   JobInfoPanel,
@@ -62,7 +72,85 @@ import { fallbackJobs } from '@/lib/mock';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { toast } from 'sonner';
 
-export function DevelopmentWorkspace() {
+function jobStatusLabel(status?: string) {
+  const labels: Record<string, string> = {
+    CREATED: '已创建',
+    PENDING: '等待中',
+    RUNNING: '运行中',
+    FINISHED: '已完成',
+    FAILED: '失败',
+    ERROR: '异常',
+    CANCELED: '已取消',
+    CANCELLED: '已取消',
+    STOPPED: '已取消',
+  };
+  return status ? labels[status] ?? '未知状态' : '未知状态';
+}
+
+function jobStatusTone(status?: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
+  if (status === 'RUNNING' || status === 'FINISHED') return 'success';
+  if (status === 'CREATED' || status === 'PENDING') return 'warning';
+  if (status === 'FAILED' || status === 'ERROR') return 'danger';
+  if (status === 'CANCELED' || status === 'CANCELLED' || status === 'STOPPED') return 'neutral';
+  return 'info';
+}
+
+function jobTypeLabel(type?: string) {
+  const labels: Record<string, string> = {
+    SQL: 'SQL',
+    JAR: 'JAR',
+    PYTHON: 'Python',
+  };
+  return type ? labels[type] ?? '其他' : '未分类';
+}
+
+function submitTypeLabel(type?: string) {
+  const labels: Record<string, string> = {
+    REST: 'REST',
+    SQL_GATEWAY: 'SQL Gateway',
+    RUNNER: 'Runner',
+  };
+  return type ? labels[type] ?? '其他' : '未配置';
+}
+
+type OpsStatusFilter = 'all' | 'running' | 'abnormal' | 'created' | 'canceled' | 'finished';
+type OpsTypeFilter = 'all' | 'SQL' | 'JAR' | 'PYTHON';
+
+const opsStatusFilters: OpsStatusFilter[] = ['all', 'running', 'abnormal', 'created', 'canceled', 'finished'];
+const opsTypeFilters: OpsTypeFilter[] = ['all', 'SQL', 'JAR', 'PYTHON'];
+
+function opsStatusFilterLabel(filter: OpsStatusFilter) {
+  const labels: Record<OpsStatusFilter, string> = {
+    all: '全部',
+    running: '运行中',
+    abnormal: '异常',
+    created: '已创建',
+    canceled: '已取消',
+    finished: '已完成',
+  };
+  return labels[filter];
+}
+
+function opsStatusParam(filter: OpsStatusFilter) {
+  if (filter === 'all') return undefined;
+  if (filter === 'abnormal') return 'FAILED,ERROR';
+  if (filter === 'canceled') return 'CANCELED,CANCELLED';
+  if (filter === 'finished') return 'FINISHED';
+  return filter.toUpperCase();
+}
+
+function opsTypeFilterLabel(filter: OpsTypeFilter) {
+  if (filter === 'all') return '全部';
+  return jobTypeLabel(filter);
+}
+
+export function DevelopmentWorkspace({
+  viewMode,
+  onViewModeChange,
+}: {
+  onViewModeChange: (mode: DevelopmentViewMode) => void;
+  viewMode: DevelopmentViewMode;
+}) {
   const hasToken = useAuthTokenState();
   const [selectedJobId, setSelectedJobId] = useState<number | null>(null);
   const [leftPanelTab, setLeftPanelTab] = useState<LeftPanelTab>('jobs');
@@ -79,15 +167,24 @@ export function DevelopmentWorkspace() {
   const [customGroups, setCustomGroups] = useState<string[]>([]);
   const [newJob, setNewJob] = useState<FlinkJobRequest>(emptyJobForm());
   const [savepointJob, setSavepointJob] = useState<FlinkJob | null>(null);
+  const [batchSavepointJobs, setBatchSavepointJobs] = useState<ExtendedFlinkJob[]>([]);
   const [savepointTarget, setSavepointTarget] = useState('');
   const [savepointCancel, setSavepointCancel] = useState(false);
+  const [opsStatusFilter, setOpsStatusFilter] = useState<OpsStatusFilter>('all');
+  const [opsFilterOpen, setOpsFilterOpen] = useState(false);
+  const [opsSelectionMode, setOpsSelectionMode] = useState(false);
+  const [opsKeyword, setOpsKeyword] = useState('');
+  const [opsTypeFilter, setOpsTypeFilter] = useState<OpsTypeFilter>('all');
+  const [opsPage, setOpsPage] = useState(1);
+  const [opsPageSize, setOpsPageSize] = useState(10);
+  const [selectedOpsJobIds, setSelectedOpsJobIds] = useState<number[]>([]);
   const [previewData, setPreviewData] = useState<PreviewData | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(360);
   const [settingsWidth, setSettingsWidth] = useState(380);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [settingsCollapsed, setSettingsCollapsed] = useState(false);
-  const [previewHeight, setPreviewHeight] = useState(224);
+  const [previewHeight, setPreviewHeight] = useState(36);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [rightPanelTab, setRightPanelTab] = useState<RightPanelTab>('config');
   const [draggingJobId, setDraggingJobId] = useState<number | null>(null);
@@ -113,8 +210,19 @@ export function DevelopmentWorkspace() {
     title: string;
   } | null>(null);
 
-  const clusters = useListFlinkClusters({ query: { enabled: hasToken } });
-  const jobs = useListFlinkJobs({ current: 1, size: 100 }, { query: { enabled: hasToken } });
+  const clusters = useListFlinkClusters(undefined, { query: { enabled: hasToken } });
+  const jobs = useListFlinkJobs({ is_pager: 0, page: 1, size: 100 }, { query: { enabled: hasToken } });
+  const opsJobs = useListFlinkJobs(
+    {
+      is_pager: 1,
+      page: opsPage,
+      size: opsPageSize,
+      keyword: opsKeyword.trim() || undefined,
+      status: opsStatusParam(opsStatusFilter),
+      job_type: opsTypeFilter === 'all' ? undefined : opsTypeFilter,
+    },
+    { query: { enabled: hasToken && viewMode === 'ops' } },
+  );
   const submitJob = useSubmitFlinkJob();
   const updateJob = useUpdateFlinkJob();
   const deleteJob = useDeleteFlinkJob();
@@ -122,11 +230,12 @@ export function DevelopmentWorkspace() {
   const triggerSavepoint = useTriggerFlinkSavepoint();
   const previewSql = useExecuteFlinkSqlPreview();
   const variables = useVariables();
+  const [operatingJobIds, setOperatingJobIds] = useState<Record<number, 'run' | 'cancel' | 'savepoint' | 'delete' | boolean>>({});
   const createVariable = useCreateVariable();
   const updateVariable = useUpdateVariable();
   const deleteVariable = useDeleteVariable();
 
-  const clusterList = useMemo(() => clusters.data ?? [], [clusters.data]);
+  const clusterList = useMemo(() => clusters.data?.list ?? [], [clusters.data]);
   const firstClusterId = clusterList[0]?.id;
   const baseJobs = hasToken ? normalizeJobs(jobs.data) : fallbackJobs;
   const currentJobs = useMemo(
@@ -139,6 +248,30 @@ export function DevelopmentWorkspace() {
     if (!keyword) return true;
     return `${job.jobName ?? ''} ${job.status ?? ''} ${job.jobType ?? ''}`.toLowerCase().includes(keyword);
   });
+  const opsRows = useMemo(() => normalizeJobs(opsJobs.data), [opsJobs.data]);
+  const selectedOpsJobs = useMemo(
+    () => opsRows.filter((job) => job.id && selectedOpsJobIds.includes(job.id)),
+    [opsRows, selectedOpsJobIds],
+  );
+  const opsTotal = opsJobs.data?.pagination?.total ?? opsRows.length;
+  const resolvedOpsPageSize = opsJobs.data?.pagination?.size ?? opsPageSize;
+  const opsPageCount = Math.max(1, Math.ceil(opsTotal / resolvedOpsPageSize));
+  const opsFilterOptions = useMemo(
+    () =>
+      opsStatusFilters.map((filter) => ({
+        key: filter,
+        label: opsStatusFilterLabel(filter),
+      })),
+    [],
+  );
+  const opsTypeFilterOptions = useMemo(
+    () =>
+      opsTypeFilters.map((filter) => ({
+        key: filter,
+        label: opsTypeFilterLabel(filter),
+      })),
+    [],
+  );
   const jobGroups = useMemo(() => {
     const groupNames = new Set<string>(customGroups);
     const groups = new Map<string, ExtendedFlinkJob[]>();
@@ -159,6 +292,7 @@ export function DevelopmentWorkspace() {
     [filteredJobs],
   );
   const clusterNameById = useMemo(() => new Map(clusterList.map((cluster) => [cluster.id, cluster.clusterName])), [clusterList]);
+  const clusterAddressById = useMemo(() => new Map(clusterList.map((cluster) => [cluster.id, cluster.address])), [clusterList]);
   const saving = submitJob.isPending || updateJob.isPending;
   const isRunning = selectedJob?.status === 'RUNNING';
   const isSql = draft.jobType === 'SQL';
@@ -170,7 +304,7 @@ export function DevelopmentWorkspace() {
     if (!hasRunningJob) return;
 
     const timer = setInterval(() => {
-      jobs.refetch();
+      void Promise.all([jobs.refetch(), opsJobs.refetch()]);
     }, 3000);
 
     return () => clearInterval(timer);
@@ -232,7 +366,7 @@ export function DevelopmentWorkspace() {
   const sqlSchema = useMemo(() => extractSqlSchema(draft.content ?? ''), [draft.content]);
 
   async function startFlinkJob(id: number) {
-    return customFetch<FlinkJob>(`/api/flink/jobs/${id}/start`, { method: 'POST' });
+    return customFetch<FlinkJob>(`/api/flink/jobs/${id}:start`, { method: 'POST' });
   }
 
   function startHorizontalResize(
@@ -265,7 +399,7 @@ export function DevelopmentWorkspace() {
     const startY = event.clientY;
     const startHeight = previewHeight;
     const handleMove = (moveEvent: MouseEvent) => {
-      setPreviewHeight(Math.min(420, Math.max(140, startHeight + startY - moveEvent.clientY)));
+      setPreviewHeight(Math.min(420, Math.max(36, startHeight + startY - moveEvent.clientY)));
     };
     const handleUp = () => {
       window.removeEventListener('mousemove', handleMove);
@@ -290,7 +424,7 @@ export function DevelopmentWorkspace() {
     }
     try {
       const created = await submitJob.mutateAsync({ data: newJob });
-      await jobs.refetch();
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
       if (created.id) setSelectedJobId(created.id);
       setCreateOpen(false);
       toast.success(`作业「${newJob.jobName}」已创建`);
@@ -310,7 +444,7 @@ export function DevelopmentWorkspace() {
     }
     try {
       await updateJob.mutateAsync({ id: selectedJob.id, data: draft });
-      await jobs.refetch();
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
       toast.success(`作业「${draft.jobName}」已保存`);
     } catch (error) {
       toast.error(getErrorMessage(error, '保存作业失败'));
@@ -322,11 +456,43 @@ export function DevelopmentWorkspace() {
     try {
       await handleSave();
       await startFlinkJob(selectedJob.id);
-      await jobs.refetch();
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
       toast.success(`作业「${draft.jobName}」已提交到 Flink`);
     } catch (error) {
-      await jobs.refetch();
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
       toast.error(getErrorMessage(error, '启动作业失败'));
+    }
+  }
+
+  async function handleRunJob(job: FlinkJob) {
+    if (!job.id) return;
+    setOperatingJobIds(prev => ({ ...prev, [job.id!]: 'run' }));
+    try {
+      await startFlinkJob(job.id);
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
+      toast.success(`作业「${job.jobName ?? job.id}」已提交到 Flink`);
+    } catch (error) {
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
+      toast.error(getErrorMessage(error, '启动作业失败'));
+    } finally {
+      setOperatingJobIds(prev => {
+        const next = { ...prev };
+        delete next[job.id!];
+        return next;
+      });
+    }
+  }
+
+  async function handleBatchRunJobs(rows: ExtendedFlinkJob[]) {
+    const runnable = rows.filter((job) => job.id && job.status !== 'RUNNING');
+    if (!runnable.length) return;
+    try {
+      await Promise.all(runnable.map((job) => startFlinkJob(job.id!)));
+      setSelectedOpsJobIds([]);
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
+      toast.success(`已启动 ${runnable.length} 个作业`);
+    } catch (error) {
+      toast.error(getErrorMessage(error, '批量启动失败'));
     }
   }
 
@@ -339,14 +505,70 @@ export function DevelopmentWorkspace() {
       onConfirm: async () => {
         try {
           await cancelJob.mutateAsync({ id: selectedJob.id! });
-          await jobs.refetch();
-          toast.success(`作业「${selectedJob.jobName}」已停止`);
+          await Promise.all([jobs.refetch(), opsJobs.refetch()]);
+          toast.success(`作业「${selectedJob.jobName}」已取消`);
           setConfirmDialog(null);
         } catch (error) {
           toast.error(getErrorMessage(error, '停止作业失败，请确认 Flink Job ID 已配置且集群在线'));
         }
       },
     });
+  }
+
+  async function handleCancelJob(job: FlinkJob) {
+    if (!job.id) return;
+    setConfirmDialog({
+      title: '停止 Flink 作业',
+      description: `确认停止并取消运行 Flink 作业「${job.jobName ?? job.id}」？`,
+      submitLabel: '停止作业',
+      onConfirm: async () => {
+        setOperatingJobIds(prev => ({ ...prev, [job.id!]: 'cancel' }));
+        try {
+          await cancelJob.mutateAsync({ id: job.id! });
+          await Promise.all([jobs.refetch(), opsJobs.refetch()]);
+          toast.success(`作业「${job.jobName ?? job.id}」已取消`);
+          setConfirmDialog(null);
+        } catch (error) {
+          toast.error(getErrorMessage(error, '停止作业失败，请确认 Flink Job ID 已配置且集群在线'));
+        } finally {
+          setOperatingJobIds(prev => {
+            const next = { ...prev };
+            delete next[job.id!];
+            return next;
+          });
+        }
+      },
+    });
+  }
+
+  function handleBatchCancelJobs(rows: ExtendedFlinkJob[]) {
+    const runningRows = rows.filter((job) => job.id && job.status === 'RUNNING');
+    if (!runningRows.length) return;
+    setConfirmDialog({
+      title: '批量取消作业',
+      description: `确认取消 ${runningRows.length} 个运行中的作业？`,
+      submitLabel: '确认取消',
+      onConfirm: async () => {
+        await Promise.all(runningRows.map((job) => cancelJob.mutateAsync({ id: job.id! })));
+        setSelectedOpsJobIds([]);
+        await Promise.all([jobs.refetch(), opsJobs.refetch()]);
+        toast.success(`已取消 ${runningRows.length} 个作业`);
+      },
+    });
+  }
+
+  function openBatchSavepoint(rows: ExtendedFlinkJob[]) {
+    const runningRows = rows.filter((job) => job.id && job.status === 'RUNNING');
+    if (!runningRows.length) return;
+    setBatchSavepointJobs(runningRows);
+    setSavepointJob(null);
+    setSavepointTarget('');
+    setSavepointCancel(false);
+  }
+
+  function handleEditJob(job: FlinkJob) {
+    if (job.id) setSelectedJobId(job.id);
+    onViewModeChange('develop');
   }
 
   async function handleDelete(job: FlinkJob) {
@@ -356,14 +578,21 @@ export function DevelopmentWorkspace() {
       description: `确认删除 Flink 作业「${job.jobName ?? job.id}」？此操作只删除 RayFlow 内的作业配置。`,
       submitLabel: '删除作业',
       onConfirm: async () => {
+        setOperatingJobIds(prev => ({ ...prev, [job.id!]: 'delete' }));
         try {
           await deleteJob.mutateAsync({ id: job.id! });
-          await jobs.refetch();
+          await Promise.all([jobs.refetch(), opsJobs.refetch()]);
           if (selectedJobId === job.id) setSelectedJobId(null);
           toast.success(`作业「${job.jobName}」已删除`);
           setConfirmDialog(null);
         } catch (error) {
           toast.error(getErrorMessage(error, '删除作业失败'));
+        } finally {
+          setOperatingJobIds(prev => {
+            const next = { ...prev };
+            delete next[job.id!];
+            return next;
+          });
         }
       },
     });
@@ -508,7 +737,7 @@ export function DevelopmentWorkspace() {
         },
       });
       setJobGroupOverrides((prev) => ({ ...prev, [job.id!]: nextGroup }));
-      await jobs.refetch();
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
       toast.success(`作业「${job.jobName}」已移动到「${nextGroup || '根目录'}」`);
     } catch (error) {
       toast.error(getErrorMessage(error, '移动作业失败'));
@@ -613,7 +842,7 @@ export function DevelopmentWorkspace() {
         return next;
       });
 
-      await jobs.refetch();
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
       toast.success(`目录「${groupName}」已移动到「${normalizedTarget}」`);
     } catch (error) {
       toast.error(getErrorMessage(error, '移动目录失败'));
@@ -710,7 +939,7 @@ export function DevelopmentWorkspace() {
         return next;
       });
 
-      await jobs.refetch();
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
       toast.success(`目录「${groupName}」已移动到根目录`);
     } catch (error) {
       toast.error(getErrorMessage(error, '移动目录失败'));
@@ -829,7 +1058,7 @@ export function DevelopmentWorkspace() {
       setEditingGroupPath('');
       setEditGroupName('');
       setEditGroupParent('');
-      await jobs.refetch();
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
       toast.success('目录已更新');
     } catch (error) {
       toast.error(getErrorMessage(error, '更新目录失败'));
@@ -924,7 +1153,7 @@ export function DevelopmentWorkspace() {
           if (selectedJobId && deletableRows.some((job) => job.id === selectedJobId)) {
             setSelectedJobId(null);
           }
-          await jobs.refetch();
+          await Promise.all([jobs.refetch(), opsJobs.refetch()]);
           toast.success(rows.length ? `目录「${group}」及 ${rows.length} 个作业已删除` : `目录「${group}」已删除`);
           setConfirmDialog(null);
         } catch (error) {
@@ -942,6 +1171,9 @@ export function DevelopmentWorkspace() {
     if (!draft.content?.trim()) {
       toast.error('请输入 SQL 内容');
       return;
+    }
+    if (previewHeight < 140) {
+      setPreviewHeight(224);
     }
     setPreviewLoading(true);
     setPreviewData(null);
@@ -969,31 +1201,81 @@ export function DevelopmentWorkspace() {
   }
 
   async function handleTriggerSavepoint() {
-    if (!savepointJob?.id) return;
+    const targetJobs = (batchSavepointJobs.length ? batchSavepointJobs : savepointJob ? [savepointJob] : [])
+      .filter((job) => job.id);
+    if (!targetJobs.length) return;
+    setOperatingJobIds(prev => {
+      const next = { ...prev };
+      targetJobs.forEach(job => { next[job.id!] = 'savepoint'; });
+      return next;
+    });
     try {
-      await triggerSavepoint.mutateAsync({
-        id: savepointJob.id,
+      await Promise.all(targetJobs.map((job) => triggerSavepoint.mutateAsync({
+        id: job.id!,
         data: {
           targetDirectory: savepointTarget.trim() || undefined,
           cancelJob: savepointCancel,
         },
-      });
+      })));
       setSavepointJob(null);
+      setBatchSavepointJobs([]);
+      setSelectedOpsJobIds([]);
       setSavepointTarget('');
       setSavepointCancel(false);
-      await jobs.refetch();
-      toast.success('Savepoint 触发成功');
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
+      toast.success(targetJobs.length > 1 ? `已触发 ${targetJobs.length} 个 Savepoint` : 'Savepoint 触发成功');
     } catch (error) {
       toast.error(getErrorMessage(error, '触发 Savepoint 失败'));
+    } finally {
+      setOperatingJobIds(prev => {
+        const next = { ...prev };
+        targetJobs.forEach(job => { delete next[job.id!]; });
+        return next;
+      });
     }
   }
 
   async function handleRefreshJobs() {
     try {
-      await Promise.all([jobs.refetch(), clusters.refetch()]);
+      await Promise.all([jobs.refetch(), opsJobs.refetch(), clusters.refetch()]);
     } catch (error) {
       toast.error(getErrorMessage(error, '刷新失败'));
     }
+  }
+
+  function handleOpsFilterToggle() {
+    setOpsFilterOpen((current) => !current);
+  }
+
+  function handleOpsSelectionModeChange(enabled: boolean) {
+    setOpsSelectionMode(enabled);
+    setSelectedOpsJobIds([]);
+  }
+
+  function handleOpsFilterChange(filter: string) {
+    setOpsStatusFilter(filter as OpsStatusFilter);
+    setOpsPage(1);
+    setSelectedOpsJobIds([]);
+  }
+
+  function handleOpsTypeFilterChange(filter: string) {
+    setOpsTypeFilter(filter as OpsTypeFilter);
+    setOpsPage(1);
+    setSelectedOpsJobIds([]);
+  }
+
+  function handleOpsSearchChange(value: string) {
+    setOpsKeyword(value);
+    setOpsPage(1);
+    setSelectedOpsJobIds([]);
+  }
+
+  function handleOpsClearFilters() {
+    setOpsKeyword('');
+    setOpsStatusFilter('all');
+    setOpsTypeFilter('all');
+    setOpsPage(1);
+    setSelectedOpsJobIds([]);
   }
 
   async function handleCreateVariable(draftValue: { description: string; name: string; value: string }) {
@@ -1051,12 +1333,46 @@ export function DevelopmentWorkspace() {
     <>
       <div className="flex h-[calc(100vh-112px)] min-h-[720px] overflow-hidden rounded-lg border border-border-subtle bg-white shadow-card max-lg:h-[760px]">
         <aside
-          className="flex shrink-0 border-r border-slate-200 bg-zinc-50/60"
-          style={{ width: sidebarCollapsed ? 56 : sidebarWidth + 56 }}
+          className="flex shrink-0 bg-zinc-50/60"
+          style={{ width: sidebarCollapsed || viewMode === 'ops' ? 56 : sidebarWidth + 56 }}
         >
-          <LeftPanelTabs activeTab={leftPanelTab} collapsed={sidebarCollapsed} onChange={setLeftPanelTab} onToggle={toggleSidebar} />
-          {!sidebarCollapsed && leftPanelTab === 'jobs' && (
-            <div className="flex min-w-0 flex-1 flex-col border-l border-slate-200/80">
+          <LeftPanelTabs
+            activeTab={leftPanelTab}
+            collapsed={sidebarCollapsed}
+            onChange={(tab) => {
+              setLeftPanelTab(tab);
+              if (sidebarCollapsed) {
+                setSidebarCollapsed(false);
+              }
+            }}
+            onOpsClearFilters={handleOpsClearFilters}
+            onOpsFilterChange={handleOpsFilterChange}
+            onOpsSelectionModeChange={handleOpsSelectionModeChange}
+            onModeChange={(mode) => {
+              setOpsFilterOpen(false);
+              setOpsSelectionMode(false);
+              setSelectedOpsJobIds([]);
+              onViewModeChange(mode);
+            }}
+            onOpsFilterToggle={handleOpsFilterToggle}
+            onOpsSearchChange={handleOpsSearchChange}
+            onOpsTypeFilterChange={handleOpsTypeFilterChange}
+            onRefresh={() => void handleRefreshJobs()}
+            onToggle={toggleSidebar}
+            opsFilterOpen={opsFilterOpen}
+            opsFilterActive={opsStatusFilter !== 'all' || opsTypeFilter !== 'all' || Boolean(opsKeyword.trim())}
+            opsFilterLabel={opsStatusFilterLabel(opsStatusFilter)}
+            opsFilterOptions={opsFilterOptions}
+            opsFilterValue={opsStatusFilter}
+            opsSearch={opsKeyword}
+            opsSelectionMode={opsSelectionMode}
+            opsTypeFilterOptions={opsTypeFilterOptions}
+            opsTypeFilterValue={opsTypeFilter}
+            refreshing={jobs.isFetching || clusters.isFetching}
+            viewMode={viewMode}
+          />
+          {!sidebarCollapsed && viewMode === 'develop' && leftPanelTab === 'jobs' && (
+            <div className="flex min-w-0 flex-1 flex-col">
               <div className="flex h-14 items-center justify-between gap-2.5 border-b border-slate-200 bg-white px-3.5 shrink-0">
                 <div className="flex h-9 min-w-[180px] flex-1 items-center gap-1.5 rounded-lg border border-slate-200 bg-zinc-50/80 px-2.5">
                   <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
@@ -1203,8 +1519,8 @@ export function DevelopmentWorkspace() {
               </div>
             </div>
           )}
-          {!sidebarCollapsed && leftPanelTab === 'variables' && (
-            <div className="flex min-w-0 flex-1 flex-col border-l border-slate-200/80">
+          {!sidebarCollapsed && viewMode === 'develop' && leftPanelTab === 'variables' && (
+            <div className="flex min-w-0 flex-1 flex-col">
               <VariablesPanel
                 currentPlaceholders={sqlPlaceholders}
                 deleting={deleteVariable.isPending}
@@ -1217,7 +1533,7 @@ export function DevelopmentWorkspace() {
             </div>
           )}
         </aside>
-        {!sidebarCollapsed && (
+        {!sidebarCollapsed && viewMode === 'develop' && (
           <div
             role="separator"
             aria-orientation="vertical"
@@ -1252,6 +1568,46 @@ export function DevelopmentWorkspace() {
                 </div>
               </div>
             </section>
+          ) : viewMode === 'ops' ? (
+            <JobOpsView
+              clusterNameById={clusterNameById}
+              clusterAddressById={clusterAddressById}
+              jobs={opsRows}
+              keyword={opsKeyword}
+              loading={opsJobs.isLoading || opsJobs.isFetching}
+              operatingJobIds={operatingJobIds}
+              onCancel={handleCancelJob}
+              onDelete={handleDelete}
+              onEdit={handleEditJob}
+              onBatchCancel={handleBatchCancelJobs}
+              onBatchRun={handleBatchRunJobs}
+              onBatchSavepoint={openBatchSavepoint}
+              onKeywordChange={handleOpsSearchChange}
+              onRun={handleRunJob}
+              onSavepoint={(job) => {
+                setBatchSavepointJobs([]);
+                setSavepointJob(job);
+              }}
+              onPageChange={(nextPage) => {
+                setSelectedOpsJobIds([]);
+                setOpsPage(nextPage);
+              }}
+              onPageSizeChange={(nextSize) => {
+                setSelectedOpsJobIds([]);
+                setOpsPage(1);
+                setOpsPageSize(nextSize);
+              }}
+              page={opsPage}
+              pageCount={opsPageCount}
+              pageSize={opsPageSize}
+              selectionMode={opsSelectionMode}
+              selectedJobIds={selectedOpsJobIds}
+              selectedJobId={selectedJob?.id}
+              selectedJobs={selectedOpsJobs}
+              onSelectedJobIdsChange={setSelectedOpsJobIds}
+              onSelectionModeChange={handleOpsSelectionModeChange}
+              totalJobs={opsTotal}
+            />
           ) : (
             <div
               className="grid min-h-0 flex-1 bg-zinc-50/60"
@@ -1259,7 +1615,7 @@ export function DevelopmentWorkspace() {
             >
               <section
                 className="grid min-h-0 min-w-0 bg-white"
-                style={{ gridTemplateRows: isSql ? `minmax(0, 1fr) ${previewHeight}px` : 'minmax(0, 1fr)' }}
+                style={{ gridTemplateRows: isSql && previewHeight >= 36 ? `minmax(0, 1fr) ${previewHeight}px` : 'minmax(0, 1fr)' }}
               >
                 <div className="min-h-0 min-w-0">
                   {isSql ? (
@@ -1297,12 +1653,15 @@ export function DevelopmentWorkspace() {
                     />
                   )}
                 </div>
-                {isSql && (
+                {isSql && previewHeight >= 36 && (
                   <PreviewPanel
                     data={previewData}
                     loading={previewLoading}
                     onClear={() => setPreviewData(null)}
                     onResizeStart={startVerticalResize}
+                    onCollapse={() => setPreviewHeight(36)}
+                    onExpand={() => setPreviewHeight(224)}
+                    isCollapsed={previewHeight <= 36}
                   />
                 )}
               </section>
@@ -1325,13 +1684,20 @@ export function DevelopmentWorkspace() {
               >
                 {!settingsCollapsed && (
                   <div className="flex min-w-0 flex-1 flex-col">
-                    <div className="flex h-12 shrink-0 items-center border-b border-slate-200 bg-slate-50/50 backdrop-blur-sm px-3">
+                    <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50/50 backdrop-blur-sm px-3">
                       <div className="text-xs font-semibold text-slate-500">
                         {rightPanelTab === 'config' && '作业配置'}
                         {rightPanelTab === 'versions' && '历史版本'}
                         {rightPanelTab === 'savepoints' && '保存点'}
                         {rightPanelTab === 'info' && '作业信息'}
                       </div>
+                      <Button
+                        onClick={toggleSettingsPanel}
+                        className="h-7 w-7 shrink-0 rounded-lg border border-slate-200 bg-white p-0 hover:bg-slate-50 text-slate-650 active:scale-95 transition-all shadow-sm flex items-center justify-center"
+                        title="收起配置面板"
+                      >
+                        <PanelRightClose className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
                     <div className="flex-1 min-h-0 overflow-y-auto p-4">
                       {rightPanelTab === 'config' && (
@@ -1345,11 +1711,13 @@ export function DevelopmentWorkspace() {
                           isRunning={isRunning}
                           job={selectedJob}
                           onTrigger={() => selectedJob && setSavepointJob(selectedJob)}
+                          clusterAddress={selectedJob?.clusterId ? clusterAddressById.get(selectedJob.clusterId) : undefined}
                         />
                       )}
                       {rightPanelTab === 'info' && (
                         <JobInfoPanel
                           job={selectedJob}
+                          clusterAddress={selectedJob?.clusterId ? clusterAddressById.get(selectedJob.clusterId) : undefined}
                         />
                       )}
                     </div>
@@ -1545,10 +1913,15 @@ export function DevelopmentWorkspace() {
       </Modal>
 
       <Modal
-        onOpenChange={(open) => !open && setSavepointJob(null)}
-        open={Boolean(savepointJob)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSavepointJob(null);
+            setBatchSavepointJobs([]);
+          }
+        }}
+        open={Boolean(savepointJob) || batchSavepointJobs.length > 0}
         submitLabel="触发 Savepoint"
-        title={`触发 Savepoint · ${savepointJob?.jobName ?? ''}`}
+        title={batchSavepointJobs.length ? `批量触发 Savepoint · ${batchSavepointJobs.length} 个作业` : `触发 Savepoint · ${savepointJob?.jobName ?? ''}`}
         onSubmit={handleTriggerSavepoint}
         disabled={triggerSavepoint.isPending}
       >
@@ -1584,4 +1957,377 @@ export function DevelopmentWorkspace() {
       </Modal>
     </>
   );
+}
+
+function JobOpsView({
+  clusterNameById,
+  clusterAddressById,
+  jobs,
+  keyword,
+  loading,
+  operatingJobIds,
+  onBatchCancel,
+  onBatchRun,
+  onBatchSavepoint,
+  onCancel,
+  onDelete,
+  onEdit,
+  onKeywordChange,
+  onPageChange,
+  onPageSizeChange,
+  onRun,
+  onSavepoint,
+  page,
+  pageCount,
+  pageSize,
+  selectionMode,
+  selectedJobIds,
+  selectedJobId,
+  selectedJobs,
+  onSelectedJobIdsChange,
+  onSelectionModeChange,
+  totalJobs,
+}: {
+  clusterNameById: Map<number | undefined, string | undefined>;
+  clusterAddressById: Map<number | undefined, string | undefined>;
+  jobs: ExtendedFlinkJob[];
+  keyword: string;
+  loading: boolean;
+  operatingJobIds: Record<number, 'run' | 'cancel' | 'savepoint' | 'delete' | boolean>;
+  onBatchCancel: (jobs: ExtendedFlinkJob[]) => void;
+  onBatchRun: (jobs: ExtendedFlinkJob[]) => void;
+  onBatchSavepoint: (jobs: ExtendedFlinkJob[]) => void;
+  onCancel: (job: FlinkJob) => void;
+  onDelete: (job: FlinkJob) => void;
+  onEdit: (job: FlinkJob) => void;
+  onKeywordChange: (value: string) => void;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (size: number) => void;
+  onRun: (job: FlinkJob) => void;
+  onSavepoint: (job: FlinkJob) => void;
+  page: number;
+  pageCount: number;
+  pageSize: number;
+  selectionMode: boolean;
+  selectedJobIds: number[];
+  selectedJobId?: number;
+  selectedJobs: ExtendedFlinkJob[];
+  onSelectedJobIdsChange: (ids: number[]) => void;
+  onSelectionModeChange: (enabled: boolean) => void;
+  totalJobs: number;
+}) {
+  const selectableIds = jobs.map((job) => job.id).filter((id): id is number => Boolean(id));
+  const allCurrentPageSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedJobIds.includes(id));
+  const selectedRunningJobs = selectedJobs.filter((job) => job.status === 'RUNNING');
+  const selectedRunnableJobs = selectedJobs.filter((job) => job.status !== 'RUNNING');
+
+  function toggleAllCurrentPage(checked: boolean) {
+    if (checked) {
+      onSelectedJobIdsChange(Array.from(new Set([...selectedJobIds, ...selectableIds])));
+      return;
+    }
+    onSelectedJobIdsChange(selectedJobIds.filter((id) => !selectableIds.includes(id)));
+  }
+
+  function toggleJob(id: number, checked: boolean) {
+    if (checked) {
+      onSelectedJobIdsChange(Array.from(new Set([...selectedJobIds, id])));
+      return;
+    }
+    onSelectedJobIdsChange(selectedJobIds.filter((selectedId) => selectedId !== id));
+  }
+
+  return (
+    <section className="relative flex min-h-0 flex-1 flex-col bg-zinc-50/60">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4">
+        <div>
+          <div className="text-sm font-bold text-slate-900">作业运维列表</div>
+          <div className="text-xs font-medium text-slate-400">面向巡检、启动停止、保存点和快速编辑</div>
+        </div>
+      </div>
+      <div className={`min-h-0 flex-1 overflow-auto p-4 ${selectionMode ? 'pb-24' : ''}`}>
+        <div className="mb-4">
+          <TableToolbar
+            count={totalJobs}
+            onSearchChange={onKeywordChange}
+            searchPlaceholder="搜索作业名称、目录、状态或类型"
+            searchValue={keyword}
+          />
+        </div>
+        <TableShell>
+          <table className="w-full min-w-[940px] border-collapse text-left text-sm">
+            <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
+              <tr>
+                {selectionMode ? (
+                  <th className="w-10 px-5 py-3">
+                    <input
+                      aria-label="选择当前页作业"
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary/20"
+                      checked={allCurrentPageSelected}
+                      disabled={!selectableIds.length}
+                      onChange={(event) => toggleAllCurrentPage(event.target.checked)}
+                    />
+                  </th>
+                ) : null}
+                <th className="px-5 py-3 font-semibold">作业名称</th>
+                <th className="px-5 py-3 font-semibold">目录</th>
+                <th className="px-5 py-3 font-semibold">类型</th>
+                <th className="px-5 py-3 font-semibold">状态</th>
+                <th className="px-5 py-3 font-semibold">集群</th>
+                <th className="px-5 py-3 font-semibold">并行度</th>
+                <th className="px-5 py-3 font-semibold">提交方式</th>
+                <th className="px-5 py-3 font-semibold">Flink Job ID</th>
+                <th className="px-5 py-3 text-right font-semibold">操作</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-subtle bg-white">
+              {jobs.map((job) => {
+                const isRunningJob = job.status === 'RUNNING';
+                const isSelected = job.id === selectedJobId;
+                const isOperating = job.id ? Boolean(operatingJobIds[job.id]) : false;
+                const currentOperation = job.id ? operatingJobIds[job.id] : undefined;
+                return (
+                  <tr key={job.id ?? job.jobName} className={isSelected ? 'bg-primary/5' : 'transition-colors hover:bg-slate-50/50'}>
+                    {selectionMode ? (
+                      <td className="px-5 py-3">
+                        {job.id ? (
+                          <input
+                            aria-label={`选择作业 ${job.jobName ?? job.id}`}
+                            type="checkbox"
+                            className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary/20"
+                            checked={selectedJobIds.includes(job.id)}
+                            onChange={(event) => toggleJob(job.id!, event.target.checked)}
+                          />
+                        ) : null}
+                      </td>
+                    ) : null}
+                    <td className="max-w-[260px] px-5 py-3">
+                      <button
+                        type="button"
+                        onClick={() => onEdit(job)}
+                        className="block max-w-full truncate text-left text-sm font-bold text-slate-900 hover:text-primary"
+                        title={job.jobName}
+                      >
+                        {job.jobName || '未命名作业'}
+                      </button>
+                      {job.description ? (
+                        <div className="mt-0.5 truncate text-xs font-medium text-slate-400" title={job.description}>{job.description}</div>
+                      ) : null}
+                    </td>
+                    <td className="px-5 py-3 text-xs font-semibold text-slate-500">{normalizeGroupPath(job.jobGroup) || '未分组'}</td>
+                    <td className="px-5 py-3 text-xs font-semibold text-slate-600">{jobTypeLabel(job.jobType)}</td>
+                    <td className="px-5 py-3">
+                      <Badge tone={jobStatusTone(job.status)}>{jobStatusLabel(job.status)}</Badge>
+                    </td>
+                    <td className="max-w-[180px] truncate px-5 py-3 text-xs font-semibold text-slate-500" title={job.clusterId ? clusterNameById.get(job.clusterId) : undefined}>
+                      {job.clusterId ? clusterNameById.get(job.clusterId) || `集群 ${job.clusterId}` : '未绑定'}
+                    </td>
+                    <td className="px-5 py-3 text-xs font-semibold text-slate-500">{job.parallelism ?? 1}</td>
+                    <td className="px-5 py-3 text-xs font-semibold text-slate-500">{submitTypeLabel(job.submitType)}</td>
+                    {(() => {
+                      const address = job.clusterId ? clusterAddressById.get(job.clusterId) : undefined;
+                      if (job.flinkJobId && address) {
+                        return (
+                          <td className="max-w-[190px] truncate px-5 py-3 font-mono text-xs" title={job.flinkJobId}>
+                            <a
+                              href={getFlinkUiUrl(address, job)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline font-semibold"
+                            >
+                              {job.flinkJobId}
+                            </a>
+                          </td>
+                        );
+                      }
+                      return (
+                        <td className="max-w-[190px] truncate px-5 py-3 font-mono text-xs text-slate-500" title={job.flinkJobId}>
+                          {job.flinkJobId || '-'}
+                        </td>
+                      );
+                    })()}
+                    <td className="px-5 py-3">
+                      <div className="flex justify-end gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0"
+                          disabled={loading || isRunningJob || isOperating}
+                          aria-label="启动"
+                          title="启动"
+                          onClick={() => onRun(job)}
+                        >
+                          {currentOperation === 'run' ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Play className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0"
+                          disabled={loading || !isRunningJob || isOperating}
+                          aria-label="停止"
+                          title="停止"
+                          onClick={() => onCancel(job)}
+                        >
+                          {currentOperation === 'cancel' ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Square className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0"
+                          disabled={loading || !isRunningJob || isOperating}
+                          aria-label="保存点"
+                          title="保存点"
+                          onClick={() => onSavepoint(job)}
+                        >
+                          {currentOperation === 'savepoint' ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Camera className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0"
+                          disabled={isOperating}
+                          aria-label="编辑"
+                          title="编辑"
+                          onClick={() => onEdit(job)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
+                          disabled={loading || isRunningJob || isOperating}
+                          aria-label="删除"
+                          title="删除"
+                          onClick={() => onDelete(job)}
+                        >
+                          {currentOperation === 'delete' ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {!jobs.length ? (
+                <TableEmpty colSpan={selectionMode ? 10 : 9} message="当前筛选暂无作业，可在左侧筛选中切回「全部」" />
+              ) : null}
+            </tbody>
+          </table>
+          <TablePagination
+            disabled={loading}
+            end={Math.min(page * pageSize, totalJobs)}
+            onPageChange={onPageChange}
+            onPageSizeChange={onPageSizeChange}
+            page={page}
+            pageCount={pageCount}
+            pageSize={pageSize}
+            start={(page - 1) * pageSize + 1}
+            total={totalJobs}
+          />
+        </TableShell>
+      </div>
+      {selectionMode ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4">
+          <div className="pointer-events-auto flex h-12 max-w-full items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 shadow-md">
+            <div className="mr-1 flex h-8 items-center px-2 text-xs font-semibold text-slate-600">
+              已选 <span className="mx-1 text-sm font-bold text-slate-900">{selectedJobs.length}</span> 项
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 px-2 text-slate-500"
+              disabled={!selectedJobs.length}
+              onClick={() => onSelectedJobIdsChange([])}
+            >
+              <CheckSquare className="h-3.5 w-3.5" />
+              清空
+            </Button>
+            <div className="mx-1 h-5 w-px bg-slate-200" />
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 px-2.5 text-slate-600"
+              disabled={loading || !selectedRunnableJobs.length}
+              onClick={() => onBatchRun(selectedJobs)}
+            >
+              <Play className="h-3.5 w-3.5" />
+              启动
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 px-2.5 text-slate-600"
+              disabled={loading || !selectedRunningJobs.length}
+              onClick={() => onBatchCancel(selectedJobs)}
+            >
+              <Square className="h-3.5 w-3.5" />
+              取消
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 px-2.5 text-slate-600"
+              disabled={loading || !selectedRunningJobs.length}
+              onClick={() => onBatchSavepoint(selectedJobs)}
+            >
+              <Camera className="h-3.5 w-3.5" />
+              Savepoint
+            </Button>
+            <div className="mx-1 h-5 w-px bg-slate-200" />
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 px-2 text-slate-500"
+              onClick={() => onSelectionModeChange(false)}
+            >
+              <X className="h-3.5 w-3.5" />
+              退出选择
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+interface FlinkJobLinkInfo {
+  flinkJobId?: string;
+  status?: string;
+  executionMode?: string;
+}
+
+function getFlinkUiUrl(address: string, job: FlinkJobLinkInfo): string {
+  const flinkJobId = job.flinkJobId || '';
+  const rawAddress = address.replace(/^https?:\/\//, '');
+  const [host, portPart] = rawAddress.split(':');
+  const port = portPart ? portPart.split('/')[0] : '80';
+
+  const isRunning = job.status === 'RUNNING';
+  const subPath = isRunning ? 'running' : 'completed';
+  const mode = (job.executionMode || '').toLowerCase();
+
+  // 兼容 Application 或者是 Yarn-Application 模式的 Flink UI 路由
+  if (mode.includes('application') || mode.includes('app')) {
+    return `/flink-ui/${host}/${port}/#/application/${subPath}/${flinkJobId}/overview`;
+  }
+
+  // 兼容 Flink 2.x 的作业详情路由规范
+  return `/flink-ui/${host}/${port}/#/job/${subPath}/${flinkJobId}/overview`;
 }

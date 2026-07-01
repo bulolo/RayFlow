@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ArrowLeft, Bell, Loader2, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge, Button, Toggle } from '@/components/ui';
+import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { SectionCard, SectionHeader } from '@/features/settings/components/sections';
 import {
   type NotificationChannelResp,
@@ -53,8 +54,18 @@ function toDraft(channel: NotificationChannelResp): DraftState {
 }
 
 export function AlertChannels() {
-  const { data, isLoading } = useNotificationChannels();
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [keyword, setKeyword] = useState('');
+  const { data, isLoading, isFetching } = useNotificationChannels({
+    is_pager: 1,
+    keyword: keyword.trim() || undefined,
+    page,
+    size: pageSize,
+  });
   const channels = data?.list ?? [];
+  const total = data?.pagination?.total ?? channels.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const createMut = useCreateNotificationChannel();
   const updateMut = useUpdateNotificationChannel();
   const deleteMut = useDeleteNotificationChannel();
@@ -205,57 +216,103 @@ export function AlertChannels() {
         }
       />
 
-      {isLoading ? (
-        <div className="flex justify-center py-16 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
-        </div>
-      ) : channels.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-muted/30 py-16 text-center">
-          <div className="rounded-full bg-primary/10 p-3">
-            <Bell className="h-6 w-6 text-primary" />
-          </div>
-          <p className="text-sm font-medium text-foreground">还没有配置告警渠道</p>
-          <p className="max-w-sm text-xs text-muted-foreground">添加飞书、Webhook、钉钉、企业微信或站内通知渠道，异常时即可发送通知。</p>
-          <Button onClick={() => setDraft({ ...EMPTY_DRAFT })} className="mt-1 h-8 px-3 text-xs font-bold">
-            <Plus className="mr-1 h-4 w-4" />
-            新增渠道
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {channels.map((channel) => (
-            <div key={channel.id} className="flex items-center justify-between rounded-xl border border-border-subtle bg-white px-5 py-4 shadow-card">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="rounded-lg bg-primary/10 p-2 shrink-0">
-                  <Bell className="h-4 w-4 text-primary" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-bold text-foreground">{channel.name}</span>
+      <TableToolbar
+        count={total}
+        onSearchChange={(value) => {
+          setKeyword(value);
+          setPage(1);
+        }}
+        searchPlaceholder="搜索渠道名称、类型或地址"
+        searchValue={keyword}
+      />
+
+      <TableShell>
+        <table className="w-full border-collapse text-left text-sm">
+          <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
+            <tr>
+              <th className="px-5 py-3 font-semibold">渠道名称</th>
+              <th className="px-5 py-3 font-semibold">类型</th>
+              <th className="px-5 py-3 font-semibold">状态</th>
+              <th className="px-5 py-3 font-semibold">接收地址</th>
+              <th className="px-5 py-3 text-right font-semibold">操作</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border-subtle bg-white">
+            {isLoading ? (
+              <tr>
+                <td className="px-5 py-12 text-center text-sm font-medium text-slate-400" colSpan={5}>
+                  <Loader2 className="mx-auto h-5 w-5 animate-spin" />
+                </td>
+              </tr>
+            ) : channels.length ? (
+              channels.map((channel) => (
+                <tr key={channel.id} className="transition-colors hover:bg-slate-50/50">
+                  <td className="px-5 py-3">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Bell className="h-4 w-4 shrink-0 text-primary" />
+                      <span className="truncate font-bold text-slate-900">{channel.name}</span>
+                    </div>
+                  </td>
+                  <td className="px-5 py-3">
                     <Badge className="text-[10px]">{CHANNEL_META[channel.type]?.label ?? channel.type}</Badge>
-                    {channel.enabled === false ? <Badge tone="neutral">已停用</Badge> : null}
-                  </div>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                    {channel.config?.webhook_url || (channel.type === 'inapp' ? '控制台内实时提示' : '')}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <Button onClick={() => void handleTest(channel)} disabled={testMut.isPending} variant="ghost" className="h-8 px-2.5 text-xs font-bold">
-                  <Send className="mr-1 h-3.5 w-3.5" />
-                  测试
-                </Button>
-                <Button onClick={() => setDraft(toDraft(channel))} variant="ghost" className="h-8 w-8 p-0">
-                  <Pencil className="h-4 w-4 text-muted-foreground" />
-                </Button>
-                <Button onClick={() => void handleDelete(channel)} disabled={deleteMut.isPending} variant="ghost" className="h-8 w-8 p-0">
-                  {deleteMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4 text-destructive/70" />}
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+                  </td>
+                  <td className="px-5 py-3">
+                    <Badge tone={channel.enabled === false ? 'neutral' : 'success'}>
+                      {channel.enabled === false ? '已停用' : '启用'}
+                    </Badge>
+                  </td>
+                  <td className="max-w-[420px] truncate px-5 py-3 text-xs font-semibold text-slate-500" title={channel.config?.webhook_url}>
+                    {channel.config?.webhook_url || (channel.type === 'inapp' ? '控制台内实时提示' : '-')}
+                  </td>
+                  <td className="px-5 py-3">
+                    <div className="flex justify-end gap-1.5">
+                      <Button
+                        onClick={() => void handleTest(channel)}
+                        disabled={testMut.isPending}
+                        variant="ghost"
+                        className="h-7 w-7 p-0"
+                        title="测试"
+                        aria-label="测试"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button onClick={() => setDraft(toDraft(channel))} variant="ghost" className="h-7 w-7 p-0" title="编辑" aria-label="编辑">
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        onClick={() => void handleDelete(channel)}
+                        disabled={deleteMut.isPending}
+                        variant="ghost"
+                        className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
+                        title="删除"
+                        aria-label="删除"
+                      >
+                        {deleteMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <TableEmpty colSpan={5} message="还没有配置告警渠道" />
+            )}
+          </tbody>
+        </table>
+        <TablePagination
+          disabled={isLoading || isFetching}
+          end={Math.min(page * pageSize, total)}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPage(1);
+            setPageSize(size);
+          }}
+          page={page}
+          pageCount={pageCount}
+          pageSize={pageSize}
+          start={(page - 1) * pageSize + 1}
+          total={total}
+        />
+      </TableShell>
     </div>
   );
 }

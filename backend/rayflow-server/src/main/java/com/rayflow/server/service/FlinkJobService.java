@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.Map;
 
@@ -42,8 +43,24 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
      * 分页查询作业列表，并联动同步活跃作业的 Flink Cluster 状态
      */
     public IPage<FlinkJob> pageJobs(Page<FlinkJob> page) {
+        return pageJobs(page, null, null, null);
+    }
+
+    public IPage<FlinkJob> pageJobs(Page<FlinkJob> page, String keyword, String status, String jobType) {
+        String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        String[] statusValues = StringUtils.hasText(status) ? status.split(",") : new String[0];
         IPage<FlinkJob> jobPage = this.lambdaQuery()
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .and(StringUtils.hasText(trimmedKeyword), wrapper -> wrapper
+                        .like(FlinkJob::getJobName, trimmedKeyword)
+                        .or()
+                        .like(FlinkJob::getJobGroup, trimmedKeyword)
+                        .or()
+                        .like(FlinkJob::getFlinkJobId, trimmedKeyword)
+                        .or()
+                        .like(FlinkJob::getDescription, trimmedKeyword))
+                .in(statusValues.length > 0, FlinkJob::getStatus, (Object[]) statusValues)
+                .eq(StringUtils.hasText(jobType), FlinkJob::getJobType, jobType)
                 .orderByDesc(FlinkJob::getId)
                 .page(page);
         if (jobPage != null && jobPage.getRecords() != null) {

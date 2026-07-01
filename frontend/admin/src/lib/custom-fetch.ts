@@ -107,7 +107,7 @@ export async function customFetch<T>(url: string, init?: RequestInit): Promise<T
     typeof (body as { code: unknown }).code === 'number'
   ) {
     const envelope = body as { code: number; msg?: string; message?: string; data?: unknown };
-    if (envelope.code === 200) {
+    if (envelope.code === 0) {
       return envelope.data as T;
     }
     const msg = envelope.msg || envelope.message || '操作失败';

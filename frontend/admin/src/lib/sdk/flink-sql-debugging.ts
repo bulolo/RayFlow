@@ -35,7 +35,7 @@ export const getExecuteFlinkSqlPreviewUrl = () => {
 
 
 
-  return `/api/flink/sql/preview`
+  return `/api/flink/sql:preview`
 }
 
 /**

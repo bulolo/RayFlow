@@ -32,9 +32,10 @@ import type {
   DeleteVariable500,
   ListVariables400,
   ListVariables500,
+  ListVariablesParams,
+  PageResponseVariableResponse,
   UpdateVariable400,
   UpdateVariable500,
-  VariableListResponse,
   VariableRequest,
   VariableResponse
 } from './sdk.schemas';
@@ -203,20 +204,27 @@ export const useDeleteVariable = <TError = DeleteVariable400 | DeleteVariable500
       > => {
       return useMutation(getDeleteVariableMutationOptions(options), queryClient);
     }
-    export const getListVariablesUrl = () => {
+    export const getListVariablesUrl = (params?: ListVariablesParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/variables`
+  return stringifiedParams.length > 0 ? `/api/variables?${stringifiedParams}` : `/api/variables`
 }
 
 /**
  * @summary 获取当前组织变量列表
  */
-export const listVariables = async ( options?: RequestInit): Promise<VariableListResponse> => {
+export const listVariables = async (params?: ListVariablesParams, options?: RequestInit): Promise<PageResponseVariableResponse> => {
 
-  return customFetch<VariableListResponse>(getListVariablesUrl(),
+  return customFetch<PageResponseVariableResponse>(getListVariablesUrl(params),
   {
     ...options,
     method: 'GET'
@@ -229,23 +237,23 @@ export const listVariables = async ( options?: RequestInit): Promise<VariableLis
 
 
 
-export const getListVariablesQueryKey = () => {
+export const getListVariablesQueryKey = (params?: ListVariablesParams,) => {
     return [
-    `/api/variables`
+    `/api/variables`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListVariablesQueryOptions = <TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListVariablesQueryOptions = <TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListVariablesQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListVariablesQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVariables>>> = ({ signal }) => listVariables({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVariables>>> = ({ signal }) => listVariables(params, { signal, ...requestOptions });
 
 
 
@@ -259,7 +267,7 @@ export type ListVariablesQueryError = ListVariables400 | ListVariables500
 
 
 export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>> & Pick<
+ params: undefined |  ListVariablesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listVariables>>,
           TError,
@@ -269,7 +277,7 @@ export function useListVariables<TData = Awaited<ReturnType<typeof listVariables
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>> & Pick<
+ params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listVariables>>,
           TError,
@@ -279,7 +287,7 @@ export function useListVariables<TData = Awaited<ReturnType<typeof listVariables
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -287,11 +295,11 @@ export function useListVariables<TData = Awaited<ReturnType<typeof listVariables
  */
 
 export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListVariablesQueryOptions(options)
+  const queryOptions = getListVariablesQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

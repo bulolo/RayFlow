@@ -1,24 +1,53 @@
 import {
   Braces,
+  Code2,
   Camera,
+  CheckSquare,
   Clock3,
   FileCode2,
   Info,
-  PanelLeftClose,
-  PanelLeftOpen,
+  ListChecks,
   PanelRightClose,
   PanelRightOpen,
+  RefreshCw,
+  Filter,
+  Search,
   Settings2,
 } from 'lucide-react';
 
 export type RightPanelTab = 'config' | 'versions' | 'savepoints' | 'info';
 export type LeftPanelTab = 'jobs' | 'variables';
+export type DevelopmentViewMode = 'develop' | 'ops';
+export type OpsFilterOption = {
+  count?: number;
+  key: string;
+  label: string;
+};
 
 type LeftPanelTabsProps = {
   activeTab: LeftPanelTab;
   collapsed: boolean;
   onChange: (tab: LeftPanelTab) => void;
+  onOpsClearFilters: () => void;
+  onOpsFilterChange: (key: string) => void;
+  onOpsSelectionModeChange: (enabled: boolean) => void;
+  onModeChange: (mode: DevelopmentViewMode) => void;
+  onOpsFilterToggle: () => void;
+  onOpsSearchChange: (value: string) => void;
+  onOpsTypeFilterChange: (key: string) => void;
+  onRefresh: () => void;
   onToggle: () => void;
+  opsFilterOpen: boolean;
+  opsFilterActive: boolean;
+  opsFilterLabel: string;
+  opsFilterOptions: OpsFilterOption[];
+  opsFilterValue: string;
+  opsSearch: string;
+  opsSelectionMode: boolean;
+  opsTypeFilterOptions: OpsFilterOption[];
+  opsTypeFilterValue: string;
+  refreshing: boolean;
+  viewMode: DevelopmentViewMode;
 };
 
 type RightPanelTabsProps = {
@@ -32,42 +61,175 @@ export function LeftPanelTabs({
   activeTab,
   collapsed,
   onChange,
+  onOpsClearFilters,
+  onOpsFilterChange,
+  onOpsSelectionModeChange,
+  onModeChange,
+  onOpsFilterToggle,
+  onOpsSearchChange,
+  onOpsTypeFilterChange,
+  onRefresh,
   onToggle,
+  opsFilterOpen,
+  opsFilterActive,
+  opsFilterLabel,
+  opsFilterOptions,
+  opsFilterValue,
+  opsSearch,
+  opsSelectionMode,
+  opsTypeFilterOptions,
+  opsTypeFilterValue,
+  refreshing,
+  viewMode,
 }: LeftPanelTabsProps) {
   const tabs: Array<{ key: LeftPanelTab; label: string; icon: typeof FileCode2 }> = [
     { key: 'jobs', label: '作业', icon: FileCode2 },
     { key: 'variables', label: '变量', icon: Braces },
   ];
 
+  const modeButton = (
+    <button
+      type="button"
+      onClick={() => onModeChange(viewMode === 'develop' ? 'ops' : 'develop')}
+      className={`flex h-11 w-11 items-center justify-center rounded-lg border transition shadow-sm ${
+        viewMode === 'develop'
+          ? 'border-emerald-200 bg-emerald-600 text-white hover:bg-emerald-700'
+          : 'border-indigo-200 bg-indigo-600 text-white hover:bg-indigo-700'
+      }`}
+      title={viewMode === 'develop' ? '当前开发视图，点击切换到运维视图' : '当前运维视图，点击切换到开发视图'}
+    >
+      {viewMode === 'develop' ? <Code2 className="h-4 w-4" /> : <ListChecks className="h-4 w-4" />}
+    </button>
+  );
+
   return (
-    <div className="flex w-14 shrink-0 flex-col items-center justify-between bg-white py-2">
+    <div className="relative flex w-14 shrink-0 flex-col items-center border-r border-slate-200 bg-white py-2 shadow-[1px_0_0_rgba(15,23,42,0.03)]">
       <div className="flex w-full flex-col items-center gap-1">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.key;
-          return (
+        {modeButton}
+        {viewMode === 'develop' && (
+          <>
+            <div className="my-1 h-px w-7 bg-slate-200" />
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => {
+                    if (active) {
+                      onToggle();
+                      return;
+                    }
+                    onChange(tab.key);
+                  }}
+                  className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
+                    active ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
+                  }`}
+                  title={active ? (collapsed ? `展开${tab.label}` : `收起${tab.label}`) : tab.label}
+                >
+                  <Icon className="h-4 w-4" />
+                </button>
+              );
+            })}
+          </>
+        )}
+        {viewMode === 'ops' && (
+          <>
+            <div className="my-1 h-px w-7 bg-slate-200" />
             <button
-              key={tab.key}
               type="button"
-              onClick={() => onChange(tab.key)}
-              className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
-                active ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
-              }`}
-              title={tab.label}
+              onClick={onRefresh}
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-zinc-100 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={refreshing}
+              title="刷新"
             >
-              <Icon className="h-4 w-4" />
+              <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
-          );
-        })}
+            <button
+              type="button"
+              onClick={() => onOpsSelectionModeChange(!opsSelectionMode)}
+              className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
+                opsSelectionMode ? 'bg-amber-100 text-amber-700' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
+              }`}
+              title={opsSelectionMode ? '退出选择模式' : '选择模式'}
+            >
+              <CheckSquare className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onOpsFilterToggle}
+              className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
+                opsFilterActive ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
+              }`}
+              title={`筛选：${opsFilterLabel}`}
+            >
+              <Filter className="h-4 w-4" />
+            </button>
+            {opsFilterOpen && (
+              <div className="absolute left-14 top-[112px] z-30 w-64 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
+                <div className="mb-2 flex items-center justify-between px-1">
+                  <div className="text-xs font-bold text-slate-600">筛选</div>
+                  <button
+                    type="button"
+                    onClick={onOpsClearFilters}
+                    className="text-xs font-semibold text-slate-400 hover:text-primary"
+                  >
+                    重置
+                  </button>
+                </div>
+                <div className="mb-2 flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2">
+                  <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <input
+                    value={opsSearch}
+                    onChange={(event) => onOpsSearchChange(event.target.value)}
+                    placeholder="搜索作业、目录、Job ID"
+                    className="min-w-0 flex-1 bg-transparent text-xs font-medium text-slate-700 outline-none placeholder:text-slate-400"
+                  />
+                </div>
+                <div className="px-1 py-1 text-[11px] font-bold text-slate-400">状态</div>
+                {opsFilterOptions.map((option) => {
+                  const active = opsFilterValue === option.key;
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => onOpsFilterChange(option.key)}
+                      className={`flex h-8 w-full items-center justify-between rounded-md px-2 text-xs font-semibold transition ${
+                        active ? 'bg-primary/8 text-primary' : 'text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>{option.label}</span>
+                      {typeof option.count === 'number' ? (
+                        <span className={active ? 'text-primary' : 'text-slate-400'}>{option.count}</span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+                <div className="mt-2 px-1 py-1 text-[11px] font-bold text-slate-400">类型</div>
+                {opsTypeFilterOptions.map((option) => {
+                  const active = opsTypeFilterValue === option.key;
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => onOpsTypeFilterChange(option.key)}
+                      className={`flex h-8 w-full items-center justify-between rounded-md px-2 text-xs font-semibold transition ${
+                        active ? 'bg-primary/8 text-primary' : 'text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>{option.label}</span>
+                      {typeof option.count === 'number' ? (
+                        <span className={active ? 'text-primary' : 'text-slate-400'}>{option.count}</span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
       </div>
-      <button
-        type="button"
-        onClick={onToggle}
-        className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-zinc-100 hover:text-foreground"
-        title={collapsed ? '展开左侧' : '收起左侧'}
-      >
-        {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-      </button>
     </div>
   );
 }
@@ -86,7 +248,7 @@ export function RightPanelTabs({
   ];
 
   return (
-    <div className="flex w-14 shrink-0 flex-col items-center justify-between border-l border-border/80 bg-white py-2">
+    <div className="flex w-14 shrink-0 flex-col items-center border-l border-border/80 bg-white py-2">
       <div className="flex w-full flex-col items-center gap-1">
         {tabs.map((tab) => {
           const Icon = tab.icon;
@@ -95,7 +257,13 @@ export function RightPanelTabs({
             <button
               key={tab.key}
               type="button"
-              onClick={() => onChange(tab.key)}
+              onClick={() => {
+                if (active) {
+                  onToggle();
+                  return;
+                }
+                onChange(tab.key);
+              }}
               className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
                 active ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
               }`}
@@ -106,14 +274,6 @@ export function RightPanelTabs({
           );
         })}
       </div>
-      <button
-        type="button"
-        onClick={onToggle}
-        className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-zinc-100 hover:text-foreground"
-        title={collapsed ? '展开右侧' : '收起右侧'}
-      >
-        {collapsed ? <PanelRightOpen className="h-4 w-4" /> : <PanelRightClose className="h-4 w-4" />}
-      </button>
     </div>
   );
 }

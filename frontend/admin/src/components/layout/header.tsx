@@ -21,7 +21,7 @@ import { Button } from '@/components/ui';
 
 const navItems = [
   { label: '总览', path: '/', icon: Gauge },
-  { label: '数据开发', path: '/development', icon: PlayCircle },
+  { label: '开发运维', path: '/development', icon: PlayCircle },
   { label: '任务调度', path: '/scheduler', icon: Calendar },
   { label: '配置中心', path: '/config-center', icon: Building2 },
 ];
@@ -44,7 +44,7 @@ export function Header() {
   } = useUIStore();
 
   const currentUser = useGetCurrentUser({ query: { enabled: Boolean(token), retry: false } });
-  const myTenants = useListMyTenants({ query: { enabled: sessionHydrated && Boolean(token), retry: false } });
+  const myTenants = useListMyTenants(undefined, { query: { enabled: sessionHydrated && Boolean(token), retry: false } });
   const health = useGetHealth();
   const logout = useLogout();
   const appVersion = health.data?.version ?? '0.0.1';
@@ -61,7 +61,7 @@ export function Header() {
 
   useEffect(() => {
     if (myTenants.data) {
-      setTenantOptions(myTenants.data);
+      setTenantOptions(myTenants.data.list ?? []);
     }
   }, [myTenants.data, setTenantOptions]);
 

@@ -1,7 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Pencil, Search, Trash2, UserRound, Users as UsersIcon } from 'lucide-react';
+import { useState } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   type TenantUserResponse,
@@ -14,16 +14,22 @@ import {
 } from '@/lib/sdk';
 import { useUIStore } from '@/stores/ui-store';
 import { Badge, Button, Field, SelectField } from '@/components/ui';
+import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { SectionCard, SectionHeader } from '@/features/settings/components/sections';
 
 export function Users() {
   const selectedOrg = useUIStore((state) => state.selectedOrg);
-  const users = useListUsers({ query: { staleTime: 30_000 } });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [keyword, setKeyword] = useState('');
+  const users = useListUsers(
+    { is_pager: 1, keyword: keyword.trim() || undefined, page, size: pageSize },
+    { query: { staleTime: 30_000 } },
+  );
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
   const deleteUser = useDeleteUser();
   const [formOpen, setFormOpen] = useState(false);
-  const [keyword, setKeyword] = useState('');
   const [editing, setEditing] = useState<TenantUserResponse | null>(null);
   const [form, setForm] = useState<UserCreateRequest & { confirmPassword?: string }>({
     username: '',
@@ -108,18 +114,9 @@ export function Users() {
     void users.refetch();
   }
 
-  const rows = useMemo(() => {
-    const items = users.data ?? [];
-    const normalized = keyword.trim().toLowerCase();
-    if (!normalized) return items;
-    return items.filter((user) =>
-      [user.username, user.nickname, user.email, user.role]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(normalized),
-    );
-  }, [keyword, users.data]);
+  const rows = users.data?.list ?? [];
+  const total = users.data?.pagination?.total ?? rows.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <div className="w-full space-y-6">
@@ -203,87 +200,86 @@ export function Users() {
         </SectionCard>
       ) : null}
 
-      <div className="rounded-lg border border-border-subtle bg-white p-3 shadow-card">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            placeholder="搜索姓名、用户名或邮箱..."
-            className="h-9 w-full rounded-lg border border-border-subtle bg-zinc-50 pl-9 pr-3 text-xs outline-none transition-colors focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-          />
-        </div>
-      </div>
+      <TableToolbar
+        count={total}
+        onSearchChange={(value) => {
+          setKeyword(value);
+          setPage(1);
+        }}
+        searchPlaceholder="搜索用户名、昵称、邮箱或角色"
+        searchValue={keyword}
+      />
 
-      <div className="space-y-3">
-        {rows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-muted/30 py-16 text-center">
-            <div className="rounded-full bg-primary/10 p-3">
-              <UsersIcon className="h-6 w-6 text-primary" />
-            </div>
-            <p className="text-sm font-medium text-foreground">暂无用户</p>
-            <p className="text-xs text-muted-foreground">添加当前组织的第一个控制台用户</p>
-          </div>
-        ) : (
-          rows.map((user) => (
-            <div
-              key={user.id}
-              className="group flex items-center justify-between rounded-xl border border-border-subtle bg-white px-5 py-4 shadow-card"
-            >
-              <div className="flex min-w-0 flex-1 items-center gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-zinc-100 text-muted-foreground transition-colors group-hover:bg-white group-hover:text-primary">
-                  <UserRound className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-bold text-foreground">{user.nickname || user.username}</span>
-                    <Badge
-                      className={
-                        user.role === 'ADMIN'
-                          ? 'h-4 text-[10px] font-bold'
-                          : 'h-4 border border-border bg-zinc-100 px-1.5 text-[10px] font-bold text-muted-foreground'
-                      }
-                      tone={user.role === 'ADMIN' ? 'info' : 'neutral'}
-                    >
-                      {user.role === 'ADMIN' ? '管理员' : '成员'}
-                    </Badge>
-                    <Badge tone={user.status === 1 ? 'success' : 'neutral'}>
-                      {user.status === 1 ? '启用' : '停用'}
-                    </Badge>
-                  </div>
-                  <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-                    {[
-                      user.username ? (user.username.includes('@') ? user.username : `@${user.username}`) : null,
-                      user.email && user.email !== user.username ? user.email : null,
-                      user.lastLoginAt ? `最后登录 ${user.lastLoginAt.replace('T', ' ').slice(0, 16)}` : '未登录',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <Button
-                  onClick={() => openEdit(user)}
-                  variant="ghost"
-                  className="h-8 w-8 p-0 text-muted-foreground opacity-0 transition-all hover:bg-primary/10 hover:text-primary group-hover:opacity-100"
-                  title="编辑用户"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  onClick={() => void handleDelete(user)}
-                  variant="ghost"
-                  className="h-8 w-8 p-0 text-muted-foreground opacity-0 transition-all hover:bg-rose-50 hover:text-rose-700 group-hover:opacity-100"
-                  title="移除用户"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+      <TableShell>
+        <table className="w-full border-collapse text-left text-sm">
+          <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
+            <tr>
+              <th className="px-5 py-3 font-semibold">用户</th>
+              <th className="px-5 py-3 font-semibold">邮箱</th>
+              <th className="px-5 py-3 font-semibold">角色</th>
+              <th className="px-5 py-3 font-semibold">状态</th>
+              <th className="px-5 py-3 font-semibold">最后登录</th>
+              <th className="px-5 py-3 text-right font-semibold">操作</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border-subtle bg-white">
+            {rows.length ? (
+              rows.map((user) => (
+                <tr key={user.id} className="transition-colors hover:bg-slate-50/50">
+                  <td className="px-5 py-3">
+                    <div className="font-bold text-slate-900">{user.nickname || user.username || '-'}</div>
+                    <div className="mt-0.5 text-xs font-medium text-slate-400">
+                      {user.username ? (user.username.includes('@') ? user.username : `@${user.username}`) : '-'}
+                    </div>
+                  </td>
+                  <td className="px-5 py-3 text-xs font-semibold text-slate-500">{user.email || '-'}</td>
+                  <td className="px-5 py-3">
+                    <Badge tone={user.role === 'ADMIN' ? 'info' : 'neutral'}>{user.role === 'ADMIN' ? '管理员' : '成员'}</Badge>
+                  </td>
+                  <td className="px-5 py-3">
+                    <Badge tone={user.status === 1 ? 'success' : 'neutral'}>{user.status === 1 ? '启用' : '停用'}</Badge>
+                  </td>
+                  <td className="px-5 py-3 text-xs font-semibold text-slate-500">
+                    {user.lastLoginAt ? user.lastLoginAt.replace('T', ' ').slice(0, 16) : '未登录'}
+                  </td>
+                  <td className="px-5 py-3">
+                    <div className="flex justify-end gap-1.5">
+                      <Button onClick={() => openEdit(user)} variant="ghost" className="h-7 w-7 p-0" title="编辑用户" aria-label="编辑用户">
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        onClick={() => void handleDelete(user)}
+                        variant="ghost"
+                        className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
+                        title="移除用户"
+                        aria-label="移除用户"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <TableEmpty colSpan={6} message="暂无用户" />
+            )}
+          </tbody>
+        </table>
+        <TablePagination
+          disabled={users.isLoading || users.isFetching}
+          end={Math.min(page * pageSize, total)}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPage(1);
+            setPageSize(size);
+          }}
+          page={page}
+          pageCount={pageCount}
+          pageSize={pageSize}
+          start={(page - 1) * pageSize + 1}
+          total={total}
+        />
+      </TableShell>
     </div>
   );
 }

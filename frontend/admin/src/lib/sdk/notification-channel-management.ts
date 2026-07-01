@@ -32,9 +32,10 @@ import type {
   DeleteNotificationChannel500,
   ListNotificationChannels400,
   ListNotificationChannels500,
-  NotificationChannelListResponse,
+  ListNotificationChannelsParams,
   NotificationChannelRequest,
   NotificationChannelResponse,
+  PageResponseNotificationChannelResponse,
   TestNotificationChannel400,
   TestNotificationChannel500,
   UpdateNotificationChannel400,
@@ -205,20 +206,27 @@ export const useDeleteNotificationChannel = <TError = DeleteNotificationChannel4
       > => {
       return useMutation(getDeleteNotificationChannelMutationOptions(options), queryClient);
     }
-    export const getListNotificationChannelsUrl = () => {
+    export const getListNotificationChannelsUrl = (params?: ListNotificationChannelsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/notification-channels`
+  return stringifiedParams.length > 0 ? `/api/notification-channels?${stringifiedParams}` : `/api/notification-channels`
 }
 
 /**
  * @summary 获取当前组织告警渠道列表
  */
-export const listNotificationChannels = async ( options?: RequestInit): Promise<NotificationChannelListResponse> => {
+export const listNotificationChannels = async (params?: ListNotificationChannelsParams, options?: RequestInit): Promise<PageResponseNotificationChannelResponse> => {
 
-  return customFetch<NotificationChannelListResponse>(getListNotificationChannelsUrl(),
+  return customFetch<PageResponseNotificationChannelResponse>(getListNotificationChannelsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -231,23 +239,23 @@ export const listNotificationChannels = async ( options?: RequestInit): Promise<
 
 
 
-export const getListNotificationChannelsQueryKey = () => {
+export const getListNotificationChannelsQueryKey = (params?: ListNotificationChannelsParams,) => {
     return [
-    `/api/notification-channels`
+    `/api/notification-channels`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListNotificationChannelsQueryOptions = <TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListNotificationChannelsQueryOptions = <TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels500>(params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListNotificationChannelsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListNotificationChannelsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNotificationChannels>>> = ({ signal }) => listNotificationChannels({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNotificationChannels>>> = ({ signal }) => listNotificationChannels(params, { signal, ...requestOptions });
 
 
 
@@ -261,7 +269,7 @@ export type ListNotificationChannelsQueryError = ListNotificationChannels400 | L
 
 
 export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels500>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>> & Pick<
+ params: undefined |  ListNotificationChannelsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listNotificationChannels>>,
           TError,
@@ -271,7 +279,7 @@ export function useListNotificationChannels<TData = Awaited<ReturnType<typeof li
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>> & Pick<
+ params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listNotificationChannels>>,
           TError,
@@ -281,7 +289,7 @@ export function useListNotificationChannels<TData = Awaited<ReturnType<typeof li
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -289,11 +297,11 @@ export function useListNotificationChannels<TData = Awaited<ReturnType<typeof li
  */
 
 export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListNotificationChannelsQueryOptions(options)
+  const queryOptions = getListNotificationChannelsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -380,7 +388,7 @@ export const useCreateNotificationChannel = <TError = CreateNotificationChannel4
 
 
 
-  return `/api/notification-channels/${id}/test`
+  return `/api/notification-channels/${id}:test`
 }
 
 /**

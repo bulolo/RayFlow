@@ -23,7 +23,8 @@ import type {
 import type {
   ListMyTenants400,
   ListMyTenants500,
-  TenantResponse
+  ListMyTenantsParams,
+  PageResponseTenantResponse
 } from './sdk.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -49,20 +50,27 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getListMyTenantsUrl = () => {
+export const getListMyTenantsUrl = (params?: ListMyTenantsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/tenants/my`
+  return stringifiedParams.length > 0 ? `/api/tenants/my?${stringifiedParams}` : `/api/tenants/my`
 }
 
 /**
  * @summary 获取当前用户的组织列表
  */
-export const listMyTenants = async ( options?: RequestInit): Promise<TenantResponse[]> => {
+export const listMyTenants = async (params?: ListMyTenantsParams, options?: RequestInit): Promise<PageResponseTenantResponse> => {
 
-  return customFetch<TenantResponse[]>(getListMyTenantsUrl(),
+  return customFetch<PageResponseTenantResponse>(getListMyTenantsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -75,23 +83,23 @@ export const listMyTenants = async ( options?: RequestInit): Promise<TenantRespo
 
 
 
-export const getListMyTenantsQueryKey = () => {
+export const getListMyTenantsQueryKey = (params?: ListMyTenantsParams,) => {
     return [
-    `/api/tenants/my`
+    `/api/tenants/my`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListMyTenantsQueryOptions = <TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListMyTenantsQueryOptions = <TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants500>(params?: ListMyTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListMyTenantsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListMyTenantsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyTenants>>> = ({ signal }) => listMyTenants({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyTenants>>> = ({ signal }) => listMyTenants(params, { signal, ...requestOptions });
 
 
 
@@ -105,7 +113,7 @@ export type ListMyTenantsQueryError = ListMyTenants400 | ListMyTenants500
 
 
 export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants500>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>> & Pick<
+ params: undefined |  ListMyTenantsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listMyTenants>>,
           TError,
@@ -115,7 +123,7 @@ export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>> & Pick<
+ params?: ListMyTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listMyTenants>>,
           TError,
@@ -125,7 +133,7 @@ export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListMyTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -133,11 +141,11 @@ export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants
  */
 
 export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListMyTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListMyTenantsQueryOptions(options)
+  const queryOptions = getListMyTenantsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

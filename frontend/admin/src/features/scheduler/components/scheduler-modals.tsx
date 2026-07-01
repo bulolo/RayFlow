@@ -5,6 +5,115 @@ import { Badge, Button, Select, Field, Textarea } from '@/components/ui';
 import type { NotificationChannelResp } from '@/lib/notification-channels';
 import type { VersionSnapshot, Workflow } from '@/features/scheduler/types';
 
+const CRON_PRESETS = [
+  { cron: '0 0/5 * * * ?', label: '每 5 分钟', period: '每5分钟' },
+  { cron: '0 0/15 * * * ?', label: '每 15 分钟', period: '每15分钟' },
+  { cron: '0 0 * * * ?', label: '每小时', period: '每小时' },
+  { cron: '0 0 1 * * ?', label: '每天 01:00', period: '每天 01:00' },
+  { cron: '0 0 9 ? * MON-FRI', label: '工作日 09:00', period: '工作日 09:00' },
+  { cron: '0 0 4 1 * ?', label: '每月 1 日 04:00', period: '每月1号 04:00' },
+];
+
+function parseCronField(field: string, min: number, max: number, aliases?: Record<string, number>) {
+  const normalized = field.trim().toUpperCase();
+  if (!normalized || normalized === '*' || normalized === '?') {
+    return new Set(Array.from({ length: max - min + 1 }, (_, index) => min + index));
+  }
+
+  const values = new Set<number>();
+  for (const part of normalized.split(',')) {
+    const [rangePart, stepPart] = part.split('/');
+    const step = stepPart ? Number(stepPart) : 1;
+    if (!Number.isInteger(step) || step < 1) return null;
+
+    const resolve = (value: string) => aliases?.[value] ?? Number(value);
+    const [startRaw, endRaw] = rangePart === '*' || rangePart === '?' ? [String(min), String(max)] : rangePart.split('-');
+    const start = resolve(startRaw);
+    const end = endRaw ? resolve(endRaw) : start;
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < min || end > max || start > end) return null;
+
+    for (let value = start; value <= end; value += step) {
+      values.add(value);
+    }
+  }
+
+  return values.size ? values : null;
+}
+
+function formatDateTime(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function nextCronRunTimes(cron: string, count = 5) {
+  const fields = cron.trim().split(/\s+/).filter(Boolean);
+  const parts = fields.length === 5 ? ['0', ...fields] : fields;
+  if (parts.length !== 6) return { error: '请输入 5 段或 6 段 Cron 表达式', times: [] as Date[] };
+
+  const [secondField, minuteField, hourField, dayField, monthField, weekField] = parts;
+  const seconds = parseCronField(secondField, 0, 59);
+  const minutes = parseCronField(minuteField, 0, 59);
+  const hours = parseCronField(hourField, 0, 23);
+  const days = parseCronField(dayField, 1, 31);
+  const months = parseCronField(monthField, 1, 12, {
+    APR: 4,
+    AUG: 8,
+    DEC: 12,
+    FEB: 2,
+    JAN: 1,
+    JUL: 7,
+    JUN: 6,
+    MAR: 3,
+    MAY: 5,
+    NOV: 11,
+    OCT: 10,
+    SEP: 9,
+  });
+  const weeks = parseCronField(weekField, 0, 7, {
+    FRI: 5,
+    MON: 1,
+    SAT: 6,
+    SUN: 0,
+    THU: 4,
+    TUE: 2,
+    WED: 3,
+  });
+
+  if (!seconds || !minutes || !hours || !days || !months || !weeks) {
+    return { error: 'Cron 表达式格式暂不支持', times: [] as Date[] };
+  }
+
+  const sortedSeconds = Array.from(seconds).sort((a, b) => a - b);
+  const result: Date[] = [];
+  const now = new Date();
+  const cursor = new Date(now);
+  cursor.setSeconds(0, 0);
+  cursor.setMinutes(cursor.getMinutes() + 1);
+
+  const maxMinutes = 60 * 24 * 366 * 3;
+  for (let index = 0; index < maxMinutes && result.length < count; index += 1) {
+    const quartzDay = cursor.getDay() === 0 ? 7 : cursor.getDay();
+    const weekMatch = weeks.has(cursor.getDay()) || weeks.has(quartzDay);
+    if (
+      months.has(cursor.getMonth() + 1)
+      && days.has(cursor.getDate())
+      && weekMatch
+      && hours.has(cursor.getHours())
+      && minutes.has(cursor.getMinutes())
+    ) {
+      for (const second of sortedSeconds) {
+        const candidate = new Date(cursor);
+        candidate.setSeconds(second, 0);
+        if (candidate > now) result.push(candidate);
+        if (result.length >= count) break;
+      }
+    }
+    cursor.setMinutes(cursor.getMinutes() + 1);
+  }
+
+  return result.length ? { times: result } : { error: '未来 3 年内没有匹配的运行时间', times: [] as Date[] };
+}
+
 export function HistoryVersionsModal({
   open,
   workflow,
@@ -131,10 +240,11 @@ export function ScheduleConfigModal({
   onSave: () => void;
 }) {
   if (!open || !workflow) return null;
+  const cronPreview = nextCronRunTimes(workflow.cron);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[4px] animate-in fade-in duration-200">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border-subtle bg-white p-6 shadow-modal animate-in zoom-in-95 duration-200">
+      <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl border border-border-subtle bg-white p-6 shadow-modal animate-in zoom-in-95 duration-200">
         <div className="mb-4 flex items-center justify-between border-b border-border-subtle pb-3">
           <div className="flex items-center gap-2">
             <Clock className="h-4.5 w-4.5 text-primary" />
@@ -176,6 +286,45 @@ export function ScheduleConfigModal({
                 ]}
               />
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-xs font-semibold text-muted-foreground">快捷选择</span>
+            {CRON_PRESETS.map((preset) => (
+              <button
+                key={preset.cron}
+                type="button"
+                onClick={() => onWorkflowChange({ ...workflow, cron: preset.cron, period: preset.period })}
+                className={`h-7 rounded-md border px-2.5 text-xs font-semibold transition-colors ${
+                  workflow.cron === preset.cron
+                    ? 'border-primary/30 bg-primary/10 text-primary'
+                    : 'border-border bg-white text-slate-500 hover:border-primary/30 hover:text-primary'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="rounded-lg border border-border-subtle bg-slate-50/70 p-3">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <span className="text-xs font-bold text-foreground">接下来运行时间</span>
+              <span className="font-mono text-[11px] font-semibold text-slate-400">{workflow.cron || '-'}</span>
+            </div>
+            {cronPreview.error ? (
+              <div className="text-xs font-medium text-rose-600">{cronPreview.error}</div>
+            ) : (
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {cronPreview.times.map((time, index) => (
+                  <div key={time.getTime()} className="flex items-center gap-2 rounded-md bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 ring-1 ring-border-subtle">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/8 text-[10px] font-bold text-primary">
+                      {index + 1}
+                    </span>
+                    <span className="font-mono">{formatDateTime(time)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="mt-2 border-t border-border-subtle pt-4">

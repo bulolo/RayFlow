@@ -5,15 +5,18 @@ import com.rayflow.server.model.dto.TenantRequest;
 import com.rayflow.server.model.dto.TenantResponse;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.User;
+import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.TenantAccessService;
 import com.rayflow.server.service.TenantService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Locale;
 
 @RestController
 @RequiredArgsConstructor
@@ -25,17 +28,25 @@ public class TenantController {
     @Tag(name = "Tenant Management")
     @Operation(summary = "获取当前用户的组织列表", operationId = "listMyTenants")
     @GetMapping("/api/tenants/my")
-    public R<List<TenantResponse>> myTenants() {
+    public R<PageResponse<TenantResponse>> myTenants(
+            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String keyword) {
         User user = tenantAccessService.requireCurrentUser();
-        return R.ok(tenantService.listMyTenants(user.getId()).stream().map(TenantResponse::from).toList());
+        return R.ok(PageResponse.of(filterTenants(tenantService.listMyTenants(user.getId()).stream().map(TenantResponse::from).toList(), keyword), isPager, page, size));
     }
 
     @Tag(name = "Platform Tenant Management")
     @Operation(summary = "获取平台组织列表", operationId = "listPlatformTenants")
     @GetMapping("/api/platform/tenants")
-    public R<List<TenantResponse>> listPlatformTenants() {
+    public R<PageResponse<TenantResponse>> listPlatformTenants(
+            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String keyword) {
         tenantAccessService.requirePlatformAdmin();
-        return R.ok(tenantService.list().stream().map(TenantResponse::from).toList());
+        return R.ok(PageResponse.of(filterTenants(tenantService.list().stream().map(TenantResponse::from).toList(), keyword), isPager, page, size));
     }
 
     @Tag(name = "Platform Tenant Management")
@@ -63,5 +74,22 @@ public class TenantController {
         tenantAccessService.requirePlatformAdmin();
         tenantService.deleteTenant(id);
         return R.ok();
+    }
+
+    private static List<TenantResponse> filterTenants(List<TenantResponse> tenants, String keyword) {
+        if (!StringUtils.hasText(keyword)) {
+            return tenants;
+        }
+        String normalized = keyword.trim().toLowerCase(Locale.ROOT);
+        return tenants.stream()
+                .filter(tenant -> contains(tenant.getTenantName(), normalized)
+                        || contains(tenant.getTenantSlug(), normalized)
+                        || contains(tenant.getDescription(), normalized)
+                        || contains(tenant.getStatus(), normalized))
+                .toList();
+    }
+
+    private static boolean contains(String value, String keyword) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
     }
 }

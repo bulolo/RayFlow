@@ -81,7 +81,7 @@ function validateOptions(options?: string) {
 export function Paimon() {
   const hasToken = useAuthTokenState();
 
-  const paimon = useListPaimonCatalogs({ query: { enabled: hasToken } });
+  const paimon = useListPaimonCatalogs(undefined, { query: { enabled: hasToken } });
   const createCatalog = useCreatePaimonCatalog();
   const updateCatalog = useUpdatePaimonCatalog();
   const deleteCatalog = useDeletePaimonCatalog();
@@ -92,7 +92,7 @@ export function Paimon() {
   const [editingCatalog, setEditingCatalog] = useState<PaimonCatalog | null>(null);
   const [editForm, setEditForm] = useState<PaimonCatalogRequest>(emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
-  const currentCatalogs = paimon.data ?? [];
+  const currentCatalogs = paimon.data?.list ?? [];
 
   const saving = createCatalog.isPending || updateCatalog.isPending || deleteCatalog.isPending;
 

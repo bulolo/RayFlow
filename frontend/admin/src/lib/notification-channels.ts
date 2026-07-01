@@ -15,6 +15,12 @@ export interface NotificationChannelResp {
 
 export interface NotificationChannelListResp {
   list: NotificationChannelResp[];
+  pagination?: {
+    is_pager: number;
+    page: number;
+    size: number;
+    total: number;
+  };
 }
 
 export interface NotificationChannelReq {
@@ -26,10 +32,18 @@ export interface NotificationChannelReq {
 
 const notificationChannelKey = ['notification-channels'];
 
-export function useNotificationChannels() {
+export function useNotificationChannels(params?: { is_pager?: number; keyword?: string; page?: number; size?: number }) {
   return useQuery({
-    queryKey: notificationChannelKey,
-    queryFn: () => customFetch<NotificationChannelListResp>('/api/notification-channels'),
+    queryKey: [...notificationChannelKey, params],
+    queryFn: () => {
+      const search = new URLSearchParams();
+      if (params?.is_pager !== undefined) search.set('is_pager', String(params.is_pager));
+      if (params?.keyword) search.set('keyword', params.keyword);
+      if (params?.page !== undefined) search.set('page', String(params.page));
+      if (params?.size !== undefined) search.set('size', String(params.size));
+      const query = search.toString();
+      return customFetch<NotificationChannelListResp>(`/api/notification-channels${query ? `?${query}` : ''}`);
+    },
   });
 }
 
@@ -71,7 +85,7 @@ export function useDeleteNotificationChannel() {
 export function useTestNotificationChannel() {
   return useMutation({
     mutationFn: (id: number) =>
-      customFetch<boolean>(`/api/notification-channels/${id}/test`, {
+      customFetch<boolean>(`/api/notification-channels/${id}:test`, {
         method: 'POST',
       }),
   });

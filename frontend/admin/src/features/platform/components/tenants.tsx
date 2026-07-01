@@ -1,7 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Building2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   type TenantRequest,
   type TenantResponse,
@@ -12,6 +12,7 @@ import {
 } from '@/lib/sdk';
 import { useUIStore } from '@/stores/ui-store';
 import { Badge, Button, Card as UiCard, Field, Modal, SelectField, Textarea } from '@/components/ui';
+import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { SectionCard, SectionHeader } from '@/features/settings/components/sections';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 
@@ -30,12 +31,17 @@ const statusLabel: Record<string, string> = {
 export function Tenants() {
   const hasToken = useAuthTokenState();
   const user = useUIStore((state) => state.user);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [keyword, setKeyword] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<TenantResponse | null>(null);
   const [form, setForm] = useState<TenantRequest>(emptyForm);
-  const [keyword, setKeyword] = useState('');
 
-  const tenants = useListPlatformTenants({ query: { enabled: hasToken && user?.role === 'ADMIN' } });
+  const tenants = useListPlatformTenants(
+    { is_pager: 1, keyword: keyword.trim() || undefined, page, size: pageSize },
+    { query: { enabled: hasToken && user?.role === 'ADMIN' } },
+  );
   const createTenant = useCreatePlatformTenant();
   const updateTenant = useUpdatePlatformTenant();
   const deleteTenant = useDeletePlatformTenant();
@@ -77,23 +83,9 @@ export function Tenants() {
     void tenants.refetch();
   }
 
-  const filteredTenants = useMemo(() => {
-    const rows = tenants.data ?? [];
-    const normalized = keyword.trim().toLowerCase();
-    if (!normalized) return rows;
-    return rows.filter((tenant) => {
-      const text = [
-        tenant.tenantName,
-        tenant.tenantSlug,
-        tenant.description,
-        tenant.status,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-      return text.includes(normalized);
-    });
-  }, [keyword, tenants.data]);
+  const rows = tenants.data?.list ?? [];
+  const total = tenants.data?.pagination?.total ?? rows.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
   if (user?.role !== 'ADMIN') {
     return (
@@ -117,74 +109,90 @@ export function Tenants() {
         }
       />
 
-      <SectionCard title="组织列表">
-        <div className="flex items-center justify-between border-b border-border-subtle bg-zinc-50/30 p-4">
-          <label className="relative w-72 max-w-full">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              placeholder="搜索组织名称或标识..."
-              className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-xs outline-none transition-colors focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-            />
-          </label>
-        </div>
-        <div className="divide-y divide-zinc-100">
-          {filteredTenants.length ? (
-            filteredTenants.map((tenant) => (
-              <div key={tenant.id} className="group p-4 transition-colors hover:bg-zinc-50/50">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex flex-1 items-center gap-4">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-zinc-100 transition-colors group-hover:bg-white">
-                      <Building2 className="h-5 w-5 text-muted-foreground group-hover:text-primary" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h3 className="truncate text-sm font-bold text-foreground">{tenant.tenantName}</h3>
-                        <Badge className="h-4 border border-border bg-zinc-100 px-1.5 text-[10px] font-bold uppercase tracking-tight text-muted-foreground">
-                          {tenant.tenantSlug}
-                        </Badge>
-                        <Badge
-                          className={
-                            tenant.status === 'ACTIVE'
-                              ? 'h-4 border-emerald-100 bg-emerald-50 text-[10px] font-bold text-emerald-600'
-                              : 'h-4 border-red-100 bg-red-50 text-[10px] font-bold text-red-500'
-                          }
-                        >
-                          {tenant.status ? (statusLabel[tenant.status] ?? tenant.status) : '未知'}
-                        </Badge>
-                      </div>
-                      <div className="mt-0.5 text-xs font-medium text-muted-foreground">
-                        {tenant.description || '暂无说明'}
-                      </div>
-                    </div>
-                  </div>
+      <TableToolbar
+        count={total}
+        onSearchChange={(value) => {
+          setKeyword(value);
+          setPage(1);
+        }}
+        searchPlaceholder="搜索组织名称、标识或说明"
+        searchValue={keyword}
+      />
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Button
-                      variant="ghost"
-                      className="h-8 w-8 p-0 text-muted-foreground opacity-0 transition-all hover:bg-primary/10 hover:text-primary group-hover:opacity-100"
-                      onClick={() => openEdit(tenant)}
-                      title="编辑组织"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      className="h-8 w-8 p-0 text-muted-foreground opacity-0 transition-all hover:bg-red-50 hover:text-red-500 group-hover:opacity-100"
-                      onClick={() => void handleDelete(tenant)}
-                      title="删除组织"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ))
-          ) : (
-            <div className="p-12 text-center text-sm text-muted-foreground">暂无组织</div>
-          )}
-        </div>
+      <SectionCard title="组织列表">
+        <TableShell className="rounded-none border-0 shadow-none">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
+              <tr>
+                <th className="px-5 py-3 font-semibold">组织名称</th>
+                <th className="px-5 py-3 font-semibold">组织标识</th>
+                <th className="px-5 py-3 font-semibold">状态</th>
+                <th className="px-5 py-3 font-semibold">说明</th>
+                <th className="px-5 py-3 text-right font-semibold">操作</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-subtle bg-white">
+              {rows.length ? (
+                rows.map((tenant) => (
+                  <tr key={tenant.id} className="transition-colors hover:bg-slate-50/50">
+                    <td className="px-5 py-3 font-bold text-slate-900">{tenant.tenantName || '-'}</td>
+                    <td className="px-5 py-3">
+                      <Badge className="border border-border bg-zinc-100 px-1.5 text-[10px] font-bold uppercase tracking-tight text-muted-foreground">
+                        {tenant.tenantSlug || '-'}
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-3">
+                      <Badge tone={tenant.status === 'ACTIVE' ? 'success' : 'neutral'}>
+                        {tenant.status ? (statusLabel[tenant.status] ?? tenant.status) : '未知'}
+                      </Badge>
+                    </td>
+                    <td className="max-w-[360px] truncate px-5 py-3 text-xs font-semibold text-slate-500" title={tenant.description}>
+                      {tenant.description || '暂无说明'}
+                    </td>
+                    <td className="px-5 py-3">
+                      <div className="flex justify-end gap-1.5">
+                        <Button
+                          variant="ghost"
+                          className="h-7 w-7 p-0"
+                          onClick={() => openEdit(tenant)}
+                          title="编辑组织"
+                          aria-label="编辑组织"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
+                          onClick={() => void handleDelete(tenant)}
+                          title="删除组织"
+                          aria-label="删除组织"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <TableEmpty colSpan={5} message="暂无组织" />
+              )}
+            </tbody>
+          </table>
+          <TablePagination
+            disabled={tenants.isLoading || tenants.isFetching}
+            end={Math.min(page * pageSize, total)}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            pageCount={pageCount}
+            pageSize={pageSize}
+            start={(page - 1) * pageSize + 1}
+            total={total}
+          />
+        </TableShell>
       </SectionCard>
 
       <Modal

@@ -18,14 +18,14 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Tag(name = "Flink SQL Debugging")
 @RestController
-@RequestMapping("/api/flink/sql")
+@RequestMapping("/api/flink")
 @RequiredArgsConstructor
 public class FlinkSqlPreviewController {
 
     private final FlinkSqlPreviewService previewService;
 
     @Operation(summary = "提交 SQL 调试预览", operationId = "executeFlinkSqlPreview")
-    @PostMapping("/preview")
+    @PostMapping("/sql:preview")
     public R<FlinkSqlPreviewResponse> preview(@Valid @RequestBody FlinkSqlPreviewRequest request) {
         return R.ok(previewService.executePreview(request));
     }

@@ -60,13 +60,13 @@ export function Fluss() {
   const hasToken = useAuthTokenState();
 
   // 1. Fluss Catalog Query & Mutations
-  const catalogListQuery = useListFlussCatalogs({ query: { enabled: hasToken } });
+  const catalogListQuery = useListFlussCatalogs(undefined, { query: { enabled: hasToken } });
   const createCatalog = useCreateFlussCatalog();
   const updateCatalog = useUpdateFlussCatalog();
   const deleteCatalog = useDeleteFlussCatalog();
   const checkCatalog = useCheckFlussCatalog();
 
-  const currentCatalogs = useMemo(() => catalogListQuery.data ?? [], [catalogListQuery.data]);
+  const currentCatalogs = useMemo(() => catalogListQuery.data?.list ?? [], [catalogListQuery.data]);
   const [activeCatalogId, setActiveCatalogId] = useState<number | null>(null);
   const activeCatalog = useMemo(
     () => currentCatalogs.find((catalog) => catalog.id === activeCatalogId) ?? currentCatalogs[0] ?? null,
@@ -75,7 +75,7 @@ export function Fluss() {
 
   // 2. Fluss Topic Query & Mutations (Filtered by activeCatalog.id)
   const topicListQuery = useListFlussTopics(
-    activeCatalog?.id ? { catalogId: activeCatalog.id } : undefined,
+    activeCatalog?.id ? { catalog_id: activeCatalog.id } : undefined,
     {
       query: {
         enabled: hasToken && Boolean(activeCatalog?.id),
@@ -87,7 +87,7 @@ export function Fluss() {
   const updateTopic = useUpdateFlussTopic();
   const deleteTopic = useDeleteFlussTopic();
 
-  const currentTopics = topicListQuery.data ?? [];
+  const currentTopics = topicListQuery.data?.list ?? [];
 
   // 3. Modal States
   const [catalogCreateOpen, setCatalogCreateOpen] = useState(false);

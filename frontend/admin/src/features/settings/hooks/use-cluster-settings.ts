@@ -18,7 +18,7 @@ const emptyClusterForm: FlinkCluster = {
 };
 
 export function useClusterSettings(enabled: boolean) {
-  const clusters = useListFlinkClusters({ query: { enabled } });
+  const clusters = useListFlinkClusters(undefined, { query: { enabled } });
   const createCluster = useCreateFlinkCluster();
   const [form, setForm] = useState<FlinkCluster>(emptyClusterForm);
 
@@ -38,7 +38,7 @@ export function useClusterSettings(enabled: boolean) {
   }
 
   async function refetchClusters() {
-    return (await clusters.refetch()).data ?? [];
+    return (await clusters.refetch()).data?.list ?? [];
   }
 
   return {

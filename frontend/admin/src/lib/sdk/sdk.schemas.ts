@@ -336,8 +336,16 @@ export interface LoginResponse {
   user?: UserProfile;
 }
 
-export interface VariableListResponse {
+export interface Pagination {
+  is_pager?: number;
+  page?: number;
+  size?: number;
+  total?: number;
+}
+
+export interface PageResponseVariableResponse {
   list?: VariableResponse[];
+  pagination?: Pagination;
 }
 
 export interface TenantUserResponse {
@@ -351,6 +359,16 @@ export interface TenantUserResponse {
   lastLoginAt?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface PageResponseTenantUserResponse {
+  list?: TenantUserResponse[];
+  pagination?: Pagination;
+}
+
+export interface PageResponseTenantResponse {
+  list?: TenantResponse[];
+  pagination?: Pagination;
 }
 
 export interface PaimonCatalog {
@@ -367,6 +385,11 @@ export interface PaimonCatalog {
   deleted?: number;
 }
 
+export interface PageResponsePaimonCatalog {
+  list?: PaimonCatalog[];
+  pagination?: Pagination;
+}
+
 export interface PaimonCatalogDetailResponse {
   id?: number;
   catalogName?: string;
@@ -379,8 +402,9 @@ export interface PaimonCatalogDetailResponse {
   updatedAt?: string;
 }
 
-export interface NotificationChannelListResponse {
+export interface PageResponseNotificationChannelResponse {
   list?: NotificationChannelResponse[];
+  pagination?: Pagination;
 }
 
 export interface FlussTopic {
@@ -398,6 +422,11 @@ export interface FlussTopic {
   deleted?: number;
 }
 
+export interface PageResponseFlussTopic {
+  list?: FlussTopic[];
+  pagination?: Pagination;
+}
+
 export interface FlussCatalog {
   id?: number;
   catalogName?: string;
@@ -411,13 +440,14 @@ export interface FlussCatalog {
   deleted?: number;
 }
 
-export interface IPageFlinkJob {
-  size?: number;
-  records?: FlinkJob[];
-  current?: number;
-  /** @deprecated */
-  pages?: number;
-  total?: number;
+export interface PageResponseFlussCatalog {
+  list?: FlussCatalog[];
+  pagination?: Pagination;
+}
+
+export interface PageResponseFlinkJob {
+  list?: FlinkJob[];
+  pagination?: Pagination;
 }
 
 export interface FlinkCluster {
@@ -435,6 +465,11 @@ export interface FlinkCluster {
   createdAt?: string;
   updatedAt?: string;
   deleted?: number;
+}
+
+export interface PageResponseFlinkCluster {
+  list?: FlinkCluster[];
+  pagination?: Pagination;
 }
 
 export type UpdateVariable400 = { [key: string]: unknown };
@@ -559,6 +594,12 @@ export type DeleteFlinkCluster400 = { [key: string]: unknown };
 
 export type DeleteFlinkCluster500 = { [key: string]: unknown };
 
+export type ListVariablesParams = {
+is_pager?: number;
+page?: number;
+size?: number;
+};
+
 export type ListVariables400 = { [key: string]: unknown };
 
 export type ListVariables500 = { [key: string]: unknown };
@@ -566,6 +607,13 @@ export type ListVariables500 = { [key: string]: unknown };
 export type CreateVariable400 = { [key: string]: unknown };
 
 export type CreateVariable500 = { [key: string]: unknown };
+
+export type ListUsersParams = {
+is_pager?: number;
+page?: number;
+size?: number;
+keyword?: string;
+};
 
 export type ListUsers400 = { [key: string]: unknown };
 
@@ -577,6 +625,13 @@ export type CreateUser400 = { [key: string]: unknown };
 
 export type CreateUser500 = { [key: string]: unknown };
 
+export type ListPlatformTenantsParams = {
+is_pager?: number;
+page?: number;
+size?: number;
+keyword?: string;
+};
+
 export type ListPlatformTenants400 = { [key: string]: unknown };
 
 export type ListPlatformTenants500 = { [key: string]: unknown };
@@ -584,6 +639,12 @@ export type ListPlatformTenants500 = { [key: string]: unknown };
 export type CreatePlatformTenant400 = { [key: string]: unknown };
 
 export type CreatePlatformTenant500 = { [key: string]: unknown };
+
+export type ListPaimonCatalogsParams = {
+is_pager?: number;
+page?: number;
+size?: number;
+};
 
 export type ListPaimonCatalogs400 = { [key: string]: unknown };
 
@@ -599,6 +660,13 @@ export type CheckPaimonCatalog400 = { [key: string]: unknown };
 
 export type CheckPaimonCatalog500 = { [key: string]: unknown };
 
+export type ListNotificationChannelsParams = {
+is_pager?: number;
+page?: number;
+size?: number;
+keyword?: string;
+};
+
 export type ListNotificationChannels400 = { [key: string]: unknown };
 
 export type ListNotificationChannels500 = { [key: string]: unknown };
@@ -612,7 +680,10 @@ export type TestNotificationChannel400 = { [key: string]: unknown };
 export type TestNotificationChannel500 = { [key: string]: unknown };
 
 export type ListFlussTopicsParams = {
-catalogId?: number;
+catalog_id?: number;
+is_pager?: number;
+page?: number;
+size?: number;
 };
 
 export type ListFlussTopics400 = { [key: string]: unknown };
@@ -624,6 +695,12 @@ export type CreateFlussTopic200 = { [key: string]: unknown };
 export type CreateFlussTopic400 = { [key: string]: unknown };
 
 export type CreateFlussTopic500 = { [key: string]: unknown };
+
+export type ListFlussCatalogsParams = {
+is_pager?: number;
+page?: number;
+size?: number;
+};
 
 export type ListFlussCatalogs400 = { [key: string]: unknown };
 
@@ -644,8 +721,12 @@ export type ExecuteFlinkSqlPreview400 = { [key: string]: unknown };
 export type ExecuteFlinkSqlPreview500 = { [key: string]: unknown };
 
 export type ListFlinkJobsParams = {
-current?: number;
+is_pager?: number;
+page?: number;
 size?: number;
+keyword?: string;
+status?: string;
+job_type?: string;
 };
 
 export type ListFlinkJobs400 = { [key: string]: unknown };
@@ -656,9 +737,9 @@ export type SubmitFlinkJob400 = { [key: string]: unknown };
 
 export type SubmitFlinkJob500 = { [key: string]: unknown };
 
-export type StartFlinkJob400 = { [key: string]: unknown };
+export type SubmitAndStartFlinkJob400 = { [key: string]: unknown };
 
-export type StartFlinkJob500 = { [key: string]: unknown };
+export type SubmitAndStartFlinkJob500 = { [key: string]: unknown };
 
 export type TriggerFlinkSavepoint200 = { [key: string]: unknown };
 
@@ -666,15 +747,21 @@ export type TriggerFlinkSavepoint400 = { [key: string]: unknown };
 
 export type TriggerFlinkSavepoint500 = { [key: string]: unknown };
 
+export type StartFlinkJob400 = { [key: string]: unknown };
+
+export type StartFlinkJob500 = { [key: string]: unknown };
+
 export type CancelFlinkJob200 = { [key: string]: unknown };
 
 export type CancelFlinkJob400 = { [key: string]: unknown };
 
 export type CancelFlinkJob500 = { [key: string]: unknown };
 
-export type SubmitAndStartFlinkJob400 = { [key: string]: unknown };
-
-export type SubmitAndStartFlinkJob500 = { [key: string]: unknown };
+export type ListFlinkClustersParams = {
+is_pager?: number;
+page?: number;
+size?: number;
+};
 
 export type ListFlinkClusters400 = { [key: string]: unknown };
 
@@ -705,6 +792,13 @@ export type GetHealth200 = {[key: string]: string};
 export type GetHealth400 = { [key: string]: unknown };
 
 export type GetHealth500 = { [key: string]: unknown };
+
+export type ListMyTenantsParams = {
+is_pager?: number;
+page?: number;
+size?: number;
+keyword?: string;
+};
 
 export type ListMyTenants400 = { [key: string]: unknown };
 

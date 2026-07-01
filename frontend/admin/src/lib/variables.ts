@@ -4,19 +4,19 @@ import {
   useDeleteVariable as useDeleteVariableSdk,
   useListVariables,
   useUpdateVariable as useUpdateVariableSdk,
-  type VariableListResponse,
+  type PageResponseVariableResponse,
   type VariableRequest,
   type VariableResponse,
 } from '@/lib/sdk';
 
 export type Variable = VariableResponse;
-export type VariableList = VariableListResponse;
+export type VariableList = PageResponseVariableResponse;
 export type VariableInput = VariableRequest;
 
 const variableKey = ['/api/variables'];
 
 export function useVariables() {
-  return useListVariables({ query: { staleTime: 30_000 } });
+  return useListVariables(undefined, { query: { staleTime: 30_000 } });
 }
 
 export function useCreateVariable() {

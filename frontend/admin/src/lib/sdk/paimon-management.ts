@@ -37,7 +37,8 @@ import type {
   GetPaimonCatalog500,
   ListPaimonCatalogs400,
   ListPaimonCatalogs500,
-  PaimonCatalog,
+  ListPaimonCatalogsParams,
+  PageResponsePaimonCatalog,
   PaimonCatalogDetailResponse,
   PaimonCatalogRequest,
   UpdatePaimonCatalog200,
@@ -309,20 +310,27 @@ export const useDeletePaimonCatalog = <TError = DeletePaimonCatalog400 | DeleteP
       > => {
       return useMutation(getDeletePaimonCatalogMutationOptions(options), queryClient);
     }
-    export const getListPaimonCatalogsUrl = () => {
+    export const getListPaimonCatalogsUrl = (params?: ListPaimonCatalogsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/paimon/catalogs`
+  return stringifiedParams.length > 0 ? `/api/paimon/catalogs?${stringifiedParams}` : `/api/paimon/catalogs`
 }
 
 /**
  * @summary 获取 Catalog 列表
  */
-export const listPaimonCatalogs = async ( options?: RequestInit): Promise<PaimonCatalog[]> => {
+export const listPaimonCatalogs = async (params?: ListPaimonCatalogsParams, options?: RequestInit): Promise<PageResponsePaimonCatalog> => {
 
-  return customFetch<PaimonCatalog[]>(getListPaimonCatalogsUrl(),
+  return customFetch<PageResponsePaimonCatalog>(getListPaimonCatalogsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -335,23 +343,23 @@ export const listPaimonCatalogs = async ( options?: RequestInit): Promise<Paimon
 
 
 
-export const getListPaimonCatalogsQueryKey = () => {
+export const getListPaimonCatalogsQueryKey = (params?: ListPaimonCatalogsParams,) => {
     return [
-    `/api/paimon/catalogs`
+    `/api/paimon/catalogs`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListPaimonCatalogsQueryOptions = <TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListPaimonCatalogsQueryOptions = <TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs500>(params?: ListPaimonCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListPaimonCatalogsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListPaimonCatalogsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPaimonCatalogs>>> = ({ signal }) => listPaimonCatalogs({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPaimonCatalogs>>> = ({ signal }) => listPaimonCatalogs(params, { signal, ...requestOptions });
 
 
 
@@ -365,7 +373,7 @@ export type ListPaimonCatalogsQueryError = ListPaimonCatalogs400 | ListPaimonCat
 
 
 export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs500>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>> & Pick<
+ params: undefined |  ListPaimonCatalogsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPaimonCatalogs>>,
           TError,
@@ -375,7 +383,7 @@ export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaim
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>> & Pick<
+ params?: ListPaimonCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPaimonCatalogs>>,
           TError,
@@ -385,7 +393,7 @@ export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaim
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListPaimonCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -393,11 +401,11 @@ export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaim
  */
 
 export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListPaimonCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListPaimonCatalogsQueryOptions(options)
+  const queryOptions = getListPaimonCatalogsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -484,7 +492,7 @@ export const useCreatePaimonCatalog = <TError = CreatePaimonCatalog400 | CreateP
 
 
 
-  return `/api/paimon/catalogs/${id}/check`
+  return `/api/paimon/catalogs/${id}:check`
 }
 
 /**

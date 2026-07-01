@@ -11,9 +11,8 @@ export type GroupTreeNode = {
   total: number;
 };
 
-export function normalizeJobs(data: { records?: ExtendedFlinkJob[] } | ExtendedFlinkJob[] | undefined) {
-  if (Array.isArray(data)) return data;
-  return (data?.records ?? []) as ExtendedFlinkJob[];
+export function normalizeJobs(data: { list?: ExtendedFlinkJob[] } | undefined) {
+  return (data?.list ?? []) as ExtendedFlinkJob[];
 }
 
 export function normalizeGroupPath(value?: string): string {
@@ -84,4 +83,3 @@ export function groupPathChain(path: string): string[] {
   const parts = normalizeGroupPath(path).split('/').filter(Boolean);
   return parts.map((_, index) => parts.slice(0, index + 1).join('/'));
 }
-

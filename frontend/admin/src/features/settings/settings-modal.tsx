@@ -35,7 +35,7 @@ export function SettingsModal() {
       {activeTab === 'catalogs' && <Catalogs />}
       {activeTab === 'clusters' && (
         <Clusters
-          clusters={clusterSettings.clusters.data ?? []}
+          clusters={clusterSettings.clusters.data?.list ?? []}
           createError={clusterSettings.createCluster.error}
           creating={clusterSettings.createCluster.isPending}
           form={clusterSettings.form}
