@@ -73,14 +73,14 @@ export function JobGroupNode({
         onContextMenu={(event) => onGroupContextMenu(event, node.key, collectGroupRows(node))}
         onDragStart={(event) => onGroupDragStart(event, node.key)}
         onDragEnd={onGroupDragEnd}
-        className={`mb-1 flex h-7 w-full items-center justify-between rounded-md pr-2 text-left text-[11px] font-black transition ${
+        className={`mb-1 flex h-7 w-full items-center justify-between rounded-md pr-2 text-left text-xs font-semibold transition ${
           isDropTarget
             ? 'bg-white text-primary ring-1 ring-primary/20'
             : isDraggingGroup
               ? 'bg-white text-primary ring-1 ring-primary/10 opacity-70'
               : draggingJobId
                 ? 'bg-white text-primary/80'
-                : 'text-slate-500 hover:bg-white hover:text-slate-800'
+                : 'text-muted-foreground hover:bg-white hover:text-foreground'
         }`}
         style={{ paddingLeft: `${8 + level * 14}px` }}
       >
@@ -93,7 +93,7 @@ export function JobGroupNode({
           <Folder className="h-3.5 w-3.5" />
           <span className="truncate">{node.label}</span>
         </span>
-        <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] text-slate-500">{node.total}</span>
+        <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{node.total}</span>
       </button>
       {!collapsed && (
         <div className="space-y-1">

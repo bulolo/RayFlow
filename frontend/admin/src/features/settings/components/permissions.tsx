@@ -93,7 +93,7 @@ export function Permissions() {
             return (
               <div key={group.label}>
                 {showSectionHeader ? (
-                  <div className="px-2 pb-1 pt-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">
+                  <div className="px-2 pb-1 pt-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">
                     {group.section}
                   </div>
                 ) : null}
@@ -119,7 +119,7 @@ export function Permissions() {
               className="grid items-end gap-0 border-b border-border-subtle bg-zinc-50/60 px-5 py-3"
               style={{ gridTemplateColumns: `minmax(0,1fr) repeat(${PERMISSION_ROLES.length}, 136px)` }}
             >
-              <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 {activeGroup.label} 模块 / 操作
               </span>
               {PERMISSION_ROLES.map((role) => (

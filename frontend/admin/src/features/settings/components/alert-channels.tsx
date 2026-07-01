@@ -119,7 +119,7 @@ export function AlertChannels() {
         <SectionCard title="渠道配置">
           <div className="space-y-4 p-5">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">渠道名称</label>
+              <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">渠道名称</label>
               <input
                 className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
                 placeholder="如：运维飞书群"
@@ -129,7 +129,7 @@ export function AlertChannels() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">渠道类型</label>
+              <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">渠道类型</label>
               <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
                 {(Object.keys(CHANNEL_META) as NotificationChannelType[]).map((type) => (
                   <button
@@ -152,7 +152,7 @@ export function AlertChannels() {
 
             {CHANNEL_META[draft.type].needsUrl ? (
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Webhook 地址</label>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Webhook 地址</label>
                 <input
                   className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
                   placeholder="https://..."
@@ -164,7 +164,7 @@ export function AlertChannels() {
 
             {CHANNEL_META[draft.type].hasSecret ? (
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">加签 Secret</label>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">加签 Secret</label>
                 <input
                   className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
                   placeholder={draft.id ? '留空表示不修改' : '钉钉机器人安全设置的加签密钥'}

@@ -17,11 +17,11 @@ export function Catalogs() {
         title="数据目录"
       />
       <div className="border-b border-border-subtle pb-3">
-        <div className="inline-flex h-10 items-center justify-center rounded-lg border border-border-subtle bg-slate-100/80 p-1 text-slate-500 shadow-sm">
+        <div className="inline-flex h-10 items-center justify-center rounded-lg border border-border-subtle bg-zinc-100/80 p-1 text-muted-foreground shadow-sm">
           <button
             className={cn(
               'inline-flex items-center gap-2 rounded-md px-4 py-1.5 text-sm font-bold transition-colors',
-              activeCatalogTab === 'paimon' ? 'bg-white text-primary shadow-sm' : 'hover:bg-white/70 hover:text-slate-950',
+              activeCatalogTab === 'paimon' ? 'bg-white text-primary shadow-sm' : 'hover:bg-white/70 hover:text-foreground',
             )}
             onClick={() => setActiveCatalogTab('paimon')}
             type="button"
@@ -32,7 +32,7 @@ export function Catalogs() {
           <button
             className={cn(
               'inline-flex items-center gap-2 rounded-md px-4 py-1.5 text-sm font-bold transition-colors',
-              activeCatalogTab === 'fluss' ? 'bg-white text-primary shadow-sm' : 'hover:bg-white/70 hover:text-slate-950',
+              activeCatalogTab === 'fluss' ? 'bg-white text-primary shadow-sm' : 'hover:bg-white/70 hover:text-foreground',
             )}
             onClick={() => setActiveCatalogTab('fluss')}
             type="button"

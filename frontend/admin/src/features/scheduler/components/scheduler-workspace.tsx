@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { AlertCircle, CheckCircle2, Clock, GitBranch, History, Link2, Play, Plus, RefreshCw, Save, Settings, Sliders, Terminal, Trash2, X } from 'lucide-react';
-import { Badge, Button, Select } from '@/components/ui';
+import { Badge, Button, Select, Modal, Field, Textarea } from '@/components/ui';
 import { useNotificationChannels } from '@/lib/notification-channels';
 import {
   atomicJobs,
@@ -57,6 +57,11 @@ export function SchedulerWorkspace() {
   // 建议 C: 单任务节点策略配置弹窗状态
   const [nodeConfigModalOpen, setNodeConfigModalOpen] = useState(false);
   const [nodeToConfig, setNodeToConfig] = useState<WorkflowNode | null>(null);
+
+  // 4. 新建工作流 Modal 弹窗
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [newWorkflowName, setNewWorkflowName] = useState('');
+  const [newWorkflowDesc, setNewWorkflowDesc] = useState('');
 
   // 自定义 Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -159,9 +164,36 @@ export function SchedulerWorkspace() {
     }
   };
 
-  const handleCreateWorkflow = () => {
-    const newWorkflow = createWorkflow(workflowsList);
+  const handleOpenCreateModal = () => {
+    setNewWorkflowName('');
+    setNewWorkflowDesc('');
+    setCreateModalOpen(true);
+  };
+
+  const handleConfirmCreateWorkflow = () => {
+    if (!newWorkflowName.trim()) {
+      showToast('⚠️ 请填写工作流名称！');
+      return;
+    }
+    const nextId = workflowsList.length + 1;
+    const newWorkflow: Workflow = {
+      id: nextId,
+      name: newWorkflowName.trim(),
+      description: newWorkflowDesc.trim() || '新创建的数据工作流，包含多任务调度编排依赖。',
+      cron: '0 0 12 * * ?',
+      period: '每天 12:00',
+      status: 'PAUSED',
+      nodeCount: 0,
+      lastRunTime: '-',
+      nextRunTime: '等待配置',
+      successRate: '100%',
+      executionMode: 'TOPOLOGY',
+      failureStrategy: 'BLOCK_ALL',
+      concurrentPolicy: 'SERIAL_RUNS',
+      variables: [],
+    };
     setWorkflowsList([...workflowsList, newWorkflow]);
+    setCreateModalOpen(false);
     showToast('新建工作流成功！');
   };
 
@@ -377,13 +409,13 @@ export function SchedulerWorkspace() {
   return (
     <main className="min-h-0 overflow-y-auto px-6 py-6 lg:px-8 animate-in fade-in-50 duration-200">
       {/* 头部 */}
-      <div className="mb-6 flex flex-col gap-2 md:flex-row md:items-center md:justify-between border-b border-slate-100 pb-4">
+      <div className="mb-6 flex flex-col gap-2 md:flex-row md:items-center md:justify-between border-b border-border pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full uppercase tracking-wider">高交互可视化</span>
-            <h1 className="text-xl font-extrabold tracking-tight text-slate-800">任务调度</h1>
+            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">高交互可视化</span>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">任务调度</h1>
           </div>
-          <p className="text-xs font-semibold text-slate-400 mt-1.5">
+          <p className="mt-1.5 text-sm text-muted-foreground">
             审计项已闭环！双击画布内卡片设置「节点重试/超时容错」，右上角「历史版本」支持 V1/V2 镜像快照回滚，集成「全局时间变量插值」运行。
           </p>
         </div>
@@ -400,7 +432,8 @@ export function SchedulerWorkspace() {
                 setIsDebugging(false);
                 setDebugConsoleOpen(false);
               }}
-              className="h-8 rounded-lg text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 shadow-sm"
+              variant="secondary"
+              size="sm"
               disabled={isDebugging}
             >
               返回列表
@@ -408,7 +441,9 @@ export function SchedulerWorkspace() {
             {/* 建议 B: 历史版本快照 */}
             <Button
               onClick={() => setHistoryModalOpen(true)}
-              className="h-8 rounded-lg text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-655 flex items-center gap-1 shadow-sm active:scale-95 transition-all"
+              variant="secondary"
+              size="sm"
+              className="active:scale-95 transition-all"
               disabled={isDebugging}
             >
               <History className="h-3.5 w-3.5" />
@@ -419,7 +454,9 @@ export function SchedulerWorkspace() {
                 setWorkflowToConfig({ ...selectedWorkflow });
                 setScheduleModalOpen(true);
               }}
-              className="h-8 rounded-lg text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-655 flex items-center gap-1 shadow-sm active:scale-95 transition-all"
+              variant="secondary"
+              size="sm"
+              className="active:scale-95 transition-all"
               disabled={isDebugging}
             >
               <Clock className="h-3.5 w-3.5" />
@@ -428,13 +465,16 @@ export function SchedulerWorkspace() {
             <Button
               onClick={handleStartDebug}
               disabled={isDebugging || designerNodes.length === 0}
-              className="h-8 rounded-lg text-xs font-semibold bg-amber-600 border border-amber-700 text-white hover:bg-amber-500 flex items-center gap-1.5 shadow-sm active:scale-95 transition-all disabled:opacity-50"
+              size="sm"
+              className="bg-amber-600 border-amber-700 text-white hover:bg-amber-500 active:scale-95 transition-all disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isDebugging ? 'animate-spin' : ''}`} />
               调试运行
             </Button>
             <Button
-              className="h-8 rounded-lg text-xs font-semibold bg-primary text-white border-transparent hover:bg-primary/95 flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+              variant="primary"
+              size="sm"
+              className="active:scale-95 transition-all"
               onClick={handleSaveClick}
               disabled={isDebugging}
             >
@@ -451,11 +491,12 @@ export function SchedulerWorkspace() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <GitBranch className="h-4.5 w-4.5 text-primary" />
-              <span className="text-xs font-bold text-slate-700">工作流管理列表 ({workflowsList.length} 条)</span>
+              <span className="text-sm font-bold text-foreground">工作流管理列表 ({workflowsList.length} 条)</span>
             </div>
             <Button
-              onClick={handleCreateWorkflow}
-              className="h-8 rounded-lg text-xs font-semibold bg-primary text-white border-transparent hover:bg-primary/95 shadow-sm active:scale-95"
+              onClick={handleOpenCreateModal}
+              variant="primary"
+              size="sm"
             >
               <Plus className="h-3.5 w-3.5" />
               新建工作流
@@ -466,11 +507,11 @@ export function SchedulerWorkspace() {
             {workflowsList.map((wf) => (
               <div
                 key={wf.id}
-                className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.015)] hover:shadow-md hover:border-primary/20 transition-all group flex flex-col justify-between animate-in fade-in duration-200"
+                className="rounded-xl border border-border-subtle bg-white p-5 shadow-card hover:shadow-card-hover transition-all group flex flex-col justify-between animate-in fade-in duration-200"
               >
                 <div>
-                  <div className="flex items-start justify-between">
-                    <span className="text-sm font-bold text-slate-800 group-hover:text-primary transition-colors truncate max-w-[140px]" title={wf.name}>
+                  <div className="flex items-start justify-between min-w-0 w-full gap-4">
+                    <span className="text-sm font-bold text-foreground group-hover:text-primary transition-colors truncate flex-1 min-w-0 pr-2" title={wf.name}>
                       {wf.name}
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -483,11 +524,11 @@ export function SchedulerWorkspace() {
                         }}
                         className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border transition-all duration-150 active:scale-95 shadow-sm select-none ${wf.status === 'ACTIVE'
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100/50'
-                            : 'bg-slate-50 text-slate-550 border-slate-200 hover:bg-slate-100/50'
+                            : 'bg-zinc-50 text-muted-foreground border-border hover:bg-zinc-100/50'
                           }`}
                         title="点击直接切换启用/暂停调度"
                       >
-                        <span className={`h-1.5 w-1.5 rounded-full ${wf.status === 'ACTIVE' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+                        <span className={`h-1.5 w-1.5 rounded-full ${wf.status === 'ACTIVE' ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground/50'}`} />
                         {wf.status === 'ACTIVE' ? '已启用' : '已暂停'}
                       </button>
 
@@ -497,56 +538,57 @@ export function SchedulerWorkspace() {
                           setWorkflowToDelete(wf);
                           setDeleteConfirmOpen(true);
                         }}
-                        className="h-6 w-6 rounded bg-slate-50 text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors flex items-center justify-center border border-slate-200/40"
+                        className="h-6 w-6 rounded bg-zinc-50 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 transition-colors flex items-center justify-center border border-border/40"
                         title="删除整个工作流"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>
-                  <p className="text-xs text-slate-500 mt-2 line-clamp-2 leading-relaxed h-9">
+                  <p className="text-sm text-muted-foreground mt-2 line-clamp-2 leading-relaxed h-10">
                     {wf.description}
                   </p>
 
-                  <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs font-semibold text-slate-500">
+                  <div className="mt-4 pt-3 border-t border-border-subtle space-y-1.5 text-sm text-muted-foreground">
                     <div className="flex justify-between">
                       <span>包含节点:</span>
-                      <span className="text-slate-800 font-bold">{wf.nodeCount} 个</span>
+                      <span className="text-foreground font-semibold">{wf.nodeCount} 个</span>
                     </div>
                     <div className="flex justify-between">
                       <span>变量:</span>
-                      <span className="text-slate-800 font-bold font-mono">
+                      <span className="text-foreground font-semibold font-mono">
                         {wf.variables.length > 0 ? `已声明 ${wf.variables.length} 个` : '无'}
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span>失败策略:</span>
-                      <span className="text-slate-800 font-bold">
+                      <span className="text-foreground font-semibold">
                         {wf.failureStrategy === 'BLOCK_ALL' ? '强行阻断 (BLOCK)' : '忽略继续 (CONTINUE)'}
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span>告警渠道:</span>
-                      <span className="text-slate-800 font-bold">
+                      <span className="text-foreground font-semibold">
                         {wf.alertChannelId ? (
                           channelsList.find(c => c.id === wf.alertChannelId)?.name ?? `通道 ID: ${wf.alertChannelId}`
                         ) : (
-                          <span className="text-slate-400 font-normal">未绑定</span>
+                          <span className="text-muted-foreground font-normal text-sm">未绑定</span>
                         )}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-5 pt-3 border-t border-slate-150/50 flex items-center justify-between">
-                  <span className="text-xs text-slate-400">最近执行: {wf.lastRunTime}</span>
+                <div className="mt-5 pt-3 border-t border-border-subtle/50 flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">最近执行: {wf.lastRunTime}</span>
                   <div className="flex gap-1.5">
                     <Button
                       onClick={() => {
                         setWorkflowToConfig({ ...wf });
                         setScheduleModalOpen(true);
                       }}
-                      className="h-7 px-2.5 rounded-md text-xs font-semibold border border-slate-200 hover:bg-slate-50 active:scale-95 transition-all flex items-center gap-1 text-slate-655"
+                      variant="secondary"
+                      size="sm"
                     >
                       <Clock className="h-3 w-3" />
                       控制设置
@@ -571,13 +613,15 @@ export function SchedulerWorkspace() {
                         }
                         setViewMode('designer');
                       }}
-                      className="h-7 px-2.5 rounded-md text-xs font-semibold border border-slate-200 hover:bg-slate-50 active:scale-95 transition-all flex items-center gap-1 text-slate-655"
+                      variant="secondary"
+                      size="sm"
                     >
                       <Settings className="h-3 w-3" />
                       编排依赖
                     </Button>
                     <Button
-                      className="h-7 px-2.5 rounded-md text-xs font-semibold bg-primary text-white border-transparent hover:bg-primary/95 active:scale-95 transition-all flex items-center gap-1"
+                      variant="primary"
+                      size="sm"
                       disabled={wf.nodeCount === 0}
                     >
                       <Play className="h-3 w-3" />
@@ -596,10 +640,10 @@ export function SchedulerWorkspace() {
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 min-h-[480px]">
             {/* 1. 左侧：原子作业源 */}
-            <div className="lg:col-span-1 rounded-xl border border-slate-200 bg-white p-6 shadow-[0_2px_8px_rgba(0,0,0,0.015)] flex flex-col h-[480px]">
-              <div className="border-b border-slate-100 pb-3 mb-2">
-                <span className="text-sm font-bold text-slate-800 tracking-tight block pt-0.5">原子作业源</span>
-                <p className="text-xs text-slate-455 mt-1.5 leading-relaxed">
+            <div className="lg:col-span-1 rounded-xl border border-border-subtle bg-white p-6 shadow-card flex flex-col h-[480px]">
+              <div className="border-b border-border-subtle pb-3 mb-2">
+                <span className="text-sm font-bold text-foreground tracking-tight block pt-0.5">原子作业源</span>
+                <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
                   按住卡片并**拖到右侧画布**中，松开鼠标即可快捷添加节点。
                 </p>
               </div>
@@ -610,9 +654,9 @@ export function SchedulerWorkspace() {
                     key={job.name}
                     draggable={!isDebugging}
                     onDragStart={(e) => handleDragStartFromPool(e, job)}
-                    className={`rounded-lg border border-slate-150 bg-slate-50/50 p-3 transition-all group flex flex-col gap-1 min-w-0 w-full ${isDebugging
+                    className={`rounded-lg border border-border bg-zinc-50/50 p-3 transition-all group flex flex-col gap-1 min-w-0 w-full ${isDebugging
                         ? 'opacity-50 cursor-not-allowed'
-                        : 'hover:border-primary/30 hover:bg-white hover:-translate-y-0.5 shadow-sm hover:shadow-md cursor-grab active:cursor-grabbing'
+                        : 'hover:border-primary/20 hover:bg-white hover:-translate-y-0.5 shadow-sm hover:shadow-md cursor-grab active:cursor-grabbing'
                       }`}
                   >
                     <div className="flex items-center gap-2 min-w-0 w-full">
@@ -620,11 +664,11 @@ export function SchedulerWorkspace() {
                         }`}>
                         {job.type}
                       </span>
-                      <span className="text-xs font-semibold text-slate-700 truncate flex-1 group-hover:text-primary transition-colors" title={job.name}>
+                      <span className="text-xs font-semibold text-foreground truncate flex-1 group-hover:text-primary transition-colors" title={job.name}>
                         {job.name}
                       </span>
                     </div>
-                    <span className="text-xs text-slate-400 truncate w-full pl-12 block" title={job.desc}>
+                    <span className="text-xs text-muted-foreground truncate w-full pl-12 block" title={job.desc}>
                       {job.desc}
                     </span>
                   </div>
@@ -633,10 +677,10 @@ export function SchedulerWorkspace() {
             </div>
 
             {/* 2. 中间与右侧：画布 */}
-            <div className="lg:col-span-3 rounded-xl border border-slate-200 bg-white shadow-[0_2px_8px_rgba(0,0,0,0.015)] flex flex-col h-[480px]">
-              <div className="border-b border-slate-100 bg-slate-50/50 backdrop-blur-sm px-4 py-3 flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-700">DAG 可视化拓扑连线画布</span>
-                <span className="text-xs text-slate-400 font-medium">双击节点可配置「单任务重试/超时策略」</span>
+            <div className="lg:col-span-3 rounded-xl border border-border-subtle bg-white shadow-card flex flex-col h-[480px]">
+              <div className="border-b border-border-subtle bg-zinc-50/50 backdrop-blur-sm px-4 py-3 flex items-center justify-between">
+                <span className="text-xs font-bold text-foreground">DAG 可视化拓扑连线画布</span>
+                <span className="text-xs text-muted-foreground font-medium">双击节点可配置「单任务重试/超时策略」</span>
               </div>
 
               {/* 画布 */}
@@ -690,7 +734,7 @@ export function SchedulerWorkspace() {
                           height="28"
                           className="overflow-visible"
                         >
-                          <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-2 py-1 shadow-sm select-none pointer-events-auto transition-colors">
+                          <div className="flex items-center gap-1.5 bg-white border border-border rounded-lg px-2 py-1 shadow-sm select-none pointer-events-auto transition-colors">
                             <button
                               onClick={(e) => !isDebugging && toggleEdgeStrategy(e, edge)}
                               disabled={isDebugging}
@@ -703,7 +747,7 @@ export function SchedulerWorkspace() {
                               {edge.strategy === 'WAIT_SUCCESS' ? '成功触发' :
                                 edge.strategy === 'WAIT_FAILED' ? '失败触发' : '忽略失败'}
                             </button>
-                            <div className="h-3 w-px bg-slate-250" />
+                            <div className="h-3 w-px bg-border" />
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -711,7 +755,7 @@ export function SchedulerWorkspace() {
                                 showToast('已成功断开任务依赖！');
                               }}
                               disabled={isDebugging}
-                              className="h-3.5 w-3.5 rounded-full hover:bg-rose-50 text-slate-400 hover:text-rose-600 flex items-center justify-center transition-colors disabled:opacity-30"
+                              className="h-3.5 w-3.5 rounded-full hover:bg-rose-50 text-muted-foreground/60 hover:text-rose-600 flex items-center justify-center transition-colors disabled:opacity-30"
                               title="断开此依赖线"
                             >
                               <Trash2 className="h-2.5 w-2.5" />
@@ -734,30 +778,30 @@ export function SchedulerWorkspace() {
                         setNodeConfigModalOpen(true);
                       }
                     }}
-                    className={`absolute w-52 flex flex-col gap-1.5 rounded-xl border bg-white p-4 shadow-sm z-10 border-slate-200 transition-all select-none group cursor-pointer ${node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' :
+                    className={`absolute w-52 flex flex-col gap-1.5 rounded-xl border bg-white p-4 shadow-sm z-10 border-border transition-all select-none group cursor-pointer ${node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' :
                         node.status === 'RUNNING' ? 'border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)] animate-pulse' :
                           node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' :
-                            node.status === 'PENDING' ? 'border-slate-200 opacity-60 bg-slate-50' :
+                            node.status === 'PENDING' ? 'border-border opacity-60 bg-zinc-50' :
                               'hover:border-primary/25 hover:shadow-md'
                       }`}
                     title="双击配置节点级调度属性"
                   >
                     <div
                       onMouseDown={(e) => !isDebugging && handleNodeMouseDown(e, node.id)}
-                      className={`flex w-full items-center justify-between border-b border-slate-100 pb-1.5 ${isDebugging ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'
+                      className={`flex w-full items-center justify-between border-b border-border-subtle pb-1.5 ${isDebugging ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'
                         }`}
                     >
                       <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${node.status === 'SUCCESS' ? 'bg-emerald-100 text-emerald-700' :
                           node.status === 'RUNNING' ? 'bg-amber-100 text-amber-700' :
                             node.status === 'FAILED' ? 'bg-rose-100 text-rose-700' :
-                              'bg-slate-100 text-slate-550'
+                              'bg-zinc-100 text-muted-foreground'
                         }`}>
                         节点 {node.id}
                       </span>
                       <span className={`inline-flex items-center gap-1 text-xs font-semibold ${node.status === 'SUCCESS' ? 'text-emerald-600' :
                           node.status === 'RUNNING' ? 'text-amber-600' :
                             node.status === 'FAILED' ? 'text-rose-600' :
-                              'text-slate-400'
+                              'text-muted-foreground/60'
                         }`}>
                         {node.status === 'RUNNING' && <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />}
                         {node.status === 'SUCCESS' && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
@@ -767,7 +811,7 @@ export function SchedulerWorkspace() {
                     </div>
 
                     <div className="flex flex-col gap-1">
-                      <span className="text-sm font-bold text-slate-800 truncate" title={node.jobName}>
+                      <span className="text-sm font-bold text-foreground truncate" title={node.jobName}>
                         {node.jobName}
                       </span>
                       <div className="flex items-center justify-between mt-0.5">
@@ -775,11 +819,11 @@ export function SchedulerWorkspace() {
                           <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${node.type === 'SQL' ? 'bg-blue-50 text-blue-600 border border-blue-100' : 'bg-amber-50 text-amber-600 border border-amber-100'}`}>
                             {node.type}
                           </span>
-                          <span className="text-xs text-slate-500 font-medium">耗时: {node.duration}</span>
+                          <span className="text-xs text-muted-foreground font-medium">耗时: {node.duration}</span>
                         </div>
                         {/* 齿轮指示标 */}
                         <div title="双击卡片快速编辑重试与超时" className="shrink-0">
-                          <Sliders className="h-3.5 w-3.5 text-slate-400 hover:text-primary transition-colors" />
+                          <Sliders className="h-3.5 w-3.5 text-muted-foreground/60 hover:text-primary transition-colors" />
                         </div>
                       </div>
                     </div>
@@ -791,7 +835,7 @@ export function SchedulerWorkspace() {
                           onClick={(e) => handleAnchorClick(e, node.id)}
                           className={`absolute -left-1.5 top-[50px] h-3.5 w-3.5 rounded-full bg-white border flex items-center justify-center cursor-pointer transition-colors shadow-sm ${connectingFromId !== null && connectingFromId !== node.id
                               ? 'border-primary bg-primary/10 hover:bg-primary text-primary hover:text-white'
-                              : 'border-slate-350 hover:border-primary text-slate-400'
+                              : 'border-border hover:border-primary text-muted-foreground/60'
                             }`}
                           title="作为子依赖节点 (输入端)"
                         >
@@ -802,7 +846,7 @@ export function SchedulerWorkspace() {
                           onClick={(e) => handleAnchorClick(e, node.id)}
                           className={`absolute -right-1.5 top-[50px] h-3.5 w-3.5 rounded-full bg-white border flex items-center justify-center cursor-pointer transition-colors shadow-sm ${connectingFromId === node.id
                               ? 'border-primary bg-primary text-white'
-                              : 'border-slate-350 hover:border-primary text-slate-400'
+                              : 'border-border hover:border-primary text-muted-foreground/60'
                             }`}
                           title="拉出连接线 (输出端)"
                         >
@@ -820,7 +864,7 @@ export function SchedulerWorkspace() {
                           setDesignerEdges(prev => prev.filter(edge => edge.from !== node.id && edge.to !== node.id));
                           showToast('成功移除了任务节点！');
                         }}
-                        className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-white border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 flex items-center justify-center shadow-sm opacity-100 transition-opacity"
+                        className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-white border border-border text-muted-foreground hover:text-rose-600 hover:border-rose-200 flex items-center justify-center shadow-sm opacity-100 transition-opacity"
                         title="从工作流中删除此任务"
                       >
                         <Trash2 className="h-3 w-3" />
@@ -830,7 +874,7 @@ export function SchedulerWorkspace() {
                 ))}
               </div>
 
-              <div className="border-t border-slate-100 px-6 py-2 bg-slate-50/50 flex items-center justify-between text-xs text-slate-400 font-semibold select-none">
+              <div className="border-t border-border-subtle px-6 py-2 bg-zinc-50/50 flex items-center justify-between text-xs text-muted-foreground font-semibold select-none">
                 <span className="flex items-center gap-1">
                   <AlertCircle className="h-3.5 w-3.5 text-primary shrink-0" />
                   调试说明：点击右上角「调试运行」可直接进行 DAG 拓扑模拟，双击任意节点可更改其重试和超时值。
@@ -905,11 +949,11 @@ export function SchedulerWorkspace() {
 
       {/* 自定义删除确认模态框 */}
       {deleteConfirmOpen && workflowToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-xl animate-in zoom-in-95 duration-200">
-            <h3 className="text-sm font-bold text-slate-800">确认删除工作流</h3>
-            <p className="text-xs text-slate-400 mt-2.5 leading-relaxed">
-              确定要删除工作流 <span className="font-extrabold text-slate-700">“{workflowToDelete.name}”</span> 吗？此操作不可撤销，且会清除其名下的所有依赖连线与定时托管。
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[4px] animate-in fade-in duration-200">
+          <div className="w-full max-w-sm rounded-xl border border-border-subtle bg-white p-6 shadow-modal animate-in zoom-in-95 duration-200">
+            <h3 className="text-base font-bold text-foreground">确认删除工作流</h3>
+            <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+              确定要删除工作流 <span className="font-bold text-foreground">“{workflowToDelete.name}”</span> 吗？此操作不可撤销，且会清除其名下的所有依赖连线与定时托管。
             </p>
             <div className="mt-5 flex justify-end gap-2.5">
               <Button
@@ -917,7 +961,8 @@ export function SchedulerWorkspace() {
                   setDeleteConfirmOpen(false);
                   setWorkflowToDelete(null);
                 }}
-                className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-all active:scale-95"
+                variant="secondary"
+                size="sm"
               >
                 取消
               </Button>
@@ -928,7 +973,9 @@ export function SchedulerWorkspace() {
                   setWorkflowToDelete(null);
                   showToast('工作流已成功删除！');
                 }}
-                className="h-8 rounded-lg bg-rose-600 border border-rose-700 px-3 text-xs font-bold text-white hover:bg-rose-500 shadow-sm transition-all active:scale-95"
+                variant="primary"
+                size="sm"
+                className="bg-rose-600 border-rose-750 text-white hover:bg-rose-500 hover:text-white"
               >
                 确认删除
               </Button>
@@ -939,30 +986,26 @@ export function SchedulerWorkspace() {
 
       {/* 建议 C: 单任务节点策略配置模态框 (NodeConfigModal) */}
       {nodeConfigModalOpen && nodeToConfig && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[4px] animate-in fade-in duration-200">
+          <div className="w-full max-w-md rounded-xl border border-border-subtle bg-white p-6 shadow-modal animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-border-subtle pb-3 mb-4">
               <div className="flex items-center gap-2">
                 <Sliders className="h-4.5 w-4.5 text-primary" />
-                <h3 className="text-sm font-bold text-slate-800">节点调度策略配置</h3>
+                <h3 className="text-base font-bold text-foreground">节点调度策略配置</h3>
               </div>
               <Badge tone="info" className="text-xs font-bold">节点 ID: {nodeToConfig.id}</Badge>
             </div>
 
             <div className="space-y-4">
-              <div>
-                <span className="mb-1.5 block text-xs font-semibold text-slate-500">原子作业名称</span>
-                <input
-                  type="text"
-                  value={nodeToConfig.jobName}
-                  disabled
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs outline-none text-slate-500 font-bold"
-                />
-              </div>
+              <Field
+                label="原子作业名称"
+                value={nodeToConfig.jobName}
+                disabled
+              />
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <span className="mb-1.5 block text-xs font-semibold text-slate-500">最大容错重试次数</span>
+                  <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">最大容错重试次数</span>
                   <Select
                     value={String(nodeToConfig.maxRetries)}
                     onValueChange={(value) => setNodeToConfig({ ...nodeToConfig, maxRetries: Number(value) })}
@@ -975,33 +1018,27 @@ export function SchedulerWorkspace() {
                   />
                 </div>
 
-                <div>
-                  <span className="mb-1.5 block text-xs font-semibold text-slate-500">重试间隔时长 (秒)</span>
-                  <input
-                    type="number"
-                    value={nodeToConfig.retryInterval}
-                    onChange={(e) => setNodeToConfig({ ...nodeToConfig, retryInterval: Number(e.target.value) })}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none transition duration-200 focus:border-primary font-bold text-slate-700"
-                    min={10}
-                  />
-                </div>
+                <Field
+                  label="重试间隔时长 (秒)"
+                  type="number"
+                  value={nodeToConfig.retryInterval}
+                  onChange={(e) => setNodeToConfig({ ...nodeToConfig, retryInterval: Number(e.target.value) })}
+                  min={10}
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <span className="mb-1.5 block text-xs font-semibold text-slate-500">超时判定时间 (分钟)</span>
-                  <input
-                    type="number"
-                    value={nodeToConfig.timeoutMinutes}
-                    onChange={(e) => setNodeToConfig({ ...nodeToConfig, timeoutMinutes: Number(e.target.value) })}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none transition duration-200 focus:border-primary font-bold text-slate-700"
-                    placeholder="0 代表不限"
-                    min={0}
-                  />
-                </div>
+                <Field
+                  label="超时判定时间 (分钟)"
+                  type="number"
+                  value={nodeToConfig.timeoutMinutes}
+                  onChange={(e) => setNodeToConfig({ ...nodeToConfig, timeoutMinutes: Number(e.target.value) })}
+                  placeholder="0 代表不限"
+                  min={0}
+                />
 
                 <div>
-                  <span className="mb-1.5 block text-xs font-semibold text-slate-500">超时处理策略</span>
+                  <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">超时处理策略</span>
                   <Select
                     value={nodeToConfig.onTimeout}
                     onValueChange={(value) => setNodeToConfig({ ...nodeToConfig, onTimeout: value as WorkflowNode['onTimeout'] })}
@@ -1014,19 +1051,21 @@ export function SchedulerWorkspace() {
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end gap-2.5 border-t border-slate-100 pt-4">
+            <div className="mt-6 flex justify-end gap-2.5 border-t border-border-subtle pt-4">
               <Button
                 onClick={() => {
                   setNodeConfigModalOpen(false);
                   setNodeToConfig(null);
                 }}
-                className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-all active:scale-95"
+                variant="secondary"
+                size="sm"
               >
                 取消
               </Button>
               <Button
                 onClick={handleSaveNodeConfig}
-                className="h-8 rounded-lg bg-primary text-white border-transparent hover:bg-primary/95 shadow-sm px-4 text-xs font-bold transition-all active:scale-95"
+                variant="primary"
+                size="sm"
               >
                 保存配置
               </Button>
@@ -1062,6 +1101,29 @@ export function SchedulerWorkspace() {
         }}
         onSave={handleSaveScheduleConfig}
       />
+
+      <Modal
+        open={createModalOpen}
+        onOpenChange={setCreateModalOpen}
+        title="新建调度工作流"
+        submitLabel="创建"
+        onSubmit={handleConfirmCreateWorkflow}
+      >
+        <div className="space-y-4">
+          <Field
+            label="工作流名称"
+            placeholder="例如：user_log_analysis_workflow"
+            value={newWorkflowName}
+            onChange={(e) => setNewWorkflowName(e.target.value)}
+          />
+          <Textarea
+            label="描述说明"
+            placeholder="请输入此数据调度工作流的具体业务背景和上下游职责..."
+            value={newWorkflowDesc}
+            onChange={(e) => setNewWorkflowDesc(e.target.value)}
+          />
+        </div>
+      </Modal>
 
       {/* 右下角浮动 Toast */}
       {toastMessage && (

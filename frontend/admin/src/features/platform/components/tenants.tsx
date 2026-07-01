@@ -98,8 +98,8 @@ export function Tenants() {
   if (user?.role !== 'ADMIN') {
     return (
       <UiCard className="p-6">
-        <div className="text-sm font-semibold text-slate-800">仅超级管理员可管理组织开通。</div>
-        <div className="mt-2 text-sm text-slate-500">当前账号没有平台管理权限。</div>
+        <div className="text-sm font-semibold text-foreground">仅超级管理员可管理组织开通。</div>
+        <div className="mt-2 text-sm text-muted-foreground">当前账号没有平台管理权限。</div>
       </UiCard>
     );
   }
@@ -141,14 +141,14 @@ export function Tenants() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <h3 className="truncate text-sm font-bold text-foreground">{tenant.tenantName}</h3>
-                        <Badge className="h-4 border border-zinc-200 bg-zinc-100 px-1.5 text-[10px] font-black uppercase tracking-tight text-muted-foreground">
+                        <Badge className="h-4 border border-border bg-zinc-100 px-1.5 text-[10px] font-bold uppercase tracking-tight text-muted-foreground">
                           {tenant.tenantSlug}
                         </Badge>
                         <Badge
                           className={
                             tenant.status === 'ACTIVE'
-                              ? 'h-4 border-emerald-100 bg-emerald-50 text-[10px] font-black text-emerald-600'
-                              : 'h-4 border-red-100 bg-red-50 text-[10px] font-black text-red-500'
+                              ? 'h-4 border-emerald-100 bg-emerald-50 text-[10px] font-bold text-emerald-600'
+                              : 'h-4 border-red-100 bg-red-50 text-[10px] font-bold text-red-500'
                           }
                         >
                           {tenant.status ? (statusLabel[tenant.status] ?? tenant.status) : '未知'}

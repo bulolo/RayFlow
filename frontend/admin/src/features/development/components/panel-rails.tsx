@@ -51,7 +51,7 @@ export function LeftPanelTabs({
               type="button"
               onClick={() => onChange(tab.key)}
               className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
-                active ? 'bg-primary/8 text-primary' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
+                active ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
               }`}
               title={tab.label}
             >
@@ -63,7 +63,7 @@ export function LeftPanelTabs({
       <button
         type="button"
         onClick={onToggle}
-        className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-50 hover:text-slate-800"
+        className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-zinc-100 hover:text-foreground"
         title={collapsed ? '展开左侧' : '收起左侧'}
       >
         {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
@@ -86,7 +86,7 @@ export function RightPanelTabs({
   ];
 
   return (
-    <div className="flex w-14 shrink-0 flex-col items-center justify-between border-l border-slate-200/80 bg-white py-2">
+    <div className="flex w-14 shrink-0 flex-col items-center justify-between border-l border-border/80 bg-white py-2">
       <div className="flex w-full flex-col items-center gap-1">
         {tabs.map((tab) => {
           const Icon = tab.icon;
@@ -97,7 +97,7 @@ export function RightPanelTabs({
               type="button"
               onClick={() => onChange(tab.key)}
               className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
-                active ? 'bg-primary/8 text-primary' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
+                active ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
               }`}
               title={tab.label}
             >
@@ -109,7 +109,7 @@ export function RightPanelTabs({
       <button
         type="button"
         onClick={onToggle}
-        className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-50 hover:text-slate-800"
+        className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-zinc-100 hover:text-foreground"
         title={collapsed ? '展开右侧' : '收起右侧'}
       >
         {collapsed ? <PanelRightOpen className="h-4 w-4" /> : <PanelRightClose className="h-4 w-4" />}

@@ -30,7 +30,7 @@ export function SectionCard({
   return (
     <section className="overflow-hidden rounded-xl border border-border-subtle bg-white shadow-card">
       <div className="border-b border-border-subtle bg-zinc-50/60 px-5 py-3">
-        <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">{title}</span>
+        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{title}</span>
       </div>
       <div className="divide-y divide-border-subtle">{children}</div>
     </section>

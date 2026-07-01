@@ -778,3 +778,37 @@ WHERE NOT EXISTS (
     WHERE j.job_name = 'dws-user-behavior-hourly'
       AND j.tenant_id = :default_tenant_id
   );
+
+-- ------------------------------------------------------------------------------
+-- 默认告警渠道
+-- ------------------------------------------------------------------------------
+UPDATE rf_notification_channel
+SET
+  type = 'inapp',
+  config_json = '{}',
+  enabled = 1,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE name = '站内通知'
+  AND tenant_id = :default_tenant_id;
+
+INSERT INTO rf_notification_channel (
+  name,
+  type,
+  config_json,
+  enabled,
+  tenant_id
+)
+SELECT
+  '站内通知',
+  'inapp',
+  '{}',
+  1,
+  :default_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_notification_channel
+  WHERE name = '站内通知'
+    AND tenant_id = :default_tenant_id
+);
+

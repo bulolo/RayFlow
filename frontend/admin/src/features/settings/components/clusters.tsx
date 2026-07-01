@@ -11,7 +11,7 @@ import {
   useDeleteFlinkCluster,
   useUpdateFlinkCluster,
 } from '@/lib/sdk';
-import { Button, SelectField } from '@/components/ui';
+import { Button, SelectField, Field } from '@/components/ui';
 import { DataTable } from '@/components/data-display/data-table';
 import { getErrorMessage } from '@/lib/error-message';
 import { SectionCard, SectionHeader } from '@/features/settings/components/sections';
@@ -134,15 +134,14 @@ export function Clusters({
         />
         <SectionCard title="集群信息">
           <form className="grid gap-3 p-5 lg:grid-cols-6" onSubmit={handleUpdateCluster}>
-            <label className="lg:col-span-2">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-500">集群名称</span>
-              <input
+            <div className="lg:col-span-2">
+              <Field
+                label="集群名称"
                 required
                 value={editForm.clusterName ?? ''}
                 onChange={(event) => setEditForm({ ...editForm, clusterName: event.target.value })}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10"
               />
-            </label>
+            </div>
             <SelectField
               label="类型"
               value={editForm.clusterType ?? 'standalone'}
@@ -153,32 +152,29 @@ export function Clusters({
                 { label: 'k8s', value: 'k8s' },
               ]}
             />
-            <label className="lg:col-span-2">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-500">Flink 服务地址</span>
-              <input
+            <div className="lg:col-span-2">
+              <Field
+                label="Flink 服务地址"
                 required
                 value={editForm.address ?? ''}
                 onChange={(event) => setEditForm({ ...editForm, address: event.target.value })}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10"
               />
-            </label>
-            <label className="lg:col-span-3">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-500">SQL Gateway 地址 (可选)</span>
-              <input
+            </div>
+            <div className="lg:col-span-3">
+              <Field
+                label="SQL Gateway 地址 (可选)"
                 value={editForm.gatewayAddress ?? ''}
                 onChange={(event) => setEditForm({ ...editForm, gatewayAddress: event.target.value })}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10"
                 placeholder="http://localhost:8083"
               />
-            </label>
-            <label className="lg:col-span-6">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-500">备注</span>
-              <input
+            </div>
+            <div className="lg:col-span-6">
+              <Field
+                label="备注"
                 value={editForm.description ?? ''}
                 onChange={(event) => setEditForm({ ...editForm, description: event.target.value })}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10"
               />
-            </label>
+            </div>
             <div className="flex justify-end gap-2 lg:col-span-6">
               <Button onClick={() => setEditingCluster(null)} type="button">
                 取消
@@ -214,16 +210,15 @@ export function Clusters({
               }
             }}
           >
-            <label className="lg:col-span-2">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-500">集群名称</span>
-              <input
+            <div className="lg:col-span-2">
+              <Field
+                label="集群名称"
                 required
                 value={form.clusterName ?? ''}
                 onChange={(event) => onFormChange((value) => ({ ...value, clusterName: event.target.value }))}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10"
                 placeholder="Local Standalone"
               />
-            </label>
+            </div>
             <SelectField
               label="类型"
               value={form.clusterType ?? 'standalone'}
@@ -234,33 +229,30 @@ export function Clusters({
                 { label: 'k8s', value: 'k8s' },
               ]}
             />
-            <label className="lg:col-span-2">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-500">Flink 服务地址</span>
-              <input
+            <div className="lg:col-span-2">
+              <Field
+                label="Flink 服务地址"
                 required
                 value={form.address ?? ''}
                 onChange={(event) => onFormChange((value) => ({ ...value, address: event.target.value }))}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10"
               />
-            </label>
-            <label className="lg:col-span-3">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-500">SQL Gateway 地址 (可选)</span>
-              <input
+            </div>
+            <div className="lg:col-span-3">
+              <Field
+                label="SQL Gateway 地址 (可选)"
                 value={form.gatewayAddress ?? ''}
                 onChange={(event) => onFormChange((value) => ({ ...value, gatewayAddress: event.target.value }))}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10"
                 placeholder="http://localhost:8083"
               />
-            </label>
-            <label className="lg:col-span-6">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-500">备注</span>
-              <input
+            </div>
+            <div className="lg:col-span-6">
+              <Field
+                label="备注"
                 value={form.description ?? ''}
                 onChange={(event) => onFormChange((value) => ({ ...value, description: event.target.value }))}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10"
                 placeholder="开发、测试或生产环境"
               />
-            </label>
+            </div>
             {createError ? (
               <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 lg:col-span-6">
                 {createError instanceof Error ? createError.message : '添加失败'}
@@ -327,11 +319,11 @@ function ClusterTable({ data, onEdit, onDelete, onCheck, checking }: ClusterTabl
           return (
             <div className="flex items-center gap-2">
               {isPlatformCluster ? (
-                <span className="inline-flex shrink-0 items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                <span className="inline-flex shrink-0 items-center rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
                   平台
                 </span>
               ) : null}
-              <span className="truncate font-semibold text-slate-900">{row.original.clusterName || '-'}</span>
+              <span className="truncate font-semibold text-foreground">{row.original.clusterName || '-'}</span>
             </div>
           );
         },
@@ -342,7 +334,7 @@ function ClusterTable({ data, onEdit, onDelete, onCheck, checking }: ClusterTabl
         header: 'Flink 服务地址',
         cell: ({ row }) => (
           <code
-            className="block max-w-[320px] truncate rounded border border-slate-200/40 bg-slate-50 px-1.5 py-0.5 font-mono text-xs text-slate-600"
+            className="block max-w-[320px] truncate rounded border border-border/40 bg-zinc-50 px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
             title={row.original.address}
           >
             {row.original.address}
@@ -369,7 +361,7 @@ function ClusterTable({ data, onEdit, onDelete, onCheck, checking }: ClusterTabl
                 ? 'bg-rose-500'
                 : status === 'STOPPED'
                   ? 'bg-amber-500'
-                  : 'bg-slate-300';
+                  : 'bg-zinc-300';
           return (
             <span className="inline-flex items-center" title={label}>
               <span className={`h-2.5 w-2.5 rounded-full ${dotClass}`} />
@@ -388,7 +380,7 @@ function ClusterTable({ data, onEdit, onDelete, onCheck, checking }: ClusterTabl
               ? 'bg-emerald-500'
               : status === 'UNREACHABLE'
                 ? 'bg-rose-500'
-                : 'bg-slate-300';
+                : 'bg-zinc-300';
           return (
             <span className="inline-flex items-center" title={label}>
               <span className={`h-2.5 w-2.5 rounded-full ${dotClass}`} />
@@ -408,16 +400,20 @@ function ClusterTable({ data, onEdit, onDelete, onCheck, checking }: ClusterTabl
               <Button
                 onClick={() => onCheck(row.original)}
                 disabled={checking}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 p-0 hover:bg-slate-100"
+                variant="secondary"
+                size="icon"
+                className="h-8 w-8"
                 title="测试连通性"
               >
-                <Activity className="h-4 w-4 text-slate-500" />
+                <Activity className="h-4 w-4 text-muted-foreground" />
               </Button>
             ) : null}
             {onEdit && !isPlatformCluster ? (
               <Button
                 onClick={() => onEdit(row.original)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg p-0"
+                variant="secondary"
+                size="icon"
+                className="h-8 w-8"
                 title="编辑配置"
               >
                 <Pencil className="h-4 w-4" />
@@ -426,7 +422,9 @@ function ClusterTable({ data, onEdit, onDelete, onCheck, checking }: ClusterTabl
             {onDelete && !isPlatformCluster ? (
               <Button
                 onClick={() => onDelete(row.original)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border-rose-100 p-0 text-rose-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                variant="secondary"
+                size="icon"
+                className="h-8 w-8 border-rose-100 text-rose-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
                 title="删除集群"
               >
                 <Trash2 className="h-4 w-4" />

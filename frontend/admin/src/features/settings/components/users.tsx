@@ -240,8 +240,8 @@ export function Users() {
                     <Badge
                       className={
                         user.role === 'ADMIN'
-                          ? 'h-4 text-[10px] font-black'
-                          : 'h-4 border border-zinc-200 bg-zinc-100 px-1.5 text-[10px] font-black text-muted-foreground'
+                          ? 'h-4 text-[10px] font-bold'
+                          : 'h-4 border border-border bg-zinc-100 px-1.5 text-[10px] font-bold text-muted-foreground'
                       }
                       tone={user.role === 'ADMIN' ? 'info' : 'neutral'}
                     >

@@ -82,7 +82,7 @@ export function Select({
         aria-controls={listboxId}
         onClick={() => !disabled && setOpen((prev) => !prev)}
         className={cn(
-          'flex h-9 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-left text-sm outline-none transition duration-200',
+          'flex h-9 w-full items-center justify-between rounded-lg border border-border bg-white px-3 text-left text-sm outline-none transition duration-200',
           'focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:cursor-not-allowed disabled:opacity-50',
           open && 'border-primary ring-4 ring-primary/10',
         )}
@@ -97,7 +97,7 @@ export function Select({
         <div
           id={listboxId}
           role="listbox"
-          className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
+          className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-border bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
         >
           {options.map((option) => {
             const active = option.value === value;
@@ -138,7 +138,7 @@ export function SelectField({
 }: SelectFieldProps) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-semibold text-slate-500">{label}</span>
+      <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</span>
       <Select
         className={props.className}
         disabled={disabled}

@@ -18,7 +18,7 @@ function statusDot(status?: string) {
   if (status === 'RUNNING') return 'bg-emerald-500';
   if (status === 'UNREACHABLE') return 'bg-rose-500';
   if (status === 'STOPPED') return 'bg-amber-500';
-  return 'bg-slate-300';
+  return 'bg-zinc-300';
 }
 
 function statusLabel(status?: string) {
@@ -63,14 +63,14 @@ export function PlatformClusters() {
       {
         accessorKey: 'clusterName',
         header: '集群名称',
-        cell: ({ row }) => <span className="font-semibold text-slate-900">{row.original.clusterName || '-'}</span>,
+        cell: ({ row }) => <span className="font-semibold text-foreground">{row.original.clusterName || '-'}</span>,
       },
       { accessorKey: 'clusterType', header: '部署类型' },
       {
         accessorKey: 'address',
         header: 'Flink 服务地址',
         cell: ({ row }) => (
-          <code className="block max-w-[320px] truncate rounded border border-slate-200/40 bg-slate-50 px-1.5 py-0.5 font-mono text-xs text-slate-600">
+          <code className="block max-w-[320px] truncate rounded border border-border/40 bg-zinc-50 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
             {row.original.address}
           </code>
         ),
@@ -102,10 +102,12 @@ export function PlatformClusters() {
             <Button
               onClick={() => void handleCheck(row.original)}
               disabled={checkCluster.isPending}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 p-0 hover:bg-slate-100"
+              variant="secondary"
+              size="icon"
+              className="h-8 w-8"
               title="测试连通性"
             >
-              <Activity className="h-4 w-4 text-slate-500" />
+              <Activity className="h-4 w-4 text-muted-foreground" />
             </Button>
           </div>
         ),

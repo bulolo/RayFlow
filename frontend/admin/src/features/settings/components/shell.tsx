@@ -81,7 +81,7 @@ export function SettingsShell<T extends string>({
             return (
               <div key={tab.key}>
                 {showGroup ? (
-                  <div className="px-3 pb-1.5 pt-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                  <div className="px-3 pb-1.5 pt-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
                     {tab.group}
                   </div>
                 ) : null}

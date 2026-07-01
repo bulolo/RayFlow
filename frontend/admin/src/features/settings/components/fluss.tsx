@@ -88,7 +88,6 @@ export function Fluss() {
   const deleteTopic = useDeleteFlussTopic();
 
   const currentTopics = topicListQuery.data ?? [];
-  const totalBuckets = currentTopics.reduce((sum, t) => sum + (t.bucketCount ?? 0), 0);
 
   // 3. Modal States
   const [catalogCreateOpen, setCatalogCreateOpen] = useState(false);
@@ -237,38 +236,15 @@ export function Fluss() {
 
   return (
     <div className="space-y-6">
-      {/* 统计指标 */}
-      <section className="grid gap-4 md:grid-cols-3">
-        <Card className="p-4">
-          <div className="text-sm text-slate-500 font-semibold">Fluss 目录</div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">{currentCatalogs.length}</div>
-          <div className="mt-1 text-xs text-slate-400 font-semibold">已创建的流仓入口</div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-sm text-slate-500 font-semibold">流表数量</div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">
-            {activeCatalog ? currentTopics.length : '-'}
-          </div>
-          <div className="mt-1 text-xs text-slate-400 font-semibold">当前目录下的数据流表</div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-sm text-slate-500 font-semibold">总物理分片</div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">
-            {activeCatalog ? totalBuckets : '-'}
-          </div>
-          <div className="mt-1 text-xs text-slate-400 font-semibold">当前目录下的物理分区数</div>
-        </Card>
-      </section>
-
       {/* Fluss Catalog 列表 */}
       <Card className="p-5">
         <div className="mb-5 flex items-center justify-between gap-4">
           <div>
             <div className="label-xs">Fluss 目录</div>
-            <p className="mt-1 text-sm font-medium text-slate-500">管理 Fluss 目录的物理入口与连接凭证。</p>
+            <p className="mt-1 text-sm font-medium text-muted-foreground">管理 Fluss 目录的物理入口与连接凭证。</p>
           </div>
-          <Button onClick={() => setCatalogCreateOpen(true)} variant="primary" className="rounded-lg">
-            添加 Fluss 目录
+          <Button onClick={() => setCatalogCreateOpen(true)} variant="primary">
+            添加目录
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -290,10 +266,10 @@ export function Fluss() {
             <div>
               <div className="label-xs">流表</div>
               <div className="mt-1 flex items-center gap-2">
-                <span className="text-base font-bold text-slate-900">流表管理</span>
+                <span className="text-base font-bold text-foreground">流表管理</span>
                 <Badge tone="info">{activeCatalog.catalogName}</Badge>
               </div>
-              <p className="mt-1 text-sm font-medium text-slate-500">在当前流仓目录下管理命名空间、流表主题与物理分片。</p>
+              <p className="mt-1 text-sm font-medium text-muted-foreground">在当前流仓目录下管理命名空间、流表主题与物理分片。</p>
             </div>
             <Button
               onClick={() => {
@@ -303,7 +279,7 @@ export function Fluss() {
                 }
               }}
               variant="primary"
-              className="rounded-lg flex items-center gap-1.5"
+              className="flex items-center gap-1.5"
             >
               <Plus className="h-4 w-4" />
               创建流表
@@ -312,7 +288,7 @@ export function Fluss() {
           <FlussTopicTable data={currentTopics} onEdit={openTopicEdit} onDelete={handleDeleteTopic} />
         </Card>
       ) : (
-        <Card className="p-8 text-center text-slate-400 font-medium">
+        <Card className="p-8 text-center text-muted-foreground font-semibold">
           请先在上方添加或选择一个 Fluss 目录，以管理其下属的流数据表。
         </Card>
       )}
@@ -538,21 +514,27 @@ function FlussCatalogTable({
             <Button
               onClick={() => onCheck(row.original)}
               disabled={checking}
-              className="h-8 rounded-lg flex items-center gap-1.5 hover:bg-slate-100 border-slate-200"
+              variant="secondary"
+              size="sm"
+              className="gap-1.5"
             >
-              <Activity className="h-3.5 w-3.5 text-slate-500" />
+              <Activity className="h-3.5 w-3.5 text-muted-foreground" />
               连通测试
             </Button>
             <Button
               onClick={() => onEdit(row.original)}
-              className="h-8 rounded-lg flex items-center gap-1.5"
+              variant="secondary"
+              size="sm"
+              className="gap-1.5"
             >
               <Pencil className="h-3.5 w-3.5" />
               编辑
             </Button>
             <Button
               onClick={() => onDelete(row.original)}
-              className="h-8 rounded-lg text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-100 hover:border-rose-200 flex items-center gap-1.5"
+              variant="secondary"
+              size="sm"
+              className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-100 hover:border-rose-200 gap-1.5"
             >
               <Trash2 className="h-3.5 w-3.5" />
               删除

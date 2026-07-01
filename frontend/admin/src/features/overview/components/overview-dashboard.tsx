@@ -52,8 +52,8 @@ export function OverviewDashboard() {
         <Card className="overflow-hidden">
           <div className="flex h-14 items-center justify-between border-b border-border-subtle px-5">
             <div>
-              <div className="text-sm font-bold text-slate-900">重点作业</div>
-              <div className="text-xs font-semibold text-slate-400">优先展示异常，其次展示运行中作业</div>
+              <div className="text-sm font-bold text-foreground">重点作业</div>
+              <div className="text-xs text-muted-foreground">优先展示异常，其次展示运行中作业</div>
             </div>
             <Button asChild variant="primary" className="h-8 rounded-lg px-3 text-xs font-bold">
               <Link href="/development">
@@ -73,8 +73,8 @@ export function OverviewDashboard() {
           <Card className="overflow-hidden">
             <div className="flex h-14 items-center justify-between border-b border-border-subtle px-5">
               <div>
-                <div className="text-sm font-bold text-slate-900">集群状态</div>
-                <div className="text-xs font-semibold text-slate-400">作业提交目标</div>
+                <div className="text-sm font-bold text-foreground">集群状态</div>
+                <div className="text-xs text-muted-foreground">作业提交目标</div>
               </div>
               <Badge tone={healthyClusters.length === clusterRows.length ? 'success' : 'warning'}>
                 {healthyClusters.length}/{clusterRows.length}
@@ -85,13 +85,13 @@ export function OverviewDashboard() {
                 <ClusterRow key={cluster.id ?? cluster.clusterName} cluster={cluster} />
               ))}
               {!clusterRows.length && (
-                <div className="p-5 text-sm font-semibold text-slate-500">暂无集群配置</div>
+                <div className="p-5 text-sm font-medium text-muted-foreground">暂无集群配置</div>
               )}
             </div>
           </Card>
 
           <Card className="p-5">
-            <div className="text-sm font-bold text-slate-900">运行分布</div>
+            <div className="text-sm font-bold text-foreground">运行分布</div>
             <div className="mt-4 space-y-3">
               <StatusLine label="运行中" value={runningJobs.length} total={currentJobs.length} tone="bg-emerald-500" />
               <StatusLine label="异常" value={failedJobs.length} total={currentJobs.length} tone="bg-rose-500" />
@@ -118,7 +118,7 @@ function MetricCard({
   value: number | string;
 }) {
   const styles = {
-    neutral: 'bg-slate-50 text-slate-600 border-slate-200',
+    neutral: 'bg-zinc-50 text-muted-foreground border-border',
     success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     danger: 'bg-rose-50 text-rose-700 border-rose-200',
     info: 'bg-blue-50 text-blue-700 border-blue-200',
@@ -128,9 +128,9 @@ function MetricCard({
     <Card className="p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-xs font-bold text-slate-500">{label}</div>
-          <div className="mt-2 text-2xl font-black tracking-tight text-slate-950">{value}</div>
-          <div className="mt-1 text-xs font-semibold text-slate-400">{sub}</div>
+          <div className="text-xs font-semibold text-muted-foreground">{label}</div>
+          <div className="mt-2 text-3xl font-bold tracking-tight text-foreground">{value}</div>
+          <div className="mt-1 text-[11px] font-medium text-muted-foreground">{sub}</div>
         </div>
         <div className={`rounded-lg border p-2 ${styles[tone]}`}>
           <Icon className="h-4 w-4" />
@@ -148,8 +148,8 @@ function JobRow({ job }: { job: FlinkJob }) {
           {job.status === 'RUNNING' ? <Activity className="h-4 w-4" /> : <Clock3 className="h-4 w-4" />}
         </div>
         <div className="min-w-0">
-          <div className="truncate text-sm font-bold text-slate-900">{job.jobName || '-'}</div>
-          <div className="mt-0.5 truncate text-xs font-semibold text-slate-400">
+          <div className="truncate text-sm font-bold text-foreground">{job.jobName || '-'}</div>
+          <div className="mt-0.5 truncate text-sm leading-relaxed text-muted-foreground">
             {job.description || `${job.jobType || 'SQL'} · 并行度 ${job.parallelism ?? 1}`}
           </div>
         </div>
@@ -164,14 +164,14 @@ function ClusterRow({ cluster }: { cluster: FlinkCluster }) {
     <div className="flex items-center justify-between gap-3 px-5 py-3.5">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <div className="truncate text-sm font-bold text-slate-900">{cluster.clusterName || '-'}</div>
+          <div className="truncate text-sm font-bold text-foreground">{cluster.clusterName || '-'}</div>
           {cluster.clusterScope === 'PLATFORM' ? (
-            <span className="inline-flex shrink-0 items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+            <span className="inline-flex shrink-0 items-center rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
               平台共享
             </span>
           ) : null}
         </div>
-        <div className="mt-0.5 truncate text-xs font-semibold text-slate-400">{cluster.address || cluster.clusterType || '-'}</div>
+        <div className="mt-0.5 truncate text-sm leading-relaxed text-muted-foreground">{cluster.address || cluster.clusterType || '-'}</div>
       </div>
       <Badge tone={statusTone(cluster.status)}>{cluster.status || 'UNKNOWN'}</Badge>
     </div>
@@ -193,7 +193,7 @@ function StatusLine({
 
   return (
     <div>
-      <div className="mb-1.5 flex items-center justify-between text-xs font-bold text-slate-500">
+      <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-muted-foreground">
         <span>{label}</span>
         <span>{value}</span>
       </div>

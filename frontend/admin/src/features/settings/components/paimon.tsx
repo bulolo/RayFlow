@@ -95,7 +95,6 @@ export function Paimon() {
   const currentCatalogs = paimon.data ?? [];
 
   const saving = createCatalog.isPending || updateCatalog.isPending || deleteCatalog.isPending;
-  const activeCount = currentCatalogs.filter((catalog) => catalog.status === 'ACTIVE').length;
 
   function openCreate() {
     setCreateForm(emptyForm);
@@ -161,31 +160,13 @@ export function Paimon() {
 
   return (
     <div className="space-y-5">
-      <section className="grid gap-4 md:grid-cols-3">
-        <Card className="p-4">
-          <div className="text-sm text-slate-500 font-semibold">目录数量</div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">{currentCatalogs.length}</div>
-          <div className="mt-1 text-xs text-slate-400 font-semibold">湖仓入口</div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-sm text-slate-500 font-semibold">存储路径</div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">{currentCatalogs.filter((catalog) => catalog.warehouse).length}</div>
-          <div className="mt-1 text-xs text-slate-400 font-semibold">已配置路径</div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-sm text-slate-500 font-semibold">启用中</div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">{activeCount}</div>
-          <div className="mt-1 text-xs text-slate-400 font-semibold">可用目录</div>
-        </Card>
-      </section>
-
       <Card className="p-5">
         <div className="mb-5 flex items-center justify-between gap-4">
           <div>
             <div className="label-xs">Paimon 目录</div>
-            <p className="mt-1 text-sm font-medium text-slate-500">管理目录、存储路径和对象存储连接参数。</p>
+            <p className="mt-1 text-sm font-medium text-muted-foreground">管理目录、存储路径和对象存储连接参数。</p>
           </div>
-          <Button onClick={openCreate} variant="primary" className="rounded-lg">
+          <Button onClick={openCreate} variant="primary">
             添加目录
             <ChevronRight className="h-4 w-4" />
           </Button>

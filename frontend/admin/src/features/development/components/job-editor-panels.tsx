@@ -160,17 +160,17 @@ export function SqlEditor({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-white font-mono">
-      <div className="flex min-h-14 shrink-0 items-start justify-between gap-3 border-b border-slate-200 bg-slate-50/50 px-4 py-2 backdrop-blur-sm">
+      <div className="flex min-h-14 shrink-0 items-start justify-between gap-3 border-b border-border bg-zinc-50/50 px-4 py-2 backdrop-blur-sm">
         <div className="flex min-w-0 flex-1 items-start gap-2">
-          <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded border border-blue-100 bg-blue-50">
+          <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded border border-primary/10 bg-primary/5">
             <FileCode2 className="h-3.5 w-3.5 text-primary" />
           </div>
-          <span className="shrink-0 rounded-md border border-blue-200/50 bg-gradient-to-r from-blue-50 to-indigo-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-blue-600">
+          <span className="shrink-0 rounded-md border border-primary/20 bg-gradient-to-r from-primary/5 to-indigo-50/30 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-primary">
             SQL
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <span className="min-w-0 flex-1 break-words text-xs font-bold leading-5 tracking-tight text-slate-800" title={jobName}>
+              <span className="min-w-0 flex-1 break-words text-sm font-bold leading-5 tracking-tight text-foreground" title={jobName}>
                 {jobName}
               </span>
               {statusMeta ? (
@@ -180,7 +180,7 @@ export function SqlEditor({
                 </span>
               ) : null}
             </div>
-            <div className="mt-0.5 truncate text-[10px] leading-4 text-slate-500" title={jobDescription || '暂无描述'}>
+            <div className="mt-0.5 truncate text-sm text-muted-foreground" title={jobDescription || '暂无描述'}>
               {jobDescription || '暂无描述'}
             </div>
           </div>
@@ -189,14 +189,18 @@ export function SqlEditor({
           <Button
             onClick={onSave}
             disabled={saveDisabled}
-            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-600 shadow-sm transition-all duration-150 active:scale-95 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-50"
+            variant="secondary"
+            size="sm"
+            className="active:scale-95 transition-all"
           >
-            <Save className="h-3.5 w-3.5 text-slate-500" />
+            <Save className="h-3.5 w-3.5 text-muted-foreground" />
             保存
           </Button>
           <Button
             onClick={onFormat}
-            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-600 shadow-sm transition-all duration-150 active:scale-95 hover:bg-slate-50 hover:text-slate-800"
+            variant="secondary"
+            size="sm"
+            className="active:scale-95 transition-all"
           >
             <Wand2 className="h-3.5 w-3.5 text-primary" />
             格式化
@@ -204,7 +208,8 @@ export function SqlEditor({
           <Button
             onClick={onQuery}
             disabled={queryDisabled}
-            className="h-8 rounded-lg border border-blue-200 bg-blue-50/50 px-3 text-[11px] font-bold text-blue-600 shadow-sm transition-all duration-150 active:scale-95 hover:bg-blue-50 disabled:opacity-50"
+            size="sm"
+            className="border-blue-200 bg-blue-50/50 text-blue-600 hover:bg-blue-50 active:scale-95 transition-all disabled:opacity-50"
           >
             查询预览
           </Button>
@@ -212,7 +217,8 @@ export function SqlEditor({
             <Button
               onClick={onCancel}
               disabled={cancelDisabled}
-              className="h-8 rounded-lg border border-rose-700 bg-rose-600 px-3 text-[11px] font-bold text-white transition-all duration-150 active:scale-95 hover:bg-rose-500 hover:shadow-[0_2px_8px_rgba(244,63,94,0.3)] disabled:opacity-50"
+              size="sm"
+              className="border-rose-700 bg-rose-600 text-white hover:bg-rose-500 hover:shadow-[0_2px_8px_rgba(244,63,94,0.3)] active:scale-95 transition-all disabled:opacity-50"
             >
               <Square className="h-3.5 w-3.5 fill-current" />
               停止运行
@@ -221,17 +227,18 @@ export function SqlEditor({
             <Button
               onClick={onRun}
               disabled={runDisabled}
-              className="h-8 rounded-lg border border-emerald-700 bg-emerald-600 px-3 text-[11px] font-bold text-white transition-all duration-150 active:scale-95 hover:bg-emerald-500 hover:shadow-[0_2px_8px_rgba(16,185,129,0.3)] disabled:opacity-50"
+              size="sm"
+              className="border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-500 hover:shadow-[0_2px_8px_rgba(16,185,129,0.3)] active:scale-95 transition-all disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               运行作业
             </Button>
           )}
-          <div className="ml-2 h-4 w-px bg-slate-200" />
-          <span className="text-[10px] font-bold tracking-wider text-slate-400">LINES: {lineCount}</span>
+          <div className="ml-2 h-4 w-px bg-border" />
+          <span className="text-[10px] font-bold tracking-wider text-muted-foreground">LINES: {lineCount}</span>
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-hidden bg-slate-950">
+      <div className="min-h-0 flex-1 overflow-hidden bg-zinc-950">
         <CodeMirror
           className="h-full"
           value={content}
@@ -460,19 +467,19 @@ export function JarConfigPanel({
   const statusMeta = getJobStatusMeta(status);
   return (
     <div className="flex h-full min-h-0 flex-col bg-white">
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50/50 px-4 backdrop-blur-sm">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-zinc-50/50 px-4 backdrop-blur-sm">
         <div className="flex min-w-0 items-center gap-2">
-          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-blue-100 bg-blue-50">
+          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-primary/10 bg-primary/5">
             <FileCode2 className="h-3.5 w-3.5 text-primary" />
           </div>
           <span className="shrink-0 rounded-md border border-amber-200/50 bg-gradient-to-r from-amber-50 to-orange-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-600">
             JAR
           </span>
-          <span className="max-w-[150px] truncate text-xs font-bold tracking-tight text-slate-800" title={draft.jobName}>
+          <span className="max-w-[150px] truncate text-sm font-bold tracking-tight text-foreground" title={draft.jobName}>
             {draft.jobName || '未命名作业'}
           </span>
           {clusterName && (
-            <span className="hidden shrink-0 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[9px] font-bold text-slate-500 md:inline-block">
+            <span className="hidden shrink-0 rounded border border-border bg-zinc-50 px-2 py-0.5 text-[9px] font-bold text-muted-foreground md:inline-block">
               集群: {clusterName}
             </span>
           )}
@@ -487,16 +494,19 @@ export function JarConfigPanel({
           <Button
             onClick={onSave}
             disabled={saveDisabled}
-            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-600 shadow-sm transition-all duration-150 active:scale-95 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-50"
+            variant="secondary"
+            size="sm"
+            className="active:scale-95 transition-all"
           >
-            <Save className="h-3.5 w-3.5 text-slate-500" />
+            <Save className="h-3.5 w-3.5 text-muted-foreground" />
             保存
           </Button>
           {status === 'RUNNING' ? (
             <Button
               onClick={onCancel}
               disabled={cancelDisabled}
-              className="h-8 rounded-lg border border-rose-700 bg-rose-600 px-3 text-[11px] font-bold text-white transition-all duration-150 active:scale-95 hover:bg-rose-500 hover:shadow-[0_2px_8px_rgba(244,63,94,0.3)] disabled:opacity-50"
+              size="sm"
+              className="border-rose-700 bg-rose-600 text-white hover:bg-rose-500 hover:shadow-[0_2px_8px_rgba(244,63,94,0.3)] active:scale-95 transition-all disabled:opacity-50"
             >
               <Square className="h-3.5 w-3.5 fill-current" />
               停止运行
@@ -505,7 +515,8 @@ export function JarConfigPanel({
             <Button
               onClick={onRun}
               disabled={runDisabled}
-              className="h-8 rounded-lg border border-emerald-700 bg-emerald-600 px-3 text-[11px] font-bold text-white transition-all duration-150 active:scale-95 hover:bg-emerald-500 hover:shadow-[0_2px_8px_rgba(16,185,129,0.3)] disabled:opacity-50"
+              size="sm"
+              className="border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-500 hover:shadow-[0_2px_8px_rgba(16,185,129,0.3)] active:scale-95 transition-all disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               运行作业
@@ -543,17 +554,17 @@ export function PreviewPanel({
   onResizeStart: (event: React.MouseEvent) => void;
 }) {
   return (
-    <div className="min-h-0 border-t border-border-subtle bg-white font-mono text-xs text-slate-700">
+    <div className="min-h-0 border-t border-border bg-white font-mono text-xs text-foreground">
       <div
         role="separator"
         aria-orientation="horizontal"
         title="拖动调整查询结果高度"
         onMouseDown={onResizeStart}
-        className="h-1 cursor-row-resize bg-slate-100 transition hover:bg-primary/20"
+        className="h-1 cursor-row-resize bg-zinc-100 transition hover:bg-primary/20"
       />
-      <div className="flex min-h-9 items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-3 py-1.5">
+      <div className="flex min-h-9 items-center justify-between gap-3 border-b border-border bg-zinc-50 px-3 py-1.5">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="font-semibold text-slate-500">查询结果</span>
+          <span className="font-semibold text-muted-foreground">查询结果</span>
           {data?.previewType === 'SINK_TABLE' ? (
             <span className="inline-flex items-center rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">
               INSERT 预览
@@ -565,29 +576,29 @@ export function PreviewPanel({
             </span>
           ) : null}
           {data?.message ? (
-            <span className="truncate text-[10px] text-slate-400" title={data.message}>
+            <span className="truncate text-[10px] text-muted-foreground" title={data.message}>
               {data.message}
             </span>
           ) : null}
         </div>
-        <button type="button" onClick={onClear} className="shrink-0 rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] text-slate-500 hover:text-slate-900">
+        <button type="button" onClick={onClear} className="shrink-0 rounded border border-border bg-white px-2 py-0.5 text-[10px] text-muted-foreground hover:text-foreground hover:bg-zinc-50">
           清空
         </button>
       </div>
       <div className="h-[calc(100%-2.5rem)] overflow-auto p-2">
         {loading ? (
-          <div className="flex h-full items-center justify-center gap-2 text-slate-500">
-            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-200 border-t-primary" />
+          <div className="flex h-full items-center justify-center gap-2 text-muted-foreground">
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-200 border-t-primary" />
             正在抓取预览结果...
           </div>
         ) : !data ? (
-          <div className="flex h-full items-center justify-center text-slate-500">暂无预览数据</div>
+          <div className="flex h-full items-center justify-center text-muted-foreground">暂无预览数据</div>
         ) : data.data.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-slate-500">查询成功，但结果为空</div>
+          <div className="flex h-full items-center justify-center text-muted-foreground">查询成功，但结果为空</div>
         ) : (
           <table className="w-full border-collapse text-left text-[11px]">
             <thead>
-              <tr className="sticky top-0 border-b border-slate-200 bg-slate-50 text-slate-500">
+              <tr className="sticky top-0 border-b border-border bg-zinc-50 text-muted-foreground">
                 {data.columns.map((col, index) => (
                   <th key={col.name ?? `column-${index}`} className="select-none px-3 py-2 font-semibold">
                     {col.name ?? '-'}
@@ -597,7 +608,7 @@ export function PreviewPanel({
             </thead>
             <tbody>
               {data.data.map((row, idx) => (
-                <tr key={idx} className="even:bg-slate-50/20 border-b border-slate-100/70 transition-colors hover:bg-blue-50/30">
+                <tr key={idx} className="even:bg-zinc-50/20 border-b border-border/70 transition-colors hover:bg-primary/5">
                   {data.columns.map((col, columnIndex) => {
                     const cellKey = col.name ?? `column-${columnIndex}`;
                     const cellValue = col.name ? row[col.name] : undefined;
@@ -605,12 +616,12 @@ export function PreviewPanel({
                       <td key={cellKey} className="max-w-xs truncate px-3 py-1.5 transition-colors">
                         {cellValue !== null && cellValue !== undefined ? (
                           cellValue === '' ? (
-                            <span className="select-none text-[10px] italic text-slate-300">empty</span>
+                            <span className="select-none text-[10px] italic text-zinc-300">empty</span>
                           ) : (
                             String(cellValue)
                           )
                         ) : (
-                          <span className="select-none text-[10px] font-normal italic text-slate-300">null</span>
+                          <span className="select-none text-[10px] font-normal italic text-zinc-300">null</span>
                         )}
                       </td>
                     );
@@ -627,12 +638,12 @@ export function PreviewPanel({
 
 export function VersionsPanel({ draft, job }: { draft: FlinkJobRequest; job: FlinkJob | null }) {
   return (
-    <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.015)]">
-      <div className="border-b border-slate-100 pb-2 text-xs font-bold text-slate-500">历史版本</div>
-      <div className="mt-3 rounded-lg border border-dashed border-slate-200 bg-slate-50 p-3 text-[11px] font-semibold leading-relaxed text-slate-400">
+    <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
+      <div className="border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">历史版本</div>
+      <div className="mt-3 rounded-lg border border-dashed border-border bg-zinc-50 p-3 text-[11px] font-semibold leading-relaxed text-muted-foreground">
         当前后端还没有独立的版本记录表。这里展示当前草稿快照，后续接入后可展示每次发布版本。
       </div>
-      <div className="mt-4 space-y-1 text-xs text-slate-600">
+      <div className="mt-4 space-y-1 text-xs text-muted-foreground font-medium">
         <InfoRow label="当前作业" value={draft.jobName || job?.jobName || '-'} />
         <InfoRow label="作业类型" value={draft.jobType || job?.jobType || '-'} />
         <InfoRow label="更新时间" value={job?.updatedAt || '-'} />
@@ -652,9 +663,9 @@ export function SavepointsPanel({
 }) {
   const statusMeta = getJobStatusMeta(job?.status);
   return (
-    <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.015)]">
-      <div className="border-b border-slate-100 pb-2 text-xs font-bold text-slate-500">保存点 (Savepoints)</div>
-      <div className="mt-3 space-y-1 text-xs text-slate-600">
+    <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
+      <div className="border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">保存点 (Savepoints)</div>
+      <div className="mt-3 space-y-1 text-xs text-muted-foreground font-medium">
         <InfoRow label="Flink Job ID" value={job?.flinkJobId || '-'} />
         <InfoRow label="当前状态" value={statusMeta?.label || '-'} />
         <InfoRow label="恢复路径" value={job?.savepointPath || '-'} />
@@ -662,12 +673,13 @@ export function SavepointsPanel({
       <Button
         onClick={onTrigger}
         disabled={!job || !isRunning}
-        className="mt-4 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border-transparent bg-primary text-white shadow-sm transition-all active:scale-95 hover:bg-primary/95"
+        variant="primary"
+        className="mt-4 w-full flex items-center justify-center gap-1.5"
       >
         <Camera className="h-3.5 w-3.5" />
         触发 Savepoint
       </Button>
-      {!isRunning && <div className="mt-3 text-center text-[10px] font-semibold text-slate-400">只有运行中的作业可以触发 Savepoint。</div>}
+      {!isRunning && <div className="mt-3 text-center text-xs font-medium text-muted-foreground">只有运行中的作业可以触发 Savepoint。</div>}
     </div>
   );
 }
@@ -675,14 +687,14 @@ export function SavepointsPanel({
 export function JobInfoPanel({ job }: { job: FlinkJob | null }) {
   const statusMeta = getJobStatusMeta(job?.status);
   return (
-    <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.015)]">
-      <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2">
-        <div className="text-xs font-bold text-slate-500">信息详情</div>
-        <Badge tone={statusTone(job?.status)} className="text-[10px] font-bold">
+    <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
+      <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-2">
+        <div className="text-xs font-bold text-muted-foreground">信息详情</div>
+        <Badge tone={statusTone(job?.status)}>
           {statusMeta?.label || '未知状态'}
         </Badge>
       </div>
-      <div className="mt-3 space-y-1 text-xs text-slate-600">
+      <div className="mt-3 space-y-1 text-xs text-muted-foreground font-medium">
         <InfoRow label="作业 ID" value={job?.id ? String(job.id) : '-'} />
         <InfoRow label="Flink Job ID" value={job?.flinkJobId || '-'} />
         <InfoRow label="作业名称" value={job?.jobName || '-'} />
@@ -726,8 +738,8 @@ function getJobStatusMeta(status?: string) {
   if (status === 'CANCELED' || status === 'STOPPED') {
     return {
       label: '已停止',
-      dotClass: 'bg-slate-400',
-      badgeClass: 'border-slate-200 bg-slate-50 text-slate-600',
+      dotClass: 'bg-zinc-400',
+      badgeClass: 'border-zinc-200 bg-zinc-50 text-muted-foreground',
     };
   }
 
@@ -741,8 +753,8 @@ function getJobStatusMeta(status?: string) {
 
   return {
     label: status,
-    dotClass: 'bg-slate-300',
-    badgeClass: 'border-slate-200 bg-slate-50 text-slate-600',
+    dotClass: 'bg-zinc-300',
+    badgeClass: 'border-zinc-200 bg-zinc-50 text-muted-foreground',
   };
 }
 
@@ -758,8 +770,8 @@ export function SettingsPanel({
   onChange: (value: FlinkJobRequest) => void;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.015)]">
-      <div className="mb-3 border-b border-slate-100 pb-2 text-xs font-bold text-slate-500">作业参数配置</div>
+    <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
+      <div className="mb-3 border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">作业参数配置</div>
       <div className="space-y-3">
         <Field label="作业名称" value={draft.jobName ?? ''} onChange={(event) => onChange({ ...draft, jobName: event.target.value })} />
         <SelectField
@@ -811,9 +823,9 @@ export function SettingsPanel({
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="last:border-0 flex items-center justify-between gap-4 border-b border-slate-100/80 py-2">
-      <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
-      <span className="select-all break-all text-right text-xs font-semibold text-slate-700">{value}</span>
+    <div className="last:border-0 flex items-center justify-between gap-4 border-b border-border/80 py-2">
+      <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</span>
+      <span className="select-all break-all text-right text-xs font-semibold text-foreground">{value}</span>
     </div>
   );
 }

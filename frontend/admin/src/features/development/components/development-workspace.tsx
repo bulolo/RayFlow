@@ -43,7 +43,7 @@ import {
   SettingsPanel,
   SqlEditor,
   VersionsPanel,
-} from '@/features/development/components/workspace-panels';
+} from '@/features/development/components/job-editor-panels';
 import { defaultSql, emptyJobForm, extractSqlSchema, formFromJob, formatSql, SQL_PREVIEW_LIMIT } from '@/features/development/lib/job-forms';
 import {
   extractSqlPlaceholders,
@@ -1268,7 +1268,7 @@ export function DevelopmentWorkspace() {
                       placeholders={sqlPlaceholders}
                       unresolvedPlaceholders={unresolvedSqlPlaceholders}
                       sqlSchema={sqlSchema}
-                      onChange={(content) => setDraft({ ...draft, content })}
+                      onChange={(content: string) => setDraft({ ...draft, content })}
                       onFormat={handleFormatSql}
                       onQuery={handlePreview}
                       onRun={handleRun}
@@ -1395,7 +1395,7 @@ export function DevelopmentWorkspace() {
           <button
             type="button"
             onClick={handleCreateSubGroup}
-            className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+            className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-foreground transition hover:bg-zinc-50"
           >
             <FolderPlus className="h-3.5 w-3.5" />
             新建目录
@@ -1403,7 +1403,7 @@ export function DevelopmentWorkspace() {
           <button
             type="button"
             onClick={handleCreateJobInGroup}
-            className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+            className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-foreground transition hover:bg-zinc-50"
           >
             <Plus className="h-3.5 w-3.5" />
             新建作业
@@ -1411,7 +1411,7 @@ export function DevelopmentWorkspace() {
           <button
             type="button"
             onClick={handleOpenEditGroup}
-            className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+            className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-foreground transition hover:bg-zinc-50"
           >
             <Folder className="h-3.5 w-3.5" />
             编辑目录
@@ -1420,13 +1420,13 @@ export function DevelopmentWorkspace() {
             type="button"
             onClick={handleDeleteGroup}
             disabled={groupContextMenu.group === DEFAULT_JOB_GROUP}
-            className="mt-1 flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+            className="mt-1 flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:text-muted-foreground/30 disabled:hover:bg-transparent"
           >
             <Trash2 className="h-3.5 w-3.5" />
             删除目录
           </button>
           {groupContextMenu.rows.length > 0 && groupContextMenu.group !== DEFAULT_JOB_GROUP && (
-            <div className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-400">目录内作业会一起删除</div>
+            <div className="px-2.5 py-1.5 text-[11px] font-semibold text-muted-foreground">目录内作业会一起删除</div>
           )}
         </div>
       )}
@@ -1562,11 +1562,11 @@ export function DevelopmentWorkspace() {
           <label className="mt-2 flex cursor-pointer select-none items-center gap-2">
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary/20"
+              className="h-4 w-4 rounded border-zinc-300 text-primary focus:ring-primary/20"
               checked={savepointCancel}
               onChange={(event) => setSavepointCancel(event.target.checked)}
             />
-            <span className="text-xs font-semibold text-slate-600">同时停止作业 (Cancel Job)</span>
+            <span className="text-xs font-semibold text-muted-foreground">同时停止作业 (Cancel Job)</span>
           </label>
         </div>
       </Modal>
@@ -1580,7 +1580,7 @@ export function DevelopmentWorkspace() {
         disabled={cancelJob.isPending || deleteJob.isPending}
         className="max-w-md"
       >
-        <p className="text-sm font-medium leading-6 text-slate-600">{confirmDialog?.description}</p>
+        <p className="text-sm font-medium leading-6 text-muted-foreground">{confirmDialog?.description}</p>
       </Modal>
     </>
   );

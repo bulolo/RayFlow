@@ -40,7 +40,7 @@ export function JobTreeItem({
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center justify-between gap-2">
           <span className="block min-w-0 flex-1 truncate text-[12px] font-bold leading-5">{job.jobName || '-'}</span>
-          <span className={`inline-flex shrink-0 items-center gap-1.5 truncate text-[10px] font-semibold ${active ? 'text-white/80' : 'text-slate-500'}`}>
+          <span className={`inline-flex shrink-0 items-center gap-1.5 truncate text-[10px] font-semibold ${active ? 'text-white/80' : 'text-muted-foreground'}`}>
             <span>{job.jobType}</span>
             <span
               className={`h-1.5 w-1.5 rounded-full ${active ? statusMeta.activeDotClass : statusMeta.dotClass}`}
@@ -48,7 +48,7 @@ export function JobTreeItem({
             />
           </span>
         </span>
-        <span className={`block truncate text-[10px] leading-4 ${active ? 'text-white/75' : 'text-slate-500'}`}>
+        <span className={`block truncate text-[10px] leading-4 ${active ? 'text-white/75' : 'text-muted-foreground'}`}>
           {job.description || '暂无描述'}
         </span>
       </span>
@@ -84,7 +84,7 @@ function getJobStatusMeta(status?: string) {
   if (status === 'CANCELED' || status === 'STOPPED') {
     return {
       label: '已停止',
-      dotClass: 'bg-slate-400',
+      dotClass: 'bg-zinc-400',
       activeDotClass: 'bg-white/90',
     };
   }
@@ -99,7 +99,7 @@ function getJobStatusMeta(status?: string) {
 
   return {
     label: status || '未知状态',
-    dotClass: 'bg-slate-300',
+    dotClass: 'bg-zinc-300',
     activeDotClass: 'bg-white/80',
   };
 }
