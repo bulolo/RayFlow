@@ -1,6 +1,7 @@
 package com.rayflow.server.config;
 
 import com.rayflow.server.model.entity.User;
+import com.rayflow.server.model.enums.PlatformRole;
 import com.rayflow.server.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -55,8 +56,8 @@ public class BootstrapAdminInitializer implements ApplicationRunner {
         }
 
         migrateLegacyAdminIfNeeded();
-        ensureUser(SUPER_ADMIN_USERNAME, SUPER_ADMIN_PASSWORD, "Super Admin", "ADMIN");
-        ensureUser(DEFAULT_TENANT_ADMIN_USERNAME, DEFAULT_TENANT_ADMIN_PASSWORD, "Tenant Admin", "USER");
+        ensureUser(SUPER_ADMIN_USERNAME, SUPER_ADMIN_PASSWORD, "Super Admin", PlatformRole.SUPER_ADMIN);
+        ensureUser(DEFAULT_TENANT_ADMIN_USERNAME, DEFAULT_TENANT_ADMIN_PASSWORD, "Tenant Admin", PlatformRole.USER);
     }
 
     private void migrateLegacyAdminIfNeeded() {
@@ -73,7 +74,7 @@ public class BootstrapAdminInitializer implements ApplicationRunner {
         legacyAdmin.setUsername(SUPER_ADMIN_USERNAME);
         legacyAdmin.setEmail(SUPER_ADMIN_USERNAME);
         legacyAdmin.setNickname("Super Admin");
-        legacyAdmin.setRole("ADMIN");
+        legacyAdmin.setRole(PlatformRole.SUPER_ADMIN);
         legacyAdmin.setStatus(1);
         userService.updateById(legacyAdmin);
         log.info("Legacy bootstrap admin migrated to {}", SUPER_ADMIN_USERNAME);

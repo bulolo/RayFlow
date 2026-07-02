@@ -29,7 +29,7 @@ public class User {
     /** 邮箱 */
     private String email;
 
-    /** 角色: ADMIN / USER */
+    /** 平台角色: SUPER_ADMIN / USER */
     private String role;
 
     /** 状态: 0-禁用 1-正常 */

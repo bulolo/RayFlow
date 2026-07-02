@@ -3,6 +3,8 @@ package com.rayflow.server.config;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.TenantUser;
 import com.rayflow.server.model.entity.User;
+import com.rayflow.server.model.enums.PlatformRole;
+import com.rayflow.server.model.enums.TenantRole;
 import com.rayflow.server.service.TenantService;
 import com.rayflow.server.service.TenantUserService;
 import com.rayflow.server.service.UserService;
@@ -20,7 +22,6 @@ import java.util.List;
 @Order(20)
 @RequiredArgsConstructor
 public class BootstrapTenantInitializer implements ApplicationRunner {
-
     private final TenantService tenantService;
     private final TenantUserService tenantUserService;
     private final UserService userService;
@@ -44,6 +45,12 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
 
         List<User> users = userService.list();
         for (User user : users) {
+            if (isPlatformSuperAdmin(user)) {
+                tenantUserService.lambdaUpdate()
+                        .eq(TenantUser::getUserId, user.getId())
+                        .remove();
+                continue;
+            }
             boolean exists = tenantUserService.lambdaQuery()
                     .eq(TenantUser::getTenantId, tenant.getId())
                     .eq(TenantUser::getUserId, user.getId())
@@ -59,12 +66,13 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
     }
 
     private static String resolveTenantRole(User user) {
-        if ("superadmin@rayflow.cn".equalsIgnoreCase(user.getUsername())) {
-            return "ADMIN";
-        }
         if ("admin@rayflow.cn".equalsIgnoreCase(user.getUsername())) {
-            return "ADMIN";
+            return TenantRole.ADMIN;
         }
-        return "ADMIN".equalsIgnoreCase(user.getRole()) ? "ADMIN" : "USER";
+        return TenantRole.MEMBER;
+    }
+
+    private static boolean isPlatformSuperAdmin(User user) {
+        return PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole());
     }
 }

@@ -21,7 +21,8 @@ public class UserUpdateRequest {
     @Size(max = 128, message = "邮箱不能超过 128 字符")
     private String email;
 
-    @Pattern(regexp = "ADMIN|USER", message = "角色不合法")
+    /** 租户角色: ADMIN / MEMBER */
+    @Pattern(regexp = "ADMIN|MEMBER", message = "角色不合法")
     private String role;
 
     private Integer status;

@@ -78,7 +78,7 @@ export function Permissions() {
         <p className="leading-5">
           <span className="font-bold text-foreground">管理员</span> 默认拥有全部权限且不可取消
           <Lock className="mx-1 inline h-3 w-3 -translate-y-px" />。
-          各模块的查看权限为基础能力，普通用户默认可见。平台管理仍由超级管理员单独控制，不在当前租户矩阵内编辑。
+          各模块的查看权限为基础能力，成员默认可见。平台管理仍由超级管理员单独控制，不在当前租户矩阵内编辑。
         </p>
       </div>
 

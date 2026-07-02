@@ -24,7 +24,7 @@ export const settingsTabs: Array<SettingsTab<SettingsTabKey>> = [
 ];
 
 export type PermissionRole = {
-  key: 'USER' | 'ADMIN';
+  key: 'MEMBER' | 'ADMIN';
   label: string;
   hint: string;
   locked?: boolean;
@@ -46,7 +46,7 @@ export type PermissionGroup = {
 };
 
 export const PERMISSION_ROLES: PermissionRole[] = [
-  { key: 'USER', label: '普通用户', hint: '默认查看与日常操作' },
+  { key: 'MEMBER', label: '成员', hint: '默认查看与日常操作' },
   { key: 'ADMIN', label: '管理员', hint: '组织级配置与治理', locked: true },
 ];
 
@@ -55,14 +55,14 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     label: '总览',
     section: '控制台',
     icon: LayoutDashboard,
-    caps: [{ key: 'overview:read', label: '查看总览', baseline: true, defaults: ['USER', 'ADMIN'] }],
+    caps: [{ key: 'overview:read', label: '查看总览', baseline: true, defaults: ['MEMBER', 'ADMIN'] }],
   },
   {
     label: 'Flink 作业',
     section: '控制台',
     icon: Activity,
     caps: [
-      { key: 'job:read', label: '查看作业', baseline: true, defaults: ['USER', 'ADMIN'] },
+      { key: 'job:read', label: '查看作业', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
       { key: 'job:create', label: '创建作业', defaults: ['ADMIN'] },
       { key: 'job:update', label: '编辑作业', defaults: ['ADMIN'] },
       { key: 'job:operate', label: '启停作业', desc: '启动、停止、保存点与重启', defaults: ['ADMIN'] },
@@ -74,7 +74,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     section: '数据资源',
     icon: Database,
     caps: [
-      { key: 'catalog:read', label: '查看目录', baseline: true, defaults: ['USER', 'ADMIN'] },
+      { key: 'catalog:read', label: '查看目录', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
       { key: 'catalog:create', label: '添加目录', defaults: ['ADMIN'] },
       { key: 'catalog:update', label: '编辑目录', defaults: ['ADMIN'] },
       { key: 'catalog:delete', label: '删除目录', defaults: ['ADMIN'] },
@@ -86,7 +86,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     section: '数据资源',
     icon: FolderTree,
     caps: [
-      { key: 'paimon:read', label: '查看实例', baseline: true, defaults: ['USER', 'ADMIN'] },
+      { key: 'paimon:read', label: '查看实例', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
       { key: 'paimon:create', label: '添加实例', defaults: ['ADMIN'] },
       { key: 'paimon:update', label: '编辑实例', defaults: ['ADMIN'] },
       { key: 'paimon:delete', label: '删除实例', defaults: ['ADMIN'] },
@@ -97,7 +97,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     section: '系统设置',
     icon: Server,
     caps: [
-      { key: 'cluster:read', label: '查看集群', baseline: true, defaults: ['USER', 'ADMIN'] },
+      { key: 'cluster:read', label: '查看集群', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
       { key: 'cluster:create', label: '添加集群', defaults: ['ADMIN'] },
       { key: 'cluster:update', label: '编辑集群', defaults: ['ADMIN'] },
       { key: 'cluster:test', label: '测试连通性', defaults: ['ADMIN'] },
@@ -109,7 +109,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     section: '系统设置',
     icon: Users,
     caps: [
-      { key: 'user:read', label: '查看用户', baseline: true, defaults: ['USER', 'ADMIN'] },
+      { key: 'user:read', label: '查看用户', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
       { key: 'user:create', label: '创建用户', defaults: ['ADMIN'] },
       { key: 'user:update', label: '编辑用户', defaults: ['ADMIN'] },
       { key: 'user:delete', label: '移除用户', defaults: ['ADMIN'] },
@@ -120,7 +120,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     section: '系统设置',
     icon: Bell,
     caps: [
-      { key: 'channel:read', label: '查看渠道', baseline: true, defaults: ['USER', 'ADMIN'] },
+      { key: 'channel:read', label: '查看渠道', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
       { key: 'channel:create', label: '创建渠道', defaults: ['ADMIN'] },
       { key: 'channel:update', label: '编辑渠道', defaults: ['ADMIN'] },
       { key: 'channel:test', label: '测试渠道', defaults: ['ADMIN'] },
@@ -132,7 +132,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     section: '系统设置',
     icon: ShieldCheck,
     caps: [
-      { key: 'permission:read', label: '查看矩阵', baseline: true, defaults: ['USER', 'ADMIN'] },
+      { key: 'permission:read', label: '查看矩阵', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
       { key: 'permission:manage', label: '调整权限', desc: '维护角色与功能操作矩阵', defaults: ['ADMIN'] },
     ],
   },
@@ -141,7 +141,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     section: '系统设置',
     icon: Settings2,
     caps: [
-      { key: 'defaults:read', label: '查看配置', baseline: true, defaults: ['USER', 'ADMIN'] },
+      { key: 'defaults:read', label: '查看配置', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
       { key: 'defaults:update', label: '修改默认值', defaults: ['ADMIN'] },
     ],
   },

@@ -4,6 +4,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.User;
+import com.rayflow.server.model.enums.PlatformRole;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
@@ -35,7 +36,7 @@ public class TenantAccessService {
 
     public void requirePlatformAdmin() {
         User user = requireCurrentUser();
-        if (!"ADMIN".equalsIgnoreCase(user.getRole())) {
+        if (!PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole())) {
             throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "仅超级管理员可执行当前操作");
         }
     }

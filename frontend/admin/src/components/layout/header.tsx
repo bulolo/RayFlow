@@ -14,10 +14,14 @@ import {
   UserRound,
   Waypoints,
 } from 'lucide-react';
-import { useGetCurrentUser, useGetHealth, useListMyTenants, useLogout } from '@/lib/sdk';
+import { useGetCurrentUser, useListMyTenants, useLogout } from '@/shared/api/generated';
+import { getPlatformRoleLabel, isPlatformSuperAdmin } from '@/shared/auth/roles';
+import { useAuthStore } from '@/stores/auth-store';
+import { useTenantStore } from '@/stores/tenant-store';
 import { useUIStore } from '@/stores/ui-store';
+import { APP_NAME, APP_VERSION } from '@/lib/config/app';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui';
+import { Button, Tooltip } from '@/components/ui';
 
 const navItems = [
   { label: '总览', path: '/', icon: Gauge },
@@ -30,40 +34,32 @@ export function Header() {
   const [orgOpen, setOrgOpen] = useState(false);
   const pathname = usePathname();
 
-  const {
-    selectedOrg,
-    setSelectedTenant,
-    setTenantOptions,
-    tenantOptions,
-    setPlatformOpen,
-    sessionHydrated,
-    hydrateSession,
-    user,
-    token,
-    clearSession,
-  } = useUIStore();
+  const setPlatformOpen = useUIStore((state) => state.setPlatformOpen);
+  const { selectedOrg, setSelectedTenant, setTenantOptions, tenantOptions, hydrateTenantSelection } = useTenantStore();
+  const { sessionHydrated, hydrateSession, user, token, clearSession, setSession } = useAuthStore();
 
   const currentUser = useGetCurrentUser({ query: { enabled: Boolean(token), retry: false } });
   const myTenants = useListMyTenants(undefined, { query: { enabled: sessionHydrated && Boolean(token), retry: false } });
-  const health = useGetHealth();
   const logout = useLogout();
-  const appVersion = health.data?.version ?? '0.0.1';
 
   useEffect(() => {
     hydrateSession();
-  }, [hydrateSession]);
+    hydrateTenantSelection();
+  }, [hydrateSession, hydrateTenantSelection]);
 
   useEffect(() => {
     if (currentUser.data && token) {
-      useUIStore.getState().setSession(token, currentUser.data);
+      setSession(token, currentUser.data);
     }
-  }, [currentUser.data, token]);
+  }, [currentUser.data, setSession, token]);
 
   useEffect(() => {
     if (myTenants.data) {
       setTenantOptions(myTenants.data.list ?? []);
     }
   }, [myTenants.data, setTenantOptions]);
+
+  const hasTenantAccess = tenantOptions.length > 0;
 
   const isSelected = (path: string) => {
     if (path === '/') return pathname === '/';
@@ -79,7 +75,7 @@ export function Header() {
               <Waypoints className="h-4 w-4" />
             </div>
             <div>
-              <div className="text-base font-bold tracking-tight text-slate-900">RayFlow</div>
+              <div className="text-base font-bold tracking-tight text-slate-900">{APP_NAME}</div>
               <div className="text-[10px] font-bold text-slate-400">数据开发治理平台</div>
             </div>
           </Link>
@@ -104,47 +100,49 @@ export function Header() {
           </nav>
         </div>
         <div className="flex items-center gap-2.5">
-          <div className="relative hidden md:block">
-            <button
-              onClick={() => setOrgOpen(!orgOpen)}
-              className="flex items-center gap-2 rounded-lg border border-border-subtle bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
-            >
-              <div className="flex h-5 w-5 items-center justify-center rounded bg-primary/5 text-primary">
-                <Network className="h-3.5 w-3.5" />
-              </div>
-              <span>{selectedOrg}</span>
-              <ChevronRight className="h-3 w-3 rotate-90 text-slate-400" />
-            </button>
-
-            {orgOpen && (
-              <>
-                <div className="fixed inset-0 z-30" onClick={() => setOrgOpen(false)} />
-                <div className="absolute right-0 z-40 mt-2 w-48 rounded-lg border border-border-subtle bg-white p-1.5 shadow-[var(--shadow-card-hover)]">
-                  {(tenantOptions.length ? tenantOptions : []).map((tenant) => (
-                    <button
-                      key={tenant.id}
-                      onClick={() => {
-                        setSelectedTenant(tenant);
-                        setOrgOpen(false);
-                      }}
-                      className={cn(
-                        'flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs font-bold transition-colors',
-                        selectedOrg === tenant.tenantName
-                          ? 'bg-primary/10 text-primary'
-                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                      )}
-                    >
-                      {tenant.tenantName}
-                    </button>
-                  ))}
+          {hasTenantAccess ? (
+            <div className="relative hidden md:block">
+              <button
+                onClick={() => setOrgOpen(!orgOpen)}
+                className="flex items-center gap-2 rounded-lg border border-border-subtle bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
+              >
+                <div className="flex h-5 w-5 items-center justify-center rounded bg-primary/5 text-primary">
+                  <Network className="h-3.5 w-3.5" />
                 </div>
-              </>
-            )}
-          </div>
+                <span>{selectedOrg}</span>
+                <ChevronRight className="h-3 w-3 rotate-90 text-slate-400" />
+              </button>
+
+              {orgOpen && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setOrgOpen(false)} />
+                  <div className="absolute right-0 z-40 mt-2 w-48 rounded-lg border border-border-subtle bg-white p-1.5 shadow-[var(--shadow-card-hover)]">
+                    {tenantOptions.map((tenant) => (
+                      <button
+                        key={tenant.id}
+                        onClick={() => {
+                          setSelectedTenant(tenant);
+                          setOrgOpen(false);
+                        }}
+                        className={cn(
+                          'flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs font-bold transition-colors',
+                          selectedOrg === tenant.tenantName
+                            ? 'bg-primary/10 text-primary'
+                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                        )}
+                      >
+                        {tenant.tenantName}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          ) : null}
           <div className="hidden h-9 items-center rounded-lg border border-border-subtle bg-white px-3 text-xs font-bold text-slate-600 shadow-sm md:flex">
-            v{appVersion}
+            v{APP_VERSION}
           </div>
-          {user?.role === 'ADMIN' ? (
+          {isPlatformSuperAdmin(user) ? (
             <Button
               onClick={() => setPlatformOpen(true)}
               className="h-9 rounded-lg"
@@ -162,22 +160,24 @@ export function Header() {
               </div>
               <div className="hidden leading-tight md:block">
                 <div className="text-xs font-bold text-slate-800">{user.nickname}</div>
-                <div className="text-[10px] font-bold text-slate-400">{user.role === 'ADMIN' ? '超级管理员' : '租户用户'}</div>
+                <div className="text-[10px] font-bold text-slate-400">{getPlatformRoleLabel(user)}</div>
               </div>
-              <button
-                className="ml-1 rounded-md p-1 text-slate-400 transition hover:bg-slate-50 hover:text-slate-600"
-                onClick={() => {
-                  logout.mutate(undefined, {
-                    onSettled: () => {
-                      clearSession();
-                      window.location.href = '/login';
-                    },
-                  });
-                }}
-                title="退出登录"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
+              <Tooltip content="退出登录" side="bottom">
+                <button
+                  className="ml-1 rounded-md p-1 text-slate-400 transition hover:bg-slate-50 hover:text-slate-600"
+                  onClick={() => {
+                    logout.mutate(undefined, {
+                      onSettled: () => {
+                        clearSession();
+                        window.location.href = '/login';
+                      },
+                    });
+                  }}
+                  aria-label="退出登录"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </Tooltip>
             </div>
           ) : (
             <Button asChild variant="primary" className="h-9 rounded-lg px-4">

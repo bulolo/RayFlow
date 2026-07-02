@@ -7,7 +7,11 @@ import com.rayflow.server.mapper.TenantMapper;
 import com.rayflow.server.model.dto.TenantRequest;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.TenantUser;
+import com.rayflow.server.model.entity.User;
+import com.rayflow.server.model.enums.PlatformRole;
+import com.rayflow.server.model.enums.TenantRole;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,10 +20,17 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
-
     private final TenantUserService tenantUserService;
+    private final UserService userService;
+    private final PasswordEncoder passwordEncoder;
 
     public List<Tenant> listMyTenants(Long userId) {
+        User user = userService.getById(userId);
+        if (isPlatformAdmin(user)) {
+            return lambdaQuery()
+                    .orderByAsc(Tenant::getId)
+                    .list();
+        }
         return lambdaQuery()
                 .inSql(Tenant::getId, "SELECT tenant_id FROM rf_tenant_user WHERE deleted = 0 AND user_id = " + userId)
                 .orderByAsc(Tenant::getId)
@@ -58,10 +69,14 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         tenant.setDescription(request.getDescription());
         save(tenant);
 
+        Long membershipUserId = resolveInitialTenantAdminUserId(request, operatorUserId);
+        if (membershipUserId == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "缺少初始租户管理员，无法初始化组织成员");
+        }
         TenantUser membership = new TenantUser();
         membership.setTenantId(tenant.getId());
-        membership.setUserId(operatorUserId);
-        membership.setTenantRole("ADMIN");
+        membership.setUserId(membershipUserId);
+        membership.setTenantRole(TenantRole.ADMIN);
         tenantUserService.save(membership);
         return tenant;
     }
@@ -103,5 +118,56 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
 
     private static String normalizeStatus(String status) {
         return status == null || status.isBlank() ? "ACTIVE" : status.trim().toUpperCase();
+    }
+
+    private Long resolveInitialTenantAdminUserId(TenantRequest request, Long operatorUserId) {
+        User operator = userService.getById(operatorUserId);
+        if (operator == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "创建组织的操作用户不存在");
+        }
+        if (!isPlatformAdmin(operator)) {
+            return operator.getId();
+        }
+
+        return createInitialTenantAdmin(request).getId();
+    }
+
+    private User createInitialTenantAdmin(TenantRequest request) {
+        String adminUsername = normalizeRequiredValue(request.getAdminUsername(), "平台创建组织时必须填写初始租户管理员用户名");
+        String adminPassword = normalizeRequiredValue(request.getAdminPassword(), "平台创建组织时必须填写初始租户管理员密码");
+
+        User existing = userService.findByUsername(adminUsername);
+        if (existing != null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "初始租户管理员用户名已存在，请更换后重试");
+        }
+
+        User tenantAdmin = new User();
+        tenantAdmin.setUsername(adminUsername);
+        tenantAdmin.setPassword(passwordEncoder.encode(adminPassword));
+        tenantAdmin.setNickname(normalizeOptionalValue(request.getAdminNickname()));
+        tenantAdmin.setEmail(normalizeOptionalValue(request.getAdminEmail()));
+        tenantAdmin.setRole(PlatformRole.USER);
+        tenantAdmin.setStatus(1);
+        userService.save(tenantAdmin);
+        return tenantAdmin;
+    }
+
+    private static String normalizeRequiredValue(String value, String message) {
+        if (value == null || value.isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
+        }
+        return value.trim();
+    }
+
+    private static String normalizeOptionalValue(String value) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.trim();
+        return normalized.isEmpty() ? null : normalized;
+    }
+
+    private static boolean isPlatformAdmin(User user) {
+        return user != null && PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole());
     }
 }

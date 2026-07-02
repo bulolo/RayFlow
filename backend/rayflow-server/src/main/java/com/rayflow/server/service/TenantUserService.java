@@ -9,6 +9,8 @@ import com.rayflow.server.model.dto.UserCreateRequest;
 import com.rayflow.server.model.dto.UserUpdateRequest;
 import com.rayflow.server.model.entity.TenantUser;
 import com.rayflow.server.model.entity.User;
+import com.rayflow.server.model.enums.PlatformRole;
+import com.rayflow.server.model.enums.TenantRole;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,7 +21,6 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser> {
-
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
 
@@ -48,7 +49,7 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
             user.setPassword(passwordEncoder.encode(request.getPassword()));
             user.setNickname(request.getNickname());
             user.setEmail(request.getEmail());
-            user.setRole("USER");
+            user.setRole(PlatformRole.USER);
             user.setStatus(request.getStatus() == null ? 1 : request.getStatus());
             userService.save(user);
         }
@@ -75,6 +76,7 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
         if (user == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
+        rejectPlatformSuperAdminMutation(user);
         if (request.getPassword() != null && !request.getPassword().isBlank()) {
             user.setPassword(passwordEncoder.encode(request.getPassword()));
         }
@@ -94,12 +96,24 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
 
     public void deleteUser(Long tenantId, Long userId) {
         getRequiredMembership(tenantId, userId);
-        remove(lambdaQuery()
+        User user = userService.getById(userId);
+        if (user == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        rejectPlatformSuperAdminMutation(user);
+        lambdaUpdate()
                 .eq(TenantUser::getTenantId, tenantId)
-                .eq(TenantUser::getUserId, userId));
+                .eq(TenantUser::getUserId, userId)
+                .remove();
+    }
+
+    private static void rejectPlatformSuperAdminMutation(User user) {
+        if (user != null && PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole())) {
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "平台超级管理员不在租户用户管理范围内");
+        }
     }
 
     private static String normalizeRole(String role) {
-        return role == null || role.isBlank() ? "USER" : role.trim().toUpperCase();
+        return role == null || role.isBlank() ? TenantRole.MEMBER : role.trim().toUpperCase();
     }
 }
