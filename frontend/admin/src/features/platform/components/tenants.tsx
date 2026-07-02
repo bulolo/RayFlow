@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ArrowLeft, CircleAlert, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import {
+  type TenantRequest,
   type TenantResponse,
   useCreatePlatformTenant,
   useDeletePlatformTenant,
@@ -16,15 +17,9 @@ import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/compone
 import { SectionCard, SectionHeader } from '@/features/settings/components';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 
-type TenantForm = {
-  tenantName: string;
-  tenantSlug: string;
+type TenantForm = Omit<Required<TenantRequest>, 'status' | 'description'> & {
   status: 'ACTIVE' | 'INACTIVE';
   description: string;
-  adminUsername: string;
-  adminPassword: string;
-  adminNickname: string;
-  adminEmail: string;
 };
 
 const emptyForm: TenantForm = {
@@ -81,7 +76,7 @@ export function Tenants() {
       });
     } else {
       await createTenant.mutateAsync({
-        data: form as typeof form & Record<string, unknown>,
+        data: form,
       });
     }
     setFormOpen(false);
@@ -177,13 +172,13 @@ export function Tenants() {
           <div className="space-y-6">
             <SectionCard title="组织信息">
               <div className="grid gap-4 p-5 md:grid-cols-2">
-              <Field label="组织名称" value={form.tenantName} onChange={(event) => setForm((current) => ({ ...current, tenantName: event.target.value }))} />
-              {tenantNameError ? <p className="-mt-2 text-[11px] font-medium text-rose-600 md:col-span-2">{tenantNameError}</p> : null}
-              <Field label="组织标识" value={form.tenantSlug} onChange={(event) => setForm((current) => ({ ...current, tenantSlug: event.target.value.toLowerCase() }))} />
-              {tenantSlugError ? <p className="-mt-2 text-[11px] font-medium text-rose-600 md:col-span-2">{tenantSlugError}</p> : null}
-              <SelectField
-                label="状态"
-                value={form.status}
+                <Field label="组织名称" value={form.tenantName} onChange={(event) => setForm((current) => ({ ...current, tenantName: event.target.value }))} />
+                {tenantNameError ? <p className="-mt-2 text-[11px] font-medium text-rose-600 md:col-span-2">{tenantNameError}</p> : null}
+                <Field label="组织标识" value={form.tenantSlug} onChange={(event) => setForm((current) => ({ ...current, tenantSlug: event.target.value.toLowerCase() }))} />
+                {tenantSlugError ? <p className="-mt-2 text-[11px] font-medium text-rose-600 md:col-span-2">{tenantSlugError}</p> : null}
+                <SelectField
+                  label="状态"
+                  value={form.status}
                   onValueChange={(value) => setForm((current) => ({ ...current, status: value as TenantForm['status'] }))}
                   options={[
                     { label: '启用', value: 'ACTIVE' },

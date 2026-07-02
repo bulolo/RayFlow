@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 0.0.1
+ * OpenAPI spec version: 0.0.2
  */
 import {
   useMutation,
@@ -45,8 +45,6 @@ import type {
 import { customFetch } from '../custom-fetch';
 
 
-
-type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
@@ -93,15 +91,15 @@ export const updateNotificationChannel = async (id: number,
 
 
 export const getUpdateNotificationChannelMutationOptions = <TError = UpdateNotificationChannel400 | UpdateNotificationChannel500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNotificationChannel>>, TError,{id: number;data: NotificationChannelRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNotificationChannel>>, TError,{id: number;data: NotificationChannelRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof updateNotificationChannel>>, TError,{id: number;data: NotificationChannelRequest}, TContext> => {
 
 const mutationKey = ['updateNotificationChannel'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -109,7 +107,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateNotificationChannel>>, {id: number;data: NotificationChannelRequest}> = (props) => {
           const {id,data} = props ?? {};
 
-          return  updateNotificationChannel(id,data,requestOptions)
+          return  updateNotificationChannel(id,data,)
         }
 
 
@@ -127,7 +125,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 更新告警渠道
  */
 export const useUpdateNotificationChannel = <TError = UpdateNotificationChannel400 | UpdateNotificationChannel500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNotificationChannel>>, TError,{id: number;data: NotificationChannelRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNotificationChannel>>, TError,{id: number;data: NotificationChannelRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateNotificationChannel>>,
         TError,
@@ -163,15 +161,15 @@ export const deleteNotificationChannel = async (id: number, options?: RequestIni
 
 
 export const getDeleteNotificationChannelMutationOptions = <TError = DeleteNotificationChannel400 | DeleteNotificationChannel500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNotificationChannel>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNotificationChannel>>, TError,{id: number}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteNotificationChannel>>, TError,{id: number}, TContext> => {
 
 const mutationKey = ['deleteNotificationChannel'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -179,7 +177,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteNotificationChannel>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
-          return  deleteNotificationChannel(id,requestOptions)
+          return  deleteNotificationChannel(id,)
         }
 
 
@@ -197,7 +195,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 删除告警渠道
  */
 export const useDeleteNotificationChannel = <TError = DeleteNotificationChannel400 | DeleteNotificationChannel500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNotificationChannel>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNotificationChannel>>, TError,{id: number}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteNotificationChannel>>,
         TError,
@@ -246,16 +244,16 @@ export const getListNotificationChannelsQueryKey = (params?: ListNotificationCha
     }
 
 
-export const getListNotificationChannelsQueryOptions = <TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels500>(params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListNotificationChannelsQueryOptions = <TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels500>(params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, }
 ) => {
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+const {query: queryOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListNotificationChannelsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNotificationChannels>>> = ({ signal }) => listNotificationChannels(params, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNotificationChannels>>> = ({ signal }) => listNotificationChannels(params, { signal });
 
 
 
@@ -275,7 +273,7 @@ export function useListNotificationChannels<TData = Awaited<ReturnType<typeof li
           TError,
           Awaited<ReturnType<typeof listNotificationChannels>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
+      >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels500>(
@@ -285,11 +283,11 @@ export function useListNotificationChannels<TData = Awaited<ReturnType<typeof li
           TError,
           Awaited<ReturnType<typeof listNotificationChannels>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
+      >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels500>(
- params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -297,7 +295,7 @@ export function useListNotificationChannels<TData = Awaited<ReturnType<typeof li
  */
 
 export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels500>(
- params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListNotificationChannelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationChannels>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -340,15 +338,15 @@ export const createNotificationChannel = async (notificationChannelRequest: Noti
 
 
 export const getCreateNotificationChannelMutationOptions = <TError = CreateNotificationChannel400 | CreateNotificationChannel500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNotificationChannel>>, TError,{data: NotificationChannelRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNotificationChannel>>, TError,{data: NotificationChannelRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof createNotificationChannel>>, TError,{data: NotificationChannelRequest}, TContext> => {
 
 const mutationKey = ['createNotificationChannel'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -356,7 +354,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createNotificationChannel>>, {data: NotificationChannelRequest}> = (props) => {
           const {data} = props ?? {};
 
-          return  createNotificationChannel(data,requestOptions)
+          return  createNotificationChannel(data,)
         }
 
 
@@ -374,7 +372,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 创建告警渠道
  */
 export const useCreateNotificationChannel = <TError = CreateNotificationChannel400 | CreateNotificationChannel500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNotificationChannel>>, TError,{data: NotificationChannelRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNotificationChannel>>, TError,{data: NotificationChannelRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createNotificationChannel>>,
         TError,
@@ -410,15 +408,15 @@ export const testNotificationChannel = async (id: number, options?: RequestInit)
 
 
 export const getTestNotificationChannelMutationOptions = <TError = TestNotificationChannel400 | TestNotificationChannel500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testNotificationChannel>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testNotificationChannel>>, TError,{id: number}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof testNotificationChannel>>, TError,{id: number}, TContext> => {
 
 const mutationKey = ['testNotificationChannel'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -426,7 +424,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof testNotificationChannel>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
-          return  testNotificationChannel(id,requestOptions)
+          return  testNotificationChannel(id,)
         }
 
 
@@ -444,7 +442,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 发送测试告警
  */
 export const useTestNotificationChannel = <TError = TestNotificationChannel400 | TestNotificationChannel500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testNotificationChannel>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testNotificationChannel>>, TError,{id: number}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof testNotificationChannel>>,
         TError,

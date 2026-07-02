@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 0.0.1
+ * OpenAPI spec version: 0.0.2
  */
 import {
   useMutation,
@@ -58,8 +58,6 @@ import { customFetch } from '../custom-fetch';
 
 
 
-type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
-
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -110,16 +108,16 @@ export const getGetFlinkJobQueryKey = (id: number,) => {
     }
 
 
-export const getGetFlinkJobQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetFlinkJobQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJob>>, TError, TData>>, }
 ) => {
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+const {query: queryOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getGetFlinkJobQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlinkJob>>> = ({ signal }) => getFlinkJob(id, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlinkJob>>> = ({ signal }) => getFlinkJob(id, { signal });
 
 
 
@@ -139,7 +137,7 @@ export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, 
           TError,
           Awaited<ReturnType<typeof getFlinkJob>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
+      >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob500>(
@@ -149,11 +147,11 @@ export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, 
           TError,
           Awaited<ReturnType<typeof getFlinkJob>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
+      >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob500>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJob>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -161,7 +159,7 @@ export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, 
  */
 
 export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob500>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJob>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -205,15 +203,15 @@ export const updateFlinkJob = async (id: number,
 
 
 export const getUpdateFlinkJobMutationOptions = <TError = UpdateFlinkJob400 | UpdateFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJob>>, TError,{id: number;data: FlinkJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJob>>, TError,{id: number;data: FlinkJobRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJob>>, TError,{id: number;data: FlinkJobRequest}, TContext> => {
 
 const mutationKey = ['updateFlinkJob'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -221,7 +219,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFlinkJob>>, {id: number;data: FlinkJobRequest}> = (props) => {
           const {id,data} = props ?? {};
 
-          return  updateFlinkJob(id,data,requestOptions)
+          return  updateFlinkJob(id,data,)
         }
 
 
@@ -239,7 +237,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 更新作业
  */
 export const useUpdateFlinkJob = <TError = UpdateFlinkJob400 | UpdateFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJob>>, TError,{id: number;data: FlinkJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJob>>, TError,{id: number;data: FlinkJobRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateFlinkJob>>,
         TError,
@@ -275,15 +273,15 @@ export const deleteFlinkJob = async (id: number, options?: RequestInit): Promise
 
 
 export const getDeleteFlinkJobMutationOptions = <TError = DeleteFlinkJob400 | DeleteFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJob>>, TError,{id: number}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJob>>, TError,{id: number}, TContext> => {
 
 const mutationKey = ['deleteFlinkJob'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -291,7 +289,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteFlinkJob>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
-          return  deleteFlinkJob(id,requestOptions)
+          return  deleteFlinkJob(id,)
         }
 
 
@@ -309,7 +307,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 删除作业
  */
 export const useDeleteFlinkJob = <TError = DeleteFlinkJob400 | DeleteFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJob>>, TError,{id: number}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteFlinkJob>>,
         TError,
@@ -358,16 +356,16 @@ export const getListFlinkJobsQueryKey = (params?: ListFlinkJobsParams,) => {
     }
 
 
-export const getListFlinkJobsQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs500>(params?: ListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListFlinkJobsQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs500>(params?: ListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobs>>, TError, TData>>, }
 ) => {
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+const {query: queryOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListFlinkJobsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlinkJobs>>> = ({ signal }) => listFlinkJobs(params, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlinkJobs>>> = ({ signal }) => listFlinkJobs(params, { signal });
 
 
 
@@ -387,7 +385,7 @@ export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs
           TError,
           Awaited<ReturnType<typeof listFlinkJobs>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
+      >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs500>(
@@ -397,11 +395,11 @@ export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs
           TError,
           Awaited<ReturnType<typeof listFlinkJobs>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
+      >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs500>(
- params?: ListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobs>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -409,7 +407,7 @@ export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs
  */
 
 export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs500>(
- params?: ListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobs>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -452,15 +450,15 @@ export const submitFlinkJob = async (flinkJobRequest: FlinkJobRequest, options?:
 
 
 export const getSubmitFlinkJobMutationOptions = <TError = SubmitFlinkJob400 | SubmitFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitFlinkJob>>, TError,{data: FlinkJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitFlinkJob>>, TError,{data: FlinkJobRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof submitFlinkJob>>, TError,{data: FlinkJobRequest}, TContext> => {
 
 const mutationKey = ['submitFlinkJob'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -468,7 +466,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitFlinkJob>>, {data: FlinkJobRequest}> = (props) => {
           const {data} = props ?? {};
 
-          return  submitFlinkJob(data,requestOptions)
+          return  submitFlinkJob(data,)
         }
 
 
@@ -486,7 +484,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 创建作业
  */
 export const useSubmitFlinkJob = <TError = SubmitFlinkJob400 | SubmitFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitFlinkJob>>, TError,{data: FlinkJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitFlinkJob>>, TError,{data: FlinkJobRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof submitFlinkJob>>,
         TError,
@@ -522,15 +520,15 @@ export const submitAndStartFlinkJob = async (flinkJobRequest: FlinkJobRequest, o
 
 
 export const getSubmitAndStartFlinkJobMutationOptions = <TError = SubmitAndStartFlinkJob400 | SubmitAndStartFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitAndStartFlinkJob>>, TError,{data: FlinkJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitAndStartFlinkJob>>, TError,{data: FlinkJobRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof submitAndStartFlinkJob>>, TError,{data: FlinkJobRequest}, TContext> => {
 
 const mutationKey = ['submitAndStartFlinkJob'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -538,7 +536,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitAndStartFlinkJob>>, {data: FlinkJobRequest}> = (props) => {
           const {data} = props ?? {};
 
-          return  submitAndStartFlinkJob(data,requestOptions)
+          return  submitAndStartFlinkJob(data,)
         }
 
 
@@ -556,7 +554,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 创建并启动作业
  */
 export const useSubmitAndStartFlinkJob = <TError = SubmitAndStartFlinkJob400 | SubmitAndStartFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitAndStartFlinkJob>>, TError,{data: FlinkJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitAndStartFlinkJob>>, TError,{data: FlinkJobRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof submitAndStartFlinkJob>>,
         TError,
@@ -593,15 +591,15 @@ export const triggerFlinkSavepoint = async (id: number,
 
 
 export const getTriggerFlinkSavepointMutationOptions = <TError = TriggerFlinkSavepoint400 | TriggerFlinkSavepoint500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, TError,{id: number;data: SavepointRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, TError,{id: number;data: SavepointRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, TError,{id: number;data: SavepointRequest}, TContext> => {
 
 const mutationKey = ['triggerFlinkSavepoint'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -609,7 +607,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, {id: number;data: SavepointRequest}> = (props) => {
           const {id,data} = props ?? {};
 
-          return  triggerFlinkSavepoint(id,data,requestOptions)
+          return  triggerFlinkSavepoint(id,data,)
         }
 
 
@@ -627,7 +625,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 触发 Savepoint
  */
 export const useTriggerFlinkSavepoint = <TError = TriggerFlinkSavepoint400 | TriggerFlinkSavepoint500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, TError,{id: number;data: SavepointRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, TError,{id: number;data: SavepointRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof triggerFlinkSavepoint>>,
         TError,
@@ -663,15 +661,15 @@ export const startFlinkJob = async (id: number, options?: RequestInit): Promise<
 
 
 export const getStartFlinkJobMutationOptions = <TError = StartFlinkJob400 | StartFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkJob>>, TError,{id: number}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof startFlinkJob>>, TError,{id: number}, TContext> => {
 
 const mutationKey = ['startFlinkJob'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -679,7 +677,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof startFlinkJob>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
-          return  startFlinkJob(id,requestOptions)
+          return  startFlinkJob(id,)
         }
 
 
@@ -697,7 +695,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 启动作业
  */
 export const useStartFlinkJob = <TError = StartFlinkJob400 | StartFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkJob>>, TError,{id: number}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof startFlinkJob>>,
         TError,
@@ -733,15 +731,15 @@ export const cancelFlinkJob = async (id: number, options?: RequestInit): Promise
 
 
 export const getCancelFlinkJobMutationOptions = <TError = CancelFlinkJob400 | CancelFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelFlinkJob>>, TError,{id: number}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof cancelFlinkJob>>, TError,{id: number}, TContext> => {
 
 const mutationKey = ['cancelFlinkJob'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -749,7 +747,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelFlinkJob>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
-          return  cancelFlinkJob(id,requestOptions)
+          return  cancelFlinkJob(id,)
         }
 
 
@@ -767,7 +765,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 取消作业
  */
 export const useCancelFlinkJob = <TError = CancelFlinkJob400 | CancelFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelFlinkJob>>, TError,{id: number}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof cancelFlinkJob>>,
         TError,

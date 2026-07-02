@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "0.0.1"
+    "version": "0.0.2"
   },
   "servers": [
     {
@@ -3000,50 +3000,6 @@
         }
       }
     },
-    "/health": {
-      "get": {
-        "tags": [
-          "System"
-        ],
-        "summary": "健康检查",
-        "operationId": "getHealth",
-        "responses": {
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/tenants/my": {
       "get": {
         "tags": [
@@ -3118,6 +3074,50 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PageResponseTenantResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "健康检查",
+        "operationId": "getHealth",
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -3235,7 +3235,7 @@
             "type": "string"
           },
           "role": {
-            "pattern": "ADMIN|USER",
+            "pattern": "ADMIN|MEMBER",
             "type": "string"
           },
           "status": {
@@ -3266,6 +3266,26 @@
           },
           "description": {
             "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          },
+          "adminUsername": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "adminPassword": {
+            "maxLength": 128,
+            "minLength": 8,
+            "type": "string"
+          },
+          "adminNickname": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "adminEmail": {
+            "maxLength": 128,
             "minLength": 0,
             "type": "string"
           }
@@ -3594,7 +3614,7 @@
             "type": "string"
           },
           "role": {
-            "pattern": "ADMIN|USER",
+            "pattern": "ADMIN|MEMBER",
             "type": "string"
           },
           "status": {

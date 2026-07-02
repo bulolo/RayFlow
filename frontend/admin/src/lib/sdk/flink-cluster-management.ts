@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 0.0.1
+ * OpenAPI spec version: 0.0.2
  */
 import {
   useMutation,
@@ -50,8 +50,6 @@ import type {
 import { customFetch } from '../custom-fetch';
 
 
-
-type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
@@ -103,16 +101,16 @@ export const getGetFlinkClusterQueryKey = (id: number,) => {
     }
 
 
-export const getGetFlinkClusterQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkCluster>>, TError = GetFlinkCluster400 | GetFlinkCluster500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCluster>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetFlinkClusterQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkCluster>>, TError = GetFlinkCluster400 | GetFlinkCluster500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCluster>>, TError, TData>>, }
 ) => {
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+const {query: queryOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getGetFlinkClusterQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlinkCluster>>> = ({ signal }) => getFlinkCluster(id, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlinkCluster>>> = ({ signal }) => getFlinkCluster(id, { signal });
 
 
 
@@ -132,7 +130,7 @@ export function useGetFlinkCluster<TData = Awaited<ReturnType<typeof getFlinkClu
           TError,
           Awaited<ReturnType<typeof getFlinkCluster>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
+      >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetFlinkCluster<TData = Awaited<ReturnType<typeof getFlinkCluster>>, TError = GetFlinkCluster400 | GetFlinkCluster500>(
@@ -142,11 +140,11 @@ export function useGetFlinkCluster<TData = Awaited<ReturnType<typeof getFlinkClu
           TError,
           Awaited<ReturnType<typeof getFlinkCluster>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
+      >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetFlinkCluster<TData = Awaited<ReturnType<typeof getFlinkCluster>>, TError = GetFlinkCluster400 | GetFlinkCluster500>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCluster>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCluster>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -154,7 +152,7 @@ export function useGetFlinkCluster<TData = Awaited<ReturnType<typeof getFlinkClu
  */
 
 export function useGetFlinkCluster<TData = Awaited<ReturnType<typeof getFlinkCluster>>, TError = GetFlinkCluster400 | GetFlinkCluster500>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCluster>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCluster>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -198,15 +196,15 @@ export const updateFlinkCluster = async (id: number,
 
 
 export const getUpdateFlinkClusterMutationOptions = <TError = UpdateFlinkCluster400 | UpdateFlinkCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkCluster>>, TError,{id: number;data: FlinkClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkCluster>>, TError,{id: number;data: FlinkClusterRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof updateFlinkCluster>>, TError,{id: number;data: FlinkClusterRequest}, TContext> => {
 
 const mutationKey = ['updateFlinkCluster'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -214,7 +212,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFlinkCluster>>, {id: number;data: FlinkClusterRequest}> = (props) => {
           const {id,data} = props ?? {};
 
-          return  updateFlinkCluster(id,data,requestOptions)
+          return  updateFlinkCluster(id,data,)
         }
 
 
@@ -232,7 +230,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 更新集群
  */
 export const useUpdateFlinkCluster = <TError = UpdateFlinkCluster400 | UpdateFlinkCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkCluster>>, TError,{id: number;data: FlinkClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkCluster>>, TError,{id: number;data: FlinkClusterRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateFlinkCluster>>,
         TError,
@@ -268,15 +266,15 @@ export const deleteFlinkCluster = async (id: number, options?: RequestInit): Pro
 
 
 export const getDeleteFlinkClusterMutationOptions = <TError = DeleteFlinkCluster400 | DeleteFlinkCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkCluster>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkCluster>>, TError,{id: number}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkCluster>>, TError,{id: number}, TContext> => {
 
 const mutationKey = ['deleteFlinkCluster'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -284,7 +282,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteFlinkCluster>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
-          return  deleteFlinkCluster(id,requestOptions)
+          return  deleteFlinkCluster(id,)
         }
 
 
@@ -302,7 +300,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 删除集群
  */
 export const useDeleteFlinkCluster = <TError = DeleteFlinkCluster400 | DeleteFlinkCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkCluster>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkCluster>>, TError,{id: number}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteFlinkCluster>>,
         TError,
@@ -351,16 +349,16 @@ export const getListFlinkClustersQueryKey = (params?: ListFlinkClustersParams,) 
     }
 
 
-export const getListFlinkClustersQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkClusters>>, TError = ListFlinkClusters400 | ListFlinkClusters500>(params?: ListFlinkClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListFlinkClustersQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkClusters>>, TError = ListFlinkClusters400 | ListFlinkClusters500>(params?: ListFlinkClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>>, }
 ) => {
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+const {query: queryOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListFlinkClustersQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlinkClusters>>> = ({ signal }) => listFlinkClusters(params, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlinkClusters>>> = ({ signal }) => listFlinkClusters(params, { signal });
 
 
 
@@ -380,7 +378,7 @@ export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlink
           TError,
           Awaited<ReturnType<typeof listFlinkClusters>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
+      >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlinkClusters>>, TError = ListFlinkClusters400 | ListFlinkClusters500>(
@@ -390,11 +388,11 @@ export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlink
           TError,
           Awaited<ReturnType<typeof listFlinkClusters>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
+      >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlinkClusters>>, TError = ListFlinkClusters400 | ListFlinkClusters500>(
- params?: ListFlinkClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListFlinkClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -402,7 +400,7 @@ export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlink
  */
 
 export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlinkClusters>>, TError = ListFlinkClusters400 | ListFlinkClusters500>(
- params?: ListFlinkClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListFlinkClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkClusters>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -445,15 +443,15 @@ export const createFlinkCluster = async (flinkClusterRequest: FlinkClusterReques
 
 
 export const getCreateFlinkClusterMutationOptions = <TError = CreateFlinkCluster400 | CreateFlinkCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkCluster>>, TError,{data: FlinkClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkCluster>>, TError,{data: FlinkClusterRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof createFlinkCluster>>, TError,{data: FlinkClusterRequest}, TContext> => {
 
 const mutationKey = ['createFlinkCluster'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -461,7 +459,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFlinkCluster>>, {data: FlinkClusterRequest}> = (props) => {
           const {data} = props ?? {};
 
-          return  createFlinkCluster(data,requestOptions)
+          return  createFlinkCluster(data,)
         }
 
 
@@ -479,7 +477,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 添加集群
  */
 export const useCreateFlinkCluster = <TError = CreateFlinkCluster400 | CreateFlinkCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkCluster>>, TError,{data: FlinkClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkCluster>>, TError,{data: FlinkClusterRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createFlinkCluster>>,
         TError,
@@ -515,15 +513,15 @@ export const checkFlinkCluster = async (id: number, options?: RequestInit): Prom
 
 
 export const getCheckFlinkClusterMutationOptions = <TError = CheckFlinkCluster400 | CheckFlinkCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFlinkCluster>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFlinkCluster>>, TError,{id: number}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof checkFlinkCluster>>, TError,{id: number}, TContext> => {
 
 const mutationKey = ['checkFlinkCluster'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -531,7 +529,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkFlinkCluster>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
-          return  checkFlinkCluster(id,requestOptions)
+          return  checkFlinkCluster(id,)
         }
 
 
@@ -549,7 +547,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 检查集群连通性
  */
 export const useCheckFlinkCluster = <TError = CheckFlinkCluster400 | CheckFlinkCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFlinkCluster>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFlinkCluster>>, TError,{id: number}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof checkFlinkCluster>>,
         TError,

@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 0.0.1
+ * OpenAPI spec version: 0.0.2
  */
 import {
   useMutation,
@@ -43,8 +43,6 @@ import type {
 import { customFetch } from '../custom-fetch';
 
 
-
-type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
@@ -91,15 +89,15 @@ export const updateVariable = async (id: number,
 
 
 export const getUpdateVariableMutationOptions = <TError = UpdateVariable400 | UpdateVariable500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVariable>>, TError,{id: number;data: VariableRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVariable>>, TError,{id: number;data: VariableRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof updateVariable>>, TError,{id: number;data: VariableRequest}, TContext> => {
 
 const mutationKey = ['updateVariable'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -107,7 +105,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateVariable>>, {id: number;data: VariableRequest}> = (props) => {
           const {id,data} = props ?? {};
 
-          return  updateVariable(id,data,requestOptions)
+          return  updateVariable(id,data,)
         }
 
 
@@ -125,7 +123,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 更新变量
  */
 export const useUpdateVariable = <TError = UpdateVariable400 | UpdateVariable500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVariable>>, TError,{id: number;data: VariableRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVariable>>, TError,{id: number;data: VariableRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateVariable>>,
         TError,
@@ -161,15 +159,15 @@ export const deleteVariable = async (id: number, options?: RequestInit): Promise
 
 
 export const getDeleteVariableMutationOptions = <TError = DeleteVariable400 | DeleteVariable500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVariable>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVariable>>, TError,{id: number}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteVariable>>, TError,{id: number}, TContext> => {
 
 const mutationKey = ['deleteVariable'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -177,7 +175,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteVariable>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
-          return  deleteVariable(id,requestOptions)
+          return  deleteVariable(id,)
         }
 
 
@@ -195,7 +193,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 删除变量
  */
 export const useDeleteVariable = <TError = DeleteVariable400 | DeleteVariable500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVariable>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVariable>>, TError,{id: number}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteVariable>>,
         TError,
@@ -244,16 +242,16 @@ export const getListVariablesQueryKey = (params?: ListVariablesParams,) => {
     }
 
 
-export const getListVariablesQueryOptions = <TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListVariablesQueryOptions = <TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, }
 ) => {
 
-const {query: queryOptions, request: requestOptions} = options ?? {};
+const {query: queryOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListVariablesQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVariables>>> = ({ signal }) => listVariables(params, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVariables>>> = ({ signal }) => listVariables(params, { signal });
 
 
 
@@ -273,7 +271,7 @@ export function useListVariables<TData = Awaited<ReturnType<typeof listVariables
           TError,
           Awaited<ReturnType<typeof listVariables>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
+      >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(
@@ -283,11 +281,11 @@ export function useListVariables<TData = Awaited<ReturnType<typeof listVariables
           TError,
           Awaited<ReturnType<typeof listVariables>>
         > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
+      >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(
- params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -295,7 +293,7 @@ export function useListVariables<TData = Awaited<ReturnType<typeof listVariables
  */
 
 export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(
- params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -338,15 +336,15 @@ export const createVariable = async (variableRequest: VariableRequest, options?:
 
 
 export const getCreateVariableMutationOptions = <TError = CreateVariable400 | CreateVariable500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVariable>>, TError,{data: VariableRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVariable>>, TError,{data: VariableRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof createVariable>>, TError,{data: VariableRequest}, TContext> => {
 
 const mutationKey = ['createVariable'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
+const {mutation: mutationOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
+      : {mutation: { mutationKey, }};
 
 
 
@@ -354,7 +352,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createVariable>>, {data: VariableRequest}> = (props) => {
           const {data} = props ?? {};
 
-          return  createVariable(data,requestOptions)
+          return  createVariable(data,)
         }
 
 
@@ -372,7 +370,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 创建变量
  */
 export const useCreateVariable = <TError = CreateVariable400 | CreateVariable500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVariable>>, TError,{data: VariableRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVariable>>, TError,{data: VariableRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createVariable>>,
         TError,

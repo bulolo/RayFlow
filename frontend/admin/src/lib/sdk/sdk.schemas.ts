@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 0.0.1
+ * OpenAPI spec version: 0.0.2
  */
 export interface VariableRequest {
   /**
@@ -44,7 +44,7 @@ export interface UserUpdateRequest {
      * @maxLength 128
      */
   email?: string;
-  /** @pattern ADMIN|USER */
+  /** @pattern ADMIN|MEMBER */
   role?: string;
   status?: number;
 }
@@ -64,6 +64,26 @@ export interface TenantRequest {
      * @maxLength 512
      */
   description?: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  adminUsername?: string;
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  adminPassword?: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  adminNickname?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  adminEmail?: string;
 }
 
 export interface TenantResponse {
@@ -251,7 +271,7 @@ export interface UserCreateRequest {
      * @maxLength 128
      */
   email?: string;
-  /** @pattern ADMIN|USER */
+  /** @pattern ADMIN|MEMBER */
   role?: string;
   status?: number;
 }
@@ -787,12 +807,6 @@ export type Login400 = { [key: string]: unknown };
 
 export type Login500 = { [key: string]: unknown };
 
-export type GetHealth200 = {[key: string]: string};
-
-export type GetHealth400 = { [key: string]: unknown };
-
-export type GetHealth500 = { [key: string]: unknown };
-
 export type ListMyTenantsParams = {
 is_pager?: number;
 page?: number;
@@ -803,6 +817,12 @@ keyword?: string;
 export type ListMyTenants400 = { [key: string]: unknown };
 
 export type ListMyTenants500 = { [key: string]: unknown };
+
+export type GetHealth200 = {[key: string]: string};
+
+export type GetHealth400 = { [key: string]: unknown };
+
+export type GetHealth500 = { [key: string]: unknown };
 
 export type GetCurrentUser400 = { [key: string]: unknown };
 
