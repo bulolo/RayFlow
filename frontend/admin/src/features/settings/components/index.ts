@@ -1,9 +1,5 @@
 export { AlertChannels } from './alert-channels';
-export { Catalogs } from './catalogs';
-export { Clusters } from './clusters';
 export { DefaultSettings } from './defaults';
-export { Fluss } from './fluss';
-export { Paimon } from './paimon';
 export { Permissions } from './permissions';
 export { SectionCard, SectionHeader, SectionRow } from './sections';
 export { SettingsShell, type SettingsTab } from './shell';

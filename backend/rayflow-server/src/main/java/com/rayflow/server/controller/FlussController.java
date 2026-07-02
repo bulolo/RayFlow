@@ -26,11 +26,11 @@ public class FlussController {
     @Operation(summary = "获取 Topic 列表", operationId = "listFlussTopics")
     @GetMapping
     public R<PageResponse<FlussTopic>> list(
-            @RequestParam(name = "catalog_id", required = false) Long catalogId,
+            @RequestParam(name = "cluster_id", required = false) Long clusterId,
             @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return R.ok(PageResponse.of(flussTopicService.listTopics(catalogId), isPager, page, size));
+        return R.ok(PageResponse.of(flussTopicService.listTopics(clusterId), isPager, page, size));
     }
 
     @Operation(summary = "获取 Topic 详情", operationId = "getFlussTopic")

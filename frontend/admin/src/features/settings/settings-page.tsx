@@ -5,18 +5,14 @@ import { Settings2 } from 'lucide-react';
 import { settingsTabs, type SettingsTabKey } from './config';
 import {
   AlertChannels,
-  Catalogs,
-  Clusters,
   DefaultSettings,
   Permissions,
   SettingsShell,
   Users,
 } from './components';
-import { useClusterSettings } from './hooks';
 
 export function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTabKey>('defaults');
-  const clusterSettings = useClusterSettings(true);
 
   return (
     <main className="min-h-0 overflow-y-auto px-6 py-6 lg:px-8 animate-in fade-in-50 duration-200">
@@ -42,18 +38,6 @@ export function SettingsPage() {
           tabs={settingsTabs}
         >
           {activeTab === 'alerts' && <AlertChannels />}
-          {activeTab === 'catalogs' && <Catalogs />}
-          {activeTab === 'clusters' && (
-            <Clusters
-              clusters={clusterSettings.clusters.data?.list ?? []}
-              createError={clusterSettings.createCluster.error}
-              creating={clusterSettings.createCluster.isPending}
-              form={clusterSettings.form}
-              onFormChange={clusterSettings.setForm}
-              onSubmit={clusterSettings.handleCreateCluster}
-              refetchClusters={clusterSettings.refetchClusters}
-            />
-          )}
           {activeTab === 'users' && <Users />}
           {activeTab === 'permissions' && <Permissions />}
           {activeTab === 'defaults' && <DefaultSettings />}

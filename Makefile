@@ -301,7 +301,7 @@ init-test:
 		echo "❌ [RayFlow] 未找到 SQL 文件: $(TEST_SQL)"; \
 		exit 1; \
 	fi
-	@$(DEV_COMPOSE) exec -T postgres psql -U rayflow -d rayflow < "$(TEST_SQL)"
+	@$(DEV_COMPOSE) exec -T -e PGOPTIONS='-c client_min_messages=warning' postgres psql -q -U rayflow -d rayflow < "$(TEST_SQL)"
 	@echo "✅ [RayFlow] 全部测试数据已初始化"
 
 set-version:

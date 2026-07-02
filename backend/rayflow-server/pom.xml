@@ -60,6 +60,13 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- StarRocks MySQL protocol connectivity checks -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
         <!-- Knife4j (API Docs) -->
         <dependency>
             <groupId>com.github.xiaoymin</groupId>

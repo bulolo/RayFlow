@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlussTopicMapper;
-import com.rayflow.server.model.entity.FlussCatalog;
+import com.rayflow.server.model.entity.FlussCluster;
 import com.rayflow.server.model.entity.FlussTopic;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,15 +19,15 @@ import java.util.List;
 public class FlussTopicService extends ServiceImpl<FlussTopicMapper, FlussTopic> {
 
     private final TenantAccessService tenantAccessService;
-    private final FlussCatalogService flussCatalogService;
+    private final FlussClusterService flussClusterService;
 
-    public List<FlussTopic> listTopics(Long catalogId) {
+    public List<FlussTopic> listTopics(Long clusterId) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        if (catalogId != null) {
-            FlussCatalog catalog = flussCatalogService.getRequired(catalogId);
+        if (clusterId != null) {
+            FlussCluster cluster = flussClusterService.getRequired(clusterId);
             return lambdaQuery()
                     .eq(FlussTopic::getTenantId, tenantId)
-                    .eq(FlussTopic::getCatalogId, catalog.getId())
+                    .eq(FlussTopic::getClusterId, cluster.getId())
                     .orderByDesc(FlussTopic::getId)
                     .list();
         }
@@ -50,17 +50,17 @@ public class FlussTopicService extends ServiceImpl<FlussTopicMapper, FlussTopic>
     }
 
     public void createTopic(FlussTopic topic) {
-        FlussCatalog catalog = flussCatalogService.getRequired(topic.getCatalogId());
-        topic.setCatalogId(catalog.getId());
+        FlussCluster cluster = flussClusterService.getRequired(topic.getClusterId());
+        topic.setClusterId(cluster.getId());
         topic.setTenantId(tenantAccessService.requireCurrentTenantId());
         save(topic);
     }
 
     public void updateTopic(Long id, FlussTopic topic) {
         FlussTopic existing = getRequired(id);
-        FlussCatalog catalog = flussCatalogService.getRequired(topic.getCatalogId());
+        FlussCluster cluster = flussClusterService.getRequired(topic.getClusterId());
         topic.setId(existing.getId());
-        topic.setCatalogId(catalog.getId());
+        topic.setClusterId(cluster.getId());
         topic.setTenantId(existing.getTenantId());
         updateById(topic);
     }

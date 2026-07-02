@@ -7,6 +7,7 @@ import {
   Building2,
   Calendar,
   ChevronRight,
+  DatabaseZap,
   Gauge,
   LogOut,
   Network,
@@ -27,6 +28,7 @@ const navItems = [
   { label: '总览', path: '/', icon: Gauge },
   { label: '开发运维', path: '/development', icon: PlayCircle },
   { label: '任务调度', path: '/scheduler', icon: Calendar },
+  { label: '资源中心', path: '/resource-center', icon: DatabaseZap },
   { label: '配置中心', path: '/config-center', icon: Building2 },
 ];
 

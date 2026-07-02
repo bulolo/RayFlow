@@ -1,7 +1,6 @@
 package com.rayflow.server.model.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -22,7 +21,6 @@ public class PaimonCatalog {
 
     private String metastoreType;
 
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String options;
 
     private String status;

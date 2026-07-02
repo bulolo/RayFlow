@@ -1,8 +1,6 @@
 export { settingsTabs, type SettingsTabKey } from './config';
 export {
   AlertChannels,
-  Catalogs,
-  Clusters,
   DefaultSettings,
   Permissions,
   SettingsShell,

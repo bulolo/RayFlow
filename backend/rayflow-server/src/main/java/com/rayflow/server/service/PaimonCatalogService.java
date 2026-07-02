@@ -133,7 +133,7 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
             connection.setReadTimeout(readTimeoutMs);
             connection.connect();
             int code = connection.getResponseCode();
-            return code < 500;
+            return (code >= 200 && code < 400) || code == HttpURLConnection.HTTP_FORBIDDEN;
         } catch (IOException | IllegalArgumentException e) {
             log.warn("Paimon catalog endpoint unreachable: {}", endpoint);
             return false;

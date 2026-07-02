@@ -5,6 +5,38 @@
 
 \set ON_ERROR_STOP on
 
+CREATE TABLE IF NOT EXISTS rf_starrocks_connection (
+    id                  BIGSERIAL PRIMARY KEY,
+    connection_name     VARCHAR(128) NOT NULL,
+    fe_address          VARCHAR(256) NOT NULL,
+    query_port          INT          NOT NULL DEFAULT 9030,
+    username            VARCHAR(128) NOT NULL,
+    password            VARCHAR(256),
+    default_database    VARCHAR(128) NOT NULL DEFAULT 'default',
+    status              VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
+    description         TEXT,
+    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted             INT          NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS rf_fluss_cluster (
+    id                  BIGSERIAL PRIMARY KEY,
+    cluster_name        VARCHAR(128) NOT NULL,
+    bootstrap_servers   VARCHAR(512) NOT NULL,
+    default_database    VARCHAR(128) NOT NULL DEFAULT 'default',
+    status              VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
+    description         TEXT,
+    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted             INT          NOT NULL DEFAULT 0
+);
+
+ALTER TABLE rf_fluss_topic ADD COLUMN IF NOT EXISTS cluster_id BIGINT;
+ALTER TABLE rf_fluss_topic DROP COLUMN IF EXISTS catalog_id;
+
 -- ------------------------------------------------------------------------------
 -- 默认组织
 -- ------------------------------------------------------------------------------
@@ -63,13 +95,14 @@ SET
   warehouse = 's3://lakedata/paimon',
   metastore_type = 'filesystem',
   options = '{
-    "type":"paimon",
-    "s3.endpoint":"http://192.168.103.113:9010",
-    "s3.access-key":"yTaSTipLTvJY86qkJGEO",
-    "s3.secret-key":"SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
-    "fs.s3a.connection.timeout":"600",
-    "s3.path.style.access":"true",
-    "fs.s3a.connection.maximum":"800"
+    "type": "paimon",
+    "s3.endpoint": "http://192.168.103.113:9010",
+    "s3.access-key": "yTaSTipLTvJY86qkJGEO",
+    "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
+    "s3.path.style.access": "true",
+    "s3.region": "us-east-1",
+    "fs.s3a.connection.timeout": "600",
+    "fs.s3a.connection.maximum": "800"
   }',
   status = 'ACTIVE',
   description = '测试 Paimon Catalog',
@@ -93,23 +126,154 @@ SELECT
   's3://lakedata/paimon',
   'filesystem',
   '{
-    "type":"paimon",
-    "s3.endpoint":"http://192.168.103.113:9010",
-    "s3.access-key":"yTaSTipLTvJY86qkJGEO",
-    "s3.secret-key":"SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
-    "fs.s3a.connection.timeout":"600",
-    "s3.path.style.access":"true",
-    "fs.s3a.connection.maximum":"800"
+    "type": "paimon",
+    "s3.endpoint": "http://192.168.103.113:9010",
+    "s3.access-key": "yTaSTipLTvJY86qkJGEO",
+    "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
+    "s3.path.style.access": "true",
+    "s3.region": "us-east-1",
+    "fs.s3a.connection.timeout": "600",
+    "fs.s3a.connection.maximum": "800"
   }',
   'ACTIVE',
   '测试 Paimon Catalog',
   :default_tenant_id
 WHERE NOT EXISTS (
-    SELECT 1
-    FROM rf_paimon_catalog c
-    WHERE c.catalog_name = 'paimon'
-      AND c.tenant_id = :default_tenant_id
-  );
+  SELECT 1
+  FROM rf_paimon_catalog c
+  WHERE c.catalog_name = 'paimon'
+    AND c.tenant_id = :default_tenant_id
+);
+
+-- ------------------------------------------------------------------------------
+-- StarRocks 连接
+-- ------------------------------------------------------------------------------
+UPDATE rf_starrocks_connection
+SET
+  fe_address = '192.168.103.201',
+  query_port = 9030,
+  username = 'root',
+  password = '@dakewe2022',
+  default_database = 'default',
+  status = 'ACTIVE',
+  description = '测试 StarRocks 连接',
+  tenant_id = :default_tenant_id,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE connection_name = 'starrocks'
+  AND tenant_id = :default_tenant_id;
+
+INSERT INTO rf_starrocks_connection (
+  connection_name,
+  fe_address,
+  query_port,
+  username,
+  password,
+  default_database,
+  status,
+  description,
+  tenant_id
+)
+SELECT
+  'starrocks',
+  '192.168.103.201',
+  9030,
+  'root',
+  '@dakewe2022',
+  'default',
+  'ACTIVE',
+  '测试 StarRocks 连接',
+  :default_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_starrocks_connection c
+  WHERE c.connection_name = 'starrocks'
+    AND c.tenant_id = :default_tenant_id
+);
+
+-- ------------------------------------------------------------------------------
+-- Fluss 集群 / Topic
+-- ------------------------------------------------------------------------------
+UPDATE rf_fluss_cluster
+SET
+  bootstrap_servers = 'fluss:9123',
+  default_database = 'default',
+  status = 'INACTIVE',
+  description = 'Fluss 集群示例资源，待接入真实 Fluss 集群后启用',
+  tenant_id = :default_tenant_id,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE cluster_name = 'fluss'
+  AND tenant_id = :default_tenant_id;
+
+INSERT INTO rf_fluss_cluster (
+  cluster_name,
+  bootstrap_servers,
+  default_database,
+  status,
+  description,
+  tenant_id
+)
+SELECT
+  'fluss',
+  'fluss:9123',
+  'default',
+  'INACTIVE',
+  'Fluss 集群示例资源，待接入真实 Fluss 集群后启用',
+  :default_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_fluss_cluster c
+  WHERE c.cluster_name = 'fluss'
+    AND c.tenant_id = :default_tenant_id
+);
+
+SELECT id AS fluss_cluster_id
+FROM rf_fluss_cluster
+WHERE cluster_name = 'fluss'
+  AND tenant_id = :default_tenant_id
+LIMIT 1
+\gset
+
+UPDATE rf_fluss_topic
+SET
+  cluster_id = :fluss_cluster_id,
+  namespace_name = 'default',
+  bucket_count = 12,
+  replication_factor = 1,
+  status = 'CREATED',
+  description = 'Fluss Topic 示例资源',
+  tenant_id = :default_tenant_id,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE topic_name = 'demo_user_events'
+  AND tenant_id = :default_tenant_id;
+
+INSERT INTO rf_fluss_topic (
+  cluster_id,
+  topic_name,
+  namespace_name,
+  bucket_count,
+  replication_factor,
+  status,
+  description,
+  tenant_id
+)
+SELECT
+  :fluss_cluster_id,
+  'demo_user_events',
+  'default',
+  12,
+  1,
+  'CREATED',
+  'Fluss Topic 示例资源',
+  :default_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_fluss_topic t
+  WHERE t.topic_name = 'demo_user_events'
+    AND t.tenant_id = :default_tenant_id
+);
 
 -- ------------------------------------------------------------------------------
 -- Flink 集群
@@ -811,4 +975,3 @@ WHERE NOT EXISTS (
   WHERE name = '站内通知'
     AND tenant_id = :default_tenant_id
 );
-

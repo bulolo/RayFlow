@@ -2,22 +2,17 @@ import type { SettingsTab } from '@/features/settings/components/shell';
 import {
   Activity,
   Bell,
-  Database,
-  FolderTree,
   LayoutDashboard,
-  Server,
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
   Users,
 } from 'lucide-react';
 
-export type SettingsTabKey = 'alerts' | 'catalogs' | 'clusters' | 'users' | 'permissions' | 'defaults';
+export type SettingsTabKey = 'alerts' | 'users' | 'permissions' | 'defaults';
 
 export const settingsTabs: Array<SettingsTab<SettingsTabKey>> = [
   { key: 'defaults', label: '默认设置', description: '系统级默认参数', group: '配置', icon: SlidersHorizontal },
-  { key: 'catalogs', label: '数据目录', description: '目录配置与湖仓入口', group: '基础资源', icon: Database },
-  { key: 'clusters', label: '集群配置', description: '运行集群与连通性', group: '基础资源', icon: Server },
   { key: 'users', label: '用户管理', description: '账号、状态与登录信息', group: '访问控制', icon: Users },
   { key: 'permissions', label: '权限管理', description: '角色与操作权限', group: '访问控制', icon: ShieldCheck },
   { key: 'alerts', label: '告警渠道', description: '通知方式与告警路由', group: '通知', icon: Bell },
@@ -70,38 +65,15 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     ],
   },
   {
-    label: '数据目录',
-    section: '数据资源',
-    icon: Database,
+    label: '资源中心',
+    section: '控制台',
+    icon: Settings2,
     caps: [
-      { key: 'catalog:read', label: '查看目录', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
-      { key: 'catalog:create', label: '添加目录', defaults: ['ADMIN'] },
-      { key: 'catalog:update', label: '编辑目录', defaults: ['ADMIN'] },
-      { key: 'catalog:delete', label: '删除目录', defaults: ['ADMIN'] },
-      { key: 'catalog:test', label: '测试连通性', desc: '校验目录与底层存储配置', defaults: ['ADMIN'] },
-    ],
-  },
-  {
-    label: 'Paimon 目录',
-    section: '数据资源',
-    icon: FolderTree,
-    caps: [
-      { key: 'paimon:read', label: '查看实例', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
-      { key: 'paimon:create', label: '添加实例', defaults: ['ADMIN'] },
-      { key: 'paimon:update', label: '编辑实例', defaults: ['ADMIN'] },
-      { key: 'paimon:delete', label: '删除实例', defaults: ['ADMIN'] },
-    ],
-  },
-  {
-    label: '集群配置',
-    section: '系统设置',
-    icon: Server,
-    caps: [
-      { key: 'cluster:read', label: '查看集群', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
-      { key: 'cluster:create', label: '添加集群', defaults: ['ADMIN'] },
-      { key: 'cluster:update', label: '编辑集群', defaults: ['ADMIN'] },
-      { key: 'cluster:test', label: '测试连通性', defaults: ['ADMIN'] },
-      { key: 'cluster:delete', label: '删除集群', defaults: ['ADMIN'] },
+      { key: 'resource:read', label: '查看资源', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
+      { key: 'resource:create', label: '添加资源', defaults: ['ADMIN'] },
+      { key: 'resource:update', label: '编辑资源', defaults: ['ADMIN'] },
+      { key: 'resource:test', label: '测试连通性', desc: '校验连接资源与底层服务配置', defaults: ['ADMIN'] },
+      { key: 'resource:delete', label: '删除资源', defaults: ['ADMIN'] },
     ],
   },
   {

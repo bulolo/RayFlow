@@ -1,0 +1,106 @@
+package com.rayflow.server.service;
+
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.mapper.StarRocksConnectionMapper;
+import com.rayflow.server.model.entity.StarRocksConnection;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.util.List;
+import java.util.Properties;
+
+/**
+ * StarRocks connection service.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionMapper, StarRocksConnection> {
+
+    private final TenantAccessService tenantAccessService;
+
+    public List<StarRocksConnection> listCurrentTenantConnections() {
+        return lambdaQuery()
+                .eq(StarRocksConnection::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .orderByDesc(StarRocksConnection::getId)
+                .list();
+    }
+
+    public StarRocksConnection getRequired(Long id) {
+        StarRocksConnection connection = lambdaQuery()
+                .eq(StarRocksConnection::getId, id)
+                .eq(StarRocksConnection::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .last("LIMIT 1")
+                .one();
+        if (connection == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        return connection;
+    }
+
+    public void createConnection(StarRocksConnection connection) {
+        validateConnection(connection, null);
+        connection.setTenantId(tenantAccessService.requireCurrentTenantId());
+        save(connection);
+    }
+
+    public void updateConnection(Long id, StarRocksConnection connection) {
+        StarRocksConnection existing = getRequired(id);
+        connection.setId(existing.getId());
+        connection.setTenantId(existing.getTenantId());
+        if (connection.getPassword() == null || connection.getPassword().isBlank()) {
+            connection.setPassword(existing.getPassword());
+        }
+        validateConnection(connection, id);
+        updateById(connection);
+    }
+
+    public void deleteConnection(Long id) {
+        getRequired(id);
+        if (!removeById(id)) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+    }
+
+    public boolean checkConnection(Long id) {
+        StarRocksConnection connection = getRequired(id);
+        String host = connection.getFeAddress();
+        if (host == null || host.isBlank()) {
+            return false;
+        }
+        int port = connection.getQueryPort() == null ? 9030 : connection.getQueryPort();
+        String database = connection.getDefaultDatabase() == null || connection.getDefaultDatabase().isBlank()
+                ? "default"
+                : connection.getDefaultDatabase().trim();
+        String jdbcUrl = "jdbc:mysql://" + host.trim() + ":" + port + "/" + database
+                + "?connectTimeout=2000&socketTimeout=2000&useSSL=false&allowPublicKeyRetrieval=true";
+        Properties properties = new Properties();
+        properties.setProperty("user", connection.getUsername() == null ? "" : connection.getUsername().trim());
+        properties.setProperty("password", connection.getPassword() == null ? "" : connection.getPassword());
+        try (Connection jdbcConnection = DriverManager.getConnection(jdbcUrl, properties);
+             Statement statement = jdbcConnection.createStatement()) {
+            statement.execute("SELECT 1");
+            return true;
+        } catch (Exception e) {
+            log.warn("Failed to login to StarRocks FE: {}:{}/{}", host, port, database, e);
+            return false;
+        }
+    }
+
+    private void validateConnection(StarRocksConnection connection, Long currentId) {
+        Long duplicateCount = lambdaQuery()
+                .eq(StarRocksConnection::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(StarRocksConnection::getConnectionName, connection.getConnectionName())
+                .ne(currentId != null, StarRocksConnection::getId, currentId)
+                .count();
+        if (duplicateCount > 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks 连接名称已存在");
+        }
+    }
+}

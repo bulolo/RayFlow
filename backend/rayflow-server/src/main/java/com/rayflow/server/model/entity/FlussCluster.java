@@ -6,16 +6,16 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * Fluss Catalog 实体
+ * Fluss 集群实体
  */
 @Data
-@TableName("rf_fluss_catalog")
-public class FlussCatalog {
+@TableName("rf_fluss_cluster")
+public class FlussCluster {
 
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    private String catalogName;
+    private String clusterName;
 
     private String bootstrapServers;
 

@@ -84,10 +84,10 @@ CREATE TABLE IF NOT EXISTS rf_flink_job (
     deleted         INT          NOT NULL DEFAULT 0
 );
 
--- Fluss Catalog 表
-CREATE TABLE IF NOT EXISTS rf_fluss_catalog (
+-- Fluss 集群表
+CREATE TABLE IF NOT EXISTS rf_fluss_cluster (
     id                  BIGSERIAL PRIMARY KEY,
-    catalog_name        VARCHAR(128) NOT NULL,
+    cluster_name        VARCHAR(128) NOT NULL,
     bootstrap_servers   VARCHAR(512) NOT NULL,
     default_database    VARCHAR(128) NOT NULL DEFAULT 'default',
     status              VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS rf_fluss_catalog (
 -- Fluss Topic 表
 CREATE TABLE IF NOT EXISTS rf_fluss_topic (
     id                  BIGSERIAL PRIMARY KEY,
-    catalog_id          BIGINT       NOT NULL,
+    cluster_id          BIGINT       NOT NULL,
     topic_name          VARCHAR(256) NOT NULL,
     namespace_name      VARCHAR(128) NOT NULL DEFAULT 'default',
     bucket_count        INT          DEFAULT 1,
@@ -127,6 +127,23 @@ CREATE TABLE IF NOT EXISTS rf_paimon_catalog (
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted         INT          NOT NULL DEFAULT 0
+);
+
+-- StarRocks 连接表
+CREATE TABLE IF NOT EXISTS rf_starrocks_connection (
+    id                  BIGSERIAL PRIMARY KEY,
+    connection_name     VARCHAR(128) NOT NULL,
+    fe_address          VARCHAR(256) NOT NULL,
+    query_port          INT          NOT NULL DEFAULT 9030,
+    username            VARCHAR(128) NOT NULL,
+    password            VARCHAR(256),
+    default_database    VARCHAR(128) NOT NULL DEFAULT 'default',
+    status              VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
+    description         TEXT,
+    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted             INT          NOT NULL DEFAULT 0
 );
 
 -- 通知渠道表
@@ -163,7 +180,7 @@ CREATE INDEX IF NOT EXISTS idx_tenant_user_tenant ON rf_tenant_user(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_tenant_user_user ON rf_tenant_user(user_id);
 CREATE INDEX IF NOT EXISTS idx_cluster_tenant ON rf_flink_cluster(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_job_tenant ON rf_flink_job(tenant_id);
-CREATE INDEX IF NOT EXISTS idx_fluss_catalog_tenant ON rf_fluss_catalog(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_fluss_cluster_tenant ON rf_fluss_cluster(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_fluss_topic_namespace ON rf_fluss_topic(namespace_name);
 CREATE INDEX IF NOT EXISTS idx_fluss_topic_tenant ON rf_fluss_topic(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_paimon_catalog_name ON rf_paimon_catalog(catalog_name);

@@ -49,6 +49,42 @@ export interface UserUpdateRequest {
   status?: number;
 }
 
+export interface StarRocksConnectionRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  connectionName: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  feAddress: string;
+  /**
+     * @minimum 1
+     * @maximum 65535
+     */
+  queryPort?: number;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  username: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  password?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  defaultDatabase?: string;
+  /** @pattern ACTIVE|INACTIVE */
+  status?: string;
+  description?: string;
+}
+
 export interface TenantRequest {
   /**
      * @minLength 0
@@ -142,7 +178,7 @@ export interface NotificationChannelResponse {
 }
 
 export interface FlussTopicRequest {
-  catalogId: number;
+  clusterId: number;
   /**
      * @minLength 0
      * @maxLength 256
@@ -168,12 +204,12 @@ export interface FlussTopicRequest {
   description?: string;
 }
 
-export interface FlussCatalogRequest {
+export interface FlussClusterRequest {
   /**
      * @minLength 0
      * @maxLength 128
      */
-  catalogName: string;
+  clusterName: string;
   /**
      * @minLength 0
      * @maxLength 512
@@ -391,6 +427,27 @@ export interface PageResponseTenantResponse {
   pagination?: Pagination;
 }
 
+export interface StarRocksConnection {
+  id?: number;
+  connectionName?: string;
+  feAddress?: string;
+  queryPort?: number;
+  username?: string;
+  password?: string;
+  defaultDatabase?: string;
+  status?: string;
+  description?: string;
+  tenantId?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  deleted?: number;
+}
+
+export interface PageResponseStarRocksConnection {
+  list?: StarRocksConnection[];
+  pagination?: Pagination;
+}
+
 export interface PaimonCatalog {
   id?: number;
   catalogName?: string;
@@ -429,7 +486,7 @@ export interface PageResponseNotificationChannelResponse {
 
 export interface FlussTopic {
   id?: number;
-  catalogId?: number;
+  clusterId?: number;
   topicName?: string;
   namespaceName?: string;
   bucketCount?: number;
@@ -447,9 +504,9 @@ export interface PageResponseFlussTopic {
   pagination?: Pagination;
 }
 
-export interface FlussCatalog {
+export interface FlussCluster {
   id?: number;
-  catalogName?: string;
+  clusterName?: string;
   bootstrapServers?: string;
   defaultDatabase?: string;
   status?: string;
@@ -460,8 +517,8 @@ export interface FlussCatalog {
   deleted?: number;
 }
 
-export interface PageResponseFlussCatalog {
-  list?: FlussCatalog[];
+export interface PageResponseFlussCluster {
+  list?: FlussCluster[];
   pagination?: Pagination;
 }
 
@@ -513,6 +570,22 @@ export type DeleteUser200 = { [key: string]: unknown };
 export type DeleteUser400 = { [key: string]: unknown };
 
 export type DeleteUser500 = { [key: string]: unknown };
+
+export type GetStarRocksConnection400 = { [key: string]: unknown };
+
+export type GetStarRocksConnection500 = { [key: string]: unknown };
+
+export type UpdateStarRocksConnection200 = { [key: string]: unknown };
+
+export type UpdateStarRocksConnection400 = { [key: string]: unknown };
+
+export type UpdateStarRocksConnection500 = { [key: string]: unknown };
+
+export type DeleteStarRocksConnection200 = { [key: string]: unknown };
+
+export type DeleteStarRocksConnection400 = { [key: string]: unknown };
+
+export type DeleteStarRocksConnection500 = { [key: string]: unknown };
 
 export type UpdatePlatformTenant400 = { [key: string]: unknown };
 
@@ -566,21 +639,21 @@ export type DeleteFlussTopic400 = { [key: string]: unknown };
 
 export type DeleteFlussTopic500 = { [key: string]: unknown };
 
-export type GetFlussCatalog400 = { [key: string]: unknown };
+export type GetFlussCluster400 = { [key: string]: unknown };
 
-export type GetFlussCatalog500 = { [key: string]: unknown };
+export type GetFlussCluster500 = { [key: string]: unknown };
 
-export type UpdateFlussCatalog200 = { [key: string]: unknown };
+export type UpdateFlussCluster200 = { [key: string]: unknown };
 
-export type UpdateFlussCatalog400 = { [key: string]: unknown };
+export type UpdateFlussCluster400 = { [key: string]: unknown };
 
-export type UpdateFlussCatalog500 = { [key: string]: unknown };
+export type UpdateFlussCluster500 = { [key: string]: unknown };
 
-export type DeleteFlussCatalog200 = { [key: string]: unknown };
+export type DeleteFlussCluster200 = { [key: string]: unknown };
 
-export type DeleteFlussCatalog400 = { [key: string]: unknown };
+export type DeleteFlussCluster400 = { [key: string]: unknown };
 
-export type DeleteFlussCatalog500 = { [key: string]: unknown };
+export type DeleteFlussCluster500 = { [key: string]: unknown };
 
 export type GetFlinkJob400 = { [key: string]: unknown };
 
@@ -645,6 +718,26 @@ export type CreateUser400 = { [key: string]: unknown };
 
 export type CreateUser500 = { [key: string]: unknown };
 
+export type ListStarRocksConnectionsParams = {
+is_pager?: number;
+page?: number;
+size?: number;
+};
+
+export type ListStarRocksConnections400 = { [key: string]: unknown };
+
+export type ListStarRocksConnections500 = { [key: string]: unknown };
+
+export type CreateStarRocksConnection200 = { [key: string]: unknown };
+
+export type CreateStarRocksConnection400 = { [key: string]: unknown };
+
+export type CreateStarRocksConnection500 = { [key: string]: unknown };
+
+export type CheckStarRocksConnection400 = { [key: string]: unknown };
+
+export type CheckStarRocksConnection500 = { [key: string]: unknown };
+
 export type ListPlatformTenantsParams = {
 is_pager?: number;
 page?: number;
@@ -700,7 +793,7 @@ export type TestNotificationChannel400 = { [key: string]: unknown };
 export type TestNotificationChannel500 = { [key: string]: unknown };
 
 export type ListFlussTopicsParams = {
-catalog_id?: number;
+cluster_id?: number;
 is_pager?: number;
 page?: number;
 size?: number;
@@ -716,25 +809,25 @@ export type CreateFlussTopic400 = { [key: string]: unknown };
 
 export type CreateFlussTopic500 = { [key: string]: unknown };
 
-export type ListFlussCatalogsParams = {
+export type ListFlussClustersParams = {
 is_pager?: number;
 page?: number;
 size?: number;
 };
 
-export type ListFlussCatalogs400 = { [key: string]: unknown };
+export type ListFlussClusters400 = { [key: string]: unknown };
 
-export type ListFlussCatalogs500 = { [key: string]: unknown };
+export type ListFlussClusters500 = { [key: string]: unknown };
 
-export type CreateFlussCatalog200 = { [key: string]: unknown };
+export type CreateFlussCluster200 = { [key: string]: unknown };
 
-export type CreateFlussCatalog400 = { [key: string]: unknown };
+export type CreateFlussCluster400 = { [key: string]: unknown };
 
-export type CreateFlussCatalog500 = { [key: string]: unknown };
+export type CreateFlussCluster500 = { [key: string]: unknown };
 
-export type CheckFlussCatalog400 = { [key: string]: unknown };
+export type CheckFlussCluster400 = { [key: string]: unknown };
 
-export type CheckFlussCatalog500 = { [key: string]: unknown };
+export type CheckFlussCluster500 = { [key: string]: unknown };
 
 export type ExecuteFlinkSqlPreview400 = { [key: string]: unknown };
 
@@ -827,4 +920,3 @@ export type GetHealth500 = { [key: string]: unknown };
 export type GetCurrentUser400 = { [key: string]: unknown };
 
 export type GetCurrentUser500 = { [key: string]: unknown };
-

@@ -89,7 +89,7 @@ export function LeftPanelTabs({
   const modeButton = (
     <Tooltip
       side="right"
-      content={viewMode === 'develop' ? '开发视图: 点击切换到运维视图' : '运维视图: 点击切换到开发视图'}
+      content={viewMode === 'develop' ? '开发视图: 点击切换到运维视图 (Shift+V)' : '运维视图: 点击切换到开发视图 (Shift+V)'}
     >
       <button
         type="button"
@@ -99,7 +99,11 @@ export function LeftPanelTabs({
             ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
             : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
         }`}
-        aria-label={viewMode === 'develop' ? '当前开发视图，点击切换到运维视图' : '当前运维视图，点击切换到开发视图'}
+        aria-label={
+          viewMode === 'develop'
+            ? '当前开发视图，点击切换到运维视图，快捷键 Shift 加 V'
+            : '当前运维视图，点击切换到开发视图，快捷键 Shift 加 V'
+        }
       >
         {viewMode === 'develop' ? <Code2 className="h-4 w-4" /> : <ListChecks className="h-4 w-4" />}
       </button>
