@@ -26,7 +26,7 @@ public interface TenantUserMapper extends BaseMapper<TenantUser> {
               u.updated_at AS updatedAt
             FROM rf_tenant_user tu
             JOIN rf_user u ON u.id = tu.user_id AND u.deleted = 0
-            WHERE tu.deleted = 0 AND tu.tenant_id = #{tenantId}
+            WHERE tu.deleted = 0 AND tu.tenant_id = #{tenantId} AND UPPER(u.role) <> 'SUPER_ADMIN'
             ORDER BY u.created_at DESC, u.id DESC
             """)
     List<TenantUserResponse> listUsersByTenantId(@Param("tenantId") Long tenantId);

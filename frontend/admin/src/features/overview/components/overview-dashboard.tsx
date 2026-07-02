@@ -17,7 +17,7 @@ import {
   type FlinkJob,
   useListFlinkClusters,
   useListFlinkJobs,
-} from '@/lib/sdk';
+} from '@/shared/api/generated';
 import { Badge, Button, Card } from '@/components/ui';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 import { fallbackJobs, statusTone } from '@/lib/mock';

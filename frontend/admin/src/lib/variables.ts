@@ -7,7 +7,7 @@ import {
   type PageResponseVariableResponse,
   type VariableRequest,
   type VariableResponse,
-} from '@/lib/sdk';
+} from '@/shared/api/generated';
 
 export type Variable = VariableResponse;
 export type VariableList = PageResponseVariableResponse;

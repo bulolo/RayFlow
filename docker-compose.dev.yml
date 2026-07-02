@@ -25,7 +25,7 @@ services:
       - RAYFLOW_PREVIEW_CALLBACK_BASE_URL=http://backend:3000
       - RAYFLOW_PREVIEW_CALLBACK_TOKEN=rayflow-preview-token
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://localhost:3000/health >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:3000/api/health >/dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -49,6 +49,8 @@ services:
       - /workspace/frontend/admin/node_modules
     environment:
       - NEXT_PUBLIC_API_BASE_URL=
+      - NEXT_PUBLIC_APP_VERSION=0.0.2
+      - RAYFLOW_API_PROXY_TARGET=http://backend:3000
     depends_on:
       backend:
         condition: service_started

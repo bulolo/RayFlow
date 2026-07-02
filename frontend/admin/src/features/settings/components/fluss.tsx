@@ -23,8 +23,8 @@ import {
   useCreateFlussTopic,
   useUpdateFlussTopic,
   useDeleteFlussTopic,
-} from '@/lib/sdk';
-import { Badge, Button, Card, Field, Modal } from '@/components/ui';
+} from '@/shared/api/generated';
+import { Badge, Button, Card, ConfirmModal, Field, Modal } from '@/components/ui';
 import { DataTable } from '@/components/data-display/data-table';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 import { getErrorMessage } from '@/lib/error-message';
@@ -93,11 +93,13 @@ export function Fluss() {
   const [catalogCreateOpen, setCatalogCreateOpen] = useState(false);
   const [catalogCreateForm, setCatalogCreateForm] = useState<FlussCatalogRequest>(emptyCatalogForm);
   const [editingCatalog, setEditingCatalog] = useState<FlussCatalog | null>(null);
+  const [pendingDeleteCatalog, setPendingDeleteCatalog] = useState<FlussCatalog | null>(null);
   const [catalogEditForm, setCatalogEditForm] = useState<FlussCatalogRequest>(emptyCatalogForm);
 
   const [topicCreateOpen, setTopicCreateOpen] = useState(false);
   const [topicCreateForm, setTopicCreateForm] = useState<FlussTopicRequest>(emptyTopicForm(0));
   const [editingTopic, setEditingTopic] = useState<FlussTopic | null>(null);
+  const [pendingDeleteTopic, setPendingDeleteTopic] = useState<FlussTopic | null>(null);
   const [topicEditForm, setTopicEditForm] = useState<FlussTopicRequest>(emptyTopicForm(0));
 
   const savingCatalog = createCatalog.isPending || updateCatalog.isPending || deleteCatalog.isPending;
@@ -163,9 +165,9 @@ export function Fluss() {
 
   async function handleDeleteCatalog(catalog: FlussCatalog) {
     if (!catalog.id) return;
-    if (!window.confirm(`确认删除 Fluss 目录「${catalog.catalogName ?? catalog.id}」？`)) return;
     try {
       await deleteCatalog.mutateAsync({ id: catalog.id });
+      setPendingDeleteCatalog(null);
       catalogListQuery.refetch();
       if (activeCatalog?.id === catalog.id) {
         setActiveCatalogId(null);
@@ -224,9 +226,9 @@ export function Fluss() {
 
   async function handleDeleteTopic(topic: FlussTopic) {
     if (!topic.id) return;
-    if (!window.confirm(`确认删除流表「${topic.topicName ?? topic.id}」？`)) return;
     try {
       await deleteTopic.mutateAsync({ id: topic.id });
+      setPendingDeleteTopic(null);
       topicListQuery.refetch();
       toast.success(`流表「${topic.topicName}」已删除`);
     } catch (error) {
@@ -253,7 +255,7 @@ export function Fluss() {
           activeId={activeCatalog?.id}
           onSelect={(catalog) => setActiveCatalogId(catalog.id ?? null)}
           onEdit={openCatalogEdit}
-          onDelete={handleDeleteCatalog}
+          onDelete={setPendingDeleteCatalog}
           onCheck={handleCheckCatalog}
           checking={checkCatalog.isPending}
         />
@@ -285,7 +287,7 @@ export function Fluss() {
               创建流表
             </Button>
           </div>
-          <FlussTopicTable data={currentTopics} onEdit={openTopicEdit} onDelete={handleDeleteTopic} />
+          <FlussTopicTable data={currentTopics} onEdit={openTopicEdit} onDelete={setPendingDeleteTopic} />
         </Card>
       ) : (
         <Card className="p-8 text-center text-muted-foreground font-semibold">
@@ -459,6 +461,24 @@ export function Fluss() {
           </div>
         </div>
       </Modal>
+
+      <ConfirmModal
+        description={`删除后将移除 Fluss 目录「${pendingDeleteCatalog?.catalogName ?? ''}」及其关联流表入口。`}
+        onConfirm={() => void (pendingDeleteCatalog ? handleDeleteCatalog(pendingDeleteCatalog) : Promise.resolve())}
+        onClose={() => setPendingDeleteCatalog(null)}
+        open={Boolean(pendingDeleteCatalog)}
+        title="删除 Fluss 目录"
+        tone="danger"
+      />
+
+      <ConfirmModal
+        description={`删除后将移除流表「${pendingDeleteTopic?.topicName ?? ''}」，当前目录下的编排引用需要手动调整。`}
+        onConfirm={() => void (pendingDeleteTopic ? handleDeleteTopic(pendingDeleteTopic) : Promise.resolve())}
+        onClose={() => setPendingDeleteTopic(null)}
+        open={Boolean(pendingDeleteTopic)}
+        title="删除 Fluss 流表"
+        tone="danger"
+      />
     </div>
   );
 }

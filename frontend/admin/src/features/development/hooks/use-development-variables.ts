@@ -1,0 +1,65 @@
+'use client';
+
+import { toast } from 'sonner';
+import { useCreateVariable, useDeleteVariable, useUpdateVariable, useVariables } from '@/lib/variables';
+import type { VariableDraft } from '@/features/development/types';
+import { getErrorMessage } from '@/lib/error-message';
+
+export function useDevelopmentVariables() {
+  const variables = useVariables();
+  const createVariable = useCreateVariable();
+  const updateVariable = useUpdateVariable();
+  const deleteVariable = useDeleteVariable();
+
+  async function handleCreateVariable(draftValue: VariableDraft) {
+    try {
+      await createVariable.mutateAsync({
+        data: {
+          variableName: draftValue.name.trim(),
+          variableValue: draftValue.value,
+          description: draftValue.description.trim() || undefined,
+        },
+      });
+      toast.success(`变量「${draftValue.name.trim()}」已创建`);
+    } catch (error) {
+      toast.error(getErrorMessage(error, '创建变量失败'));
+      throw error;
+    }
+  }
+
+  async function handleUpdateVariable(id: number, draftValue: VariableDraft) {
+    try {
+      await updateVariable.mutateAsync({
+        id,
+        data: {
+          variableName: draftValue.name.trim(),
+          variableValue: draftValue.value,
+          description: draftValue.description.trim() || undefined,
+        },
+      });
+      toast.success(`变量「${draftValue.name.trim()}」已保存`);
+    } catch (error) {
+      toast.error(getErrorMessage(error, '保存变量失败'));
+      throw error;
+    }
+  }
+
+  async function handleDeleteVariable(id: number) {
+    try {
+      await deleteVariable.mutateAsync({ id });
+      toast.success('变量已删除');
+    } catch (error) {
+      toast.error(getErrorMessage(error, '删除变量失败'));
+      throw error;
+    }
+  }
+
+  return {
+    deletePending: deleteVariable.isPending,
+    handleCreateVariable,
+    handleDeleteVariable,
+    handleUpdateVariable,
+    isLoading: variables.isLoading,
+    variables: variables.data?.list ?? [],
+  };
+}

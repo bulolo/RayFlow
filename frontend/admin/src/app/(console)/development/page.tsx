@@ -1,8 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { DevelopmentWorkspace } from '@/features/development/components/development-workspace';
-import type { DevelopmentViewMode } from '@/features/development/components/panel-rails';
+import { DevelopmentWorkspace, type DevelopmentViewMode } from '@/features/development';
 
 const DEVELOPMENT_VIEW_MODE_KEY = 'rayflow_development_view_mode';
 const DEVELOPMENT_VIEW_MODE_EVENT = 'rayflow_development_view_mode_change';

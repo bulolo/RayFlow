@@ -20,7 +20,7 @@ public class HealthController {
     private String version;
 
     @Operation(summary = "健康检查", operationId = "getHealth")
-    @GetMapping("/health")
+    @GetMapping("/api/health")
     public R<Map<String, String>> health() {
         return R.ok(Map.of(
             "status", "UP",

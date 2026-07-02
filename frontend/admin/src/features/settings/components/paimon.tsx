@@ -16,8 +16,8 @@ import {
   useDeletePaimonCatalog,
   useListPaimonCatalogs,
   useUpdatePaimonCatalog,
-} from '@/lib/sdk';
-import { Badge, Button, Card, Field, Modal, SelectField, Textarea } from '@/components/ui';
+} from '@/shared/api/generated';
+import { Badge, Button, Card, ConfirmModal, Field, Modal, SelectField, Textarea } from '@/components/ui';
 import { DataTable } from '@/components/data-display/data-table';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 import { toast } from 'sonner';
@@ -90,6 +90,7 @@ export function Paimon() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState<PaimonCatalogRequest>(emptyForm);
   const [editingCatalog, setEditingCatalog] = useState<PaimonCatalog | null>(null);
+  const [pendingDeleteCatalog, setPendingDeleteCatalog] = useState<PaimonCatalog | null>(null);
   const [editForm, setEditForm] = useState<PaimonCatalogRequest>(emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
   const currentCatalogs = paimon.data?.list ?? [];
@@ -139,8 +140,8 @@ export function Paimon() {
 
   async function handleDelete(catalog: PaimonCatalog) {
     if (!catalog.id) return;
-    if (!window.confirm(`确认删除目录「${catalog.catalogName ?? catalog.id}」？`)) return;
     await deleteCatalog.mutateAsync({ id: catalog.id });
+    setPendingDeleteCatalog(null);
     if (editingCatalog?.id === catalog.id) {
       setEditingCatalog(null);
       setEditForm(emptyForm);
@@ -176,7 +177,7 @@ export function Paimon() {
           data={currentCatalogs}
           deleting={deleteCatalog.isPending}
           onCheck={handleCheck}
-          onDelete={handleDelete}
+          onDelete={setPendingDeleteCatalog}
           onEdit={openEdit}
         />
       </Card>
@@ -201,6 +202,15 @@ export function Paimon() {
           onChange={setEditForm}
         />
       </Modal>
+
+      <ConfirmModal
+        description={`删除后将移除 Paimon 目录「${pendingDeleteCatalog?.catalogName ?? ''}」及其配置引用。`}
+        onConfirm={() => void (pendingDeleteCatalog ? handleDelete(pendingDeleteCatalog) : Promise.resolve())}
+        onClose={() => setPendingDeleteCatalog(null)}
+        open={Boolean(pendingDeleteCatalog)}
+        title="删除 Paimon 目录"
+        tone="danger"
+      />
     </div>
   );
 }

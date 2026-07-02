@@ -1,4 +1,4 @@
-import { SchedulerWorkspace } from '@/features/scheduler/components/scheduler-workspace';
+import { SchedulerWorkspace } from '@/features/scheduler';
 
 export default function SchedulerPage() {
   return <SchedulerWorkspace />;

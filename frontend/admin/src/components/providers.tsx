@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { toast, Toaster } from 'sonner';
-import { ApiError } from '@/lib/custom-fetch';
+import { ApiError } from '@/shared/api/client';
 import { getErrorMessage } from '@/lib/error-message';
 
 export function Providers({ children }: { children: React.ReactNode }) {

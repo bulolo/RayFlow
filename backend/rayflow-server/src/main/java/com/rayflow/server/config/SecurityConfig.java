@@ -55,7 +55,7 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
                 // 放行健康检查和 API 文档
-                .requestMatchers("/health", "/doc.html", "/webjars/**", "/v3/api-docs/**").permitAll()
+                .requestMatchers("/api/health", "/doc.html", "/webjars/**", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/api/auth/login").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll()

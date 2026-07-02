@@ -21,7 +21,9 @@ RayFlow 开发环境主要由 Docker Compose 注入服务连接配置。
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `NEXT_PUBLIC_API_BASE_URL` | 空 | Admin 请求 API 的基础路径。为空时走同源反向代理。 |
+| `NEXT_PUBLIC_API_BASE_URL` | 空 | Admin 请求 API 的基础路径。为空时走同源反向代理，包括 `/api/health`。 |
+| `NEXT_PUBLIC_APP_VERSION` | `package.json` 中的 `version` | Admin 顶部展示的前端版本号。 |
+| `RAYFLOW_API_PROXY_TARGET` | `http://127.0.0.1:3000` | 仅 Next 服务端使用的同源代理目标。Docker 开发环境应设为 `http://backend:3000`。 |
 
 ## SDK 生成
 

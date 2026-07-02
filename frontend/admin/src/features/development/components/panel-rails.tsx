@@ -7,13 +7,12 @@ import {
   FileCode2,
   Info,
   ListChecks,
-  PanelRightClose,
-  PanelRightOpen,
   RefreshCw,
   Filter,
   Search,
   Settings2,
 } from 'lucide-react';
+import { Tooltip } from '@/components/ui';
 
 export type RightPanelTab = 'config' | 'versions' | 'savepoints' | 'info';
 export type LeftPanelTab = 'jobs' | 'variables';
@@ -52,7 +51,7 @@ type LeftPanelTabsProps = {
 
 type RightPanelTabsProps = {
   activeTab: RightPanelTab;
-  collapsed: boolean;
+  collapsed?: boolean;
   onChange: (tab: RightPanelTab) => void;
   onToggle: () => void;
 };
@@ -88,18 +87,23 @@ export function LeftPanelTabs({
   ];
 
   const modeButton = (
-    <button
-      type="button"
-      onClick={() => onModeChange(viewMode === 'develop' ? 'ops' : 'develop')}
-      className={`flex h-11 w-11 items-center justify-center rounded-lg border transition shadow-sm ${
-        viewMode === 'develop'
-          ? 'border-emerald-200 bg-emerald-600 text-white hover:bg-emerald-700'
-          : 'border-indigo-200 bg-indigo-600 text-white hover:bg-indigo-700'
-      }`}
-      title={viewMode === 'develop' ? '当前开发视图，点击切换到运维视图' : '当前运维视图，点击切换到开发视图'}
+    <Tooltip
+      side="right"
+      content={viewMode === 'develop' ? '开发视图: 点击切换到运维视图' : '运维视图: 点击切换到开发视图'}
     >
-      {viewMode === 'develop' ? <Code2 className="h-4 w-4" /> : <ListChecks className="h-4 w-4" />}
-    </button>
+      <button
+        type="button"
+        onClick={() => onModeChange(viewMode === 'develop' ? 'ops' : 'develop')}
+        className={`flex h-11 w-11 items-center justify-center rounded-lg border transition ${
+          viewMode === 'develop'
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+            : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+        }`}
+        aria-label={viewMode === 'develop' ? '当前开发视图，点击切换到运维视图' : '当前运维视图，点击切换到开发视图'}
+      >
+        {viewMode === 'develop' ? <Code2 className="h-4 w-4" /> : <ListChecks className="h-4 w-4" />}
+      </button>
+    </Tooltip>
   );
 
   return (
@@ -113,23 +117,24 @@ export function LeftPanelTabs({
               const Icon = tab.icon;
               const active = activeTab === tab.key;
               return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => {
-                    if (active) {
-                      onToggle();
-                      return;
-                    }
-                    onChange(tab.key);
-                  }}
-                  className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
-                    active ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
-                  }`}
-                  title={active ? (collapsed ? `展开${tab.label}` : `收起${tab.label}`) : tab.label}
-                >
-                  <Icon className="h-4 w-4" />
-                </button>
+                <Tooltip key={tab.key} side="right" content={active ? (collapsed ? `展开${tab.label}` : `收起${tab.label}`) : tab.label}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (active) {
+                        onToggle();
+                        return;
+                      }
+                      onChange(tab.key);
+                    }}
+                    className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
+                      active ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
+                    }`}
+                    aria-label={active ? (collapsed ? `展开${tab.label}` : `收起${tab.label}`) : tab.label}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </button>
+                </Tooltip>
               );
             })}
           </>
@@ -137,35 +142,41 @@ export function LeftPanelTabs({
         {viewMode === 'ops' && (
           <>
             <div className="my-1 h-px w-7 bg-slate-200" />
-            <button
-              type="button"
-              onClick={onRefresh}
-              className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-zinc-100 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={refreshing}
-              title="刷新"
-            >
-              <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpsSelectionModeChange(!opsSelectionMode)}
-              className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
-                opsSelectionMode ? 'bg-amber-100 text-amber-700' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
-              }`}
-              title={opsSelectionMode ? '退出选择模式' : '选择模式'}
-            >
-              <CheckSquare className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onOpsFilterToggle}
-              className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
-                opsFilterActive ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
-              }`}
-              title={`筛选：${opsFilterLabel}`}
-            >
-              <Filter className="h-4 w-4" />
-            </button>
+            <Tooltip side="right" content="刷新">
+              <button
+                type="button"
+                onClick={onRefresh}
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-zinc-100 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={refreshing}
+                aria-label="刷新"
+              >
+                <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+            </Tooltip>
+            <Tooltip side="right" content={opsSelectionMode ? '退出选择模式' : '选择模式'}>
+              <button
+                type="button"
+                onClick={() => onOpsSelectionModeChange(!opsSelectionMode)}
+                className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
+                  opsSelectionMode ? 'bg-amber-100 text-amber-700' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
+                }`}
+                aria-label={opsSelectionMode ? '退出选择模式' : '选择模式'}
+              >
+                <CheckSquare className="h-4 w-4" />
+              </button>
+            </Tooltip>
+            <Tooltip side="right" content={`筛选：${opsFilterLabel}`}>
+              <button
+                type="button"
+                onClick={onOpsFilterToggle}
+                className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
+                  opsFilterActive ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
+                }`}
+                aria-label={`筛选：${opsFilterLabel}`}
+              >
+                <Filter className="h-4 w-4" />
+              </button>
+            </Tooltip>
             {opsFilterOpen && (
               <div className="absolute left-14 top-[112px] z-30 w-64 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
                 <div className="mb-2 flex items-center justify-between px-1">
@@ -236,7 +247,6 @@ export function LeftPanelTabs({
 
 export function RightPanelTabs({
   activeTab,
-  collapsed,
   onChange,
   onToggle,
 }: RightPanelTabsProps) {
@@ -254,23 +264,24 @@ export function RightPanelTabs({
           const Icon = tab.icon;
           const active = activeTab === tab.key;
           return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => {
-                if (active) {
-                  onToggle();
-                  return;
-                }
-                onChange(tab.key);
-              }}
-              className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
-                active ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
-              }`}
-              title={tab.label}
-            >
-              <Icon className="h-4 w-4" />
-            </button>
+            <Tooltip key={tab.key} side="left" content={tab.label}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (active) {
+                    onToggle();
+                    return;
+                  }
+                  onChange(tab.key);
+                }}
+                className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
+                  active ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
+                }`}
+                aria-label={tab.label}
+              >
+                <Icon className="h-4 w-4" />
+              </button>
+            </Tooltip>
           );
         })}
       </div>

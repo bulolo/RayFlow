@@ -6,13 +6,13 @@ import { Activity } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataTable } from '@/components/data-display/data-table';
 import { Button } from '@/components/ui';
-import { SectionCard, SectionHeader } from '@/features/settings/components/sections';
+import { SectionCard, SectionHeader } from '@/features/settings/components';
 import { getErrorMessage } from '@/lib/error-message';
 import {
   type FlinkCluster,
   useCheckFlinkCluster,
   useListFlinkClusters,
-} from '@/lib/sdk';
+} from '@/shared/api/generated';
 
 function statusDot(status?: string) {
   if (status === 'RUNNING') return 'bg-emerald-500';

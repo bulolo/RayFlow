@@ -1,0 +1,263 @@
+'use client';
+
+import { Camera, FileCode2, Play, Save, Square } from 'lucide-react';
+import type { FlinkJob, FlinkJobRequest } from '@/shared/api/generated';
+import { Button, Field, SelectField, Tooltip } from '@/components/ui';
+import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
+import { EditorToolButton, getJobStatusMeta, InfoRow, Badge } from '@/features/development/components/job-editor-shared';
+import { statusTone } from '@/lib/mock';
+
+interface JarConfigPanelProps {
+  cancelDisabled: boolean;
+  clusterName?: string;
+  draft: FlinkJobRequest;
+  onCancel: () => void;
+  onChange: (value: FlinkJobRequest) => void;
+  onRun: () => void;
+  onSave: () => void;
+  runDisabled: boolean;
+  saveDisabled: boolean;
+  status?: string;
+}
+
+export function JarConfigPanel({
+  cancelDisabled,
+  clusterName,
+  draft,
+  onCancel,
+  onChange,
+  onRun,
+  onSave,
+  runDisabled,
+  saveDisabled,
+  status,
+}: JarConfigPanelProps) {
+  const statusMeta = getJobStatusMeta(status);
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-white">
+      <div className="flex min-h-[48px] shrink-0 items-center justify-between border-b border-slate-100 bg-zinc-50/50 px-4 py-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-primary/10 bg-primary/5">
+            <FileCode2 className="h-3.5 w-3.5 text-primary" />
+          </div>
+          <span className="shrink-0 rounded-md border border-amber-200/50 bg-gradient-to-r from-amber-50 to-orange-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-600">
+            JAR
+          </span>
+          <Tooltip content={draft.jobName || '未命名作业'}>
+            <span className="max-w-[150px] truncate text-sm font-bold tracking-tight text-foreground">{draft.jobName || '未命名作业'}</span>
+          </Tooltip>
+          {clusterName ? (
+            <span className="hidden shrink-0 rounded border border-border bg-zinc-50 px-2 py-0.5 text-[9px] font-bold text-muted-foreground md:inline-block">
+              集群: {clusterName}
+            </span>
+          ) : null}
+          {statusMeta ? (
+            <span className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[9px] font-bold ${statusMeta.badgeClass}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${status === 'RUNNING' ? 'animate-pulse' : ''} ${statusMeta.dotClass}`} />
+              {statusMeta.label}
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex min-h-[38px] shrink-0 items-center justify-between gap-3 border-b border-border bg-slate-50/50 px-3 py-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <EditorToolButton
+            onClick={onSave}
+            disabled={saveDisabled}
+            className="flex h-7 w-7 items-center justify-center p-0 text-slate-500 transition-all hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30"
+            tooltip="保存"
+          >
+            <Save className="h-4 w-4" />
+          </EditorToolButton>
+        </div>
+        <div className="flex items-center gap-2">
+          {status === 'RUNNING' ? (
+            <EditorToolButton
+              onClick={onCancel}
+              disabled={cancelDisabled}
+              className="flex h-7 w-7 items-center justify-center p-0 text-rose-500 transition-all hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
+              tooltip="停止运行"
+            >
+              <Square className="h-4 w-4 fill-current" />
+            </EditorToolButton>
+          ) : (
+            <EditorToolButton
+              onClick={onRun}
+              disabled={runDisabled}
+              className="flex h-7 w-7 items-center justify-center p-0 text-emerald-500 transition-all hover:bg-emerald-50 hover:text-emerald-600 disabled:opacity-30"
+              tooltip="运行作业"
+            >
+              <Play className="h-4 w-4 fill-current" />
+            </EditorToolButton>
+          )}
+        </div>
+      </div>
+      <div className="flex-1 space-y-4 overflow-y-auto p-6">
+        <Field
+          label="JAR 路径 (后端本地文件)"
+          placeholder="e.g. /opt/flink/usrlib/my-job.jar"
+          value={draft.content ?? ''}
+          onChange={(event) => onChange({ ...draft, content: event.target.value })}
+        />
+        <Field
+          label="入口类 (Main Class，可选)"
+          placeholder="e.g. com.example.MyFlinkJob"
+          value={draft.mainClass ?? ''}
+          onChange={(event) => onChange({ ...draft, mainClass: event.target.value })}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function VersionsPanel({ draft, job }: { draft: FlinkJobRequest; job: FlinkJob | null }) {
+  return (
+    <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
+      <div className="border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">历史版本</div>
+      <div className="mt-3 rounded-lg border border-dashed border-border bg-zinc-50 p-3 text-[11px] font-semibold leading-relaxed text-muted-foreground">
+        当前后端还没有独立的版本记录表。这里展示当前草稿快照，后续接入后可展示每次发布版本。
+      </div>
+      <div className="mt-4 space-y-1 text-xs font-medium text-muted-foreground">
+        <InfoRow label="当前作业" value={draft.jobName || job?.jobName || '-'} />
+        <InfoRow label="作业类型" value={draft.jobType || job?.jobType || '-'} />
+        <InfoRow label="更新时间" value={job?.updatedAt || '-'} />
+      </div>
+    </div>
+  );
+}
+
+export function SavepointsPanel({
+  clusterAddress,
+  isRunning,
+  job,
+  onTrigger,
+}: {
+  clusterAddress?: string;
+  isRunning: boolean;
+  job: FlinkJob | null;
+  onTrigger: () => void;
+}) {
+  const statusMeta = getJobStatusMeta(job?.status);
+  const flinkJobIdNode = job?.flinkJobId ? (
+    clusterAddress ? (
+      <a href={getFlinkUiUrl(clusterAddress, job)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+        {job.flinkJobId}
+      </a>
+    ) : (
+      job.flinkJobId
+    )
+  ) : (
+    '-'
+  );
+
+  return (
+    <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
+      <div className="border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">保存点 (Savepoints)</div>
+      <div className="mt-3 space-y-1 text-xs font-medium text-muted-foreground">
+        <InfoRow label="Flink Job ID" value={flinkJobIdNode} />
+        <InfoRow label="当前状态" value={statusMeta?.label || '-'} />
+        <InfoRow label="恢复路径" value={job?.savepointPath || '-'} />
+      </div>
+      <Button onClick={onTrigger} disabled={!job || !isRunning} variant="primary" className="mt-4 flex w-full items-center justify-center gap-1.5">
+        <Camera className="h-3.5 w-3.5" />
+        触发 Savepoint
+      </Button>
+      {!isRunning ? <div className="mt-3 text-center text-xs font-medium text-muted-foreground">只有运行中的作业可以触发 Savepoint。</div> : null}
+    </div>
+  );
+}
+
+export function JobInfoPanel({ job, clusterAddress }: { job: FlinkJob | null; clusterAddress?: string }) {
+  const statusMeta = getJobStatusMeta(job?.status);
+  const flinkJobIdNode = job?.flinkJobId ? (
+    clusterAddress ? (
+      <a href={getFlinkUiUrl(clusterAddress, job)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+        {job.flinkJobId}
+      </a>
+    ) : (
+      job.flinkJobId
+    )
+  ) : (
+    '-'
+  );
+
+  return (
+    <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
+      <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-2">
+        <div className="text-xs font-bold text-muted-foreground">信息详情</div>
+        <Badge tone={statusTone(job?.status)}>{statusMeta?.label || '未知状态'}</Badge>
+      </div>
+      <div className="mt-3 space-y-1 text-xs font-medium text-muted-foreground">
+        <InfoRow label="作业 ID" value={job?.id ? String(job.id) : '-'} />
+        <InfoRow label="Flink Job ID" value={flinkJobIdNode} />
+        <InfoRow label="作业名称" value={job?.jobName || '-'} />
+        <InfoRow label="作业类型" value={job?.jobType || '-'} />
+        <InfoRow label="提交方式" value={job?.submitType || '-'} />
+        <InfoRow label="执行模式" value={job?.executionMode || '-'} />
+        <InfoRow label="创建时间" value={job?.createdAt || '-'} />
+        <InfoRow label="更新时间" value={job?.updatedAt || '-'} />
+      </div>
+    </div>
+  );
+}
+
+export function SettingsPanel({
+  clusterList,
+  draft,
+  groupOptions,
+  onChange,
+}: {
+  clusterList: Array<{ id?: number; clusterName?: string; clusterScope?: string }>;
+  draft: FlinkJobRequest;
+  groupOptions: string[];
+  onChange: (value: FlinkJobRequest) => void;
+}) {
+  return (
+    <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
+      <div className="mb-3 border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">作业参数配置</div>
+      <div className="space-y-3">
+        <Field label="作业名称" value={draft.jobName ?? ''} onChange={(event) => onChange({ ...draft, jobName: event.target.value })} />
+        <SelectField
+          label="所属目录"
+          value={draft.jobGroup ?? ''}
+          onValueChange={(value) => onChange({ ...draft, jobGroup: value })}
+          options={[{ label: '未分组', value: '' }, ...groupOptions.map((group) => ({ label: group, value: group }))]}
+        />
+        <SelectField
+          label="作业类型"
+          value={draft.jobType ?? 'SQL'}
+          onValueChange={(value) => onChange({ ...draft, jobType: value })}
+          options={[
+            { label: 'SQL', value: 'SQL' },
+            { label: 'JAR', value: 'JAR' },
+          ]}
+        />
+        <SelectField
+          label="运行集群"
+          value={String(draft.clusterId ?? '')}
+          onValueChange={(value) => onChange({ ...draft, clusterId: Number(value) || undefined })}
+          options={[
+            { label: '选择运行集群', value: '' },
+            ...clusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') })),
+          ]}
+        />
+        {draft.jobType === 'SQL' ? (
+          <SelectField
+            label="提交方式"
+            value={draft.submitType ?? 'REST'}
+            onValueChange={(value) => onChange({ ...draft, submitType: value })}
+            options={[
+              { label: 'REST API (RayFlow SQL Runner)', value: 'REST' },
+              { label: 'SQL Gateway', value: 'SQL_GATEWAY' },
+            ]}
+          />
+        ) : null}
+        <Field label="并行度" type="number" value={String(draft.parallelism ?? 1)} onChange={(event) => onChange({ ...draft, parallelism: Number(event.target.value) || 1 })} />
+        <Field label="启动参数" value={draft.args ?? ''} onChange={(event) => onChange({ ...draft, args: event.target.value })} />
+        <Field label="Savepoint 恢复路径" value={draft.savepointPath ?? ''} onChange={(event) => onChange({ ...draft, savepointPath: event.target.value })} />
+        <Field label="描述" value={draft.description ?? ''} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+      </div>
+    </div>
+  );
+}

@@ -6,7 +6,7 @@ import {
   type FlinkClusterRequest,
   useCreateFlinkCluster,
   useListFlinkClusters,
-} from '@/lib/sdk';
+} from '@/shared/api/generated';
 
 const emptyClusterForm: FlinkCluster = {
   clusterName: '',

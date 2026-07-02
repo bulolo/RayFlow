@@ -94,7 +94,7 @@ def set_version(version):
     ):
         print("✅ Updated: Makefile (help set-version example)")
 
-    # 4. 后端运行时版本配置，用于 /health 和 OpenAPI 文档展示
+    # 4. 后端运行时版本配置，用于 /api/health 和 OpenAPI 文档展示
     if update_file(
         'backend/rayflow-server/src/main/resources/application.yml',
         r'version: \$\{RAYFLOW_VERSION:[^}]+\}',

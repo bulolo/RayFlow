@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Bell, Loader2, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Badge, Button, Toggle } from '@/components/ui';
+import { Badge, Button, ConfirmModal, Toggle } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { SectionCard, SectionHeader } from '@/features/settings/components/sections';
 import {
@@ -71,6 +71,7 @@ export function AlertChannels() {
   const deleteMut = useDeleteNotificationChannel();
   const testMut = useTestNotificationChannel();
   const [draft, setDraft] = useState<DraftState | null>(null);
+  const [pendingDeleteChannel, setPendingDeleteChannel] = useState<NotificationChannelResp | null>(null);
 
   const saving = createMut.isPending || updateMut.isPending;
   const dirtyValid =
@@ -100,8 +101,8 @@ export function AlertChannels() {
   }
 
   async function handleDelete(channel: NotificationChannelResp) {
-    if (!window.confirm(`确定删除告警渠道「${channel.name}」吗？`)) return;
     await deleteMut.mutateAsync(channel.id);
+    setPendingDeleteChannel(null);
   }
 
   async function handleTest(channel: NotificationChannelResp) {
@@ -280,7 +281,7 @@ export function AlertChannels() {
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                       <Button
-                        onClick={() => void handleDelete(channel)}
+                        onClick={() => setPendingDeleteChannel(channel)}
                         disabled={deleteMut.isPending}
                         variant="ghost"
                         className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
@@ -313,6 +314,14 @@ export function AlertChannels() {
           total={total}
         />
       </TableShell>
+      <ConfirmModal
+        description={`删除后将停用告警渠道「${pendingDeleteChannel?.name ?? ''}」，相关通知策略需要重新绑定。`}
+        onConfirm={() => void (pendingDeleteChannel ? handleDelete(pendingDeleteChannel) : Promise.resolve())}
+        onClose={() => setPendingDeleteChannel(null)}
+        open={Boolean(pendingDeleteChannel)}
+        title="删除告警渠道"
+        tone="danger"
+      />
     </div>
   );
 }

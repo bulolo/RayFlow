@@ -1,4 +1,4 @@
-import type { FlinkJob, FlinkJobRequest } from '@/lib/sdk';
+import type { FlinkJob, FlinkJobRequest } from '@/shared/api/generated';
 import { format as formatWithSqlFormatter } from 'sql-formatter';
 
 export const SQL_PREVIEW_LIMIT = 50;

@@ -6,8 +6,8 @@ import { LockKeyhole, UserRound, Waypoints } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui';
-import { useUIStore } from '@/stores/ui-store';
-import { useLogin } from '@/lib/sdk';
+import { useAuthStore } from '@/stores/auth-store';
+import { useLogin } from '@/shared/api/generated';
 import { getErrorMessage } from '@/lib/error-message';
 
 export default function LoginPage() {
@@ -15,7 +15,7 @@ export default function LoginPage() {
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('admin123');
   const login = useLogin();
-  const { setSession } = useUIStore();
+  const { setSession } = useAuthStore();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

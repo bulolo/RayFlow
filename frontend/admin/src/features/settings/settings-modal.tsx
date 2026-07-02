@@ -3,18 +3,21 @@
 import { useState } from 'react';
 import { Settings } from 'lucide-react';
 import { useUIStore } from '@/stores/ui-store';
-import { settingsTabs, type SettingsTabKey } from '@/features/settings/config';
-import { AlertChannels } from '@/features/settings/components/alert-channels';
-import { Catalogs } from '@/features/settings/components/catalogs';
-import { Clusters } from '@/features/settings/components/clusters';
-import { DefaultSettings } from '@/features/settings/components/defaults';
-import { Permissions } from '@/features/settings/components/permissions';
-import { SettingsShell } from '@/features/settings/components/shell';
-import { Users } from '@/features/settings/components/users';
-import { useClusterSettings } from '@/features/settings/hooks/use-cluster-settings';
+import { settingsTabs, type SettingsTabKey } from './config';
+import {
+  AlertChannels,
+  Catalogs,
+  Clusters,
+  DefaultSettings,
+  Permissions,
+  SettingsShell,
+  Users,
+} from './components';
+import { useClusterSettings } from './hooks';
 
 export function SettingsModal() {
-  const { settingsOpen: open, setSettingsOpen: onOpenChange } = useUIStore();
+  const open = useUIStore((state) => state.settingsOpen);
+  const onOpenChange = useUIStore((state) => state.setSettingsOpen);
   const [activeTab, setActiveTab] = useState<SettingsTabKey>('defaults');
   const clusterSettings = useClusterSettings(open);
 

@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import { Database, Network } from 'lucide-react';
-import { Fluss } from '@/features/settings/components/fluss';
-import { Paimon } from '@/features/settings/components/paimon';
-import { SectionHeader } from '@/features/settings/components/sections';
+import { Fluss } from './fluss';
+import { Paimon } from './paimon';
+import { SectionHeader } from './sections';
 import { cn } from '@/lib/utils';
 
 export function Catalogs() {

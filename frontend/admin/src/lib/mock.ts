@@ -1,4 +1,4 @@
-import type { FlinkJob } from '@/lib/sdk';
+import type { FlinkJob } from '@/shared/api/generated';
 
 export const fallbackJobs: FlinkJob[] = [];
 

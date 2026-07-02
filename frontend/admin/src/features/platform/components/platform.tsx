@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import { Building2, Server, ShieldCheck } from 'lucide-react';
-import { PlatformClusters } from '@/features/platform/components/platform-clusters';
-import { Tenants } from '@/features/platform/components/tenants';
+import { PlatformClusters } from './platform-clusters';
+import { Tenants } from './tenants';
 import { useUIStore } from '@/stores/ui-store';
-import { SettingsShell, type SettingsTab } from '@/features/settings/components/shell';
+import { SettingsShell, type SettingsTab } from '@/features/settings/components';
 
 type PlatformTabKey = 'tenants' | 'clusters';
 
@@ -27,7 +27,8 @@ const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
 ];
 
 export function Platform() {
-  const { platformOpen: open, setPlatformOpen: onOpenChange } = useUIStore();
+  const open = useUIStore((state) => state.platformOpen);
+  const onOpenChange = useUIStore((state) => state.setPlatformOpen);
   const [activeTab, setActiveTab] = useState<PlatformTabKey>('tenants');
 
   return (

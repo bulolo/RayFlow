@@ -2,15 +2,17 @@
 
 import { useState } from 'react';
 import { Settings2 } from 'lucide-react';
-import { settingsTabs, type SettingsTabKey } from '@/features/settings/config';
-import { AlertChannels } from '@/features/settings/components/alert-channels';
-import { Catalogs } from '@/features/settings/components/catalogs';
-import { Clusters } from '@/features/settings/components/clusters';
-import { DefaultSettings } from '@/features/settings/components/defaults';
-import { Permissions } from '@/features/settings/components/permissions';
-import { SettingsShell } from '@/features/settings/components/shell';
-import { Users } from '@/features/settings/components/users';
-import { useClusterSettings } from '@/features/settings/hooks/use-cluster-settings';
+import { settingsTabs, type SettingsTabKey } from './config';
+import {
+  AlertChannels,
+  Catalogs,
+  Clusters,
+  DefaultSettings,
+  Permissions,
+  SettingsShell,
+  Users,
+} from './components';
+import { useClusterSettings } from './hooks';
 
 export function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTabKey>('defaults');

@@ -10,8 +10,8 @@ import {
   useCheckFlinkCluster,
   useDeleteFlinkCluster,
   useUpdateFlinkCluster,
-} from '@/lib/sdk';
-import { Button, SelectField, Field } from '@/components/ui';
+} from '@/shared/api/generated';
+import { Button, ConfirmModal, SelectField, Field } from '@/components/ui';
 import { DataTable } from '@/components/data-display/data-table';
 import { getErrorMessage } from '@/lib/error-message';
 import { SectionCard, SectionHeader } from '@/features/settings/components/sections';
@@ -37,6 +37,7 @@ export function Clusters({
 }: ClustersProps) {
   const [creatingPage, setCreatingPage] = useState(false);
   const [editingCluster, setEditingCluster] = useState<FlinkCluster | null>(null);
+  const [pendingDeleteCluster, setPendingDeleteCluster] = useState<FlinkCluster | null>(null);
   const [editForm, setEditForm] = useState<FlinkClusterRequest>({
     clusterName: '',
     clusterType: 'standalone',
@@ -82,10 +83,10 @@ export function Clusters({
 
   async function handleDelete(cluster: FlinkCluster) {
     if (!cluster.id) return;
-    if (!window.confirm(`确认删除 Flink 集群「${cluster.clusterName ?? cluster.id}」？`)) return;
 
     try {
       await deleteCluster.mutateAsync({ id: cluster.id });
+      setPendingDeleteCluster(null);
       await refetchClusters();
       toast.success('集群已删除');
     } catch (error) {
@@ -288,12 +289,20 @@ export function Clusters({
           <ClusterTable
             data={clusters}
             onEdit={openEditCluster}
-            onDelete={handleDelete}
+            onDelete={setPendingDeleteCluster}
             onCheck={handleCheck}
             checking={checking}
           />
         </div>
       </SectionCard>
+      <ConfirmModal
+        description={`删除后将移除集群配置「${pendingDeleteCluster?.clusterName ?? ''}」，已绑定的作业需要重新选择集群。`}
+        onConfirm={() => void (pendingDeleteCluster ? handleDelete(pendingDeleteCluster) : Promise.resolve())}
+        onClose={() => setPendingDeleteCluster(null)}
+        open={Boolean(pendingDeleteCluster)}
+        title="删除 Flink 集群"
+        tone="danger"
+      />
     </div>
   );
 }

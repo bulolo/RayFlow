@@ -4,14 +4,9 @@ import { useMemo, useState } from 'react';
 import { Braces, Copy, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button, Modal, Field, Textarea } from '@/components/ui';
 import { normalizeVariableName } from '@/features/development/lib/variables';
+import type { VariableDraft } from '@/features/development/types';
 import type { Variable } from '@/lib/variables';
 import { toast } from 'sonner';
-
-type VariableDraft = {
-  name: string;
-  value: string;
-  description: string;
-};
 
 const EMPTY_DRAFT: VariableDraft = {
   name: '',

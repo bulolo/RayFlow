@@ -11,14 +11,14 @@ import {
   useDeleteUser,
   useListUsers,
   useUpdateUser,
-} from '@/lib/sdk';
-import { useUIStore } from '@/stores/ui-store';
-import { Badge, Button, Field, SelectField } from '@/components/ui';
+} from '@/shared/api/generated';
+import { useTenantStore } from '@/stores/tenant-store';
+import { Badge, Button, ConfirmModal, Field, SelectField } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { SectionCard, SectionHeader } from '@/features/settings/components/sections';
 
 export function Users() {
-  const selectedOrg = useUIStore((state) => state.selectedOrg);
+  const selectedOrg = useTenantStore((state) => state.selectedOrg);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState('');
@@ -31,13 +31,14 @@ export function Users() {
   const deleteUser = useDeleteUser();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<TenantUserResponse | null>(null);
+  const [pendingDeleteUser, setPendingDeleteUser] = useState<TenantUserResponse | null>(null);
   const [form, setForm] = useState<UserCreateRequest & { confirmPassword?: string }>({
     username: '',
     password: '',
     confirmPassword: '',
     nickname: '',
     email: '',
-    role: 'USER',
+    role: 'MEMBER',
     status: 1,
   });
 
@@ -49,7 +50,7 @@ export function Users() {
       confirmPassword: '',
       nickname: '',
       email: '',
-      role: 'USER',
+      role: 'MEMBER',
       status: 1,
     });
     setFormOpen(true);
@@ -63,7 +64,7 @@ export function Users() {
       confirmPassword: '',
       nickname: user.nickname ?? '',
       email: user.email ?? '',
-      role: user.role as 'ADMIN' | 'USER',
+      role: user.role as 'ADMIN' | 'MEMBER',
       status: user.status ?? 1,
     });
     setFormOpen(true);
@@ -109,8 +110,8 @@ export function Users() {
 
   async function handleDelete(user: TenantUserResponse) {
     if (!user.id) return;
-    if (!window.confirm(`确认将用户「${user.username}」移出当前组织？`)) return;
     await deleteUser.mutateAsync({ id: user.id });
+    setPendingDeleteUser(null);
     void users.refetch();
   }
 
@@ -153,10 +154,10 @@ export function Users() {
             <SelectField
               label="角色"
               value={form.role}
-              onValueChange={(value) => setForm((current) => ({ ...current, role: value as 'ADMIN' | 'USER' }))}
+              onValueChange={(value) => setForm((current) => ({ ...current, role: value as 'ADMIN' | 'MEMBER' }))}
               options={[
                 { label: '管理员', value: 'ADMIN' },
-                { label: '成员', value: 'USER' },
+                { label: '成员', value: 'MEMBER' },
               ]}
             />
             <Field
@@ -248,7 +249,7 @@ export function Users() {
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                       <Button
-                        onClick={() => void handleDelete(user)}
+                        onClick={() => setPendingDeleteUser(user)}
                         variant="ghost"
                         className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
                         title="移除用户"
@@ -280,6 +281,14 @@ export function Users() {
           total={total}
         />
       </TableShell>
+      <ConfirmModal
+        description={`移除后，用户「${pendingDeleteUser?.username ?? ''}」将失去当前组织的控制台访问权限。`}
+        onConfirm={() => void (pendingDeleteUser ? handleDelete(pendingDeleteUser) : Promise.resolve())}
+        onClose={() => setPendingDeleteUser(null)}
+        open={Boolean(pendingDeleteUser)}
+        title="移除组织用户"
+        tone="danger"
+      />
     </div>
   );
 }
