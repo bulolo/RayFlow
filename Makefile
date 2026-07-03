@@ -90,7 +90,7 @@ help:
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
 	@echo " 🚀 [版本管理]"
-	@echo "  make set-version v=0.0.2 统一修改项目版本号 (pom.xml, package.json)"
+	@echo "  make set-version v=0.0.3 统一修改项目版本号 (pom.xml, package.json)"
 	@echo ""
 # ee-only:start
 	@echo " 🚀 [开源同步]"

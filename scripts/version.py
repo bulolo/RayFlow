@@ -56,6 +56,7 @@ def set_version(version):
     # 1. 前端 Node package.json 版本变更
     for pkg_path in [
         'frontend/admin/package.json',
+        'frontend/docs/package.json',
         'frontend/website/package.json',
     ]:
         if not os.path.exists(pkg_path):
@@ -101,6 +102,14 @@ def set_version(version):
         f'version: ${{RAYFLOW_VERSION:{v_num}}}',
     ):
         print("✅ Updated: application.yml (rayflow.version fallback)")
+
+    # 5. docker-compose.dev.yml 中的 App 版本环境变量变更
+    if update_file(
+        'docker-compose.dev.yml',
+        r'- NEXT_PUBLIC_APP_VERSION=[\d.]+',
+        f'- NEXT_PUBLIC_APP_VERSION={v_num}',
+    ):
+        print(f"✅ Updated: docker-compose.dev.yml (NEXT_PUBLIC_APP_VERSION → {v_num})")
 
     print(f"\n🎉 Done. RayFlow version is now successfully set to {v_num}")
 

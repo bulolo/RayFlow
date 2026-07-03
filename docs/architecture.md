@@ -3,7 +3,7 @@
 RayFlow uses a three-layer structure:
 
 - `backend`: Spring Boot API service and integration modules.
-- `frontend/admin`: Vite React management console.
+- `frontend/admin`: Next.js 16 management console (App Router).
 - `frontend/website`: Next.js website.
 - `frontend/docs`: VitePress documentation site.
 

@@ -38,6 +38,8 @@ export default defineConfig({
             { text: '控制台使用', link: '/guide/admin-console' },
             { text: '流湖组件集成', link: '/guide/integrations' },
             { text: 'Flink 任务提交', link: '/guide/flink-submission' },
+            { text: '任务编排', link: '/guide/scheduler' },
+            { text: '资源中心', link: '/guide/resource-center' },
           ],
         },
       ],

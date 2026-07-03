@@ -24,6 +24,30 @@
 | --- | --- | --- |
 | `GET` | `/flink/clusters` | 查询集群列表。 |
 
+## 任务编排 (Scheduler)
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/scheduler/workflows` | 分页查询工作流列表。 |
+| `POST` | `/scheduler/workflows` | 创建新工作流。 |
+| `PUT` | `/scheduler/workflows/{id}` | 更新工作流（包括 DAG 拓扑定义）。 |
+| `DELETE` | `/scheduler/workflows/{id}` | 删除指定工作流。 |
+| `POST` | `/scheduler/workflows/{id}/run` | 触发单次工作流物理运行。 |
+| `GET` | `/scheduler/workflows/logs` | 分页查询工作流执行审计日志。 |
+
+## 资源中心 (Resource Center)
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/variables` | 查询全局变量列表。 |
+| `POST` | `/variables` | 新增/修改全局变量。 |
+| `GET` | `/fluss/clusters` | 查询已登记的 Fluss 集群。 |
+| `POST` | `/fluss/clusters` | 登记/更新 Fluss 集群连接。 |
+| `GET` | `/starrocks/connections` | 查询 StarRocks 连接列表。 |
+| `POST` | `/starrocks/connections` | 保存 StarRocks 数据源连接。 |
+| `GET` | `/notification/channels` | 查询配置的告警通知渠道。 |
+| `POST` | `/notification/channels` | 添加/更新告警通知渠道配置。 |
+
 ## 元数据
 
 | 方法 | 路径 | 说明 |
