@@ -7,15 +7,17 @@ import { Badge, Button, ConfirmModal, Toggle } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { SectionCard, SectionHeader } from '@/features/settings/components/sections';
 import {
-  type NotificationChannelResp,
-  type NotificationChannelType,
+  type NotificationChannelRequest,
+  type NotificationChannelResponse,
   useCreateNotificationChannel,
   useDeleteNotificationChannel,
-  useNotificationChannels,
+  useListNotificationChannels,
   useTestNotificationChannel,
   useUpdateNotificationChannel,
-} from '@/lib/notification-channels';
+} from '@/shared/api/generated';
 import { cn } from '@/lib/utils';
+
+type NotificationChannelType = 'feishu' | 'webhook' | 'dingtalk' | 'wecom' | 'inapp';
 
 type DraftState = {
   id?: number;
@@ -42,11 +44,15 @@ const EMPTY_DRAFT: DraftState = {
   enabled: true,
 };
 
-function toDraft(channel: NotificationChannelResp): DraftState {
+function normalizeChannelType(type?: string): NotificationChannelType {
+  return type && type in CHANNEL_META ? (type as NotificationChannelType) : 'feishu';
+}
+
+function toDraft(channel: NotificationChannelResponse): DraftState {
   return {
     id: channel.id,
     name: channel.name ?? '',
-    type: channel.type ?? 'feishu',
+    type: normalizeChannelType(channel.type),
     webhookUrl: channel.config?.webhook_url ?? '',
     secret: '',
     enabled: channel.enabled ?? true,
@@ -57,7 +63,7 @@ export function AlertChannels() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState('');
-  const { data, isLoading, isFetching } = useNotificationChannels({
+  const { data, isLoading, isFetching, refetch } = useListNotificationChannels({
     is_pager: 1,
     keyword: keyword.trim() || undefined,
     page,
@@ -71,7 +77,7 @@ export function AlertChannels() {
   const deleteMut = useDeleteNotificationChannel();
   const testMut = useTestNotificationChannel();
   const [draft, setDraft] = useState<DraftState | null>(null);
-  const [pendingDeleteChannel, setPendingDeleteChannel] = useState<NotificationChannelResp | null>(null);
+  const [pendingDeleteChannel, setPendingDeleteChannel] = useState<NotificationChannelResponse | null>(null);
 
   const saving = createMut.isPending || updateMut.isPending;
   const dirtyValid =
@@ -86,7 +92,7 @@ export function AlertChannels() {
     if (CHANNEL_META[draft.type].hasSecret && draft.secret.trim()) {
       config.secret = draft.secret.trim();
     }
-    const payload = {
+    const payload: NotificationChannelRequest = {
       name: draft.name.trim(),
       type: draft.type,
       config,
@@ -95,18 +101,22 @@ export function AlertChannels() {
     if (draft.id) {
       await updateMut.mutateAsync({ id: draft.id, data: payload });
     } else {
-      await createMut.mutateAsync(payload);
+      await createMut.mutateAsync({ data: payload });
     }
+    await refetch();
     setDraft(null);
   }
 
-  async function handleDelete(channel: NotificationChannelResp) {
-    await deleteMut.mutateAsync(channel.id);
+  async function handleDelete(channel: NotificationChannelResponse) {
+    if (!channel.id) return;
+    await deleteMut.mutateAsync({ id: channel.id });
+    await refetch();
     setPendingDeleteChannel(null);
   }
 
-  async function handleTest(channel: NotificationChannelResp) {
-    const ok = await testMut.mutateAsync(channel.id);
+  async function handleTest(channel: NotificationChannelResponse) {
+    if (!channel.id) return;
+    const ok = await testMut.mutateAsync({ id: channel.id });
     if (ok) {
       toast.success(`渠道「${channel.name}」测试成功`);
     } else {
@@ -246,7 +256,9 @@ export function AlertChannels() {
                 </td>
               </tr>
             ) : channels.length ? (
-              channels.map((channel) => (
+              channels.map((channel) => {
+                const channelType = normalizeChannelType(channel.type);
+                return (
                 <tr key={channel.id} className="transition-colors hover:bg-slate-50/50">
                   <td className="px-5 py-3">
                     <div className="flex min-w-0 items-center gap-2">
@@ -255,7 +267,7 @@ export function AlertChannels() {
                     </div>
                   </td>
                   <td className="px-5 py-3">
-                    <Badge className="text-[10px]">{CHANNEL_META[channel.type]?.label ?? channel.type}</Badge>
+                    <Badge className="text-[10px]">{CHANNEL_META[channelType]?.label ?? channel.type}</Badge>
                   </td>
                   <td className="px-5 py-3">
                     <Badge tone={channel.enabled === false ? 'neutral' : 'success'}>
@@ -293,7 +305,8 @@ export function AlertChannels() {
                     </div>
                   </td>
                 </tr>
-              ))
+                );
+              })
             ) : (
               <TableEmpty colSpan={5} message="还没有配置告警渠道" />
             )}

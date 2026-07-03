@@ -3,7 +3,6 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { toast } from 'sonner';
 import type { FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
-import customFetch from '@/lib/custom-fetch';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { defaultSql, emptyJobForm } from '@/features/development/lib/job-forms';
 import { getErrorMessage } from '@/lib/error-message';
@@ -20,6 +19,10 @@ type UpdateJobMutation = {
 type SubmitJobMutation = {
   isPending: boolean;
   mutateAsync: (input: { data: FlinkJobRequest }) => Promise<FlinkJobResponse>;
+};
+
+type StartJobMutation = {
+  mutateAsync: (input: { id: number }) => Promise<FlinkJobResponse>;
 };
 
 type DeleteJobMutation = {
@@ -40,6 +43,11 @@ type TriggerSavepointMutation = {
 
 type OperatingJobAction = 'run' | 'cancel' | 'savepoint' | 'delete' | boolean;
 
+type DeleteJobOptions = {
+  notify?: boolean;
+  refetch?: boolean;
+};
+
 interface UseDevelopmentJobActionsOptions {
   cancelJob: MutationWithId & { isPending: boolean };
   deleteJob: DeleteJobMutation;
@@ -52,6 +60,7 @@ interface UseDevelopmentJobActionsOptions {
   setConfirmDialog: Dispatch<SetStateAction<DevelopmentConfirmDialogState | null>>;
   setSelectedJobId: (value: number | null) => void;
   setSelectedOpsJobIds: Dispatch<SetStateAction<number[]>>;
+  startJob: StartJobMutation;
   submitJob: SubmitJobMutation;
   triggerSavepoint: TriggerSavepointMutation;
   updateJob: UpdateJobMutation & { isPending: boolean };
@@ -96,6 +105,7 @@ export function useDevelopmentJobActions({
   setConfirmDialog,
   setSelectedJobId,
   setSelectedOpsJobIds,
+  startJob,
   submitJob,
   triggerSavepoint,
   updateJob,
@@ -108,8 +118,19 @@ export function useDevelopmentJobActions({
   const [savepointJob, setSavepointJob] = useState<FlinkJobResponse | null>(null);
   const [savepointTarget, setSavepointTarget] = useState('');
 
-  async function startFlinkJob(id: number) {
-    return customFetch<FlinkJobResponse>(`/api/flink/jobs/${id}:start`, { method: 'POST' });
+  async function deleteJobImmediately(job: FlinkJobResponse, options: DeleteJobOptions = {}) {
+    if (!job.id) return;
+    const { notify = true, refetch = true } = options;
+    withOperatingFlag(setOperatingJobIds, [job.id], 'delete');
+    try {
+      await deleteJob.mutateAsync({ id: job.id });
+      if (refetch) await jobsRefetch();
+      if (selectedJobId === job.id) setSelectedJobId(null);
+      onAfterDelete?.(job);
+      if (notify) toast.success(`作业「${job.jobName ?? job.id}」已删除`);
+    } finally {
+      clearOperatingFlag(setOperatingJobIds, [job.id]);
+    }
   }
 
   function openCreateJob(group = '') {
@@ -168,7 +189,7 @@ export function useDevelopmentJobActions({
     const saved = await handleSave();
     if (!saved) return;
     try {
-      await startFlinkJob(selectedJob.id);
+      await startJob.mutateAsync({ id: selectedJob.id });
       await jobsRefetch();
       toast.success(`作业「${draft.jobName}」已提交到 Flink`);
     } catch (error) {
@@ -181,7 +202,7 @@ export function useDevelopmentJobActions({
     if (!job.id) return;
     withOperatingFlag(setOperatingJobIds, [job.id], 'run');
     try {
-      await startFlinkJob(job.id);
+      await startJob.mutateAsync({ id: job.id });
       await jobsRefetch();
       toast.success(`作业「${job.jobName ?? job.id}」已提交到 Flink`);
     } catch (error) {
@@ -196,7 +217,7 @@ export function useDevelopmentJobActions({
     const runnable = rows.filter((job) => job.id && job.status !== 'RUNNING');
     if (!runnable.length) return;
     try {
-      await Promise.all(runnable.map((job) => startFlinkJob(job.id!)));
+      await Promise.all(runnable.map((job) => startJob.mutateAsync({ id: job.id! })));
       setSelectedOpsJobIds([]);
       await jobsRefetch();
       toast.success(`已启动 ${runnable.length} 个作业`);
@@ -212,18 +233,11 @@ export function useDevelopmentJobActions({
       description: `确认删除 Flink 作业「${job.jobName ?? job.id}」？此操作只删除 RayFlow 内的作业配置。`,
       submitLabel: '删除作业',
       onConfirm: async () => {
-        withOperatingFlag(setOperatingJobIds, [job.id!], 'delete');
         try {
-          await deleteJob.mutateAsync({ id: job.id! });
-          await jobsRefetch();
-          if (selectedJobId === job.id) setSelectedJobId(null);
-          onAfterDelete?.(job);
-          toast.success(`作业「${job.jobName}」已删除`);
+          await deleteJobImmediately(job);
           setConfirmDialog(null);
         } catch (error) {
           toast.error(getErrorMessage(error, '删除作业失败'));
-        } finally {
-          clearOperatingFlag(setOperatingJobIds, [job.id!]);
         }
       },
     });
@@ -356,6 +370,7 @@ export function useDevelopmentJobActions({
     handleCancel,
     handleCancelJob,
     handleCreate,
+    deleteJobImmediately,
     handleDelete,
     handleEditJob,
     handleRun,

@@ -312,6 +312,19 @@ export interface UserCreateRequest {
   status?: number;
 }
 
+export interface FlinkSqlValidateRequest {
+  clusterId: number;
+  sql: string;
+}
+
+export interface FlinkSqlValidateResponse {
+  valid?: boolean;
+  message?: string;
+  line?: number;
+  column?: number;
+  statementCount?: number;
+}
+
 export interface FlinkSqlPreviewRequest {
   clusterId: number;
   sql: string;
@@ -356,6 +369,15 @@ export interface FlinkJobResponse {
 }
 
 export interface SavepointRequest {
+  targetDirectory?: string;
+  cancelJob?: boolean;
+}
+
+export interface FlinkSavepointResponse {
+  requestId?: string;
+  location?: string;
+  status?: string;
+  flinkJobId?: string;
   targetDirectory?: string;
   cancelJob?: boolean;
 }
@@ -475,6 +497,12 @@ export interface PaimonCatalogDetailResponse {
 export interface PageResponseNotificationChannelResponse {
   list?: NotificationChannelResponse[];
   pagination?: Pagination;
+}
+
+export interface HealthResponse {
+  status?: string;
+  app?: string;
+  version?: string;
 }
 
 export interface FlussTopicResponse {
@@ -816,6 +844,10 @@ export type CheckFlussCluster400 = { [key: string]: unknown };
 
 export type CheckFlussCluster500 = { [key: string]: unknown };
 
+export type ValidateFlinkSql400 = { [key: string]: unknown };
+
+export type ValidateFlinkSql500 = { [key: string]: unknown };
+
 export type ExecuteFlinkSqlPreview400 = { [key: string]: unknown };
 
 export type ExecuteFlinkSqlPreview500 = { [key: string]: unknown };
@@ -840,8 +872,6 @@ export type SubmitFlinkJob500 = { [key: string]: unknown };
 export type SubmitAndStartFlinkJob400 = { [key: string]: unknown };
 
 export type SubmitAndStartFlinkJob500 = { [key: string]: unknown };
-
-export type TriggerFlinkSavepoint200 = { [key: string]: unknown };
 
 export type TriggerFlinkSavepoint400 = { [key: string]: unknown };
 
@@ -897,8 +927,6 @@ keyword?: string;
 export type ListMyTenants400 = { [key: string]: unknown };
 
 export type ListMyTenants500 = { [key: string]: unknown };
-
-export type GetHealth200 = {[key: string]: string};
 
 export type GetHealth400 = { [key: string]: unknown };
 

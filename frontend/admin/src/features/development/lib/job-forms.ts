@@ -2,6 +2,7 @@ import type { FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
 import { format as formatWithSqlFormatter } from 'sql-formatter';
 
 export const SQL_PREVIEW_LIMIT = 50;
+const PLACEHOLDER_PATTERN = /\$\{[A-Za-z_][A-Za-z0-9_-]*\}/;
 
 export const defaultSql = `CREATE TEMPORARY TABLE demo_source (
   id BIGINT,
@@ -39,12 +40,17 @@ export const emptyJobForm = (firstClusterId?: number): FlinkJobRequest => ({
 export function formatSql(sql: string): string {
   const normalized = sql.replace(/\r\n/g, '\n').trim();
   if (!normalized) return '';
-  return formatWithSqlFormatter(normalized, {
-    language: 'sql',
-    keywordCase: 'upper',
-    linesBetweenQueries: 2,
-    tabWidth: 2,
-  });
+  if (PLACEHOLDER_PATTERN.test(normalized)) return normalized;
+  try {
+    return formatWithSqlFormatter(normalized, {
+      language: 'sql',
+      keywordCase: 'upper',
+      linesBetweenQueries: 2,
+      tabWidth: 2,
+    });
+  } catch {
+    return normalized;
+  }
 }
 
 export function extractSqlSchema(sql: string): SqlSchemaMap {

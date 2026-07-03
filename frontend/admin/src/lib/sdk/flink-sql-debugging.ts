@@ -19,7 +19,11 @@ import type {
   ExecuteFlinkSqlPreview400,
   ExecuteFlinkSqlPreview500,
   FlinkSqlPreviewRequest,
-  FlinkSqlPreviewResponse
+  FlinkSqlPreviewResponse,
+  FlinkSqlValidateRequest,
+  FlinkSqlValidateResponse,
+  ValidateFlinkSql400,
+  ValidateFlinkSql500
 } from './sdk.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -28,7 +32,77 @@ import { customFetch } from '../custom-fetch';
 
 
 
-export const getExecuteFlinkSqlPreviewUrl = () => {
+export const getValidateFlinkSqlUrl = () => {
+
+
+
+
+  return `/api/flink/sql:validate`
+}
+
+/**
+ * @summary 校验 Flink SQL
+ */
+export const validateFlinkSql = async (flinkSqlValidateRequest: FlinkSqlValidateRequest, options?: RequestInit): Promise<FlinkSqlValidateResponse> => {
+
+  return customFetch<FlinkSqlValidateResponse>(getValidateFlinkSqlUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(flinkSqlValidateRequest)
+  }
+);}
+
+
+
+
+
+export const getValidateFlinkSqlMutationOptions = <TError = ValidateFlinkSql400 | ValidateFlinkSql500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateFlinkSql>>, TError,{data: FlinkSqlValidateRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof validateFlinkSql>>, TError,{data: FlinkSqlValidateRequest}, TContext> => {
+
+const mutationKey = ['validateFlinkSql'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof validateFlinkSql>>, {data: FlinkSqlValidateRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  validateFlinkSql(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ValidateFlinkSqlMutationResult = NonNullable<Awaited<ReturnType<typeof validateFlinkSql>>>
+    export type ValidateFlinkSqlMutationBody = FlinkSqlValidateRequest
+    export type ValidateFlinkSqlMutationError = ValidateFlinkSql400 | ValidateFlinkSql500
+
+    /**
+ * @summary 校验 Flink SQL
+ */
+export const useValidateFlinkSql = <TError = ValidateFlinkSql400 | ValidateFlinkSql500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateFlinkSql>>, TError,{data: FlinkSqlValidateRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof validateFlinkSql>>,
+        TError,
+        {data: FlinkSqlValidateRequest},
+        TContext
+      > => {
+      return useMutation(getValidateFlinkSqlMutationOptions(options), queryClient);
+    }
+    export const getExecuteFlinkSqlPreviewUrl = () => {
 
 
 

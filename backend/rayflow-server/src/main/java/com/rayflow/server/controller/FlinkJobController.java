@@ -6,6 +6,7 @@ import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.flink.FlinkJobRequest;
 import com.rayflow.server.model.request.flink.SavepointRequest;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
+import com.rayflow.server.model.response.flink.FlinkSavepointResponse;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.FlinkSavepointService;
@@ -94,7 +95,7 @@ public class FlinkJobController {
 
     @Operation(summary = "触发 Savepoint", operationId = "triggerFlinkSavepoint")
     @PostMapping("/jobs/{id}:triggerSavepoint")
-    public R<Object> triggerSavepoint(@PathVariable Long id, @RequestBody SavepointRequest request) {
+    public R<FlinkSavepointResponse> triggerSavepoint(@PathVariable Long id, @RequestBody SavepointRequest request) {
         return R.ok(flinkSavepointService.trigger(
                 id,
                 request.getTargetDirectory(),

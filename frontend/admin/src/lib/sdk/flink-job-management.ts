@@ -33,6 +33,7 @@ import type {
   DeleteFlinkJob500,
   FlinkJobRequest,
   FlinkJobResponse,
+  FlinkSavepointResponse,
   GetFlinkJob400,
   GetFlinkJob500,
   ListFlinkJobs400,
@@ -46,7 +47,6 @@ import type {
   SubmitAndStartFlinkJob500,
   SubmitFlinkJob400,
   SubmitFlinkJob500,
-  TriggerFlinkSavepoint200,
   TriggerFlinkSavepoint400,
   TriggerFlinkSavepoint500,
   UpdateFlinkJob200,
@@ -575,9 +575,9 @@ export const useSubmitAndStartFlinkJob = <TError = SubmitAndStartFlinkJob400 | S
  * @summary 触发 Savepoint
  */
 export const triggerFlinkSavepoint = async (id: number,
-    savepointRequest: SavepointRequest, options?: RequestInit): Promise<TriggerFlinkSavepoint200> => {
+    savepointRequest: SavepointRequest, options?: RequestInit): Promise<FlinkSavepointResponse> => {
 
-  return customFetch<TriggerFlinkSavepoint200>(getTriggerFlinkSavepointUrl(id),
+  return customFetch<FlinkSavepointResponse>(getTriggerFlinkSavepointUrl(id),
   {
     ...options,
     method: 'POST',

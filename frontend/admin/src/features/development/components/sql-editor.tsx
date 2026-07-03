@@ -7,10 +7,10 @@ import { sql } from '@codemirror/lang-sql';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView, keymap } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
-import { FileCode2, Play, Save, Search, Square, Wand2 } from 'lucide-react';
+import { FileCheck2, FileCode2, Play, Save, Search, Square, Wand2 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
 import type { SqlSchemaMap } from '@/features/development/lib/job-forms';
-import { buildSqlDiagnostics } from '@/features/development/lib/sql-editor-diagnostics';
+import { buildSqlDiagnostics, type SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
 import { EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
 
 const SQL_KEYWORDS = [
@@ -61,11 +61,15 @@ interface SqlEditorProps {
   onQuery: () => void;
   onRun: () => void;
   onSave: () => void;
+  onValidate: () => void;
   placeholders?: string[];
   queryDisabled: boolean;
   runDisabled: boolean;
   saveDisabled: boolean;
   sqlSchema?: SqlSchemaMap;
+  validateDisabled: boolean;
+  validating: boolean;
+  validationDiagnostic?: SqlValidationDiagnostic | null;
   status?: string;
   unresolvedPlaceholders?: string[];
 }
@@ -81,11 +85,15 @@ export function SqlEditor({
   onQuery,
   onRun,
   onSave,
+  onValidate,
   placeholders = [],
   queryDisabled,
   runDisabled,
   saveDisabled,
   sqlSchema = {},
+  validateDisabled,
+  validating,
+  validationDiagnostic,
   status,
   unresolvedPlaceholders = [],
 }: SqlEditorProps) {
@@ -121,7 +129,7 @@ export function SqlEditor({
       sql({ schema: sqlSchema, upperCaseKeywords: true }),
       oneDark,
       EditorView.lineWrapping,
-      linter(() => buildSqlDiagnostics(content, unresolvedPlaceholders)),
+      linter(() => buildSqlDiagnostics(content, unresolvedPlaceholders, validationDiagnostic)),
       autocompletion({
         override: [
           (context: CompletionContext) => {
@@ -196,7 +204,7 @@ export function SqlEditor({
         },
       ]),
     ],
-    [completionOptions, content, onQuery, onSave, queryDisabled, saveDisabled, sqlSchema, unresolvedPlaceholders],
+    [completionOptions, content, onQuery, onSave, queryDisabled, saveDisabled, sqlSchema, unresolvedPlaceholders, validationDiagnostic],
   );
 
   return (
@@ -249,6 +257,14 @@ export function SqlEditor({
             tooltip="格式化 SQL"
           >
             <Wand2 className="h-4 w-4 text-primary" />
+          </EditorToolButton>
+          <EditorToolButton
+            onClick={onValidate}
+            disabled={validateDisabled}
+            className="flex h-7 w-7 items-center justify-center p-0 text-cyan-600 transition-all hover:bg-cyan-50 hover:text-cyan-700 disabled:opacity-30"
+            tooltip="校验 SQL"
+          >
+            <FileCheck2 className={`h-4 w-4 ${validating ? 'animate-pulse' : ''}`} />
           </EditorToolButton>
           <div className="mx-1 h-3 w-px bg-slate-200" />
           <EditorToolButton

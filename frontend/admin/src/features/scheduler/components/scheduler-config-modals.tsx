@@ -2,7 +2,7 @@
 
 import { Clock, HelpCircle, ShieldAlert, Sliders, Trash2 } from 'lucide-react';
 import { Badge, Button, Modal, Select, Field, Textarea } from '@/components/ui';
-import type { NotificationChannelResp } from '@/lib/notification-channels';
+import type { NotificationChannelResponse } from '@/shared/api/generated';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
 
 const CRON_PRESETS = [
@@ -101,7 +101,7 @@ export function ScheduleConfigModal({
 }: {
   open: boolean;
   workflow: Workflow | null;
-  channelsList: NotificationChannelResp[];
+  channelsList: NotificationChannelResponse[];
   onWorkflowChange: (workflow: Workflow) => void;
   onClose: () => void;
   onSave: () => void;

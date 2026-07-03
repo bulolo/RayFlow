@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getToken } from '@/lib/auth';
+import { getToken } from '@/shared/auth/session';
 
 export function useAuthTokenState() {
   const [hasToken, setHasToken] = useState(false);

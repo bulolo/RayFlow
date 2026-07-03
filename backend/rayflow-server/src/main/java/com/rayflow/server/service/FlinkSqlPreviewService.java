@@ -5,7 +5,9 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import com.rayflow.server.model.request.flink.FlinkSqlPreviewRequest;
+import com.rayflow.server.model.request.flink.FlinkSqlValidateRequest;
 import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
+import com.rayflow.server.model.response.flink.FlinkSqlValidateResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
 import com.rayflow.server.service.submit.SqlRunnerJarResolver;
@@ -75,6 +77,38 @@ public class FlinkSqlPreviewService {
                 ResultCode.BAD_REQUEST.getCode(),
                 "查询预览当前仅支持 SELECT / WITH / VALUES / TABLE / SHOW / DESC / DESCRIBE / EXPLAIN，或单条 INSERT INTO ... SELECT ...。当前最后一条语句为: " + extractStatementType(lastStmt)
         );
+    }
+
+    public FlinkSqlValidateResponse validate(FlinkSqlValidateRequest request) {
+        flinkClusterService.getRequired(request.getClusterId());
+        try {
+            String renderedSql = variableService.renderSqlForCurrentTenant(request.getSql());
+            FlinkSqlStatementInspector.SqlAnalysis analysis = FlinkSqlStatementInspector.analyze(renderedSql);
+            if (analysis.statements().isEmpty()) {
+                return invalid("SQL 内容不能为空", 1, 1, 0);
+            }
+            return FlinkSqlValidateResponse.builder()
+                    .valid(true)
+                    .message("SQL 基础校验通过")
+                    .line(null)
+                    .column(null)
+                    .statementCount(analysis.statements().size())
+                    .build();
+        } catch (BusinessException e) {
+            return invalid(e.getMessage(), 1, 1, 0);
+        } catch (Exception e) {
+            return invalid("SQL 校验失败: " + e.getMessage(), 1, 1, 0);
+        }
+    }
+
+    private FlinkSqlValidateResponse invalid(String message, int line, int column, int statementCount) {
+        return FlinkSqlValidateResponse.builder()
+                .valid(false)
+                .message(message)
+                .line(Math.max(line, 1))
+                .column(Math.max(column, 1))
+                .statementCount(statementCount)
+                .build();
     }
 
     private FlinkCluster resolvePreviewCluster() {

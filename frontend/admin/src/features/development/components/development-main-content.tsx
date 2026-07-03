@@ -10,6 +10,7 @@ import {
   type PreviewData,
   SqlEditor,
 } from '@/features/development/components/job-editor-panels';
+import type { SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
 import { JobOpsView } from '@/features/development/components/job-ops-view';
 import type { RightPanelTab } from '@/features/development/components/panel-rails';
 import type { ExtendedFlinkJob } from '@/types/extended';
@@ -48,6 +49,7 @@ interface DevelopmentMainContentProps {
   onRun: () => void;
   onRunJob: (job: FlinkJobResponse) => void;
   onSave: () => void;
+  onValidateSql: () => void;
   onSelectedOpsJobIdsChange: (ids: number[]) => void;
   onSelectionModeChange: (enabled: boolean) => void;
   onSettingsResizeStart: (event: React.MouseEvent) => void;
@@ -79,6 +81,8 @@ interface DevelopmentMainContentProps {
   sqlSchema: Record<string, string[]>;
   status?: string;
   unresolvedSqlPlaceholders: string[];
+  validatingSql: boolean;
+  sqlValidationDiagnostic?: SqlValidationDiagnostic | null;
   viewMode: 'develop' | 'ops';
 }
 
@@ -116,6 +120,7 @@ export function DevelopmentMainContent({
   onRun,
   onRunJob,
   onSave,
+  onValidateSql,
   onSelectedOpsJobIdsChange,
   onSelectionModeChange,
   onSettingsResizeStart,
@@ -147,6 +152,8 @@ export function DevelopmentMainContent({
   sqlSchema,
   status,
   unresolvedSqlPlaceholders,
+  validatingSql,
+  sqlValidationDiagnostic,
   viewMode,
 }: DevelopmentMainContentProps) {
   return (
@@ -222,10 +229,14 @@ export function DevelopmentMainContent({
                   onQuery={onPreview}
                   onRun={onRun}
                   onSave={onSave}
+                  onValidate={onValidateSql}
                   onCancel={onCancel}
                   queryDisabled={!selectedJob || previewLoading}
                   runDisabled={!selectedJob || saving}
                   saveDisabled={!selectedJob || saveDisabled}
+                  validateDisabled={!selectedJob || validatingSql}
+                  validating={validatingSql}
+                  validationDiagnostic={sqlValidationDiagnostic}
                   cancelDisabled={cancelDisabled}
                   jobName={draft.jobName || '未命名作业'}
                   jobDescription={jobDescription || ''}

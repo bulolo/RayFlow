@@ -21,9 +21,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  GetHealth200,
   GetHealth400,
-  GetHealth500
+  GetHealth500,
+  HealthResponse
 } from './sdk.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -58,9 +58,9 @@ export const getGetHealthUrl = () => {
 /**
  * @summary 健康检查
  */
-export const getHealth = async ( options?: RequestInit): Promise<GetHealth200> => {
+export const getHealth = async ( options?: RequestInit): Promise<HealthResponse> => {
 
-  return customFetch<GetHealth200>(getGetHealthUrl(),
+  return customFetch<HealthResponse>(getGetHealthUrl(),
   {
     ...options,
     method: 'GET'

@@ -5,7 +5,7 @@ export type Variable = {
   description?: string;
 };
 
-const PLACEHOLDER_PATTERN = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+const PLACEHOLDER_PATTERN = /\$\{([A-Za-z_][A-Za-z0-9_-]*)\}/g;
 
 export function extractSqlPlaceholders(sql?: string): string[] {
   if (!sql) return [];

@@ -3,7 +3,7 @@
 import React, { useRef, useState } from 'react';
 import { Calendar, Clock, History, RefreshCw, Save, Terminal } from 'lucide-react';
 import { Button } from '@/components/ui';
-import { useNotificationChannels } from '@/lib/notification-channels';
+import { useListNotificationChannels } from '@/shared/api/generated';
 import {
   initialSelectedWorkflow,
 } from '@/features/scheduler/mock-data';
@@ -26,7 +26,7 @@ import {
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
 
 export function SchedulerWorkspace() {
-  const channelsQuery = useNotificationChannels();
+  const channelsQuery = useListNotificationChannels();
   const channelsList = channelsQuery.data?.list ?? [];
 
   const [viewMode, setViewMode] = useState<'workflows' | 'designer'>('workflows');

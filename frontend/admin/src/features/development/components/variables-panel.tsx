@@ -5,7 +5,7 @@ import { Braces, Copy, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button, Modal, Field, Textarea } from '@/components/ui';
 import { normalizeVariableName } from '@/features/development/lib/variables';
 import type { VariableDraft } from '@/features/development/types';
-import type { Variable } from '@/lib/variables';
+import type { VariableResponse } from '@/shared/api/generated';
 import { toast } from 'sonner';
 
 const EMPTY_DRAFT: VariableDraft = {
@@ -21,7 +21,7 @@ interface VariablesPanelProps {
   onCreate: (draft: VariableDraft) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
   onUpdate: (id: number, draft: VariableDraft) => Promise<void>;
-  variables: Variable[];
+  variables: VariableResponse[];
 }
 
 export function VariablesPanel({
@@ -59,7 +59,7 @@ export function VariablesPanel({
     setModalOpen(true);
   }
 
-  function openEdit(variable: Variable) {
+  function openEdit(variable: VariableResponse) {
     if (!variable.id) return;
     setEditingId(variable.id);
     setDraft({

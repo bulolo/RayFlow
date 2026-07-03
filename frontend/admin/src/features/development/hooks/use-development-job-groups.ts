@@ -29,6 +29,7 @@ interface UseDevelopmentJobGroupsOptions {
   firstClusterId?: number;
   groupKeys: string[];
   jobsRefetch: () => Promise<unknown>;
+  deleteJobImmediately: (job: ExtendedFlinkJob, options?: { notify?: boolean; refetch?: boolean }) => Promise<void>;
   onDeleteJob: (job: ExtendedFlinkJob) => Promise<void>;
   onOpenCreateJob: (group?: string) => void;
   selectedJobId: number | null;
@@ -67,6 +68,7 @@ export function useDevelopmentJobGroups({
   firstClusterId,
   groupKeys,
   jobsRefetch,
+  deleteJobImmediately,
   onDeleteJob,
   onOpenCreateJob,
   selectedJobId,
@@ -559,7 +561,7 @@ export function useDevelopmentJobGroups({
       onConfirm: async () => {
         try {
           const deletableRows = rows.filter((job) => job.id);
-          await Promise.all(deletableRows.map((job) => onDeleteJob(job)));
+          await Promise.all(deletableRows.map((job) => deleteJobImmediately(job, { notify: false, refetch: false })));
           setJobGroupOverrides((prev) => {
             const next = { ...prev };
             for (const job of deletableRows) {

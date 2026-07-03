@@ -8,9 +8,11 @@ import {
   useExecuteFlinkSqlPreview,
   useListFlinkClusters,
   useListFlinkJobs,
+  useStartFlinkJob,
   useSubmitFlinkJob,
   useTriggerFlinkSavepoint,
   useUpdateFlinkJob,
+  useValidateFlinkSql,
 } from '@/shared/api/generated';
 import { Tooltip } from '@/components/ui';
 import {
@@ -24,6 +26,7 @@ import {
   VariablesPanel,
 } from '@/features/development/components';
 import { emptyJobForm, extractSqlSchema, formFromJob, formatSql } from '@/features/development/lib/job-forms';
+import type { SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
 import {
   extractSqlPlaceholders,
 } from '@/features/development/lib/variables';
@@ -123,6 +126,7 @@ export function DevelopmentWorkspace({
   } = useDevelopmentOpsState();
   const [jobGroupOverrides, setJobGroupOverrides] = useState<Record<number, string>>({});
   const [confirmDialog, setConfirmDialog] = useState<DevelopmentConfirmDialogState | null>(null);
+  const [sqlValidationDiagnostic, setSqlValidationDiagnostic] = useState<SqlValidationDiagnostic | null>(null);
 
   const clusters = useListFlinkClusters(undefined, { query: { enabled: hasToken } });
   const jobs = useListFlinkJobs({ is_pager: 0, page: 1, size: 100 }, { query: { enabled: hasToken } });
@@ -141,8 +145,10 @@ export function DevelopmentWorkspace({
   const updateJob = useUpdateFlinkJob();
   const deleteJob = useDeleteFlinkJob();
   const cancelJob = useCancelFlinkJob();
+  const startJob = useStartFlinkJob();
   const triggerSavepoint = useTriggerFlinkSavepoint();
   const previewSql = useExecuteFlinkSqlPreview();
+  const validateSql = useValidateFlinkSql();
   const {
     deletePending: deletingVariable,
     handleCreateVariable,
@@ -226,6 +232,7 @@ export function DevelopmentWorkspace({
     handleCancel,
     handleCancelJob,
     handleCreate,
+    deleteJobImmediately,
     handleDelete,
     handleEditJob,
     handleRun,
@@ -265,6 +272,7 @@ export function DevelopmentWorkspace({
     setConfirmDialog,
     setSelectedJobId,
     setSelectedOpsJobIds,
+    startJob,
     submitJob,
     triggerSavepoint,
     updateJob,
@@ -318,6 +326,7 @@ export function DevelopmentWorkspace({
     jobsRefetch: async () => {
       await Promise.all([jobs.refetch(), opsJobs.refetch()]);
     },
+    deleteJobImmediately,
     onDeleteJob: handleDelete,
     onOpenCreateJob: openCreateJob,
     selectedJobId,
@@ -368,6 +377,7 @@ export function DevelopmentWorkspace({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setDraft(formFromJob(selectedJob, firstClusterId));
     setPreviewData(null);
+    setSqlValidationDiagnostic(null);
   }, [firstClusterId, selectedJob, setPreviewData]);
 
   // This keeps local optimistic group overrides aligned with the latest server snapshot.
@@ -402,6 +412,45 @@ export function DevelopmentWorkspace({
       setDraft({ ...draft, content: formatSql(content) });
     } catch (error) {
       toast.error(getErrorMessage(error, 'SQL 格式化失败'));
+    }
+  }
+
+  function handleDraftChange(nextDraft: FlinkJobRequest) {
+    if (nextDraft.content !== draft.content) {
+      setSqlValidationDiagnostic(null);
+    }
+    setDraft(nextDraft);
+  }
+
+  async function handleValidateSql() {
+    if (!draft.clusterId) {
+      toast.error('请先选择运行集群');
+      return;
+    }
+    if (!draft.content?.trim()) {
+      toast.error('请输入 SQL 内容');
+      return;
+    }
+    try {
+      const result = await validateSql.mutateAsync({
+        data: {
+          clusterId: draft.clusterId,
+          sql: draft.content,
+        },
+      });
+      if (result.valid) {
+        setSqlValidationDiagnostic(null);
+        toast.success(result.message || `SQL 校验通过，共 ${result.statementCount ?? 0} 条语句`);
+        return;
+      }
+      setSqlValidationDiagnostic({
+        line: result.line ?? 1,
+        column: result.column ?? 1,
+        message: result.message || 'SQL 校验失败',
+      });
+      toast.error(result.message || 'SQL 校验失败');
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'SQL 校验失败'));
     }
   }
 
@@ -551,7 +600,7 @@ export function DevelopmentWorkspace({
           jobDescription={draft.description || selectedJob?.description || ''}
           onCancel={handleCancel}
           onCancelJob={handleCancelJob}
-          onChangeDraft={setDraft}
+          onChangeDraft={handleDraftChange}
           onClearPreview={() => setPreviewData(null)}
           onCollapsePreview={() => setPreviewHeight(36)}
           onCreateGroup={() => openCreateGroup()}
@@ -579,6 +628,7 @@ export function DevelopmentWorkspace({
           onRun={handleRun}
           onRunJob={handleRunJob}
           onSave={handleSave}
+          onValidateSql={handleValidateSql}
           onSelectedOpsJobIdsChange={setSelectedOpsJobIds}
           onSelectionModeChange={handleOpsSelectionModeChange}
           onSettingsResizeStart={(event) => startHorizontalResize(event, settingsWidth, setSettingsWidth, { direction: 'left', min: 320, max: 560 })}
@@ -608,8 +658,10 @@ export function DevelopmentWorkspace({
           settingsWidth={settingsWidth}
           sqlPlaceholders={sqlPlaceholders}
           sqlSchema={sqlSchema}
+          sqlValidationDiagnostic={sqlValidationDiagnostic}
           status={selectedJob?.status}
           unresolvedSqlPlaceholders={unresolvedSqlPlaceholders}
+          validatingSql={validateSql.isPending}
           viewMode={viewMode}
         />
       </div>

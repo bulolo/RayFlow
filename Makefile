@@ -11,7 +11,7 @@
 	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
-	gen-swagger gen-sdk init-test migration-new migration-verify sync-ce publish-ce-github set-version
+	gen-swagger gen-sdk init-test migrate-streampark-dim migration-new migration-verify sync-ce publish-ce-github set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -75,6 +75,7 @@ help:
 	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
 	@echo "  make init-test           初始化全部测试数据"
+	@echo "  make migrate-streampark-dim 迁移 StreamPark dim 标签作业到开发作业 (默认 dry-run)"
 	@echo "  make migration-new desc=add_xxx  按当前版本分支创建 Flyway migration 模板"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
@@ -305,6 +306,9 @@ init-test:
 	fi
 	@$(DEV_COMPOSE) exec -T -e PGOPTIONS='-c client_min_messages=warning' postgres psql -q -U rayflow -d rayflow < "$(TEST_SQL)"
 	@echo "✅ [RayFlow] 全部测试数据已初始化"
+
+migrate-streampark-dim:
+	@SOURCE_TAG=dim python3 scripts/migrate_streampark_jobs.py
 
 migration-new:
 	@./scripts/create_migration.sh "$(desc)"
