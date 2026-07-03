@@ -110,7 +110,6 @@ services:
       - "5433:5432"
     volumes:
       - rayflow_pgdata:/var/lib/postgresql/data
-      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U rayflow"]
       interval: 5s

@@ -1,41 +1,11 @@
 -- ==============================================================================
 -- RayFlow 测试数据初始化脚本
--- 依赖: scripts/init-db.sql 已完成基础表结构初始化
+-- 约束:
+--   1. 仅允许初始化测试/示例数据
+--   2. 禁止在本文件中维护表结构, 所有 DDL 必须通过 Flyway migration 维护
 -- ==============================================================================
 
 \set ON_ERROR_STOP on
-
-CREATE TABLE IF NOT EXISTS rf_starrocks_connection (
-    id                  BIGSERIAL PRIMARY KEY,
-    connection_name     VARCHAR(128) NOT NULL,
-    fe_address          VARCHAR(256) NOT NULL,
-    query_port          INT          NOT NULL DEFAULT 9030,
-    username            VARCHAR(128) NOT NULL,
-    password            VARCHAR(256),
-    default_database    VARCHAR(128) NOT NULL DEFAULT 'default',
-    status              VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
-    description         TEXT,
-    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
-    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted             INT          NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS rf_fluss_cluster (
-    id                  BIGSERIAL PRIMARY KEY,
-    cluster_name        VARCHAR(128) NOT NULL,
-    bootstrap_servers   VARCHAR(512) NOT NULL,
-    default_database    VARCHAR(128) NOT NULL DEFAULT 'default',
-    status              VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
-    description         TEXT,
-    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
-    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted             INT          NOT NULL DEFAULT 0
-);
-
-ALTER TABLE rf_fluss_topic ADD COLUMN IF NOT EXISTS cluster_id BIGINT;
-ALTER TABLE rf_fluss_topic DROP COLUMN IF EXISTS catalog_id;
 
 -- ------------------------------------------------------------------------------
 -- 默认组织
