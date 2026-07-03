@@ -7,8 +7,9 @@ const proxyTarget =
   'http://127.0.0.1:3000';
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
   turbopack: {
-    root: path.resolve(process.cwd(), '../..'),
+    root: path.resolve(process.cwd()),
   },
   modularizeImports: {
     'lucide-react': {

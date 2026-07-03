@@ -22,11 +22,11 @@ services:
       - postgres
       - redis
 
-  frontend:
+  admin:
     build:
-      context: ..
-      dockerfile: deploy/Dockerfile.frontend
-    container_name: rayflow_frontend
+      context: ../frontend/admin
+      dockerfile: Dockerfile.prod
+    container_name: rayflow_admin
     depends_on:
       - backend
 
@@ -39,7 +39,7 @@ services:
       - ./nginx/prod.conf:/etc/nginx/conf.d/default.conf
     depends_on:
       - backend
-      - frontend
+      - admin
 
   postgres:
     image: postgres:16-alpine

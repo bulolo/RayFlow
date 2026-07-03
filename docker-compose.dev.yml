@@ -39,14 +39,13 @@ services:
   # Admin Frontend (Next.js)
   admin:
     build:
-      context: .
-      dockerfile: frontend/admin/Dockerfile.dev
+      context: ./frontend/admin
+      dockerfile: Dockerfile.dev
     container_name: rayflow_admin_dev
     command: sh -c "corepack enable && pnpm install && pnpm dev"
     volumes:
-      - ./frontend/admin:/workspace/frontend/admin
-      - /workspace/node_modules
-      - /workspace/frontend/admin/node_modules
+      - ./frontend/admin:/app
+      - /app/node_modules
     environment:
       - NEXT_PUBLIC_API_BASE_URL=
       - NEXT_PUBLIC_APP_VERSION=0.0.2
