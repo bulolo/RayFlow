@@ -4,7 +4,7 @@ import type React from 'react';
 import { AlertCircle, Clock, GitBranch, Link2, Play, Plus, Settings, Sliders, Terminal, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
-import { atomicJobs } from '@/features/scheduler/mock-data';
+import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import type { Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 
 function schedulerStatusLabel(status?: string) {
@@ -157,6 +157,7 @@ export function WorkflowListView({
 
 export function WorkflowDesignerView({
   canvasRef,
+  atomicJobs,
   connectingFromId,
   debugConsoleOpen,
   debugLogs,
@@ -175,6 +176,7 @@ export function WorkflowDesignerView({
   onNodeMouseDown,
   onToggleEdgeStrategy,
 }: {
+  atomicJobs: AtomicSchedulerJob[];
   canvasRef: React.RefObject<HTMLDivElement | null>;
   connectingFromId: string | null;
   debugConsoleOpen: boolean;
@@ -189,7 +191,7 @@ export function WorkflowDesignerView({
   onCloseConsole: () => void;
   onDeleteEdge: (edge: WorkflowEdge) => void;
   onDeleteNode: (nodeId: string) => void;
-  onDragStartFromPool: (event: React.DragEvent, job: (typeof atomicJobs)[number]) => void;
+  onDragStartFromPool: (event: React.DragEvent, job: AtomicSchedulerJob) => void;
   onNodeConfigOpen: (node: WorkflowNode) => void;
   onNodeMouseDown: (event: React.MouseEvent, nodeId: string) => void;
   onToggleEdgeStrategy: (event: React.MouseEvent, edge: WorkflowEdge) => void;
@@ -203,9 +205,9 @@ export function WorkflowDesignerView({
             <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">按住作业并拖到右侧画布，松开即可添加节点。</p>
           </div>
           <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto pr-1 select-none">
-            {atomicJobs.map((job) => (
+            {atomicJobs.length ? atomicJobs.map((job) => (
               <div
-                key={job.name}
+                key={job.id}
                 draggable={!isDebugging}
                 onDragStart={(event) => onDragStartFromPool(event, job)}
                 className={`group flex min-w-0 w-full flex-col gap-1 rounded-lg border border-border bg-zinc-50/50 p-3 transition-all ${isDebugging ? 'cursor-not-allowed opacity-50' : 'cursor-grab shadow-sm hover:-translate-y-0.5 hover:border-primary/20 hover:bg-white hover:shadow-md active:cursor-grabbing'}`}
@@ -216,7 +218,11 @@ export function WorkflowDesignerView({
                 </div>
                 <span className="block w-full truncate pl-12 text-xs text-muted-foreground" title={job.desc}>{job.desc}</span>
               </div>
-            ))}
+            )) : (
+              <div className="rounded-lg border border-dashed border-border bg-slate-50/70 p-4 text-center text-xs font-medium text-muted-foreground">
+                暂无可编排的 Flink 作业，请先在开发运维中创建作业。
+              </div>
+            )}
           </div>
         </div>
 

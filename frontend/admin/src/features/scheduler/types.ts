@@ -18,6 +18,7 @@ export interface Workflow {
 
 export interface WorkflowNode {
   id: string;
+  flinkJobId: number;
   jobName: string;
   type: 'SQL' | 'JAR';
   status: 'SUCCESS' | 'RUNNING' | 'PENDING' | 'FAILED' | 'IDLE';

@@ -85,6 +85,142 @@ export interface StarRocksConnectionRequest {
   description?: string;
 }
 
+export interface SchedulerWorkflowRequest {
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  workflowName: string;
+  description?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  cron?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  period?: string;
+  timezone?: string;
+  /** @pattern ACTIVE|PAUSED */
+  status?: string;
+  /** @pattern TOPOLOGY|SERIAL_QUEUE */
+  executionMode?: string;
+  /** @pattern BLOCK_ALL|CONTINUE_NEXT */
+  failureStrategy?: string;
+  /** @pattern SERIAL_RUNS|CONCURRENT */
+  concurrentPolicy?: string;
+  alertChannelId?: number;
+}
+
+export interface SchedulerWorkflowResponse {
+  id?: number;
+  workflowName?: string;
+  description?: string;
+  cron?: string;
+  period?: string;
+  timezone?: string;
+  status?: string;
+  executionMode?: string;
+  failureStrategy?: string;
+  concurrentPolicy?: string;
+  alertChannelId?: number;
+  nodeCount?: number;
+  latestVersion?: string;
+  latestExecutionStatus?: string;
+  lastRunTime?: string;
+  nextRunTime?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface SchedulerNodeRequest {
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  nodeKey: string;
+  flinkJobId: number;
+  /** @minimum 0 */
+  maxRetries?: number;
+  /** @minimum 1 */
+  retryInterval?: number;
+  /** @minimum 0 */
+  timeoutMinutes?: number;
+  /** @pattern ALARM_ONLY|KILL_AND_ALARM */
+  onTimeout?: string;
+  /** @minimum 0 */
+  positionX?: number;
+  /** @minimum 0 */
+  positionY?: number;
+}
+
+export interface SchedulerEdgeRequest {
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  fromNodeKey: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  toNodeKey: string;
+  /** @pattern WAIT_SUCCESS|WAIT_ENDED|WAIT_FAILED */
+  strategy?: string;
+}
+
+export interface SchedulerVariableRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     * @pattern [A-Za-z_][A-Za-z0-9_\-]*
+     */
+  variableKey: string;
+  variableValue?: string;
+}
+
+export interface SchedulerDefinitionRequest {
+  nodes?: SchedulerNodeRequest[];
+  edges?: SchedulerEdgeRequest[];
+  variables?: SchedulerVariableRequest[];
+}
+
+export interface SchedulerNodeResponse {
+  id?: number;
+  nodeKey?: string;
+  flinkJobId?: number;
+  jobName?: string;
+  jobType?: string;
+  maxRetries?: number;
+  retryInterval?: number;
+  timeoutMinutes?: number;
+  onTimeout?: string;
+  positionX?: number;
+  positionY?: number;
+}
+
+export interface SchedulerEdgeResponse {
+  id?: number;
+  fromNodeKey?: string;
+  toNodeKey?: string;
+  strategy?: string;
+}
+
+export interface SchedulerVariableResponse {
+  id?: number;
+  variableKey?: string;
+  variableValue?: string;
+}
+
+export interface SchedulerDefinitionResponse {
+  workflow?: SchedulerWorkflowResponse;
+  nodes?: SchedulerNodeResponse[];
+  edges?: SchedulerEdgeResponse[];
+  variables?: SchedulerVariableResponse[];
+}
+
 export interface TenantRequest {
   /**
      * @minLength 0
@@ -312,6 +448,37 @@ export interface UserCreateRequest {
   status?: number;
 }
 
+export interface SchedulerValidationResponse {
+  valid?: boolean;
+  errors?: string[];
+  warnings?: string[];
+}
+
+export interface SchedulerExecutionResponse {
+  id?: number;
+  workflowId?: number;
+  versionId?: number;
+  triggerType?: string;
+  status?: string;
+  message?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  createdAt?: string;
+}
+
+export interface SchedulerVersionRequest {
+  remark?: string;
+}
+
+export interface SchedulerVersionResponse {
+  id?: number;
+  workflowId?: number;
+  versionNo?: number;
+  versionName?: string;
+  remark?: string;
+  createdAt?: string;
+}
+
 export interface FlinkSqlValidateRequest {
   clusterId: number;
   sql: string;
@@ -465,6 +632,16 @@ export interface PageResponseStarRocksConnectionResponse {
   pagination?: Pagination;
 }
 
+export interface PageResponseSchedulerWorkflowResponse {
+  list?: SchedulerWorkflowResponse[];
+  pagination?: Pagination;
+}
+
+export interface PageResponseSchedulerExecutionResponse {
+  list?: SchedulerExecutionResponse[];
+  pagination?: Pagination;
+}
+
 export interface PaimonCatalogResponse {
   id?: number;
   catalogName?: string;
@@ -601,6 +778,28 @@ export type DeleteStarRocksConnection200 = { [key: string]: unknown };
 export type DeleteStarRocksConnection400 = { [key: string]: unknown };
 
 export type DeleteStarRocksConnection500 = { [key: string]: unknown };
+
+export type GetSchedulerWorkflow400 = { [key: string]: unknown };
+
+export type GetSchedulerWorkflow500 = { [key: string]: unknown };
+
+export type UpdateSchedulerWorkflow400 = { [key: string]: unknown };
+
+export type UpdateSchedulerWorkflow500 = { [key: string]: unknown };
+
+export type DeleteSchedulerWorkflow200 = { [key: string]: unknown };
+
+export type DeleteSchedulerWorkflow400 = { [key: string]: unknown };
+
+export type DeleteSchedulerWorkflow500 = { [key: string]: unknown };
+
+export type GetSchedulerWorkflowDefinition400 = { [key: string]: unknown };
+
+export type GetSchedulerWorkflowDefinition500 = { [key: string]: unknown };
+
+export type UpdateSchedulerWorkflowDefinition400 = { [key: string]: unknown };
+
+export type UpdateSchedulerWorkflowDefinition500 = { [key: string]: unknown };
 
 export type UpdatePlatformTenant400 = { [key: string]: unknown };
 
@@ -752,6 +951,34 @@ export type CreateStarRocksConnection500 = { [key: string]: unknown };
 export type CheckStarRocksConnection400 = { [key: string]: unknown };
 
 export type CheckStarRocksConnection500 = { [key: string]: unknown };
+
+export type ListSchedulerWorkflowsParams = {
+is_pager?: number;
+page?: number;
+size?: number;
+keyword?: string;
+status?: string;
+};
+
+export type ListSchedulerWorkflows400 = { [key: string]: unknown };
+
+export type ListSchedulerWorkflows500 = { [key: string]: unknown };
+
+export type CreateSchedulerWorkflow400 = { [key: string]: unknown };
+
+export type CreateSchedulerWorkflow500 = { [key: string]: unknown };
+
+export type ValidateSchedulerWorkflow400 = { [key: string]: unknown };
+
+export type ValidateSchedulerWorkflow500 = { [key: string]: unknown };
+
+export type RunSchedulerWorkflow400 = { [key: string]: unknown };
+
+export type RunSchedulerWorkflow500 = { [key: string]: unknown };
+
+export type PublishSchedulerWorkflow400 = { [key: string]: unknown };
+
+export type PublishSchedulerWorkflow500 = { [key: string]: unknown };
 
 export type ListPlatformTenantsParams = {
 is_pager?: number;
@@ -927,6 +1154,22 @@ keyword?: string;
 export type ListMyTenants400 = { [key: string]: unknown };
 
 export type ListMyTenants500 = { [key: string]: unknown };
+
+export type ListSchedulerWorkflowVersions400 = { [key: string]: unknown };
+
+export type ListSchedulerWorkflowVersions500 = { [key: string]: unknown };
+
+export type ListSchedulerExecutionsParams = {
+is_pager?: number;
+page?: number;
+size?: number;
+workflowId?: number;
+status?: string;
+};
+
+export type ListSchedulerExecutions400 = { [key: string]: unknown };
+
+export type ListSchedulerExecutions500 = { [key: string]: unknown };
 
 export type GetHealth400 = { [key: string]: unknown };
 

@@ -1,9 +1,16 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { initialWorkflows } from '@/features/scheduler/mock-data';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  getListSchedulerWorkflowsQueryKey,
+  useCreateSchedulerWorkflow,
+  useDeleteSchedulerWorkflow,
+  useListSchedulerWorkflows,
+  useUpdateSchedulerWorkflow,
+} from '@/shared/api/generated';
+import { toWorkflow, toWorkflowRequest } from '@/features/scheduler/api-adapters';
 import type { Workflow } from '@/features/scheduler/types';
-import { createWorkflow } from '@/features/scheduler/utils';
 
 interface UseSchedulerWorkflowStateOptions {
   selectedWorkflow: Workflow | null;
@@ -16,6 +23,7 @@ export function useSchedulerWorkflowState({
   setSelectedWorkflow,
   showToast,
 }: UseSchedulerWorkflowStateOptions) {
+  const queryClient = useQueryClient();
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [newWorkflowDesc, setNewWorkflowDesc] = useState('');
@@ -26,23 +34,30 @@ export function useSchedulerWorkflowState({
   const [workflowPageSize, setWorkflowPageSize] = useState(10);
   const [workflowToConfig, setWorkflowToConfig] = useState<Workflow | null>(null);
   const [workflowToDelete, setWorkflowToDelete] = useState<Workflow | null>(null);
-  const [workflowsList, setWorkflowsList] = useState<Workflow[]>(initialWorkflows);
+  const workflowsQuery = useListSchedulerWorkflows({
+    is_pager: 1,
+    keyword: workflowKeyword || undefined,
+    page: workflowPage,
+    size: workflowPageSize,
+  });
+  const createWorkflowMutation = useCreateSchedulerWorkflow();
+  const updateWorkflowMutation = useUpdateSchedulerWorkflow();
+  const deleteWorkflowMutation = useDeleteSchedulerWorkflow();
 
-  const filteredWorkflows = useMemo(() => {
-    const keyword = workflowKeyword.trim().toLowerCase();
-    if (!keyword) return workflowsList;
-    return workflowsList.filter((workflow) =>
-      [workflow.name, workflow.description, workflow.period, workflow.cron, workflow.status]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(keyword),
-    );
-  }, [workflowKeyword, workflowsList]);
+  const workflowsList = useMemo(
+    () => (workflowsQuery.data?.list ?? []).map(toWorkflow),
+    [workflowsQuery.data?.list],
+  );
 
-  const workflowTotal = filteredWorkflows.length;
-  const workflowPageCount = Math.max(1, Math.ceil(workflowTotal / workflowPageSize));
-  const workflowRows = filteredWorkflows.slice((workflowPage - 1) * workflowPageSize, workflowPage * workflowPageSize);
+  const filteredWorkflows = workflowsList;
+
+  const workflowTotal = workflowsQuery.data?.pagination?.total ?? filteredWorkflows.length;
+  const workflowPageCount = Math.max(1, workflowsQuery.data?.pagination?.pages ?? 1);
+  const workflowRows = filteredWorkflows;
+
+  function invalidateWorkflows() {
+    void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
+  }
 
   function handleOpenCreateModal() {
     setNewWorkflowName('');
@@ -50,22 +65,37 @@ export function useSchedulerWorkflowState({
     setCreateModalOpen(true);
   }
 
-  function handleConfirmCreateWorkflow() {
+  async function handleConfirmCreateWorkflow() {
     if (!newWorkflowName.trim()) {
       showToast('请填写工作流名称');
       return;
     }
 
-    const baseWorkflow = createWorkflow(workflowsList);
     const newWorkflow: Workflow = {
-      ...baseWorkflow,
+      id: 0,
       name: newWorkflowName.trim(),
-      description: newWorkflowDesc.trim() || baseWorkflow.description,
+      description: newWorkflowDesc.trim(),
+      cron: '0 0 12 * * ?',
+      period: '每天 12:00',
+      status: 'PAUSED',
+      nodeCount: 0,
+      lastRunTime: '-',
+      nextRunTime: '-',
+      successRate: '100%',
+      executionMode: 'TOPOLOGY',
+      failureStrategy: 'BLOCK_ALL',
+      concurrentPolicy: 'SERIAL_RUNS',
+      variables: [],
     };
 
-    setWorkflowsList((prev) => [...prev, newWorkflow]);
-    setCreateModalOpen(false);
-    showToast('新建工作流成功');
+    try {
+      await createWorkflowMutation.mutateAsync({ data: toWorkflowRequest(newWorkflow) });
+      invalidateWorkflows();
+      setCreateModalOpen(false);
+      showToast('新建工作流成功');
+    } catch {
+      showToast('新建工作流失败');
+    }
   }
 
   function handleRequestDelete(workflow: Workflow) {
@@ -73,21 +103,37 @@ export function useSchedulerWorkflowState({
     setDeleteConfirmOpen(true);
   }
 
-  function handleConfirmDeleteWorkflow() {
+  async function handleConfirmDeleteWorkflow() {
     if (!workflowToDelete) return;
-    setWorkflowsList((prev) => prev.filter((workflow) => workflow.id !== workflowToDelete.id));
-    if (selectedWorkflow?.id === workflowToDelete.id) {
-      setSelectedWorkflow(null);
+    try {
+      await deleteWorkflowMutation.mutateAsync({ id: workflowToDelete.id });
+      invalidateWorkflows();
+      if (selectedWorkflow?.id === workflowToDelete.id) {
+        setSelectedWorkflow(null);
+      }
+      setDeleteConfirmOpen(false);
+      setWorkflowToDelete(null);
+      showToast('工作流已成功删除！');
+    } catch {
+      showToast('删除工作流失败');
     }
-    setDeleteConfirmOpen(false);
-    setWorkflowToDelete(null);
-    showToast('工作流已成功删除！');
   }
 
-  function handleToggleWorkflowStatus(workflow: Workflow) {
+  async function handleToggleWorkflowStatus(workflow: Workflow) {
     const nextStatus = workflow.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
-    setWorkflowsList((prev) => prev.map((item) => (item.id === workflow.id ? { ...item, status: nextStatus } : item)));
-    showToast(`工作流已${nextStatus === 'ACTIVE' ? '开启自动调度' : '暂停调度托管'}`);
+    try {
+      const updated = await updateWorkflowMutation.mutateAsync({
+        id: workflow.id,
+        data: toWorkflowRequest({ ...workflow, status: nextStatus }),
+      });
+      invalidateWorkflows();
+      if (selectedWorkflow?.id === workflow.id) {
+        setSelectedWorkflow({ ...toWorkflow(updated), variables: selectedWorkflow.variables });
+      }
+      showToast(`工作流已${nextStatus === 'ACTIVE' ? '开启自动调度' : '暂停调度托管'}`);
+    } catch {
+      showToast('切换工作流状态失败');
+    }
   }
 
   function handleWorkflowSearchChange(value: string) {
@@ -105,14 +151,22 @@ export function useSchedulerWorkflowState({
     setScheduleModalOpen(true);
   }
 
-  function handleSaveScheduleConfig() {
+  async function handleSaveScheduleConfig() {
     if (!workflowToConfig) return;
-    setWorkflowsList((prev) => prev.map((workflow) => (workflow.id === workflowToConfig.id ? workflowToConfig : workflow)));
-    if (selectedWorkflow?.id === workflowToConfig.id) {
-      setSelectedWorkflow(workflowToConfig);
+    try {
+      const updated = await updateWorkflowMutation.mutateAsync({
+        id: workflowToConfig.id,
+        data: toWorkflowRequest(workflowToConfig),
+      });
+      invalidateWorkflows();
+      if (selectedWorkflow?.id === workflowToConfig.id) {
+        setSelectedWorkflow({ ...toWorkflow(updated), variables: workflowToConfig.variables });
+      }
+      setScheduleModalOpen(false);
+      showToast('调度定时与变量参数配置保存成功');
+    } catch {
+      showToast('保存调度配置失败');
     }
-    setScheduleModalOpen(false);
-    showToast('调度定时与变量参数配置保存成功');
   }
 
   return {
@@ -139,7 +193,7 @@ export function useSchedulerWorkflowState({
     setWorkflowPage,
     setWorkflowToConfig,
     setWorkflowToDelete,
-    setWorkflowsList,
+    workflowsLoading: workflowsQuery.isLoading,
     workflowKeyword,
     workflowPage,
     workflowPageCount,

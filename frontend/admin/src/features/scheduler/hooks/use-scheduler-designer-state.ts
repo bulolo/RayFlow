@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type RefObject } from 'react';
-import { atomicJobs, initialDesignerEdges, initialDesignerNodes } from '@/features/scheduler/mock-data';
+import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import type { VersionSnapshot, Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import { edgeStrategyLabel, nextEdgeStrategy, wouldCauseCycle } from '@/features/scheduler/utils';
 
@@ -31,8 +31,8 @@ export function useSchedulerDesignerState({
   const [connectingFromId, setConnectingFromId] = useState<string | null>(null);
   const [debugConsoleOpen, setDebugConsoleOpen] = useState(false);
   const [debugLogs, setDebugLogs] = useState<string[]>([]);
-  const [designerEdges, setDesignerEdges] = useState<WorkflowEdge[]>(initialDesignerEdges);
-  const [designerNodes, setDesignerNodes] = useState<WorkflowNode[]>(initialDesignerNodes);
+  const [designerEdges, setDesignerEdges] = useState<WorkflowEdge[]>([]);
+  const [designerNodes, setDesignerNodes] = useState<WorkflowNode[]>([]);
   const [isDebugging, setIsDebugging] = useState(false);
   const [nodeConfigModalOpen, setNodeConfigModalOpen] = useState(false);
   const [nodeToConfig, setNodeToConfig] = useState<WorkflowNode | null>(null);
@@ -66,7 +66,7 @@ export function useSchedulerDesignerState({
     document.addEventListener('mouseup', handleMouseUp);
   };
 
-  const handleDragStartFromPool = (event: React.DragEvent, job: (typeof atomicJobs)[number]) => {
+  const handleDragStartFromPool = (event: React.DragEvent, job: AtomicSchedulerJob) => {
     event.dataTransfer.setData('application/json', JSON.stringify(job));
   };
 
@@ -77,13 +77,14 @@ export function useSchedulerDesignerState({
     try {
       const jobDataStr = event.dataTransfer.getData('application/json');
       if (!jobDataStr) return;
-      const job = JSON.parse(jobDataStr) as (typeof atomicJobs)[number];
+      const job = JSON.parse(jobDataStr) as AtomicSchedulerJob;
       const rect = canvasRef.current.getBoundingClientRect();
       const x = Math.max(10, event.clientX - rect.left - 100);
       const y = Math.max(10, event.clientY - rect.top - 60);
 
       const newNode: WorkflowNode = {
         id: String(Date.now()),
+        flinkJobId: job.id,
         jobName: job.name,
         type: job.type as WorkflowNode['type'],
         status: 'IDLE',
@@ -183,53 +184,67 @@ export function useSchedulerDesignerState({
       {
         delay: 2200,
         action: () => {
-          const node1 = designerNodes.find((node) => node.id === '1');
+          const node1 = designerNodes[0];
           const maxRet = node1?.maxRetries ?? 3;
-          setDesignerNodes((prev) => prev.map((node) => (node.id === '1' ? { ...node, status: 'RUNNING', duration: '正在执行...' } : node)));
-          setDebugLogs((prev) => [...prev, `[${formatTime()}] [ods-user-log-sync] [INFO] 正在初始化 Flink SQL Client 并解析 SQL 文件...`]);
-          setDebugLogs((prev) => [...prev, `[${formatTime()}] [ods-user-log-sync] [INFO] 已自动插值替换 Flink SQL 中绑定的变量 \${dt} => '2026-06-29'`]);
-          setDebugLogs((prev) => [...prev, `[${formatTime()}] [ods-user-log-sync] [INFO] 提交批处理任务至 Flink Cluster. Client JobID: f8a3d90e2b. 重试策略: 最大重试 ${maxRet} 次, 间隔 ${node1?.retryInterval ?? 30}s`]);
+          setDesignerNodes((prev) => prev.map((node) => (node.id === node1?.id ? { ...node, status: 'RUNNING', duration: '正在执行...' } : node)));
+          setDebugLogs((prev) => [...prev, `[${formatTime()}] [${node1?.jobName ?? 'node'}] [INFO] 已创建后端调度运行实例，执行引擎待接入。`]);
+          setDebugLogs((prev) => [...prev, `[${formatTime()}] [${node1?.jobName ?? 'node'}] [INFO] 重试策略: 最大重试 ${maxRet} 次, 间隔 ${node1?.retryInterval ?? 60}s`]);
         },
       },
       {
         delay: 4500,
         action: () => {
-          setDesignerNodes((prev) => prev.map((node) => (node.id === '1' ? { ...node, status: 'SUCCESS', duration: '1.8s' } : node)));
-          setDebugLogs((prev) => [...prev, `[${formatTime()}] [ods-user-log-sync] [SUCCESS] Flink SQL 批运行完毕，数据写出到 ODS 黑洞接收器! 任务结束，耗时 1.8s.`]);
-          setDebugLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] 检测到上游连接线依赖条件: WAIT_SUCCESS (成功触发). 正在拉起节点 2: dwd-click-event-cleanup ...`]);
-          setDesignerNodes((prev) => prev.map((node) => (node.id === '2' ? { ...node, status: 'RUNNING', duration: '正在执行...' } : node)));
+          const first = designerNodes[0];
+          const second = designerNodes[1];
+          setDesignerNodes((prev) => prev.map((node) => (node.id === first?.id ? { ...node, status: 'SUCCESS', duration: '1.8s' } : node)));
+          setDebugLogs((prev) => [...prev, `[${formatTime()}] [${first?.jobName ?? 'node'}] [SUCCESS] 调试模拟节点完成。`]);
+          if (second) {
+            setDebugLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] 检测到下游依赖，正在拉起节点: ${second.jobName} ...`]);
+            setDesignerNodes((prev) => prev.map((node) => (node.id === second.id ? { ...node, status: 'RUNNING', duration: '正在执行...' } : node)));
+          }
         },
       },
       {
         delay: 6500,
         action: () => {
-          const node2 = designerNodes.find((node) => node.id === '2');
-          setDebugLogs((prev) => [...prev, `[${formatTime()}] [dwd-click-event-cleanup] [INFO] 正在解析 Main Class 入口类: com.example.RayFlowJobMain`]);
-          setDebugLogs((prev) => [...prev, `[${formatTime()}] [dwd-click-event-cleanup] [INFO] 正在读取后端 JAR 包本地缓存. 大小: 14.2 MB`]);
-          setDebugLogs((prev) => [...prev, `[${formatTime()}] [dwd-click-event-cleanup] [INFO] 提交流式拓扑图成功. Flink Cluster JobID: jar-942ba31f. 限时: ${node2?.timeoutMinutes ?? 30} 分钟`]);
+          const node2 = designerNodes[1];
+          if (node2) {
+            setDebugLogs((prev) => [...prev, `[${formatTime()}] [${node2.jobName}] [INFO] 调试模拟执行中，限时: ${node2.timeoutMinutes ?? 0} 分钟`]);
+          }
         },
       },
       {
         delay: 8500,
         action: () => {
-          setDesignerNodes((prev) => prev.map((node) => (node.id === '2' ? { ...node, status: 'SUCCESS', duration: '2.1s' } : node)));
-          setDebugLogs((prev) => [...prev, `[${formatTime()}] [dwd-click-event-cleanup] [SUCCESS] JAR 任务执行通过！状态：已完成，耗时 2.1s。`]);
-          setDebugLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] 检测到下游连接线依赖条件: WAIT_SUCCESS (成功触发). 正在拉起节点 3: flink-sql-select-preview-demo ...`]);
-          setDesignerNodes((prev) => prev.map((node) => (node.id === '3' ? { ...node, status: 'RUNNING', duration: '正在执行...' } : node)));
+          const second = designerNodes[1];
+          const third = designerNodes[2];
+          if (second) {
+            setDesignerNodes((prev) => prev.map((node) => (node.id === second.id ? { ...node, status: 'SUCCESS', duration: '2.1s' } : node)));
+            setDebugLogs((prev) => [...prev, `[${formatTime()}] [${second.jobName}] [SUCCESS] 调试模拟节点完成。`]);
+          }
+          if (third) {
+            setDebugLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] 检测到下游依赖，正在拉起节点: ${third.jobName} ...`]);
+            setDesignerNodes((prev) => prev.map((node) => (node.id === third.id ? { ...node, status: 'RUNNING', duration: '正在执行...' } : node)));
+          }
         },
       },
       {
         delay: 10500,
         action: () => {
-          setDebugLogs((prev) => [...prev, `[${formatTime()}] [flink-sql-select-preview-demo] [INFO] 正在建立 Flink 调试结果临时数据接收管道...`]);
-          setDebugLogs((prev) => [...prev, `[${formatTime()}] [flink-sql-select-preview-demo] [INFO] SQL 任务提交成功，状态：运行中`]);
+          const third = designerNodes[2];
+          if (third) {
+            setDebugLogs((prev) => [...prev, `[${formatTime()}] [${third.jobName}] [INFO] 调试模拟执行中。`]);
+          }
         },
       },
       {
         delay: 12000,
         action: () => {
-          setDesignerNodes((prev) => prev.map((node) => (node.id === '3' ? { ...node, status: 'SUCCESS', duration: '1.2s' } : node)));
-          setDebugLogs((prev) => [...prev, `[${formatTime()}] [flink-sql-select-preview-demo] [SUCCESS] 实时指标接收管道就绪！任务结束，耗时 1.2s.`]);
+          const third = designerNodes[2];
+          if (third) {
+            setDesignerNodes((prev) => prev.map((node) => (node.id === third.id ? { ...node, status: 'SUCCESS', duration: '1.2s' } : node)));
+            setDebugLogs((prev) => [...prev, `[${formatTime()}] [${third.jobName}] [SUCCESS] 调试模拟节点完成。`]);
+          }
           setDebugLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] [SUCCESS] 恭喜！工作流中的所有 DAG 任务节点均运行成功，调度流程流转完成，状态: SUCCESS`]);
 
           if (selectedWorkflow.alertChannelId) {
@@ -261,20 +276,7 @@ export function useSchedulerDesignerState({
     setDebugConsoleOpen(true);
   };
 
-  const openWorkflowDesigner = (workflow: Workflow) => {
-    if (workflow.id === 1) {
-      setDesignerNodes([
-        { id: '1', jobName: 'ods-user-log-sync', type: 'SQL', status: 'SUCCESS', duration: '2m 14s', x: 30, y: 150, maxRetries: 3, retryInterval: 30, timeoutMinutes: 15, onTimeout: 'ALARM_ONLY' },
-        { id: '2', jobName: 'dwd-click-event-cleanup', type: 'JAR', status: 'RUNNING', duration: '处理中...', x: 300, y: 70, maxRetries: 0, retryInterval: 60, timeoutMinutes: 30, onTimeout: 'KILL_AND_ALARM' },
-        { id: '3', jobName: 'flink-sql-select-preview-demo', type: 'SQL', status: 'PENDING', duration: '挂起中', x: 570, y: 150, maxRetries: 2, retryInterval: 120, timeoutMinutes: 0, onTimeout: 'ALARM_ONLY' },
-      ]);
-      setDesignerEdges([
-        { from: '1', to: '2', strategy: 'WAIT_SUCCESS' },
-        { from: '2', to: '3', strategy: 'WAIT_SUCCESS' },
-      ]);
-      return;
-    }
-
+  const openWorkflowDesigner = () => {
     setDesignerNodes([]);
     setDesignerEdges([]);
   };

@@ -2,8 +2,17 @@
 
 import React, { useRef, useState } from 'react';
 import { Calendar, Clock, History, RefreshCw, Save, Terminal } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui';
-import { useListNotificationChannels } from '@/shared/api/generated';
+import {
+  getListSchedulerWorkflowsQueryKey,
+  getSchedulerWorkflowDefinition,
+  useListFlinkJobs,
+  useListNotificationChannels,
+  useRunSchedulerWorkflow,
+  useUpdateSchedulerWorkflowDefinition,
+} from '@/shared/api/generated';
+import { toAtomicJob, toDefinitionRequest, toEdge, toNode, toWorkflowFromDefinition } from '@/features/scheduler/api-adapters';
 import {
   initialSelectedWorkflow,
 } from '@/features/scheduler/mock-data';
@@ -26,8 +35,13 @@ import {
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
 
 export function SchedulerWorkspace() {
+  const queryClient = useQueryClient();
   const channelsQuery = useListNotificationChannels();
   const channelsList = channelsQuery.data?.list ?? [];
+  const flinkJobsQuery = useListFlinkJobs({ is_pager: 0, page: 1, size: 100 });
+  const atomicJobs = (flinkJobsQuery.data?.list ?? []).map(toAtomicJob).filter((job): job is NonNullable<typeof job> => Boolean(job));
+  const updateDefinitionMutation = useUpdateSchedulerWorkflowDefinition();
+  const runWorkflowMutation = useRunSchedulerWorkflow();
 
   const [viewMode, setViewMode] = useState<'workflows' | 'designer'>('workflows');
   const [selectedWorkflow, setSelectedWorkflow] = useState<Workflow | null>(initialSelectedWorkflow);
@@ -95,7 +109,6 @@ export function SchedulerWorkspace() {
     setWorkflowPage,
     setWorkflowToConfig,
     setWorkflowToDelete,
-    setWorkflowsList,
     workflowKeyword,
     workflowPage,
     workflowPageCount,
@@ -124,9 +137,25 @@ export function SchedulerWorkspace() {
     designerNodes,
     selectedWorkflow,
     setSelectedWorkflow,
-    setWorkflowsList,
     showToast,
   });
+
+  async function saveCurrentDefinition(workflow = selectedWorkflow) {
+    if (!workflow) return false;
+    try {
+      const definition = await updateDefinitionMutation.mutateAsync({
+        id: workflow.id,
+        data: toDefinitionRequest(workflow, designerNodes, designerEdges),
+      });
+      const nextWorkflow = toWorkflowFromDefinition(definition);
+      if (nextWorkflow) setSelectedWorkflow(nextWorkflow);
+      void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
+      return true;
+    } catch {
+      showToast('保存 DAG 编排失败，请检查节点和依赖');
+      return false;
+    }
+  }
 
   return (
     <main className="min-h-0 overflow-y-auto px-6 py-6 lg:px-8 animate-in fade-in-50 duration-200">
@@ -187,7 +216,16 @@ export function SchedulerWorkspace() {
               控制与变量设置
             </Button>
             <Button
-              onClick={handleStartDebug}
+              onClick={async () => {
+                const saved = await saveCurrentDefinition();
+                if (!saved || !selectedWorkflow) return;
+                try {
+                  await runWorkflowMutation.mutateAsync({ id: selectedWorkflow.id });
+                  handleStartDebug();
+                } catch {
+                  showToast('创建调度运行实例失败');
+                }
+              }}
               disabled={isDebugging || designerNodes.length === 0}
               size="sm"
               className="bg-amber-600 border-amber-700 text-white hover:bg-amber-500 active:scale-95 transition-all disabled:opacity-50"
@@ -208,8 +246,11 @@ export function SchedulerWorkspace() {
               variant="primary"
               size="sm"
               className="active:scale-95 transition-all"
-              onClick={handleSaveClick}
-              disabled={isDebugging}
+              onClick={async () => {
+                const saved = await saveCurrentDefinition();
+                if (saved) handleSaveClick();
+              }}
+              disabled={isDebugging || updateDefinitionMutation.isPending}
             >
               <Save className="h-3.5 w-3.5" />
               保存 DAG 编排
@@ -225,9 +266,20 @@ export function SchedulerWorkspace() {
           onCreate={handleOpenCreateModal}
           onDelete={handleRequestDelete}
           onDesignerOpen={(workflow) => {
-            setSelectedWorkflow(workflow);
-            openWorkflowDesigner(workflow);
-            setViewMode('designer');
+            void (async () => {
+              setSelectedWorkflow(workflow);
+              openWorkflowDesigner();
+              setViewMode('designer');
+              try {
+                const definition = await getSchedulerWorkflowDefinition(workflow.id);
+                setDesignerNodes((definition.nodes ?? []).map(toNode));
+                setDesignerEdges((definition.edges ?? []).map(toEdge));
+                const nextWorkflow = toWorkflowFromDefinition(definition);
+                if (nextWorkflow) setSelectedWorkflow(nextWorkflow);
+              } catch {
+                showToast('加载工作流编排失败');
+              }
+            })();
           }}
           onLogsOpen={(workflow) => {
             setSelectedWorkflow(workflow);
@@ -250,6 +302,7 @@ export function SchedulerWorkspace() {
 
       {viewMode === 'designer' && selectedWorkflow ? (
         <WorkflowDesignerView
+          atomicJobs={atomicJobs}
           canvasRef={canvasRef}
           connectingFromId={connectingFromId}
           debugConsoleOpen={debugConsoleOpen}

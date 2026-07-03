@@ -9,6 +9,7 @@ export * from './fluss-management';
 export * from './notification-channel-management';
 export * from './paimon-management';
 export * from './platform-tenant-management';
+export * from './scheduler-workflow-management';
 export * from './starrocks-connection-management';
 export * from './system';
 export * from './tenant-management';

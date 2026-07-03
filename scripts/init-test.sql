@@ -913,6 +913,266 @@ WHERE NOT EXISTS (
       AND j.tenant_id = :default_tenant_id
   );
 
+-- ==============================================================================
+-- 调度编排 Demo: scheduler-demo 三节点批处理工作流
+-- ==============================================================================
+DO $$
+DECLARE
+  v_tenant_id BIGINT;
+  v_user_id BIGINT;
+  v_workflow_id BIGINT;
+  v_ods_job_id BIGINT;
+  v_dwd_job_id BIGINT;
+  v_dws_job_id BIGINT;
+  v_channel_id BIGINT;
+BEGIN
+  SELECT id INTO v_tenant_id
+  FROM rf_tenant
+  WHERE tenant_slug = 'default'
+    AND deleted = 0
+  LIMIT 1;
+
+  SELECT id INTO v_user_id
+  FROM rf_user
+  WHERE username = 'superadmin@rayflow.cn'
+    AND deleted = 0
+  LIMIT 1;
+
+  SELECT id INTO v_channel_id
+  FROM rf_notification_channel
+  WHERE name = '站内通知'
+    AND tenant_id = v_tenant_id
+    AND deleted = 0
+  LIMIT 1;
+
+  IF v_channel_id IS NULL THEN
+    INSERT INTO rf_notification_channel (
+      name,
+      type,
+      config_json,
+      enabled,
+      tenant_id
+    )
+    VALUES (
+      '站内通知',
+      'inapp',
+      '{}',
+      1,
+      v_tenant_id
+    )
+    RETURNING id INTO v_channel_id;
+  END IF;
+
+  SELECT id INTO v_ods_job_id
+  FROM rf_flink_job
+  WHERE tenant_id = v_tenant_id
+    AND job_group = 'scheduler-demo'
+    AND job_name = 'ods-user-log-sync'
+    AND deleted = 0
+  LIMIT 1;
+
+  SELECT id INTO v_dwd_job_id
+  FROM rf_flink_job
+  WHERE tenant_id = v_tenant_id
+    AND job_group = 'scheduler-demo'
+    AND job_name = 'dwd-click-event-cleanup'
+    AND deleted = 0
+  LIMIT 1;
+
+  SELECT id INTO v_dws_job_id
+  FROM rf_flink_job
+  WHERE tenant_id = v_tenant_id
+    AND job_group = 'scheduler-demo'
+    AND job_name = 'dws-user-behavior-hourly'
+    AND deleted = 0
+  LIMIT 1;
+
+  IF v_tenant_id IS NULL THEN
+    RAISE EXCEPTION '默认组织不存在，无法初始化 scheduler-demo 工作流';
+  END IF;
+
+  IF v_ods_job_id IS NULL OR v_dwd_job_id IS NULL OR v_dws_job_id IS NULL THEN
+    RAISE EXCEPTION 'scheduler-demo 三个 Flink 作业不完整，无法初始化调度工作流';
+  END IF;
+
+  SELECT id INTO v_workflow_id
+  FROM rf_scheduler_workflow
+  WHERE tenant_id = v_tenant_id
+    AND workflow_name = 'scheduler-demo-user-behavior-pipeline'
+  LIMIT 1;
+
+  IF v_workflow_id IS NOT NULL THEN
+    DELETE FROM rf_scheduler_node_execution WHERE workflow_id = v_workflow_id;
+    DELETE FROM rf_scheduler_execution WHERE workflow_id = v_workflow_id;
+    DELETE FROM rf_scheduler_workflow_version WHERE workflow_id = v_workflow_id;
+    DELETE FROM rf_scheduler_workflow_variable WHERE workflow_id = v_workflow_id;
+    DELETE FROM rf_scheduler_workflow_edge WHERE workflow_id = v_workflow_id;
+    DELETE FROM rf_scheduler_workflow_node WHERE workflow_id = v_workflow_id;
+    DELETE FROM rf_scheduler_workflow WHERE id = v_workflow_id;
+  END IF;
+
+  INSERT INTO rf_scheduler_workflow (
+    workflow_name,
+    description,
+    cron,
+    period,
+    timezone,
+    status,
+    execution_mode,
+    failure_strategy,
+    concurrent_policy,
+    alert_channel_id,
+    tenant_id,
+    created_by
+  )
+  VALUES (
+    'scheduler-demo-user-behavior-pipeline',
+    '测试环境调度编排 Demo：按 ODS -> DWD -> DWS 顺序编排 scheduler-demo 下的三个 Flink 批作业。',
+    NULL,
+    '手动触发 / 每日批处理',
+    'Asia/Shanghai',
+    'PAUSED',
+    'TOPOLOGY',
+    'BLOCK_ALL',
+    'SERIAL_RUNS',
+    v_channel_id,
+    v_tenant_id,
+    v_user_id
+  )
+  RETURNING id INTO v_workflow_id;
+
+  INSERT INTO rf_scheduler_workflow_node (
+    workflow_id,
+    node_key,
+    flink_job_id,
+    job_name,
+    job_type,
+    max_retries,
+    retry_interval,
+    timeout_minutes,
+    on_timeout,
+    position_x,
+    position_y,
+    tenant_id
+  )
+  VALUES
+    (v_workflow_id, 'ods_user_log_sync', v_ods_job_id, 'ods-user-log-sync', 'SQL', 1, 60, 30, 'ALARM_ONLY', 80, 120, v_tenant_id),
+    (v_workflow_id, 'dwd_click_event_cleanup', v_dwd_job_id, 'dwd-click-event-cleanup', 'SQL', 1, 60, 30, 'ALARM_ONLY', 380, 120, v_tenant_id),
+    (v_workflow_id, 'dws_user_behavior_hourly', v_dws_job_id, 'dws-user-behavior-hourly', 'SQL', 1, 60, 30, 'ALARM_ONLY', 680, 120, v_tenant_id);
+
+  INSERT INTO rf_scheduler_workflow_edge (
+    workflow_id,
+    from_node_key,
+    to_node_key,
+    strategy,
+    tenant_id
+  )
+  VALUES
+    (v_workflow_id, 'ods_user_log_sync', 'dwd_click_event_cleanup', 'WAIT_SUCCESS', v_tenant_id),
+    (v_workflow_id, 'dwd_click_event_cleanup', 'dws_user_behavior_hourly', 'WAIT_SUCCESS', v_tenant_id);
+
+  INSERT INTO rf_scheduler_workflow_variable (
+    workflow_id,
+    variable_key,
+    variable_value,
+    tenant_id
+  )
+  VALUES
+    (v_workflow_id, 'biz_date', '${yyyy-MM-dd}', v_tenant_id);
+
+  INSERT INTO rf_scheduler_workflow_version (
+    workflow_id,
+    version_no,
+    version_name,
+    snapshot_json,
+    remark,
+    tenant_id,
+    created_by
+  )
+  VALUES (
+    v_workflow_id,
+    1,
+    'V1',
+    jsonb_build_object(
+      'workflow', jsonb_build_object(
+        'id', v_workflow_id,
+        'workflowName', 'scheduler-demo-user-behavior-pipeline',
+        'description', '测试环境调度编排 Demo：按 ODS -> DWD -> DWS 顺序编排 scheduler-demo 下的三个 Flink 批作业。',
+        'cron', NULL,
+        'period', '手动触发 / 每日批处理',
+        'timezone', 'Asia/Shanghai',
+        'status', 'PAUSED',
+        'executionMode', 'TOPOLOGY',
+        'failureStrategy', 'BLOCK_ALL',
+        'concurrentPolicy', 'SERIAL_RUNS',
+        'alertChannelId', v_channel_id,
+        'nodeCount', 3,
+        'latestVersion', 'V1',
+        'latestExecutionStatus', NULL
+      ),
+      'nodes', jsonb_build_array(
+        jsonb_build_object(
+          'nodeKey', 'ods_user_log_sync',
+          'flinkJobId', v_ods_job_id,
+          'jobName', 'ods-user-log-sync',
+          'jobType', 'SQL',
+          'maxRetries', 1,
+          'retryInterval', 60,
+          'timeoutMinutes', 30,
+          'onTimeout', 'ALARM_ONLY',
+          'positionX', 80,
+          'positionY', 120
+        ),
+        jsonb_build_object(
+          'nodeKey', 'dwd_click_event_cleanup',
+          'flinkJobId', v_dwd_job_id,
+          'jobName', 'dwd-click-event-cleanup',
+          'jobType', 'SQL',
+          'maxRetries', 1,
+          'retryInterval', 60,
+          'timeoutMinutes', 30,
+          'onTimeout', 'ALARM_ONLY',
+          'positionX', 380,
+          'positionY', 120
+        ),
+        jsonb_build_object(
+          'nodeKey', 'dws_user_behavior_hourly',
+          'flinkJobId', v_dws_job_id,
+          'jobName', 'dws-user-behavior-hourly',
+          'jobType', 'SQL',
+          'maxRetries', 1,
+          'retryInterval', 60,
+          'timeoutMinutes', 30,
+          'onTimeout', 'ALARM_ONLY',
+          'positionX', 680,
+          'positionY', 120
+        )
+      ),
+      'edges', jsonb_build_array(
+        jsonb_build_object(
+          'fromNodeKey', 'ods_user_log_sync',
+          'toNodeKey', 'dwd_click_event_cleanup',
+          'strategy', 'WAIT_SUCCESS'
+        ),
+        jsonb_build_object(
+          'fromNodeKey', 'dwd_click_event_cleanup',
+          'toNodeKey', 'dws_user_behavior_hourly',
+          'strategy', 'WAIT_SUCCESS'
+        )
+      ),
+      'variables', jsonb_build_array(
+        jsonb_build_object(
+          'variableKey', 'biz_date',
+          'variableValue', '${yyyy-MM-dd}'
+        )
+      )
+    )::text,
+    '初始化 scheduler-demo 三节点批处理编排版本',
+    v_tenant_id,
+    v_user_id
+  );
+END $$;
+
 -- ------------------------------------------------------------------------------
 -- 默认告警渠道
 -- ------------------------------------------------------------------------------
