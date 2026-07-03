@@ -223,9 +223,31 @@ make dev-up
 | `make build-admin` | **编译前端**：触发 Next.js 的生产编译与打包检查，验证代码的类型安全。 |
 | `make build-docs` | **构建文档站**：本地构建 VitePress 静态文档资源。 |
 | `make run-docs` | **运行文档站**：本地启动 VitePress 开发服务。 |
+| `make migration-new desc=add_xxx` | **创建迁移模板**：按当前版本分支生成 Flyway migration 文件。 |
+| `make migration-verify` | **校验迁移规范**：检查 migration 命名、重复版本和 seed 脚本边界。 |
 | `make sync-ce` | **开源脱水过滤**：*(仅限 ee 分支)* 自动物理清除私有脚本与 EE 标记，生成开源 `ce` 分支代码。 |
 | `make publish-ce-github` | **同步推送**：拉取最新 `ce` 分支代码，比对 Commit 差异并推送到 GitHub 开源官方库。 |
  
+---
+
+## 🗃️ 数据库迁移规范
+
+RayFlow 现在统一使用 Flyway 管理数据库结构，基础原则如下：
+
+- 表结构、索引、约束、列变更只能放在 `backend/rayflow-server/src/main/resources/db/migration`
+- `scripts/init-test.sql` 只允许维护测试数据
+- `scripts/init-db.sql` 已废弃，不再是数据库结构来源
+- migration 文件按版本分支命名，例如 `V0.0.3__add_tenant_indexes.sql`
+
+常用命令：
+
+```bash
+make migration-new desc=add_tenant_indexes
+make migration-verify
+```
+
+详细规范见 [docs/database-migrations.md](./docs/database-migrations.md)。
+
 ---
  
 ## ❓ 常见问题 (FAQ)

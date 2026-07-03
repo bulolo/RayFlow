@@ -11,7 +11,7 @@
 	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
-	gen-swagger gen-sdk init-test sync-ce publish-ce-github set-version
+	gen-swagger gen-sdk init-test migration-new migration-verify sync-ce publish-ce-github set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -75,6 +75,8 @@ help:
 	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
 	@echo "  make init-test           初始化全部测试数据"
+	@echo "  make migration-new desc=add_xxx  按当前版本分支创建 Flyway migration 模板"
+	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
 	@echo " 🚀 [版本管理]"
 	@echo "  make set-version v=0.0.2 统一修改项目版本号 (pom.xml, package.json)"
@@ -303,6 +305,12 @@ init-test:
 	fi
 	@$(DEV_COMPOSE) exec -T -e PGOPTIONS='-c client_min_messages=warning' postgres psql -q -U rayflow -d rayflow < "$(TEST_SQL)"
 	@echo "✅ [RayFlow] 全部测试数据已初始化"
+
+migration-new:
+	@./scripts/create_migration.sh "$(desc)"
+
+migration-verify:
+	@./scripts/verify_migration_rules.sh
 
 set-version:
 	@python3 scripts/version.py $(v)
