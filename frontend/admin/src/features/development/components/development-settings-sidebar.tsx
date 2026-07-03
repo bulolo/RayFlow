@@ -1,8 +1,6 @@
 'use client';
 
-import { PanelRightClose } from 'lucide-react';
 import type { FlinkClusterResponse, FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
-import { Button, Tooltip } from '@/components/ui';
 import {
   JobInfoPanel,
   SavepointsPanel,
@@ -56,17 +54,8 @@ export function DevelopmentSettingsSidebar({
     >
       {!settingsCollapsed ? (
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50/50 px-3 backdrop-blur-sm">
+          <div className="flex h-12 shrink-0 items-center border-b border-slate-200 bg-slate-50/50 px-3 backdrop-blur-sm">
             <div className="text-xs font-semibold text-slate-500">{rightPanelTitle(rightPanelTab)}</div>
-            <Tooltip content="收起配置面板" side="left">
-              <Button
-                onClick={onToggle}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-0 text-slate-650 shadow-sm transition-all hover:bg-slate-50 active:scale-95"
-                aria-label="收起配置面板"
-              >
-                <PanelRightClose className="h-3.5 w-3.5" />
-              </Button>
-            </Tooltip>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
             {rightPanelTab === 'config' ? (

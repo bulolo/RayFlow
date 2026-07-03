@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 0.0.2
+ * OpenAPI spec version: 0.0.3
  */
 export interface VariableRequest {
   /**
@@ -308,6 +308,40 @@ export interface NotificationChannelResponse {
   name?: string;
   type?: string;
   config?: NotificationChannelResponseConfig;
+  enabled?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ModelProviderConfigRequest {
+  /** @pattern openai_compatible */
+  provider: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  baseUrl: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  apiKey?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  defaultModel: string;
+  models?: string;
+  enabled?: boolean;
+}
+
+export interface ModelProviderConfigResponse {
+  id?: number;
+  provider?: string;
+  baseUrl?: string;
+  apiKey?: string;
+  defaultModel?: string;
+  models?: string;
   enabled?: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -864,6 +898,14 @@ export type DeleteNotificationChannel400 = { [key: string]: unknown };
 
 export type DeleteNotificationChannel500 = { [key: string]: unknown };
 
+export type GetModelProviderConfig400 = { [key: string]: unknown };
+
+export type GetModelProviderConfig500 = { [key: string]: unknown };
+
+export type UpdateModelProviderConfig400 = { [key: string]: unknown };
+
+export type UpdateModelProviderConfig500 = { [key: string]: unknown };
+
 export type GetFlussTopic400 = { [key: string]: unknown };
 
 export type GetFlussTopic500 = { [key: string]: unknown };
@@ -1064,6 +1106,10 @@ export type CreateNotificationChannel500 = { [key: string]: unknown };
 export type TestNotificationChannel400 = { [key: string]: unknown };
 
 export type TestNotificationChannel500 = { [key: string]: unknown };
+
+export type TestModelProviderConfig400 = { [key: string]: unknown };
+
+export type TestModelProviderConfig500 = { [key: string]: unknown };
 
 export type ListFlussTopicsParams = {
 cluster_id?: number;

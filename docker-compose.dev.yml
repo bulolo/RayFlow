@@ -36,6 +36,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      flink:
+        condition: service_started
 
   # Admin Frontend (Next.js)
   admin:
@@ -135,6 +137,8 @@ services:
     ports:
       - "8081:8081"
       - "8083:8083"
+    volumes:
+      - ./deploy/docker/flink/custom-lib:/opt/flink/lib/custom-lib:ro
     command: >
       bash -c "
         /opt/flink/bin/jobmanager.sh start-foreground &

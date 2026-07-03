@@ -7,6 +7,7 @@ import { settingsTabs, type SettingsTabKey } from './config';
 import {
   AlertChannels,
   DefaultSettings,
+  ModelProviders,
   Permissions,
   SettingsShell,
   Users,
@@ -34,6 +35,7 @@ export function SettingsModal() {
       {activeTab === 'users' && <Users />}
       {activeTab === 'permissions' && <Permissions />}
       {activeTab === 'defaults' && <DefaultSettings />}
+      {activeTab === 'model-providers' && <ModelProviders />}
     </SettingsShell>
   );
 }

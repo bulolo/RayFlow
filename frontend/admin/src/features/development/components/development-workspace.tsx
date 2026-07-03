@@ -593,7 +593,7 @@ export function DevelopmentWorkspace({
               aria-orientation="vertical"
               aria-label="拖动调整作业导航宽度"
               onMouseDown={(event) => startHorizontalResize(event, sidebarWidth, setSidebarWidth, { min: 320, max: 560 })}
-              className="group relative z-10 w-1 shrink-0 cursor-col-resize bg-slate-100 transition hover:bg-primary/20"
+              className="group relative z-10 w-2 shrink-0 cursor-col-resize bg-slate-100/70 transition hover:bg-primary/10"
             >
               <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-slate-300 group-hover:bg-primary" />
             </div>

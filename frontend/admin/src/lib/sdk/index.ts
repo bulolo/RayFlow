@@ -6,6 +6,7 @@ export * from './flink-job-management';
 export * from './flink-sql-debugging';
 export * from './fluss-cluster-management';
 export * from './fluss-management';
+export * from './model-provider-management';
 export * from './notification-channel-management';
 export * from './paimon-management';
 export * from './platform-tenant-management';

@@ -2,6 +2,7 @@ import type { SettingsTab } from '@/features/settings/components/shell';
 import {
   Activity,
   Bell,
+  Bot,
   LayoutDashboard,
   Settings2,
   ShieldCheck,
@@ -9,10 +10,11 @@ import {
   Users,
 } from 'lucide-react';
 
-export type SettingsTabKey = 'alerts' | 'users' | 'permissions' | 'defaults';
+export type SettingsTabKey = 'alerts' | 'users' | 'permissions' | 'defaults' | 'model-providers';
 
 export const settingsTabs: Array<SettingsTab<SettingsTabKey>> = [
   { key: 'defaults', label: '默认设置', description: '系统级默认参数', group: '配置', icon: SlidersHorizontal },
+  { key: 'model-providers', label: '模型提供商', description: 'OpenAI 兼容接口与默认模型', group: '配置', icon: Bot },
   { key: 'users', label: '用户管理', description: '账号、状态与登录信息', group: '访问控制', icon: Users },
   { key: 'permissions', label: '权限管理', description: '角色与操作权限', group: '访问控制', icon: ShieldCheck },
   { key: 'alerts', label: '告警渠道', description: '通知方式与告警路由', group: '通知', icon: Bell },
@@ -115,6 +117,16 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     caps: [
       { key: 'defaults:read', label: '查看配置', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
       { key: 'defaults:update', label: '修改默认值', defaults: ['ADMIN'] },
+    ],
+  },
+  {
+    label: '模型提供商',
+    section: '系统设置',
+    icon: Bot,
+    caps: [
+      { key: 'model-provider:read', label: '查看提供商', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
+      { key: 'model-provider:update', label: '修改配置', defaults: ['ADMIN'] },
+      { key: 'model-provider:test', label: '测试连通性', defaults: ['ADMIN'] },
     ],
   },
 ];

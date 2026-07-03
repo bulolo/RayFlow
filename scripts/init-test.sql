@@ -26,6 +26,45 @@ LIMIT 1
 \gset
 
 -- ------------------------------------------------------------------------------
+-- 模型提供商
+-- ------------------------------------------------------------------------------
+
+UPDATE rf_model_provider_config
+SET
+  provider = 'openai_compatible',
+  base_url = 'https://ai-gateway.dakewe.cn/v1',
+  api_key = 'sk-jsB3VEmrnneMsb3OVhf9m6UMuC54xzT33ysQy6lSlZvMlUDL',
+  default_model = 'Dakewe-Chat',
+  models = 'Dakewe-Chat',
+  enabled = 1,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE tenant_id = :default_tenant_id;
+
+INSERT INTO rf_model_provider_config (
+  provider,
+  base_url,
+  api_key,
+  default_model,
+  models,
+  enabled,
+  tenant_id
+)
+SELECT
+  'openai_compatible',
+  'https://ai-gateway.dakewe.cn/v1',
+  'sk-jsB3VEmrnneMsb3OVhf9m6UMuC54xzT33ysQy6lSlZvMlUDL',
+  'Dakewe-Chat',
+  'Dakewe-Chat',
+  1,
+  :default_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_model_provider_config
+  WHERE tenant_id = :default_tenant_id
+);
+
+-- ------------------------------------------------------------------------------
 -- 变量
 -- ------------------------------------------------------------------------------
 
@@ -1008,6 +1047,7 @@ BEGIN
   LIMIT 1;
 
   IF v_workflow_id IS NOT NULL THEN
+    DELETE FROM rf_scheduler_execution_log WHERE workflow_id = v_workflow_id;
     DELETE FROM rf_scheduler_node_execution WHERE workflow_id = v_workflow_id;
     DELETE FROM rf_scheduler_execution WHERE workflow_id = v_workflow_id;
     DELETE FROM rf_scheduler_workflow_version WHERE workflow_id = v_workflow_id;

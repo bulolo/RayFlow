@@ -22,6 +22,7 @@ services:
     depends_on:
       - postgres
       - redis
+      - flink
 
   admin:
     build:
@@ -56,6 +57,36 @@ services:
   redis:
     image: redis:7-alpine
     container_name: rayflow_redis
+
+  flink:
+    image: flink:2.3.0
+    container_name: rayflow_flink
+    ports:
+      - "${FLINK_REST_PORT:-8081}:8081"
+      - "${FLINK_SQL_GATEWAY_PORT:-8083}:8083"
+    volumes:
+      - ./docker/flink/custom-lib:/opt/flink/lib/custom-lib:ro
+    command: >
+      bash -c "
+        /opt/flink/bin/jobmanager.sh start-foreground &
+        /opt/flink/bin/taskmanager.sh start-foreground &
+        /opt/flink/bin/sql-gateway.sh start-foreground &
+        wait -n
+      "
+    environment:
+      - |
+        FLINK_PROPERTIES=
+        jobmanager.rpc.address: flink-jobmanager
+        rest.address: flink-jobmanager
+        rest.port: 8081
+        taskmanager.numberOfTaskSlots: 4
+        sql-gateway.endpoint.rest.address: 0.0.0.0
+        sql-gateway.endpoint.rest.port: 8083
+    networks:
+      default:
+        aliases:
+          - flink-jobmanager
+          - flink-sql-gateway
 
 volumes:
   rayflow_pgdata:
