@@ -47,6 +47,7 @@ services:
       - ./frontend/admin:/app
       - /app/node_modules
     environment:
+      - CI=true
       - NEXT_PUBLIC_API_BASE_URL=
       - NEXT_PUBLIC_APP_VERSION=0.0.2
       - RAYFLOW_API_PROXY_TARGET=http://backend:3000
@@ -83,6 +84,8 @@ services:
 
   # Website Portal (Next.js)
   website:
+    profiles:
+      - website
     image: node:22-alpine
     container_name: rayflow_website_dev
     working_dir: /app

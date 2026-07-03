@@ -274,6 +274,10 @@ a {
   z-index: 2;
 }
 
+.section-divider-top {
+  border-top: 1px solid rgba(255, 255, 255, 0.03);
+}
+
 .section-header {
   text-align: center;
   margin-bottom: 64px;
@@ -533,6 +537,13 @@ a {
   margin-bottom: 20px;
 }
 
+.form-error {
+  margin: -2px 0 16px;
+  color: #fca5a5;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .form-group label {
   font-size: 12px;
   font-weight: 700;
@@ -589,6 +600,7 @@ a {
   background: var(--text-main);
   color: #05070a;
   transition: var(--transition-smooth);
+  margin-top: 10px;
 }
 
 .btn-form-submit:hover {
@@ -605,6 +617,14 @@ a {
   border-radius: 8px;
   font-size: 14px;
   font-weight: 600;
+}
+
+.form-success-detail {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
 /* ==============================================================================

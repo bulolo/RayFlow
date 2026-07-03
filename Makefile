@@ -161,7 +161,7 @@ dev-up: check-dev-env
 	@echo "    - API(直连): http://localhost:3000"
 	@echo "    - Admin(容器内): admin:8001"
 	@echo "    - Docs: http://localhost:8003"
-	@echo "    - Website: http://localhost:8004"
+	@echo "    - Website: 默认不启动，可选通过 docker compose --profile website up 启动"
 	@echo "    - Postgres: localhost:5433"
 	$(DEV_COMPOSE) up --build
 

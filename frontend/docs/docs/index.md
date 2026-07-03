@@ -54,8 +54,8 @@ features:
     <span>localhost:3000</span>
   </a>
   <a href="http://localhost:8004" class="service-item" target="_blank">
-    <strong>官网站点</strong>
-    <span>localhost:8004</span>
+    <strong>官网站点（可选）</strong>
+    <span>localhost:8004，需要单独启动</span>
   </a>
 </div>
 

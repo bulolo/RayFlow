@@ -15,7 +15,7 @@ RayFlow 是一个面向流处理与流式数据湖的统一开发与任务管理
  
 [English](./README_EN.md) | 简体中文
  
-[官网首页](http://localhost:8004) | [演示站点](http://localhost:8080) | [文档中心](http://localhost:8003)
+[演示站点](http://localhost:8080) | [文档中心](http://localhost:8003) | 官网首页（可选独立启动）
  
 <p>
   <a href="https://github.com/bulolo/RayFlow">
@@ -56,7 +56,7 @@ RayFlow 是一个面向流处理与流式数据湖的统一开发与任务管理
  
 ## 🎯 项目亮点
  
-- ✅ **开箱即用**: `make dev-init` + `make dev-up` 一键在本地拉起全栈开发环境（包含 Admin 前端、Website 官网、Docs 文档站、Nginx 反代、Spring Boot 后端、Postgres 数据库和 Redis 缓存共 6 大核心容器）。
+- ✅ **开箱即用**: `make dev-init` + `make dev-up` 一键在本地拉起主开发环境（默认包含 Admin 前端、Docs 文档站、Nginx 反代、Spring Boot 后端、Postgres 数据库、Redis 缓存与 Flink；Website 官网按需单独启动）。
 - ✅ **本域 Flink UI 统一网关代理**: 彻底破除本地容器环境网络阻隔，无需配置任何本地 hosts，本域端口无缝透传并智能适配 Flink 2.x 最新的运行态/完成态路由结构。
 - ✅ **类型安全**: 前后端全流程类型强绑定，前端通过 Orval 与自定义 Fetch 拦截器自动生成强类型 API SDK，网络故障具备被动式报错能力，质量极佳。
 - ✅ **现代企业友好型 UI**: 前端管理后台完全重塑为 Next.js 16 App Router + TailwindCSS 架构，配备精致的 Sonner 弹窗提示与全局异常隔离边界（Error Boundary），代码编辑器行号采用高对比亮色定制覆盖。
@@ -202,7 +202,7 @@ make dev-up
 服务启动完毕后，可在本地浏览器访问以下入口：
 * 🎯 **Admin 控制台**: http://localhost:8080 (通过 Nginx 映射，用户名: `admin` / 密码: `admin123`)
 * 📚 **Docs 文档站**: http://localhost:8003
-* 🌐 **Website 官网**: http://localhost:8004
+* 🌐 **Website 官网**: 默认不启动；按需执行 `docker compose -f docker-compose.dev.yml --profile website up website`
 * 🚀 **后端 API (直连)**: http://localhost:3000
 * 🐘 **PostgreSQL**: localhost:5433
  
@@ -217,7 +217,7 @@ make dev-up
 | 命令 | 执行动作说明 |
 |------|------|
 | `make dev-init` | **配置初始化**：自动检测并生成 `backend/.env` 本地开发配置文件。 |
-| `make dev-up` | **启动开发全栈**：前台一键构建并启动 Postgres、Redis、Backend、Admin、Docs、Nginx、Flink，聚合输出日志。 |
+| `make dev-up` | **启动开发主链路**：前台一键构建并启动 Postgres、Redis、Backend、Admin、Docs、Nginx、Flink，聚合输出日志。 |
 | `make dev-down` | **停止服务**：停止开发容器，保留数据卷，下一次启动时数据库数据不丢失。 |
 | `make dev-clean` | **深度重置开发环境**：停止容器并**彻底删除所有数据卷**（⚠️ Postgres 库数据将清空丢失，危险操作）。 |
 | `make build-admin` | **编译前端**：触发 Next.js 的生产编译与打包检查，验证代码的类型安全。 |
