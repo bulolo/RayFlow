@@ -9,7 +9,6 @@ export interface Workflow {
   nodeCount: number;
   lastRunTime: string;
   nextRunTime: string;
-  successRate: string;
   executionMode: 'TOPOLOGY' | 'SERIAL_QUEUE';
   failureStrategy: 'BLOCK_ALL' | 'CONTINUE_NEXT';
   concurrentPolicy: 'SERIAL_RUNS' | 'CONCURRENT';

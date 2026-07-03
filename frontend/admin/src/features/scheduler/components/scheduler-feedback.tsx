@@ -22,7 +22,7 @@ export function DeleteWorkflowModal({
       tone="danger"
       onClose={onClose}
       onConfirm={onConfirm}
-      description={workflow ? <>确定要删除工作流 <span className="font-bold text-foreground">“{workflow.name}”</span> 吗？此操作不可撤销，且会清除其名下的所有依赖连线与定时托管。</> : null}
+      description={workflow ? <>确定要删除工作流 <span className="font-bold text-foreground">“{workflow.name}”</span> 吗？此操作不可撤销，且会清除其名下的节点、依赖连线、版本与运行记录。</> : null}
     />
   );
 }

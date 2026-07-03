@@ -11,6 +11,7 @@
 	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
+	format check-admin check-website check-docs check-backend check-all \
 	gen-swagger gen-sdk init-test migrate-streampark-dim migration-new migration-verify sync-ce publish-ce-github set-version
 
 # ------------------------------------------------------------------------------
@@ -21,6 +22,7 @@ PROD_COMPOSE := docker compose --env-file deploy/.env -f deploy/docker-compose.y
 STATIC_COMPOSE := docker compose -f deploy/docker-compose.static.yml
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 TEST_SQL ?= scripts/init-test.sql
+MAVEN ?= mvn
 
 # ------------------------------------------------------------------------------
 # 帮助信息
@@ -66,6 +68,14 @@ help:
 	@echo "  make build-admin         构建前端 Admin"
 	@echo "  make build-docs          构建 Docs 文档站"
 	@echo "  make build-website       构建前端 Website"
+	@echo ""
+	@echo " [代码质量]"
+	@echo "  make format              自动修复可格式化代码 (Admin/Website ESLint --fix)"
+	@echo "  make check-admin         检查 Admin 前端 (lint + typecheck)"
+	@echo "  make check-website       检查 Website 前端 (lint + typecheck)"
+	@echo "  make check-docs          检查 Docs 文档站构建"
+	@echo "  make check-backend       检查后端编译与迁移规范"
+	@echo "  make check-all           全量检查 (后端 + Admin + Website + Docs + diff 空白)"
 	@echo ""
 	@echo " 🚀 [本地运行]"
 	@echo "  make run-backend         本地启动后端"
@@ -258,7 +268,7 @@ prod-static-logs:
 # 本地构建
 # ------------------------------------------------------------------------------
 build-backend:
-	cd backend && mvn clean package -DskipTests
+	cd backend && $(MAVEN) clean package -DskipTests
 
 build-admin:
 	cd frontend/admin && pnpm install && pnpm build
@@ -270,11 +280,66 @@ build-website:
 	cd frontend/website && pnpm install && pnpm build
 
 # ------------------------------------------------------------------------------
+# 代码质量
+# ------------------------------------------------------------------------------
+format:
+	@echo "[Format] Fixing Admin frontend issues..."
+	@if [ -d "frontend/admin/node_modules" ]; then \
+		cd frontend/admin && pnpm format; \
+	else \
+		echo "[WARN] frontend/admin/node_modules 未安装，跳过 Admin 格式化"; \
+	fi
+	@echo "[Format] Fixing Website frontend issues..."
+	@if [ -d "frontend/website/node_modules" ]; then \
+		cd frontend/website && pnpm format; \
+	else \
+		echo "[WARN] frontend/website/node_modules 未安装，跳过 Website 格式化"; \
+	fi
+	@echo "[Format] Done"
+
+check-admin:
+	@echo "[Admin] Running lint + typecheck..."
+	cd frontend/admin && pnpm lint && pnpm typecheck
+
+check-website:
+	@echo "[Website] Running lint + typecheck..."
+	cd frontend/website && pnpm lint && pnpm typecheck
+
+check-docs:
+	@echo "[Docs] Building docs..."
+	cd frontend/docs && pnpm docs:build
+
+check-backend:
+	@echo "[Backend] Compiling backend..."
+	@if command -v "$(MAVEN)" >/dev/null 2>&1; then \
+		cd backend && $(MAVEN) -q -DskipTests compile; \
+	elif command -v docker >/dev/null 2>&1; then \
+		echo "[WARN] 未找到本机 Maven，改用 dev backend 容器执行编译"; \
+		$(DEV_COMPOSE) run --rm --no-deps backend mvn -q -DskipTests compile; \
+	else \
+		echo "[ERROR] [Backend] 未找到 Maven 命令: $(MAVEN)，且 Docker 不可用"; \
+		echo "[HINT] 请先安装 Maven，或执行 make check-all MAVEN=/path/to/mvn"; \
+		exit 1; \
+	fi
+	@echo "[Backend] Checking Flyway migration rules..."
+	$(MAKE) migration-verify
+
+check-all:
+	@echo "[RayFlow] Running full checks..."
+	$(MAKE) check-backend
+	$(MAKE) check-admin
+	$(MAKE) check-website
+	$(MAKE) check-docs
+	@echo "[Git] Checking diff whitespace..."
+	git diff --check
+	@echo "[RayFlow] Full checks passed"
+
+# ------------------------------------------------------------------------------
 # 本地运行
 # ------------------------------------------------------------------------------
 run-backend:
-	cd backend && mvn -pl rayflow-flink-sql-runner -am package -DskipTests
-	cd backend && set -a && . ./.env && set +a && mvn -pl rayflow-server -am spring-boot:run
+	cd backend && $(MAVEN) -pl rayflow-flink-sql-runner -am package -DskipTests
+	cd backend && set -a && . ./.env && set +a && $(MAVEN) -pl rayflow-server -am spring-boot:run
 
 run-admin:
 	cd frontend/admin && pnpm dev

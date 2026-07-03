@@ -7,6 +7,9 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_ALARM_ONLY;
+import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_PATTERN;
+
 @Data
 public class SchedulerNodeRequest {
 
@@ -26,8 +29,8 @@ public class SchedulerNodeRequest {
     @Min(value = 0, message = "超时时间不能小于 0")
     private Integer timeoutMinutes = 0;
 
-    @Pattern(regexp = "ALARM_ONLY|KILL_AND_ALARM", message = "超时策略不合法")
-    private String onTimeout = "ALARM_ONLY";
+    @Pattern(regexp = TIMEOUT_POLICY_PATTERN, message = "超时策略不合法")
+    private String onTimeout = TIMEOUT_POLICY_ALARM_ONLY;
 
     @Min(value = 0, message = "节点 X 坐标不能小于 0")
     private Integer positionX = 40;

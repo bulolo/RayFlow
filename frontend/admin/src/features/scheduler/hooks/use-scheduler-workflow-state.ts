@@ -12,6 +12,13 @@ import {
 import { toWorkflow, toWorkflowRequest } from '@/features/scheduler/api-adapters';
 import type { Workflow } from '@/features/scheduler/types';
 
+function getErrorMessage(error: unknown, fallback: string) {
+  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
+    return error.message;
+  }
+  return fallback;
+}
+
 interface UseSchedulerWorkflowStateOptions {
   selectedWorkflow: Workflow | null;
   setSelectedWorkflow: (workflow: Workflow | null) => void;
@@ -49,11 +56,9 @@ export function useSchedulerWorkflowState({
     [workflowsQuery.data?.list],
   );
 
-  const filteredWorkflows = workflowsList;
-
-  const workflowTotal = workflowsQuery.data?.pagination?.total ?? filteredWorkflows.length;
+  const workflowTotal = workflowsQuery.data?.pagination?.total ?? workflowsList.length;
   const workflowPageCount = Math.max(1, workflowsQuery.data?.pagination?.pages ?? 1);
-  const workflowRows = filteredWorkflows;
+  const workflowRows = workflowsList;
 
   function invalidateWorkflows() {
     void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
@@ -82,7 +87,6 @@ export function useSchedulerWorkflowState({
       nodeCount: 0,
       lastRunTime: '-',
       nextRunTime: '-',
-      successRate: '100%',
       executionMode: 'TOPOLOGY',
       failureStrategy: 'BLOCK_ALL',
       concurrentPolicy: 'SERIAL_RUNS',
@@ -94,8 +98,8 @@ export function useSchedulerWorkflowState({
       invalidateWorkflows();
       setCreateModalOpen(false);
       showToast('新建工作流成功');
-    } catch {
-      showToast('新建工作流失败');
+    } catch (error) {
+      showToast(getErrorMessage(error, '新建工作流失败'));
     }
   }
 
@@ -115,8 +119,8 @@ export function useSchedulerWorkflowState({
       setDeleteConfirmOpen(false);
       setWorkflowToDelete(null);
       showToast('工作流已成功删除！');
-    } catch {
-      showToast('删除工作流失败');
+    } catch (error) {
+      showToast(getErrorMessage(error, '删除工作流失败'));
     }
   }
 
@@ -131,9 +135,9 @@ export function useSchedulerWorkflowState({
       if (selectedWorkflow?.id === workflow.id) {
         setSelectedWorkflow({ ...toWorkflow(updated), variables: selectedWorkflow.variables });
       }
-      showToast(`工作流已${nextStatus === 'ACTIVE' ? '开启自动调度' : '暂停调度托管'}`);
-    } catch {
-      showToast('切换工作流状态失败');
+      showToast(nextStatus === 'ACTIVE' ? '工作流已启用' : '工作流已暂停');
+    } catch (error) {
+      showToast(getErrorMessage(error, '切换工作流状态失败'));
     }
   }
 
@@ -164,16 +168,15 @@ export function useSchedulerWorkflowState({
         setSelectedWorkflow({ ...toWorkflow(updated), variables: workflowToConfig.variables });
       }
       setScheduleModalOpen(false);
-      showToast('调度定时与变量参数配置保存成功');
-    } catch {
-      showToast('保存调度配置失败');
+      showToast('运行配置与变量参数保存成功');
+    } catch (error) {
+      showToast(getErrorMessage(error, '保存调度配置失败'));
     }
   }
 
   return {
     createModalOpen,
     deleteConfirmOpen,
-    filteredWorkflows,
     handleConfirmCreateWorkflow,
     handleConfirmDeleteWorkflow,
     handleOpenCreateModal,

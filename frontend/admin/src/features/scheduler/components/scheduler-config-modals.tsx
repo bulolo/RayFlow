@@ -1,6 +1,6 @@
 'use client';
 
-import { Clock, HelpCircle, ShieldAlert, Sliders, Trash2 } from 'lucide-react';
+import { HelpCircle, ShieldAlert, Sliders, Trash2 } from 'lucide-react';
 import { Badge, Button, Modal, Select, Field, Textarea } from '@/components/ui';
 import type { NotificationChannelResponse } from '@/shared/api/generated';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
@@ -110,32 +110,34 @@ export function ScheduleConfigModal({
   const cronPreview = nextCronRunTimes(workflow.cron);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[4px] animate-in fade-in duration-200">
-      <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl border border-border-subtle bg-white p-6 shadow-modal animate-in zoom-in-95 duration-200">
-        <div className="mb-4 flex items-center justify-between border-b border-border-subtle pb-3">
-          <div className="flex items-center gap-2">
-            <Clock className="h-4.5 w-4.5 text-primary" />
-            <h2 className="text-base font-bold text-foreground">调度配置与变量设置</h2>
-          </div>
-          <Badge tone="neutral" className="text-xs font-bold">Workflow ID: {workflow.id}</Badge>
-        </div>
-
-        <div className="space-y-4">
+    <Modal
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+      title="运行配置与变量设置"
+      titleExtra={<Badge tone="neutral" className="text-xs font-bold">Workflow ID: {workflow.id}</Badge>}
+      submitLabel="保存配置策略"
+      onSubmit={onSave}
+      className="max-w-4xl"
+      bodyClassName="p-6"
+    >
+      <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <Field label="工作流名称" value={workflow.name} onChange={(event) => onWorkflowChange({ ...workflow, name: event.target.value })} />
-            <Field label="调度周期描述" value={workflow.period} onChange={(event) => onWorkflowChange({ ...workflow, period: event.target.value })} placeholder="e.g. 每天 01:00" />
+            <Field label="周期描述（预留）" value={workflow.period} onChange={(event) => onWorkflowChange({ ...workflow, period: event.target.value })} placeholder="e.g. 每天 01:00" />
           </div>
 
           <div className="grid grid-cols-2 items-center gap-4">
-            <Field label="Cron 定时表达式" value={workflow.cron} onChange={(event) => onWorkflowChange({ ...workflow, cron: event.target.value })} className="font-mono font-bold" />
+            <Field label="Cron 表达式（预留）" value={workflow.cron} onChange={(event) => onWorkflowChange({ ...workflow, cron: event.target.value })} className="font-mono font-bold" />
             <div>
-              <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">定时调度状态</span>
+              <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">启用状态</span>
               <Select
                 value={workflow.status}
                 onValueChange={(value) => onWorkflowChange({ ...workflow, status: value as Workflow['status'] })}
                 options={[
-                  { label: '启用定时调度 (ACTIVE)', value: 'ACTIVE' },
-                  { label: '挂起/暂停调度 (PAUSED)', value: 'PAUSED' },
+                  { label: '启用工作流 (ACTIVE)', value: 'ACTIVE' },
+                  { label: '暂停工作流 (PAUSED)', value: 'PAUSED' },
                 ]}
               />
             </div>
@@ -159,7 +161,7 @@ export function ScheduleConfigModal({
 
           <div className="rounded-lg border border-border-subtle bg-slate-50/70 p-3">
             <div className="mb-2 flex items-center justify-between gap-3">
-              <span className="text-xs font-bold text-foreground">接下来运行时间</span>
+              <span className="text-xs font-bold text-foreground">Cron 预览时间</span>
               <span className="font-mono text-[11px] font-semibold text-slate-400">{workflow.cron || '-'}</span>
             </div>
             {cronPreview.error ? (
@@ -184,7 +186,7 @@ export function ScheduleConfigModal({
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <span className="mb-1.5 flex cursor-help items-center gap-1 text-xs font-semibold text-muted-foreground" title="当调度时间重叠或重复触发时，如何处理两个相同的实例">
+                <span className="mb-1.5 flex cursor-help items-center gap-1 text-xs font-semibold text-muted-foreground" title="重复提交同一工作流时，如何处理两个相同的运行实例">
                   并发运行策略
                   <HelpCircle className="h-3.5 w-3.5 text-muted-foreground/60" />
                 </span>
@@ -299,19 +301,9 @@ export function ScheduleConfigModal({
             )}
           </div>
 
-          <Textarea label="工作流描述" value={workflow.description} onChange={(event) => onWorkflowChange({ ...workflow, description: event.target.value })} rows={2} />
-        </div>
-
-        <div className="mt-6 flex justify-end gap-2.5 border-t border-border-subtle pt-4">
-          <Button onClick={onClose} variant="secondary" size="sm">
-            取消
-          </Button>
-          <Button onClick={onSave} variant="primary" size="sm">
-            保存配置策略
-          </Button>
-        </div>
+        <Textarea label="工作流描述" value={workflow.description} onChange={(event) => onWorkflowChange({ ...workflow, description: event.target.value })} rows={2} />
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -331,17 +323,19 @@ export function NodeConfigModal({
   if (!open || !node) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[4px] animate-in fade-in duration-200">
-      <div className="w-full max-w-md rounded-xl border border-border-subtle bg-white p-6 shadow-modal animate-in zoom-in-95 duration-200">
-        <div className="mb-4 flex items-center justify-between border-b border-border-subtle pb-3">
-          <div className="flex items-center gap-2">
-            <Sliders className="h-4.5 w-4.5 text-primary" />
-            <h3 className="text-base font-bold text-foreground">节点调度策略配置</h3>
-          </div>
-          <Badge tone="info" className="text-xs font-bold">节点 ID: {node.id}</Badge>
-        </div>
-
-        <div className="space-y-4">
+    <Modal
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+      title="节点运行策略配置"
+      titleExtra={<Badge tone="info" className="text-xs font-bold">节点 ID: {node.id}</Badge>}
+      submitLabel="保存配置"
+      onSubmit={onSave}
+      className="max-w-md"
+      bodyClassName="p-6"
+    >
+      <div className="space-y-4">
           <Field label="原子作业名称" value={node.jobName} disabled />
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -374,14 +368,8 @@ export function NodeConfigModal({
               />
             </div>
           </div>
-        </div>
-
-        <div className="mt-6 flex justify-end gap-2.5 border-t border-border-subtle pt-4">
-          <Button onClick={onClose} variant="secondary" size="sm">取消</Button>
-          <Button onClick={onSave} variant="primary" size="sm">保存配置</Button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

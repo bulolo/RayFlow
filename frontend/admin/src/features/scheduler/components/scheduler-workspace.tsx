@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Calendar, Clock, History, RefreshCw, Save, Terminal, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -70,7 +70,7 @@ function formatWorkflowExecutionLogs(workflow: Workflow, executions: SchedulerEx
   if (executions.length === 0) {
     return [
       `[${new Date().toTimeString().split(' ')[0]}] [SYSTEM] 工作流「${workflow.name}」暂无后端运行记录。`,
-      `[${new Date().toTimeString().split(' ')[0]}] [SCHEDULER] Cron：${workflow.cron || '-'} | 托管状态：${workflow.status}`,
+      `[${new Date().toTimeString().split(' ')[0]}] [SCHEDULER] Cron：${workflow.cron || '-'} | 启用状态：${workflow.status}`,
     ];
   }
 
@@ -106,14 +106,21 @@ export function SchedulerWorkspace() {
   const [selectedWorkflow, setSelectedWorkflow] = useState<Workflow | null>(null);
   const [runningWorkflowId, setRunningWorkflowId] = useState<number | null>(null);
   const [runningExecutionId, setRunningExecutionId] = useState<number | null>(null);
+  const pollTokenRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      pollTokenRef.current += 1;
+    };
+  }, []);
 
   const showToast = (message: string) => toast(message);
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const {
     connectingFromId,
-    debugConsoleOpen,
-    debugLogs,
+    runConsoleOpen,
+    runLogs,
     designerEdges,
     designerNodes,
     handleAnchorClick,
@@ -123,16 +130,16 @@ export function SchedulerWorkspace() {
     handleRollbackSnapshot,
     handleSaveNodeConfig,
     handleStartRun,
-    isDebugging,
+    isRunning,
     nodeConfigModalOpen,
     nodeToConfig,
     openWorkflowDesigner,
     setConnectingFromId,
-    setDebugConsoleOpen,
-    setDebugLogs,
+    setRunConsoleOpen,
+    setRunLogs,
     setDesignerEdges,
     setDesignerNodes,
-    setIsDebugging,
+    setIsRunning,
     setNodeConfigModalOpen,
     setNodeToConfig,
     toggleEdgeStrategy,
@@ -236,7 +243,7 @@ export function SchedulerWorkspace() {
       }
       setRunningExecutionId(execution.id);
       showToast(`工作流「${workflow.name}」已提交后台运行`);
-      void pollWorkflowExecution(workflow, execution.id);
+      void startWorkflowPolling(workflow, execution.id);
     } catch (error) {
       showToast(getErrorMessage(error, '工作流运行失败'));
       setRunningWorkflowId(null);
@@ -258,11 +265,18 @@ export function SchedulerWorkspace() {
     }
   }
 
-  async function pollWorkflowExecution(workflow: Workflow, executionId: number) {
+  function startWorkflowPolling(workflow: Workflow, executionId: number) {
+    pollTokenRef.current += 1;
+    return pollWorkflowExecution(workflow, executionId, pollTokenRef.current);
+  }
+
+  async function pollWorkflowExecution(workflow: Workflow, executionId: number, pollToken: number) {
+    const isCurrentPoll = () => pollTokenRef.current === pollToken;
     setRunningWorkflowId(workflow.id);
     setRunningExecutionId(executionId);
     try {
       for (let index = 0; index < 600; index += 1) {
+        if (!isCurrentPoll()) return;
         const executions = await listSchedulerExecutions({
           is_pager: 1,
           page: 1,
@@ -272,7 +286,8 @@ export function SchedulerWorkspace() {
         const executionRows = executions.list ?? [];
         const currentExecution = executionRows.find((item) => item.id === executionId) ?? executionRows[0];
         const nodeRows = await listSchedulerNodeExecutions(executionId);
-        setDebugLogs([
+        if (!isCurrentPoll()) return;
+        setRunLogs([
           ...formatWorkflowExecutionLogs(workflow, currentExecution ? [currentExecution] : executionRows),
           ...formatNodeExecutionLogs(nodeRows),
         ]);
@@ -287,10 +302,9 @@ export function SchedulerWorkspace() {
             };
           }),
         );
-        void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
 
         if (isTerminalExecutionStatus(currentExecution?.status)) {
-          setIsDebugging(false);
+          setIsRunning(false);
           if (currentExecution?.status === 'SUCCESS') {
             showToast('工作流运行完成');
           } else if (currentExecution?.status === 'CANCELED') {
@@ -302,21 +316,24 @@ export function SchedulerWorkspace() {
         }
         await delay(2000);
       }
-      setDebugLogs((prev) => [...prev, `[${formatTime()}] [WARNING] 运行状态轮询超时，请稍后手动刷新运行日志。`]);
+      if (!isCurrentPoll()) return;
+      setRunLogs((prev) => [...prev, `[${formatTime()}] [WARNING] 运行状态轮询超时，请稍后手动刷新运行日志。`]);
     } catch (error) {
-      setDebugLogs((prev) => [...prev, `[${formatTime()}] [ERROR] ${getErrorMessage(error, '刷新运行状态失败')}`]);
+      if (!isCurrentPoll()) return;
+      setRunLogs((prev) => [...prev, `[${formatTime()}] [ERROR] ${getErrorMessage(error, '刷新运行状态失败')}`]);
     } finally {
+      if (!isCurrentPoll()) return;
       setRunningWorkflowId(null);
       setRunningExecutionId(null);
-      setIsDebugging(false);
+      setIsRunning(false);
       await queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
     }
   }
 
   async function loadWorkflowExecutionLogs(workflow: Workflow) {
     setSelectedWorkflow(workflow);
-    setDebugConsoleOpen(true);
-    setDebugLogs([`[${new Date().toTimeString().split(' ')[0]}] [SYSTEM] 正在加载工作流「${workflow.name}」运行记录...`]);
+    setRunConsoleOpen(true);
+    setRunLogs([`[${new Date().toTimeString().split(' ')[0]}] [SYSTEM] 正在加载工作流「${workflow.name}」运行记录...`]);
     try {
       const executions = await listSchedulerExecutions({
         is_pager: 1,
@@ -327,12 +344,12 @@ export function SchedulerWorkspace() {
       const executionRows = executions.list ?? [];
       const latestExecutionId = executionRows[0]?.id;
       const nodeRows = latestExecutionId ? await listSchedulerNodeExecutions(latestExecutionId) : [];
-      setDebugLogs([
+      setRunLogs([
         ...formatWorkflowExecutionLogs(workflow, executionRows),
         ...formatNodeExecutionLogs(nodeRows),
       ]);
     } catch (error) {
-      setDebugLogs([`[${new Date().toTimeString().split(' ')[0]}] [ERROR] ${getErrorMessage(error, '加载运行记录失败')}`]);
+      setRunLogs([`[${new Date().toTimeString().split(' ')[0]}] [ERROR] ${getErrorMessage(error, '加载运行记录失败')}`]);
     }
   }
 
@@ -358,99 +375,97 @@ export function SchedulerWorkspace() {
               <div className="truncate text-sm font-bold text-slate-900">{selectedWorkflow.name}</div>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button
-              onClick={() => {
-                setViewMode('workflows');
-                setConnectingFromId(null);
-                setIsDebugging(false);
-                setDebugConsoleOpen(false);
-              }}
-              variant="secondary"
-              size="sm"
-              disabled={isDebugging}
-            >
-              返回列表
-            </Button>
-            <Button
-              onClick={() => setHistoryModalOpen(true)}
-              variant="secondary"
-              size="sm"
-              className="active:scale-95 transition-all"
-              disabled={isDebugging}
-            >
-              <History className="h-3.5 w-3.5" />
-              历史版本
-            </Button>
-            <Button
-              onClick={() => {
-                setWorkflowToConfig({ ...selectedWorkflow });
-                setScheduleModalOpen(true);
-              }}
-              variant="secondary"
-              size="sm"
-              className="active:scale-95 transition-all"
-              disabled={isDebugging}
-            >
-              <Clock className="h-3.5 w-3.5" />
-              控制与变量设置
-            </Button>
-            <Button
-              onClick={() => void cancelRunningWorkflow()}
-              variant="secondary"
-              size="sm"
-              className="border-rose-200 text-rose-600 hover:bg-rose-50 active:scale-95 transition-all"
-              disabled={!runningExecutionId || cancelExecutionMutation.isPending}
-            >
-              <X className="h-3.5 w-3.5" />
-              取消运行
-            </Button>
-            <Button
-              onClick={async () => {
-                if (designerNodes.length === 0) {
-                  showToast('当前工作流没有节点，无法运行');
-                  return;
-                }
-                const saved = await saveCurrentDefinition();
-                if (!saved) return;
-                try {
-                  const execution = await runWorkflowMutation.mutateAsync({ id: saved.id });
-                  handleStartRun(execution);
-                  if (execution.id) void pollWorkflowExecution(saved, execution.id);
-                  await queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
-                  void queryClient.refetchQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
-                } catch (error) {
-                  showToast(getErrorMessage(error, '工作流运行失败'));
-                }
-              }}
-              disabled={isDebugging || runWorkflowMutation.isPending}
-              size="sm"
-              className="bg-amber-600 border-amber-700 text-white hover:bg-amber-500 active:scale-95 transition-all disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${isDebugging || runWorkflowMutation.isPending ? 'animate-spin' : ''}`} />
-              {runWorkflowMutation.isPending ? '运行中' : '运行工作流'}
-            </Button>
-            <Button
-              onClick={() => setDebugConsoleOpen((open) => !open)}
-              variant="secondary"
-              size="sm"
-              className="active:scale-95 transition-all"
-            >
-              <Terminal className="h-3.5 w-3.5" />
-              运行日志
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              className="active:scale-95 transition-all"
-              onClick={async () => {
-                const saved = await saveCurrentDefinition();
-                if (saved) handleSaveClick();
-              }}
-              disabled={isDebugging || updateDefinitionMutation.isPending}
-            >
-              <Save className="h-3.5 w-3.5" />
-              保存 DAG 编排
-            </Button>
+              <Button
+                onClick={() => {
+                  setViewMode('workflows');
+                  setConnectingFromId(null);
+                  setIsRunning(false);
+                  setRunConsoleOpen(false);
+                }}
+                variant="secondary"
+                size="sm"
+                disabled={isRunning}
+              >
+                返回列表
+              </Button>
+              <Button
+                onClick={() => setHistoryModalOpen(true)}
+                variant="secondary"
+                size="sm"
+                className="active:scale-95 transition-all"
+                disabled={isRunning}
+              >
+                <History className="h-3.5 w-3.5" />
+                历史版本
+              </Button>
+              <Button
+                onClick={() => {
+                  setWorkflowToConfig({ ...selectedWorkflow });
+                  setScheduleModalOpen(true);
+                }}
+                variant="secondary"
+                size="sm"
+                className="active:scale-95 transition-all"
+                disabled={isRunning}
+              >
+                <Clock className="h-3.5 w-3.5" />
+                控制与变量设置
+              </Button>
+              <Button
+                onClick={() => void cancelRunningWorkflow()}
+                variant="secondary"
+                size="sm"
+                className="border-rose-200 text-rose-600 hover:bg-rose-50 active:scale-95 transition-all"
+                disabled={!runningExecutionId || cancelExecutionMutation.isPending}
+              >
+                <X className="h-3.5 w-3.5" />
+                取消运行
+              </Button>
+              <Button
+                onClick={async () => {
+                  if (designerNodes.length === 0) {
+                    showToast('当前工作流没有节点，无法运行');
+                    return;
+                  }
+                  const saved = await saveCurrentDefinition();
+                  if (!saved) return;
+                  try {
+                    const execution = await runWorkflowMutation.mutateAsync({ id: saved.id });
+                    handleStartRun(execution);
+                    if (execution.id) void startWorkflowPolling(saved, execution.id);
+                  } catch (error) {
+                    showToast(getErrorMessage(error, '工作流运行失败'));
+                  }
+                }}
+                disabled={isRunning || runWorkflowMutation.isPending}
+                size="sm"
+                className="bg-amber-600 border-amber-700 text-white hover:bg-amber-500 active:scale-95 transition-all disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isRunning || runWorkflowMutation.isPending ? 'animate-spin' : ''}`} />
+                {runWorkflowMutation.isPending ? '运行中' : '运行工作流'}
+              </Button>
+              <Button
+                onClick={() => setRunConsoleOpen((open) => !open)}
+                variant="secondary"
+                size="sm"
+                className="active:scale-95 transition-all"
+              >
+                <Terminal className="h-3.5 w-3.5" />
+                运行日志
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                className="active:scale-95 transition-all"
+                onClick={async () => {
+                  const saved = await saveCurrentDefinition();
+                  if (saved) handleSaveClick();
+                }}
+                disabled={isRunning || updateDefinitionMutation.isPending}
+              >
+                <Save className="h-3.5 w-3.5" />
+                保存 DAG 编排
+              </Button>
             </div>
           </div>
         )}
@@ -503,17 +518,17 @@ export function SchedulerWorkspace() {
           atomicJobs={atomicJobs}
           canvasRef={canvasRef}
           connectingFromId={connectingFromId}
-          debugConsoleOpen={debugConsoleOpen}
-          debugLogs={debugLogs}
+          runConsoleOpen={runConsoleOpen}
+          runLogs={runLogs}
           designerEdges={designerEdges}
           designerNodes={designerNodes}
-          isDebugging={isDebugging}
+          isRunning={isRunning}
           onAnchorClick={handleAnchorClick}
           onCanvasClick={() => setConnectingFromId(null)}
           onCanvasDrop={handleCanvasDrop}
-          onClearLogs={() => setDebugLogs([])}
+          onClearLogs={() => setRunLogs([])}
           onCloseConsole={() => {
-            setDebugConsoleOpen(false);
+            setRunConsoleOpen(false);
           }}
           onDeleteEdge={(edge) => {
             setDesignerEdges((prev) => prev.filter((item) => !(item.from === edge.from && item.to === edge.to)));

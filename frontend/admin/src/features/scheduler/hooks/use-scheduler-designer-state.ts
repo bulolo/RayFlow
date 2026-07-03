@@ -30,11 +30,11 @@ export function useSchedulerDesignerState({
   showToast,
 }: UseSchedulerDesignerStateOptions) {
   const [connectingFromId, setConnectingFromId] = useState<string | null>(null);
-  const [debugConsoleOpen, setDebugConsoleOpen] = useState(false);
-  const [debugLogs, setDebugLogs] = useState<string[]>([]);
+  const [runConsoleOpen, setRunConsoleOpen] = useState(false);
+  const [runLogs, setRunLogs] = useState<string[]>([]);
   const [designerEdges, setDesignerEdges] = useState<WorkflowEdge[]>([]);
   const [designerNodes, setDesignerNodes] = useState<WorkflowNode[]>([]);
-  const [isDebugging, setIsDebugging] = useState(false);
+  const [isRunning, setIsRunning] = useState(false);
   const [nodeConfigModalOpen, setNodeConfigModalOpen] = useState(false);
   const [nodeToConfig, setNodeToConfig] = useState<WorkflowNode | null>(null);
 
@@ -147,37 +147,26 @@ export function useSchedulerDesignerState({
   const handleStartRun = (execution?: SchedulerExecutionResponse) => {
     if (!selectedWorkflow || designerNodes.length === 0) return;
 
-    setIsDebugging(true);
-    setDebugConsoleOpen(true);
-    setDebugLogs([]);
+    setIsRunning(true);
+    setRunConsoleOpen(true);
+    setRunLogs([]);
     setDesignerNodes((prev) => prev.map((node) => ({ ...node, status: 'RUNNING', duration: '后端执行中' })));
 
     const activeVariables = selectedWorkflow.variables ?? [];
     const status = execution?.status ?? 'UNKNOWN';
 
-    setDebugLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] 工作流 "${selectedWorkflow.name}" 已提交到后端调度执行器。`]);
-    setDebugLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] 执行实例: ${execution?.id ?? '-'} | 状态: ${status} | 触发方式: ${execution?.triggerType ?? 'MANUAL'}`]);
-    setDebugLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] 全局策略 - 拓扑模式: ${selectedWorkflow.executionMode === 'TOPOLOGY' ? '拓扑依赖执行' : '单队列强串行'} | 失败控制: ${selectedWorkflow.failureStrategy === 'BLOCK_ALL' ? '失败阻断' : '忽略失败继续'}`]);
+    setRunLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] 工作流 "${selectedWorkflow.name}" 已提交到后端调度执行器。`]);
+    setRunLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] 执行实例: ${execution?.id ?? '-'} | 状态: ${status} | 触发方式: ${execution?.triggerType ?? 'MANUAL'}`]);
+    setRunLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] 全局策略 - 拓扑模式: ${selectedWorkflow.executionMode === 'TOPOLOGY' ? '拓扑依赖执行' : '单队列强串行'} | 失败控制: ${selectedWorkflow.failureStrategy === 'BLOCK_ALL' ? '失败阻断' : '忽略失败继续'}`]);
 
     if (activeVariables.length > 0) {
-      setDebugLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] [VARIABLES] 本次运行携带 ${activeVariables.length} 个工作流变量。`]);
+      setRunLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] [VARIABLES] 本次运行携带 ${activeVariables.length} 个工作流变量。`]);
     }
 
     if (selectedWorkflow.alertChannelId) {
       const channel = channelsList.find((item) => item.id === selectedWorkflow.alertChannelId);
-      setDebugLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] [ALARM] 告警通道: ${channel?.name ?? selectedWorkflow.alertChannelId}`]);
+      setRunLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] [ALARM] 告警通道: ${channel?.name ?? selectedWorkflow.alertChannelId}`]);
     }
-  };
-
-  const openWorkflowLogs = (workflow: Workflow) => {
-    if (debugLogs.length === 0) {
-      setDebugLogs([
-        `[${formatTime()}] [SYSTEM] 已载入工作流「${workflow.name}」最近一次运行日志。`,
-        `[${formatTime()}] [SCHEDULER] 调度周期：${workflow.period}，Cron：${workflow.cron}`,
-        `[${formatTime()}] [SCHEDULER] 最近执行时间：${workflow.lastRunTime || '暂无记录'}，下次计划时间：${workflow.nextRunTime || '-'}`,
-      ]);
-    }
-    setDebugConsoleOpen(true);
   };
 
   const openWorkflowDesigner = () => {
@@ -193,8 +182,8 @@ export function useSchedulerDesignerState({
 
   return {
     connectingFromId,
-    debugConsoleOpen,
-    debugLogs,
+    runConsoleOpen,
+    runLogs,
     designerEdges,
     designerNodes,
     handleAnchorClick,
@@ -204,17 +193,16 @@ export function useSchedulerDesignerState({
     handleRollbackSnapshot,
     handleSaveNodeConfig,
     handleStartRun,
-    isDebugging,
+    isRunning,
     nodeConfigModalOpen,
     nodeToConfig,
     openWorkflowDesigner,
-    openWorkflowLogs,
     setConnectingFromId,
-    setDebugConsoleOpen,
-    setDebugLogs,
+    setRunConsoleOpen,
+    setRunLogs,
     setDesignerEdges,
     setDesignerNodes,
-    setIsDebugging,
+    setIsRunning,
     setNodeConfigModalOpen,
     setNodeToConfig,
     toggleEdgeStrategy,

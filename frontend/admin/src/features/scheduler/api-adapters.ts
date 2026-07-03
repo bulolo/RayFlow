@@ -30,7 +30,6 @@ export function toWorkflow(response: SchedulerWorkflowResponse): Workflow {
     nodeCount: response.nodeCount ?? 0,
     lastRunTime: response.lastRunTime ?? '-',
     nextRunTime: response.nextRunTime ?? '-',
-    successRate: latestExecutionStatus === 'FAILED' ? '0%' : latestExecutionStatus === 'UNKNOWN' ? '-' : '100%',
     executionMode: response.executionMode === 'SERIAL_QUEUE' ? 'SERIAL_QUEUE' : 'TOPOLOGY',
     failureStrategy: response.failureStrategy === 'CONTINUE_NEXT' ? 'CONTINUE_NEXT' : 'BLOCK_ALL',
     concurrentPolicy: response.concurrentPolicy === 'CONCURRENT' ? 'CONCURRENT' : 'SERIAL_RUNS',
@@ -40,7 +39,14 @@ export function toWorkflow(response: SchedulerWorkflowResponse): Workflow {
 }
 
 function normalizeExecutionStatus(status?: string): Workflow['latestExecutionStatus'] {
-  if (status === 'SUCCESS' || status === 'RUNNING' || status === 'FAILED' || status === 'PENDING' || status === 'RETRYING') {
+  if (
+    status === 'SUCCESS'
+    || status === 'RUNNING'
+    || status === 'FAILED'
+    || status === 'PENDING'
+    || status === 'RETRYING'
+    || status === 'CANCELED'
+  ) {
     return status;
   }
   return 'UNKNOWN';

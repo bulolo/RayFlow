@@ -10,23 +10,30 @@ trap 'rm -f "$TMP_VERSIONS"' EXIT
 
 has_forbidden_ddl() {
   local file="$1"
-  rg -n --pcre2 '^\s*(CREATE|ALTER|DROP)\s+(TABLE|INDEX)|^\s*ALTER\s+TABLE\s+.*\s+(ADD|DROP)\s+COLUMN' "$file" >/dev/null
+  local pattern='^[[:space:]]*(CREATE|ALTER|DROP)[[:space:]]+(TABLE|INDEX)|^[[:space:]]*ALTER[[:space:]]+TABLE[[:space:]]+.*[[:space:]]+(ADD|DROP)[[:space:]]+COLUMN'
+
+  if command -v rg >/dev/null 2>&1; then
+    rg -n -i "$pattern" "$file" >/dev/null
+    return $?
+  fi
+
+  grep -Eni "$pattern" "$file" >/dev/null
 }
 
-echo "🔍 校验数据库迁移规范..."
+echo "[Migration] Checking database migration rules..."
 
 if has_forbidden_ddl "$INIT_DB"; then
-  echo "❌ scripts/init-db.sql 不允许再包含可执行 DDL。"
+  echo "[ERROR] scripts/init-db.sql must not contain executable DDL."
   exit 1
 fi
 
 if has_forbidden_ddl "$INIT_TEST"; then
-  echo "❌ scripts/init-test.sql 只允许 seed 数据，不允许 DDL。"
+  echo "[ERROR] scripts/init-test.sql is seed-only and must not contain DDL."
   exit 1
 fi
 
 if [[ ! -d "$MIGRATION_DIR" ]]; then
-  echo "❌ migration 目录不存在: $MIGRATION_DIR"
+  echo "[ERROR] migration directory does not exist: $MIGRATION_DIR"
   exit 1
 fi
 
@@ -41,18 +48,18 @@ while IFS= read -r file; do
     continue
   fi
 
-  echo "❌ 非法 migration 文件名: $base"
-  echo "💡 允许格式: V0.0.3__add_xxx.sql 或 R__refresh_xxx.sql"
+  echo "[ERROR] Invalid migration file name: $base"
+  echo "[HINT] Allowed formats: V0.0.3__add_xxx.sql or R__refresh_xxx.sql"
   exit 1
 done < <(find "$MIGRATION_DIR" -maxdepth 1 -type f -name '*.sql' | sort)
 
 if [[ -s "$TMP_VERSIONS" ]]; then
   duplicates="$(sort "$TMP_VERSIONS" | uniq -d)"
   if [[ -n "$duplicates" ]]; then
-    echo "❌ 检测到重复的 migration version:"
+    echo "[ERROR] Duplicate migration versions detected:"
     printf '%s\n' "$duplicates"
     exit 1
   fi
 fi
 
-echo "✅ 数据库迁移规范校验通过"
+echo "[Migration] Database migration rules passed"

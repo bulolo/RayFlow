@@ -5,6 +5,15 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLICY_PATTERN;
+import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLICY_SERIAL_RUNS;
+import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_MODE_PATTERN;
+import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_MODE_TOPOLOGY;
+import static com.rayflow.server.model.enums.SchedulerConstants.FAILURE_STRATEGY_BLOCK_ALL;
+import static com.rayflow.server.model.enums.SchedulerConstants.FAILURE_STRATEGY_PATTERN;
+import static com.rayflow.server.model.enums.SchedulerConstants.WORKFLOW_STATUS_PATTERN;
+import static com.rayflow.server.model.enums.SchedulerConstants.WORKFLOW_STATUS_PAUSED;
+
 @Data
 public class SchedulerWorkflowRequest {
 
@@ -22,17 +31,17 @@ public class SchedulerWorkflowRequest {
 
     private String timezone = "Asia/Shanghai";
 
-    @Pattern(regexp = "ACTIVE|PAUSED", message = "工作流状态不合法")
-    private String status = "PAUSED";
+    @Pattern(regexp = WORKFLOW_STATUS_PATTERN, message = "工作流状态不合法")
+    private String status = WORKFLOW_STATUS_PAUSED;
 
-    @Pattern(regexp = "TOPOLOGY|SERIAL_QUEUE", message = "执行模式不合法")
-    private String executionMode = "TOPOLOGY";
+    @Pattern(regexp = EXECUTION_MODE_PATTERN, message = "执行模式不合法")
+    private String executionMode = EXECUTION_MODE_TOPOLOGY;
 
-    @Pattern(regexp = "BLOCK_ALL|CONTINUE_NEXT", message = "失败策略不合法")
-    private String failureStrategy = "BLOCK_ALL";
+    @Pattern(regexp = FAILURE_STRATEGY_PATTERN, message = "失败策略不合法")
+    private String failureStrategy = FAILURE_STRATEGY_BLOCK_ALL;
 
-    @Pattern(regexp = "SERIAL_RUNS|CONCURRENT", message = "并发策略不合法")
-    private String concurrentPolicy = "SERIAL_RUNS";
+    @Pattern(regexp = CONCURRENT_POLICY_PATTERN, message = "并发策略不合法")
+    private String concurrentPolicy = CONCURRENT_POLICY_SERIAL_RUNS;
 
     private Long alertChannelId;
 }

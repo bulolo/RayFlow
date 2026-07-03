@@ -5,6 +5,9 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_PATTERN;
+import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WAIT_SUCCESS;
+
 @Data
 public class SchedulerEdgeRequest {
 
@@ -16,6 +19,6 @@ public class SchedulerEdgeRequest {
     @Size(max = 64, message = "下游节点标识不能超过 64 字符")
     private String toNodeKey;
 
-    @Pattern(regexp = "WAIT_SUCCESS|WAIT_ENDED|WAIT_FAILED", message = "依赖策略不合法")
-    private String strategy = "WAIT_SUCCESS";
+    @Pattern(regexp = EDGE_STRATEGY_PATTERN, message = "依赖策略不合法")
+    private String strategy = EDGE_STRATEGY_WAIT_SUCCESS;
 }

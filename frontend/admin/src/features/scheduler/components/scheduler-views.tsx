@@ -98,7 +98,7 @@ export function WorkflowListView({
           <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
             <tr>
               <th className="px-5 py-3 font-semibold">工作流</th>
-              <th className="px-5 py-3 font-semibold">托管状态</th>
+              <th className="px-5 py-3 font-semibold">启用状态</th>
               <th className="px-5 py-3 font-semibold">最近运行</th>
               <th className="px-5 py-3 font-semibold">节点</th>
               <th className="px-5 py-3 font-semibold">失败策略</th>
@@ -200,11 +200,11 @@ export function WorkflowDesignerView({
   canvasRef,
   atomicJobs,
   connectingFromId,
-  debugConsoleOpen,
-  debugLogs,
+  runConsoleOpen,
+  runLogs,
   designerEdges,
   designerNodes,
-  isDebugging,
+  isRunning,
   onAnchorClick,
   onCanvasClick,
   onCanvasDrop,
@@ -220,11 +220,11 @@ export function WorkflowDesignerView({
   atomicJobs: AtomicSchedulerJob[];
   canvasRef: React.RefObject<HTMLDivElement | null>;
   connectingFromId: string | null;
-  debugConsoleOpen: boolean;
-  debugLogs: string[];
+  runConsoleOpen: boolean;
+  runLogs: string[];
   designerEdges: WorkflowEdge[];
   designerNodes: WorkflowNode[];
-  isDebugging: boolean;
+  isRunning: boolean;
   onAnchorClick: (event: React.MouseEvent, nodeId: string) => void;
   onCanvasClick: () => void;
   onCanvasDrop: (event: React.DragEvent) => void;
@@ -249,9 +249,9 @@ export function WorkflowDesignerView({
             {atomicJobs.length ? atomicJobs.map((job) => (
               <div
                 key={job.id}
-                draggable={!isDebugging}
+                draggable={!isRunning}
                 onDragStart={(event) => onDragStartFromPool(event, job)}
-                className={`group flex min-w-0 w-full flex-col gap-1 rounded-lg border border-border bg-zinc-50/50 p-3 transition-all ${isDebugging ? 'cursor-not-allowed opacity-50' : 'cursor-grab shadow-sm hover:-translate-y-0.5 hover:border-primary/20 hover:bg-white hover:shadow-md active:cursor-grabbing'}`}
+                className={`group flex min-w-0 w-full flex-col gap-1 rounded-lg border border-border bg-zinc-50/50 p-3 transition-all ${isRunning ? 'cursor-not-allowed opacity-50' : 'cursor-grab shadow-sm hover:-translate-y-0.5 hover:border-primary/20 hover:bg-white hover:shadow-md active:cursor-grabbing'}`}
               >
                 <div className="flex min-w-0 w-full items-center gap-2">
                   <span className={`w-10 shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-bold leading-none ${job.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{job.type}</span>
@@ -272,7 +272,7 @@ export function WorkflowDesignerView({
             <span className="text-xs font-bold text-foreground">DAG 可视化拓扑连线画布</span>
             <span className="text-xs font-medium text-muted-foreground">双击节点可配置「单任务重试/超时策略」</span>
           </div>
-          <div ref={canvasRef} onDragOver={(event) => event.preventDefault()} onDrop={isDebugging ? undefined : onCanvasDrop} className="data-stream-bg relative flex-1 overflow-hidden bg-slate-50/20 select-none" onClick={onCanvasClick}>
+          <div ref={canvasRef} onDragOver={(event) => event.preventDefault()} onDrop={isRunning ? undefined : onCanvasDrop} className="data-stream-bg relative flex-1 overflow-hidden bg-slate-50/20 select-none" onClick={onCanvasClick}>
             <svg className="absolute inset-0 z-0 h-full w-full pointer-events-none">
               {designerEdges.map((edge, index) => {
                 const fromNode = designerNodes.find((node) => node.id === edge.from);
@@ -293,11 +293,11 @@ export function WorkflowDesignerView({
                     <circle cx={endX} cy={endY} r="3.5" fill={strokeColor} />
                     <foreignObject x={(startX + endX) / 2 - 62} y={(startY + endY) / 2 - 14} width="124" height="28" className="overflow-visible">
                       <div className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-border bg-white px-2 py-1 shadow-sm transition-colors select-none">
-                        <button onClick={(event) => !isDebugging && onToggleEdgeStrategy(event, edge)} disabled={isDebugging} className={`text-xs font-bold disabled:opacity-75 ${edge.strategy === 'WAIT_SUCCESS' ? 'text-emerald-600' : edge.strategy === 'WAIT_FAILED' ? 'text-rose-600' : 'text-blue-600'}`} title="点击切换依赖执行策略">
+                        <button onClick={(event) => !isRunning && onToggleEdgeStrategy(event, edge)} disabled={isRunning} className={`text-xs font-bold disabled:opacity-75 ${edge.strategy === 'WAIT_SUCCESS' ? 'text-emerald-600' : edge.strategy === 'WAIT_FAILED' ? 'text-rose-600' : 'text-blue-600'}`} title="点击切换依赖执行策略">
                           {edge.strategy === 'WAIT_SUCCESS' ? '成功触发' : edge.strategy === 'WAIT_FAILED' ? '失败触发' : '忽略失败'}
                         </button>
                         <div className="h-3 w-px bg-border" />
-                        <button onClick={(event) => { event.stopPropagation(); onDeleteEdge(edge); }} disabled={isDebugging} className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30" title="断开此依赖线">
+                        <button onClick={(event) => { event.stopPropagation(); onDeleteEdge(edge); }} disabled={isRunning} className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30" title="断开此依赖线">
                           <Trash2 className="h-2.5 w-2.5" />
                         </button>
                       </div>
@@ -311,11 +311,11 @@ export function WorkflowDesignerView({
               <div
                 key={node.id}
                 style={{ left: `${node.x}px`, top: `${node.y}px` }}
-                onDoubleClick={() => !isDebugging && onNodeConfigOpen(node)}
+                onDoubleClick={() => !isRunning && onNodeConfigOpen(node)}
                 className={`group absolute z-10 flex w-52 cursor-pointer flex-col gap-1.5 rounded-xl border bg-white p-4 shadow-sm transition-all select-none ${node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'}`}
                 title="双击配置节点级调度属性"
               >
-                <div onMouseDown={(event) => !isDebugging && onNodeMouseDown(event, node.id)} className={`flex w-full items-center justify-between border-b border-border-subtle pb-1.5 ${isDebugging ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
+                <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-center justify-between border-b border-border-subtle pb-1.5 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
                   <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${node.status === 'SUCCESS' ? 'bg-emerald-100 text-emerald-700' : node.status === 'RUNNING' ? 'bg-amber-100 text-amber-700' : node.status === 'FAILED' ? 'bg-rose-100 text-rose-700' : 'bg-zinc-100 text-muted-foreground'}`}>节点 {node.id}</span>
                   <span className={`inline-flex items-center gap-1 text-xs font-semibold ${node.status === 'SUCCESS' ? 'text-emerald-600' : node.status === 'RUNNING' ? 'text-amber-600' : node.status === 'FAILED' ? 'text-rose-600' : 'text-muted-foreground/60'}`}>
                     {node.status === 'RUNNING' && <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />}
@@ -336,7 +336,7 @@ export function WorkflowDesignerView({
                     </div>
                   </div>
                 </div>
-                {!isDebugging ? (
+                {!isRunning ? (
                   <>
                     <div onClick={(event) => onAnchorClick(event, node.id)} className={`absolute -left-1.5 top-[50px] flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${connectingFromId !== null && connectingFromId !== node.id ? 'border-primary bg-primary/10 text-primary hover:bg-primary hover:text-white' : 'border-border text-muted-foreground/60 hover:border-primary'}`} title="作为子依赖节点 (输入端)">
                       <div className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -346,7 +346,7 @@ export function WorkflowDesignerView({
                     </div>
                   </>
                 ) : null}
-                {!isDebugging ? (
+                {!isRunning ? (
                   <button onClick={(event) => { event.stopPropagation(); onDeleteNode(node.id); }} className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-white text-muted-foreground shadow-sm transition-opacity hover:border-rose-200 hover:text-rose-600" title="从工作流中删除此任务">
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -363,13 +363,13 @@ export function WorkflowDesignerView({
         </div>
       </div>
 
-      {debugConsoleOpen ? (
+      {runConsoleOpen ? (
         <div className="flex h-56 flex-col rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-zinc-300 shadow-2xl animate-in slide-in-from-bottom-6 duration-300">
           <div className="mb-2 flex shrink-0 items-center justify-between border-b border-slate-800 pb-2 select-none">
             <div className="flex items-center gap-2">
               <Terminal className="h-4 w-4 shrink-0 text-amber-500" />
               <span className="font-bold text-zinc-400">Flink 作业流运行日志</span>
-              {isDebugging ? (
+              {isRunning ? (
                 <span className="inline-flex items-center gap-1 rounded border border-amber-800 bg-amber-950/80 px-1.5 py-0.2 text-xs font-bold text-amber-400 animate-pulse">运行中</span>
               ) : (
                 <span className="inline-flex items-center gap-1 rounded border border-emerald-800 bg-emerald-950/80 px-1.5 py-0.2 text-xs font-bold text-emerald-400">已完成</span>
@@ -383,10 +383,10 @@ export function WorkflowDesignerView({
             </div>
           </div>
           <div className="flex-1 space-y-1 overflow-y-auto pr-1 font-mono leading-relaxed select-text">
-            {debugLogs.length === 0 ? (
+            {runLogs.length === 0 ? (
               <div className="italic text-zinc-600 select-none">等待工作流运行开始...</div>
             ) : (
-              debugLogs.map((log, index) => {
+              runLogs.map((log, index) => {
                 let colorClass = 'text-zinc-300';
                 if (log.includes('[SUCCESS]')) colorClass = 'text-emerald-400 font-semibold';
                 else if (log.includes('[RUNNING]') || log.includes('[RETRYING]') || log.includes('[PENDING]')) colorClass = 'text-amber-400 font-semibold';
