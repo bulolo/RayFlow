@@ -48,6 +48,7 @@ public class SchedulerWorkflowRunner {
     private final FlinkJobService flinkJobService;
     private final SchedulerExecutionMapper executionMapper;
     private final SchedulerNodeExecutionMapper nodeExecutionMapper;
+    private final SchedulerExecutionLogService executionLogService;
 
     public void execute(
             SchedulerWorkflow workflow,
@@ -56,29 +57,36 @@ public class SchedulerWorkflowRunner {
             List<SchedulerWorkflowEdge> edges,
             Map<String, SchedulerNodeExecution> nodeExecutions) {
         try {
+            executionLogService.appendExecutionLog(execution, "INFO", "EXECUTION_STARTED", "工作流开始执行，节点数: " + nodes.size());
             if (isExecutionCanceled(execution.getId())) {
+                executionLogService.appendExecutionLog(execution, "WARN", "EXECUTION_CANCELED_BEFORE_START", "工作流启动前已被取消");
                 return;
             }
             ExecutionOutcome outcome = executeDagNodes(workflow, execution, nodes, edges, nodeExecutions);
             if (isExecutionCanceled(execution.getId())) {
+                executionLogService.appendExecutionLog(execution, "WARN", "EXECUTION_CANCELED_BEFORE_FINISH", "工作流结束前已被取消");
                 return;
             }
             if (outcome.failedCount() > 0) {
                 execution.setStatus(EXECUTION_STATUS_FAILED);
                 execution.setMessage("工作流运行结束，失败节点 " + outcome.failedCount() + " 个，跳过节点 " + outcome.skippedCount() + " 个");
+                executionLogService.appendExecutionLog(execution, "ERROR", "EXECUTION_FAILED", execution.getMessage());
             } else {
                 execution.setStatus(EXECUTION_STATUS_SUCCESS);
                 execution.setMessage(outcome.skippedCount() > 0
                         ? "工作流运行成功，已跳过未满足依赖条件的节点 " + outcome.skippedCount() + " 个"
                         : "工作流运行成功，所有节点已按依赖完成");
+                executionLogService.appendExecutionLog(execution, "INFO", "EXECUTION_SUCCESS", execution.getMessage());
             }
         } catch (Exception e) {
             if (isExecutionCanceled(execution.getId())) {
+                executionLogService.appendExecutionLog(execution, "WARN", "EXECUTION_CANCELED_AFTER_ERROR", "工作流异常后检测到已取消: " + e.getMessage());
                 return;
             }
-            markPendingNodesSkipped(nodeExecutions, "工作流失败阻断，节点未执行");
+            markPendingNodesSkipped(execution, nodeExecutions, "工作流失败阻断，节点未执行");
             execution.setStatus(EXECUTION_STATUS_FAILED);
             execution.setMessage("工作流运行失败: " + e.getMessage());
+            executionLogService.appendExecutionLog(execution, "ERROR", "EXECUTION_FAILED", execution.getMessage());
             log.warn("Scheduler workflow execution failed: executionId={}, error={}", execution.getId(), e.getMessage());
         }
 
@@ -90,6 +98,15 @@ public class SchedulerWorkflowRunner {
         for (SchedulerNodeExecution nodeExecution : nodeExecutions.values()) {
             if (EXECUTION_STATUS_PENDING.equals(nodeExecution.getStatus())) {
                 markNodeSkipped(nodeExecution, message);
+            }
+        }
+    }
+
+    public void markPendingNodesSkipped(SchedulerExecution execution, Map<String, SchedulerNodeExecution> nodeExecutions, String message) {
+        for (SchedulerNodeExecution nodeExecution : nodeExecutions.values()) {
+            if (EXECUTION_STATUS_PENDING.equals(nodeExecution.getStatus())) {
+                markNodeSkipped(nodeExecution, message);
+                executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_SKIPPED", message);
             }
         }
     }
@@ -128,6 +145,7 @@ public class SchedulerWorkflowRunner {
             }
             if (!EXECUTION_MODE_SERIAL_QUEUE.equals(workflow.getExecutionMode()) && !dependenciesSatisfied(nodeKey, edges, nodeExecutions)) {
                 markNodeSkipped(nodeExecution, "依赖条件未满足，节点跳过执行");
+                executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_SKIPPED", "依赖条件未满足，节点跳过执行");
                 skippedCount++;
                 continue;
             }
@@ -194,12 +212,14 @@ public class SchedulerWorkflowRunner {
             nodeExecution.setMessage(attempt == 0 ? "开始提交 Flink 作业" : "开始第 " + attempt + " 次重试提交 Flink 作业");
             nodeExecution.setStartedAt(LocalDateTime.now());
             nodeExecutionMapper.updateById(nodeExecution);
+            executionLogService.appendNodeExecutionLog(execution, nodeExecution, attempt == 0 ? "INFO" : "WARN", attempt == 0 ? "NODE_SUBMITTING" : "NODE_RETRYING", nodeExecution.getMessage());
 
             try {
                 FlinkJob runtimeJob = flinkJobService.startJobForTenant(node.getFlinkJobId(), execution.getTenantId());
                 nodeExecution.setFlinkRuntimeJobId(runtimeJob.getFlinkJobId());
                 nodeExecution.setMessage("Flink 作业已提交，等待运行终态: " + runtimeJob.getFlinkJobId());
                 nodeExecutionMapper.updateById(nodeExecution);
+                executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_SUBMITTED", nodeExecution.getMessage());
 
                 FlinkJob finishedJob = waitForTerminalJobStatus(runtimeJob, node, execution.getId(), execution.getTenantId(), nodeExecution);
                 if (FLINK_STATUS_FINISHED.equals(finishedJob.getStatus())) {
@@ -207,6 +227,7 @@ public class SchedulerWorkflowRunner {
                     nodeExecution.setMessage("Flink 作业运行完成: " + finishedJob.getFlinkJobId());
                     nodeExecution.setFinishedAt(LocalDateTime.now());
                     nodeExecutionMapper.updateById(nodeExecution);
+                    executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_SUCCESS", nodeExecution.getMessage());
                     return;
                 }
                 lastError = new BusinessException(
@@ -221,6 +242,7 @@ public class SchedulerWorkflowRunner {
                 nodeExecution.setMessage("用户取消运行，节点已停止");
                 nodeExecution.setFinishedAt(LocalDateTime.now());
                 nodeExecutionMapper.updateById(nodeExecution);
+                executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_CANCELED", nodeExecution.getMessage());
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流运行已取消");
             }
 
@@ -228,9 +250,12 @@ public class SchedulerWorkflowRunner {
             nodeExecution.setMessage(lastError == null ? "节点运行失败" : lastError.getMessage());
             nodeExecution.setFinishedAt(LocalDateTime.now());
             nodeExecutionMapper.updateById(nodeExecution);
+            executionLogService.appendNodeExecutionLog(execution, nodeExecution, attempt < maxRetries ? "WARN" : "ERROR", attempt < maxRetries ? "NODE_RETRY_WAIT" : "NODE_FAILED", nodeExecution.getMessage());
 
             if (attempt < maxRetries) {
-                sleepQuietly(Math.max(defaultInt(node.getRetryInterval(), 60), 0) * 1000L);
+                int retryInterval = Math.max(defaultInt(node.getRetryInterval(), 60), 0);
+                executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_RETRY_SLEEP", "等待 " + retryInterval + " 秒后重试");
+                sleepQuietly(retryInterval * 1000L);
             }
         }
 
@@ -255,6 +280,7 @@ public class SchedulerWorkflowRunner {
             }
             current = flinkJobService.syncJobStatusForTenant(current, tenantId);
             if (isTerminalFlinkStatus(current.getStatus())) {
+                executionLogService.appendNodeExecutionLog(null, nodeExecution, "INFO", "NODE_FLINK_TERMINAL", "Flink 作业进入终态: " + current.getStatus());
                 return current;
             }
             sleepQuietly(2000L);

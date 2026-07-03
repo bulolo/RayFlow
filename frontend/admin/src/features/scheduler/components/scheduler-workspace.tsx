@@ -8,6 +8,7 @@ import { Button } from '@/components/ui';
 import {
   getListSchedulerWorkflowsQueryKey,
   getSchedulerWorkflowDefinition,
+  listSchedulerExecutionLogs,
   listSchedulerNodeExecutions,
   listSchedulerExecutions,
   useListFlinkJobs,
@@ -33,7 +34,7 @@ import {
   useSchedulerWorkflowState,
 } from '@/features/scheduler/hooks';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
-import type { SchedulerExecutionResponse, SchedulerNodeExecutionResponse } from '@/lib/sdk';
+import type { SchedulerExecutionLogResponse } from '@/lib/sdk';
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
@@ -43,7 +44,7 @@ function getErrorMessage(error: unknown, fallback: string) {
 }
 
 function formatExecutionTime(value?: string) {
-  return value ? value.replace('T', ' ') : '-';
+  return value ? value.replace('T', ' ').slice(0, 19) : '-';
 }
 
 function formatTime() {
@@ -66,29 +67,33 @@ function formatDuration(startedAt?: string, finishedAt?: string) {
   return `${Math.max(Math.round((finished - started) / 1000), 1)}s`;
 }
 
-function formatWorkflowExecutionLogs(workflow: Workflow, executions: SchedulerExecutionResponse[]) {
-  if (executions.length === 0) {
+function formatExecutionLogs(workflow: Workflow, logs: SchedulerExecutionLogResponse[]) {
+  if (logs.length === 0) {
     return [
       `[${new Date().toTimeString().split(' ')[0]}] [SYSTEM] 工作流「${workflow.name}」暂无后端运行记录。`,
       `[${new Date().toTimeString().split(' ')[0]}] [SCHEDULER] Cron：${workflow.cron || '-'} | 启用状态：${workflow.status}`,
     ];
   }
 
-  return executions.flatMap((execution) => [
-    `[${formatExecutionTime(execution.startedAt)}] [SYSTEM] 执行实例 ${execution.id} | 状态: ${execution.status ?? '-'} | 触发方式: ${execution.triggerType ?? '-'}`,
-    `[${formatExecutionTime(execution.finishedAt)}] [${execution.status ?? 'INFO'}] ${execution.message ?? '后端未返回运行消息'}`,
-  ]);
+  return logs.map((log) => {
+    const node = log.nodeKey ? ` [${log.nodeKey}]` : '';
+    const event = log.eventType ? ` ${log.eventType}` : '';
+    return `[${formatExecutionTime(log.createdAt)}] [${log.level ?? 'INFO'}]${node}${event} | ${log.message ?? '-'}`;
+  });
 }
 
-function formatNodeExecutionLogs(nodes: SchedulerNodeExecutionResponse[]) {
-  if (nodes.length === 0) {
-    return [`[${new Date().toTimeString().split(' ')[0]}] [INFO] 最近一次执行暂无节点明细。`];
+function formatExecutionHistoryLogs(workflow: Workflow, executions: Array<{ id?: number; status?: string; triggerType?: string; startedAt?: string; finishedAt?: string }>, logsByExecution: SchedulerExecutionLogResponse[][]) {
+  if (executions.length === 0) {
+    return formatExecutionLogs(workflow, []);
   }
 
-  return nodes.map((node) => {
-    const runtimeJobId = node.flinkRuntimeJobId ? ` | Flink Job: ${node.flinkRuntimeJobId}` : '';
-    const retry = node.retryIndex && node.retryIndex > 0 ? ` | 重试: ${node.retryIndex}` : '';
-    return `[${formatExecutionTime(node.finishedAt ?? node.startedAt)}] [${node.status ?? 'INFO'}] 节点 ${node.nodeKey ?? '-'}${runtimeJobId}${retry} | ${node.message ?? '-'}`;
+  return executions.flatMap((execution, index) => {
+    const duration = formatDuration(execution.startedAt, execution.finishedAt);
+    const header = `[${formatExecutionTime(execution.startedAt)}] [SYSTEM] ===== 执行实例 ${execution.id ?? '-'} | 状态: ${execution.status ?? '-'} | 触发: ${execution.triggerType ?? '-'} | 耗时: ${duration} =====`;
+    return [
+      header,
+      ...formatExecutionLogs(workflow, logsByExecution[index] ?? []),
+    ];
   });
 }
 
@@ -285,12 +290,12 @@ export function SchedulerWorkspace() {
         });
         const executionRows = executions.list ?? [];
         const currentExecution = executionRows.find((item) => item.id === executionId) ?? executionRows[0];
-        const nodeRows = await listSchedulerNodeExecutions(executionId);
-        if (!isCurrentPoll()) return;
-        setRunLogs([
-          ...formatWorkflowExecutionLogs(workflow, currentExecution ? [currentExecution] : executionRows),
-          ...formatNodeExecutionLogs(nodeRows),
+        const [nodeRows, logRows] = await Promise.all([
+          listSchedulerNodeExecutions(executionId),
+          listSchedulerExecutionLogs(executionId),
         ]);
+        if (!isCurrentPoll()) return;
+        setRunLogs(formatExecutionLogs(workflow, logRows));
         setDesignerNodes((prev) =>
           prev.map((node) => {
             const nodeExecution = nodeRows.find((item) => item.nodeKey === node.id);
@@ -338,16 +343,14 @@ export function SchedulerWorkspace() {
       const executions = await listSchedulerExecutions({
         is_pager: 1,
         page: 1,
-        size: 10,
+        size: 20,
         workflowId: workflow.id,
       });
       const executionRows = executions.list ?? [];
-      const latestExecutionId = executionRows[0]?.id;
-      const nodeRows = latestExecutionId ? await listSchedulerNodeExecutions(latestExecutionId) : [];
-      setRunLogs([
-        ...formatWorkflowExecutionLogs(workflow, executionRows),
-        ...formatNodeExecutionLogs(nodeRows),
-      ]);
+      const logsByExecution = await Promise.all(
+        executionRows.map((execution) => execution.id ? listSchedulerExecutionLogs(execution.id) : Promise.resolve([])),
+      );
+      setRunLogs(formatExecutionHistoryLogs(workflow, executionRows, logsByExecution));
     } catch (error) {
       setRunLogs([`[${new Date().toTimeString().split(' ')[0]}] [ERROR] ${getErrorMessage(error, '加载运行记录失败')}`]);
     }

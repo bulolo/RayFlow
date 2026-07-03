@@ -4297,6 +4297,61 @@
         }
       }
     },
+    "/api/scheduler/executions/{id}/logs": {
+      "get": {
+        "tags": [
+          "Scheduler Workflow Management"
+        ],
+        "summary": "查询调度运行日志",
+        "operationId": "listSchedulerExecutionLogs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SchedulerExecutionLogResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -5816,6 +5871,43 @@
           "finishedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SchedulerExecutionLogResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "executionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "workflowId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nodeExecutionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nodeKey": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
           },
           "createdAt": {
             "type": "string",

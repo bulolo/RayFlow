@@ -17,6 +17,7 @@ import com.rayflow.server.mapper.SchedulerWorkflowVariableMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowVersionMapper;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.SchedulerExecution;
+import com.rayflow.server.model.entity.SchedulerExecutionLog;
 import com.rayflow.server.model.entity.SchedulerNodeExecution;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
@@ -84,6 +85,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     private final SchedulerNodeExecutionMapper nodeExecutionMapper;
     private final SchedulerDefinitionValidator definitionValidator;
     private final SchedulerWorkflowRunner workflowRunner;
+    private final SchedulerExecutionLogService executionLogService;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
     @Resource(name = "schedulerTaskExecutor")
@@ -98,6 +100,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
             execution.setMessage("后端服务重启，运行实例已中断，请重新运行");
             execution.setFinishedAt(LocalDateTime.now());
             executionMapper.updateById(execution);
+            executionLogService.appendExecutionLog(execution, "WARN", "RECOVER_INTERRUPTED", "后端服务重启，运行实例已标记为失败");
 
             List<SchedulerNodeExecution> activeNodes = nodeExecutionMapper.selectList(new LambdaQueryWrapper<SchedulerNodeExecution>()
                     .eq(SchedulerNodeExecution::getExecutionId, execution.getId())
@@ -107,6 +110,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                 nodeExecution.setMessage("后端服务重启，节点未完成");
                 nodeExecution.setFinishedAt(LocalDateTime.now());
                 nodeExecutionMapper.updateById(nodeExecution);
+                executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_RECOVER_SKIPPED", "后端服务重启，节点未完成");
             }
         }
     }
@@ -324,6 +328,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         execution.setTenantId(workflow.getTenantId());
         execution.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         executionMapper.insert(execution);
+        executionLogService.appendExecutionLog(execution, "INFO", "EXECUTION_CREATED", "调度运行实例已创建，开始按 DAG 拓扑执行 Flink 作业");
 
         Map<String, SchedulerNodeExecution> nodeExecutions = new HashMap<>();
         for (SchedulerWorkflowNode node : nodes) {
@@ -336,6 +341,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
             nodeExecution.setRetryIndex(0);
             nodeExecution.setTenantId(workflow.getTenantId());
             nodeExecutionMapper.insert(nodeExecution);
+            executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_PENDING", "节点已进入等待队列");
             nodeExecutions.put(node.getNodeKey(), nodeExecution);
         }
 
@@ -354,6 +360,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         execution.setMessage("用户取消运行");
         execution.setFinishedAt(LocalDateTime.now());
         executionMapper.updateById(execution);
+        executionLogService.appendExecutionLog(execution, "WARN", "EXECUTION_CANCELED", "用户取消运行");
 
         List<SchedulerNodeExecution> activeNodes = nodeExecutionMapper.selectList(new LambdaQueryWrapper<SchedulerNodeExecution>()
                 .eq(SchedulerNodeExecution::getExecutionId, executionId)
@@ -370,6 +377,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
             }
             nodeExecution.setFinishedAt(LocalDateTime.now());
             nodeExecutionMapper.updateById(nodeExecution);
+            executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_CANCELED", nodeExecution.getMessage());
         }
         return SchedulerExecutionResponse.from(execution);
     }
@@ -388,6 +396,11 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                 .eq(SchedulerNodeExecution::getExecutionId, executionId)
                 .eq(SchedulerNodeExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .orderByAsc(SchedulerNodeExecution::getId));
+    }
+
+    public List<SchedulerExecutionLog> listExecutionLogs(Long executionId) {
+        getExecutionRequired(executionId);
+        return executionLogService.listExecutionLogs(executionId, tenantAccessService.requireCurrentTenantId());
     }
 
     private SchedulerDefinitionResponse buildDefinitionResponse(SchedulerWorkflow workflow) {
@@ -484,7 +497,8 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
             execution.setMessage("调度执行器繁忙，提交后台运行失败");
             execution.setFinishedAt(LocalDateTime.now());
             executionMapper.updateById(execution);
-            workflowRunner.markPendingNodesSkipped(nodeExecutions, "调度执行器繁忙，节点未执行");
+            executionLogService.appendExecutionLog(execution, "ERROR", "EXECUTOR_REJECTED", "调度执行器繁忙，提交后台运行失败");
+            workflowRunner.markPendingNodesSkipped(execution, nodeExecutions, "调度执行器繁忙，节点未执行");
             log.warn("Scheduler executor rejected workflow execution: executionId={}", execution.getId());
             if (propagateFailure) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "调度执行器繁忙，请稍后重试");
@@ -550,6 +564,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         versionMapper.delete(new LambdaQueryWrapper<SchedulerWorkflowVersion>()
                 .eq(SchedulerWorkflowVersion::getWorkflowId, workflow.getId())
                 .eq(SchedulerWorkflowVersion::getTenantId, workflow.getTenantId()));
+        executionLogService.deleteByWorkflow(workflow.getId(), workflow.getTenantId());
         nodeExecutionMapper.delete(new LambdaQueryWrapper<SchedulerNodeExecution>()
                 .eq(SchedulerNodeExecution::getWorkflowId, workflow.getId())
                 .eq(SchedulerNodeExecution::getTenantId, workflow.getTenantId()));
@@ -650,4 +665,5 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     private static Integer defaultInt(Integer value, Integer fallback) {
         return value == null ? fallback : value;
     }
+
 }

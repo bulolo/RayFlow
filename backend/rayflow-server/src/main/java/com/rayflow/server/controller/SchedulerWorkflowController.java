@@ -9,6 +9,7 @@ import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerVersionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerWorkflowRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
+import com.rayflow.server.model.response.scheduler.SchedulerExecutionLogResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerExecutionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerNodeExecutionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
@@ -139,6 +140,14 @@ public class SchedulerWorkflowController {
     public R<List<SchedulerNodeExecutionResponse>> listNodeExecutions(@PathVariable Long id) {
         return R.ok(schedulerWorkflowService.listNodeExecutions(id).stream()
                 .map(SchedulerNodeExecutionResponse::from)
+                .toList());
+    }
+
+    @Operation(summary = "查询调度运行日志", operationId = "listSchedulerExecutionLogs")
+    @GetMapping("/executions/{id}/logs")
+    public R<List<SchedulerExecutionLogResponse>> listExecutionLogs(@PathVariable Long id) {
+        return R.ok(schedulerWorkflowService.listExecutionLogs(id).stream()
+                .map(SchedulerExecutionLogResponse::from)
                 .toList());
     }
 

@@ -395,7 +395,7 @@ export function WorkflowDesignerView({
                 else if (log.includes('[SKIPPED]')) colorClass = 'text-zinc-500 font-semibold';
                 else if (log.includes('[SYSTEM]')) colorClass = 'text-blue-400 font-bold';
                 else if (log.includes('[INFO]')) colorClass = 'text-zinc-450';
-                else if (log.includes('[WARNING]')) colorClass = 'text-amber-400';
+                else if (log.includes('[WARN]') || log.includes('[WARNING]')) colorClass = 'text-amber-400';
                 else if (log.includes('[ERROR]')) colorClass = 'text-rose-400 font-bold';
 
                 return <div key={index} className={colorClass}>{log}</div>;

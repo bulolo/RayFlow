@@ -657,6 +657,18 @@ export interface SchedulerNodeExecutionResponse {
   createdAt?: string;
 }
 
+export interface SchedulerExecutionLogResponse {
+  id?: number;
+  executionId?: number;
+  workflowId?: number;
+  nodeExecutionId?: number;
+  nodeKey?: string;
+  level?: string;
+  eventType?: string;
+  message?: string;
+  createdAt?: string;
+}
+
 export interface PaimonCatalogResponse {
   id?: number;
   catalogName?: string;
@@ -1193,6 +1205,10 @@ export type ListSchedulerExecutions500 = { [key: string]: unknown };
 export type ListSchedulerNodeExecutions400 = { [key: string]: unknown };
 
 export type ListSchedulerNodeExecutions500 = { [key: string]: unknown };
+
+export type ListSchedulerExecutionLogs400 = { [key: string]: unknown };
+
+export type ListSchedulerExecutionLogs500 = { [key: string]: unknown };
 
 export type GetHealth400 = { [key: string]: unknown };
 

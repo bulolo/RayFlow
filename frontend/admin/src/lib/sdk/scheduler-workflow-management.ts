@@ -36,6 +36,8 @@ import type {
   GetSchedulerWorkflow500,
   GetSchedulerWorkflowDefinition400,
   GetSchedulerWorkflowDefinition500,
+  ListSchedulerExecutionLogs400,
+  ListSchedulerExecutionLogs500,
   ListSchedulerExecutions400,
   ListSchedulerExecutions500,
   ListSchedulerExecutionsParams,
@@ -54,6 +56,7 @@ import type {
   RunSchedulerWorkflow500,
   SchedulerDefinitionRequest,
   SchedulerDefinitionResponse,
+  SchedulerExecutionLogResponse,
   SchedulerExecutionResponse,
   SchedulerNodeExecutionResponse,
   SchedulerValidationResponse,
@@ -1256,6 +1259,106 @@ export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListSchedulerNodeExecutionsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListSchedulerExecutionLogsUrl = (id: number,) => {
+
+
+
+
+  return `/api/scheduler/executions/${id}/logs`
+}
+
+/**
+ * @summary 查询调度运行日志
+ */
+export const listSchedulerExecutionLogs = async (id: number, options?: RequestInit): Promise<SchedulerExecutionLogResponse[]> => {
+
+  return customFetch<SchedulerExecutionLogResponse[]>(getListSchedulerExecutionLogsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSchedulerExecutionLogsQueryKey = (id: number,) => {
+    return [
+    `/api/scheduler/executions/${id}/logs`
+    ] as const;
+    }
+
+
+export const getListSchedulerExecutionLogsQueryOptions = <TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSchedulerExecutionLogsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>> = ({ signal }) => listSchedulerExecutionLogs(id, { signal });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSchedulerExecutionLogsQueryResult = NonNullable<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>>
+export type ListSchedulerExecutionLogsQueryError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs500
+
+
+export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs500>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSchedulerExecutionLogs>>,
+          TError,
+          Awaited<ReturnType<typeof listSchedulerExecutionLogs>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSchedulerExecutionLogs>>,
+          TError,
+          Awaited<ReturnType<typeof listSchedulerExecutionLogs>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 查询调度运行日志
+ */
+
+export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSchedulerExecutionLogsQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

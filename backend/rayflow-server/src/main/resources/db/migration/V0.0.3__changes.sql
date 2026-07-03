@@ -113,6 +113,20 @@ CREATE TABLE IF NOT EXISTS rf_scheduler_node_execution (
     deleted             INT          NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS rf_scheduler_execution_log (
+    id                  BIGSERIAL PRIMARY KEY,
+    execution_id        BIGINT       NOT NULL REFERENCES rf_scheduler_execution(id),
+    workflow_id         BIGINT       NOT NULL REFERENCES rf_scheduler_workflow(id),
+    node_execution_id   BIGINT       REFERENCES rf_scheduler_node_execution(id),
+    node_key            VARCHAR(64),
+    level               VARCHAR(16)  NOT NULL DEFAULT 'INFO',
+    event_type          VARCHAR(64)  NOT NULL,
+    message             TEXT         NOT NULL,
+    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted             INT          NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_scheduler_workflow_tenant ON rf_scheduler_workflow(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_workflow_status ON rf_scheduler_workflow(status);
 CREATE INDEX IF NOT EXISTS idx_scheduler_node_workflow ON rf_scheduler_workflow_node(workflow_id);
@@ -121,6 +135,8 @@ CREATE INDEX IF NOT EXISTS idx_scheduler_variable_workflow ON rf_scheduler_workf
 CREATE INDEX IF NOT EXISTS idx_scheduler_version_workflow ON rf_scheduler_workflow_version(workflow_id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_execution_workflow ON rf_scheduler_execution(workflow_id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_execution_tenant ON rf_scheduler_execution(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_scheduler_execution_log_execution ON rf_scheduler_execution_log(execution_id, id);
+CREATE INDEX IF NOT EXISTS idx_scheduler_execution_log_tenant ON rf_scheduler_execution_log(tenant_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_node_key ON rf_scheduler_workflow_node(workflow_id, node_key) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_edge ON rf_scheduler_workflow_edge(workflow_id, from_node_key, to_node_key) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_variable ON rf_scheduler_workflow_variable(workflow_id, variable_key) WHERE deleted = 0;
