@@ -1,6 +1,6 @@
 package com.rayflow.server.service;
 
-import com.rayflow.server.model.dto.FlinkSqlPreviewResponse;
+import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;

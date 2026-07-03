@@ -38,9 +38,9 @@ import type {
   ListStarRocksConnections400,
   ListStarRocksConnections500,
   ListStarRocksConnectionsParams,
-  PageResponseStarRocksConnection,
-  StarRocksConnection,
+  PageResponseStarRocksConnectionResponse,
   StarRocksConnectionRequest,
+  StarRocksConnectionResponse,
   UpdateStarRocksConnection200,
   UpdateStarRocksConnection400,
   UpdateStarRocksConnection500
@@ -78,9 +78,9 @@ export const getGetStarRocksConnectionUrl = (id: number,) => {
 /**
  * @summary 获取 StarRocks 连接详情
  */
-export const getStarRocksConnection = async (id: number, options?: RequestInit): Promise<StarRocksConnection> => {
+export const getStarRocksConnection = async (id: number, options?: RequestInit): Promise<StarRocksConnectionResponse> => {
 
-  return customFetch<StarRocksConnection>(getGetStarRocksConnectionUrl(id),
+  return customFetch<StarRocksConnectionResponse>(getGetStarRocksConnectionUrl(id),
   {
     ...options,
     method: 'GET'
@@ -326,9 +326,9 @@ export const useDeleteStarRocksConnection = <TError = DeleteStarRocksConnection4
 /**
  * @summary 获取 StarRocks 连接列表
  */
-export const listStarRocksConnections = async (params?: ListStarRocksConnectionsParams, options?: RequestInit): Promise<PageResponseStarRocksConnection> => {
+export const listStarRocksConnections = async (params?: ListStarRocksConnectionsParams, options?: RequestInit): Promise<PageResponseStarRocksConnectionResponse> => {
 
-  return customFetch<PageResponseStarRocksConnection>(getListStarRocksConnectionsUrl(params),
+  return customFetch<PageResponseStarRocksConnectionResponse>(getListStarRocksConnectionsUrl(params),
   {
     ...options,
     method: 'GET'

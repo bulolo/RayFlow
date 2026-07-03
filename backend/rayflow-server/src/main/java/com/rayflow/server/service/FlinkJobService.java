@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -71,6 +72,31 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             }
         }
         return jobPage;
+    }
+
+    public List<FlinkJob> listJobs(String keyword, String status, String jobType) {
+        String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        String[] statusValues = StringUtils.hasText(status) ? status.split(",") : new String[0];
+        List<FlinkJob> jobs = this.lambdaQuery()
+                .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .and(StringUtils.hasText(trimmedKeyword), wrapper -> wrapper
+                        .like(FlinkJob::getJobName, trimmedKeyword)
+                        .or()
+                        .like(FlinkJob::getJobGroup, trimmedKeyword)
+                        .or()
+                        .like(FlinkJob::getFlinkJobId, trimmedKeyword)
+                        .or()
+                        .like(FlinkJob::getDescription, trimmedKeyword))
+                .in(statusValues.length > 0, FlinkJob::getStatus, (Object[]) statusValues)
+                .eq(StringUtils.hasText(jobType), FlinkJob::getJobType, jobType)
+                .orderByDesc(FlinkJob::getId)
+                .list();
+        for (FlinkJob job : jobs) {
+            if ("RUNNING".equals(job.getStatus()) || "CREATED".equals(job.getStatus())) {
+                syncJobStatus(job);
+            }
+        }
+        return jobs;
     }
 
     public FlinkJob getRequired(Long id) {
@@ -219,6 +245,21 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         job.setStatus("CANCELED");
         this.updateById(job);
         log.info("Job canceled: id={}, flinkJobId={}", id, job.getFlinkJobId());
+    }
+
+    public void deleteJob(Long id) {
+        getRequired(id);
+        removeById(id);
+    }
+
+    public void updateJob(Long id, FlinkJob nextJob) {
+        FlinkJob existing = getRequired(id);
+        nextJob.setId(existing.getId());
+        nextJob.setTenantId(existing.getTenantId());
+        nextJob.setCreatedBy(existing.getCreatedBy());
+        nextJob.setFlinkJobId(existing.getFlinkJobId());
+        nextJob.setStatus(existing.getStatus());
+        updateById(nextJob);
     }
 
     /**

@@ -1,5 +1,7 @@
 package com.rayflow.server.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -39,10 +41,19 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
     private int readTimeoutMs;
 
     public List<PaimonCatalog> listCurrentTenantCatalogs() {
+        return buildTenantCatalogQuery()
+                .list();
+    }
+
+    public IPage<PaimonCatalog> pageCurrentTenantCatalogs(Page<PaimonCatalog> page) {
+        return buildTenantCatalogQuery()
+                .page(page);
+    }
+
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<PaimonCatalog> buildTenantCatalogQuery() {
         return lambdaQuery()
                 .eq(PaimonCatalog::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .orderByDesc(PaimonCatalog::getId)
-                .list();
+                .orderByDesc(PaimonCatalog::getId);
     }
 
     public PaimonCatalog getRequired(Long id) {
@@ -72,6 +83,7 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
     }
 
     public void deleteCatalog(Long id) {
+        getRequired(id);
         if (!removeById(id)) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }

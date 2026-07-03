@@ -1,10 +1,12 @@
 package com.rayflow.server.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlinkClusterMapper;
-import com.rayflow.server.model.dto.FlinkClusterCheckResponse;
+import com.rayflow.server.model.response.flink.FlinkClusterCheckResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
@@ -34,14 +36,23 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     private int readTimeoutMs;
 
     public List<FlinkCluster> listCurrentTenantClusters() {
+        return buildAccessibleClusterQuery()
+                .list();
+    }
+
+    public IPage<FlinkCluster> pageCurrentTenantClusters(Page<FlinkCluster> page) {
+        return buildAccessibleClusterQuery()
+                .page(page);
+    }
+
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<FlinkCluster> buildAccessibleClusterQuery() {
         return lambdaQuery()
                 .and(wrapper -> wrapper
                         .eq(FlinkCluster::getTenantId, tenantAccessService.requireCurrentTenantId())
                         .or()
                         .eq(FlinkCluster::getClusterScope, SCOPE_PLATFORM))
                 .orderByAsc(FlinkCluster::getClusterScope)
-                .orderByDesc(FlinkCluster::getId)
-                .list();
+                .orderByDesc(FlinkCluster::getId);
     }
 
     public FlinkCluster getRequired(Long id) {

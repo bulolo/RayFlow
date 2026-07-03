@@ -31,14 +31,14 @@ import type {
   DeleteFlussTopic200,
   DeleteFlussTopic400,
   DeleteFlussTopic500,
-  FlussTopic,
   FlussTopicRequest,
+  FlussTopicResponse,
   GetFlussTopic400,
   GetFlussTopic500,
   ListFlussTopics400,
   ListFlussTopics500,
   ListFlussTopicsParams,
-  PageResponseFlussTopic,
+  PageResponseFlussTopicResponse,
   UpdateFlussTopic200,
   UpdateFlussTopic400,
   UpdateFlussTopic500
@@ -76,9 +76,9 @@ export const getGetFlussTopicUrl = (id: number,) => {
 /**
  * @summary 获取 Topic 详情
  */
-export const getFlussTopic = async (id: number, options?: RequestInit): Promise<FlussTopic> => {
+export const getFlussTopic = async (id: number, options?: RequestInit): Promise<FlussTopicResponse> => {
 
-  return customFetch<FlussTopic>(getGetFlussTopicUrl(id),
+  return customFetch<FlussTopicResponse>(getGetFlussTopicUrl(id),
   {
     ...options,
     method: 'GET'
@@ -324,9 +324,9 @@ export const useDeleteFlussTopic = <TError = DeleteFlussTopic400 | DeleteFlussTo
 /**
  * @summary 获取 Topic 列表
  */
-export const listFlussTopics = async (params?: ListFlussTopicsParams, options?: RequestInit): Promise<PageResponseFlussTopic> => {
+export const listFlussTopics = async (params?: ListFlussTopicsParams, options?: RequestInit): Promise<PageResponseFlussTopicResponse> => {
 
-  return customFetch<PageResponseFlussTopic>(getListFlussTopicsUrl(params),
+  return customFetch<PageResponseFlussTopicResponse>(getListFlussTopicsUrl(params),
   {
     ...options,
     method: 'GET'

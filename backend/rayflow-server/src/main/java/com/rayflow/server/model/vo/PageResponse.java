@@ -1,40 +1,65 @@
 package com.rayflow.server.model.vo;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
+import java.util.function.Function;
 
-public record PageResponse<T>(List<T> list, Pagination pagination) {
+/**
+ * 统一分页响应，仅保留 list/pagination 格式。
+ */
+public final class PageResponse<T> {
 
-    public static <T> PageResponse<T> from(IPage<T> page, int isPager) {
-        long size = isPager == 1 ? page.getSize() : page.getRecords().size();
+    private final List<T> list;
+    private final Pagination pagination;
+
+    private PageResponse(List<T> list, Pagination pagination) {
+        this.list = list;
+        this.pagination = pagination;
+    }
+
+    public static <T> PageResponse<T> from(IPage<T> page) {
         return new PageResponse<>(
                 page.getRecords(),
-                new Pagination(isPager, page.getCurrent(), size, page.getTotal())
+                new Pagination(1, page.getCurrent(), page.getSize(), page.getTotal(), page.getPages())
+        );
+    }
+
+    public static <S, T> PageResponse<T> from(IPage<S> page, Function<S, T> mapper) {
+        return new PageResponse<>(
+                page.getRecords().stream().map(mapper).toList(),
+                new Pagination(1, page.getCurrent(), page.getSize(), page.getTotal(), page.getPages())
         );
     }
 
     public static <T> PageResponse<T> of(List<T> list) {
-        return of(list, 0, 1, list.size());
+        long total = list.size();
+        long size = total == 0 ? 0 : total;
+        long pages = total == 0 ? 0 : 1;
+        return new PageResponse<>(list, new Pagination(0, 1, size, total, pages));
     }
 
-    public static <T> PageResponse<T> of(List<T> list, int isPager, int page, int size) {
-        if (isPager != 1) {
-            return new PageResponse<>(
-                    list,
-                    new Pagination(0, 1, list.size(), list.size())
-            );
-        }
-        int safePage = Math.max(page, 1);
-        int safeSize = Math.max(size, 1);
-        int fromIndex = Math.min((safePage - 1) * safeSize, list.size());
-        int toIndex = Math.min(fromIndex + safeSize, list.size());
-        return new PageResponse<>(
-                list.subList(fromIndex, toIndex),
-                new Pagination(1, safePage, safeSize, list.size())
-        );
+    public static <S, T> PageResponse<T> of(List<S> list, Function<S, T> mapper) {
+        return of(list.stream().map(mapper).toList());
     }
 
-    public record Pagination(int is_pager, long page, long size, long total) {
+    @JsonProperty("list")
+    public List<T> getList() {
+        return list;
+    }
+
+    @JsonProperty("pagination")
+    public Pagination getPagination() {
+        return pagination;
+    }
+
+    public record Pagination(
+            @JsonProperty("is_pager") int isPager,
+            @JsonProperty("page") long page,
+            @JsonProperty("size") long size,
+            @JsonProperty("total") long total,
+            @JsonProperty("pages") long pages
+    ) {
     }
 }

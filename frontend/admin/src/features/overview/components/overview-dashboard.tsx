@@ -13,8 +13,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
-  type FlinkCluster,
-  type FlinkJob,
+  type FlinkClusterResponse,
+  type FlinkJobResponse,
   useListFlinkClusters,
   useListFlinkJobs,
 } from '@/shared/api/generated';
@@ -25,7 +25,7 @@ import { getErrorMessage } from '@/lib/error-message';
 
 type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
-function normalizeJobs(data: { list?: FlinkJob[] } | undefined) {
+function normalizeJobs(data: { list?: FlinkJobResponse[] } | undefined) {
   return data?.list ?? [];
 }
 
@@ -259,7 +259,7 @@ function MetricCard({
   );
 }
 
-function JobRow({ job }: { job: FlinkJob }) {
+function JobRow({ job }: { job: FlinkJobResponse }) {
   const isRunning = job.status === 'RUNNING';
 
   return (
@@ -282,7 +282,7 @@ function JobRow({ job }: { job: FlinkJob }) {
   );
 }
 
-function ClusterRow({ cluster }: { cluster: FlinkCluster }) {
+function ClusterRow({ cluster }: { cluster: FlinkClusterResponse }) {
   const gatewayTone: BadgeTone =
     cluster.gatewayStatus === 'RUNNING'
       ? 'success'

@@ -1,7 +1,7 @@
 'use client';
 
 import { Camera, CheckSquare, Loader2, Pencil, Play, Square, Trash2, X } from 'lucide-react';
-import type { FlinkJob } from '@/shared/api/generated';
+import type { FlinkJobResponse } from '@/shared/api/generated';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { Badge, Button, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
@@ -87,14 +87,14 @@ export function JobOpsView({
   onBatchCancel: (jobs: ExtendedFlinkJob[]) => void;
   onBatchRun: (jobs: ExtendedFlinkJob[]) => void;
   onBatchSavepoint: (jobs: ExtendedFlinkJob[]) => void;
-  onCancel: (job: FlinkJob) => void;
-  onDelete: (job: FlinkJob) => void;
-  onEdit: (job: FlinkJob) => void;
+  onCancel: (job: FlinkJobResponse) => void;
+  onDelete: (job: FlinkJobResponse) => void;
+  onEdit: (job: FlinkJobResponse) => void;
   onKeywordChange: (value: string) => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
-  onRun: (job: FlinkJob) => void;
-  onSavepoint: (job: FlinkJob) => void;
+  onRun: (job: FlinkJobResponse) => void;
+  onSavepoint: (job: FlinkJobResponse) => void;
   page: number;
   pageCount: number;
   pageSize: number;

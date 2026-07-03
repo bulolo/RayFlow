@@ -1,7 +1,7 @@
 'use client';
 
 import { PanelRightClose } from 'lucide-react';
-import type { FlinkCluster, FlinkJob, FlinkJobRequest } from '@/shared/api/generated';
+import type { FlinkClusterResponse, FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
 import { Button, Tooltip } from '@/components/ui';
 import {
   JobInfoPanel,
@@ -13,7 +13,7 @@ import { RightPanelTabs, type RightPanelTab } from '@/features/development/compo
 
 interface DevelopmentSettingsSidebarProps {
   clusterAddress?: string;
-  clusterList: FlinkCluster[];
+  clusterList: FlinkClusterResponse[];
   draft: FlinkJobRequest;
   groupOptions: string[];
   isRunning: boolean;
@@ -21,7 +21,7 @@ interface DevelopmentSettingsSidebarProps {
   onTriggerSavepoint: () => void;
   onToggle: () => void;
   rightPanelTab: RightPanelTab;
-  selectedJob: FlinkJob | null;
+  selectedJob: FlinkJobResponse | null;
   setRightPanelTab: (tab: RightPanelTab) => void;
   settingsCollapsed: boolean;
   settingsWidth: number;

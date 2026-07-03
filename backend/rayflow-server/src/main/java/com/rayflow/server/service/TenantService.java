@@ -1,10 +1,13 @@
 package com.rayflow.server.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.TenantMapper;
-import com.rayflow.server.model.dto.TenantRequest;
+import com.rayflow.server.model.request.tenant.TenantRequest;
+import com.rayflow.server.model.response.tenant.TenantResponse;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.TenantUser;
 import com.rayflow.server.model.entity.User;
@@ -13,6 +16,7 @@ import com.rayflow.server.model.enums.TenantRole;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -35,6 +39,34 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
                 .inSql(Tenant::getId, "SELECT tenant_id FROM rf_tenant_user WHERE deleted = 0 AND user_id = " + userId)
                 .orderByAsc(Tenant::getId)
                 .list();
+    }
+
+    public List<TenantResponse> listMyTenantResponses(Long userId, String keyword) {
+        return buildTenantQuery(userId, keyword)
+                .list()
+                .stream()
+                .map(TenantResponse::from)
+                .toList();
+    }
+
+    public IPage<TenantResponse> pageMyTenantResponses(Long userId, Page<Tenant> page, String keyword) {
+        return buildTenantQuery(userId, keyword)
+                .page(page)
+                .convert(TenantResponse::from);
+    }
+
+    public List<TenantResponse> listPlatformTenantResponses(String keyword) {
+        return buildPlatformTenantQuery(keyword)
+                .list()
+                .stream()
+                .map(TenantResponse::from)
+                .toList();
+    }
+
+    public IPage<TenantResponse> pagePlatformTenantResponses(Page<Tenant> page, String keyword) {
+        return buildPlatformTenantQuery(keyword)
+                .page(page)
+                .convert(TenantResponse::from);
     }
 
     public Tenant getRequiredById(Long id) {
@@ -96,6 +128,39 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         if (!removeById(id)) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
+    }
+
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<Tenant> buildTenantQuery(Long userId, String keyword) {
+        User user = userService.getById(userId);
+        String normalizedKeyword = normalizeKeyword(keyword);
+        var query = lambdaQuery()
+                .and(StringUtils.hasText(normalizedKeyword), wrapper -> wrapper
+                        .like(Tenant::getTenantName, normalizedKeyword)
+                        .or()
+                        .like(Tenant::getTenantSlug, normalizedKeyword)
+                        .or()
+                        .like(Tenant::getDescription, normalizedKeyword)
+                        .or()
+                        .like(Tenant::getStatus, normalizedKeyword))
+                .orderByAsc(Tenant::getId);
+        if (!isPlatformAdmin(user)) {
+            query.inSql(Tenant::getId, "SELECT tenant_id FROM rf_tenant_user WHERE deleted = 0 AND user_id = " + userId);
+        }
+        return query;
+    }
+
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<Tenant> buildPlatformTenantQuery(String keyword) {
+        String normalizedKeyword = normalizeKeyword(keyword);
+        return lambdaQuery()
+                .and(StringUtils.hasText(normalizedKeyword), wrapper -> wrapper
+                        .like(Tenant::getTenantName, normalizedKeyword)
+                        .or()
+                        .like(Tenant::getTenantSlug, normalizedKeyword)
+                        .or()
+                        .like(Tenant::getDescription, normalizedKeyword)
+                        .or()
+                        .like(Tenant::getStatus, normalizedKeyword))
+                .orderByAsc(Tenant::getId);
     }
 
     private void validateUnique(String tenantName, String tenantSlug, Long currentId) {
@@ -164,6 +229,14 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
             return null;
         }
         String normalized = value.trim();
+        return normalized.isEmpty() ? null : normalized;
+    }
+
+    private static String normalizeKeyword(String keyword) {
+        if (keyword == null) {
+            return null;
+        }
+        String normalized = keyword.trim();
         return normalized.isEmpty() ? null : normalized;
     }
 

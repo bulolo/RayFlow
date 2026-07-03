@@ -1,6 +1,6 @@
-import type { FlinkJob } from '@/shared/api/generated';
+import type { FlinkJobResponse } from '@/shared/api/generated';
 
-export const fallbackJobs: FlinkJob[] = [];
+export const fallbackJobs: FlinkJobResponse[] = [];
 
 export function statusTone(status?: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
   if (!status) return 'neutral';

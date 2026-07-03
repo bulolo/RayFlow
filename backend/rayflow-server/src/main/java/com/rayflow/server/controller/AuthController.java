@@ -3,9 +3,9 @@ package com.rayflow.server.controller;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.R;
 import com.rayflow.common.result.ResultCode;
-import com.rayflow.server.model.dto.LoginRequest;
-import com.rayflow.server.model.dto.LoginResponse;
-import com.rayflow.server.model.dto.UserProfile;
+import com.rayflow.server.model.request.auth.LoginRequest;
+import com.rayflow.server.model.response.auth.LoginResponse;
+import com.rayflow.server.model.response.auth.UserProfile;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.service.JwtService;
 import com.rayflow.server.service.UserService;
@@ -15,7 +15,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
 
@@ -40,8 +44,9 @@ public class AuthController {
             throw new BusinessException(ResultCode.UNAUTHORIZED);
         }
 
-        user.setLastLoginAt(LocalDateTime.now());
-        userService.updateById(user);
+        LocalDateTime lastLoginAt = LocalDateTime.now();
+        user.setLastLoginAt(lastLoginAt);
+        userService.updateLastLoginAt(user.getId(), lastLoginAt);
 
         String token = jwtService.generateToken(user.getUsername(), user.getRole());
         return R.ok(LoginResponse.builder()

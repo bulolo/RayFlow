@@ -1,5 +1,7 @@
 package com.rayflow.server.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
@@ -24,10 +26,24 @@ public class FlussClusterService extends ServiceImpl<FlussClusterMapper, FlussCl
     private final TenantAccessService tenantAccessService;
 
     public List<FlussCluster> listCurrentTenantClusters() {
+        return buildTenantClusterQuery()
+                .list();
+    }
+
+    public IPage<FlussCluster> pageCurrentTenantClusters(Page<FlussCluster> page) {
+        return buildTenantClusterQuery()
+                .page(page);
+    }
+
+    public void deleteCluster(Long id) {
+        getRequired(id);
+        removeById(id);
+    }
+
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<FlussCluster> buildTenantClusterQuery() {
         return lambdaQuery()
                 .eq(FlussCluster::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .orderByDesc(FlussCluster::getId)
-                .list();
+                .orderByDesc(FlussCluster::getId);
     }
 
     public FlussCluster getRequired(Long id) {
@@ -57,10 +73,7 @@ public class FlussClusterService extends ServiceImpl<FlussClusterMapper, FlussCl
     }
 
     public boolean checkCluster(Long id) {
-        FlussCluster cluster = getById(id);
-        if (cluster == null) {
-            return false;
-        }
+        FlussCluster cluster = getRequired(id);
         String servers = cluster.getBootstrapServers();
         if (servers == null || servers.isBlank()) {
             return false;

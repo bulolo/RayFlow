@@ -1,5 +1,7 @@
 package com.rayflow.server.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -7,8 +9,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.NotificationChannelMapper;
-import com.rayflow.server.model.dto.NotificationChannelRequest;
-import com.rayflow.server.model.dto.NotificationChannelResponse;
+import com.rayflow.server.model.request.resource.NotificationChannelRequest;
+import com.rayflow.server.model.response.resource.NotificationChannelResponse;
 import com.rayflow.server.model.entity.NotificationChannel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,14 +41,27 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
     private final TenantAccessService tenantAccessService;
     private final ObjectMapper objectMapper;
 
-    public List<NotificationChannelResponse> listCurrentTenantChannels() {
-        return lambdaQuery()
-                .eq(NotificationChannel::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .orderByDesc(NotificationChannel::getId)
-                .list()
-                .stream()
+    public List<NotificationChannelResponse> listCurrentTenantChannels(String keyword) {
+        return listCurrentTenantChannelEntities(keyword).stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    public IPage<NotificationChannel> pageCurrentTenantChannels(Page<NotificationChannel> page, String keyword) {
+        return buildTenantChannelQuery(keyword)
+                .page(page);
+    }
+
+    public NotificationChannelResponse toResponse(NotificationChannel entity) {
+        NotificationChannelResponse response = new NotificationChannelResponse();
+        response.setId(entity.getId());
+        response.setName(entity.getName());
+        response.setType(entity.getType());
+        response.setConfig(maskSecret(readConfig(entity.getConfigJson())));
+        response.setEnabled(entity.getEnabled() == null || entity.getEnabled() == 1);
+        response.setCreatedAt(entity.getCreatedAt());
+        response.setUpdatedAt(entity.getUpdatedAt());
+        return response;
     }
 
     public NotificationChannelResponse createChannel(NotificationChannelRequest request) {
@@ -103,6 +118,21 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
         return channel;
     }
 
+    private List<NotificationChannel> listCurrentTenantChannelEntities(String keyword) {
+        return buildTenantChannelQuery(keyword).list();
+    }
+
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<NotificationChannel> buildTenantChannelQuery(String keyword) {
+        String normalizedKeyword = normalizeKeyword(keyword);
+        return lambdaQuery()
+                .eq(NotificationChannel::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .and(StringUtils.hasText(normalizedKeyword), wrapper -> wrapper
+                        .like(NotificationChannel::getName, normalizedKeyword)
+                        .or()
+                        .like(NotificationChannel::getType, normalizedKeyword))
+                .orderByDesc(NotificationChannel::getId);
+    }
+
     private void validateUniqueName(String name, Long tenantId, Long currentId) {
         long count = lambdaQuery()
                 .eq(NotificationChannel::getTenantId, tenantId)
@@ -137,18 +167,6 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
         }
         next.entrySet().removeIf(entry -> !StringUtils.hasText(entry.getValue()));
         return next;
-    }
-
-    private NotificationChannelResponse toResponse(NotificationChannel entity) {
-        NotificationChannelResponse response = new NotificationChannelResponse();
-        response.setId(entity.getId());
-        response.setName(entity.getName());
-        response.setType(entity.getType());
-        response.setConfig(maskSecret(readConfig(entity.getConfigJson())));
-        response.setEnabled(entity.getEnabled() == null || entity.getEnabled() == 1);
-        response.setCreatedAt(entity.getCreatedAt());
-        response.setUpdatedAt(entity.getUpdatedAt());
-        return response;
     }
 
     private Map<String, String> readConfig(String json) {
@@ -246,5 +264,12 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "钉钉签名生成失败");
         }
+    }
+
+    private static String normalizeKeyword(String keyword) {
+        if (!StringUtils.hasText(keyword)) {
+            return null;
+        }
+        return keyword.trim();
     }
 }

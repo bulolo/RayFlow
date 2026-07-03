@@ -1,7 +1,7 @@
 'use client';
 
 import { Folder, FolderPlus, Plus } from 'lucide-react';
-import type { FlinkCluster, FlinkJob, FlinkJobRequest } from '@/shared/api/generated';
+import type { FlinkClusterResponse, FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
 import { Button, Tooltip } from '@/components/ui';
 import { DevelopmentSettingsSidebar } from '@/features/development/components/development-settings-sidebar';
 import {
@@ -17,7 +17,7 @@ import type { ExtendedFlinkJob } from '@/types/extended';
 interface DevelopmentMainContentProps {
   cancelDisabled: boolean;
   clusterAddressById: Map<number | undefined, string | undefined>;
-  clusterList: FlinkCluster[];
+  clusterList: FlinkClusterResponse[];
   clusterNameById: Map<number | undefined, string | undefined>;
   draft: FlinkJobRequest;
   groupOptions: string[];
@@ -26,14 +26,14 @@ interface DevelopmentMainContentProps {
   isSql: boolean;
   jobDescription?: string;
   onCancel: () => void;
-  onCancelJob: (job: FlinkJob) => void;
+  onCancelJob: (job: FlinkJobResponse) => void;
   onChangeDraft: (value: FlinkJobRequest) => void;
   onClearPreview: () => void;
   onCollapsePreview: () => void;
   onCreateGroup: () => void;
   onCreateJob: () => void;
-  onDeleteJob: (job: FlinkJob) => void;
-  onEditJob: (job: FlinkJob) => void;
+  onDeleteJob: (job: FlinkJobResponse) => void;
+  onEditJob: (job: FlinkJobResponse) => void;
   onExpandPreview: () => void;
   onFormatSql: () => void;
   onKeywordChange: (value: string) => void;
@@ -42,11 +42,11 @@ interface DevelopmentMainContentProps {
   onOpsBatchSavepoint: (jobs: ExtendedFlinkJob[]) => void;
   onOpsPageChange: (page: number) => void;
   onOpsPageSizeChange: (size: number) => void;
-  onOpsSavepoint: (job: FlinkJob) => void;
+  onOpsSavepoint: (job: FlinkJobResponse) => void;
   onPreview: () => void;
   onPreviewResizeStart: (event: React.MouseEvent) => void;
   onRun: () => void;
-  onRunJob: (job: FlinkJob) => void;
+  onRunJob: (job: FlinkJobResponse) => void;
   onSave: () => void;
   onSelectedOpsJobIdsChange: (ids: number[]) => void;
   onSelectionModeChange: (enabled: boolean) => void;
@@ -68,7 +68,7 @@ interface DevelopmentMainContentProps {
   rightPanelTab: RightPanelTab;
   saveDisabled: boolean;
   saving: boolean;
-  selectedJob: FlinkJob | null;
+  selectedJob: FlinkJobResponse | null;
   selectedJobId?: number;
   selectedOpsJobIds: number[];
   selectedOpsJobs: ExtendedFlinkJob[];

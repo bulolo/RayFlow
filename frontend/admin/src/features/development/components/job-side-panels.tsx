@@ -1,7 +1,7 @@
 'use client';
 
 import { Camera, FileCode2, Play, Save, Square } from 'lucide-react';
-import type { FlinkJob, FlinkJobRequest } from '@/shared/api/generated';
+import type { FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
 import { Button, Field, SelectField, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
 import { EditorToolButton, getJobStatusMeta, InfoRow, Badge } from '@/features/development/components/job-editor-shared';
@@ -111,7 +111,7 @@ export function JarConfigPanel({
   );
 }
 
-export function VersionsPanel({ draft, job }: { draft: FlinkJobRequest; job: FlinkJob | null }) {
+export function VersionsPanel({ draft, job }: { draft: FlinkJobRequest; job: FlinkJobResponse | null }) {
   return (
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
       <div className="border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">历史版本</div>
@@ -135,7 +135,7 @@ export function SavepointsPanel({
 }: {
   clusterAddress?: string;
   isRunning: boolean;
-  job: FlinkJob | null;
+  job: FlinkJobResponse | null;
   onTrigger: () => void;
 }) {
   const statusMeta = getJobStatusMeta(job?.status);
@@ -168,7 +168,7 @@ export function SavepointsPanel({
   );
 }
 
-export function JobInfoPanel({ job, clusterAddress }: { job: FlinkJob | null; clusterAddress?: string }) {
+export function JobInfoPanel({ job, clusterAddress }: { job: FlinkJobResponse | null; clusterAddress?: string }) {
   const statusMeta = getJobStatusMeta(job?.status);
   const flinkJobIdNode = job?.flinkJobId ? (
     clusterAddress ? (

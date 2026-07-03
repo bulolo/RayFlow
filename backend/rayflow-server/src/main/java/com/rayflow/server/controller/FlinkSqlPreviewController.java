@@ -1,8 +1,8 @@
 package com.rayflow.server.controller;
 
 import com.rayflow.common.result.R;
-import com.rayflow.server.model.dto.FlinkSqlPreviewRequest;
-import com.rayflow.server.model.dto.FlinkSqlPreviewResponse;
+import com.rayflow.server.model.request.flink.FlinkSqlPreviewRequest;
+import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
 import com.rayflow.server.service.FlinkSqlPreviewService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

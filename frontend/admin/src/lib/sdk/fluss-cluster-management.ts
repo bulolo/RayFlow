@@ -33,14 +33,14 @@ import type {
   DeleteFlussCluster200,
   DeleteFlussCluster400,
   DeleteFlussCluster500,
-  FlussCluster,
   FlussClusterRequest,
+  FlussClusterResponse,
   GetFlussCluster400,
   GetFlussCluster500,
   ListFlussClusters400,
   ListFlussClusters500,
   ListFlussClustersParams,
-  PageResponseFlussCluster,
+  PageResponseFlussClusterResponse,
   UpdateFlussCluster200,
   UpdateFlussCluster400,
   UpdateFlussCluster500
@@ -76,11 +76,11 @@ export const getGetFlussClusterUrl = (id: number,) => {
 }
 
 /**
- * @summary 获取 Cluster 详情
+ * @summary 获取 Fluss 集群详情
  */
-export const getFlussCluster = async (id: number, options?: RequestInit): Promise<FlussCluster> => {
+export const getFlussCluster = async (id: number, options?: RequestInit): Promise<FlussClusterResponse> => {
 
-  return customFetch<FlussCluster>(getGetFlussClusterUrl(id),
+  return customFetch<FlussClusterResponse>(getGetFlussClusterUrl(id),
   {
     ...options,
     method: 'GET'
@@ -147,7 +147,7 @@ export function useGetFlussCluster<TData = Awaited<ReturnType<typeof getFlussClu
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 获取 Cluster 详情
+ * @summary 获取 Fluss 集群详情
  */
 
 export function useGetFlussCluster<TData = Awaited<ReturnType<typeof getFlussCluster>>, TError = GetFlussCluster400 | GetFlussCluster500>(
@@ -176,7 +176,7 @@ export const getUpdateFlussClusterUrl = (id: number,) => {
 }
 
 /**
- * @summary 更新 Cluster
+ * @summary 更新 Fluss 集群
  */
 export const updateFlussCluster = async (id: number,
     flussClusterRequest: FlussClusterRequest, options?: RequestInit): Promise<UpdateFlussCluster200> => {
@@ -226,7 +226,7 @@ const {mutation: mutationOptions} = options ?
     export type UpdateFlussClusterMutationError = UpdateFlussCluster400 | UpdateFlussCluster500
 
     /**
- * @summary 更新 Cluster
+ * @summary 更新 Fluss 集群
  */
 export const useUpdateFlussCluster = <TError = UpdateFlussCluster400 | UpdateFlussCluster500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlussCluster>>, TError,{id: number;data: FlussClusterRequest}, TContext>, }
@@ -247,7 +247,7 @@ export const useUpdateFlussCluster = <TError = UpdateFlussCluster400 | UpdateFlu
 }
 
 /**
- * @summary 删除 Cluster
+ * @summary 删除 Fluss 集群
  */
 export const deleteFlussCluster = async (id: number, options?: RequestInit): Promise<DeleteFlussCluster200> => {
 
@@ -296,7 +296,7 @@ const {mutation: mutationOptions} = options ?
     export type DeleteFlussClusterMutationError = DeleteFlussCluster400 | DeleteFlussCluster500
 
     /**
- * @summary 删除 Cluster
+ * @summary 删除 Fluss 集群
  */
 export const useDeleteFlussCluster = <TError = DeleteFlussCluster400 | DeleteFlussCluster500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlussCluster>>, TError,{id: number}, TContext>, }
@@ -324,11 +324,11 @@ export const useDeleteFlussCluster = <TError = DeleteFlussCluster400 | DeleteFlu
 }
 
 /**
- * @summary 获取 Cluster 列表
+ * @summary 获取 Fluss 集群列表
  */
-export const listFlussClusters = async (params?: ListFlussClustersParams, options?: RequestInit): Promise<PageResponseFlussCluster> => {
+export const listFlussClusters = async (params?: ListFlussClustersParams, options?: RequestInit): Promise<PageResponseFlussClusterResponse> => {
 
-  return customFetch<PageResponseFlussCluster>(getListFlussClustersUrl(params),
+  return customFetch<PageResponseFlussClusterResponse>(getListFlussClustersUrl(params),
   {
     ...options,
     method: 'GET'
@@ -395,7 +395,7 @@ export function useListFlussClusters<TData = Awaited<ReturnType<typeof listFluss
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 获取 Cluster 列表
+ * @summary 获取 Fluss 集群列表
  */
 
 export function useListFlussClusters<TData = Awaited<ReturnType<typeof listFlussClusters>>, TError = ListFlussClusters400 | ListFlussClusters500>(
@@ -424,7 +424,7 @@ export const getCreateFlussClusterUrl = () => {
 }
 
 /**
- * @summary 创建 Cluster
+ * @summary 创建 Fluss 集群
  */
 export const createFlussCluster = async (flussClusterRequest: FlussClusterRequest, options?: RequestInit): Promise<CreateFlussCluster200> => {
 
@@ -473,7 +473,7 @@ const {mutation: mutationOptions} = options ?
     export type CreateFlussClusterMutationError = CreateFlussCluster400 | CreateFlussCluster500
 
     /**
- * @summary 创建 Cluster
+ * @summary 创建 Fluss 集群
  */
 export const useCreateFlussCluster = <TError = CreateFlussCluster400 | CreateFlussCluster500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlussCluster>>, TError,{data: FlussClusterRequest}, TContext>, }
@@ -494,7 +494,7 @@ export const useCreateFlussCluster = <TError = CreateFlussCluster400 | CreateFlu
 }
 
 /**
- * @summary 检查 Cluster 连通性
+ * @summary 检查 Fluss 集群连通性
  */
 export const checkFlussCluster = async (id: number, options?: RequestInit): Promise<boolean> => {
 
@@ -543,7 +543,7 @@ const {mutation: mutationOptions} = options ?
     export type CheckFlussClusterMutationError = CheckFlussCluster400 | CheckFlussCluster500
 
     /**
- * @summary 检查 Cluster 连通性
+ * @summary 检查 Fluss 集群连通性
  */
 export const useCheckFlussCluster = <TError = CheckFlussCluster400 | CheckFlussCluster500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFlussCluster>>, TError,{id: number}, TContext>, }

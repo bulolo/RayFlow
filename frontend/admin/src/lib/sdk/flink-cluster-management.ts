@@ -33,15 +33,15 @@ import type {
   DeleteFlinkCluster200,
   DeleteFlinkCluster400,
   DeleteFlinkCluster500,
-  FlinkCluster,
   FlinkClusterCheckResponse,
   FlinkClusterRequest,
+  FlinkClusterResponse,
   GetFlinkCluster400,
   GetFlinkCluster500,
   ListFlinkClusters400,
   ListFlinkClusters500,
   ListFlinkClustersParams,
-  PageResponseFlinkCluster,
+  PageResponseFlinkClusterResponse,
   UpdateFlinkCluster200,
   UpdateFlinkCluster400,
   UpdateFlinkCluster500
@@ -79,9 +79,9 @@ export const getGetFlinkClusterUrl = (id: number,) => {
 /**
  * @summary 获取集群详情
  */
-export const getFlinkCluster = async (id: number, options?: RequestInit): Promise<FlinkCluster> => {
+export const getFlinkCluster = async (id: number, options?: RequestInit): Promise<FlinkClusterResponse> => {
 
-  return customFetch<FlinkCluster>(getGetFlinkClusterUrl(id),
+  return customFetch<FlinkClusterResponse>(getGetFlinkClusterUrl(id),
   {
     ...options,
     method: 'GET'
@@ -327,9 +327,9 @@ export const useDeleteFlinkCluster = <TError = DeleteFlinkCluster400 | DeleteFli
 /**
  * @summary 获取集群列表
  */
-export const listFlinkClusters = async (params?: ListFlinkClustersParams, options?: RequestInit): Promise<PageResponseFlinkCluster> => {
+export const listFlinkClusters = async (params?: ListFlinkClustersParams, options?: RequestInit): Promise<PageResponseFlinkClusterResponse> => {
 
-  return customFetch<PageResponseFlinkCluster>(getListFlinkClustersUrl(params),
+  return customFetch<PageResponseFlinkClusterResponse>(getListFlinkClustersUrl(params),
   {
     ...options,
     method: 'GET'

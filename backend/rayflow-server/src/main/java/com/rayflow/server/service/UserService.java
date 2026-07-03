@@ -6,6 +6,8 @@ import com.rayflow.server.mapper.UserMapper;
 import com.rayflow.server.model.entity.User;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
+
 /**
  * 用户服务
  */
@@ -23,5 +25,12 @@ public class UserService extends ServiceImpl<UserMapper, User> {
                 .eq(User::getUsername, username)
                 .eq(User::getStatus, 1)
                 .last("LIMIT 1"));
+    }
+
+    public void updateLastLoginAt(Long userId, LocalDateTime lastLoginAt) {
+        lambdaUpdate()
+                .eq(User::getId, userId)
+                .set(User::getLastLoginAt, lastLoginAt)
+                .update();
     }
 }

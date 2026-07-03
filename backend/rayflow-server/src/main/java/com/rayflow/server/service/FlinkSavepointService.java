@@ -28,17 +28,11 @@ public class FlinkSavepointService {
     private int readTimeoutMs;
 
     public Map<String, Object> trigger(Long jobId, String targetDirectory, boolean cancelJob) {
-        FlinkJob job = flinkJobService.getById(jobId);
-        if (job == null) {
-            throw new BusinessException(ResultCode.FLINK_JOB_NOT_FOUND);
-        }
+        FlinkJob job = flinkJobService.getRequired(jobId);
         if (job.getFlinkJobId() == null || job.getFlinkJobId().isBlank()) {
             throw new BusinessException(ResultCode.FLINK_SAVEPOINT_FAILED);
         }
-        FlinkCluster cluster = flinkClusterService.getById(job.getClusterId());
-        if (cluster == null) {
-            throw new BusinessException(ResultCode.FLINK_CLUSTER_NOT_FOUND);
-        }
+        FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
         return new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs)
                 .triggerSavepoint(job.getFlinkJobId(), targetDirectory, cancelJob);
     }

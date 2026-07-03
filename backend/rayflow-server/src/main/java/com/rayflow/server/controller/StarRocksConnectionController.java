@@ -1,7 +1,10 @@
 package com.rayflow.server.controller;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
-import com.rayflow.server.model.dto.StarRocksConnectionRequest;
+import com.rayflow.server.model.request.resource.StarRocksConnectionRequest;
+import com.rayflow.server.model.response.resource.StarRocksConnectionResponse;
 import com.rayflow.server.model.entity.StarRocksConnection;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.StarRocksConnectionService;
@@ -33,17 +36,23 @@ public class StarRocksConnectionController {
 
     @Operation(summary = "获取 StarRocks 连接列表", operationId = "listStarRocksConnections")
     @GetMapping
-    public R<PageResponse<StarRocksConnection>> list(
+    public R<PageResponse<StarRocksConnectionResponse>> list(
             @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return R.ok(PageResponse.of(starRocksConnectionService.listCurrentTenantConnections(), isPager, page, size));
+        if (isPager != 1) {
+            return R.ok(PageResponse.of(starRocksConnectionService.listCurrentTenantConnections(), StarRocksConnectionResponse::from));
+        }
+        IPage<StarRocksConnection> connections = starRocksConnectionService.pageCurrentTenantConnections(
+                new Page<>(Math.max(page, 1), Math.max(size, 1))
+        );
+        return R.ok(PageResponse.from(connections, StarRocksConnectionResponse::from));
     }
 
     @Operation(summary = "获取 StarRocks 连接详情", operationId = "getStarRocksConnection")
     @GetMapping("/{id}")
-    public R<StarRocksConnection> detail(@PathVariable Long id) {
-        return R.ok(starRocksConnectionService.getRequired(id));
+    public R<StarRocksConnectionResponse> detail(@PathVariable Long id) {
+        return R.ok(StarRocksConnectionResponse.from(starRocksConnectionService.getRequired(id)));
     }
 
     @Operation(summary = "创建 StarRocks 连接", operationId = "createStarRocksConnection")

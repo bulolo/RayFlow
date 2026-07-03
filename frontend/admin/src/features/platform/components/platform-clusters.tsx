@@ -9,7 +9,7 @@ import { Button } from '@/components/ui';
 import { SectionCard, SectionHeader } from '@/features/settings/components';
 import { getErrorMessage } from '@/lib/error-message';
 import {
-  type FlinkCluster,
+  type FlinkClusterResponse,
   useCheckFlinkCluster,
   useListFlinkClusters,
 } from '@/shared/api/generated';
@@ -37,7 +37,7 @@ export function PlatformClusters() {
     [clusters.data],
   );
 
-  const handleCheck = useCallback(async (cluster: FlinkCluster) => {
+  const handleCheck = useCallback(async (cluster: FlinkClusterResponse) => {
     if (!cluster.id) return;
     try {
       const result = await checkCluster.mutateAsync({ id: cluster.id });
@@ -58,7 +58,7 @@ export function PlatformClusters() {
     }
   }, [checkCluster, clusters]);
 
-  const columns = useMemo<ColumnDef<FlinkCluster>[]>(
+  const columns = useMemo<ColumnDef<FlinkClusterResponse>[]>(
     () => [
       {
         accessorKey: 'clusterName',

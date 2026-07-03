@@ -1,4 +1,4 @@
-import type { FlinkJob, FlinkJobRequest } from '@/shared/api/generated';
+import type { FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
 import { format as formatWithSqlFormatter } from 'sql-formatter';
 
 export const SQL_PREVIEW_LIMIT = 50;
@@ -70,12 +70,12 @@ export function extractSqlSchema(sql: string): SqlSchemaMap {
   return schema;
 }
 
-export function formFromJob(job: FlinkJob | null, firstClusterId?: number): FlinkJobRequest {
+export function formFromJob(job: FlinkJobResponse | null, firstClusterId?: number): FlinkJobRequest {
   if (!job) return emptyJobForm(firstClusterId);
 
   return {
     jobName: job.jobName ?? '',
-    jobGroup: (job as FlinkJob & { jobGroup?: string }).jobGroup ?? '',
+    jobGroup: (job as FlinkJobResponse & { jobGroup?: string }).jobGroup ?? '',
     jobType: job.jobType ?? 'SQL',
     submitType: job.submitType ?? 'REST',
     executionMode: job.executionMode ?? 'standalone',

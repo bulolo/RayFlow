@@ -1,19 +1,26 @@
 package com.rayflow.server.controller;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
-import com.rayflow.server.model.dto.NotificationChannelRequest;
-import com.rayflow.server.model.dto.NotificationChannelResponse;
+import com.rayflow.server.model.request.resource.NotificationChannelRequest;
+import com.rayflow.server.model.response.resource.NotificationChannelResponse;
+import com.rayflow.server.model.entity.NotificationChannel;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.NotificationChannelService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.util.StringUtils;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
-import java.util.Locale;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Notification Channel Management")
 @RestController
@@ -30,16 +37,14 @@ public class NotificationChannelController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String keyword) {
-        List<NotificationChannelResponse> channels = notificationChannelService.listCurrentTenantChannels();
-        if (StringUtils.hasText(keyword)) {
-            String normalized = keyword.trim().toLowerCase(Locale.ROOT);
-            channels = channels.stream()
-                    .filter(channel -> contains(channel.getName(), normalized)
-                            || contains(channel.getType(), normalized)
-                            || (channel.getConfig() != null && channel.getConfig().values().stream().anyMatch(value -> contains(value, normalized))))
-                    .toList();
+        if (isPager != 1) {
+            return R.ok(PageResponse.of(notificationChannelService.listCurrentTenantChannels(keyword)));
         }
-        return R.ok(PageResponse.of(channels, isPager, page, size));
+        IPage<NotificationChannel> channels = notificationChannelService.pageCurrentTenantChannels(
+                new Page<>(Math.max(page, 1), Math.max(size, 1)),
+                keyword
+        );
+        return R.ok(PageResponse.from(channels, notificationChannelService::toResponse));
     }
 
     @Operation(summary = "创建告警渠道", operationId = "createNotificationChannel")
@@ -65,9 +70,5 @@ public class NotificationChannelController {
     @PostMapping("/{id}:test")
     public R<Boolean> test(@PathVariable Long id) {
         return R.ok(notificationChannelService.testChannel(id));
-    }
-
-    private static boolean contains(String value, String keyword) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
     }
 }

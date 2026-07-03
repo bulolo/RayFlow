@@ -334,7 +334,7 @@ export interface FlinkSqlPreviewResponse {
   message?: string;
 }
 
-export interface FlinkJob {
+export interface FlinkJobResponse {
   id?: number;
   jobName?: string;
   jobGroup?: string;
@@ -351,11 +351,8 @@ export interface FlinkJob {
   parallelism?: number;
   savepointPath?: string;
   description?: string;
-  tenantId?: number;
-  createdBy?: number;
   createdAt?: string;
   updatedAt?: string;
-  deleted?: number;
 }
 
 export interface SavepointRequest {
@@ -397,6 +394,7 @@ export interface Pagination {
   page?: number;
   size?: number;
   total?: number;
+  pages?: number;
 }
 
 export interface PageResponseVariableResponse {
@@ -427,28 +425,25 @@ export interface PageResponseTenantResponse {
   pagination?: Pagination;
 }
 
-export interface StarRocksConnection {
+export interface StarRocksConnectionResponse {
   id?: number;
   connectionName?: string;
   feAddress?: string;
   queryPort?: number;
   username?: string;
-  password?: string;
   defaultDatabase?: string;
   status?: string;
   description?: string;
-  tenantId?: number;
   createdAt?: string;
   updatedAt?: string;
-  deleted?: number;
 }
 
-export interface PageResponseStarRocksConnection {
-  list?: StarRocksConnection[];
+export interface PageResponseStarRocksConnectionResponse {
+  list?: StarRocksConnectionResponse[];
   pagination?: Pagination;
 }
 
-export interface PaimonCatalog {
+export interface PaimonCatalogResponse {
   id?: number;
   catalogName?: string;
   warehouse?: string;
@@ -456,14 +451,12 @@ export interface PaimonCatalog {
   options?: string;
   status?: string;
   description?: string;
-  tenantId?: number;
   createdAt?: string;
   updatedAt?: string;
-  deleted?: number;
 }
 
-export interface PageResponsePaimonCatalog {
-  list?: PaimonCatalog[];
+export interface PageResponsePaimonCatalogResponse {
+  list?: PaimonCatalogResponse[];
   pagination?: Pagination;
 }
 
@@ -484,7 +477,7 @@ export interface PageResponseNotificationChannelResponse {
   pagination?: Pagination;
 }
 
-export interface FlussTopic {
+export interface FlussTopicResponse {
   id?: number;
   clusterId?: number;
   topicName?: string;
@@ -493,41 +486,37 @@ export interface FlussTopic {
   replicationFactor?: number;
   status?: string;
   description?: string;
-  tenantId?: number;
   createdAt?: string;
   updatedAt?: string;
-  deleted?: number;
 }
 
-export interface PageResponseFlussTopic {
-  list?: FlussTopic[];
+export interface PageResponseFlussTopicResponse {
+  list?: FlussTopicResponse[];
   pagination?: Pagination;
 }
 
-export interface FlussCluster {
+export interface FlussClusterResponse {
   id?: number;
   clusterName?: string;
   bootstrapServers?: string;
   defaultDatabase?: string;
   status?: string;
   description?: string;
-  tenantId?: number;
   createdAt?: string;
   updatedAt?: string;
-  deleted?: number;
 }
 
-export interface PageResponseFlussCluster {
-  list?: FlussCluster[];
+export interface PageResponseFlussClusterResponse {
+  list?: FlussClusterResponse[];
   pagination?: Pagination;
 }
 
-export interface PageResponseFlinkJob {
-  list?: FlinkJob[];
+export interface PageResponseFlinkJobResponse {
+  list?: FlinkJobResponse[];
   pagination?: Pagination;
 }
 
-export interface FlinkCluster {
+export interface FlinkClusterResponse {
   id?: number;
   clusterName?: string;
   clusterType?: string;
@@ -538,14 +527,12 @@ export interface FlinkCluster {
   gatewayAddress?: string;
   gatewayStatus?: string;
   clusterScope?: string;
-  tenantId?: number;
   createdAt?: string;
   updatedAt?: string;
-  deleted?: number;
 }
 
-export interface PageResponseFlinkCluster {
-  list?: FlinkCluster[];
+export interface PageResponseFlinkClusterResponse {
+  list?: FlinkClusterResponse[];
   pagination?: Pagination;
 }
 
@@ -920,3 +907,4 @@ export type GetHealth500 = { [key: string]: unknown };
 export type GetCurrentUser400 = { [key: string]: unknown };
 
 export type GetCurrentUser500 = { [key: string]: unknown };
+

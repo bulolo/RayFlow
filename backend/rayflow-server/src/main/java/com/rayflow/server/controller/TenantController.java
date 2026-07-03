@@ -1,8 +1,10 @@
 package com.rayflow.server.controller;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
-import com.rayflow.server.model.dto.TenantRequest;
-import com.rayflow.server.model.dto.TenantResponse;
+import com.rayflow.server.model.request.tenant.TenantRequest;
+import com.rayflow.server.model.response.tenant.TenantResponse;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.vo.PageResponse;
@@ -12,11 +14,14 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.util.StringUtils;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
-import java.util.Locale;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
@@ -34,7 +39,15 @@ public class TenantController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String keyword) {
         User user = tenantAccessService.requireCurrentUser();
-        return R.ok(PageResponse.of(filterTenants(tenantService.listMyTenants(user.getId()).stream().map(TenantResponse::from).toList(), keyword), isPager, page, size));
+        if (isPager != 1) {
+            return R.ok(PageResponse.of(tenantService.listMyTenantResponses(user.getId(), keyword)));
+        }
+        IPage<TenantResponse> tenants = tenantService.pageMyTenantResponses(
+                user.getId(),
+                new Page<>(Math.max(page, 1), Math.max(size, 1)),
+                keyword
+        );
+        return R.ok(PageResponse.from(tenants));
     }
 
     @Tag(name = "Platform Tenant Management")
@@ -46,7 +59,14 @@ public class TenantController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String keyword) {
         tenantAccessService.requirePlatformAdmin();
-        return R.ok(PageResponse.of(filterTenants(tenantService.list().stream().map(TenantResponse::from).toList(), keyword), isPager, page, size));
+        if (isPager != 1) {
+            return R.ok(PageResponse.of(tenantService.listPlatformTenantResponses(keyword)));
+        }
+        IPage<TenantResponse> tenants = tenantService.pagePlatformTenantResponses(
+                new Page<>(Math.max(page, 1), Math.max(size, 1)),
+                keyword
+        );
+        return R.ok(PageResponse.from(tenants));
     }
 
     @Tag(name = "Platform Tenant Management")
@@ -74,22 +94,5 @@ public class TenantController {
         tenantAccessService.requirePlatformAdmin();
         tenantService.deleteTenant(id);
         return R.ok();
-    }
-
-    private static List<TenantResponse> filterTenants(List<TenantResponse> tenants, String keyword) {
-        if (!StringUtils.hasText(keyword)) {
-            return tenants;
-        }
-        String normalized = keyword.trim().toLowerCase(Locale.ROOT);
-        return tenants.stream()
-                .filter(tenant -> contains(tenant.getTenantName(), normalized)
-                        || contains(tenant.getTenantSlug(), normalized)
-                        || contains(tenant.getDescription(), normalized)
-                        || contains(tenant.getStatus(), normalized))
-                .toList();
-    }
-
-    private static boolean contains(String value, String keyword) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
     }
 }

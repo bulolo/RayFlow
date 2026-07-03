@@ -38,7 +38,7 @@ import type {
   ListPaimonCatalogs400,
   ListPaimonCatalogs500,
   ListPaimonCatalogsParams,
-  PageResponsePaimonCatalog,
+  PageResponsePaimonCatalogResponse,
   PaimonCatalogDetailResponse,
   PaimonCatalogRequest,
   UpdatePaimonCatalog200,
@@ -326,9 +326,9 @@ export const useDeletePaimonCatalog = <TError = DeletePaimonCatalog400 | DeleteP
 /**
  * @summary 获取 Catalog 列表
  */
-export const listPaimonCatalogs = async (params?: ListPaimonCatalogsParams, options?: RequestInit): Promise<PageResponsePaimonCatalog> => {
+export const listPaimonCatalogs = async (params?: ListPaimonCatalogsParams, options?: RequestInit): Promise<PageResponsePaimonCatalogResponse> => {
 
-  return customFetch<PageResponsePaimonCatalog>(getListPaimonCatalogsUrl(params),
+  return customFetch<PageResponsePaimonCatalogResponse>(getListPaimonCatalogsUrl(params),
   {
     ...options,
     method: 'GET'

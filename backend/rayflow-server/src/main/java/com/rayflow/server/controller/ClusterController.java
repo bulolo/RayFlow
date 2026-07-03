@@ -1,8 +1,11 @@
 package com.rayflow.server.controller;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
-import com.rayflow.server.model.dto.FlinkClusterCheckResponse;
-import com.rayflow.server.model.dto.FlinkClusterRequest;
+import com.rayflow.server.model.request.flink.FlinkClusterRequest;
+import com.rayflow.server.model.response.flink.FlinkClusterCheckResponse;
+import com.rayflow.server.model.response.flink.FlinkClusterResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.FlinkClusterService;
@@ -11,7 +14,15 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Flink 集群管理
@@ -26,17 +37,23 @@ public class ClusterController {
 
     @Operation(summary = "获取集群列表", operationId = "listFlinkClusters")
     @GetMapping
-    public R<PageResponse<FlinkCluster>> list(
+    public R<PageResponse<FlinkClusterResponse>> list(
             @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return R.ok(PageResponse.of(clusterService.listCurrentTenantClusters(), isPager, page, size));
+        if (isPager != 1) {
+            return R.ok(PageResponse.of(clusterService.listCurrentTenantClusters(), FlinkClusterResponse::from));
+        }
+        IPage<FlinkCluster> clusters = clusterService.pageCurrentTenantClusters(
+                new Page<>(Math.max(page, 1), Math.max(size, 1))
+        );
+        return R.ok(PageResponse.from(clusters, FlinkClusterResponse::from));
     }
 
     @Operation(summary = "获取集群详情", operationId = "getFlinkCluster")
     @GetMapping("/{id}")
-    public R<FlinkCluster> detail(@PathVariable Long id) {
-        return R.ok(clusterService.getRequired(id));
+    public R<FlinkClusterResponse> detail(@PathVariable Long id) {
+        return R.ok(FlinkClusterResponse.from(clusterService.getRequired(id)));
     }
 
     @Operation(summary = "添加集群", operationId = "createFlinkCluster")

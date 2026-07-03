@@ -1,11 +1,13 @@
 package com.rayflow.server.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.VariableMapper;
-import com.rayflow.server.model.dto.VariableRequest;
-import com.rayflow.server.model.dto.VariableResponse;
+import com.rayflow.server.model.request.resource.VariableRequest;
+import com.rayflow.server.model.response.resource.VariableResponse;
 import com.rayflow.server.model.entity.Variable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,13 +27,23 @@ public class VariableService extends ServiceImpl<VariableMapper, Variable> {
     private final TenantAccessService tenantAccessService;
 
     public List<VariableResponse> listCurrentTenantVariables() {
-        return lambdaQuery()
-                .eq(Variable::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .orderByAsc(Variable::getVariableName)
+        return buildTenantVariableQuery()
                 .list()
                 .stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    public IPage<VariableResponse> pageCurrentTenantVariables(Page<Variable> page) {
+        return buildTenantVariableQuery()
+                .page(page)
+                .convert(this::toResponse);
+    }
+
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<Variable> buildTenantVariableQuery() {
+        return lambdaQuery()
+                .eq(Variable::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .orderByAsc(Variable::getVariableName);
     }
 
     public VariableResponse createVariable(VariableRequest request) {

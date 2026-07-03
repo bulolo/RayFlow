@@ -31,14 +31,14 @@ import type {
   DeleteFlinkJob200,
   DeleteFlinkJob400,
   DeleteFlinkJob500,
-  FlinkJob,
   FlinkJobRequest,
+  FlinkJobResponse,
   GetFlinkJob400,
   GetFlinkJob500,
   ListFlinkJobs400,
   ListFlinkJobs500,
   ListFlinkJobsParams,
-  PageResponseFlinkJob,
+  PageResponseFlinkJobResponse,
   SavepointRequest,
   StartFlinkJob400,
   StartFlinkJob500,
@@ -86,9 +86,9 @@ export const getGetFlinkJobUrl = (id: number,) => {
 /**
  * @summary 获取作业详情
  */
-export const getFlinkJob = async (id: number, options?: RequestInit): Promise<FlinkJob> => {
+export const getFlinkJob = async (id: number, options?: RequestInit): Promise<FlinkJobResponse> => {
 
-  return customFetch<FlinkJob>(getGetFlinkJobUrl(id),
+  return customFetch<FlinkJobResponse>(getGetFlinkJobUrl(id),
   {
     ...options,
     method: 'GET'
@@ -334,9 +334,9 @@ export const useDeleteFlinkJob = <TError = DeleteFlinkJob400 | DeleteFlinkJob500
 /**
  * @summary 分页查询作业列表
  */
-export const listFlinkJobs = async (params?: ListFlinkJobsParams, options?: RequestInit): Promise<PageResponseFlinkJob> => {
+export const listFlinkJobs = async (params?: ListFlinkJobsParams, options?: RequestInit): Promise<PageResponseFlinkJobResponse> => {
 
-  return customFetch<PageResponseFlinkJob>(getListFlinkJobsUrl(params),
+  return customFetch<PageResponseFlinkJobResponse>(getListFlinkJobsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -434,9 +434,9 @@ export const getSubmitFlinkJobUrl = () => {
 /**
  * @summary 创建作业
  */
-export const submitFlinkJob = async (flinkJobRequest: FlinkJobRequest, options?: RequestInit): Promise<FlinkJob> => {
+export const submitFlinkJob = async (flinkJobRequest: FlinkJobRequest, options?: RequestInit): Promise<FlinkJobResponse> => {
 
-  return customFetch<FlinkJob>(getSubmitFlinkJobUrl(),
+  return customFetch<FlinkJobResponse>(getSubmitFlinkJobUrl(),
   {
     ...options,
     method: 'POST',
@@ -504,9 +504,9 @@ export const useSubmitFlinkJob = <TError = SubmitFlinkJob400 | SubmitFlinkJob500
 /**
  * @summary 创建并启动作业
  */
-export const submitAndStartFlinkJob = async (flinkJobRequest: FlinkJobRequest, options?: RequestInit): Promise<FlinkJob> => {
+export const submitAndStartFlinkJob = async (flinkJobRequest: FlinkJobRequest, options?: RequestInit): Promise<FlinkJobResponse> => {
 
-  return customFetch<FlinkJob>(getSubmitAndStartFlinkJobUrl(),
+  return customFetch<FlinkJobResponse>(getSubmitAndStartFlinkJobUrl(),
   {
     ...options,
     method: 'POST',
@@ -645,9 +645,9 @@ export const useTriggerFlinkSavepoint = <TError = TriggerFlinkSavepoint400 | Tri
 /**
  * @summary 启动作业
  */
-export const startFlinkJob = async (id: number, options?: RequestInit): Promise<FlinkJob> => {
+export const startFlinkJob = async (id: number, options?: RequestInit): Promise<FlinkJobResponse> => {
 
-  return customFetch<FlinkJob>(getStartFlinkJobUrl(id),
+  return customFetch<FlinkJobResponse>(getStartFlinkJobUrl(id),
   {
     ...options,
     method: 'POST'

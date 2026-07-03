@@ -2,7 +2,7 @@
 
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { toast } from 'sonner';
-import type { FlinkJob, FlinkJobRequest } from '@/shared/api/generated';
+import type { FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
 import customFetch from '@/lib/custom-fetch';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { defaultSql, emptyJobForm } from '@/features/development/lib/job-forms';
@@ -19,7 +19,7 @@ type UpdateJobMutation = {
 
 type SubmitJobMutation = {
   isPending: boolean;
-  mutateAsync: (input: { data: FlinkJobRequest }) => Promise<FlinkJob>;
+  mutateAsync: (input: { data: FlinkJobRequest }) => Promise<FlinkJobResponse>;
 };
 
 type DeleteJobMutation = {
@@ -46,7 +46,7 @@ interface UseDevelopmentJobActionsOptions {
   draft: FlinkJobRequest;
   firstClusterId?: number;
   jobsRefetch: () => Promise<unknown>;
-  onAfterDelete?: (job: FlinkJob) => void;
+  onAfterDelete?: (job: FlinkJobResponse) => void;
   selectedJob: ExtendedFlinkJob | null;
   selectedJobId: number | null;
   setConfirmDialog: Dispatch<SetStateAction<DevelopmentConfirmDialogState | null>>;
@@ -105,11 +105,11 @@ export function useDevelopmentJobActions({
   const [newJob, setNewJob] = useState<FlinkJobRequest>(emptyJobForm());
   const [operatingJobIds, setOperatingJobIds] = useState<Record<number, OperatingJobAction>>({});
   const [savepointCancel, setSavepointCancel] = useState(false);
-  const [savepointJob, setSavepointJob] = useState<FlinkJob | null>(null);
+  const [savepointJob, setSavepointJob] = useState<FlinkJobResponse | null>(null);
   const [savepointTarget, setSavepointTarget] = useState('');
 
   async function startFlinkJob(id: number) {
-    return customFetch<FlinkJob>(`/api/flink/jobs/${id}:start`, { method: 'POST' });
+    return customFetch<FlinkJobResponse>(`/api/flink/jobs/${id}:start`, { method: 'POST' });
   }
 
   function openCreateJob(group = '') {
@@ -177,7 +177,7 @@ export function useDevelopmentJobActions({
     }
   }
 
-  async function handleRunJob(job: FlinkJob) {
+  async function handleRunJob(job: FlinkJobResponse) {
     if (!job.id) return;
     withOperatingFlag(setOperatingJobIds, [job.id], 'run');
     try {
@@ -205,7 +205,7 @@ export function useDevelopmentJobActions({
     }
   }
 
-  async function handleDelete(job: FlinkJob) {
+  async function handleDelete(job: FlinkJobResponse) {
     if (!job.id) return;
     setConfirmDialog({
       title: '删除 Flink 作业',
@@ -248,7 +248,7 @@ export function useDevelopmentJobActions({
     });
   }
 
-  async function handleCancelJob(job: FlinkJob) {
+  async function handleCancelJob(job: FlinkJobResponse) {
     if (!job.id) return;
     setConfirmDialog({
       title: '停止 Flink 作业',
@@ -295,7 +295,7 @@ export function useDevelopmentJobActions({
     setSavepointCancel(false);
   }
 
-  function openJobSavepoint(job: FlinkJob) {
+  function openJobSavepoint(job: FlinkJobResponse) {
     setBatchSavepointJobs([]);
     setSavepointJob(job);
   }
@@ -307,7 +307,7 @@ export function useDevelopmentJobActions({
 
   async function handleTriggerSavepoint() {
     const targetJobs = (batchSavepointJobs.length ? batchSavepointJobs : savepointJob ? [savepointJob] : []).filter(
-      (job): job is FlinkJob & { id: number } => Boolean(job.id),
+      (job): job is FlinkJobResponse & { id: number } => Boolean(job.id),
     );
     if (!targetJobs.length) return;
     withOperatingFlag(
@@ -343,7 +343,7 @@ export function useDevelopmentJobActions({
     }
   }
 
-  function handleEditJob(job: FlinkJob, onViewModeChange: (mode: 'develop') => void) {
+  function handleEditJob(job: FlinkJobResponse, onViewModeChange: (mode: 'develop') => void) {
     if (job.id) setSelectedJobId(job.id);
     onViewModeChange('develop');
   }

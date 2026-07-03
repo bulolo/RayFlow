@@ -1,24 +1,29 @@
 package com.rayflow.server.controller;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.R;
 import com.rayflow.common.result.ResultCode;
-import com.rayflow.server.model.dto.TenantUserResponse;
-import com.rayflow.server.model.dto.UserCreateRequest;
-import com.rayflow.server.model.dto.UserUpdateRequest;
+import com.rayflow.server.model.request.tenant.UserCreateRequest;
+import com.rayflow.server.model.request.tenant.UserUpdateRequest;
+import com.rayflow.server.model.response.tenant.TenantUserResponse;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.TenantAccessService;
 import com.rayflow.server.service.TenantUserService;
-import com.rayflow.server.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.util.StringUtils;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
-import java.util.Locale;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 用户管理
@@ -39,17 +44,16 @@ public class UserController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String keyword) {
-        List<TenantUserResponse> users = tenantUserService.listUsers(tenantAccessService.requireCurrentTenantId());
-        if (StringUtils.hasText(keyword)) {
-            String normalized = keyword.trim().toLowerCase(Locale.ROOT);
-            users = users.stream()
-                    .filter(user -> contains(user.getUsername(), normalized)
-                            || contains(user.getNickname(), normalized)
-                            || contains(user.getEmail(), normalized)
-                            || contains(user.getRole(), normalized))
-                    .toList();
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        if (isPager != 1) {
+            return R.ok(PageResponse.of(tenantUserService.listUsers(tenantId, keyword)));
         }
-        return R.ok(PageResponse.of(users, isPager, page, size));
+        IPage<TenantUserResponse> users = tenantUserService.pageUsers(
+                tenantId,
+                new Page<>(Math.max(page, 1), Math.max(size, 1)),
+                keyword
+        );
+        return R.ok(PageResponse.from(users));
     }
 
     @Operation(summary = "创建用户", operationId = "createUser")
@@ -77,11 +81,7 @@ public class UserController {
 
     private static void validateStatus(Integer status) {
         if (status != null && status != 0 && status != 1) {
-            throw new BusinessException(ResultCode.BAD_REQUEST);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "用户状态仅支持 0 或 1");
         }
-    }
-
-    private static boolean contains(String value, String keyword) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
     }
 }

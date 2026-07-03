@@ -10,7 +10,7 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum ResultCode {
 
-    SUCCESS(200, "操作成功"),
+    SUCCESS(0, "success"),
     UNAUTHORIZED(401, "未登录或 Token 已过期"),
     FORBIDDEN(403, "无权限访问"),
     NOT_FOUND(404, "资源不存在"),

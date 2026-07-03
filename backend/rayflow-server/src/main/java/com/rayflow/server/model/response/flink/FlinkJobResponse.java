@@ -1,0 +1,54 @@
+package com.rayflow.server.model.response.flink;
+
+import com.rayflow.server.model.entity.FlinkJob;
+import lombok.Builder;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+
+@Data
+@Builder
+public class FlinkJobResponse {
+
+    private Long id;
+    private String jobName;
+    private String jobGroup;
+    private String jobType;
+    private String submitType;
+    private String executionMode;
+    private Long clusterId;
+    private String flinkJobId;
+    private String status;
+    private String content;
+    private String mainClass;
+    private String args;
+    private String flinkConfig;
+    private Integer parallelism;
+    private String savepointPath;
+    private String description;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+
+    public static FlinkJobResponse from(FlinkJob job) {
+        return FlinkJobResponse.builder()
+                .id(job.getId())
+                .jobName(job.getJobName())
+                .jobGroup(job.getJobGroup())
+                .jobType(job.getJobType())
+                .submitType(job.getSubmitType())
+                .executionMode(job.getExecutionMode())
+                .clusterId(job.getClusterId())
+                .flinkJobId(job.getFlinkJobId())
+                .status(job.getStatus())
+                .content(job.getContent())
+                .mainClass(job.getMainClass())
+                .args(job.getArgs())
+                .flinkConfig(job.getFlinkConfig())
+                .parallelism(job.getParallelism())
+                .savepointPath(job.getSavepointPath())
+                .description(job.getDescription())
+                .createdAt(job.getCreatedAt())
+                .updatedAt(job.getUpdatedAt())
+                .build();
+    }
+}

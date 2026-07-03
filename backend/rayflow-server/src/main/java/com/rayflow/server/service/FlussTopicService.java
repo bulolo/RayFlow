@@ -1,5 +1,7 @@
 package com.rayflow.server.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
@@ -22,19 +24,27 @@ public class FlussTopicService extends ServiceImpl<FlussTopicMapper, FlussTopic>
     private final FlussClusterService flussClusterService;
 
     public List<FlussTopic> listTopics(Long clusterId) {
+        return buildTopicQuery(clusterId)
+                .list();
+    }
+
+    public IPage<FlussTopic> pageTopics(Long clusterId, Page<FlussTopic> page) {
+        return buildTopicQuery(clusterId)
+                .page(page);
+    }
+
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<FlussTopic> buildTopicQuery(Long clusterId) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         if (clusterId != null) {
             FlussCluster cluster = flussClusterService.getRequired(clusterId);
             return lambdaQuery()
                     .eq(FlussTopic::getTenantId, tenantId)
                     .eq(FlussTopic::getClusterId, cluster.getId())
-                    .orderByDesc(FlussTopic::getId)
-                    .list();
+                    .orderByDesc(FlussTopic::getId);
         }
         return lambdaQuery()
                 .eq(FlussTopic::getTenantId, tenantId)
-                .orderByDesc(FlussTopic::getId)
-                .list();
+                .orderByDesc(FlussTopic::getId);
     }
 
     public FlussTopic getRequired(Long id) {

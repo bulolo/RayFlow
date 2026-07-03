@@ -1,5 +1,7 @@
 package com.rayflow.server.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
@@ -26,10 +28,19 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
     private final TenantAccessService tenantAccessService;
 
     public List<StarRocksConnection> listCurrentTenantConnections() {
+        return buildTenantConnectionQuery()
+                .list();
+    }
+
+    public IPage<StarRocksConnection> pageCurrentTenantConnections(Page<StarRocksConnection> page) {
+        return buildTenantConnectionQuery()
+                .page(page);
+    }
+
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<StarRocksConnection> buildTenantConnectionQuery() {
         return lambdaQuery()
                 .eq(StarRocksConnection::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .orderByDesc(StarRocksConnection::getId)
-                .list();
+                .orderByDesc(StarRocksConnection::getId);
     }
 
     public StarRocksConnection getRequired(Long id) {

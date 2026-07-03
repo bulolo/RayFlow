@@ -1,12 +1,14 @@
 package com.rayflow.server.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.TenantUserMapper;
-import com.rayflow.server.model.dto.TenantUserResponse;
-import com.rayflow.server.model.dto.UserCreateRequest;
-import com.rayflow.server.model.dto.UserUpdateRequest;
+import com.rayflow.server.model.request.tenant.UserCreateRequest;
+import com.rayflow.server.model.request.tenant.UserUpdateRequest;
+import com.rayflow.server.model.response.tenant.TenantUserResponse;
 import com.rayflow.server.model.entity.TenantUser;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PlatformRole;
@@ -24,8 +26,12 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
 
-    public List<TenantUserResponse> listUsers(Long tenantId) {
-        return baseMapper.listUsersByTenantId(tenantId);
+    public List<TenantUserResponse> listUsers(Long tenantId, String keyword) {
+        return baseMapper.listUsersByTenantId(tenantId, normalizeKeyword(keyword));
+    }
+
+    public IPage<TenantUserResponse> pageUsers(Long tenantId, Page<TenantUserResponse> page, String keyword) {
+        return baseMapper.pageUsersByTenantId(page, tenantId, normalizeKeyword(keyword));
     }
 
     public TenantUser getRequiredMembership(Long tenantId, Long userId) {
@@ -115,5 +121,12 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
 
     private static String normalizeRole(String role) {
         return role == null || role.isBlank() ? TenantRole.MEMBER : role.trim().toUpperCase();
+    }
+
+    private static String normalizeKeyword(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return null;
+        }
+        return keyword.trim();
     }
 }

@@ -15,13 +15,13 @@ import {
   Waypoints,
 } from 'lucide-react';
 import {
-  type FlussCluster,
+  type FlussClusterResponse,
   type FlussClusterRequest,
-  type FlussTopic,
+  type FlussTopicResponse,
   type FlussTopicRequest,
-  type PaimonCatalog,
+  type PaimonCatalogResponse,
   type PaimonCatalogRequest,
-  type StarRocksConnection,
+  type StarRocksConnectionResponse,
   type StarRocksConnectionRequest,
   useCheckFlussCluster,
   useCheckPaimonCatalog,
@@ -809,12 +809,12 @@ function FlussConnectionsPanel() {
   const [keyword, setKeyword] = useState('');
   const [selectedClusterId, setSelectedClusterId] = useState<number | null>(null);
   const [clusterCreateOpen, setClusterCreateOpen] = useState(false);
-  const [editingCluster, setEditingCluster] = useState<FlussCluster | null>(null);
-  const [pendingDeleteCluster, setPendingDeleteCluster] = useState<FlussCluster | null>(null);
+  const [editingCluster, setEditingCluster] = useState<FlussClusterResponse | null>(null);
+  const [pendingDeleteCluster, setPendingDeleteCluster] = useState<FlussClusterResponse | null>(null);
   const [clusterForm, setClusterForm] = useState<FlussClusterRequest>(emptyFlussClusterForm);
   const [topicCreateOpen, setTopicCreateOpen] = useState(false);
-  const [editingTopic, setEditingTopic] = useState<FlussTopic | null>(null);
-  const [pendingDeleteTopic, setPendingDeleteTopic] = useState<FlussTopic | null>(null);
+  const [editingTopic, setEditingTopic] = useState<FlussTopicResponse | null>(null);
+  const [pendingDeleteTopic, setPendingDeleteTopic] = useState<FlussTopicResponse | null>(null);
   const [topicForm, setTopicForm] = useState<FlussTopicRequest>(emptyFlussTopicForm(0));
   const filteredClusters = useMemo(() => {
     const normalizedKeyword = keyword.trim().toLowerCase();
@@ -845,7 +845,7 @@ function FlussConnectionsPanel() {
     setClusterCreateOpen(true);
   }
 
-  function openEditCluster(cluster: FlussCluster) {
+  function openEditCluster(cluster: FlussClusterResponse) {
     setClusterForm({
       bootstrapServers: cluster.bootstrapServers ?? '',
       clusterName: cluster.clusterName ?? '',
@@ -862,7 +862,7 @@ function FlussConnectionsPanel() {
     setTopicCreateOpen(true);
   }
 
-  function openEditTopic(topic: FlussTopic) {
+  function openEditTopic(topic: FlussTopicResponse) {
     setTopicForm({
       bucketCount: topic.bucketCount ?? 1,
       clusterId: topic.clusterId ?? selectedCluster?.id ?? 0,
@@ -1250,7 +1250,7 @@ const emptyPaimonForm: PaimonCatalogFormState = {
   warehouse: '',
 };
 
-function toPaimonForm(catalog: PaimonCatalog): PaimonCatalogFormState {
+function toPaimonForm(catalog: PaimonCatalogResponse): PaimonCatalogFormState {
   const options = parseJsonObject(catalog.options);
   const s3Endpoint = getStringOption(options, 's3.endpoint') || getStringOption(options, 'fs.s3a.endpoint');
   return {
@@ -1294,8 +1294,8 @@ function PaimonConnectionsPanel() {
   const [keyword, setKeyword] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [editingCatalog, setEditingCatalog] = useState<PaimonCatalog | null>(null);
-  const [pendingDeleteCatalog, setPendingDeleteCatalog] = useState<PaimonCatalog | null>(null);
+  const [editingCatalog, setEditingCatalog] = useState<PaimonCatalogResponse | null>(null);
+  const [pendingDeleteCatalog, setPendingDeleteCatalog] = useState<PaimonCatalogResponse | null>(null);
   const [form, setForm] = useState<PaimonCatalogFormState>(emptyPaimonForm);
   const filteredRows = useMemo(() => {
     const normalizedKeyword = keyword.trim().toLowerCase();
@@ -1320,7 +1320,7 @@ function PaimonConnectionsPanel() {
     setCreateOpen(true);
   }
 
-  function openEdit(catalog: PaimonCatalog) {
+  function openEdit(catalog: PaimonCatalogResponse) {
     setForm(toPaimonForm(catalog));
     setEditingCatalog(catalog);
   }
@@ -1647,8 +1647,8 @@ function StarRocksConnectionsPanel() {
   const [keyword, setKeyword] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [editingConnection, setEditingConnection] = useState<StarRocksConnection | null>(null);
-  const [pendingDeleteConnection, setPendingDeleteConnection] = useState<StarRocksConnection | null>(null);
+  const [editingConnection, setEditingConnection] = useState<StarRocksConnectionResponse | null>(null);
+  const [pendingDeleteConnection, setPendingDeleteConnection] = useState<StarRocksConnectionResponse | null>(null);
   const [form, setForm] = useState<StarRocksConnectionRequest>(emptyStarRocksForm);
   const filteredRows = useMemo(() => {
     const normalizedKeyword = keyword.trim().toLowerCase();
@@ -1672,7 +1672,7 @@ function StarRocksConnectionsPanel() {
     setCreateOpen(true);
   }
 
-  function openEdit(connection: StarRocksConnection) {
+  function openEdit(connection: StarRocksConnectionResponse) {
     setForm({
       connectionName: connection.connectionName ?? '',
       defaultDatabase: connection.defaultDatabase ?? 'default',

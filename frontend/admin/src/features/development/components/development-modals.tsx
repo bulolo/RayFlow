@@ -1,6 +1,6 @@
 'use client';
 
-import type { FlinkCluster, FlinkJob, FlinkJobRequest } from '@/shared/api/generated';
+import type { FlinkClusterResponse, FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
 import { ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import type { ExtendedFlinkJob } from '@/types/extended';
@@ -47,7 +47,7 @@ export function DevelopmentModals({
 }: {
   batchSavepointJobs: ExtendedFlinkJob[];
   cancelDeletePending: boolean;
-  clusterList: FlinkCluster[];
+  clusterList: FlinkClusterResponse[];
   confirmDialog: DevelopmentConfirmDialogState | null;
   createGroupOpen: boolean;
   createOpen: boolean;
@@ -78,7 +78,7 @@ export function DevelopmentModals({
   onSavepointSubmit: () => void;
   onSavepointTargetChange: (value: string) => void;
   savepointCancel: boolean;
-  savepointJob: FlinkJob | null;
+  savepointJob: FlinkJobResponse | null;
   savepointTarget: string;
   submitPending: boolean;
   triggerSavepointPending: boolean;

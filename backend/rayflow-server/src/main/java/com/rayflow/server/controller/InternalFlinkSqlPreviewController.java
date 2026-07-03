@@ -1,7 +1,7 @@
 package com.rayflow.server.controller;
 
 import com.rayflow.common.result.R;
-import com.rayflow.server.model.dto.InternalSqlPreviewResultRequest;
+import com.rayflow.server.model.request.flink.InternalSqlPreviewResultRequest;
 import com.rayflow.server.service.FlinkSqlPreviewResultStore;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;

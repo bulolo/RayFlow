@@ -2,13 +2,13 @@
 
 import { useState, type FormEvent } from 'react';
 import {
-  type FlinkCluster,
+  type FlinkClusterResponse,
   type FlinkClusterRequest,
   useCreateFlinkCluster,
   useListFlinkClusters,
 } from '@/shared/api/generated';
 
-const emptyClusterForm: FlinkCluster = {
+const emptyClusterForm: FlinkClusterResponse = {
   clusterName: '',
   clusterType: 'standalone',
   address: 'http://host.docker.internal:8081',
@@ -20,7 +20,7 @@ const emptyClusterForm: FlinkCluster = {
 export function useClusterSettings(enabled: boolean) {
   const clusters = useListFlinkClusters(undefined, { query: { enabled } });
   const createCluster = useCreateFlinkCluster();
-  const [form, setForm] = useState<FlinkCluster>(emptyClusterForm);
+  const [form, setForm] = useState<FlinkClusterResponse>(emptyClusterForm);
 
   async function handleCreateCluster(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
