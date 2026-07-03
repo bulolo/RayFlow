@@ -4,6 +4,7 @@ export interface Workflow {
   description: string;
   cron: string;
   period: string;
+  timezone?: string;
   status: 'ACTIVE' | 'PAUSED';
   latestExecutionStatus: 'SUCCESS' | 'RUNNING' | 'FAILED' | 'PENDING' | 'RETRYING' | 'CANCELED' | 'UNKNOWN';
   nodeCount: number;

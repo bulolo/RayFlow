@@ -15,8 +15,8 @@ export function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTabKey>('defaults');
 
   return (
-    <main className="min-h-0 overflow-y-auto px-6 py-6 lg:px-8 animate-in fade-in-50 duration-200">
-      <div className="mb-6 flex flex-col gap-2 border-b border-border pb-4 md:flex-row md:items-center md:justify-between">
+    <main className="flex h-[calc(100vh-4rem)] min-h-0 flex-col overflow-hidden px-6 py-6 lg:px-8 animate-in fade-in-50 duration-200">
+      <div className="mb-4 shrink-0 flex flex-col gap-2 border-b border-border pb-4 md:flex-row md:items-center md:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-primary shadow-sm">
@@ -30,7 +30,7 @@ export function SettingsPage() {
         </div>
       </div>
 
-      <div className="min-h-[calc(100vh-10.5rem)]">
+      <div className="min-h-0 flex-1">
         <SettingsShell
           mode="page"
           activeTab={activeTab}

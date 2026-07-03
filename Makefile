@@ -17,9 +17,9 @@
 # ------------------------------------------------------------------------------
 # 基础配置
 # ------------------------------------------------------------------------------
-DEV_COMPOSE := docker compose -f docker-compose.dev.yml
+DEV_COMPOSE := docker compose --env-file backend/.env -f docker-compose.dev.yml
 PROD_COMPOSE := docker compose --env-file deploy/.env -f deploy/docker-compose.yml
-STATIC_COMPOSE := docker compose -f deploy/docker-compose.static.yml
+STATIC_COMPOSE := docker compose --env-file deploy/.env -f deploy/docker-compose.static.yml
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 TEST_SQL ?= scripts/init-test.sql
 MAVEN ?= mvn
@@ -125,6 +125,9 @@ dev-init:
 	@if ! grep -q '^RAYFLOW_ADMIN_USERNAME=' backend/.env; then \
 		echo 'RAYFLOW_ADMIN_USERNAME=admin' >> backend/.env; \
 	fi
+	@if ! grep -q '^RAYFLOW_TIMEZONE=' backend/.env; then \
+		echo 'RAYFLOW_TIMEZONE=UTC' >> backend/.env; \
+	fi
 	@if ! grep -q '^RAYFLOW_ADMIN_PASSWORD=' backend/.env; then \
 		echo 'RAYFLOW_ADMIN_PASSWORD=admin123' >> backend/.env; \
 	elif grep -q '^RAYFLOW_ADMIN_PASSWORD=change-me-before-start' backend/.env; then \
@@ -156,6 +159,9 @@ prod-init:
 	fi
 	@if ! grep -q '^RAYFLOW_ADMIN_USERNAME=' deploy/.env; then \
 		echo 'RAYFLOW_ADMIN_USERNAME=admin' >> deploy/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_TIMEZONE=' deploy/.env; then \
+		echo 'RAYFLOW_TIMEZONE=UTC' >> deploy/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_ADMIN_PASSWORD=' deploy/.env; then \
 		echo 'RAYFLOW_ADMIN_PASSWORD=change-me-before-start' >> deploy/.env; \
@@ -246,22 +252,22 @@ prod-clean: check-prod-env
 # ------------------------------------------------------------------------------
 # 静态站点 (Docs + Website)
 # ------------------------------------------------------------------------------
-prod-static-up:
+prod-static-up: check-prod-env
 	@echo "🌐 [STATIC] 正在启动 RayFlow Docs 文档站 + Website 官网..."
 	$(STATIC_COMPOSE) pull
 	$(STATIC_COMPOSE) up -d
 	@echo "✅ RayFlow Docs 文档站 + Website 官网已启动"
 
-prod-static-up-build:
+prod-static-up-build: check-prod-env
 	@echo "🌐 [STATIC] 本地构建并启动 RayFlow Docs 文档站 + Website 官网..."
 	$(STATIC_COMPOSE) up -d --build
 	@echo "✅ RayFlow Docs 文档站 + Website 官网已启动"
 
-prod-static-down:
+prod-static-down: check-prod-env
 	@echo "🛑 [STATIC] 正在停止 RayFlow Docs 文档站 + Website 官网..."
 	$(STATIC_COMPOSE) down
 
-prod-static-logs:
+prod-static-logs: check-prod-env
 	$(STATIC_COMPOSE) logs -f
 
 # ------------------------------------------------------------------------------
@@ -369,7 +375,8 @@ init-test:
 		echo "❌ [RayFlow] 未找到 SQL 文件: $(TEST_SQL)"; \
 		exit 1; \
 	fi
-	@$(DEV_COMPOSE) exec -T -e PGOPTIONS='-c client_min_messages=warning' postgres psql -q -U rayflow -d rayflow < "$(TEST_SQL)"
+	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' backend/.env | tail -n 1); \
+	$(DEV_COMPOSE) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -U rayflow -d rayflow' < "$(TEST_SQL)"
 	@echo "✅ [RayFlow] 全部测试数据已初始化"
 
 migrate-streampark-dim:

@@ -141,6 +141,9 @@ export function DevelopmentWorkspace({
     },
     { query: { enabled: hasToken && viewMode === 'ops' } },
   );
+  const refetchClusters = clusters.refetch;
+  const refetchJobs = jobs.refetch;
+  const refetchOpsJobs = opsJobs.refetch;
   const submitJob = useSubmitFlinkJob();
   const updateJob = useUpdateFlinkJob();
   const deleteJob = useDeleteFlinkJob();
@@ -182,6 +185,16 @@ export function DevelopmentWorkspace({
     () => baseJobs.map((job) => (job.id && job.id in jobGroupOverrides ? { ...job, jobGroup: jobGroupOverrides[job.id] } : job)),
     [baseJobs, jobGroupOverrides],
   );
+
+  useEffect(() => {
+    if (!hasToken) return;
+    void refetchClusters();
+    void refetchJobs();
+    if (viewMode === 'ops') {
+      void refetchOpsJobs();
+    }
+  }, [hasToken, refetchClusters, refetchJobs, refetchOpsJobs, viewMode]);
+
   const allGroupKeys = useMemo(
     () =>
       Array.from(

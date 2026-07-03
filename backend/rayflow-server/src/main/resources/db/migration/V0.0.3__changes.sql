@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS rf_scheduler_workflow (
     description         TEXT,
     cron                VARCHAR(128),
     period              VARCHAR(128),
-    timezone            VARCHAR(64)  NOT NULL DEFAULT 'Asia/Shanghai',
+    timezone            VARCHAR(64)  NOT NULL DEFAULT 'UTC',
     status              VARCHAR(32)  NOT NULL DEFAULT 'PAUSED',
     execution_mode      VARCHAR(32)  NOT NULL DEFAULT 'TOPOLOGY',
     failure_strategy    VARCHAR(32)  NOT NULL DEFAULT 'BLOCK_ALL',

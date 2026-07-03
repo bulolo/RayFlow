@@ -41,6 +41,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -88,6 +89,8 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     private final SchedulerExecutionLogService executionLogService;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+    @Value("${rayflow.timezone:UTC}")
+    private String defaultTimezone;
     @Resource(name = "schedulerTaskExecutor")
     private Executor schedulerExecutor;
 
@@ -528,7 +531,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         workflow.setDescription(request.getDescription());
         workflow.setCron(trimToNull(request.getCron()));
         workflow.setPeriod(trimToNull(request.getPeriod()));
-        workflow.setTimezone(defaultString(request.getTimezone(), "Asia/Shanghai"));
+        workflow.setTimezone(defaultString(request.getTimezone(), defaultTimezone));
         workflow.setStatus(defaultString(request.getStatus(), WORKFLOW_STATUS_PAUSED));
         workflow.setExecutionMode(defaultString(request.getExecutionMode(), EXECUTION_MODE_TOPOLOGY));
         workflow.setFailureStrategy(defaultString(request.getFailureStrategy(), FAILURE_STRATEGY_BLOCK_ALL));

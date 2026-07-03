@@ -29,7 +29,7 @@ public class SchedulerWorkflowRequest {
     @Size(max = 128, message = "周期描述不能超过 128 字符")
     private String period;
 
-    private String timezone = "Asia/Shanghai";
+    private String timezone;
 
     @Pattern(regexp = WORKFLOW_STATUS_PATTERN, message = "工作流状态不合法")
     private String status = WORKFLOW_STATUS_PAUSED;

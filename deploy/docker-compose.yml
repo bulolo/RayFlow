@@ -13,6 +13,7 @@ services:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - SPRING_PROFILES_ACTIVE=prod
+      - RAYFLOW_TIMEZONE=${RAYFLOW_TIMEZONE:-UTC}
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
       - RAYFLOW_ADMIN_USERNAME=${RAYFLOW_ADMIN_USERNAME:-}
       - RAYFLOW_ADMIN_PASSWORD=${RAYFLOW_ADMIN_PASSWORD:-}
@@ -48,6 +49,7 @@ services:
       POSTGRES_DB: rayflow
       POSTGRES_USER: rayflow
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    command: ["postgres", "-c", "timezone=UTC"]
     volumes:
       - rayflow_pgdata:/var/lib/postgresql/data
 

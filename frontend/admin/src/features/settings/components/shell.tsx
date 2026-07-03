@@ -67,7 +67,7 @@ export function SettingsShell<T extends string>({
         </div>
       ) : null}
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
         <div
           className={cn(
             'hidden shrink-0 flex-col border-r border-border-subtle p-3 md:flex',
@@ -102,7 +102,7 @@ export function SettingsShell<T extends string>({
           })}
         </div>
 
-        <div className="flex gap-2 overflow-x-auto border-b border-border-subtle px-6 py-3.5 md:hidden">
+        <div className="shrink-0 flex gap-2 overflow-x-auto border-b border-border-subtle px-6 py-3.5 md:hidden">
           {tabs.map((tab) => (
             <button
               key={tab.key}

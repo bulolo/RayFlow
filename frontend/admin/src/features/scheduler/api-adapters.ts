@@ -9,6 +9,7 @@ import type {
   SchedulerWorkflowResponse,
 } from '@/shared/api/generated';
 import type { VersionSnapshot, Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
+import { formatBackendUtcDateTime } from '@/features/scheduler/utils';
 
 export type AtomicSchedulerJob = {
   id: number;
@@ -25,11 +26,12 @@ export function toWorkflow(response: SchedulerWorkflowResponse): Workflow {
     description: response.description ?? '',
     cron: response.cron ?? '',
     period: response.period ?? '',
+    timezone: response.timezone,
     status: response.status === 'ACTIVE' ? 'ACTIVE' : 'PAUSED',
     latestExecutionStatus,
     nodeCount: response.nodeCount ?? 0,
-    lastRunTime: response.lastRunTime ?? '-',
-    nextRunTime: response.nextRunTime ?? '-',
+    lastRunTime: formatBackendUtcDateTime(response.lastRunTime),
+    nextRunTime: formatBackendUtcDateTime(response.nextRunTime),
     executionMode: response.executionMode === 'SERIAL_QUEUE' ? 'SERIAL_QUEUE' : 'TOPOLOGY',
     failureStrategy: response.failureStrategy === 'CONTINUE_NEXT' ? 'CONTINUE_NEXT' : 'BLOCK_ALL',
     concurrentPolicy: response.concurrentPolicy === 'CONCURRENT' ? 'CONCURRENT' : 'SERIAL_RUNS',
@@ -58,7 +60,7 @@ export function toWorkflowRequest(workflow: Workflow): SchedulerWorkflowRequest 
     description: workflow.description,
     cron: workflow.cron,
     period: workflow.period,
-    timezone: 'Asia/Shanghai',
+    timezone: workflow.timezone,
     status: workflow.status,
     executionMode: workflow.executionMode,
     failureStrategy: workflow.failureStrategy,
@@ -140,7 +142,7 @@ export function toDefinitionRequest(workflow: Workflow, nodes: WorkflowNode[], e
 export function toVersionSnapshot(version: SchedulerVersionResponse): VersionSnapshot {
   return {
     version: version.versionName ?? `V${version.versionNo ?? '-'}`,
-    time: version.createdAt ?? '-',
+    time: formatBackendUtcDateTime(version.createdAt),
     nodes: [],
     edges: [],
     remark: version.remark ?? '',

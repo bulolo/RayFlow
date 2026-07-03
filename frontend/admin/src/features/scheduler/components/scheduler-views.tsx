@@ -1,7 +1,8 @@
 'use client';
 
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
-import { AlertCircle, Clock, GitBranch, Link2, Play, Plus, Settings, Sliders, Terminal, Trash2, X } from 'lucide-react';
+import { AlertCircle, Clock, GitBranch, Link2, Play, Plus, Search, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
@@ -117,7 +118,14 @@ export function WorkflowListView({
                     <div className="flex min-w-0 items-start gap-2">
                       <GitBranch className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                       <div className="min-w-0">
-                        <div className="truncate font-bold text-slate-900" title={workflow.name}>{workflow.name}</div>
+                        <button
+                          type="button"
+                          onClick={() => onDesignerOpen(workflow)}
+                          className="block max-w-full truncate text-left font-bold text-slate-900 transition-colors hover:text-primary hover:underline"
+                          title="进入任务编排"
+                        >
+                          {workflow.name}
+                        </button>
                         <div className="mt-0.5 line-clamp-1 text-xs font-medium text-slate-400" title={workflow.description}>{workflow.description}</div>
                       </div>
                     </div>
@@ -136,10 +144,15 @@ export function WorkflowListView({
                     </button>
                   </td>
                   <td className="px-5 py-3">
-                    <span className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs font-semibold ${executionStatusBadgeClass(executionStatus)}`}>
+                    <button
+                      type="button"
+                      onClick={() => onLogsOpen(workflow)}
+                      className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs font-semibold transition-colors hover:brightness-95 ${executionStatusBadgeClass(executionStatus)}`}
+                      title="查看执行记录和日志"
+                    >
                       <span className={`h-1.5 w-1.5 rounded-full ${executionStatusDotClass(executionStatus)}`} />
                       {executionStatus === 'UNKNOWN' ? '未运行' : schedulerStatusLabel(executionStatus)}
-                    </span>
+                    </button>
                   </td>
                   <td className="px-5 py-3 text-xs font-semibold text-slate-500">{workflow.nodeCount} 个</td>
                   <td className="px-5 py-3 text-xs font-semibold text-slate-500">{workflow.failureStrategy === 'BLOCK_ALL' ? '阻断' : '继续'}</td>
@@ -152,8 +165,8 @@ export function WorkflowListView({
                       <Button onClick={() => onScheduleOpen(workflow)} variant="ghost" className="h-7 w-7 p-0" title="控制设置" aria-label="控制设置">
                         <Clock className="h-3.5 w-3.5" />
                       </Button>
-                      <Button onClick={() => onDesignerOpen(workflow)} variant="ghost" className="h-7 w-7 p-0" title="编排依赖" aria-label="编排依赖">
-                        <Settings className="h-3.5 w-3.5" />
+                      <Button onClick={() => onDesignerOpen(workflow)} variant="ghost" className="h-7 w-7 p-0" title="任务编排" aria-label="任务编排">
+                        <Waypoints className="h-3.5 w-3.5" />
                       </Button>
                       <Button
                         onClick={() => runningWorkflowId === workflow.id ? onCancelRun(workflow) : onRun(workflow)}
@@ -165,8 +178,9 @@ export function WorkflowListView({
                       >
                         {runningWorkflowId === workflow.id ? <X className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                       </Button>
-                      <Button onClick={() => onLogsOpen(workflow)} variant="ghost" className="h-7 w-7 p-0" title="运行日志" aria-label="运行日志">
+                      <Button onClick={() => onLogsOpen(workflow)} variant="ghost" className="h-7 px-2 text-xs" title="运行日志" aria-label="运行日志">
                         <Terminal className="h-3.5 w-3.5" />
+                        日志
                       </Button>
                       <Button onClick={() => onDelete(workflow)} variant="ghost" className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700" title="删除" aria-label="删除">
                         <Trash2 className="h-3.5 w-3.5" />
@@ -237,16 +251,42 @@ export function WorkflowDesignerView({
   onNodeMouseDown: (event: React.MouseEvent, nodeId: string) => void;
   onToggleEdgeStrategy: (event: React.MouseEvent, edge: WorkflowEdge) => void;
 }) {
+  const logViewportRef = useRef<HTMLDivElement>(null);
+  const [jobKeyword, setJobKeyword] = useState('');
+  const filteredAtomicJobs = useMemo(() => {
+    const keyword = jobKeyword.trim().toLowerCase();
+    if (!keyword) return atomicJobs;
+    return atomicJobs.filter((job) =>
+      [job.name, job.desc, job.type].some((value) => value.toLowerCase().includes(keyword)),
+    );
+  }, [atomicJobs, jobKeyword]);
+
+  useEffect(() => {
+    if (!runConsoleOpen) return;
+    const viewport = logViewportRef.current;
+    if (!viewport) return;
+    viewport.scrollTop = viewport.scrollHeight;
+  }, [runConsoleOpen, runLogs]);
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid min-h-[480px] grid-cols-1 gap-6 lg:grid-cols-4">
-        <div className="flex h-[480px] flex-col rounded-xl border border-border-subtle bg-white p-6 shadow-card lg:col-span-1">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <div className="flex min-h-0 flex-col rounded-xl border border-border-subtle bg-white p-4 shadow-card">
           <div className="mb-2 border-b border-border-subtle pb-3">
-            <span className="block pt-0.5 text-sm font-bold tracking-tight text-foreground">原子作业源</span>
-            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">按住作业并拖到右侧画布，松开即可添加节点。</p>
+            <span className="block pt-0.5 text-sm font-bold tracking-tight text-foreground">可编排作业</span>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">拖入画布添加为工作流节点。</p>
+          </div>
+          <div className="relative mt-2">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              value={jobKeyword}
+              onChange={(event) => setJobKeyword(event.target.value)}
+              placeholder="搜索作业"
+              className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-xs font-medium outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+            />
           </div>
           <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto pr-1 select-none">
-            {atomicJobs.length ? atomicJobs.map((job) => (
+            {filteredAtomicJobs.length ? filteredAtomicJobs.map((job) => (
               <div
                 key={job.id}
                 draggable={!isRunning}
@@ -261,13 +301,13 @@ export function WorkflowDesignerView({
               </div>
             )) : (
               <div className="rounded-lg border border-dashed border-border bg-slate-50/70 p-4 text-center text-xs font-medium text-muted-foreground">
-                暂无可编排的 Flink 作业，请先在开发运维中创建作业。
+                {atomicJobs.length ? '未找到匹配的作业。' : '暂无可编排的 Flink 作业，请先在开发运维中创建作业。'}
               </div>
             )}
           </div>
         </div>
 
-        <div className="flex h-[480px] flex-col rounded-xl border border-border-subtle bg-white shadow-card lg:col-span-3">
+        <div className="flex min-h-0 min-w-0 flex-col rounded-xl border border-border-subtle bg-white shadow-card">
           <div className="flex items-center justify-between border-b border-border-subtle bg-zinc-50/50 px-4 py-3 backdrop-blur-sm">
             <span className="text-xs font-bold text-foreground">DAG 可视化拓扑连线画布</span>
             <span className="text-xs font-medium text-muted-foreground">双击节点可配置「单任务重试/超时策略」</span>
@@ -364,7 +404,7 @@ export function WorkflowDesignerView({
       </div>
 
       {runConsoleOpen ? (
-        <div className="flex h-56 flex-col rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-zinc-300 shadow-2xl animate-in slide-in-from-bottom-6 duration-300">
+        <div className="fixed bottom-5 right-5 z-50 flex h-[min(28rem,calc(100vh-7rem))] w-[min(46rem,calc(100vw-2.5rem))] flex-col rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-zinc-300 shadow-2xl animate-in slide-in-from-bottom-6 duration-300">
           <div className="mb-2 flex shrink-0 items-center justify-between border-b border-slate-800 pb-2 select-none">
             <div className="flex items-center gap-2">
               <Terminal className="h-4 w-4 shrink-0 text-amber-500" />
@@ -382,7 +422,7 @@ export function WorkflowDesignerView({
               </button>
             </div>
           </div>
-          <div className="flex-1 space-y-1 overflow-y-auto pr-1 font-mono leading-relaxed select-text">
+          <div ref={logViewportRef} className="flex-1 space-y-1 overflow-y-auto pr-1 font-mono leading-relaxed select-text">
             {runLogs.length === 0 ? (
               <div className="italic text-zinc-600 select-none">等待工作流运行开始...</div>
             ) : (

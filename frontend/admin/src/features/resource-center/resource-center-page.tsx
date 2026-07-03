@@ -2,13 +2,9 @@
 
 import { useMemo, useState } from 'react';
 import {
-  Boxes,
-  ChevronRight,
   Database,
   DatabaseZap,
-  FolderTree,
   Network,
-  RefreshCw,
   Search,
   Server,
   Table2,
@@ -50,46 +46,13 @@ import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
-type ResourceEngine = 'paimon' | 'fluss' | 'starrocks';
-type ResourceCenterView = 'connections' | 'management';
 type ConnectionTab = 'paimon' | 'fluss' | 'starrocks' | 'flink';
-type ResourceNodeType = 'engine' | 'catalog' | 'database' | 'table' | 'topic' | 'cluster';
 type ConnectionManagerData = {
   detailItems: Array<[string, string]>;
   rows: string[][];
   stats: Array<[string, string]>;
 };
 type ConnectionFieldOptions = Record<string, Array<{ label: string; value: string }>>;
-
-type ResourceNode = {
-  description?: string;
-  engine: ResourceEngine;
-  id: string;
-  meta?: Record<string, string | number | undefined>;
-  name: string;
-  type: ResourceNodeType;
-};
-
-const engineConfigs: Array<{
-  description: string;
-  engine: ResourceEngine;
-  icon: typeof Database;
-  label: string;
-}> = [
-  { engine: 'paimon', label: 'Paimon', description: '湖仓表、快照与元数据浏览', icon: Database },
-  { engine: 'fluss', label: 'Fluss', description: '实时流表、Topic 与消费资源', icon: Network },
-  { engine: 'starrocks', label: 'StarRocks', description: '数仓库表与查询资源', icon: Server },
-];
-
-function engineLabel(engine: ResourceEngine) {
-  return engineConfigs.find((item) => item.engine === engine)?.label ?? engine;
-}
-
-function statusClassName(status?: string) {
-  if (status === 'ACTIVE') return 'bg-emerald-50 text-emerald-700 ring-emerald-200';
-  if (status === 'INACTIVE') return 'bg-slate-100 text-slate-500 ring-slate-200';
-  return 'bg-amber-50 text-amber-700 ring-amber-200';
-}
 
 function formatValue(value?: string | number) {
   if (value === undefined || value === null || value === '') return '-';
@@ -133,107 +96,9 @@ function connectionStatusLabel(status?: string) {
 
 export function ResourceCenterPage() {
   const hasToken = useAuthTokenState();
-  const [activeView, setActiveView] = useState<ResourceCenterView>('connections');
   const [activeConnectionTab, setActiveConnectionTab] = useState<ConnectionTab>('paimon');
-  const [activeEngine, setActiveEngine] = useState<ResourceEngine>('paimon');
-  const [selectedNodeId, setSelectedNodeId] = useState('paimon:engine');
-  const [keyword, setKeyword] = useState('');
-  const clusterSettings = useClusterSettings(hasToken && activeView === 'connections' && activeConnectionTab === 'flink');
+  const clusterSettings = useClusterSettings(hasToken && activeConnectionTab === 'flink');
 
-  const paimonCatalogs = useListPaimonCatalogs(undefined, { query: { enabled: hasToken } });
-  const flussClusters = useListFlussClusters(undefined, { query: { enabled: hasToken } });
-  const flussTopics = useListFlussTopics({ is_pager: 0, page: 1, size: 200 }, { query: { enabled: hasToken } });
-  const starrocksConnections = useListStarRocksConnections(undefined, { query: { enabled: hasToken && activeView === 'management' } });
-
-  const nodes = useMemo<ResourceNode[]>(() => {
-    const paimonNodes: ResourceNode[] = (paimonCatalogs.data?.list ?? []).map((catalog) => ({
-      description: catalog.description,
-      engine: 'paimon',
-      id: `paimon:catalog:${catalog.id ?? catalog.catalogName}`,
-      meta: {
-        endpoint: getPaimonEndpoint(catalog.options),
-        metastore: catalog.metastoreType,
-        status: catalog.status,
-        warehouse: catalog.warehouse,
-      },
-      name: catalog.catalogName ?? '未命名 Paimon 目录',
-      type: 'catalog',
-    }));
-
-    const flussClusterNodes: ResourceNode[] = (flussClusters.data?.list ?? []).map((cluster) => ({
-      description: cluster.description,
-      engine: 'fluss',
-      id: `fluss:cluster:${cluster.id ?? cluster.clusterName}`,
-      meta: {
-        bootstrapServers: cluster.bootstrapServers,
-        defaultDatabase: cluster.defaultDatabase,
-        status: cluster.status,
-      },
-      name: cluster.clusterName ?? '未命名 Fluss 集群',
-      type: 'cluster',
-    }));
-
-    const flussTopicNodes: ResourceNode[] = (flussTopics.data?.list ?? []).map((topic) => ({
-      description: topic.description,
-      engine: 'fluss',
-      id: `fluss:topic:${topic.id ?? topic.topicName}`,
-      meta: {
-        bucketCount: topic.bucketCount,
-        clusterId: topic.clusterId,
-        namespace: topic.namespaceName,
-        replicationFactor: topic.replicationFactor,
-        status: topic.status,
-      },
-      name: topic.topicName ?? '未命名 Fluss Topic',
-      type: 'topic',
-    }));
-    const starrocksNodes: ResourceNode[] = (starrocksConnections.data?.list ?? []).map((connection) => ({
-      description: connection.description,
-      engine: 'starrocks',
-      id: `starrocks:connection:${connection.id ?? connection.connectionName}`,
-      meta: {
-        defaultDatabase: connection.defaultDatabase,
-        feAddress: connection.feAddress,
-        queryPort: connection.queryPort,
-        status: connection.status,
-        username: connection.username,
-      },
-      name: connection.connectionName ?? '未命名 StarRocks 连接',
-      type: 'cluster',
-    }));
-
-    return [
-      { engine: 'paimon', id: 'paimon:engine', name: 'Paimon', type: 'engine', description: '浏览 Paimon Catalog，后续接入库表、Schema 与快照。' },
-      ...paimonNodes,
-      { engine: 'fluss', id: 'fluss:engine', name: 'Fluss', type: 'engine', description: '浏览 Fluss 集群与 Topic，后续接入数据预览与 offset 信息。' },
-      ...flussClusterNodes,
-      ...flussTopicNodes,
-      {
-        engine: 'starrocks',
-        id: 'starrocks:engine',
-        name: 'StarRocks',
-        type: 'engine',
-        description: '管理 StarRocks FE 连接，后续基于连接进入库表与查询资源浏览。',
-      },
-      ...starrocksNodes,
-    ];
-  }, [flussClusters.data, flussTopics.data, paimonCatalogs.data, starrocksConnections.data]);
-
-  const visibleNodes = useMemo(() => {
-    const normalizedKeyword = keyword.trim().toLowerCase();
-    return nodes.filter((node) => {
-      if (node.engine !== activeEngine) return false;
-      if (!normalizedKeyword) return true;
-      return [node.name, node.description, ...Object.values(node.meta ?? {}).map((value) => String(value ?? ''))]
-        .join(' ')
-        .toLowerCase()
-        .includes(normalizedKeyword);
-    });
-  }, [activeEngine, keyword, nodes]);
-
-  const selectedNode = nodes.find((node) => node.id === selectedNodeId && node.engine === activeEngine) ?? visibleNodes[0] ?? nodes.find((node) => node.id === `${activeEngine}:engine`);
-  const activeEngineConfig = engineConfigs.find((item) => item.engine === activeEngine) ?? engineConfigs[0];
-  const refreshing = paimonCatalogs.isFetching || flussClusters.isFetching || flussTopics.isFetching || starrocksConnections.isFetching;
   const flinkConnectionData = useMemo<ConnectionManagerData>(() => {
     const clusters = clusterSettings.clusters.data?.list ?? [];
     const firstCluster = clusters[0];
@@ -259,18 +124,9 @@ export function ResourceCenterPage() {
     };
   }, [clusterSettings.clusters.data]);
 
-  function handleEngineChange(engine: ResourceEngine) {
-    setActiveEngine(engine);
-    setSelectedNodeId(`${engine}:engine`);
-  }
-
-  async function handleRefresh() {
-    await Promise.all([paimonCatalogs.refetch(), flussClusters.refetch(), flussTopics.refetch(), starrocksConnections.refetch()]);
-  }
-
   return (
-    <main className="min-h-0 overflow-y-auto px-6 py-6 lg:px-8 animate-in fade-in-50 duration-200">
-      <div className="mb-6 flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-center md:justify-between">
+    <main className="flex h-[calc(100vh-4rem)] min-h-0 flex-col overflow-hidden px-6 py-6 lg:px-8 animate-in fade-in-50 duration-200">
+      <div className="mb-4 shrink-0 flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-center md:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-primary shadow-sm">
@@ -280,102 +136,13 @@ export function ResourceCenterPage() {
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">统一维护连接资源，并在连接之上管理与浏览 Catalog、Topic、库表、Schema 和数据预览。</p>
         </div>
-        <div className="flex flex-col gap-2 self-start md:flex-row md:items-center md:self-auto">
-          <div className="inline-flex h-9 items-center rounded-lg border border-border-subtle bg-zinc-100/80 p-1 text-muted-foreground shadow-sm">
-            <button
-              type="button"
-              onClick={() => setActiveView('connections')}
-              className={cn(
-                'h-7 rounded-md px-3 text-xs font-bold transition-colors',
-                activeView === 'connections' ? 'bg-white text-primary shadow-sm' : 'hover:bg-white/70 hover:text-foreground',
-              )}
-            >
-              连接资源
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('management')}
-              className={cn(
-                'h-7 rounded-md px-3 text-xs font-bold transition-colors',
-                activeView === 'management' ? 'bg-white text-primary shadow-sm' : 'hover:bg-white/70 hover:text-foreground',
-              )}
-            >
-              资源管理
-            </button>
-          </div>
-          {activeView === 'management' ? (
-            <Button onClick={handleRefresh} className="h-9 rounded-lg" disabled={refreshing}>
-              <RefreshCw className={cn('h-4 w-4', refreshing ? 'animate-spin' : undefined)} />
-              刷新
-            </Button>
-          ) : null}
-        </div>
       </div>
 
-      {activeView === 'connections' ? (
-        <ConnectionResources
-          activeTab={activeConnectionTab}
-          flinkData={flinkConnectionData}
-          onTabChange={setActiveConnectionTab}
-        />
-      ) : (
-      <div className="grid min-h-[calc(100vh-11rem)] grid-cols-1 overflow-hidden border border-border/50 bg-white lg:grid-cols-[20rem_minmax(0,1fr)]">
-        <aside className="flex min-h-0 flex-col border-b border-border-subtle bg-slate-50/80 lg:border-b-0 lg:border-r">
-          <div className="border-b border-border-subtle p-3">
-            <div className="grid grid-cols-3 gap-1 rounded-lg border border-border-subtle bg-zinc-100/80 p-1">
-              {engineConfigs.map((item) => {
-                const Icon = item.icon;
-                const active = activeEngine === item.engine;
-                return (
-                  <button
-                    key={item.engine}
-                    type="button"
-                    onClick={() => handleEngineChange(item.engine)}
-                    className={cn(
-                      'flex h-9 items-center justify-center gap-1.5 rounded-md text-xs font-bold transition-colors',
-                      active ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:bg-white/70 hover:text-slate-900',
-                    )}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="relative mt-3">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
-                placeholder="搜索资源"
-                className="h-9 w-full rounded-lg border border-border-subtle bg-white pl-9 pr-3 text-sm font-medium outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
-              />
-            </div>
-          </div>
-
-          <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-3">
-            <div className="mb-2 px-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{activeEngineConfig.label}</div>
-            <div className="space-y-1">
-              {visibleNodes.map((node) => (
-                <ResourceTreeButton
-                  key={node.id}
-                  node={node}
-                  selected={selectedNode?.id === node.id}
-                  onSelect={() => setSelectedNodeId(node.id)}
-                />
-              ))}
-            </div>
-            {visibleNodes.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-border bg-white px-3 py-8 text-center text-sm font-medium text-muted-foreground">没有匹配的资源</div>
-            ) : null}
-          </div>
-        </aside>
-
-        <section className="custom-scrollbar min-h-0 overflow-y-auto">
-          <ResourceDetail node={selectedNode} />
-        </section>
-      </div>
-      )}
+      <ConnectionResources
+        activeTab={activeConnectionTab}
+        flinkData={flinkConnectionData}
+        onTabChange={setActiveConnectionTab}
+      />
     </main>
   );
 }
@@ -397,8 +164,8 @@ function ConnectionResources({
   ];
 
   return (
-    <div className="min-h-[calc(100vh-11rem)] space-y-6 border border-border/50 bg-white px-6 py-6 lg:px-8">
-      <div className="flex gap-2 overflow-x-auto border-b border-border-subtle pb-3">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden border border-border/50 bg-white px-6 py-5 lg:px-8">
+      <div className="shrink-0 flex gap-2 overflow-x-auto border-b border-border-subtle pb-3">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.key;
@@ -419,34 +186,36 @@ function ConnectionResources({
         })}
       </div>
 
-      {activeTab === 'paimon' ? (
-        <PaimonConnectionsPanel />
-      ) : null}
-      {activeTab === 'fluss' ? (
-        <FlussConnectionsPanel />
-      ) : null}
-      {activeTab === 'starrocks' ? (
-        <StarRocksConnectionsPanel />
-      ) : null}
-      {activeTab === 'flink' ? (
-        <ConnectionManagerPanel
-          key={`flink-${flinkData.rows.map((row) => row.join('|')).join(';')}`}
-          actionLabel="添加 Flink 集群"
-          columns={['名称', '类型', 'REST 地址', 'SQL Gateway', '状态']}
-          detailItems={flinkData.detailItems}
-          emptyText="暂无 Flink 集群，请添加真实集群连接。"
-          fieldOptions={{
-            类型: [
-              { label: 'Standalone', value: 'standalone' },
-              { label: 'YARN', value: 'yarn' },
-              { label: 'Kubernetes', value: 'k8s' },
-            ],
-          }}
-          rows={flinkData.rows}
-          stats={flinkData.stats}
-          title="Flink 集群"
-        />
-      ) : null}
+      <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto pt-5">
+        {activeTab === 'paimon' ? (
+          <PaimonConnectionsPanel />
+        ) : null}
+        {activeTab === 'fluss' ? (
+          <FlussConnectionsPanel />
+        ) : null}
+        {activeTab === 'starrocks' ? (
+          <StarRocksConnectionsPanel />
+        ) : null}
+        {activeTab === 'flink' ? (
+          <ConnectionManagerPanel
+            key={`flink-${flinkData.rows.map((row) => row.join('|')).join(';')}`}
+            actionLabel="添加 Flink 集群"
+            columns={['名称', '类型', 'REST 地址', 'SQL Gateway', '状态']}
+            detailItems={flinkData.detailItems}
+            emptyText="暂无 Flink 集群，请添加真实集群连接。"
+            fieldOptions={{
+              类型: [
+                { label: 'Standalone', value: 'standalone' },
+                { label: 'YARN', value: 'yarn' },
+                { label: 'Kubernetes', value: 'k8s' },
+              ],
+            }}
+            rows={flinkData.rows}
+            stats={flinkData.stats}
+            title="Flink 集群"
+          />
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -720,7 +489,15 @@ function ConnectionFormModal({
   title: string;
 }) {
   return (
-    <Modal onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
+    <Modal
+      className="w-[min(56rem,calc(100vw-2rem))] max-w-none"
+      bodyClassName="min-h-[22rem]"
+      onOpenChange={onOpenChange}
+      open={open}
+      submitLabel={submitLabel}
+      title={title}
+      onSubmit={onSubmit}
+    >
       <div className="grid gap-4 md:grid-cols-2">
         {editableColumns.map((column) => {
           const index = columns.indexOf(column);
@@ -795,8 +572,8 @@ function normalizeFlussTopicForm(form: FlussTopicRequest): FlussTopicRequest {
 
 function FlussConnectionsPanel() {
   const hasToken = useAuthTokenState();
-  const clusters = useListFlussClusters(undefined, { query: { enabled: hasToken } });
-  const topics = useListFlussTopics({ is_pager: 0, page: 1, size: 500 }, { query: { enabled: hasToken } });
+  const clusters = useListFlussClusters(undefined, { query: { enabled: hasToken, refetchOnMount: 'always' } });
+  const topics = useListFlussTopics({ is_pager: 0, page: 1, size: 500 }, { query: { enabled: hasToken, refetchOnMount: 'always' } });
   const createCluster = useCreateFlussCluster();
   const updateCluster = useUpdateFlussCluster();
   const deleteCluster = useDeleteFlussCluster();
@@ -1285,7 +1062,7 @@ function normalizePaimonForm(form: PaimonCatalogFormState): PaimonCatalogRequest
 
 function PaimonConnectionsPanel() {
   const hasToken = useAuthTokenState();
-  const paimon = useListPaimonCatalogs(undefined, { query: { enabled: hasToken } });
+  const paimon = useListPaimonCatalogs(undefined, { query: { enabled: hasToken, refetchOnMount: 'always' } });
   const createCatalog = useCreatePaimonCatalog();
   const updateCatalog = useUpdatePaimonCatalog();
   const deleteCatalog = useDeletePaimonCatalog();
@@ -1638,7 +1415,7 @@ const emptyStarRocksForm: StarRocksConnectionRequest = {
 
 function StarRocksConnectionsPanel() {
   const hasToken = useAuthTokenState();
-  const starrocks = useListStarRocksConnections(undefined, { query: { enabled: hasToken } });
+  const starrocks = useListStarRocksConnections(undefined, { query: { enabled: hasToken, refetchOnMount: 'always' } });
   const createConnection = useCreateStarRocksConnection();
   const updateConnection = useUpdateStarRocksConnection();
   const deleteConnection = useDeleteStarRocksConnection();
@@ -1979,100 +1756,5 @@ function ConnectionStatusBadge({ status }: { status: string }) {
     >
       {status}
     </span>
-  );
-}
-
-function ResourceTreeButton({
-  node,
-  onSelect,
-  selected,
-}: {
-  node: ResourceNode;
-  onSelect: () => void;
-  selected: boolean;
-}) {
-  const Icon = node.type === 'engine' ? Boxes : node.type === 'topic' || node.type === 'table' ? Table2 : node.type === 'cluster' ? Server : FolderTree;
-
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className={cn(
-        'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left transition-colors',
-        selected ? 'bg-white text-primary shadow-sm ring-1 ring-border' : 'text-slate-600 hover:bg-white hover:text-slate-900',
-      )}
-    >
-      <Icon className="h-4 w-4 shrink-0" />
-      <span className="min-w-0 flex-1 truncate text-sm font-bold">{node.name}</span>
-      <ChevronRight className={cn('h-3.5 w-3.5 shrink-0', selected ? 'text-primary' : 'text-slate-300')} />
-    </button>
-  );
-}
-
-function ResourceDetail({ node }: { node?: ResourceNode }) {
-  if (!node) {
-    return <div className="p-8 text-sm font-medium text-muted-foreground">请选择左侧资源。</div>;
-  }
-
-  const metaEntries = Object.entries(node.meta ?? {});
-  const status = typeof node.meta?.status === 'string' ? node.meta.status : undefined;
-
-  return (
-    <div className="space-y-6 p-6 lg:p-8">
-      <div className="flex flex-col gap-3 border-b border-border-subtle pb-5 md:flex-row md:items-start md:justify-between">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
-            <span>{engineLabel(node.engine)}</span>
-            <ChevronRight className="h-3.5 w-3.5" />
-            <span>{resourceTypeLabel(node.type)}</span>
-          </div>
-          <h2 className="mt-2 text-2xl font-bold tracking-tight text-foreground">{node.name}</h2>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">{node.description || '暂无资源描述。'}</p>
-        </div>
-        {status ? <span className={cn('rounded-full px-2.5 py-1 text-xs font-bold ring-1', statusClassName(status))}>{status}</span> : null}
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
-        <InfoPanel title="基础信息" items={[['资源类型', node.type], ['引擎', engineLabel(node.engine)], ...metaEntries.map(([key, value]) => [key, formatValue(value)] as [string, string | number])]} />
-        <CapabilityPanel title="操作能力" description="当前展示真实连接资源与基础元数据；库表、Schema 和数据预览会在对应引擎接入浏览接口后开放。" />
-      </div>
-    </div>
-  );
-}
-
-function resourceTypeLabel(type: ResourceNodeType) {
-  const labels: Record<ResourceNodeType, string> = {
-    catalog: 'Catalog',
-    cluster: '集群',
-    database: 'Database',
-    engine: '引擎',
-    table: 'Table',
-    topic: 'Topic',
-  };
-  return labels[type];
-}
-
-function InfoPanel({ items, title }: { items: Array<[string, string | number]>; title: string }) {
-  return (
-    <div className="border border-border-subtle bg-white p-5">
-      <h3 className="text-sm font-bold text-foreground">{title}</h3>
-      <div className="mt-4 space-y-3">
-        {items.map(([label, value]) => (
-          <div key={label} className="flex items-start justify-between gap-4 text-sm">
-            <span className="shrink-0 text-muted-foreground">{label}</span>
-            <span className="min-w-0 break-words text-right font-semibold text-slate-700">{value}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function CapabilityPanel({ description, title }: { description: string; title: string }) {
-  return (
-    <div className="border border-border-subtle bg-slate-50 p-5">
-      <h3 className="text-sm font-bold text-foreground">{title}</h3>
-      <p className="mt-4 text-sm leading-6 text-muted-foreground">{description}</p>
-    </div>
   );
 }

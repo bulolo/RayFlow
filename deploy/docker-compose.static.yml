@@ -8,8 +8,6 @@ services:
       dockerfile: Dockerfile.prod
     image: ccr.ccs.tencentyun.com/rayflow/rayflow-docs:${DOCKER_IMAGE_TAG:-0.0.1}
     container_name: rayflow_docs
-    environment:
-      - TZ=Asia/Shanghai
     restart: unless-stopped
     ports:
       - "${DOCS_PORT:-8003}:80"
@@ -41,8 +39,6 @@ services:
         - NEXT_PUBLIC_DOCS_URL=${NEXT_PUBLIC_DOCS_URL:-http://localhost:8003}
     image: ccr.ccs.tencentyun.com/rayflow/rayflow-website:${DOCKER_IMAGE_TAG:-0.0.1}
     container_name: rayflow_website
-    environment:
-      - TZ=Asia/Shanghai
     restart: unless-stopped
     ports:
       - "${WEBSITE_PORT:-8004}:80"

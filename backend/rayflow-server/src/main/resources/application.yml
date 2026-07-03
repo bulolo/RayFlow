@@ -20,6 +20,7 @@ spring:
       maximum-pool-size: 20
       minimum-idle: 5
       idle-timeout: 30000
+      connection-init-sql: SET TIME ZONE 'UTC'
 
   # Redis
   data:
@@ -30,7 +31,7 @@ spring:
   # Jackson
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
-    time-zone: Asia/Shanghai
+    time-zone: UTC
 
   flyway:
     enabled: true
@@ -71,6 +72,7 @@ logging:
 # RayFlow 自定义配置
 rayflow:
   version: ${RAYFLOW_VERSION:0.0.3}
+  timezone: ${RAYFLOW_TIMEZONE:UTC}
   jwt:
     secret: ${JWT_SECRET}
     expiration: 86400000  # 24 hours

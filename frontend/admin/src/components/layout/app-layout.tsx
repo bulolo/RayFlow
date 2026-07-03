@@ -11,7 +11,9 @@ export function AppLayout({ children }: AppLayoutProps) {
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      {children}
+      <div className="pt-16">
+        {children}
+      </div>
       <Platform />
     </div>
   );

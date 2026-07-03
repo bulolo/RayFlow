@@ -82,9 +82,11 @@ a {
 }
 
 .glass-header {
-  position: sticky;
+  position: fixed;
   top: 0;
-  z-index: 30;
+  left: 0;
+  right: 0;
+  z-index: 50;
   background: hsl(0 0% 100% / 0.95);
   backdrop-filter: blur(12px);
 }
