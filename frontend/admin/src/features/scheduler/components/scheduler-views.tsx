@@ -14,9 +14,27 @@ function schedulerStatusLabel(status?: string) {
     IDLE: '空闲',
     PENDING: '等待中',
     RUNNING: '运行中',
+    SKIPPED: '已跳过',
     SUCCESS: '成功',
+    CANCELED: '已取消',
   };
   return status ? labels[status] ?? status : '-';
+}
+
+function executionStatusBadgeClass(status: Workflow['latestExecutionStatus']) {
+  if (status === 'SUCCESS') return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+  if (status === 'RUNNING' || status === 'RETRYING' || status === 'PENDING') return 'border-amber-200 bg-amber-50 text-amber-700';
+  if (status === 'FAILED') return 'border-rose-200 bg-rose-50 text-rose-700';
+  if (status === 'CANCELED') return 'border-zinc-200 bg-zinc-50 text-zinc-600';
+  return 'border-border bg-zinc-50 text-muted-foreground';
+}
+
+function executionStatusDotClass(status: Workflow['latestExecutionStatus']) {
+  if (status === 'SUCCESS') return 'bg-emerald-500';
+  if (status === 'RUNNING' || status === 'RETRYING' || status === 'PENDING') return 'bg-amber-500 animate-pulse';
+  if (status === 'FAILED') return 'bg-rose-500';
+  if (status === 'CANCELED') return 'bg-zinc-500';
+  return 'bg-muted-foreground/50';
 }
 
 export function WorkflowListView({
@@ -26,6 +44,9 @@ export function WorkflowListView({
   onDesignerOpen,
   onLogsOpen,
   onPageChange,
+  onCancelRun,
+  onRun,
+  runningWorkflowId,
   onScheduleOpen,
   onSearchChange,
   onToggleStatus,
@@ -43,6 +64,9 @@ export function WorkflowListView({
   onDesignerOpen: (workflow: Workflow) => void;
   onLogsOpen: (workflow: Workflow) => void;
   onPageChange: (page: number) => void;
+  onCancelRun: (workflow: Workflow) => void;
+  onRun: (workflow: Workflow) => void;
+  runningWorkflowId: number | null;
   onScheduleOpen: (workflow: Workflow) => void;
   onSearchChange: (value: string) => void;
   onToggleStatus: (workflow: Workflow) => void;
@@ -74,17 +98,20 @@ export function WorkflowListView({
           <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
             <tr>
               <th className="px-5 py-3 font-semibold">工作流</th>
-              <th className="px-5 py-3 font-semibold">状态</th>
+              <th className="px-5 py-3 font-semibold">托管状态</th>
+              <th className="px-5 py-3 font-semibold">最近运行</th>
               <th className="px-5 py-3 font-semibold">节点</th>
               <th className="px-5 py-3 font-semibold">失败策略</th>
               <th className="px-5 py-3 font-semibold">告警渠道</th>
-              <th className="px-5 py-3 font-semibold">最近执行</th>
+              <th className="px-5 py-3 font-semibold">最近运行时间</th>
               <th className="px-5 py-3 text-right font-semibold">操作</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle bg-white">
             {rows.length ? (
-              rows.map((workflow) => (
+              rows.map((workflow) => {
+                const executionStatus = runningWorkflowId === workflow.id ? 'RUNNING' : workflow.latestExecutionStatus;
+                return (
                 <tr key={workflow.id} className="transition-colors hover:bg-slate-50/50">
                   <td className="max-w-[300px] px-5 py-3">
                     <div className="flex min-w-0 items-start gap-2">
@@ -108,6 +135,12 @@ export function WorkflowListView({
                       {workflow.status === 'ACTIVE' ? '已启用' : '已暂停'}
                     </button>
                   </td>
+                  <td className="px-5 py-3">
+                    <span className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs font-semibold ${executionStatusBadgeClass(executionStatus)}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${executionStatusDotClass(executionStatus)}`} />
+                      {executionStatus === 'UNKNOWN' ? '未运行' : schedulerStatusLabel(executionStatus)}
+                    </span>
+                  </td>
                   <td className="px-5 py-3 text-xs font-semibold text-slate-500">{workflow.nodeCount} 个</td>
                   <td className="px-5 py-3 text-xs font-semibold text-slate-500">{workflow.failureStrategy === 'BLOCK_ALL' ? '阻断' : '继续'}</td>
                   <td className="max-w-[180px] truncate px-5 py-3 text-xs font-semibold text-slate-500">
@@ -122,8 +155,15 @@ export function WorkflowListView({
                       <Button onClick={() => onDesignerOpen(workflow)} variant="ghost" className="h-7 w-7 p-0" title="编排依赖" aria-label="编排依赖">
                         <Settings className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="ghost" className="h-7 w-7 p-0" disabled={workflow.nodeCount === 0} title="运行" aria-label="运行">
-                        <Play className="h-3.5 w-3.5" />
+                      <Button
+                        onClick={() => runningWorkflowId === workflow.id ? onCancelRun(workflow) : onRun(workflow)}
+                        variant="ghost"
+                        className={`h-7 w-7 p-0 ${runningWorkflowId === workflow.id ? 'text-rose-600 hover:text-rose-700' : ''}`}
+                        disabled={workflow.nodeCount === 0}
+                        title={runningWorkflowId === workflow.id ? '取消运行' : workflow.nodeCount === 0 ? '当前工作流没有节点，无法运行' : '运行工作流'}
+                        aria-label={runningWorkflowId === workflow.id ? '取消运行' : '运行工作流'}
+                      >
+                        {runningWorkflowId === workflow.id ? <X className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                       </Button>
                       <Button onClick={() => onLogsOpen(workflow)} variant="ghost" className="h-7 w-7 p-0" title="运行日志" aria-label="运行日志">
                         <Terminal className="h-3.5 w-3.5" />
@@ -134,9 +174,10 @@ export function WorkflowListView({
                     </div>
                   </td>
                 </tr>
-              ))
+                );
+              })
             ) : (
-              <TableEmpty colSpan={7} message="暂无工作流" />
+              <TableEmpty colSpan={8} message="暂无工作流" />
             )}
           </tbody>
         </table>
@@ -316,7 +357,7 @@ export function WorkflowDesignerView({
           <div className="flex items-center justify-between border-t border-border-subtle bg-zinc-50/50 px-6 py-2 text-xs font-semibold text-muted-foreground select-none">
             <span className="flex items-center gap-1">
               <AlertCircle className="h-3.5 w-3.5 shrink-0 text-primary" />
-              调试说明：点击右上角「调试运行」可直接进行 DAG 拓扑模拟，双击任意节点可更改其重试和超时值。
+              运行说明：点击右上角「运行工作流」会保存当前 DAG 并提交后端调度执行器，双击任意节点可更改其重试和超时值。
             </span>
           </div>
         </div>
@@ -327,7 +368,7 @@ export function WorkflowDesignerView({
           <div className="mb-2 flex shrink-0 items-center justify-between border-b border-slate-800 pb-2 select-none">
             <div className="flex items-center gap-2">
               <Terminal className="h-4 w-4 shrink-0 text-amber-500" />
-              <span className="font-bold text-zinc-400">Flink 作业流调度调试控制台</span>
+              <span className="font-bold text-zinc-400">Flink 作业流运行日志</span>
               {isDebugging ? (
                 <span className="inline-flex items-center gap-1 rounded border border-amber-800 bg-amber-950/80 px-1.5 py-0.2 text-xs font-bold text-amber-400 animate-pulse">运行中</span>
               ) : (
@@ -343,11 +384,15 @@ export function WorkflowDesignerView({
           </div>
           <div className="flex-1 space-y-1 overflow-y-auto pr-1 font-mono leading-relaxed select-text">
             {debugLogs.length === 0 ? (
-              <div className="italic text-zinc-600 select-none">等待调试运行开始...</div>
+              <div className="italic text-zinc-600 select-none">等待工作流运行开始...</div>
             ) : (
               debugLogs.map((log, index) => {
                 let colorClass = 'text-zinc-300';
                 if (log.includes('[SUCCESS]')) colorClass = 'text-emerald-400 font-semibold';
+                else if (log.includes('[RUNNING]') || log.includes('[RETRYING]') || log.includes('[PENDING]')) colorClass = 'text-amber-400 font-semibold';
+                else if (log.includes('[FAILED]')) colorClass = 'text-rose-400 font-bold';
+                else if (log.includes('[CANCELED]')) colorClass = 'text-zinc-500 font-bold';
+                else if (log.includes('[SKIPPED]')) colorClass = 'text-zinc-500 font-semibold';
                 else if (log.includes('[SYSTEM]')) colorClass = 'text-blue-400 font-bold';
                 else if (log.includes('[INFO]')) colorClass = 'text-zinc-450';
                 else if (log.includes('[WARNING]')) colorClass = 'text-amber-400';

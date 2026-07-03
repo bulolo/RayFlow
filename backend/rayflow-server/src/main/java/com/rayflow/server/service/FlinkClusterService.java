@@ -70,6 +70,21 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         return cluster;
     }
 
+    public FlinkCluster getRequiredForTenant(Long id, Long tenantId) {
+        FlinkCluster cluster = lambdaQuery()
+                .eq(FlinkCluster::getId, id)
+                .and(wrapper -> wrapper
+                        .eq(FlinkCluster::getTenantId, tenantId)
+                        .or()
+                        .eq(FlinkCluster::getClusterScope, SCOPE_PLATFORM))
+                .last("LIMIT 1")
+                .one();
+        if (cluster == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        return cluster;
+    }
+
     public FlinkCluster getRequiredByName(String clusterName) {
         FlinkCluster cluster = lambdaQuery()
                 .eq(FlinkCluster::getClusterName, clusterName)

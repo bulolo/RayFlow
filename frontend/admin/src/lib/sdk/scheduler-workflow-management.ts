@@ -25,6 +25,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CancelSchedulerExecution400,
+  CancelSchedulerExecution500,
   CreateSchedulerWorkflow400,
   CreateSchedulerWorkflow500,
   DeleteSchedulerWorkflow200,
@@ -37,6 +39,8 @@ import type {
   ListSchedulerExecutions400,
   ListSchedulerExecutions500,
   ListSchedulerExecutionsParams,
+  ListSchedulerNodeExecutions400,
+  ListSchedulerNodeExecutions500,
   ListSchedulerWorkflowVersions400,
   ListSchedulerWorkflowVersions500,
   ListSchedulerWorkflows400,
@@ -51,6 +55,7 @@ import type {
   SchedulerDefinitionRequest,
   SchedulerDefinitionResponse,
   SchedulerExecutionResponse,
+  SchedulerNodeExecutionResponse,
   SchedulerValidationResponse,
   SchedulerVersionRequest,
   SchedulerVersionResponse,
@@ -885,6 +890,76 @@ export const usePublishSchedulerWorkflow = <TError = PublishSchedulerWorkflow400
       > => {
       return useMutation(getPublishSchedulerWorkflowMutationOptions(options), queryClient);
     }
+    export const getCancelSchedulerExecutionUrl = (id: number,) => {
+
+
+
+
+  return `/api/scheduler/executions/${id}:cancel`
+}
+
+/**
+ * @summary 取消调度运行实例
+ */
+export const cancelSchedulerExecution = async (id: number, options?: RequestInit): Promise<SchedulerExecutionResponse> => {
+
+  return customFetch<SchedulerExecutionResponse>(getCancelSchedulerExecutionUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelSchedulerExecutionMutationOptions = <TError = CancelSchedulerExecution400 | CancelSchedulerExecution500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelSchedulerExecution>>, TError,{id: number}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof cancelSchedulerExecution>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['cancelSchedulerExecution'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelSchedulerExecution>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  cancelSchedulerExecution(id,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelSchedulerExecutionMutationResult = NonNullable<Awaited<ReturnType<typeof cancelSchedulerExecution>>>
+
+    export type CancelSchedulerExecutionMutationError = CancelSchedulerExecution400 | CancelSchedulerExecution500
+
+    /**
+ * @summary 取消调度运行实例
+ */
+export const useCancelSchedulerExecution = <TError = CancelSchedulerExecution400 | CancelSchedulerExecution500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelSchedulerExecution>>, TError,{id: number}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelSchedulerExecution>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getCancelSchedulerExecutionMutationOptions(options), queryClient);
+    }
     export const getListSchedulerWorkflowVersionsUrl = (id: number,) => {
 
 
@@ -1081,6 +1156,106 @@ export function useListSchedulerExecutions<TData = Awaited<ReturnType<typeof lis
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListSchedulerExecutionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListSchedulerNodeExecutionsUrl = (id: number,) => {
+
+
+
+
+  return `/api/scheduler/executions/${id}/nodes`
+}
+
+/**
+ * @summary 查询调度节点运行明细
+ */
+export const listSchedulerNodeExecutions = async (id: number, options?: RequestInit): Promise<SchedulerNodeExecutionResponse[]> => {
+
+  return customFetch<SchedulerNodeExecutionResponse[]>(getListSchedulerNodeExecutionsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSchedulerNodeExecutionsQueryKey = (id: number,) => {
+    return [
+    `/api/scheduler/executions/${id}/nodes`
+    ] as const;
+    }
+
+
+export const getListSchedulerNodeExecutionsQueryOptions = <TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSchedulerNodeExecutionsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>> = ({ signal }) => listSchedulerNodeExecutions(id, { signal });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSchedulerNodeExecutionsQueryResult = NonNullable<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>>
+export type ListSchedulerNodeExecutionsQueryError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions500
+
+
+export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions500>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSchedulerNodeExecutions>>,
+          TError,
+          Awaited<ReturnType<typeof listSchedulerNodeExecutions>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSchedulerNodeExecutions>>,
+          TError,
+          Awaited<ReturnType<typeof listSchedulerNodeExecutions>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 查询调度节点运行明细
+ */
+
+export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSchedulerNodeExecutionsQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { ConfirmModal, FloatingToast } from '@/components/ui';
+import { ConfirmModal } from '@/components/ui';
 import type { Workflow } from '@/features/scheduler/types';
 
 export function DeleteWorkflowModal({
@@ -26,5 +26,3 @@ export function DeleteWorkflowModal({
     />
   );
 }
-
-export const SchedulerToast = FloatingToast;

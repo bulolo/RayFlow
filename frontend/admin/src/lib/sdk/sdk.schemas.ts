@@ -642,6 +642,21 @@ export interface PageResponseSchedulerExecutionResponse {
   pagination?: Pagination;
 }
 
+export interface SchedulerNodeExecutionResponse {
+  id?: number;
+  executionId?: number;
+  workflowId?: number;
+  nodeKey?: string;
+  flinkJobId?: number;
+  flinkRuntimeJobId?: string;
+  status?: string;
+  retryIndex?: number;
+  message?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  createdAt?: string;
+}
+
 export interface PaimonCatalogResponse {
   id?: number;
   catalogName?: string;
@@ -980,6 +995,10 @@ export type PublishSchedulerWorkflow400 = { [key: string]: unknown };
 
 export type PublishSchedulerWorkflow500 = { [key: string]: unknown };
 
+export type CancelSchedulerExecution400 = { [key: string]: unknown };
+
+export type CancelSchedulerExecution500 = { [key: string]: unknown };
+
 export type ListPlatformTenantsParams = {
 is_pager?: number;
 page?: number;
@@ -1170,6 +1189,10 @@ status?: string;
 export type ListSchedulerExecutions400 = { [key: string]: unknown };
 
 export type ListSchedulerExecutions500 = { [key: string]: unknown };
+
+export type ListSchedulerNodeExecutions400 = { [key: string]: unknown };
+
+export type ListSchedulerNodeExecutions500 = { [key: string]: unknown };
 
 export type GetHealth400 = { [key: string]: unknown };
 

@@ -10,6 +10,7 @@ import com.rayflow.server.model.request.scheduler.SchedulerVersionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerWorkflowRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerExecutionResponse;
+import com.rayflow.server.model.response.scheduler.SchedulerNodeExecutionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerVersionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerWorkflowResponse;
@@ -131,5 +132,19 @@ public class SchedulerWorkflowController {
         Page<SchedulerExecution> pageRequest = new Page<>(isPager == 1 ? Math.max(page, 1) : 1, isPager == 1 ? Math.max(size, 1) : 1000);
         IPage<SchedulerExecution> result = schedulerWorkflowService.pageExecutions(pageRequest, workflowId, status);
         return R.ok(PageResponse.from(result, SchedulerExecutionResponse::from));
+    }
+
+    @Operation(summary = "查询调度节点运行明细", operationId = "listSchedulerNodeExecutions")
+    @GetMapping("/executions/{id}/nodes")
+    public R<List<SchedulerNodeExecutionResponse>> listNodeExecutions(@PathVariable Long id) {
+        return R.ok(schedulerWorkflowService.listNodeExecutions(id).stream()
+                .map(SchedulerNodeExecutionResponse::from)
+                .toList());
+    }
+
+    @Operation(summary = "取消调度运行实例", operationId = "cancelSchedulerExecution")
+    @PostMapping("/executions/{id}:cancel")
+    public R<SchedulerExecutionResponse> cancelExecution(@PathVariable Long id) {
+        return R.ok(schedulerWorkflowService.cancelExecution(id));
     }
 }

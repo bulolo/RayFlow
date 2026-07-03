@@ -18,6 +18,7 @@ export type AtomicSchedulerJob = {
 };
 
 export function toWorkflow(response: SchedulerWorkflowResponse): Workflow {
+  const latestExecutionStatus = normalizeExecutionStatus(response.latestExecutionStatus);
   return {
     id: response.id ?? 0,
     name: response.workflowName ?? '',
@@ -25,16 +26,24 @@ export function toWorkflow(response: SchedulerWorkflowResponse): Workflow {
     cron: response.cron ?? '',
     period: response.period ?? '',
     status: response.status === 'ACTIVE' ? 'ACTIVE' : 'PAUSED',
+    latestExecutionStatus,
     nodeCount: response.nodeCount ?? 0,
     lastRunTime: response.lastRunTime ?? '-',
     nextRunTime: response.nextRunTime ?? '-',
-    successRate: response.latestExecutionStatus === 'FAILED' ? '0%' : '100%',
+    successRate: latestExecutionStatus === 'FAILED' ? '0%' : latestExecutionStatus === 'UNKNOWN' ? '-' : '100%',
     executionMode: response.executionMode === 'SERIAL_QUEUE' ? 'SERIAL_QUEUE' : 'TOPOLOGY',
     failureStrategy: response.failureStrategy === 'CONTINUE_NEXT' ? 'CONTINUE_NEXT' : 'BLOCK_ALL',
     concurrentPolicy: response.concurrentPolicy === 'CONCURRENT' ? 'CONCURRENT' : 'SERIAL_RUNS',
     variables: [],
     alertChannelId: response.alertChannelId,
   };
+}
+
+function normalizeExecutionStatus(status?: string): Workflow['latestExecutionStatus'] {
+  if (status === 'SUCCESS' || status === 'RUNNING' || status === 'FAILED' || status === 'PENDING' || status === 'RETRYING') {
+    return status;
+  }
+  return 'UNKNOWN';
 }
 
 export function toWorkflowRequest(workflow: Workflow): SchedulerWorkflowRequest {

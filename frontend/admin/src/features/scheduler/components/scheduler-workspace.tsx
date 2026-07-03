@@ -1,21 +1,22 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { Calendar, Clock, History, RefreshCw, Save, Terminal } from 'lucide-react';
+import { Calendar, Clock, History, RefreshCw, Save, Terminal, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui';
 import {
   getListSchedulerWorkflowsQueryKey,
   getSchedulerWorkflowDefinition,
+  listSchedulerNodeExecutions,
+  listSchedulerExecutions,
   useListFlinkJobs,
   useListNotificationChannels,
+  useCancelSchedulerExecution,
   useRunSchedulerWorkflow,
   useUpdateSchedulerWorkflowDefinition,
 } from '@/shared/api/generated';
 import { toAtomicJob, toDefinitionRequest, toEdge, toNode, toWorkflowFromDefinition } from '@/features/scheduler/api-adapters';
-import {
-  initialSelectedWorkflow,
-} from '@/features/scheduler/mock-data';
 import {
   CreateWorkflowModal,
   DeleteWorkflowModal,
@@ -23,7 +24,6 @@ import {
   NodeConfigModal,
   SaveVersionModal,
   ScheduleConfigModal,
-  SchedulerToast,
   WorkflowDesignerView,
   WorkflowListView,
 } from '@/features/scheduler/components';
@@ -33,6 +33,64 @@ import {
   useSchedulerWorkflowState,
 } from '@/features/scheduler/hooks';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
+import type { SchedulerExecutionResponse, SchedulerNodeExecutionResponse } from '@/lib/sdk';
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
+    return error.message;
+  }
+  return fallback;
+}
+
+function formatExecutionTime(value?: string) {
+  return value ? value.replace('T', ' ') : '-';
+}
+
+function formatTime() {
+  return new Date().toTimeString().split(' ')[0];
+}
+
+function delay(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function isTerminalExecutionStatus(status?: string) {
+  return status === 'SUCCESS' || status === 'FAILED' || status === 'CANCELED';
+}
+
+function formatDuration(startedAt?: string, finishedAt?: string) {
+  if (!startedAt) return '-';
+  const started = new Date(startedAt).getTime();
+  const finished = finishedAt ? new Date(finishedAt).getTime() : Date.now();
+  if (!Number.isFinite(started) || !Number.isFinite(finished) || finished < started) return '-';
+  return `${Math.max(Math.round((finished - started) / 1000), 1)}s`;
+}
+
+function formatWorkflowExecutionLogs(workflow: Workflow, executions: SchedulerExecutionResponse[]) {
+  if (executions.length === 0) {
+    return [
+      `[${new Date().toTimeString().split(' ')[0]}] [SYSTEM] 工作流「${workflow.name}」暂无后端运行记录。`,
+      `[${new Date().toTimeString().split(' ')[0]}] [SCHEDULER] Cron：${workflow.cron || '-'} | 托管状态：${workflow.status}`,
+    ];
+  }
+
+  return executions.flatMap((execution) => [
+    `[${formatExecutionTime(execution.startedAt)}] [SYSTEM] 执行实例 ${execution.id} | 状态: ${execution.status ?? '-'} | 触发方式: ${execution.triggerType ?? '-'}`,
+    `[${formatExecutionTime(execution.finishedAt)}] [${execution.status ?? 'INFO'}] ${execution.message ?? '后端未返回运行消息'}`,
+  ]);
+}
+
+function formatNodeExecutionLogs(nodes: SchedulerNodeExecutionResponse[]) {
+  if (nodes.length === 0) {
+    return [`[${new Date().toTimeString().split(' ')[0]}] [INFO] 最近一次执行暂无节点明细。`];
+  }
+
+  return nodes.map((node) => {
+    const runtimeJobId = node.flinkRuntimeJobId ? ` | Flink Job: ${node.flinkRuntimeJobId}` : '';
+    const retry = node.retryIndex && node.retryIndex > 0 ? ` | 重试: ${node.retryIndex}` : '';
+    return `[${formatExecutionTime(node.finishedAt ?? node.startedAt)}] [${node.status ?? 'INFO'}] 节点 ${node.nodeKey ?? '-'}${runtimeJobId}${retry} | ${node.message ?? '-'}`;
+  });
+}
 
 export function SchedulerWorkspace() {
   const queryClient = useQueryClient();
@@ -42,15 +100,14 @@ export function SchedulerWorkspace() {
   const atomicJobs = (flinkJobsQuery.data?.list ?? []).map(toAtomicJob).filter((job): job is NonNullable<typeof job> => Boolean(job));
   const updateDefinitionMutation = useUpdateSchedulerWorkflowDefinition();
   const runWorkflowMutation = useRunSchedulerWorkflow();
+  const cancelExecutionMutation = useCancelSchedulerExecution();
 
   const [viewMode, setViewMode] = useState<'workflows' | 'designer'>('workflows');
-  const [selectedWorkflow, setSelectedWorkflow] = useState<Workflow | null>(initialSelectedWorkflow);
+  const [selectedWorkflow, setSelectedWorkflow] = useState<Workflow | null>(null);
+  const [runningWorkflowId, setRunningWorkflowId] = useState<number | null>(null);
+  const [runningExecutionId, setRunningExecutionId] = useState<number | null>(null);
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const showToast = (message: string) => {
-    setToastMessage(message);
-    setTimeout(() => setToastMessage(null), 2500);
-  };
+  const showToast = (message: string) => toast(message);
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const {
@@ -65,12 +122,11 @@ export function SchedulerWorkspace() {
     handleNodeMouseDown,
     handleRollbackSnapshot,
     handleSaveNodeConfig,
-    handleStartDebug,
+    handleStartRun,
     isDebugging,
     nodeConfigModalOpen,
     nodeToConfig,
     openWorkflowDesigner,
-    openWorkflowLogs,
     setConnectingFromId,
     setDebugConsoleOpen,
     setDebugLogs,
@@ -140,8 +196,16 @@ export function SchedulerWorkspace() {
     showToast,
   });
 
-  async function saveCurrentDefinition(workflow = selectedWorkflow) {
-    if (!workflow) return false;
+  async function saveCurrentDefinition(workflow = selectedWorkflow): Promise<Workflow | null> {
+    if (!workflow) return null;
+    if (workflowRows.length > 0 && !workflowRows.some((row) => row.id === workflow.id)) {
+      setSelectedWorkflow(null);
+      setDesignerNodes([]);
+      setDesignerEdges([]);
+      setViewMode('workflows');
+      showToast('当前工作流已不存在，请从列表重新打开');
+      return null;
+    }
     try {
       const definition = await updateDefinitionMutation.mutateAsync({
         id: workflow.id,
@@ -150,10 +214,125 @@ export function SchedulerWorkspace() {
       const nextWorkflow = toWorkflowFromDefinition(definition);
       if (nextWorkflow) setSelectedWorkflow(nextWorkflow);
       void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
-      return true;
-    } catch {
-      showToast('保存 DAG 编排失败，请检查节点和依赖');
-      return false;
+      return nextWorkflow ?? workflow;
+    } catch (error) {
+      showToast(getErrorMessage(error, '保存 DAG 编排失败，请检查节点和依赖'));
+      return null;
+    }
+  }
+
+  async function runWorkflowFromList(workflow: Workflow) {
+    if (workflow.nodeCount === 0) {
+      showToast('当前工作流没有节点，无法运行');
+      return;
+    }
+
+    setRunningWorkflowId(workflow.id);
+    try {
+      const execution = await runWorkflowMutation.mutateAsync({ id: workflow.id });
+      if (!execution.id) {
+        showToast('后端未返回执行实例 ID，无法跟踪运行状态');
+        return;
+      }
+      setRunningExecutionId(execution.id);
+      showToast(`工作流「${workflow.name}」已提交后台运行`);
+      void pollWorkflowExecution(workflow, execution.id);
+    } catch (error) {
+      showToast(getErrorMessage(error, '工作流运行失败'));
+      setRunningWorkflowId(null);
+      setRunningExecutionId(null);
+    }
+  }
+
+  async function cancelRunningWorkflow() {
+    if (!runningExecutionId) {
+      showToast('当前没有可取消的运行实例');
+      return;
+    }
+    try {
+      await cancelExecutionMutation.mutateAsync({ id: runningExecutionId });
+      showToast('已提交取消运行请求');
+      await queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
+    } catch (error) {
+      showToast(getErrorMessage(error, '取消运行失败'));
+    }
+  }
+
+  async function pollWorkflowExecution(workflow: Workflow, executionId: number) {
+    setRunningWorkflowId(workflow.id);
+    setRunningExecutionId(executionId);
+    try {
+      for (let index = 0; index < 600; index += 1) {
+        const executions = await listSchedulerExecutions({
+          is_pager: 1,
+          page: 1,
+          size: 10,
+          workflowId: workflow.id,
+        });
+        const executionRows = executions.list ?? [];
+        const currentExecution = executionRows.find((item) => item.id === executionId) ?? executionRows[0];
+        const nodeRows = await listSchedulerNodeExecutions(executionId);
+        setDebugLogs([
+          ...formatWorkflowExecutionLogs(workflow, currentExecution ? [currentExecution] : executionRows),
+          ...formatNodeExecutionLogs(nodeRows),
+        ]);
+        setDesignerNodes((prev) =>
+          prev.map((node) => {
+            const nodeExecution = nodeRows.find((item) => item.nodeKey === node.id);
+            if (!nodeExecution) return node;
+            return {
+              ...node,
+              status: (nodeExecution.status ?? 'PENDING') as WorkflowNode['status'],
+              duration: formatDuration(nodeExecution.startedAt, nodeExecution.finishedAt),
+            };
+          }),
+        );
+        void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
+
+        if (isTerminalExecutionStatus(currentExecution?.status)) {
+          setIsDebugging(false);
+          if (currentExecution?.status === 'SUCCESS') {
+            showToast('工作流运行完成');
+          } else if (currentExecution?.status === 'CANCELED') {
+            showToast('工作流运行已取消');
+          } else {
+            showToast(currentExecution?.message ?? '工作流运行失败，请查看运行日志');
+          }
+          return;
+        }
+        await delay(2000);
+      }
+      setDebugLogs((prev) => [...prev, `[${formatTime()}] [WARNING] 运行状态轮询超时，请稍后手动刷新运行日志。`]);
+    } catch (error) {
+      setDebugLogs((prev) => [...prev, `[${formatTime()}] [ERROR] ${getErrorMessage(error, '刷新运行状态失败')}`]);
+    } finally {
+      setRunningWorkflowId(null);
+      setRunningExecutionId(null);
+      setIsDebugging(false);
+      await queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
+    }
+  }
+
+  async function loadWorkflowExecutionLogs(workflow: Workflow) {
+    setSelectedWorkflow(workflow);
+    setDebugConsoleOpen(true);
+    setDebugLogs([`[${new Date().toTimeString().split(' ')[0]}] [SYSTEM] 正在加载工作流「${workflow.name}」运行记录...`]);
+    try {
+      const executions = await listSchedulerExecutions({
+        is_pager: 1,
+        page: 1,
+        size: 10,
+        workflowId: workflow.id,
+      });
+      const executionRows = executions.list ?? [];
+      const latestExecutionId = executionRows[0]?.id;
+      const nodeRows = latestExecutionId ? await listSchedulerNodeExecutions(latestExecutionId) : [];
+      setDebugLogs([
+        ...formatWorkflowExecutionLogs(workflow, executionRows),
+        ...formatNodeExecutionLogs(nodeRows),
+      ]);
+    } catch (error) {
+      setDebugLogs([`[${new Date().toTimeString().split(' ')[0]}] [ERROR] ${getErrorMessage(error, '加载运行记录失败')}`]);
     }
   }
 
@@ -168,7 +347,7 @@ export function SchedulerWorkspace() {
             <h1 className="text-2xl font-bold tracking-tight text-foreground">任务调度</h1>
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            以开发与运维视图中的 Flink 作业为原子节点，管理工作流编排、依赖关系、调度策略和调试运行。
+            以开发与运维视图中的 Flink 作业为原子节点，管理工作流编排、依赖关系、调度策略和运行观测。
           </p>
         </div>
 
@@ -216,22 +395,39 @@ export function SchedulerWorkspace() {
               控制与变量设置
             </Button>
             <Button
+              onClick={() => void cancelRunningWorkflow()}
+              variant="secondary"
+              size="sm"
+              className="border-rose-200 text-rose-600 hover:bg-rose-50 active:scale-95 transition-all"
+              disabled={!runningExecutionId || cancelExecutionMutation.isPending}
+            >
+              <X className="h-3.5 w-3.5" />
+              取消运行
+            </Button>
+            <Button
               onClick={async () => {
+                if (designerNodes.length === 0) {
+                  showToast('当前工作流没有节点，无法运行');
+                  return;
+                }
                 const saved = await saveCurrentDefinition();
-                if (!saved || !selectedWorkflow) return;
+                if (!saved) return;
                 try {
-                  await runWorkflowMutation.mutateAsync({ id: selectedWorkflow.id });
-                  handleStartDebug();
-                } catch {
-                  showToast('创建调度运行实例失败');
+                  const execution = await runWorkflowMutation.mutateAsync({ id: saved.id });
+                  handleStartRun(execution);
+                  if (execution.id) void pollWorkflowExecution(saved, execution.id);
+                  await queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
+                  void queryClient.refetchQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
+                } catch (error) {
+                  showToast(getErrorMessage(error, '工作流运行失败'));
                 }
               }}
-              disabled={isDebugging || designerNodes.length === 0}
+              disabled={isDebugging || runWorkflowMutation.isPending}
               size="sm"
               className="bg-amber-600 border-amber-700 text-white hover:bg-amber-500 active:scale-95 transition-all disabled:opacity-50"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${isDebugging ? 'animate-spin' : ''}`} />
-              调试运行
+              <RefreshCw className={`h-3.5 w-3.5 ${isDebugging || runWorkflowMutation.isPending ? 'animate-spin' : ''}`} />
+              {runWorkflowMutation.isPending ? '运行中' : '运行工作流'}
             </Button>
             <Button
               onClick={() => setDebugConsoleOpen((open) => !open)}
@@ -282,11 +478,13 @@ export function SchedulerWorkspace() {
             })();
           }}
           onLogsOpen={(workflow) => {
-            setSelectedWorkflow(workflow);
-            openWorkflowLogs(workflow);
+            void loadWorkflowExecutionLogs(workflow);
             setViewMode('designer');
           }}
           onPageChange={setWorkflowPage}
+          onCancelRun={() => void cancelRunningWorkflow()}
+          onRun={runWorkflowFromList}
+          runningWorkflowId={runningWorkflowId}
           onScheduleOpen={handleOpenScheduleConfig}
           onSearchChange={handleWorkflowSearchChange}
           onToggleStatus={handleToggleWorkflowStatus}
@@ -316,7 +514,6 @@ export function SchedulerWorkspace() {
           onClearLogs={() => setDebugLogs([])}
           onCloseConsole={() => {
             setDebugConsoleOpen(false);
-            setIsDebugging(false);
           }}
           onDeleteEdge={(edge) => {
             setDesignerEdges((prev) => prev.filter((item) => !(item.from === edge.from && item.to === edge.to)));
@@ -398,8 +595,6 @@ export function SchedulerWorkspace() {
         onNameChange={setNewWorkflowName}
         onDescriptionChange={setNewWorkflowDesc}
       />
-
-      <SchedulerToast message={toastMessage} />
     </main>
   );
 }

@@ -5,6 +5,7 @@ export interface Workflow {
   cron: string;
   period: string;
   status: 'ACTIVE' | 'PAUSED';
+  latestExecutionStatus: 'SUCCESS' | 'RUNNING' | 'FAILED' | 'PENDING' | 'RETRYING' | 'CANCELED' | 'UNKNOWN';
   nodeCount: number;
   lastRunTime: string;
   nextRunTime: string;
@@ -21,7 +22,7 @@ export interface WorkflowNode {
   flinkJobId: number;
   jobName: string;
   type: 'SQL' | 'JAR';
-  status: 'SUCCESS' | 'RUNNING' | 'PENDING' | 'FAILED' | 'IDLE';
+  status: 'SUCCESS' | 'RUNNING' | 'PENDING' | 'RETRYING' | 'FAILED' | 'SKIPPED' | 'CANCELED' | 'IDLE';
   duration?: string;
   x: number;
   y: number;

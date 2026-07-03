@@ -111,6 +111,18 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         return job;
     }
 
+    public FlinkJob getRequiredForTenant(Long id, Long tenantId) {
+        FlinkJob job = lambdaQuery()
+                .eq(FlinkJob::getId, id)
+                .eq(FlinkJob::getTenantId, tenantId)
+                .last("LIMIT 1")
+                .one();
+        if (job == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        return job;
+    }
+
     /**
      * 同步 Flink 集群中的作业运行状态到本地元数据库
      */
@@ -119,6 +131,18 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             return job;
         }
         FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
+        return syncJobStatus(job, cluster);
+    }
+
+    public FlinkJob syncJobStatusForTenant(FlinkJob job, Long tenantId) {
+        if (job.getFlinkJobId() == null || job.getFlinkJobId().isBlank() || job.getClusterId() == null) {
+            return job;
+        }
+        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), tenantId);
+        return syncJobStatus(job, cluster);
+    }
+
+    private FlinkJob syncJobStatus(FlinkJob job, FlinkCluster cluster) {
         if (cluster == null) {
             return job;
         }
@@ -165,10 +189,22 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
      */
     public FlinkJob startJob(Long id) {
         FlinkJob job = getRequired(id);
+        return startJob(job, tenantAccessService.requireCurrentTenantId());
+    }
+
+    public FlinkJob startJobForTenant(Long id, Long tenantId) {
+        FlinkJob job = getRequiredForTenant(id, tenantId);
+        return startJob(job, tenantId);
+    }
+
+    private FlinkJob startJob(FlinkJob job, Long tenantId) {
+        if ("RUNNING".equals(job.getStatus())) {
+            job = syncJobStatusForTenant(job, tenantId);
+        }
         if ("RUNNING".equals(job.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业已在运行中，不能重复启动");
         }
-        FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
+        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), tenantId);
         FlinkJob runtimeJob = copyJobForRuntime(job);
 
         try {
@@ -230,10 +266,19 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
      */
     public void cancelJob(Long id) {
         FlinkJob job = getRequired(id);
+        cancelJob(job, tenantAccessService.requireCurrentTenantId());
+    }
+
+    public void cancelJobForTenant(Long id, Long tenantId) {
+        FlinkJob job = getRequiredForTenant(id, tenantId);
+        cancelJob(job, tenantId);
+    }
+
+    private void cancelJob(FlinkJob job, Long tenantId) {
         if (job.getFlinkJobId() == null || job.getFlinkJobId().isBlank()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink Job ID 为空，无法取消运行作业");
         }
-        FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
+        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), tenantId);
         
         try {
             new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs).cancelJob(job.getFlinkJobId());
@@ -244,7 +289,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         
         job.setStatus("CANCELED");
         this.updateById(job);
-        log.info("Job canceled: id={}, flinkJobId={}", id, job.getFlinkJobId());
+        log.info("Job canceled: id={}, flinkJobId={}", job.getId(), job.getFlinkJobId());
     }
 
     public void deleteJob(Long id) {

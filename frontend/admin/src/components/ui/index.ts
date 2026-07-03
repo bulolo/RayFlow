@@ -3,7 +3,6 @@ export * from './button';
 export * from './card';
 export * from './confirm-modal';
 export * from './field';
-export * from './floating-toast';
 export * from './modal';
 export * from './select';
 export * from './textarea';

@@ -582,7 +582,8 @@ CREATE TEMPORARY TABLE user_activity_source (
   timestamp_ms BIGINT
 ) WITH (
   'connector' = 'datagen',
-  'number-of-rows' = '100',
+  'number-of-rows' = '60',
+  'rows-per-second' = '10',
   'fields.user_id.length' = '6',
   'fields.behavior.length' = '8'
 );
@@ -610,7 +611,7 @@ $$,
   flink_config = '{}',
   parallelism = 1,
   savepoint_path = NULL,
-  description = '批任务 - 编排链源头：ods-user-log-sync - 批采集日志并同步 ODS',
+  description = '批任务 - 编排链源头：ods-user-log-sync - 批采集日志并同步 ODS，约 6 秒完成',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'ods-user-log-sync'
@@ -649,7 +650,8 @@ CREATE TEMPORARY TABLE user_activity_source (
   timestamp_ms BIGINT
 ) WITH (
   'connector' = 'datagen',
-  'number-of-rows' = '100',
+  'number-of-rows' = '60',
+  'rows-per-second' = '10',
   'fields.user_id.length' = '6',
   'fields.behavior.length' = '8'
 );
@@ -676,7 +678,7 @@ $$,
   '',
   '{}',
   1,
-  '批任务 - 编排链源头：ods-user-log-sync - 批采集日志并同步 ODS',
+  '批任务 - 编排链源头：ods-user-log-sync - 批采集日志并同步 ODS，约 6 秒完成',
   :default_tenant_id
 WHERE NOT EXISTS (
     SELECT 1
@@ -707,7 +709,8 @@ CREATE TEMPORARY TABLE ods_user_log_source (
   event_time TIMESTAMP(3)
 ) WITH (
   'connector' = 'datagen',
-  'number-of-rows' = '100'
+  'number-of-rows' = '120',
+  'rows-per-second' = '10'
 );
 
 CREATE TEMPORARY TABLE dwd_click_event_sink (
@@ -732,7 +735,7 @@ $$,
   flink_config = '{}',
   parallelism = 1,
   savepoint_path = NULL,
-  description = '批任务 - 编排链中游：dwd-click-event-cleanup - 批清洗 ODS 日志明细',
+  description = '批任务 - 编排链中游：dwd-click-event-cleanup - 批清洗 ODS 日志明细，约 12 秒完成',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'dwd-click-event-cleanup'
@@ -771,7 +774,8 @@ CREATE TEMPORARY TABLE ods_user_log_source (
   event_time TIMESTAMP(3)
 ) WITH (
   'connector' = 'datagen',
-  'number-of-rows' = '100'
+  'number-of-rows' = '120',
+  'rows-per-second' = '10'
 );
 
 CREATE TEMPORARY TABLE dwd_click_event_sink (
@@ -795,7 +799,7 @@ $$,
   '',
   '{}',
   1,
-  '批任务 - 编排链中游：dwd-click-event-cleanup - 批清洗 ODS 日志明细',
+  '批任务 - 编排链中游：dwd-click-event-cleanup - 批清洗 ODS 日志明细，约 12 秒完成',
   :default_tenant_id
 WHERE NOT EXISTS (
     SELECT 1
@@ -825,7 +829,8 @@ CREATE TEMPORARY TABLE dwd_click_event_source (
   action_time TIMESTAMP(3)
 ) WITH (
   'connector' = 'datagen',
-  'number-of-rows' = '100'
+  'number-of-rows' = '180',
+  'rows-per-second' = '10'
 );
 
 CREATE TEMPORARY TABLE dws_user_behavior_sink (
@@ -846,7 +851,7 @@ $$,
   flink_config = '{}',
   parallelism = 1,
   savepoint_path = NULL,
-  description = '批任务 - 编排链终端：dws-user-behavior-hourly - 批聚合用户点击指标',
+  description = '批任务 - 编排链终端：dws-user-behavior-hourly - 批聚合用户点击指标，约 18 秒完成',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'dws-user-behavior-hourly'
@@ -884,7 +889,8 @@ CREATE TEMPORARY TABLE dwd_click_event_source (
   action_time TIMESTAMP(3)
 ) WITH (
   'connector' = 'datagen',
-  'number-of-rows' = '100'
+  'number-of-rows' = '180',
+  'rows-per-second' = '10'
 );
 
 CREATE TEMPORARY TABLE dws_user_behavior_sink (
@@ -904,7 +910,7 @@ $$,
   '',
   '{}',
   1,
-  '批任务 - 编排链终端：dws-user-behavior-hourly - 批聚合用户点击指标',
+  '批任务 - 编排链终端：dws-user-behavior-hourly - 批聚合用户点击指标，约 18 秒完成',
   :default_tenant_id
 WHERE NOT EXISTS (
     SELECT 1
@@ -1027,7 +1033,7 @@ BEGIN
   )
   VALUES (
     'scheduler-demo-user-behavior-pipeline',
-    '测试环境调度编排 Demo：按 ODS -> DWD -> DWS 顺序编排 scheduler-demo 下的三个 Flink 批作业。',
+    '测试环境调度编排 Demo：按 ODS -> DWD -> DWS 顺序编排 scheduler-demo 下的三个 Flink 批作业，整体约 36 秒，方便验证异步运行和取消。',
     NULL,
     '手动触发 / 每日批处理',
     'Asia/Shanghai',
@@ -1097,7 +1103,7 @@ BEGIN
       'workflow', jsonb_build_object(
         'id', v_workflow_id,
         'workflowName', 'scheduler-demo-user-behavior-pipeline',
-        'description', '测试环境调度编排 Demo：按 ODS -> DWD -> DWS 顺序编排 scheduler-demo 下的三个 Flink 批作业。',
+        'description', '测试环境调度编排 Demo：按 ODS -> DWD -> DWS 顺序编排 scheduler-demo 下的三个 Flink 批作业，整体约 36 秒，方便验证异步运行和取消。',
         'cron', NULL,
         'period', '手动触发 / 每日批处理',
         'timezone', 'Asia/Shanghai',

@@ -36,7 +36,10 @@ import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerVariableResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerVersionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerWorkflowResponse;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -50,7 +53,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMapper, SchedulerWorkflow> {
@@ -64,6 +71,41 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     private final SchedulerExecutionMapper executionMapper;
     private final SchedulerNodeExecutionMapper nodeExecutionMapper;
     private final ObjectMapper objectMapper;
+    private final ExecutorService schedulerExecutor = Executors.newFixedThreadPool(4);
+
+    @PostConstruct
+    public void recoverInterruptedExecutions() {
+        List<SchedulerExecution> runningExecutions = executionMapper.selectList(new LambdaQueryWrapper<SchedulerExecution>()
+                .eq(SchedulerExecution::getStatus, "RUNNING"));
+        for (SchedulerExecution execution : runningExecutions) {
+            execution.setStatus("FAILED");
+            execution.setMessage("后端服务重启，运行实例已中断，请重新运行");
+            execution.setFinishedAt(LocalDateTime.now());
+            executionMapper.updateById(execution);
+
+            List<SchedulerNodeExecution> activeNodes = nodeExecutionMapper.selectList(new LambdaQueryWrapper<SchedulerNodeExecution>()
+                    .eq(SchedulerNodeExecution::getExecutionId, execution.getId())
+                    .in(SchedulerNodeExecution::getStatus, "PENDING", "RUNNING", "RETRYING"));
+            for (SchedulerNodeExecution nodeExecution : activeNodes) {
+                nodeExecution.setStatus("SKIPPED");
+                nodeExecution.setMessage("后端服务重启，节点未完成");
+                nodeExecution.setFinishedAt(LocalDateTime.now());
+                nodeExecutionMapper.updateById(nodeExecution);
+            }
+        }
+    }
+
+    @PreDestroy
+    public void shutdownSchedulerExecutor() {
+        schedulerExecutor.shutdownNow();
+        try {
+            if (!schedulerExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
+                log.warn("Scheduler executor did not terminate within timeout");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
 
     public IPage<SchedulerWorkflow> pageWorkflows(Page<SchedulerWorkflow> page, String keyword, String status) {
         String normalizedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
@@ -132,6 +174,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     @Transactional
     public void deleteWorkflow(Long id) {
         SchedulerWorkflow workflow = getRequired(id);
+        assertNoRunningExecution(workflow);
         removeById(workflow.getId());
         deleteChildren(workflow.getId());
     }
@@ -317,7 +360,6 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                 .toList();
     }
 
-    @Transactional
     public SchedulerExecutionResponse runWorkflow(Long workflowId) {
         SchedulerWorkflow workflow = getRequired(workflowId);
         SchedulerValidationResponse validation = validateCurrentDefinition(workflowId);
@@ -329,18 +371,23 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), String.join("; ", errors));
         }
 
+        List<SchedulerWorkflowNode> nodes = listNodes(workflowId);
+        List<SchedulerWorkflowEdge> edges = listEdges(workflowId);
+        assertConcurrentPolicy(workflow);
         SchedulerWorkflowVersion latestVersion = latestVersion(workflowId);
         SchedulerExecution execution = new SchedulerExecution();
         execution.setWorkflowId(workflowId);
         execution.setVersionId(latestVersion == null ? null : latestVersion.getId());
         execution.setTriggerType("MANUAL");
-        execution.setStatus("CREATED");
-        execution.setMessage("运行实例已创建，执行引擎待接入");
+        execution.setStatus("RUNNING");
+        execution.setMessage("调度运行实例已创建，开始按 DAG 拓扑执行 Flink 作业");
+        execution.setStartedAt(LocalDateTime.now());
         execution.setTenantId(workflow.getTenantId());
         execution.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         executionMapper.insert(execution);
 
-        for (SchedulerWorkflowNode node : listNodes(workflowId)) {
+        Map<String, SchedulerNodeExecution> nodeExecutions = new HashMap<>();
+        for (SchedulerWorkflowNode node : nodes) {
             SchedulerNodeExecution nodeExecution = new SchedulerNodeExecution();
             nodeExecution.setExecutionId(execution.getId());
             nodeExecution.setWorkflowId(workflowId);
@@ -350,6 +397,40 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
             nodeExecution.setRetryIndex(0);
             nodeExecution.setTenantId(workflow.getTenantId());
             nodeExecutionMapper.insert(nodeExecution);
+            nodeExecutions.put(node.getNodeKey(), nodeExecution);
+        }
+
+        schedulerExecutor.submit(() -> executeWorkflowInBackground(workflow, execution, nodes, edges, nodeExecutions));
+        workflow.setLastRunTime(execution.getStartedAt());
+        updateById(workflow);
+        return SchedulerExecutionResponse.from(execution);
+    }
+
+    public SchedulerExecutionResponse cancelExecution(Long executionId) {
+        SchedulerExecution execution = getExecutionRequired(executionId);
+        if (isTerminalExecutionStatus(execution.getStatus())) {
+            return SchedulerExecutionResponse.from(execution);
+        }
+        execution.setStatus("CANCELED");
+        execution.setMessage("用户取消运行");
+        execution.setFinishedAt(LocalDateTime.now());
+        executionMapper.updateById(execution);
+
+        List<SchedulerNodeExecution> activeNodes = nodeExecutionMapper.selectList(new LambdaQueryWrapper<SchedulerNodeExecution>()
+                .eq(SchedulerNodeExecution::getExecutionId, executionId)
+                .eq(SchedulerNodeExecution::getTenantId, execution.getTenantId())
+                .in(SchedulerNodeExecution::getStatus, "PENDING", "RUNNING", "RETRYING"));
+        for (SchedulerNodeExecution nodeExecution : activeNodes) {
+            if ("RUNNING".equals(nodeExecution.getStatus()) || "RETRYING".equals(nodeExecution.getStatus())) {
+                cancelNodeRuntimeJobQuietly(nodeExecution);
+                nodeExecution.setStatus("CANCELED");
+                nodeExecution.setMessage("用户取消运行，节点已停止");
+            } else {
+                nodeExecution.setStatus("SKIPPED");
+                nodeExecution.setMessage("用户取消运行，节点未执行");
+            }
+            nodeExecution.setFinishedAt(LocalDateTime.now());
+            nodeExecutionMapper.updateById(nodeExecution);
         }
         return SchedulerExecutionResponse.from(execution);
     }
@@ -360,6 +441,51 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                 .eq(workflowId != null, SchedulerExecution::getWorkflowId, workflowId)
                 .eq(StringUtils.hasText(status), SchedulerExecution::getStatus, status)
                 .orderByDesc(SchedulerExecution::getId));
+    }
+
+    public List<SchedulerNodeExecution> listNodeExecutions(Long executionId) {
+        getExecutionRequired(executionId);
+        return nodeExecutionMapper.selectList(new LambdaQueryWrapper<SchedulerNodeExecution>()
+                .eq(SchedulerNodeExecution::getExecutionId, executionId)
+                .eq(SchedulerNodeExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .orderByAsc(SchedulerNodeExecution::getId));
+    }
+
+    private void executeWorkflowInBackground(
+            SchedulerWorkflow workflow,
+            SchedulerExecution execution,
+            List<SchedulerWorkflowNode> nodes,
+            List<SchedulerWorkflowEdge> edges,
+            Map<String, SchedulerNodeExecution> nodeExecutions) {
+        try {
+            if (isExecutionCanceled(execution.getId())) {
+                return;
+            }
+            ExecutionOutcome outcome = executeDagNodes(workflow, execution, nodes, edges, nodeExecutions);
+            if (isExecutionCanceled(execution.getId())) {
+                return;
+            }
+            if (outcome.failedCount() > 0) {
+                execution.setStatus("FAILED");
+                execution.setMessage("工作流运行结束，失败节点 " + outcome.failedCount() + " 个，跳过节点 " + outcome.skippedCount() + " 个");
+            } else {
+                execution.setStatus("SUCCESS");
+                execution.setMessage(outcome.skippedCount() > 0
+                        ? "工作流运行成功，已跳过未满足依赖条件的节点 " + outcome.skippedCount() + " 个"
+                        : "工作流运行成功，所有节点已按依赖完成");
+            }
+        } catch (Exception e) {
+            if (isExecutionCanceled(execution.getId())) {
+                return;
+            }
+            markPendingNodesSkipped(nodeExecutions, "工作流失败阻断，节点未执行");
+            execution.setStatus("FAILED");
+            execution.setMessage("工作流运行失败: " + e.getMessage());
+            log.warn("Scheduler workflow execution failed: executionId={}, error={}", execution.getId(), e.getMessage());
+        }
+
+        execution.setFinishedAt(LocalDateTime.now());
+        executionMapper.updateById(execution);
     }
 
     private SchedulerDefinitionResponse buildDefinitionResponse(SchedulerWorkflow workflow) {
@@ -390,6 +516,292 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                 .eq(SchedulerWorkflowVariable::getWorkflowId, workflowId)
                 .eq(SchedulerWorkflowVariable::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .orderByAsc(SchedulerWorkflowVariable::getId));
+    }
+
+    private ExecutionOutcome executeDagNodes(
+            SchedulerWorkflow workflow,
+            SchedulerExecution execution,
+            List<SchedulerWorkflowNode> nodes,
+            List<SchedulerWorkflowEdge> edges,
+            Map<String, SchedulerNodeExecution> nodeExecutions) {
+        Map<String, SchedulerWorkflowNode> nodeByKey = new HashMap<>();
+        for (SchedulerWorkflowNode node : nodes) {
+            nodeByKey.put(node.getNodeKey(), node);
+        }
+        int successCount = 0;
+        int failedCount = 0;
+        int skippedCount = 0;
+        List<String> executionOrder = "SERIAL_QUEUE".equals(workflow.getExecutionMode())
+                ? nodes.stream().map(SchedulerWorkflowNode::getNodeKey).toList()
+                : topologicalOrder(nodes, edges);
+        for (String nodeKey : executionOrder) {
+            assertExecutionNotCanceled(execution.getId());
+            SchedulerWorkflowNode node = nodeByKey.get(nodeKey);
+            SchedulerNodeExecution nodeExecution = nodeExecutions.get(nodeKey);
+            if (node == null || nodeExecution == null) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "调度节点不存在: " + nodeKey);
+            }
+            if (!"SERIAL_QUEUE".equals(workflow.getExecutionMode()) && !dependenciesSatisfied(nodeKey, edges, nodeExecutions)) {
+                markNodeSkipped(nodeExecution, "依赖条件未满足，节点跳过执行");
+                skippedCount++;
+                continue;
+            }
+            try {
+                executeSingleNode(execution, node, nodeExecution);
+                successCount++;
+            } catch (RuntimeException e) {
+                failedCount++;
+                if (!"CONTINUE_NEXT".equals(workflow.getFailureStrategy())) {
+                    throw e;
+                }
+            }
+        }
+        return new ExecutionOutcome(successCount, failedCount, skippedCount);
+    }
+
+    private void assertConcurrentPolicy(SchedulerWorkflow workflow) {
+        if (!"SERIAL_RUNS".equals(workflow.getConcurrentPolicy())) {
+            return;
+        }
+        Long runningCount = countRunningExecutions(workflow);
+        if (runningCount != null && runningCount > 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流已有运行中的实例，当前并发策略禁止重复运行");
+        }
+    }
+
+    private void assertNoRunningExecution(SchedulerWorkflow workflow) {
+        Long runningCount = countRunningExecutions(workflow);
+        if (runningCount != null && runningCount > 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流正在运行中，不能删除");
+        }
+    }
+
+    private Long countRunningExecutions(SchedulerWorkflow workflow) {
+        Long runningCount = executionMapper.selectCount(new LambdaQueryWrapper<SchedulerExecution>()
+                .eq(SchedulerExecution::getWorkflowId, workflow.getId())
+                .eq(SchedulerExecution::getTenantId, workflow.getTenantId())
+                .eq(SchedulerExecution::getStatus, "RUNNING"));
+        return runningCount;
+    }
+
+    private boolean dependenciesSatisfied(
+            String nodeKey,
+            List<SchedulerWorkflowEdge> edges,
+            Map<String, SchedulerNodeExecution> nodeExecutions) {
+        List<SchedulerWorkflowEdge> inboundEdges = edges.stream()
+                .filter(edge -> nodeKey.equals(edge.getToNodeKey()))
+                .toList();
+        if (inboundEdges.isEmpty()) {
+            return true;
+        }
+        for (SchedulerWorkflowEdge edge : inboundEdges) {
+            SchedulerNodeExecution upstreamExecution = nodeExecutions.get(edge.getFromNodeKey());
+            if (upstreamExecution == null || !edgeConditionSatisfied(edge, upstreamExecution.getStatus())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean edgeConditionSatisfied(SchedulerWorkflowEdge edge, String upstreamStatus) {
+        String strategy = defaultString(edge.getStrategy(), "WAIT_SUCCESS");
+        if ("WAIT_FAILED".equals(strategy)) {
+            return "FAILED".equals(upstreamStatus);
+        }
+        if ("WAIT_ENDED".equals(strategy)) {
+            return "SUCCESS".equals(upstreamStatus) || "FAILED".equals(upstreamStatus);
+        }
+        return "SUCCESS".equals(upstreamStatus);
+    }
+
+    private void markPendingNodesSkipped(Map<String, SchedulerNodeExecution> nodeExecutions, String message) {
+        for (SchedulerNodeExecution nodeExecution : nodeExecutions.values()) {
+            if ("PENDING".equals(nodeExecution.getStatus())) {
+                markNodeSkipped(nodeExecution, message);
+            }
+        }
+    }
+
+    private void markNodeSkipped(SchedulerNodeExecution nodeExecution, String message) {
+        nodeExecution.setStatus("SKIPPED");
+        nodeExecution.setMessage(message);
+        nodeExecution.setFinishedAt(LocalDateTime.now());
+        nodeExecutionMapper.updateById(nodeExecution);
+    }
+
+    private void executeSingleNode(
+            SchedulerExecution execution,
+            SchedulerWorkflowNode node,
+            SchedulerNodeExecution nodeExecution) {
+        int maxRetries = Math.max(defaultInt(node.getMaxRetries(), 0), 0);
+        RuntimeException lastError = null;
+        for (int attempt = 0; attempt <= maxRetries; attempt++) {
+            assertExecutionNotCanceled(execution.getId());
+            nodeExecution.setRetryIndex(attempt);
+            nodeExecution.setStatus("RUNNING");
+            nodeExecution.setMessage(attempt == 0 ? "开始提交 Flink 作业" : "开始第 " + attempt + " 次重试提交 Flink 作业");
+            nodeExecution.setStartedAt(LocalDateTime.now());
+            nodeExecutionMapper.updateById(nodeExecution);
+
+            try {
+                FlinkJob runtimeJob = flinkJobService.startJobForTenant(node.getFlinkJobId(), execution.getTenantId());
+                nodeExecution.setFlinkRuntimeJobId(runtimeJob.getFlinkJobId());
+                nodeExecution.setMessage("Flink 作业已提交，等待运行终态: " + runtimeJob.getFlinkJobId());
+                nodeExecutionMapper.updateById(nodeExecution);
+
+                FlinkJob finishedJob = waitForTerminalJobStatus(runtimeJob, node, execution.getId(), execution.getTenantId(), nodeExecution);
+                if ("FINISHED".equals(finishedJob.getStatus())) {
+                    nodeExecution.setStatus("SUCCESS");
+                    nodeExecution.setMessage("Flink 作业运行完成: " + finishedJob.getFlinkJobId());
+                    nodeExecution.setFinishedAt(LocalDateTime.now());
+                    nodeExecutionMapper.updateById(nodeExecution);
+                    return;
+                }
+                lastError = new BusinessException(
+                        ResultCode.BAD_REQUEST.getCode(),
+                        "节点 " + node.getJobName() + " 运行失败，Flink 状态: " + finishedJob.getStatus());
+            } catch (RuntimeException e) {
+                lastError = e;
+            }
+
+            if (isExecutionCanceled(execution.getId())) {
+                nodeExecution.setStatus("CANCELED");
+                nodeExecution.setMessage("用户取消运行，节点已停止");
+                nodeExecution.setFinishedAt(LocalDateTime.now());
+                nodeExecutionMapper.updateById(nodeExecution);
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流运行已取消");
+            }
+
+            nodeExecution.setStatus(attempt < maxRetries ? "RETRYING" : "FAILED");
+            nodeExecution.setMessage(lastError == null ? "节点运行失败" : lastError.getMessage());
+            nodeExecution.setFinishedAt(LocalDateTime.now());
+            nodeExecutionMapper.updateById(nodeExecution);
+
+            if (attempt < maxRetries) {
+                sleepQuietly(Math.max(defaultInt(node.getRetryInterval(), 60), 0) * 1000L);
+            }
+        }
+
+        throw new BusinessException(
+                ResultCode.BAD_REQUEST.getCode(),
+                lastError == null ? "节点 " + node.getJobName() + " 运行失败" : lastError.getMessage());
+    }
+
+    private FlinkJob waitForTerminalJobStatus(
+            FlinkJob job,
+            SchedulerWorkflowNode node,
+            Long executionId,
+            Long tenantId,
+            SchedulerNodeExecution nodeExecution) {
+        int timeoutMinutes = defaultInt(node.getTimeoutMinutes(), 0);
+        LocalDateTime deadline = LocalDateTime.now().plusMinutes(timeoutMinutes > 0 ? timeoutMinutes : 30);
+        FlinkJob current = job;
+        while (LocalDateTime.now().isBefore(deadline)) {
+            if (isExecutionCanceled(executionId)) {
+                cancelNodeRuntimeJobQuietly(nodeExecution);
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流运行已取消");
+            }
+            current = flinkJobService.syncJobStatusForTenant(current, tenantId);
+            if (isTerminalFlinkStatus(current.getStatus())) {
+                return current;
+            }
+            sleepQuietly(2000L);
+        }
+        throw new BusinessException(
+                ResultCode.BAD_REQUEST.getCode(),
+                "节点 " + node.getJobName() + " 运行超时，超过 " + (timeoutMinutes > 0 ? timeoutMinutes : 30) + " 分钟未完成");
+    }
+
+    private SchedulerExecution getExecutionRequired(Long executionId) {
+        SchedulerExecution execution = executionMapper.selectOne(new LambdaQueryWrapper<SchedulerExecution>()
+                .eq(SchedulerExecution::getId, executionId)
+                .eq(SchedulerExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .last("LIMIT 1"));
+        if (execution == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        return execution;
+    }
+
+    private void assertExecutionNotCanceled(Long executionId) {
+        if (isExecutionCanceled(executionId)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流运行已取消");
+        }
+    }
+
+    private boolean isExecutionCanceled(Long executionId) {
+        SchedulerExecution execution = executionMapper.selectById(executionId);
+        return execution != null && "CANCELED".equals(execution.getStatus());
+    }
+
+    private void cancelNodeRuntimeJobQuietly(SchedulerNodeExecution nodeExecution) {
+        try {
+            flinkJobService.cancelJobForTenant(nodeExecution.getFlinkJobId(), nodeExecution.getTenantId());
+        } catch (Exception e) {
+            log.warn("Failed to cancel scheduler node runtime job: nodeExecutionId={}, error={}",
+                    nodeExecution.getId(), e.getMessage());
+        }
+    }
+
+    private List<String> topologicalOrder(List<SchedulerWorkflowNode> nodes, List<SchedulerWorkflowEdge> edges) {
+        Map<String, List<String>> graph = new HashMap<>();
+        Map<String, Integer> indegree = new HashMap<>();
+        for (SchedulerWorkflowNode node : nodes) {
+            graph.put(node.getNodeKey(), new ArrayList<>());
+            indegree.put(node.getNodeKey(), 0);
+        }
+        for (SchedulerWorkflowEdge edge : edges) {
+            if (!graph.containsKey(edge.getFromNodeKey()) || !indegree.containsKey(edge.getToNodeKey())) {
+                continue;
+            }
+            graph.get(edge.getFromNodeKey()).add(edge.getToNodeKey());
+            indegree.put(edge.getToNodeKey(), indegree.get(edge.getToNodeKey()) + 1);
+        }
+        ArrayDeque<String> queue = new ArrayDeque<>();
+        indegree.forEach((nodeKey, degree) -> {
+            if (degree == 0) {
+                queue.add(nodeKey);
+            }
+        });
+
+        List<String> order = new ArrayList<>();
+        while (!queue.isEmpty()) {
+            String current = queue.removeFirst();
+            order.add(current);
+            for (String next : graph.getOrDefault(current, List.of())) {
+                int degree = indegree.get(next) - 1;
+                indegree.put(next, degree);
+                if (degree == 0) {
+                    queue.add(next);
+                }
+            }
+        }
+        if (order.size() != nodes.size()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "DAG 存在循环依赖，不能运行");
+        }
+        return order;
+    }
+
+    private static boolean isTerminalFlinkStatus(String status) {
+        return "FINISHED".equals(status)
+                || "FAILED".equals(status)
+                || "CANCELED".equals(status)
+                || "SUSPENDED".equals(status);
+    }
+
+    private static boolean isTerminalExecutionStatus(String status) {
+        return "SUCCESS".equals(status)
+                || "FAILED".equals(status)
+                || "CANCELED".equals(status);
+    }
+
+    private static void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "调度运行被中断");
+        }
     }
 
     private void applyWorkflowRequest(SchedulerWorkflow workflow, SchedulerWorkflowRequest request) {
@@ -425,8 +837,8 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     private void deleteChildren(Long workflowId) {
         deleteDefinition(workflowId);
         versionMapper.delete(new LambdaQueryWrapper<SchedulerWorkflowVersion>().eq(SchedulerWorkflowVersion::getWorkflowId, workflowId));
-        executionMapper.delete(new LambdaQueryWrapper<SchedulerExecution>().eq(SchedulerExecution::getWorkflowId, workflowId));
         nodeExecutionMapper.delete(new LambdaQueryWrapper<SchedulerNodeExecution>().eq(SchedulerNodeExecution::getWorkflowId, workflowId));
+        executionMapper.delete(new LambdaQueryWrapper<SchedulerExecution>().eq(SchedulerExecution::getWorkflowId, workflowId));
     }
 
     private int countNodes(Long workflowId) {
@@ -533,6 +945,9 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
 
     private static List<SchedulerNodeRequest> safeNodes(SchedulerDefinitionRequest request) {
         return request == null || request.getNodes() == null ? List.of() : request.getNodes();
+    }
+
+    private record ExecutionOutcome(int successCount, int failedCount, int skippedCount) {
     }
 
     private static List<SchedulerEdgeRequest> safeEdges(SchedulerDefinitionRequest request) {

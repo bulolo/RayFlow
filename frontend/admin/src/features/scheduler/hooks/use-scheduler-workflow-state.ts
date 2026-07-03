@@ -78,6 +78,7 @@ export function useSchedulerWorkflowState({
       cron: '0 0 12 * * ?',
       period: '每天 12:00',
       status: 'PAUSED',
+      latestExecutionStatus: 'UNKNOWN',
       nodeCount: 0,
       lastRunTime: '-',
       nextRunTime: '-',

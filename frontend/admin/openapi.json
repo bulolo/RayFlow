@@ -2442,6 +2442,58 @@
         }
       }
     },
+    "/api/scheduler/executions/{id}:cancel": {
+      "post": {
+        "tags": [
+          "Scheduler Workflow Management"
+        ],
+        "summary": "取消调度运行实例",
+        "operationId": "cancelSchedulerExecution",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulerExecutionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/platform/tenants": {
       "get": {
         "tags": [
@@ -4190,6 +4242,61 @@
         }
       }
     },
+    "/api/scheduler/executions/{id}/nodes": {
+      "get": {
+        "tags": [
+          "Scheduler Workflow Management"
+        ],
+        "summary": "查询调度节点运行明细",
+        "operationId": "listSchedulerNodeExecutions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SchedulerNodeExecutionResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -5664,6 +5771,55 @@
           },
           "pagination": {
             "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "SchedulerNodeExecutionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "executionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "workflowId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nodeKey": {
+            "type": "string"
+          },
+          "flinkJobId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "flinkRuntimeJobId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "retryIndex": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
