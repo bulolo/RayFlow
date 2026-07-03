@@ -271,16 +271,14 @@ export function DevelopmentMainContent({
           </section>
 
           {!settingsCollapsed ? (
-            <Tooltip content="拖动调整配置面板宽度" side="left">
+            <Tooltip content="拖动调整配置面板宽度" side="left" className="w-2 shrink-0 self-stretch">
               <div
                 role="separator"
                 aria-orientation="vertical"
                 aria-label="拖动调整配置面板宽度"
                 onMouseDown={onSettingsResizeStart}
-                className="group relative cursor-col-resize bg-slate-100 transition hover:bg-primary/20"
-              >
-                <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-slate-300 group-hover:bg-primary" />
-              </div>
+                className="h-full w-full cursor-col-resize bg-zinc-100 transition hover:bg-primary/20"
+              />
             </Tooltip>
           ) : null}
 
