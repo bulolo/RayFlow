@@ -404,7 +404,7 @@ export function WorkflowDesignerView({
       </div>
 
       {runConsoleOpen ? (
-        <div className="fixed bottom-5 right-5 z-50 flex h-[min(28rem,calc(100vh-7rem))] w-[min(46rem,calc(100vw-2.5rem))] flex-col rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-zinc-300 shadow-2xl animate-in slide-in-from-bottom-6 duration-300">
+        <div className="fixed bottom-5 right-5 z-50 flex h-[min(20rem,calc(100vh-7rem))] w-[min(46rem,calc(100vw-2.5rem))] flex-col rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-zinc-300 shadow-2xl animate-in slide-in-from-bottom-6 duration-300">
           <div className="mb-2 flex shrink-0 items-center justify-between border-b border-slate-800 pb-2 select-none">
             <div className="flex items-center gap-2">
               <Terminal className="h-4 w-4 shrink-0 text-amber-500" />
