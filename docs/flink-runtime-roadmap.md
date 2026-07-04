@@ -2,7 +2,7 @@
 
 ## 背景
 
-RayFlow 当前优先解决批任务提交到内置或外部 Standalone Flink 集群的问题。后续流任务会逐步引入 Kubernetes Application Mode，因此 Flink 相关能力需要提前抽象边界，避免后续从 Standalone 重构到 K8s 时推翻现有设计。
+RayFlow 当前优先解决批任务提交到内置或外部 Standalone Flink 运行时的问题。后续流任务会逐步引入 Kubernetes Application Mode，因此 Flink 相关能力需要提前抽象边界，避免后续从 Standalone 重构到 K8s 时推翻现有设计。
 
 本规划采用“先轻量闭环，再扩展运行时”的策略：
 
@@ -26,7 +26,7 @@ RayFlow 不再把 Flink 1.20 作为近期目标。
 
 需要保留的扩展点：
 
-- 集群仍然记录 `flinkVersion`，但它是探测结果，不是让用户自由选择兼容线。
+- 运行时仍然记录 `flinkVersion`，但它是探测结果，不是让用户自由选择兼容线。
 - 作业和依赖资源后续可以记录兼容 Flink 版本范围。
 - 提交器内部保留按 runtime 类型扩展的结构。
 
@@ -39,7 +39,7 @@ RayFlow 当前不走这个方向。
 当前 RayFlow 的提交模型是：
 
 ```text
-RayFlow -> Flink REST API / SQL Gateway -> 已运行的 Flink 集群
+RayFlow -> Flink REST API / SQL Gateway -> 已运行的 Flink 运行时
 ```
 
 因此当前不要求用户在 RayFlow 服务端安装多个 Flink 发行包。
@@ -54,7 +54,7 @@ RayFlow -> Flink REST API / SQL Gateway -> 已运行的 Flink 集群
 
 ## Runtime 抽象
 
-RayFlow 不应把 Flink 集群只理解为一个 REST 地址，而应抽象为 Flink Runtime。
+RayFlow 不应把 Flink 运行目标只理解为一个 REST 地址，而应抽象为 Flink Runtime。
 
 建议 runtime 类型：
 
@@ -81,7 +81,7 @@ kubernetes-application
 目标：
 
 - 内置 Flink 2.3.0 可直接运行。
-- 外部 Standalone Flink 2.x 集群可接入。
+- 外部 Standalone Flink 2.x 运行时可接入。
 - 批任务可以通过 REST 或 SQL Gateway 提交。
 - 作业状态、Cancel、Savepoint、日志/运行记录形成闭环。
 
@@ -99,8 +99,8 @@ RayFlow -> 上传 RayFlow SQL Runner -> /jars/:jarid/run
 
 当前约束：
 
-- 集群探测到非 Flink 2.x 时应标记不可用。
-- 作业提交前必须确认目标集群是 Flink 2.x。
+- 运行时探测到非 Flink 2.x 时应标记不可用。
+- 作业提交前必须确认目标运行时是 Flink 2.x。
 - SQL Runner 使用 Java 17 构建。
 - 内置 Docker Flink 镜像默认 2.3.0，并允许通过 `FLINK_IMAGE` 覆盖。
 
@@ -110,7 +110,7 @@ Kubernetes Application Mode 与 Standalone Session 的核心区别：
 
 ```text
 Standalone Session:
-提交作业到已有 Flink 集群。
+提交作业到已有 Flink 运行时。
 
 K8s Application:
 为一个作业创建独立 Flink 应用集群。

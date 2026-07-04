@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * Flink 集群服务
+ * Flink 运行时服务
  */
 @Slf4j
 @Service
@@ -191,17 +191,17 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                 cluster.setStatus(probeResult.isHealthy() ? "RUNNING" : "UNREACHABLE");
                 updateById(cluster);
                 if (!probeResult.isHealthy()) {
-                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 集群连接失败，请先测试连接");
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行时连接失败，请先测试连接");
                 }
             } catch (Exception e) {
                 if (e instanceof BusinessException businessException) {
                     throw businessException;
                 }
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 集群版本探测失败，请先测试连接");
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行时版本探测失败，请先测试连接");
             }
         }
         if (!isSupportedFlinkVersion(flinkVersion)) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "RayFlow 当前仅支持 Flink 2.x 集群，当前集群版本: " + (flinkVersion == null ? "未知" : flinkVersion));
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "RayFlow 当前仅支持 Flink 2.x 运行时，当前运行时版本: " + (flinkVersion == null ? "未知" : flinkVersion));
         }
     }
 

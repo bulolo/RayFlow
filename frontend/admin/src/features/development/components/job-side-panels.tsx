@@ -234,11 +234,11 @@ export function SettingsPanel({
           ]}
         />
         <SelectField
-          label="运行集群"
+          label="运行时"
           value={String(draft.clusterId ?? '')}
           onValueChange={(value) => onChange({ ...draft, clusterId: Number(value) || undefined })}
           options={[
-            { label: '选择运行集群', value: '' },
+            { label: '选择运行时', value: '' },
             ...clusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') })),
           ]}
         />

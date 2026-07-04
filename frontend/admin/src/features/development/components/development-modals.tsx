@@ -106,10 +106,10 @@ export function DevelopmentModals({
             ]}
           />
           <SelectField
-            label="运行集群"
+            label="运行时"
             value={String(newJob.clusterId ?? '')}
             onValueChange={(value) => onNewJobChange({ ...newJob, clusterId: Number(value) || undefined })}
-            options={[{ label: '选择运行集群', value: '' }, ...clusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') }))]}
+            options={[{ label: '选择运行时', value: '' }, ...clusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') }))]}
           />
         </div>
       </Modal>

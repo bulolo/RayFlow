@@ -10,7 +10,7 @@ import lombok.Data;
 @Data
 public class FlinkSqlPreviewRequest {
 
-    @NotNull(message = "运行集群不能为空")
+    @NotNull(message = "运行时不能为空")
     private Long clusterId;
 
     @NotBlank(message = "SQL 内容不能为空")

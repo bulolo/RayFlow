@@ -31,7 +31,7 @@ public class FlinkJob {
     /** 执行模式: standalone / k8s-application */
     private String executionMode;
 
-    /** Flink 集群 ID */
+    /** Flink 运行时 ID */
     private Long clusterId;
 
     /** Flink Job ID (运行后分配) */

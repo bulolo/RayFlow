@@ -77,7 +77,7 @@ export const getGetFlinkClusterUrl = (id: number,) => {
 }
 
 /**
- * @summary 获取集群详情
+ * @summary 获取运行时详情
  */
 export const getFlinkCluster = async (id: number, options?: RequestInit): Promise<FlinkClusterResponse> => {
 
@@ -148,7 +148,7 @@ export function useGetFlinkCluster<TData = Awaited<ReturnType<typeof getFlinkClu
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 获取集群详情
+ * @summary 获取运行时详情
  */
 
 export function useGetFlinkCluster<TData = Awaited<ReturnType<typeof getFlinkCluster>>, TError = GetFlinkCluster400 | GetFlinkCluster500>(
@@ -177,7 +177,7 @@ export const getUpdateFlinkClusterUrl = (id: number,) => {
 }
 
 /**
- * @summary 更新集群
+ * @summary 更新运行时
  */
 export const updateFlinkCluster = async (id: number,
     flinkClusterRequest: FlinkClusterRequest, options?: RequestInit): Promise<UpdateFlinkCluster200> => {
@@ -227,7 +227,7 @@ const {mutation: mutationOptions} = options ?
     export type UpdateFlinkClusterMutationError = UpdateFlinkCluster400 | UpdateFlinkCluster500
 
     /**
- * @summary 更新集群
+ * @summary 更新运行时
  */
 export const useUpdateFlinkCluster = <TError = UpdateFlinkCluster400 | UpdateFlinkCluster500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkCluster>>, TError,{id: number;data: FlinkClusterRequest}, TContext>, }
@@ -248,7 +248,7 @@ export const useUpdateFlinkCluster = <TError = UpdateFlinkCluster400 | UpdateFli
 }
 
 /**
- * @summary 删除集群
+ * @summary 删除运行时
  */
 export const deleteFlinkCluster = async (id: number, options?: RequestInit): Promise<DeleteFlinkCluster200> => {
 
@@ -297,7 +297,7 @@ const {mutation: mutationOptions} = options ?
     export type DeleteFlinkClusterMutationError = DeleteFlinkCluster400 | DeleteFlinkCluster500
 
     /**
- * @summary 删除集群
+ * @summary 删除运行时
  */
 export const useDeleteFlinkCluster = <TError = DeleteFlinkCluster400 | DeleteFlinkCluster500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkCluster>>, TError,{id: number}, TContext>, }
@@ -325,7 +325,7 @@ export const useDeleteFlinkCluster = <TError = DeleteFlinkCluster400 | DeleteFli
 }
 
 /**
- * @summary 获取集群列表
+ * @summary 获取运行时列表
  */
 export const listFlinkClusters = async (params?: ListFlinkClustersParams, options?: RequestInit): Promise<PageResponseFlinkClusterResponse> => {
 
@@ -396,7 +396,7 @@ export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlink
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 获取集群列表
+ * @summary 获取运行时列表
  */
 
 export function useListFlinkClusters<TData = Awaited<ReturnType<typeof listFlinkClusters>>, TError = ListFlinkClusters400 | ListFlinkClusters500>(
@@ -425,7 +425,7 @@ export const getCreateFlinkClusterUrl = () => {
 }
 
 /**
- * @summary 添加集群
+ * @summary 添加运行时
  */
 export const createFlinkCluster = async (flinkClusterRequest: FlinkClusterRequest, options?: RequestInit): Promise<CreateFlinkCluster200> => {
 
@@ -474,7 +474,7 @@ const {mutation: mutationOptions} = options ?
     export type CreateFlinkClusterMutationError = CreateFlinkCluster400 | CreateFlinkCluster500
 
     /**
- * @summary 添加集群
+ * @summary 添加运行时
  */
 export const useCreateFlinkCluster = <TError = CreateFlinkCluster400 | CreateFlinkCluster500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkCluster>>, TError,{data: FlinkClusterRequest}, TContext>, }
@@ -495,7 +495,7 @@ export const useCreateFlinkCluster = <TError = CreateFlinkCluster400 | CreateFli
 }
 
 /**
- * @summary 检查集群连通性
+ * @summary 检查运行时连通性
  */
 export const checkFlinkCluster = async (id: number, options?: RequestInit): Promise<FlinkClusterCheckResponse> => {
 
@@ -544,7 +544,7 @@ const {mutation: mutationOptions} = options ?
     export type CheckFlinkClusterMutationError = CheckFlinkCluster400 | CheckFlinkCluster500
 
     /**
- * @summary 检查集群连通性
+ * @summary 检查运行时连通性
  */
 export const useCheckFlinkCluster = <TError = CheckFlinkCluster400 | CheckFlinkCluster500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFlinkCluster>>, TError,{id: number}, TContext>, }

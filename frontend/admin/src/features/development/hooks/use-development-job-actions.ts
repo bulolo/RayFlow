@@ -150,7 +150,7 @@ export function useDevelopmentJobActions({
       return;
     }
     if (!newJob.clusterId) {
-      toast.error('请选择运行集群');
+      toast.error('请选择运行时');
       return;
     }
     try {

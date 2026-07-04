@@ -1644,9 +1644,9 @@
     "/api/flink/clusters/{id}": {
       "get": {
         "tags": [
-          "Flink Cluster Management"
+          "Flink Runtime Management"
         ],
-        "summary": "获取集群详情",
+        "summary": "获取运行时详情",
         "operationId": "getFlinkCluster",
         "parameters": [
           {
@@ -1694,9 +1694,9 @@
       },
       "put": {
         "tags": [
-          "Flink Cluster Management"
+          "Flink Runtime Management"
         ],
-        "summary": "更新集群",
+        "summary": "更新运行时",
         "operationId": "updateFlinkCluster",
         "parameters": [
           {
@@ -1754,9 +1754,9 @@
       },
       "delete": {
         "tags": [
-          "Flink Cluster Management"
+          "Flink Runtime Management"
         ],
-        "summary": "删除集群",
+        "summary": "删除运行时",
         "operationId": "deleteFlinkCluster",
         "parameters": [
           {
@@ -3894,9 +3894,9 @@
     "/api/flink/clusters": {
       "get": {
         "tags": [
-          "Flink Cluster Management"
+          "Flink Runtime Management"
         ],
-        "summary": "获取集群列表",
+        "summary": "获取运行时列表",
         "operationId": "listFlinkClusters",
         "parameters": [
           {
@@ -3965,9 +3965,9 @@
       },
       "post": {
         "tags": [
-          "Flink Cluster Management"
+          "Flink Runtime Management"
         ],
-        "summary": "添加集群",
+        "summary": "添加运行时",
         "operationId": "createFlinkCluster",
         "requestBody": {
           "content": {
@@ -4016,9 +4016,9 @@
     "/api/flink/clusters/{id}:check": {
       "post": {
         "tags": [
-          "Flink Cluster Management"
+          "Flink Runtime Management"
         ],
-        "summary": "检查集群连通性",
+        "summary": "检查运行时连通性",
         "operationId": "checkFlinkCluster",
         "parameters": [
           {

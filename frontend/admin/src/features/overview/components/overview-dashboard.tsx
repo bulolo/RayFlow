@@ -176,7 +176,7 @@ export function OverviewDashboard() {
                 <ClusterRow key={cluster.id ?? cluster.clusterName} cluster={cluster} />
               ))}
               {!clusterRows.length ? (
-                <EmptyState icon={Server} title="暂无集群配置" description="添加 Flink 集群后，作业才能提交运行。" />
+                <EmptyState icon={Server} title="暂无运行时配置" description="添加 Flink 运行时后，作业才能提交运行。" />
               ) : null}
             </div>
           </Card>

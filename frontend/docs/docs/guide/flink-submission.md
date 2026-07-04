@@ -42,7 +42,7 @@ Flink 提供了多样化的机制来适应不同规模和生命周期的实时�
 ### 3. Flink 2.X 在 SQL 提交上的新生态 (SQL Gateway)
 
 传统 Flink SQL 提交通常需要封装自定义的 SQL 执行 JAR。
-RayFlow 当前面向 Flink 2.X 设计，优先使用官方 **SQL Gateway**。它向外暴露了标准的 REST/JDBC 接口，外部系统只需发送 `POST /v1/sessions/:session_handle/statements`，携带纯文本 SQL 语句，网关便能代为解析、优化，并自动在后端的 Flink 集群上运行，使得 SQL 的提交流程高度规范化。
+RayFlow 当前面向 Flink 2.X 设计，优先使用官方 **SQL Gateway**。它向外暴露了标准的 REST/JDBC 接口，外部系统只需发送 `POST /v1/sessions/:session_handle/statements`，携带纯文本 SQL 语句，网关便能代为解析、优化，并自动在后端的 Flink 运行时上运行，使得 SQL 的提交流程高度规范化。
 
 ---
 
@@ -55,7 +55,7 @@ RayFlow 针对 Apache Flink 2.X（默认基于 Flink 2.3.0 + Java 17 构建 SQL 
 RayFlow 后端服务 `rayflow-server` 并不直接拉起 Flink 进程，而是通过封装的 `FlinkRestClient` 直接与远端的 Flink JobManager 通信。
 
 整个提交流程如下：
-1. **健康检查**：在提交作业前，平台首先检查 Flink 集群的 REST 端点是否可用。
+1. **健康检查**：在提交作业前，平台首先检查 Flink 运行时的 REST 端点是否可用。
 2. **JAR 包上传**：将执行文件（JAR 或者是 SQL 引导 JAR）通过 REST 接口上传至 Flink 的临时存储中，获得临时的 `jarId`。
 3. **物理运行**：向 Flink 发送 `runJar` 请求，携带配置的运行参数、并行度、保存点（Savepoint）路径以及 Main Class。
 4. **状态托管**：启动成功后，Flink 会返回一个全局唯一的 `flinkJobId`，RayFlow 会将其记录在本地数据库中，并将作业状态更新为 `RUNNING`。后续的作业取消（Cancel）、状态监控与触发 Savepoint 均通过该 `flinkJobId` 交互。
@@ -112,8 +112,8 @@ Flink SQL 通常没有可以直接运行的 JAR 包。为了支持 SQL 任务，
     *   **提交拓扑**：调用 `statementSet.execute()` 将最终拓扑提交给 JobManager。
     *   **约束**：Flink SQL 任务中必须包含至少一个 `INSERT` 写入语句，否则会抛出异常。
 
-### 4. 支持的集群模式
+### 4. 支持的运行时模式
 
 当前 RayFlow 围绕 REST API 设计：
 - 推荐使用已拉起的 **Flink Session 模式** 集群（无论该 Session 集群是运行在 Yarn、Kubernetes 还是 Standalone 模式下）。
-- 只需要在 RayFlow 控制台登记 Flink 集群的 REST 访问地址（例如 `http://127.0.0.1:8081`）即可快速完成对接。
+- 只需要在 RayFlow 控制台登记 Flink 运行时的 REST 访问地址（例如 `http://127.0.0.1:8081`）即可快速完成对接。

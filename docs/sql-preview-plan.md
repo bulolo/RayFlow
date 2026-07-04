@@ -268,5 +268,5 @@ RayFlow 当前已经有一条可复用的 SQL 物理执行链路：
    - `SELECT`
    - `WITH ... SELECT ...`
    - 单条 `INSERT INTO ... SELECT ...`
-2. 在外部 Flink 集群场景下，补齐可达的 `RAYFLOW_PREVIEW_CALLBACK_BASE_URL`
+2. 在外部 Flink 运行时场景下，补齐可达的 `RAYFLOW_PREVIEW_CALLBACK_BASE_URL`
 3. 后续如要继续对齐 Dinky，再扩展多 `INSERT` / `statement set` / 流式预览

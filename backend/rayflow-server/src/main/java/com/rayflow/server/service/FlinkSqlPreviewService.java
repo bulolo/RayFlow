@@ -141,7 +141,7 @@ public class FlinkSqlPreviewService {
 
         FlinkRestClient restClient = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs);
         if (!restClient.isHealthy()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行集群连接失败，请检查集群地址或状态: " + cluster.getAddress());
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行时连接失败，请检查运行时地址或状态: " + cluster.getAddress());
         }
 
         String previewId = previewResultStore.createPendingSession();

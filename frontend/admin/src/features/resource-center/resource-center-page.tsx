@@ -145,7 +145,7 @@ export function ResourceCenterPage() {
 
     return {
       detailItems: [
-        ['连接类型', 'Flink Cluster'],
+        ['连接类型', 'Flink 运行时'],
         ['Flink 版本', formatValue(firstCluster?.flinkVersion).toString()],
         ['部署模式', formatValue(firstCluster?.deploymentMode).toString()],
         ['Namespace', formatValue(firstCluster?.namespaceName).toString()],
@@ -179,7 +179,7 @@ export function ResourceCenterPage() {
   async function handleCheckFlinkConnection(row: string[]) {
     const cluster = flinkClusters.find((item) => item.clusterName === row[0]);
     if (!cluster?.id) {
-      return { ok: false, message: `未找到 Flink 集群「${row[0] ?? '-'}」` };
+      return { ok: false, message: `未找到 Flink 运行时「${row[0] ?? '-'}」` };
     }
     const result = await checkFlinkCluster.mutateAsync({ id: cluster.id });
     await clusterSettings.clusters.refetch();
@@ -206,28 +206,28 @@ export function ResourceCenterPage() {
     const data = buildFlinkClusterRequest(columns, form);
     await createFlinkCluster.mutateAsync({ data });
     await clusterSettings.clusters.refetch();
-    return { ok: true, message: `Flink 集群「${data.clusterName}」已添加` };
+    return { ok: true, message: `Flink 运行时「${data.clusterName}」已添加` };
   }
 
   async function handleUpdateFlinkConnection(columns: string[], row: string[], form: string[]): Promise<ConnectionMutationResult> {
     const cluster = flinkClusters.find((item) => item.clusterName === row[0]);
     if (!cluster?.id) {
-      return { ok: false, message: `未找到 Flink 集群「${row[0] ?? '-'}」` };
+      return { ok: false, message: `未找到 Flink 运行时「${row[0] ?? '-'}」` };
     }
     const data = buildFlinkClusterRequest(columns, form, cluster);
     await updateFlinkCluster.mutateAsync({ id: cluster.id, data });
     await clusterSettings.clusters.refetch();
-    return { ok: true, message: `Flink 集群「${data.clusterName}」已更新` };
+    return { ok: true, message: `Flink 运行时「${data.clusterName}」已更新` };
   }
 
   async function handleDeleteFlinkConnection(row: string[]): Promise<ConnectionMutationResult> {
     const cluster = flinkClusters.find((item) => item.clusterName === row[0]);
     if (!cluster?.id) {
-      return { ok: false, message: `未找到 Flink 集群「${row[0] ?? '-'}」` };
+      return { ok: false, message: `未找到 Flink 运行时「${row[0] ?? '-'}」` };
     }
     await deleteFlinkCluster.mutateAsync({ id: cluster.id });
     await clusterSettings.clusters.refetch();
-    return { ok: true, message: `Flink 集群「${cluster.clusterName}」已删除` };
+    return { ok: true, message: `Flink 运行时「${cluster.clusterName}」已删除` };
   }
 
   return (
@@ -288,7 +288,7 @@ function ConnectionResources({
     { key: 'paimon', label: 'Paimon', icon: Database },
     { key: 'fluss', label: 'Fluss 集群', icon: Network },
     { key: 'starrocks', label: 'StarRocks', icon: Server },
-    { key: 'flink', label: 'Flink 集群', icon: Waypoints },
+    { key: 'flink', label: 'Flink 运行时', icon: Waypoints },
   ];
 
   return (
@@ -327,7 +327,7 @@ function ConnectionResources({
         {activeTab === 'flink' ? (
           <ConnectionManagerPanel
             key={`flink-${flinkData.rows.map((row) => row.join('|')).join(';')}`}
-            actionLabel="添加 Flink 集群"
+            actionLabel="添加 Flink 运行时"
             columns={[
               '名称',
               '类型',
@@ -345,7 +345,7 @@ function ConnectionResources({
               '状态',
             ]}
             detailItems={flinkData.detailItems}
-            emptyText="暂无 Flink 集群，请添加真实集群连接。"
+            emptyText="暂无 Flink 运行时，请添加真实运行时连接。"
             fieldOptions={{
               类型: [
                 { label: 'Standalone', value: 'standalone' },
@@ -370,7 +370,7 @@ function ConnectionResources({
             readOnlyColumns={['版本']}
             rows={flinkData.rows}
             stats={flinkData.stats}
-            title="Flink 集群"
+            title="Flink 运行时"
           />
         ) : null}
       </div>

@@ -6,7 +6,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * Flink 集群实体
+ * Flink 运行时实体
  */
 @Data
 @TableName("rf_flink_cluster")
@@ -18,7 +18,7 @@ public class FlinkCluster {
     /** 集群名称 */
     private String clusterName;
 
-    /** 集群类型: standalone / kubernetes */
+    /** 运行时类型: standalone / kubernetes */
     private String clusterType;
 
     /** 部署模式: session / application */

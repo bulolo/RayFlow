@@ -17,8 +17,8 @@ public class FlinkClusterRequest {
     @Size(max = 128, message = "集群名称不能超过 128 字符")
     private String clusterName;
 
-    @NotBlank(message = "集群类型不能为空")
-    @Pattern(regexp = "standalone|kubernetes", message = "集群类型不合法")
+    @NotBlank(message = "运行时类型不能为空")
+    @Pattern(regexp = "standalone|kubernetes", message = "运行时类型不合法")
     private String clusterType;
 
     @Pattern(regexp = "session|application", message = "部署模式不合法")

@@ -41,7 +41,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     private int readTimeoutMs;
 
     /**
-     * 分页查询作业列表，并联动同步活跃作业的 Flink Cluster 状态
+     * 分页查询作业列表，并联动同步活跃作业的 Flink 运行时状态
      */
     public IPage<FlinkJob> pageJobs(Page<FlinkJob> page) {
         return pageJobs(page, null, null, null);
@@ -124,7 +124,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     }
 
     /**
-     * 同步 Flink 集群中的作业运行状态到本地元数据库
+     * 同步 Flink 运行时中的作业运行状态到本地元数据库
      */
     public FlinkJob syncJobStatus(FlinkJob job) {
         if (job.getFlinkJobId() == null || job.getFlinkJobId().isBlank() || job.getClusterId() == null) {

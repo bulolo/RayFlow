@@ -13,7 +13,7 @@ export default function OverviewPage() {
             <h1 className="text-2xl font-bold tracking-tight text-foreground">系统总览</h1>
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            监控 Flink 集群、作业负载和重点运行风险。
+            监控 Flink 运行时、作业负载和重点运行风险。
           </p>
         </div>
       </div>
