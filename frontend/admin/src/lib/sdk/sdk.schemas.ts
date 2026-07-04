@@ -511,6 +511,47 @@ export interface FlinkJobRequest {
   dependencyRefs?: string;
 }
 
+export interface FlinkJarResourceRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  resourceName: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  resourceVersion?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  purpose?: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  compatibleFlinkVersion?: string;
+  /** @pattern LOCAL|S3|HTTP */
+  storageType?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  storageUri: string;
+  /** @pattern RUNTIME|JOB|SQL_GATEWAY */
+  bindingScope?: string;
+  boundRuntimeId?: number;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  checksum?: string;
+  /** @pattern ACTIVE|INACTIVE */
+  status?: string;
+  description?: string;
+}
+
 export interface UserCreateRequest {
   /**
      * @minLength 0
@@ -870,6 +911,28 @@ export interface PageResponseFlinkJobResponse {
   pagination?: Pagination;
 }
 
+export interface FlinkJarResourceResponse {
+  id?: number;
+  resourceName?: string;
+  resourceVersion?: string;
+  purpose?: string;
+  compatibleFlinkVersion?: string;
+  storageType?: string;
+  storageUri?: string;
+  bindingScope?: string;
+  boundRuntimeId?: number;
+  checksum?: string;
+  status?: string;
+  description?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PageResponseFlinkJarResourceResponse {
+  list?: FlinkJarResourceResponse[];
+  pagination?: Pagination;
+}
+
 export type UpdateVariable400 = { [key: string]: unknown };
 
 export type UpdateVariable500 = { [key: string]: unknown };
@@ -1037,6 +1100,22 @@ export type DeleteFlinkJob200 = { [key: string]: unknown };
 export type DeleteFlinkJob400 = { [key: string]: unknown };
 
 export type DeleteFlinkJob500 = { [key: string]: unknown };
+
+export type GetFlinkJarResource400 = { [key: string]: unknown };
+
+export type GetFlinkJarResource500 = { [key: string]: unknown };
+
+export type UpdateFlinkJarResource200 = { [key: string]: unknown };
+
+export type UpdateFlinkJarResource400 = { [key: string]: unknown };
+
+export type UpdateFlinkJarResource500 = { [key: string]: unknown };
+
+export type DeleteFlinkJarResource200 = { [key: string]: unknown };
+
+export type DeleteFlinkJarResource400 = { [key: string]: unknown };
+
+export type DeleteFlinkJarResource500 = { [key: string]: unknown };
 
 export type ListVariablesParams = {
 is_pager?: number;
@@ -1278,6 +1357,22 @@ export type CancelFlinkJob200 = { [key: string]: unknown };
 export type CancelFlinkJob400 = { [key: string]: unknown };
 
 export type CancelFlinkJob500 = { [key: string]: unknown };
+
+export type ListFlinkJarResourcesParams = {
+is_pager?: number;
+page?: number;
+size?: number;
+};
+
+export type ListFlinkJarResources400 = { [key: string]: unknown };
+
+export type ListFlinkJarResources500 = { [key: string]: unknown };
+
+export type CreateFlinkJarResource200 = { [key: string]: unknown };
+
+export type CreateFlinkJarResource400 = { [key: string]: unknown };
+
+export type CreateFlinkJarResource500 = { [key: string]: unknown };
 
 export type Logout200 = { [key: string]: unknown };
 

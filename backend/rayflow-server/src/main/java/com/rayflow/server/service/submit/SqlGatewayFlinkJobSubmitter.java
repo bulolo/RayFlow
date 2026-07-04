@@ -5,6 +5,8 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.service.FlinkJarResourceService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -15,7 +17,10 @@ import java.util.Locale;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
+
+    private final FlinkJarResourceService flinkJarResourceService;
 
     @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
     private int connectTimeoutMs;
@@ -38,6 +43,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         FlinkSqlGatewayClient client = new FlinkSqlGatewayClient(cluster.getGatewayAddress(), connectTimeoutMs, readTimeoutMs);
         String sessionHandle = client.openSession("rayflow-submit-session-" + job.getId());
         try {
+            executeDependencyJars(client, sessionHandle, job);
             executePipelineNameSet(client, sessionHandle, job.getJobName());
             FlinkSqlStatementInspector.SqlAnalysis sqlAnalysis = FlinkSqlStatementInspector.analyze(job.getContent());
             List<String> ddlOrSetStatements = new ArrayList<>();
@@ -94,6 +100,16 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink Gateway 提交失败: " + e.getMessage());
         } finally {
             client.closeSession(sessionHandle);
+        }
+    }
+
+    private void executeDependencyJars(FlinkSqlGatewayClient client, String sessionHandle, FlinkJob job) {
+        List<String> jarUris = flinkJarResourceService.resolveActiveStorageUrisForTenant(job.getDependencyRefs(), job.getTenantId());
+        for (String jarUri : jarUris) {
+            String statement = "ADD JAR '" + escapeSqlLiteral(jarUri) + "'";
+            String opHandle = client.executeStatement(sessionHandle, statement);
+            waitOperationFinished(client, sessionHandle, opHandle, 30000);
+            log.info("SQL Gateway Submitter: dependency jar added to session, jobId={}, uri={}", job.getId(), jarUri);
         }
     }
 

@@ -161,6 +161,25 @@ ALTER TABLE rf_flink_job
     ADD COLUMN IF NOT EXISTS target_flink_version VARCHAR(32),
     ADD COLUMN IF NOT EXISTS dependency_refs TEXT;
 
+CREATE TABLE IF NOT EXISTS rf_flink_jar_resource (
+    id                       BIGSERIAL PRIMARY KEY,
+    resource_name            VARCHAR(128) NOT NULL,
+    resource_version         VARCHAR(64)  NOT NULL DEFAULT '1.0.0',
+    purpose                  VARCHAR(128),
+    compatible_flink_version VARCHAR(64)  NOT NULL DEFAULT '2.x',
+    storage_type             VARCHAR(32)  NOT NULL DEFAULT 'LOCAL',
+    storage_uri              VARCHAR(512) NOT NULL,
+    binding_scope            VARCHAR(32)  NOT NULL DEFAULT 'JOB',
+    bound_runtime_id         BIGINT,
+    checksum                 VARCHAR(128),
+    status                   VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
+    description              TEXT,
+    tenant_id                BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at               TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at               TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted                  INT          NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_scheduler_workflow_tenant ON rf_scheduler_workflow(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_workflow_status ON rf_scheduler_workflow(status);
 CREATE INDEX IF NOT EXISTS idx_scheduler_node_workflow ON rf_scheduler_workflow_node(workflow_id);
@@ -172,8 +191,11 @@ CREATE INDEX IF NOT EXISTS idx_scheduler_execution_tenant ON rf_scheduler_execut
 CREATE INDEX IF NOT EXISTS idx_scheduler_execution_log_execution ON rf_scheduler_execution_log(execution_id, id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_execution_log_tenant ON rf_scheduler_execution_log(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_model_provider_tenant ON rf_model_provider_config(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_flink_jar_resource_tenant ON rf_flink_jar_resource(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_flink_jar_resource_runtime ON rf_flink_jar_resource(bound_runtime_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_node_key ON rf_scheduler_workflow_node(workflow_id, node_key) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_edge ON rf_scheduler_workflow_edge(workflow_id, from_node_key, to_node_key) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_variable ON rf_scheduler_workflow_variable(workflow_id, variable_key) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_version ON rf_scheduler_workflow_version(workflow_id, version_no) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_model_provider_tenant ON rf_model_provider_config(tenant_id) WHERE deleted = 0;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_jar_resource_name_version ON rf_flink_jar_resource(tenant_id, resource_name, resource_version) WHERE deleted = 0;

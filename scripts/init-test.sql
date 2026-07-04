@@ -387,6 +387,60 @@ WHERE NOT EXISTS (
   );
 
 -- ------------------------------------------------------------------------------
+-- Flink JAR 资源
+-- ------------------------------------------------------------------------------
+UPDATE rf_flink_jar_resource
+SET
+  resource_version = '1.0.0',
+  purpose = 'SQL Runner 公共依赖示例',
+  compatible_flink_version = '2.x',
+  storage_type = 'LOCAL',
+  storage_uri = '/opt/flink/lib/rayflow-deps/rayflow-demo-connector.jar',
+  binding_scope = 'JOB',
+  bound_runtime_id = NULL,
+  checksum = NULL,
+  status = 'ACTIVE',
+  description = '示例 JAR 资源，用于验证资源中心依赖管理闭环',
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE resource_name = 'rayflow-demo-connector'
+  AND tenant_id = :default_tenant_id;
+
+INSERT INTO rf_flink_jar_resource (
+  resource_name,
+  resource_version,
+  purpose,
+  compatible_flink_version,
+  storage_type,
+  storage_uri,
+  binding_scope,
+  bound_runtime_id,
+  checksum,
+  status,
+  description,
+  tenant_id
+)
+SELECT
+  'rayflow-demo-connector',
+  '1.0.0',
+  'SQL Runner 公共依赖示例',
+  '2.x',
+  'LOCAL',
+  '/opt/flink/lib/rayflow-deps/rayflow-demo-connector.jar',
+  'JOB',
+  NULL,
+  NULL,
+  'ACTIVE',
+  '示例 JAR 资源，用于验证资源中心依赖管理闭环',
+  :default_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_flink_jar_resource r
+  WHERE r.resource_name = 'rayflow-demo-connector'
+    AND r.tenant_id = :default_tenant_id
+);
+
+-- ------------------------------------------------------------------------------
 -- Flink 作业
 -- ------------------------------------------------------------------------------
 

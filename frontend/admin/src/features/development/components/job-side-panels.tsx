@@ -1,10 +1,16 @@
 'use client';
 
 import { Camera, FileCode2, Play, Save, Square } from 'lucide-react';
-import type { FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
+import { useMemo } from 'react';
+import {
+  type FlinkJobResponse,
+  type FlinkJobRequest,
+  useListFlinkJarResources,
+} from '@/shared/api/generated';
 import { Button, Field, SelectField, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
 import { EditorToolButton, getJobStatusMeta, InfoRow, Badge } from '@/features/development/components/job-editor-shared';
+import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 import { statusTone } from '@/lib/mock';
 
 interface JarConfigPanelProps {
@@ -213,6 +219,28 @@ export function SettingsPanel({
   groupOptions: string[];
   onChange: (value: FlinkJobRequest) => void;
 }) {
+  const hasToken = useAuthTokenState();
+  const jarResources = useListFlinkJarResources(undefined, { query: { enabled: hasToken, refetchOnMount: 'always' } });
+  const activeJarResources = useMemo(
+    () => (jarResources.data?.list ?? []).filter((resource) => resource.status === 'ACTIVE' && resource.id),
+    [jarResources.data?.list],
+  );
+  const selectedDependencyIds = useMemo(
+    () => new Set((draft.dependencyRefs ?? '').split(',').map((value) => value.trim()).filter(Boolean)),
+    [draft.dependencyRefs],
+  );
+
+  function toggleDependency(resourceId: number) {
+    const nextIds = new Set(selectedDependencyIds);
+    const idValue = String(resourceId);
+    if (nextIds.has(idValue)) {
+      nextIds.delete(idValue);
+    } else {
+      nextIds.add(idValue);
+    }
+    onChange({ ...draft, dependencyRefs: Array.from(nextIds).join(',') });
+  }
+
   return (
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
       <div className="mb-3 border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">作业参数配置</div>
@@ -290,12 +318,31 @@ export function SettingsPanel({
           />
         ) : null}
         <Field label="启动参数" value={draft.args ?? ''} onChange={(event) => onChange({ ...draft, args: event.target.value })} />
-        <Field
-          label="依赖资源引用"
-          value={draft.dependencyRefs ?? ''}
-          onChange={(event) => onChange({ ...draft, dependencyRefs: event.target.value })}
-          placeholder="后续关联资源中心 JAR 资源 ID，多个用逗号分隔"
-        />
+        <div>
+          <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">JAR 依赖资源</div>
+          <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border bg-white p-2">
+            {activeJarResources.length > 0 ? (
+              activeJarResources.map((resource) => {
+                const idValue = String(resource.id);
+                const checked = selectedDependencyIds.has(idValue);
+                return (
+                  <label key={resource.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      className="h-3.5 w-3.5 rounded border-border text-primary focus:ring-primary/20"
+                      checked={checked}
+                      onChange={() => resource.id && toggleDependency(resource.id)}
+                    />
+                    <span className="min-w-0 flex-1 truncate">{resource.resourceName}</span>
+                    <span className="shrink-0 text-slate-400">{resource.resourceVersion ?? '1.0.0'}</span>
+                  </label>
+                );
+              })
+            ) : (
+              <div className="px-2 py-2 text-xs font-medium text-muted-foreground">资源中心暂无启用的 JAR 资源</div>
+            )}
+          </div>
+        </div>
         <Field label="Savepoint 恢复路径" value={draft.savepointPath ?? ''} onChange={(event) => onChange({ ...draft, savepointPath: event.target.value })} />
         <Field label="描述" value={draft.description ?? ''} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
       </div>
