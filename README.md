@@ -56,9 +56,9 @@ RayFlow 是一个面向流处理与流式数据湖的统一开发与任务管理
   - 运维大表格支持实时状态轮询更新，每 3 秒自动拉取，状态与 Flink Job ID 瞬时自动更新，无需手动刷新。
   - 在启动、取消、保存、删除、移动等所有变更成功后，强制同时触发 jobs 目录树与 opsJobs 大表格刷新。
   - 单作业操作 Loading 反馈与行操作锁定：执行启动、停止、保存点、删除操作时，对应的操作按钮会转化为旋转 `Loader2` 动画；在操作期间，该作业行的所有其他操作按钮会被自动 `disabled` 锁定，彻底防并发误触。
-- **🌐 本域 Nginx 统一反向代理访问 Flink UI**：
-  - 支持不带 hosts 配置、通过平台本域路径 `/flink-ui/` 代理跨网络访问 Flink Web UI。
-  - 支持 301 自动补齐斜杠重定向（防止静态资源相对路径加载时丢失端口号），以及利用 Referer 头部动态拦截转发 `/jobs`、`/applications` 接口，解决网络阻隔的同时防范主站路由污染。
+- **🌐 Flink UI 跳转**：
+  - 作业运行后可从 Flink Job ID 直接跳转到对应运行时的 Flink Web UI。
+  - Flink UI 地址来自资源中心配置的 Flink 运行时 REST 地址，生产环境应确保该地址对浏览器可访问。
 - **自适应 Flink 2.x 新路由**：
   - 智能对接 Flink 2.3.0 最新路由规范。处于运行态（`RUNNING`）的作业自动路由至 `/#/job/running/` 详情；处于完成态（`FINISHED` 等）的作业自动路由至 `/#/job/completed/` 详情。
 - **🌊 Fluss & Paimon 湖仓集成**：
@@ -70,7 +70,7 @@ RayFlow 是一个面向流处理与流式数据湖的统一开发与任务管理
 ## 🎯 项目亮点
  
 - ✅ **开箱即用**: `make dev-init` + `make dev-up` 一键在本地拉起主开发环境（默认包含 Admin 前端、Docs 文档站、Nginx 反代、Spring Boot 后端、Postgres 数据库、Redis 缓存与 Flink；Website 官网按需单独启动）。
-- ✅ **本域 Flink UI 统一网关代理**: 彻底破除本地容器环境网络阻隔，无需配置任何本地 hosts，本域端口无缝透传并智能适配 Flink 2.x 最新的运行态/完成态路由结构。
+- ✅ **Flink UI 跳转**: 基于资源中心配置的运行时 REST 地址生成 Flink Web UI 链接，并适配 Flink 2.x 的运行态/完成态路由结构。
 - ✅ **类型安全**: 前后端全流程类型强绑定，前端通过 Orval 与自定义 Fetch 拦截器自动生成强类型 API SDK，网络故障具备被动式报错能力，质量极佳。
 - ✅ **现代企业友好型 UI**: 前端管理后台完全重塑为 Next.js 16 App Router + TailwindCSS 架构，配备精致的 Sonner 弹窗提示与全局异常隔离边界（Error Boundary），代码编辑器行号采用高对比亮色定制覆盖。
 - ✅ **物理级隔离与脱水**: 支持 `make sync-ce` 与 `make publish-ce-github` 开源同步引擎，在 `ee`（企业版）分支下开发，一键完成私有脚本脱水过滤并发布至 GitHub 开源版。
@@ -279,16 +279,10 @@ make migration-verify
 **Q: 启动后报错 "failed to fetch oauth token: EOF" 或下载 Docker 镜像失败？**  
 A: 这是由于本地 Docker 无法直接连通上游 Hub服务导致。请尝试在 Docker Desktop 中配置国内镜像加速器，或配置系统网络代理。
  
-**Q: Nginx 启动失败，报错 "resolver directive is not allowed here"？**  
-A: 请确保 Nginx 配置文件 `deploy/nginx/default.conf` 中，`resolver` 声明在了顶级 `server` 作用域内，而没有被错误地写入 `if` 块中。
- 
 **Q: 点击 Flink Job ID 后打不开 Flink UI 页面？**  
 A: 
 - 检查当前 Flink 任务的状态（若尚未生成 Job ID，则为不可点击状态）。
-- 前端跳转会自动路由到 `/flink-ui/{host}/{port}/` 本域子路径。请确保在本地开发环境启动时，您已在终端中通过下述命令重启过一次 Nginx 服务：
-  ```bash
-  docker compose -f docker-compose.dev.yml restart nginx
-  ```
+- 检查资源中心里该 Flink 运行时的 REST 地址是否能被浏览器直接访问，例如开发环境通常是 `http://localhost:8081`，容器内部地址如 `http://flink-jobmanager:8081` 不适合作为浏览器跳转地址。
  
 ---
  

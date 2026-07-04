@@ -67,10 +67,23 @@ make dev-clean
 
 ## 生产 Compose
 
-`deploy/docker-compose.yml` 是生产部署模板。生产环境应显式配置外部 S3/RustFS/MinIO 兼容服务，并通过环境变量传给后端：
+`deploy/docker-compose.yml` 是生产部署模板，包含后端、Admin、Nginx、PostgreSQL、Redis、RustFS 和内置 Flink。
+
+生产 Compose 默认也会启动 RustFS，并通过一次性 `rustfs-init` 容器创建 Bucket：
+
+- `rayflow-artifacts`：Flink JAR 资源和作业依赖。
+- `rayflow-lake`：Paimon / Lakehouse 示例或后续数据湖路径。
+
+必须显式配置 S3 凭证和核心密钥：
 
 - `RAYFLOW_ARTIFACT_S3_ENDPOINT`
 - `RAYFLOW_ARTIFACT_S3_ACCESS_KEY`
 - `RAYFLOW_ARTIFACT_S3_SECRET_KEY`
 - `RAYFLOW_ARTIFACT_S3_BUCKET`
 - `RAYFLOW_ARTIFACT_S3_REGION`
+- `DB_PASSWORD`
+- `JWT_SECRET`
+
+内置 Flink 会启用 S3 filesystem 插件，并使用同一套 S3 配置，使 JAR 作业、SQL REST `classpaths`、SQL Gateway `ADD JAR` 和 Paimon S3 Warehouse 使用同一个对象存储。
+
+如果生产使用外部 S3/MinIO/RustFS，可以保留环境变量指向外部服务，并按需移除 Compose 内置的 `rustfs` 与 `rustfs-init` 服务；Bucket 需要由运维提前创建。

@@ -24,12 +24,12 @@ export const config = {
   /*
    * 匹配除以下项之外的所有路径:
    * - api (后端 API 路径)
-   * - doc.html, v3/api-docs, webjars (Swagger API 调试文档路径)
+   * - doc.html, v3/api-docs, swagger-ui, webjars (API 文档路径)
    * - _next/static (编译生成的静态页面 CSS/JS)
    * - _next/image (Next.js 优化图片)
    * - favicon.ico, logo.png 等各种后缀的静态文件资产
    */
   matcher: [
-    '/((?!api|doc.html|v3/api-docs|webjars|_next/static|_next/image|favicon.ico|.*\\.png$|.*\\.ico$).*)',
+    '/((?!api|doc.html|v3/api-docs|swagger-ui|webjars|_next/static|_next/image|favicon.ico|.*\\.png$|.*\\.ico$).*)',
   ],
 };

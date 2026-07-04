@@ -96,12 +96,13 @@
 | `PUT` | `/model-provider` | 保存模型提供商配置。 |
 | `POST` | `/model-provider/test` | 测试模型提供商配置。 |
 
-## OpenAPI
+## API 文档
 
 开发环境可访问：
 
-- Swagger UI：`http://localhost:3000/doc.html`
-- OpenAPI JSON：`http://localhost:3000/v3/api-docs`
+- Knife4j UI：`http://localhost:3000/doc.html`
+- Swagger UI：`http://localhost:3000/swagger-ui/index.html`
+- OpenAPI 3 JSON：`http://localhost:3000/v3/api-docs`
 
 前端 SDK 生成：
 

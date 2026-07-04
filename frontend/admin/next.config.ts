@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
       { source: '/api/:path*', destination: `${proxyTarget}/api/:path*` },
       { source: '/doc.html', destination: `${proxyTarget}/doc.html` },
       { source: '/v3/api-docs/:path*', destination: `${proxyTarget}/v3/api-docs/:path*` },
+      { source: '/swagger-ui/:path*', destination: `${proxyTarget}/swagger-ui/:path*` },
+      { source: '/swagger-ui.html', destination: `${proxyTarget}/swagger-ui.html` },
       { source: '/webjars/:path*', destination: `${proxyTarget}/webjars/:path*` },
     ];
   },
