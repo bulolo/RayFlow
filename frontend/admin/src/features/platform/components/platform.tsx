@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Building2, Server, ShieldCheck } from 'lucide-react';
-import { PlatformClusters } from './platform-clusters';
+import { PlatformRuntimes } from './platform-runtimes';
 import { Tenants } from './tenants';
 import { useUIStore } from '@/stores/ui-store';
 import { SettingsShell, type SettingsTab } from '@/features/settings/components';
@@ -19,8 +19,8 @@ const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
   },
   {
     key: 'clusters',
-    label: '内置集群',
-    description: '平台共享集群查看与连通性巡检',
+    label: '内置运行时',
+    description: '平台共享运行时查看与连通性巡检',
     group: '资源',
     icon: Server,
   },
@@ -43,7 +43,7 @@ export function Platform() {
       tabs={platformTabs}
     >
       {activeTab === 'tenants' && <Tenants />}
-      {activeTab === 'clusters' && <PlatformClusters />}
+      {activeTab === 'clusters' && <PlatformRuntimes />}
     </SettingsShell>
   );
 }

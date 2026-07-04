@@ -18,11 +18,11 @@
 | `POST` | `/flink/jobs/{id}/cancel` | 取消指定作业。 |
 | `POST` | `/flink/jobs/{id}/savepoints` | 触发 Savepoint 请求。 |
 
-## Flink 集群
+## Flink 运行时
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/flink/clusters` | 查询集群列表。 |
+| `GET` | `/flink/runtimes` | 查询运行时列表。 |
 
 ## 任务编排 (Scheduler)
 

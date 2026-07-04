@@ -1,1 +1,1 @@
-export { Platform, PlatformClusters, Tenants } from './components';
+export { Platform, PlatformRuntimes, Tenants } from './components';

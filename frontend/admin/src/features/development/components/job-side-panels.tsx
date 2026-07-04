@@ -48,7 +48,7 @@ export function JarConfigPanel({
           </Tooltip>
           {clusterName ? (
             <span className="hidden shrink-0 rounded border border-border bg-zinc-50 px-2 py-0.5 text-[9px] font-bold text-muted-foreground md:inline-block">
-              集群: {clusterName}
+              运行时: {clusterName}
             </span>
           ) : null}
           {statusMeta ? (

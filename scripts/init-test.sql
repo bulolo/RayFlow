@@ -285,7 +285,7 @@ WHERE NOT EXISTS (
 );
 
 -- ------------------------------------------------------------------------------
--- Flink 集群
+-- Flink 运行时
 -- ------------------------------------------------------------------------------
 UPDATE rf_flink_cluster
 SET
@@ -294,7 +294,7 @@ SET
   gateway_address = 'http://flink-sql-gateway:8083',
   status = 'RUNNING',
   flink_version = '2.3.0',
-  description = '内置 Flink Cluster',
+  description = '内置 Flink Runtime',
   gateway_status = 'RUNNING',
   cluster_scope = 'PLATFORM',
   tenant_id = NULL,
@@ -322,7 +322,7 @@ SELECT
   'http://flink-sql-gateway:8083',
   'RUNNING',
   '2.3.0',
-  '内置 Flink Cluster',
+  '内置 Flink Runtime',
   'RUNNING',
   'PLATFORM',
   NULL
@@ -347,7 +347,7 @@ SET
   gateway_address = NULL,
   status = 'RUNNING',
   flink_version = '2.3.0',
-  description = '测试 Flink Cluster',
+  description = '测试 Flink Runtime',
   gateway_status = 'NOT_CONFIGURED',
   cluster_scope = 'TENANT',
   tenant_id = :default_tenant_id,
@@ -375,7 +375,7 @@ SELECT
   NULL,
   'RUNNING',
   '2.3.0',
-  '测试 Flink Cluster',
+  '测试 Flink Runtime',
   'NOT_CONFIGURED',
   'TENANT',
   :default_tenant_id

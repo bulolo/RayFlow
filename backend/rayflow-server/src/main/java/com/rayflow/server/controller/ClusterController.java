@@ -29,13 +29,13 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Tag(name = "Flink Runtime Management")
 @RestController
-@RequestMapping("/api/flink/clusters")
+@RequestMapping("/api/flink/runtimes")
 @RequiredArgsConstructor
 public class ClusterController {
 
     private final FlinkClusterService clusterService;
 
-    @Operation(summary = "获取运行时列表", operationId = "listFlinkClusters")
+    @Operation(summary = "获取运行时列表", operationId = "listFlinkRuntimes")
     @GetMapping
     public R<PageResponse<FlinkClusterResponse>> list(
             @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
@@ -50,33 +50,33 @@ public class ClusterController {
         return R.ok(PageResponse.from(clusters, FlinkClusterResponse::from));
     }
 
-    @Operation(summary = "获取运行时详情", operationId = "getFlinkCluster")
+    @Operation(summary = "获取运行时详情", operationId = "getFlinkRuntime")
     @GetMapping("/{id}")
     public R<FlinkClusterResponse> detail(@PathVariable Long id) {
         return R.ok(FlinkClusterResponse.from(clusterService.getRequired(id)));
     }
 
-    @Operation(summary = "添加运行时", operationId = "createFlinkCluster")
+    @Operation(summary = "添加运行时", operationId = "createFlinkRuntime")
     @PostMapping
     public R<Void> create(@Valid @RequestBody FlinkClusterRequest request) {
         clusterService.createCluster(toEntity(request));
         return R.ok();
     }
 
-    @Operation(summary = "更新运行时", operationId = "updateFlinkCluster")
+    @Operation(summary = "更新运行时", operationId = "updateFlinkRuntime")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlinkClusterRequest request) {
         clusterService.updateCluster(id, toEntity(request));
         return R.ok();
     }
 
-    @Operation(summary = "检查运行时连通性", operationId = "checkFlinkCluster")
+    @Operation(summary = "检查运行时连通性", operationId = "checkFlinkRuntime")
     @PostMapping("/{id}:check")
     public R<FlinkClusterCheckResponse> check(@PathVariable Long id) {
         return R.ok(clusterService.checkCluster(id));
     }
 
-    @Operation(summary = "删除运行时", operationId = "deleteFlinkCluster")
+    @Operation(summary = "删除运行时", operationId = "deleteFlinkRuntime")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
         clusterService.deleteCluster(id);

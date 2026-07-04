@@ -9,9 +9,9 @@ import { Button } from '@/components/ui';
 import { SectionCard, SectionHeader } from '@/features/settings/components';
 import { getErrorMessage } from '@/lib/error-message';
 import {
-  type FlinkClusterResponse,
-  useCheckFlinkCluster,
-  useListFlinkClusters,
+  type FlinkRuntimeResponse,
+  useCheckFlinkRuntime,
+  useListFlinkRuntimes,
 } from '@/shared/api/generated';
 
 function statusDot(status?: string) {
@@ -28,41 +28,41 @@ function statusLabel(status?: string) {
   return '未知';
 }
 
-export function PlatformClusters() {
-  const clusters = useListFlinkClusters();
-  const checkCluster = useCheckFlinkCluster();
+export function PlatformRuntimes() {
+  const clusters = useListFlinkRuntimes();
+  const checkCluster = useCheckFlinkRuntime();
 
   const data = useMemo(
     () => (clusters.data?.list ?? []).filter((item) => item.clusterScope === 'PLATFORM'),
     [clusters.data],
   );
 
-  const handleCheck = useCallback(async (cluster: FlinkClusterResponse) => {
+  const handleCheck = useCallback(async (cluster: FlinkRuntimeResponse) => {
     if (!cluster.id) return;
     try {
       const result = await checkCluster.mutateAsync({ id: cluster.id });
       void clusters.refetch();
       if (result.clusterReachable) {
         if (result.gatewayStatus === 'RUNNING') {
-          toast.success(`平台集群「${cluster.clusterName}」和 SQL Gateway 连接正常`);
+          toast.success(`平台运行时「${cluster.clusterName}」和 SQL Gateway 连接正常`);
         } else if (result.gatewayStatus === 'UNREACHABLE') {
-          toast.warning(`平台集群「${cluster.clusterName}」连接正常，但 SQL Gateway 不可用`);
+          toast.warning(`平台运行时「${cluster.clusterName}」连接正常，但 SQL Gateway 不可用`);
         } else {
-          toast.success(`平台集群「${cluster.clusterName}」连接正常，未配置 SQL Gateway`);
+          toast.success(`平台运行时「${cluster.clusterName}」连接正常，未配置 SQL Gateway`);
         }
       } else {
-        toast.error(`平台集群「${cluster.clusterName}」连接失败，请检查服务地址`);
+        toast.error(`平台运行时「${cluster.clusterName}」连接失败，请检查服务地址`);
       }
     } catch (error) {
-      toast.error(getErrorMessage(error, '检查平台集群失败'));
+      toast.error(getErrorMessage(error, '检查平台运行时失败'));
     }
   }, [checkCluster, clusters]);
 
-  const columns = useMemo<ColumnDef<FlinkClusterResponse>[]>(
+  const columns = useMemo<ColumnDef<FlinkRuntimeResponse>[]>(
     () => [
       {
         accessorKey: 'clusterName',
-        header: '集群名称',
+        header: '运行时名称',
         cell: ({ row }) => <span className="font-semibold text-foreground">{row.original.clusterName || '-'}</span>,
       },
       { accessorKey: 'clusterType', header: '部署类型' },
@@ -119,12 +119,12 @@ export function PlatformClusters() {
   return (
     <div className="w-full space-y-6">
       <SectionHeader
-        title="内置集群"
-        description="平台共享集群在此统一查看和巡检，租户侧只读引用，不在这里做日常编辑。"
+        title="内置运行时"
+        description="平台共享运行时在此统一查看和巡检，租户侧只读引用，不在这里做日常编辑。"
       />
-      <SectionCard title="平台共享集群">
+      <SectionCard title="平台共享运行时">
         <div className="p-5">
-          <DataTable columns={columns} data={data} searchPlaceholder="搜索平台集群" />
+          <DataTable columns={columns} data={data} searchPlaceholder="搜索平台运行时" />
         </div>
       </SectionCard>
     </div>

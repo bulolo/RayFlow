@@ -26,7 +26,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
     @Override
     public String submit(FlinkJob job, FlinkCluster cluster) {
         if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该集群未配置 SQL Gateway 地址，无法使用 SQL_GATEWAY 提交方式");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该运行时未配置 SQL Gateway 地址，无法使用 SQL_GATEWAY 提交方式");
         }
         if (!"SQL".equalsIgnoreCase(job.getJobType())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL Gateway 提交方式仅支持 SQL 类型的作业");

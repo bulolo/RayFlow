@@ -1,1 +1,1 @@
-export { useClusterSettings } from './use-cluster-settings';
+export { useRuntimeSettings } from './use-runtime-settings';

@@ -1479,6 +1479,168 @@
         }
       }
     },
+    "/api/flink/runtimes/{id}": {
+      "get": {
+        "tags": [
+          "Flink Runtime Management"
+        ],
+        "summary": "获取运行时详情",
+        "operationId": "getFlinkRuntime",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkRuntimeResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Flink Runtime Management"
+        ],
+        "summary": "更新运行时",
+        "operationId": "updateFlinkRuntime",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlinkRuntimeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Flink Runtime Management"
+        ],
+        "summary": "删除运行时",
+        "operationId": "deleteFlinkRuntime",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/flink/jobs/{id}": {
       "get": {
         "tags": [
@@ -1596,168 +1758,6 @@
         ],
         "summary": "删除作业",
         "operationId": "deleteFlinkJob",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/clusters/{id}": {
-      "get": {
-        "tags": [
-          "Flink Runtime Management"
-        ],
-        "summary": "获取运行时详情",
-        "operationId": "getFlinkCluster",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkClusterResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Flink Runtime Management"
-        ],
-        "summary": "更新运行时",
-        "operationId": "updateFlinkCluster",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkClusterRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Flink Runtime Management"
-        ],
-        "summary": "删除运行时",
-        "operationId": "deleteFlinkCluster",
         "parameters": [
           {
             "name": "id",
@@ -3528,6 +3528,180 @@
         }
       }
     },
+    "/api/flink/runtimes": {
+      "get": {
+        "tags": [
+          "Flink Runtime Management"
+        ],
+        "summary": "获取运行时列表",
+        "operationId": "listFlinkRuntimes",
+        "parameters": [
+          {
+            "name": "is_pager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseFlinkRuntimeResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Flink Runtime Management"
+        ],
+        "summary": "添加运行时",
+        "operationId": "createFlinkRuntime",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlinkRuntimeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/runtimes/{id}:check": {
+      "post": {
+        "tags": [
+          "Flink Runtime Management"
+        ],
+        "summary": "检查运行时连通性",
+        "operationId": "checkFlinkRuntime",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkRuntimeCheckResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/flink/jobs": {
       "get": {
         "tags": [
@@ -3884,180 +4058,6 @@
               "*/*": {
                 "schema": {
                   "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/clusters": {
-      "get": {
-        "tags": [
-          "Flink Runtime Management"
-        ],
-        "summary": "获取运行时列表",
-        "operationId": "listFlinkClusters",
-        "parameters": [
-          {
-            "name": "is_pager",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 0
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 1
-            }
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 10
-            }
-          }
-        ],
-        "responses": {
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResponseFlinkClusterResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Flink Runtime Management"
-        ],
-        "summary": "添加运行时",
-        "operationId": "createFlinkCluster",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkClusterRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/clusters/{id}:check": {
-      "post": {
-        "tags": [
-          "Flink Runtime Management"
-        ],
-        "summary": "检查运行时连通性",
-        "operationId": "checkFlinkCluster",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkClusterCheckResponse"
                 }
               }
             }
@@ -5341,83 +5341,7 @@
           }
         }
       },
-      "FlinkJobRequest": {
-        "required": [
-          "jobName"
-        ],
-        "type": "object",
-        "properties": {
-          "jobName": {
-            "maxLength": 256,
-            "minLength": 0,
-            "type": "string"
-          },
-          "jobGroup": {
-            "maxLength": 128,
-            "minLength": 0,
-            "type": "string"
-          },
-          "jobType": {
-            "pattern": "JAR|SQL",
-            "type": "string"
-          },
-          "submitType": {
-            "pattern": "REST|SQL_GATEWAY|K8S_APPLICATION",
-            "type": "string"
-          },
-          "executionMode": {
-            "pattern": "standalone|k8s-application",
-            "type": "string"
-          },
-          "clusterId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "content": {
-            "type": "string"
-          },
-          "mainClass": {
-            "type": "string"
-          },
-          "args": {
-            "type": "string"
-          },
-          "flinkConfig": {
-            "type": "string"
-          },
-          "parallelism": {
-            "maximum": 1024,
-            "minimum": 1,
-            "type": "integer",
-            "format": "int32"
-          },
-          "description": {
-            "type": "string"
-          },
-          "savepointPath": {
-            "type": "string"
-          },
-          "applicationImage": {
-            "maxLength": 256,
-            "minLength": 0,
-            "type": "string"
-          },
-          "jarUri": {
-            "maxLength": 512,
-            "minLength": 0,
-            "type": "string"
-          },
-          "targetFlinkVersion": {
-            "maxLength": 32,
-            "minLength": 0,
-            "type": "string"
-          },
-          "dependencyRefs": {
-            "type": "string"
-          }
-        }
-      },
-      "FlinkClusterRequest": {
+      "FlinkRuntimeRequest": {
         "required": [
           "address",
           "clusterName",
@@ -5500,6 +5424,82 @@
             "type": "string"
           },
           "description": {
+            "type": "string"
+          }
+        }
+      },
+      "FlinkJobRequest": {
+        "required": [
+          "jobName"
+        ],
+        "type": "object",
+        "properties": {
+          "jobName": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobGroup": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobType": {
+            "pattern": "JAR|SQL",
+            "type": "string"
+          },
+          "submitType": {
+            "pattern": "REST|SQL_GATEWAY|K8S_APPLICATION",
+            "type": "string"
+          },
+          "executionMode": {
+            "pattern": "standalone|k8s-application",
+            "type": "string"
+          },
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "content": {
+            "type": "string"
+          },
+          "mainClass": {
+            "type": "string"
+          },
+          "args": {
+            "type": "string"
+          },
+          "flinkConfig": {
+            "type": "string"
+          },
+          "parallelism": {
+            "maximum": 1024,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": {
+            "type": "string"
+          },
+          "savepointPath": {
+            "type": "string"
+          },
+          "applicationImage": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jarUri": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          },
+          "targetFlinkVersion": {
+            "maxLength": 32,
+            "minLength": 0,
+            "type": "string"
+          },
+          "dependencyRefs": {
             "type": "string"
           }
         }
@@ -5736,6 +5736,23 @@
           }
         }
       },
+      "FlinkRuntimeCheckResponse": {
+        "type": "object",
+        "properties": {
+          "clusterReachable": {
+            "type": "boolean"
+          },
+          "clusterStatus": {
+            "type": "string"
+          },
+          "gatewayStatus": {
+            "type": "string"
+          },
+          "flinkVersion": {
+            "type": "string"
+          }
+        }
+      },
       "FlinkJobResponse": {
         "type": "object",
         "properties": {
@@ -5843,23 +5860,6 @@
           },
           "cancelJob": {
             "type": "boolean"
-          }
-        }
-      },
-      "FlinkClusterCheckResponse": {
-        "type": "object",
-        "properties": {
-          "clusterReachable": {
-            "type": "boolean"
-          },
-          "clusterStatus": {
-            "type": "string"
-          },
-          "gatewayStatus": {
-            "type": "string"
-          },
-          "flinkVersion": {
-            "type": "string"
           }
         }
       },
@@ -6413,21 +6413,7 @@
           }
         }
       },
-      "PageResponseFlinkJobResponse": {
-        "type": "object",
-        "properties": {
-          "list": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FlinkJobResponse"
-            }
-          },
-          "pagination": {
-            "$ref": "#/components/schemas/Pagination"
-          }
-        }
-      },
-      "FlinkClusterResponse": {
+      "FlinkRuntimeResponse": {
         "type": "object",
         "properties": {
           "id": {
@@ -6499,13 +6485,27 @@
           }
         }
       },
-      "PageResponseFlinkClusterResponse": {
+      "PageResponseFlinkRuntimeResponse": {
         "type": "object",
         "properties": {
           "list": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/FlinkClusterResponse"
+              "$ref": "#/components/schemas/FlinkRuntimeResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "PageResponseFlinkJobResponse": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlinkJobResponse"
             }
           },
           "pagination": {

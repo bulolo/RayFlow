@@ -6,6 +6,6 @@ export {
   SettingsShell,
   Users,
 } from './components';
-export { useClusterSettings } from './hooks';
+export { useRuntimeSettings } from './hooks';
 export { SettingsModal } from './settings-modal';
 export { SettingsPage } from './settings-page';

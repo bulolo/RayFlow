@@ -256,7 +256,7 @@ export function useDevelopmentJobActions({
           toast.success(`作业「${selectedJob.jobName}」已取消`);
           setConfirmDialog(null);
         } catch (error) {
-          toast.error(getErrorMessage(error, '停止作业失败，请确认 Flink Job ID 已配置且集群在线'));
+          toast.error(getErrorMessage(error, '停止作业失败，请确认 Flink Job ID 已配置且运行时在线'));
         }
       },
     });
@@ -276,7 +276,7 @@ export function useDevelopmentJobActions({
           toast.success(`作业「${job.jobName ?? job.id}」已取消`);
           setConfirmDialog(null);
         } catch (error) {
-          toast.error(getErrorMessage(error, '停止作业失败，请确认 Flink Job ID 已配置且集群在线'));
+          toast.error(getErrorMessage(error, '停止作业失败，请确认 Flink Job ID 已配置且运行时在线'));
         } finally {
           clearOperatingFlag(setOperatingJobIds, [job.id!]);
         }

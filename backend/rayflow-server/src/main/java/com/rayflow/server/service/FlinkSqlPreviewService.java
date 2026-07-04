@@ -115,7 +115,7 @@ public class FlinkSqlPreviewService {
         try {
             return flinkClusterService.getRequiredGlobalByName(PREVIEW_CLUSTER_NAME);
         } catch (BusinessException e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到查询预览专用集群: " + PREVIEW_CLUSTER_NAME);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到查询预览专用运行时: " + PREVIEW_CLUSTER_NAME);
         }
     }
 
@@ -187,7 +187,7 @@ public class FlinkSqlPreviewService {
             int targetLimit
     ) {
         if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该集群未配置 SQL Gateway，当前语句无法进行查询预览");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该运行时未配置 SQL Gateway，当前语句无法进行查询预览");
         }
 
         FlinkSqlGatewayClient client = new FlinkSqlGatewayClient(cluster.getGatewayAddress(), connectTimeoutMs, readTimeoutMs);

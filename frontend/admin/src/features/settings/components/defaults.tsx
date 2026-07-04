@@ -16,7 +16,7 @@ export function DefaultSettings() {
         <SectionRow label="Savepoint 保留数量" description="每个作业保留最近的 Savepoint 记录数。">
           <input className="h-9 w-28 rounded-lg border border-border bg-white px-3 text-right text-sm outline-none transition duration-200 focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-50" defaultValue="10" type="number" />
         </SectionRow>
-        <SectionRow label="失败自动告警" description="作业失败或集群不可达时自动发送告警。">
+        <SectionRow label="失败自动告警" description="作业失败或运行时不可达时自动发送告警。">
           <Toggle checked />
         </SectionRow>
       </SectionCard>

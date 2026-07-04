@@ -1,3 +1,3 @@
 export { Platform } from './platform';
-export { PlatformClusters } from './platform-clusters';
+export { PlatformRuntimes } from './platform-runtimes';
 export { Tenants } from './tenants';

@@ -15,7 +15,7 @@ public class FlinkCluster {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 集群名称 */
+    /** 运行时名称 */
     private String clusterName;
 
     /** 运行时类型: standalone / kubernetes */
@@ -27,7 +27,7 @@ public class FlinkCluster {
     /** JobManager 地址 */
     private String address;
 
-    /** 集群状态: RUNNING / STOPPED / UNREACHABLE */
+    /** 运行时状态: RUNNING / STOPPED / UNREACHABLE */
     private String status;
 
     /** Flink 版本 */

@@ -11,8 +11,8 @@ import {
   Waypoints,
 } from 'lucide-react';
 import {
-  type FlinkClusterRequest,
-  type FlinkClusterResponse,
+  type FlinkRuntimeRequest,
+  type FlinkRuntimeResponse,
   type FlussClusterResponse,
   type FlussClusterRequest,
   type FlussTopicResponse,
@@ -21,16 +21,16 @@ import {
   type PaimonCatalogRequest,
   type StarRocksConnectionResponse,
   type StarRocksConnectionRequest,
-  useCheckFlinkCluster,
+  useCheckFlinkRuntime,
   useCheckFlussCluster,
   useCheckPaimonCatalog,
   useCheckStarRocksConnection,
-  useCreateFlinkCluster,
+  useCreateFlinkRuntime,
   useCreateFlussCluster,
   useCreateFlussTopic,
   useCreatePaimonCatalog,
   useCreateStarRocksConnection,
-  useDeleteFlinkCluster,
+  useDeleteFlinkRuntime,
   useDeleteFlussCluster,
   useDeleteFlussTopic,
   useDeletePaimonCatalog,
@@ -40,13 +40,13 @@ import {
   useListPaimonCatalogs,
   useListStarRocksConnections,
   useUpdateFlussCluster,
-  useUpdateFlinkCluster,
+  useUpdateFlinkRuntime,
   useUpdateFlussTopic,
   useUpdatePaimonCatalog,
   useUpdateStarRocksConnection,
 } from '@/shared/api/generated';
 import { Button, ConfirmModal, Field, Modal, SelectField, Textarea } from '@/components/ui';
-import { useClusterSettings } from '@/features/settings/hooks';
+import { useRuntimeSettings } from '@/features/settings/hooks';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
@@ -108,7 +108,7 @@ function getFormCell(columns: string[], form: string[], column: string) {
   return value === '-' ? '' : value;
 }
 
-function buildFlinkClusterRequest(columns: string[], form: string[], existing?: FlinkClusterResponse): FlinkClusterRequest {
+function buildFlinkRuntimeRequest(columns: string[], form: string[], existing?: FlinkRuntimeResponse): FlinkRuntimeRequest {
   const gatewayAddress = getFormCell(columns, form, 'SQL Gateway');
   const defaultParallelism = Number(getFormCell(columns, form, '默认并行度'));
   return {
@@ -133,15 +133,15 @@ function buildFlinkClusterRequest(columns: string[], form: string[], existing?: 
 export function ResourceCenterPage() {
   const hasToken = useAuthTokenState();
   const [activeConnectionTab, setActiveConnectionTab] = useState<ConnectionTab>('paimon');
-  const clusterSettings = useClusterSettings(hasToken && activeConnectionTab === 'flink');
-  const checkFlinkCluster = useCheckFlinkCluster();
-  const createFlinkCluster = useCreateFlinkCluster();
-  const updateFlinkCluster = useUpdateFlinkCluster();
-  const deleteFlinkCluster = useDeleteFlinkCluster();
-  const flinkClusters = useMemo(() => clusterSettings.clusters.data?.list ?? [], [clusterSettings.clusters.data]);
+  const runtimeSettings = useRuntimeSettings(hasToken && activeConnectionTab === 'flink');
+  const checkFlinkRuntime = useCheckFlinkRuntime();
+  const createFlinkRuntime = useCreateFlinkRuntime();
+  const updateFlinkRuntime = useUpdateFlinkRuntime();
+  const deleteFlinkRuntime = useDeleteFlinkRuntime();
+  const flinkRuntimes = useMemo(() => runtimeSettings.runtimes.data?.list ?? [], [runtimeSettings.runtimes.data]);
 
   const flinkConnectionData = useMemo<ConnectionManagerData>(() => {
-    const firstCluster = flinkClusters[0];
+    const firstCluster = flinkRuntimes[0];
 
     return {
       detailItems: [
@@ -152,7 +152,7 @@ export function ResourceCenterPage() {
         ['SQL Gateway', formatValue(firstCluster?.gatewayAddress).toString()],
         ['管理能力', '创建 / 编辑 / 删除 / 健康检查'],
       ],
-      rows: flinkClusters.map((cluster) => [
+      rows: flinkRuntimes.map((cluster) => [
         cluster.clusterName ?? `cluster-${cluster.id ?? 'unknown'}`,
         cluster.clusterType ?? '-',
         cluster.deploymentMode ?? 'session',
@@ -169,20 +169,20 @@ export function ResourceCenterPage() {
         connectionStatusLabel(cluster.status),
       ]),
       stats: [
-        ['集群', String(flinkClusters.length)],
-        ['运行中', String(flinkClusters.filter((cluster) => cluster.status === 'RUNNING').length)],
-        ['Gateway', String(flinkClusters.filter((cluster) => Boolean(cluster.gatewayAddress)).length)],
+        ['运行时', String(flinkRuntimes.length)],
+        ['运行中', String(flinkRuntimes.filter((cluster) => cluster.status === 'RUNNING').length)],
+        ['Gateway', String(flinkRuntimes.filter((cluster) => Boolean(cluster.gatewayAddress)).length)],
       ],
     };
-  }, [flinkClusters]);
+  }, [flinkRuntimes]);
 
   async function handleCheckFlinkConnection(row: string[]) {
-    const cluster = flinkClusters.find((item) => item.clusterName === row[0]);
+    const cluster = flinkRuntimes.find((item) => item.clusterName === row[0]);
     if (!cluster?.id) {
       return { ok: false, message: `未找到 Flink 运行时「${row[0] ?? '-'}」` };
     }
-    const result = await checkFlinkCluster.mutateAsync({ id: cluster.id });
-    await clusterSettings.clusters.refetch();
+    const result = await checkFlinkRuntime.mutateAsync({ id: cluster.id });
+    await runtimeSettings.runtimes.refetch();
     if (result.clusterReachable) {
       const gatewayMessage = result.gatewayStatus === 'RUNNING'
         ? '，SQL Gateway 正常'
@@ -203,30 +203,30 @@ export function ResourceCenterPage() {
   }
 
   async function handleCreateFlinkConnection(columns: string[], form: string[]): Promise<ConnectionMutationResult> {
-    const data = buildFlinkClusterRequest(columns, form);
-    await createFlinkCluster.mutateAsync({ data });
-    await clusterSettings.clusters.refetch();
+    const data = buildFlinkRuntimeRequest(columns, form);
+    await createFlinkRuntime.mutateAsync({ data });
+    await runtimeSettings.runtimes.refetch();
     return { ok: true, message: `Flink 运行时「${data.clusterName}」已添加` };
   }
 
   async function handleUpdateFlinkConnection(columns: string[], row: string[], form: string[]): Promise<ConnectionMutationResult> {
-    const cluster = flinkClusters.find((item) => item.clusterName === row[0]);
+    const cluster = flinkRuntimes.find((item) => item.clusterName === row[0]);
     if (!cluster?.id) {
       return { ok: false, message: `未找到 Flink 运行时「${row[0] ?? '-'}」` };
     }
-    const data = buildFlinkClusterRequest(columns, form, cluster);
-    await updateFlinkCluster.mutateAsync({ id: cluster.id, data });
-    await clusterSettings.clusters.refetch();
+    const data = buildFlinkRuntimeRequest(columns, form, cluster);
+    await updateFlinkRuntime.mutateAsync({ id: cluster.id, data });
+    await runtimeSettings.runtimes.refetch();
     return { ok: true, message: `Flink 运行时「${data.clusterName}」已更新` };
   }
 
   async function handleDeleteFlinkConnection(row: string[]): Promise<ConnectionMutationResult> {
-    const cluster = flinkClusters.find((item) => item.clusterName === row[0]);
+    const cluster = flinkRuntimes.find((item) => item.clusterName === row[0]);
     if (!cluster?.id) {
       return { ok: false, message: `未找到 Flink 运行时「${row[0] ?? '-'}」` };
     }
-    await deleteFlinkCluster.mutateAsync({ id: cluster.id });
-    await clusterSettings.clusters.refetch();
+    await deleteFlinkRuntime.mutateAsync({ id: cluster.id });
+    await runtimeSettings.runtimes.refetch();
     return { ok: true, message: `Flink 运行时「${cluster.clusterName}」已删除` };
   }
 
@@ -246,13 +246,13 @@ export function ResourceCenterPage() {
 
       <ConnectionResources
         activeTab={activeConnectionTab}
-        checkingFlink={checkFlinkCluster.isPending || clusterSettings.clusters.isFetching}
+        checkingFlink={checkFlinkRuntime.isPending || runtimeSettings.runtimes.isFetching}
         checkFlinkConnection={handleCheckFlinkConnection}
         flinkData={flinkConnectionData}
         mutatingFlink={
-          createFlinkCluster.isPending
-          || updateFlinkCluster.isPending
-          || deleteFlinkCluster.isPending
+          createFlinkRuntime.isPending
+          || updateFlinkRuntime.isPending
+          || deleteFlinkRuntime.isPending
         }
         onCreateFlinkConnection={handleCreateFlinkConnection}
         onDeleteFlinkConnection={handleDeleteFlinkConnection}

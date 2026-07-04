@@ -395,54 +395,7 @@ export interface FlussClusterRequest {
   description?: string;
 }
 
-export interface FlinkJobRequest {
-  /**
-     * @minLength 0
-     * @maxLength 256
-     */
-  jobName: string;
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  jobGroup?: string;
-  /** @pattern JAR|SQL */
-  jobType?: string;
-  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION */
-  submitType?: string;
-  /** @pattern standalone|k8s-application */
-  executionMode?: string;
-  clusterId?: number;
-  content?: string;
-  mainClass?: string;
-  args?: string;
-  flinkConfig?: string;
-  /**
-     * @minimum 1
-     * @maximum 1024
-     */
-  parallelism?: number;
-  description?: string;
-  savepointPath?: string;
-  /**
-     * @minLength 0
-     * @maxLength 256
-     */
-  applicationImage?: string;
-  /**
-     * @minLength 0
-     * @maxLength 512
-     */
-  jarUri?: string;
-  /**
-     * @minLength 0
-     * @maxLength 32
-     */
-  targetFlinkVersion?: string;
-  dependencyRefs?: string;
-}
-
-export interface FlinkClusterRequest {
+export interface FlinkRuntimeRequest {
   /**
      * @minLength 0
      * @maxLength 128
@@ -509,6 +462,53 @@ export interface FlinkClusterRequest {
      */
   savepointDir?: string;
   description?: string;
+}
+
+export interface FlinkJobRequest {
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  jobName: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  jobGroup?: string;
+  /** @pattern JAR|SQL */
+  jobType?: string;
+  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION */
+  submitType?: string;
+  /** @pattern standalone|k8s-application */
+  executionMode?: string;
+  clusterId?: number;
+  content?: string;
+  mainClass?: string;
+  args?: string;
+  flinkConfig?: string;
+  /**
+     * @minimum 1
+     * @maximum 1024
+     */
+  parallelism?: number;
+  description?: string;
+  savepointPath?: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  applicationImage?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  jarUri?: string;
+  /**
+     * @minLength 0
+     * @maxLength 32
+     */
+  targetFlinkVersion?: string;
+  dependencyRefs?: string;
 }
 
 export interface UserCreateRequest {
@@ -603,6 +603,13 @@ export interface FlinkSqlPreviewResponse {
   message?: string;
 }
 
+export interface FlinkRuntimeCheckResponse {
+  clusterReachable?: boolean;
+  clusterStatus?: string;
+  gatewayStatus?: string;
+  flinkVersion?: string;
+}
+
 export interface FlinkJobResponse {
   id?: number;
   jobName?: string;
@@ -640,13 +647,6 @@ export interface FlinkSavepointResponse {
   flinkJobId?: string;
   targetDirectory?: string;
   cancelJob?: boolean;
-}
-
-export interface FlinkClusterCheckResponse {
-  clusterReachable?: boolean;
-  clusterStatus?: string;
-  gatewayStatus?: string;
-  flinkVersion?: string;
 }
 
 export interface LoginRequest {
@@ -836,12 +836,7 @@ export interface PageResponseFlussClusterResponse {
   pagination?: Pagination;
 }
 
-export interface PageResponseFlinkJobResponse {
-  list?: FlinkJobResponse[];
-  pagination?: Pagination;
-}
-
-export interface FlinkClusterResponse {
+export interface FlinkRuntimeResponse {
   id?: number;
   clusterName?: string;
   clusterType?: string;
@@ -865,8 +860,13 @@ export interface FlinkClusterResponse {
   updatedAt?: string;
 }
 
-export interface PageResponseFlinkClusterResponse {
-  list?: FlinkClusterResponse[];
+export interface PageResponseFlinkRuntimeResponse {
+  list?: FlinkRuntimeResponse[];
+  pagination?: Pagination;
+}
+
+export interface PageResponseFlinkJobResponse {
+  list?: FlinkJobResponse[];
   pagination?: Pagination;
 }
 
@@ -1006,6 +1006,22 @@ export type DeleteFlussCluster400 = { [key: string]: unknown };
 
 export type DeleteFlussCluster500 = { [key: string]: unknown };
 
+export type GetFlinkRuntime400 = { [key: string]: unknown };
+
+export type GetFlinkRuntime500 = { [key: string]: unknown };
+
+export type UpdateFlinkRuntime200 = { [key: string]: unknown };
+
+export type UpdateFlinkRuntime400 = { [key: string]: unknown };
+
+export type UpdateFlinkRuntime500 = { [key: string]: unknown };
+
+export type DeleteFlinkRuntime200 = { [key: string]: unknown };
+
+export type DeleteFlinkRuntime400 = { [key: string]: unknown };
+
+export type DeleteFlinkRuntime500 = { [key: string]: unknown };
+
 export type GetFlinkJob400 = { [key: string]: unknown };
 
 export type GetFlinkJob500 = { [key: string]: unknown };
@@ -1021,22 +1037,6 @@ export type DeleteFlinkJob200 = { [key: string]: unknown };
 export type DeleteFlinkJob400 = { [key: string]: unknown };
 
 export type DeleteFlinkJob500 = { [key: string]: unknown };
-
-export type GetFlinkCluster400 = { [key: string]: unknown };
-
-export type GetFlinkCluster500 = { [key: string]: unknown };
-
-export type UpdateFlinkCluster200 = { [key: string]: unknown };
-
-export type UpdateFlinkCluster400 = { [key: string]: unknown };
-
-export type UpdateFlinkCluster500 = { [key: string]: unknown };
-
-export type DeleteFlinkCluster200 = { [key: string]: unknown };
-
-export type DeleteFlinkCluster400 = { [key: string]: unknown };
-
-export type DeleteFlinkCluster500 = { [key: string]: unknown };
 
 export type ListVariablesParams = {
 is_pager?: number;
@@ -1224,6 +1224,26 @@ export type ExecuteFlinkSqlPreview400 = { [key: string]: unknown };
 
 export type ExecuteFlinkSqlPreview500 = { [key: string]: unknown };
 
+export type ListFlinkRuntimesParams = {
+is_pager?: number;
+page?: number;
+size?: number;
+};
+
+export type ListFlinkRuntimes400 = { [key: string]: unknown };
+
+export type ListFlinkRuntimes500 = { [key: string]: unknown };
+
+export type CreateFlinkRuntime200 = { [key: string]: unknown };
+
+export type CreateFlinkRuntime400 = { [key: string]: unknown };
+
+export type CreateFlinkRuntime500 = { [key: string]: unknown };
+
+export type CheckFlinkRuntime400 = { [key: string]: unknown };
+
+export type CheckFlinkRuntime500 = { [key: string]: unknown };
+
 export type ListFlinkJobsParams = {
 is_pager?: number;
 page?: number;
@@ -1258,26 +1278,6 @@ export type CancelFlinkJob200 = { [key: string]: unknown };
 export type CancelFlinkJob400 = { [key: string]: unknown };
 
 export type CancelFlinkJob500 = { [key: string]: unknown };
-
-export type ListFlinkClustersParams = {
-is_pager?: number;
-page?: number;
-size?: number;
-};
-
-export type ListFlinkClusters400 = { [key: string]: unknown };
-
-export type ListFlinkClusters500 = { [key: string]: unknown };
-
-export type CreateFlinkCluster200 = { [key: string]: unknown };
-
-export type CreateFlinkCluster400 = { [key: string]: unknown };
-
-export type CreateFlinkCluster500 = { [key: string]: unknown };
-
-export type CheckFlinkCluster400 = { [key: string]: unknown };
-
-export type CheckFlinkCluster500 = { [key: string]: unknown };
 
 export type Logout200 = { [key: string]: unknown };
 

@@ -115,5 +115,5 @@ Flink SQL 通常没有可以直接运行的 JAR 包。为了支持 SQL 任务，
 ### 4. 支持的运行时模式
 
 当前 RayFlow 围绕 REST API 设计：
-- 推荐使用已拉起的 **Flink Session 模式** 集群（无论该 Session 集群是运行在 Yarn、Kubernetes 还是 Standalone 模式下）。
+- 推荐登记已拉起的 **Flink Session 模式** 运行时（底层可以是 Yarn、Kubernetes 或 Standalone）。
 - 只需要在 RayFlow 控制台登记 Flink 运行时的 REST 访问地址（例如 `http://127.0.0.1:8081`）即可快速完成对接。

@@ -8,7 +8,7 @@ RayFlow 当前优先解决批任务提交到内置或外部 Standalone Flink 运
 
 - 当前只面向 Flink 2.x。
 - 内置 Flink 默认使用 2.3.0。
-- 当前批任务优先走 Standalone Session 集群。
+- 当前批任务优先走 Standalone Session 运行时。
 - 后续流任务优先通过 Flink Kubernetes Operator 的 Application Deployment 接入。
 - 暂不引入 StreamPark 式本地 `FLINK_HOME` 多版本管理。
 
@@ -187,7 +187,7 @@ savepoint_dir         默认 savepoint 路径
 
 当前 UI 可以只暴露 Standalone 必需字段：
 
-- 集群名称
+- 运行时名称
 - REST 地址
 - SQL Gateway 地址
 - 版本探测结果
@@ -249,14 +249,14 @@ enabled
 
 绑定关系：
 
-- 集群级依赖：放入 Flink runtime lib 或镜像中。
+- 运行时级依赖：放入 Flink runtime lib 或镜像中。
 - 作业级依赖：随作业提交或打入 Application 镜像。
 - SQL Gateway 会话依赖：用于 SQL 执行依赖隔离。
 
 Standalone 阶段可以先支持：
 
 - 只记录依赖元数据。
-- 明确提示 `/opt/flink/lib/custom-lib` 是内置集群挂载目录。
+- 明确提示 `/opt/flink/lib/custom-lib` 是内置运行时挂载目录。
 - 不自动向远程 Flink 服务器拷贝 JAR。
 
 K8s Application 阶段应优先支持：
@@ -312,7 +312,7 @@ K8s Application 提交尚未启用
 
 目标：
 
-- Flink 2.x Standalone 集群接入。
+- Flink 2.x Standalone 运行时接入。
 - 内置 Flink 2.3.0。
 - REST / SQL Gateway 提交。
 - Cancel / Savepoint / 状态同步。
@@ -331,8 +331,8 @@ K8s Application 提交尚未启用
 
 - 资源中心新增 Flink JAR / 依赖库资源。
 - 记录兼容 Flink 版本。
-- 支持绑定到集群、作业、SQL Gateway 会话。
-- Standalone 内置集群支持 custom-lib 目录说明和挂载。
+- 支持绑定到运行时、作业、SQL Gateway 会话。
+- Standalone 内置运行时支持 custom-lib 目录说明和挂载。
 
 不做：
 

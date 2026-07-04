@@ -1,6 +1,6 @@
 'use client';
 
-import type { FlinkClusterResponse, FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
+import type { FlinkRuntimeResponse, FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
 import {
   JobInfoPanel,
   SavepointsPanel,
@@ -11,7 +11,7 @@ import { RightPanelTabs, type RightPanelTab } from '@/features/development/compo
 
 interface DevelopmentSettingsSidebarProps {
   clusterAddress?: string;
-  clusterList: FlinkClusterResponse[];
+  clusterList: FlinkRuntimeResponse[];
   draft: FlinkJobRequest;
   groupOptions: string[];
   isRunning: boolean;

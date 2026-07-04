@@ -1,7 +1,7 @@
 'use client';
 
 import { Folder, FolderPlus, Plus } from 'lucide-react';
-import type { FlinkClusterResponse, FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
+import type { FlinkRuntimeResponse, FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
 import { Button, Tooltip } from '@/components/ui';
 import { DevelopmentSettingsSidebar } from '@/features/development/components/development-settings-sidebar';
 import {
@@ -18,7 +18,7 @@ import type { ExtendedFlinkJob } from '@/types/extended';
 interface DevelopmentMainContentProps {
   cancelDisabled: boolean;
   clusterAddressById: Map<number | undefined, string | undefined>;
-  clusterList: FlinkClusterResponse[];
+  clusterList: FlinkRuntimeResponse[];
   clusterNameById: Map<number | undefined, string | undefined>;
   draft: FlinkJobRequest;
   groupOptions: string[];

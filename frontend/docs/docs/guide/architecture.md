@@ -22,7 +22,7 @@ backend/rayflow-server
 
 - 认证与用户资料：登录、JWT 签发、当前用户信息。
 - 租户管理：为任务和资源提供逻辑隔离边界。
-- Flink 集群：登记集群连接信息和运行状态。
+- Flink 运行时：登记运行时连接信息和运行状态。
 - Flink 作业：管理作业元数据、提交扩展点、取消和 Savepoint 请求。
 - Fluss Topic：提供实时流通道元数据管理入口。
 - Paimon Catalog：提供数据湖 Catalog 管理入口。

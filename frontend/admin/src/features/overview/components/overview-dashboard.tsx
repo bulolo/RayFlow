@@ -13,9 +13,9 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
-  type FlinkClusterResponse,
+  type FlinkRuntimeResponse,
   type FlinkJobResponse,
-  useListFlinkClusters,
+  useListFlinkRuntimes,
   useListFlinkJobs,
 } from '@/shared/api/generated';
 import { Badge, Button, Card } from '@/components/ui';
@@ -44,7 +44,7 @@ function jobStatusLabel(status?: string) {
   return status ? labels[status] ?? '未知状态' : '未知状态';
 }
 
-function clusterStatusLabel(status?: string) {
+function runtimeStatusLabel(status?: string) {
   const labels: Record<string, string> = {
     RUNNING: '正常',
     ACTIVE: '正常',
@@ -88,7 +88,7 @@ function submitTypeLabel(type?: string) {
 export function OverviewDashboard() {
   const hasToken = useAuthTokenState();
 
-  const clusters = useListFlinkClusters(undefined, { query: { enabled: hasToken } });
+  const clusters = useListFlinkRuntimes(undefined, { query: { enabled: hasToken } });
   const jobs = useListFlinkJobs({ is_pager: 0, page: 1, size: 100 }, { query: { enabled: hasToken } });
 
   const jobRows = hasToken ? normalizeJobs(jobs.data) : fallbackJobs;
@@ -135,7 +135,7 @@ export function OverviewDashboard() {
 
       <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <MetricCard icon={Activity} label="作业总数" value={currentJobs.length} sub="当前纳管 Flink 作业" />
-        <MetricCard icon={Play} label="运行中" value={runningJobs.length} sub="正在集群执行" tone="success" />
+        <MetricCard icon={Play} label="运行中" value={runningJobs.length} sub="正在运行时执行" tone="success" />
         <MetricCard icon={AlertTriangle} label="异常作业" value={failedJobs.length} sub="需要优先处理" tone={failedJobs.length ? 'danger' : 'neutral'} />
         <MetricCard icon={ShieldCheck} label="SQL Gateway" value={`${reachableGateways.length}/${clusterRows.length}`} sub="可用于 SQL 提交与预览" tone="success" />
       </section>
@@ -169,11 +169,11 @@ export function OverviewDashboard() {
             <SectionTitle
               action={<Badge tone={healthyClusters.length === clusterRows.length && clusterRows.length ? 'success' : 'warning'}>{healthyClusters.length}/{clusterRows.length}</Badge>}
               description="提交目标与网关可用性"
-              title="集群状态"
+              title="运行时状态"
             />
             <div className="divide-y divide-border-subtle">
               {clusterRows.slice(0, 4).map((cluster) => (
-                <ClusterRow key={cluster.id ?? cluster.clusterName} cluster={cluster} />
+                <RuntimeRow key={cluster.id ?? cluster.clusterName} runtime={cluster} />
               ))}
               {!clusterRows.length ? (
                 <EmptyState icon={Server} title="暂无运行时配置" description="添加 Flink 运行时后，作业才能提交运行。" />
@@ -282,11 +282,11 @@ function JobRow({ job }: { job: FlinkJobResponse }) {
   );
 }
 
-function ClusterRow({ cluster }: { cluster: FlinkClusterResponse }) {
+function RuntimeRow({ runtime }: { runtime: FlinkRuntimeResponse }) {
   const gatewayTone: BadgeTone =
-    cluster.gatewayStatus === 'RUNNING'
+    runtime.gatewayStatus === 'RUNNING'
       ? 'success'
-      : cluster.gatewayStatus === 'UNREACHABLE'
+      : runtime.gatewayStatus === 'UNREACHABLE'
         ? 'danger'
         : 'neutral';
 
@@ -295,20 +295,20 @@ function ClusterRow({ cluster }: { cluster: FlinkClusterResponse }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <div className="truncate text-sm font-bold text-foreground">{cluster.clusterName || '未命名集群'}</div>
-            {cluster.clusterScope === 'PLATFORM' ? (
+            <div className="truncate text-sm font-bold text-foreground">{runtime.clusterName || '未命名运行时'}</div>
+            {runtime.clusterScope === 'PLATFORM' ? (
               <span className="inline-flex shrink-0 items-center rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
                 平台共享
               </span>
             ) : null}
           </div>
-          <div className="mt-1 truncate text-xs font-medium text-muted-foreground">{cluster.address || cluster.clusterType || '暂无地址'}</div>
+          <div className="mt-1 truncate text-xs font-medium text-muted-foreground">{runtime.address || runtime.clusterType || '暂无地址'}</div>
         </div>
-        <Badge tone={statusTone(cluster.status)}>{clusterStatusLabel(cluster.status)}</Badge>
+        <Badge tone={statusTone(runtime.status)}>{runtimeStatusLabel(runtime.status)}</Badge>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-2">
-        <Badge tone={gatewayTone}>{gatewayStatusLabel(cluster.gatewayStatus)}</Badge>
-        {cluster.flinkVersion ? <span className="text-xs font-semibold text-muted-foreground">Flink {cluster.flinkVersion}</span> : null}
+        <Badge tone={gatewayTone}>{gatewayStatusLabel(runtime.gatewayStatus)}</Badge>
+        {runtime.flinkVersion ? <span className="text-xs font-semibold text-muted-foreground">Flink {runtime.flinkVersion}</span> : null}
       </div>
     </div>
   );

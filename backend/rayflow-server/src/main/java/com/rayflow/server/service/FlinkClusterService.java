@@ -105,7 +105,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                 .last("LIMIT 1")
                 .one();
         if (cluster == null) {
-            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到平台内置集群: " + clusterName);
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到平台内置运行时: " + clusterName);
         }
         return cluster;
     }
@@ -240,7 +240,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
 
     private void ensureTenantManaged(FlinkCluster cluster) {
         if (SCOPE_PLATFORM.equalsIgnoreCase(cluster.getClusterScope())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "平台内置集群不允许在租户侧修改");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "平台内置运行时不允许在租户侧修改");
         }
     }
 

@@ -5,16 +5,18 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 /**
  * Flink cluster create/update request.
  */
 @Data
+@Schema(name = "FlinkRuntimeRequest")
 public class FlinkClusterRequest {
 
-    @NotBlank(message = "集群名称不能为空")
-    @Size(max = 128, message = "集群名称不能超过 128 字符")
+    @NotBlank(message = "运行时名称不能为空")
+    @Size(max = 128, message = "运行时名称不能超过 128 字符")
     private String clusterName;
 
     @NotBlank(message = "运行时类型不能为空")
@@ -33,7 +35,7 @@ public class FlinkClusterRequest {
     @Pattern(regexp = "https?://[^\\s]+", message = "SQL Gateway 地址必须是 http(s) URL")
     private String gatewayAddress;
 
-    @Pattern(regexp = "RUNNING|STOPPED|UNREACHABLE", message = "集群状态不合法")
+    @Pattern(regexp = "RUNNING|STOPPED|UNREACHABLE", message = "运行时状态不合法")
     private String status;
 
     @Size(max = 32, message = "Flink 版本不能超过 32 字符")

@@ -1,6 +1,7 @@
 package com.rayflow.server.model.response.flink;
 
 import com.rayflow.server.model.entity.FlinkCluster;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Data;
 
@@ -8,6 +9,7 @@ import java.time.LocalDateTime;
 
 @Data
 @Builder
+@Schema(name = "FlinkRuntimeResponse")
 public class FlinkClusterResponse {
 
     private Long id;

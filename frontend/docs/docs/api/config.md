@@ -14,7 +14,7 @@ RayFlow 开发环境主要由 Docker Compose 注入服务连接配置。
 | `REDIS_HOST` | `redis` | Redis 主机名。 |
 | `REDIS_PORT` | `6379` | Redis 端口。 |
 | `SPRING_PROFILES_ACTIVE` | `dev` | Spring Boot Profile。 |
-| `RAYFLOW_PREVIEW_CALLBACK_BASE_URL` | 开发环境默认 `http://backend:3000` | `INSERT INTO ... SELECT ...` 查询预览结果回传地址。要求 Flink 集群侧可访问。 |
+| `RAYFLOW_PREVIEW_CALLBACK_BASE_URL` | 开发环境默认 `http://backend:3000` | `INSERT INTO ... SELECT ...` 查询预览结果回传地址。要求 Flink 运行时侧可访问。 |
 | `RAYFLOW_PREVIEW_CALLBACK_TOKEN` | `rayflow-preview-token` | 查询预览内部回传鉴权 Token。 |
 
 ## 前端

@@ -164,7 +164,7 @@ export function JobOpsView({
                 <th className="px-5 py-3 font-semibold">目录</th>
                 <th className="px-5 py-3 font-semibold">类型</th>
                 <th className="px-5 py-3 font-semibold">状态</th>
-                <th className="px-5 py-3 font-semibold">集群</th>
+                <th className="px-5 py-3 font-semibold">运行时</th>
                 <th className="px-5 py-3 font-semibold">并行度</th>
                 <th className="px-5 py-3 font-semibold">提交方式</th>
                 <th className="px-5 py-3 font-semibold">Flink Job ID</th>
@@ -216,9 +216,9 @@ export function JobOpsView({
                       <Badge tone={jobStatusTone(job.status)}>{jobStatusLabel(job.status)}</Badge>
                     </td>
                     <td className="max-w-[180px] px-5 py-3 text-xs font-semibold text-slate-500">
-                      <Tooltip content={job.clusterId ? clusterNameById.get(job.clusterId) || `集群 ${job.clusterId}` : '未绑定'}>
+                      <Tooltip content={job.clusterId ? clusterNameById.get(job.clusterId) || `运行时 ${job.clusterId}` : '未绑定'}>
                         <div className="truncate">
-                          {job.clusterId ? clusterNameById.get(job.clusterId) || `集群 ${job.clusterId}` : '未绑定'}
+                          {job.clusterId ? clusterNameById.get(job.clusterId) || `运行时 ${job.clusterId}` : '未绑定'}
                         </div>
                       </Tooltip>
                     </td>

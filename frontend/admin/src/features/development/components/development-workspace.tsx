@@ -6,7 +6,7 @@ import {
   useCancelFlinkJob,
   useDeleteFlinkJob,
   useExecuteFlinkSqlPreview,
-  useListFlinkClusters,
+  useListFlinkRuntimes,
   useListFlinkJobs,
   useStartFlinkJob,
   useSubmitFlinkJob,
@@ -36,7 +36,7 @@ import {
   normalizeJobs,
 } from '@/features/development/lib/job-groups';
 import {
-  useClusterIndex,
+  useRuntimeIndex,
   useDevelopmentJobActions,
   useDevelopmentJobGroups,
   useDevelopmentLayoutState,
@@ -128,7 +128,7 @@ export function DevelopmentWorkspace({
   const [confirmDialog, setConfirmDialog] = useState<DevelopmentConfirmDialogState | null>(null);
   const [sqlValidationDiagnostic, setSqlValidationDiagnostic] = useState<SqlValidationDiagnostic | null>(null);
 
-  const clusters = useListFlinkClusters(undefined, { query: { enabled: hasToken } });
+  const clusters = useListFlinkRuntimes(undefined, { query: { enabled: hasToken } });
   const jobs = useListFlinkJobs({ is_pager: 0, page: 1, size: 100 }, { query: { enabled: hasToken } });
   const opsJobs = useListFlinkJobs(
     {
@@ -367,7 +367,7 @@ export function DevelopmentWorkspace({
     () => filteredJobs.filter((job) => !normalizeGroupPath(job.jobGroup)),
     [filteredJobs],
   );
-  const { clusterNameById, clusterAddressById } = useClusterIndex(clusterList);
+  const { clusterNameById, clusterAddressById } = useRuntimeIndex(clusterList);
   const saving = submitPending || updatePending;
   const isRunning = selectedJob?.status === 'RUNNING';
   const isSql = draft.jobType === 'SQL';
