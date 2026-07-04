@@ -21,8 +21,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.InputStream;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -199,13 +197,13 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     }
 
     private static String buildObjectKey(String tenantSlug, FlinkJarResource resource) {
-        String timestamp = DateTimeFormatter.ofPattern("yyyyMMddHHmmss").format(LocalDateTime.now());
+        String resourceName = sanitizePathPart(resource.getResourceName());
+        String resourceVersion = sanitizePathPart(resource.getResourceVersion());
         return "flink-jars/"
                 + sanitizePathPart(tenantSlug) + "/"
-                + sanitizePathPart(resource.getResourceName()) + "/"
-                + sanitizePathPart(resource.getResourceVersion()) + "/"
-                + timestamp + "/"
-                + sanitizePathPart(resource.getResourceName()) + ".jar";
+                + resourceName + "/"
+                + resourceVersion + "/"
+                + resourceName + "-" + resourceVersion + ".jar";
     }
 
     private static String sanitizePathPart(String value) {
@@ -220,15 +218,22 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         if (!StringUtils.hasText(resource.getResourceName())) {
             resource.setResourceName(stripJarVersion(filenameWithoutExtension));
         }
+        if (!StringUtils.hasText(resource.getResourceName())) {
+            resource.setResourceName(filenameWithoutExtension);
+        }
+        resource.setResourceName(resource.getResourceName().trim());
         if (resource.getResourceVersion() == null || resource.getResourceVersion().isBlank()) {
             resource.setResourceVersion(inferJarVersion(filenameWithoutExtension));
         }
+        resource.setResourceVersion(resource.getResourceVersion().trim());
         if (resource.getCompatibleFlinkVersion() == null || resource.getCompatibleFlinkVersion().isBlank()) {
             resource.setCompatibleFlinkVersion("2.x");
         }
+        resource.setCompatibleFlinkVersion(resource.getCompatibleFlinkVersion().trim());
         if (resource.getStatus() == null || resource.getStatus().isBlank()) {
             resource.setStatus("ACTIVE");
         }
+        resource.setStatus(resource.getStatus().trim());
         if (!Set.of("ACTIVE", "INACTIVE").contains(resource.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源状态不合法");
         }
@@ -260,6 +265,10 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     }
 
     private static void normalize(FlinkJarResource resource) {
+        if (!StringUtils.hasText(resource.getResourceName())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源名称不能为空");
+        }
+        resource.setResourceName(resource.getResourceName().trim());
         if (!StringUtils.hasText(resource.getStorageUri()) || !resource.getStorageUri().trim().startsWith("s3://")) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 资源地址必须使用 s3://");
         }
@@ -267,12 +276,15 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         if (resource.getResourceVersion() == null || resource.getResourceVersion().isBlank()) {
             resource.setResourceVersion("1.0.0");
         }
+        resource.setResourceVersion(resource.getResourceVersion().trim());
         if (resource.getCompatibleFlinkVersion() == null || resource.getCompatibleFlinkVersion().isBlank()) {
             resource.setCompatibleFlinkVersion("2.x");
         }
+        resource.setCompatibleFlinkVersion(resource.getCompatibleFlinkVersion().trim());
         if (resource.getStatus() == null || resource.getStatus().isBlank()) {
             resource.setStatus("ACTIVE");
         }
+        resource.setStatus(resource.getStatus().trim());
         if (!Set.of("ACTIVE", "INACTIVE").contains(resource.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源状态不合法");
         }

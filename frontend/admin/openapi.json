@@ -4390,14 +4390,6 @@
               "type": "string",
               "default": "ACTIVE"
             }
-          },
-          {
-            "name": "description",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -5926,9 +5918,6 @@
           "status": {
             "pattern": "ACTIVE|INACTIVE",
             "type": "string"
-          },
-          "description": {
-            "type": "string"
           }
         }
       },
@@ -6314,9 +6303,6 @@
             "type": "string"
           },
           "status": {
-            "type": "string"
-          },
-          "description": {
             "type": "string"
           },
           "createdAt": {

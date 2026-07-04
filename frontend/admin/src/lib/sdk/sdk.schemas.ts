@@ -539,7 +539,6 @@ export interface FlinkJarResourceRequest {
   checksum?: string;
   /** @pattern ACTIVE|INACTIVE */
   status?: string;
-  description?: string;
 }
 
 export interface UserCreateRequest {
@@ -688,7 +687,6 @@ export interface FlinkJarResourceResponse {
   storageUri?: string;
   checksum?: string;
   status?: string;
-  description?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -1365,7 +1363,6 @@ resourceName?: string;
 resourceVersion?: string;
 compatibleFlinkVersion?: string;
 status?: string;
-description?: string;
 };
 
 export type UploadFlinkJarResourceBody = {

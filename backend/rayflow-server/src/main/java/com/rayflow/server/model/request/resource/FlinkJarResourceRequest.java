@@ -27,6 +27,4 @@ public class FlinkJarResourceRequest {
 
     @Pattern(regexp = "ACTIVE|INACTIVE", message = "资源状态不合法")
     private String status = "ACTIVE";
-
-    private String description;
 }

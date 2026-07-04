@@ -7,54 +7,94 @@
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `POST` | `/auth/login` | 登录并获取 JWT。 |
-| `GET` | `/users/profile` | 获取当前用户资料。 |
+| `GET` | `/auth/me` | 获取当前用户资料。 |
+| `POST` | `/auth/logout` | 退出登录。 |
 
 ## Flink 作业
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `GET` | `/flink/jobs` | 查询作业列表。 |
+| `GET` | `/flink/jobs/{id}` | 查询作业详情。 |
 | `POST` | `/flink/jobs` | 创建作业记录。 |
-| `POST` | `/flink/jobs/{id}/cancel` | 取消指定作业。 |
-| `POST` | `/flink/jobs/{id}/savepoints` | 触发 Savepoint 请求。 |
+| `POST` | `/flink/jobs:submit` | 创建并启动作业。 |
+| `POST` | `/flink/jobs/{id}:start` | 启动作业。 |
+| `PUT` | `/flink/jobs/{id}` | 更新作业。 |
+| `POST` | `/flink/jobs/{id}:cancel` | 取消作业。 |
+| `POST` | `/flink/jobs/{id}:triggerSavepoint` | 触发 Savepoint。 |
+| `DELETE` | `/flink/jobs/{id}` | 删除作业。 |
+| `POST` | `/flink/sql:preview` | SQL 查询预览。 |
+| `POST` | `/flink/sql:validate` | SQL 校验。 |
 
 ## Flink 运行时
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `GET` | `/flink/runtimes` | 查询运行时列表。 |
+| `POST` | `/flink/runtimes` | 新增运行时。 |
+| `PUT` | `/flink/runtimes/{id}` | 更新运行时。 |
+| `POST` | `/flink/runtimes/{id}:check` | 检测运行时连接。 |
+| `DELETE` | `/flink/runtimes/{id}` | 删除运行时。 |
 
-## 任务编排 (Scheduler)
+## Flink JAR 资源
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/flink/jar-resources` | 查询 JAR 资源。 |
+| `POST` | `/flink/jar-resources` | 登记已有 S3 JAR。 |
+| `POST` | `/flink/jar-resources/upload` | 上传 JAR 到 Artifact S3。 |
+| `PUT` | `/flink/jar-resources/{id}` | 更新 JAR 资源。 |
+| `DELETE` | `/flink/jar-resources/{id}` | 删除 JAR 资源。 |
+
+## 任务编排
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `GET` | `/scheduler/workflows` | 分页查询工作流列表。 |
-| `POST` | `/scheduler/workflows` | 创建新工作流。 |
-| `PUT` | `/scheduler/workflows/{id}` | 更新工作流（包括 DAG 拓扑定义）。 |
-| `DELETE` | `/scheduler/workflows/{id}` | 删除指定工作流。 |
-| `POST` | `/scheduler/workflows/{id}/run` | 触发单次工作流物理运行。 |
-| `GET` | `/scheduler/workflows/logs` | 分页查询工作流执行审计日志。 |
+| `GET` | `/scheduler/workflows/{id}` | 查询工作流详情。 |
+| `POST` | `/scheduler/workflows` | 创建工作流。 |
+| `PUT` | `/scheduler/workflows/{id}` | 更新工作流。 |
+| `DELETE` | `/scheduler/workflows/{id}` | 删除工作流。 |
+| `GET` | `/scheduler/workflows/{id}/definition` | 查询工作流 DAG 定义。 |
+| `PUT` | `/scheduler/workflows/{id}/definition` | 保存工作流 DAG 定义。 |
+| `POST` | `/scheduler/workflows/{id}:validate` | 校验工作流。 |
+| `POST` | `/scheduler/workflows/{id}:publish` | 发布工作流版本。 |
+| `POST` | `/scheduler/workflows/{id}:run` | 触发一次工作流运行。 |
+| `GET` | `/scheduler/executions` | 查询执行记录。 |
+| `GET` | `/scheduler/executions/{id}/nodes` | 查询执行节点。 |
+| `GET` | `/scheduler/executions/{id}/logs` | 查询单次执行日志。 |
+| `POST` | `/scheduler/executions/{id}:cancel` | 取消执行。 |
 
-## 资源中心 (Resource Center)
-
-| 方法 | 路径 | 说明 |
-| --- | --- | --- |
-| `GET` | `/variables` | 查询全局变量列表。 |
-| `POST` | `/variables` | 新增/修改全局变量。 |
-| `GET` | `/fluss/clusters` | 查询已登记的 Fluss 集群。 |
-| `POST` | `/fluss/clusters` | 登记/更新 Fluss 集群连接。 |
-| `GET` | `/starrocks/connections` | 查询 StarRocks 连接列表。 |
-| `POST` | `/starrocks/connections` | 保存 StarRocks 数据源连接。 |
-| `GET` | `/notification/channels` | 查询配置的告警通知渠道。 |
-| `POST` | `/notification/channels` | 添加/更新告警通知渠道配置。 |
-
-## 元数据
+## 资源中心
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/fluss/topics` | 查询 Fluss Topic。 |
 | `GET` | `/paimon/catalogs` | 查询 Paimon Catalog。 |
-| `GET` | `/users` | 查询用户列表。 |
+| `POST` | `/paimon/catalogs` | 新增 Paimon Catalog。 |
+| `POST` | `/paimon/catalogs/{id}:check` | 检测 Paimon 连接。 |
+| `GET` | `/fluss/clusters` | 查询 Fluss 集群。 |
+| `POST` | `/fluss/clusters` | 新增 Fluss 集群。 |
+| `POST` | `/fluss/clusters/{id}:check` | 检测 Fluss 集群。 |
+| `GET` | `/fluss/topics` | 查询 Fluss Topic。 |
+| `POST` | `/fluss/topics` | 新增 Fluss Topic。 |
+| `GET` | `/starrocks/connections` | 查询 StarRocks 连接。 |
+| `POST` | `/starrocks/connections` | 新增 StarRocks 连接。 |
+| `POST` | `/starrocks/connections/{id}:check` | 检测 StarRocks 连接。 |
+
+## 配置中心
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/variables` | 查询变量。 |
+| `POST` | `/variables` | 新增变量。 |
+| `PUT` | `/variables/{id}` | 更新变量。 |
+| `DELETE` | `/variables/{id}` | 删除变量。 |
+| `GET` | `/notification-channels` | 查询通知渠道。 |
+| `POST` | `/notification-channels` | 新增通知渠道。 |
+| `POST` | `/notification-channels/{id}:test` | 测试通知渠道。 |
+| `GET` | `/model-provider` | 查询模型提供商配置。 |
+| `PUT` | `/model-provider` | 保存模型提供商配置。 |
+| `POST` | `/model-provider/test` | 测试模型提供商配置。 |
 
 ## OpenAPI
 

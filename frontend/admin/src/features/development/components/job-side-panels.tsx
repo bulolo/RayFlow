@@ -330,7 +330,7 @@ export function SettingsPanel({
               label="JAR URI"
               value={draft.jarUri ?? ''}
               onChange={(event) => onChange({ ...draft, jarUri: event.target.value })}
-              placeholder="s3://rayflow-artifacts/flink-jars/default/app/1.0.0/20260704120000/app.jar"
+              placeholder="s3://rayflow-artifacts/flink-jars/default/app/1.0.0/app-1.0.0.jar"
             />
           </>
         ) : null}

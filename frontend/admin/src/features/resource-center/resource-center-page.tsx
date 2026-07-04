@@ -62,18 +62,6 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
 type ConnectionTab = 'paimon' | 'fluss' | 'starrocks' | 'flink' | 'flink-jars';
-type ConnectionManagerData = {
-  detailItems: Array<[string, string]>;
-  rows: string[][];
-  stats: Array<[string, string]>;
-};
-type ConnectionFieldOptions = Record<string, Array<{ label: string; value: string }>>;
-type ConnectionMutationResult = { message: string; ok: boolean };
-
-function formatValue(value?: string | number) {
-  if (value === undefined || value === null || value === '') return '-';
-  return value;
-}
 
 function parseJsonObject(value?: string) {
   if (!value?.trim()) return {};
@@ -111,31 +99,66 @@ function connectionStatusLabel(status?: string) {
   return status || '未知';
 }
 
-function getFormCell(columns: string[], form: string[], column: string) {
-  const index = columns.indexOf(column);
-  const value = index >= 0 ? form[index]?.trim() ?? '' : '';
-  return value === '-' ? '' : value;
+const emptyFlinkRuntimeForm: FlinkRuntimeRequest = {
+  address: '',
+  clusterName: '',
+  clusterType: 'standalone',
+  deploymentMode: 'session',
+  gatewayAddress: '',
+  imagePullPolicy: 'IfNotPresent',
+  status: 'UNREACHABLE',
+};
+
+function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: FlinkRuntimeResponse): FlinkRuntimeRequest {
+  const clusterType = form.clusterType === 'kubernetes' ? 'kubernetes' : 'standalone';
+  const deploymentMode = clusterType === 'kubernetes'
+    ? form.deploymentMode || 'application'
+    : 'session';
+  const defaultParallelism = Number(form.defaultParallelism);
+  const base: FlinkRuntimeRequest = {
+    address: form.address.trim(),
+    checkpointDir: form.checkpointDir?.trim() || undefined,
+    clusterName: form.clusterName.trim(),
+    clusterType,
+    defaultParallelism: Number.isFinite(defaultParallelism) && defaultParallelism > 0 ? defaultParallelism : undefined,
+    deploymentMode,
+    description: form.description?.trim() || undefined,
+    flinkVersion: existing?.flinkVersion,
+    gatewayAddress: form.gatewayAddress?.trim() || undefined,
+    savepointDir: form.savepointDir?.trim() || undefined,
+    status: existing?.status || 'UNREACHABLE',
+  };
+  if (clusterType === 'kubernetes') {
+    return {
+      ...base,
+      image: form.image?.trim() || undefined,
+      imagePullPolicy: form.imagePullPolicy || 'IfNotPresent',
+      kubeConfigRef: form.kubeConfigRef?.trim() || undefined,
+      namespaceName: form.namespaceName?.trim() || undefined,
+      serviceAccount: form.serviceAccount?.trim() || undefined,
+    };
+  }
+  return base;
 }
 
-function buildFlinkRuntimeRequest(columns: string[], form: string[], existing?: FlinkRuntimeResponse): FlinkRuntimeRequest {
-  const gatewayAddress = getFormCell(columns, form, 'SQL Gateway');
-  const defaultParallelism = Number(getFormCell(columns, form, '默认并行度'));
+function formFromFlinkRuntime(runtime?: FlinkRuntimeResponse | null): FlinkRuntimeRequest {
+  if (!runtime) return emptyFlinkRuntimeForm;
   return {
-    clusterName: getFormCell(columns, form, '名称'),
-    clusterType: getFormCell(columns, form, '类型') || 'standalone',
-    deploymentMode: getFormCell(columns, form, '部署模式') || existing?.deploymentMode || 'session',
-    address: getFormCell(columns, form, 'REST 地址'),
-    gatewayAddress: gatewayAddress || undefined,
-    status: existing?.status || 'UNREACHABLE',
-    flinkVersion: existing?.flinkVersion,
-    namespaceName: getFormCell(columns, form, 'Namespace') || undefined,
-    serviceAccount: getFormCell(columns, form, 'ServiceAccount') || undefined,
-    image: getFormCell(columns, form, '镜像') || undefined,
-    imagePullPolicy: getFormCell(columns, form, '拉取策略') || undefined,
-    defaultParallelism: Number.isFinite(defaultParallelism) && defaultParallelism > 0 ? defaultParallelism : undefined,
-    checkpointDir: getFormCell(columns, form, 'Checkpoint 路径') || undefined,
-    savepointDir: getFormCell(columns, form, 'Savepoint 路径') || undefined,
-    description: existing?.description,
+    address: runtime.address ?? '',
+    checkpointDir: runtime.checkpointDir ?? '',
+    clusterName: runtime.clusterName ?? '',
+    clusterType: runtime.clusterType ?? 'standalone',
+    defaultParallelism: runtime.defaultParallelism,
+    deploymentMode: runtime.deploymentMode ?? 'session',
+    description: runtime.description ?? '',
+    gatewayAddress: runtime.gatewayAddress ?? '',
+    image: runtime.image ?? '',
+    imagePullPolicy: runtime.imagePullPolicy ?? 'IfNotPresent',
+    kubeConfigRef: runtime.kubeConfigRef ?? '',
+    namespaceName: runtime.namespaceName ?? '',
+    savepointDir: runtime.savepointDir ?? '',
+    serviceAccount: runtime.serviceAccount ?? '',
+    status: runtime.status ?? 'UNREACHABLE',
   };
 }
 
@@ -149,46 +172,9 @@ export function ResourceCenterPage() {
   const deleteFlinkRuntime = useDeleteFlinkRuntime();
   const flinkRuntimes = useMemo(() => runtimeSettings.runtimes.data?.list ?? [], [runtimeSettings.runtimes.data]);
 
-  const flinkConnectionData = useMemo<ConnectionManagerData>(() => {
-    const firstCluster = flinkRuntimes[0];
-
-    return {
-      detailItems: [
-        ['连接类型', 'Flink 运行时'],
-        ['Flink 版本', formatValue(firstCluster?.flinkVersion).toString()],
-        ['部署模式', formatValue(firstCluster?.deploymentMode).toString()],
-        ['Namespace', formatValue(firstCluster?.namespaceName).toString()],
-        ['SQL Gateway', formatValue(firstCluster?.gatewayAddress).toString()],
-        ['管理能力', '创建 / 编辑 / 删除 / 健康检查'],
-      ],
-      rows: flinkRuntimes.map((cluster) => [
-        cluster.clusterName ?? `cluster-${cluster.id ?? 'unknown'}`,
-        cluster.clusterType ?? '-',
-        cluster.deploymentMode ?? 'session',
-        cluster.address ?? '-',
-        cluster.gatewayAddress ?? '-',
-        cluster.namespaceName ?? '-',
-        cluster.serviceAccount ?? '-',
-        cluster.image ?? '-',
-        cluster.imagePullPolicy ?? 'IfNotPresent',
-        cluster.defaultParallelism ? String(cluster.defaultParallelism) : '-',
-        cluster.checkpointDir ?? '-',
-        cluster.savepointDir ?? '-',
-        cluster.flinkVersion ?? '-',
-        connectionStatusLabel(cluster.status),
-      ]),
-      stats: [
-        ['运行时', String(flinkRuntimes.length)],
-        ['运行中', String(flinkRuntimes.filter((cluster) => cluster.status === 'RUNNING').length)],
-        ['Gateway', String(flinkRuntimes.filter((cluster) => Boolean(cluster.gatewayAddress)).length)],
-      ],
-    };
-  }, [flinkRuntimes]);
-
-  async function handleCheckFlinkConnection(row: string[]) {
-    const cluster = flinkRuntimes.find((item) => item.clusterName === row[0]);
-    if (!cluster?.id) {
-      return { ok: false, message: `未找到 Flink 运行时「${row[0] ?? '-'}」` };
+  async function handleCheckFlinkRuntime(cluster: FlinkRuntimeResponse) {
+    if (!cluster.id) {
+      return;
     }
     const result = await checkFlinkRuntime.mutateAsync({ id: cluster.id });
     await runtimeSettings.runtimes.refetch();
@@ -198,45 +184,38 @@ export function ResourceCenterPage() {
         : result.gatewayStatus === 'UNREACHABLE'
           ? '，SQL Gateway 不可用'
           : '';
-      return {
-        ok: true,
-        message: `连接「${cluster.clusterName}」检测通过，Flink ${result.flinkVersion ?? '2.x'}${gatewayMessage}`,
-      };
+      toast.success(`连接「${cluster.clusterName}」检测通过，Flink ${result.flinkVersion ?? '2.x'}${gatewayMessage}`);
+      return;
     }
-    return {
-      ok: false,
-      message: result.flinkVersion
+    toast.error(result.flinkVersion
         ? `连接「${cluster.clusterName}」不可用，当前版本 ${result.flinkVersion}；RayFlow 仅支持 Flink 2.x`
-        : `连接「${cluster.clusterName}」不可用，请检查 REST 地址`,
-    };
+        : `连接「${cluster.clusterName}」不可用，请检查 REST 地址`);
   }
 
-  async function handleCreateFlinkConnection(columns: string[], form: string[]): Promise<ConnectionMutationResult> {
-    const data = buildFlinkRuntimeRequest(columns, form);
+  async function handleCreateFlinkRuntime(data: FlinkRuntimeRequest) {
     await createFlinkRuntime.mutateAsync({ data });
     await runtimeSettings.runtimes.refetch();
-    return { ok: true, message: `Flink 运行时「${data.clusterName}」已添加` };
+    toast.success(`Flink 运行时「${data.clusterName}」已添加`);
   }
 
-  async function handleUpdateFlinkConnection(columns: string[], row: string[], form: string[]): Promise<ConnectionMutationResult> {
-    const cluster = flinkRuntimes.find((item) => item.clusterName === row[0]);
-    if (!cluster?.id) {
-      return { ok: false, message: `未找到 Flink 运行时「${row[0] ?? '-'}」` };
+  async function handleUpdateFlinkRuntime(runtime: FlinkRuntimeResponse, data: FlinkRuntimeRequest) {
+    if (!runtime.id) {
+      toast.error(`未找到 Flink 运行时「${runtime.clusterName ?? '-'}」`);
+      return;
     }
-    const data = buildFlinkRuntimeRequest(columns, form, cluster);
-    await updateFlinkRuntime.mutateAsync({ id: cluster.id, data });
+    await updateFlinkRuntime.mutateAsync({ id: runtime.id, data });
     await runtimeSettings.runtimes.refetch();
-    return { ok: true, message: `Flink 运行时「${data.clusterName}」已更新` };
+    toast.success(`Flink 运行时「${data.clusterName}」已更新`);
   }
 
-  async function handleDeleteFlinkConnection(row: string[]): Promise<ConnectionMutationResult> {
-    const cluster = flinkRuntimes.find((item) => item.clusterName === row[0]);
-    if (!cluster?.id) {
-      return { ok: false, message: `未找到 Flink 运行时「${row[0] ?? '-'}」` };
+  async function handleDeleteFlinkRuntime(runtime: FlinkRuntimeResponse) {
+    if (!runtime.id) {
+      toast.error(`未找到 Flink 运行时「${runtime.clusterName ?? '-'}」`);
+      return;
     }
-    await deleteFlinkRuntime.mutateAsync({ id: cluster.id });
+    await deleteFlinkRuntime.mutateAsync({ id: runtime.id });
     await runtimeSettings.runtimes.refetch();
-    return { ok: true, message: `Flink 运行时「${cluster.clusterName}」已删除` };
+    toast.success(`Flink 运行时「${runtime.clusterName}」已删除`);
   }
 
   return (
@@ -256,17 +235,17 @@ export function ResourceCenterPage() {
       <ConnectionResources
         activeTab={activeConnectionTab}
         checkingFlink={checkFlinkRuntime.isPending || runtimeSettings.runtimes.isFetching}
-        checkFlinkConnection={handleCheckFlinkConnection}
-        flinkData={flinkConnectionData}
+        checkFlinkRuntime={handleCheckFlinkRuntime}
+        flinkRuntimes={flinkRuntimes}
         mutatingFlink={
           createFlinkRuntime.isPending
           || updateFlinkRuntime.isPending
           || deleteFlinkRuntime.isPending
         }
-        onCreateFlinkConnection={handleCreateFlinkConnection}
-        onDeleteFlinkConnection={handleDeleteFlinkConnection}
+        onCreateFlinkRuntime={handleCreateFlinkRuntime}
+        onDeleteFlinkRuntime={handleDeleteFlinkRuntime}
         onTabChange={setActiveConnectionTab}
-        onUpdateFlinkConnection={handleUpdateFlinkConnection}
+        onUpdateFlinkRuntime={handleUpdateFlinkRuntime}
       />
     </main>
   );
@@ -275,23 +254,23 @@ export function ResourceCenterPage() {
 function ConnectionResources({
   activeTab,
   checkingFlink,
-  checkFlinkConnection,
-  flinkData,
+  checkFlinkRuntime,
+  flinkRuntimes,
   mutatingFlink,
-  onCreateFlinkConnection,
-  onDeleteFlinkConnection,
+  onCreateFlinkRuntime,
+  onDeleteFlinkRuntime,
   onTabChange,
-  onUpdateFlinkConnection,
+  onUpdateFlinkRuntime,
 }: {
   activeTab: ConnectionTab;
   checkingFlink: boolean;
-  checkFlinkConnection: (row: string[]) => Promise<ConnectionMutationResult>;
-  flinkData: ConnectionManagerData;
+  checkFlinkRuntime: (runtime: FlinkRuntimeResponse) => Promise<void>;
+  flinkRuntimes: FlinkRuntimeResponse[];
   mutatingFlink: boolean;
-  onCreateFlinkConnection: (columns: string[], form: string[]) => Promise<ConnectionMutationResult>;
-  onDeleteFlinkConnection: (row: string[]) => Promise<ConnectionMutationResult>;
+  onCreateFlinkRuntime: (data: FlinkRuntimeRequest) => Promise<void>;
+  onDeleteFlinkRuntime: (runtime: FlinkRuntimeResponse) => Promise<void>;
   onTabChange: (tab: ConnectionTab) => void;
-  onUpdateFlinkConnection: (columns: string[], row: string[], form: string[]) => Promise<ConnectionMutationResult>;
+  onUpdateFlinkRuntime: (runtime: FlinkRuntimeResponse, data: FlinkRuntimeRequest) => Promise<void>;
 }) {
   const tabs: Array<{ icon: typeof Database; key: ConnectionTab; label: string }> = [
     { key: 'paimon', label: 'Paimon', icon: Database },
@@ -335,52 +314,14 @@ function ConnectionResources({
           <StarRocksConnectionsPanel />
         ) : null}
         {activeTab === 'flink' ? (
-          <ConnectionManagerPanel
-            key={`flink-${flinkData.rows.map((row) => row.join('|')).join(';')}`}
-            actionLabel="添加 Flink 运行时"
-            columns={[
-              '名称',
-              '类型',
-              '部署模式',
-              'REST 地址',
-              'SQL Gateway',
-              'Namespace',
-              'ServiceAccount',
-              '镜像',
-              '拉取策略',
-              '默认并行度',
-              'Checkpoint 路径',
-              'Savepoint 路径',
-              '版本',
-              '状态',
-            ]}
-            detailItems={flinkData.detailItems}
-            emptyText="暂无 Flink 运行时，请添加真实运行时连接。"
-            fieldOptions={{
-              类型: [
-                { label: 'Standalone', value: 'standalone' },
-                { label: 'Kubernetes', value: 'kubernetes' },
-              ],
-              部署模式: [
-                { label: 'Session', value: 'session' },
-                { label: 'Application', value: 'application' },
-              ],
-              拉取策略: [
-                { label: 'IfNotPresent', value: 'IfNotPresent' },
-                { label: 'Always', value: 'Always' },
-                { label: 'Never', value: 'Never' },
-              ],
-            }}
-            onCheckConnection={checkFlinkConnection}
+          <FlinkRuntimePanel
             checking={checkingFlink}
             mutating={mutatingFlink}
-            onCreateConnection={onCreateFlinkConnection}
-            onDeleteConnection={onDeleteFlinkConnection}
-            onUpdateConnection={onUpdateFlinkConnection}
-            readOnlyColumns={['版本']}
-            rows={flinkData.rows}
-            stats={flinkData.stats}
-            title="Flink 运行时"
+            onCheck={checkFlinkRuntime}
+            onCreate={onCreateFlinkRuntime}
+            onDelete={onDeleteFlinkRuntime}
+            onUpdate={onUpdateFlinkRuntime}
+            runtimes={flinkRuntimes}
           />
         ) : null}
         {activeTab === 'flink-jars' ? (
@@ -388,6 +329,330 @@ function ConnectionResources({
         ) : null}
       </div>
     </div>
+  );
+}
+
+function FlinkRuntimePanel({
+  checking,
+  mutating,
+  onCheck,
+  onCreate,
+  onDelete,
+  onUpdate,
+  runtimes,
+}: {
+  checking: boolean;
+  mutating: boolean;
+  onCheck: (runtime: FlinkRuntimeResponse) => Promise<void>;
+  onCreate: (data: FlinkRuntimeRequest) => Promise<void>;
+  onDelete: (runtime: FlinkRuntimeResponse) => Promise<void>;
+  onUpdate: (runtime: FlinkRuntimeResponse, data: FlinkRuntimeRequest) => Promise<void>;
+  runtimes: FlinkRuntimeResponse[];
+}) {
+  const [keyword, setKeyword] = useState('');
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editingRuntime, setEditingRuntime] = useState<FlinkRuntimeResponse | null>(null);
+  const [pendingDeleteRuntime, setPendingDeleteRuntime] = useState<FlinkRuntimeResponse | null>(null);
+  const [form, setForm] = useState<FlinkRuntimeRequest>(emptyFlinkRuntimeForm);
+  const filteredRuntimes = useMemo(() => {
+    const normalizedKeyword = keyword.trim().toLowerCase();
+    if (!normalizedKeyword) return runtimes;
+    return runtimes.filter((runtime) =>
+      [runtime.clusterName, runtime.clusterType, runtime.deploymentMode, runtime.address, runtime.gatewayAddress, runtime.flinkVersion, runtime.status]
+        .join(' ')
+        .toLowerCase()
+        .includes(normalizedKeyword),
+    );
+  }, [keyword, runtimes]);
+  const selectedRuntime = filteredRuntimes.find((runtime) => runtime.id === selectedId) ?? filteredRuntimes[0];
+  const runtimeDetailItems = useMemo(() => {
+    if (!selectedRuntime) return [];
+    const items: Array<[string, string]> = [
+      ['类型', selectedRuntime.clusterType ?? '-'],
+      ['部署模式', selectedRuntime.deploymentMode ?? '-'],
+      ['REST 地址', selectedRuntime.address ?? '-'],
+      ['SQL Gateway', selectedRuntime.gatewayAddress ?? '-'],
+      ['Gateway 状态', selectedRuntime.gatewayStatus ?? '-'],
+      ['Flink 版本', selectedRuntime.flinkVersion ?? '-'],
+      ['默认并行度', selectedRuntime.defaultParallelism ? String(selectedRuntime.defaultParallelism) : '-'],
+      ['Checkpoint 路径', selectedRuntime.checkpointDir ?? '-'],
+      ['Savepoint 路径', selectedRuntime.savepointDir ?? '-'],
+      ['描述', selectedRuntime.description ?? '-'],
+    ];
+    if (selectedRuntime.clusterType === 'kubernetes') {
+      items.splice(
+        6,
+        0,
+        ['Namespace', selectedRuntime.namespaceName ?? '-'],
+        ['ServiceAccount', selectedRuntime.serviceAccount ?? '-'],
+        ['镜像', selectedRuntime.image ?? '-'],
+        ['拉取策略', selectedRuntime.imagePullPolicy ?? '-'],
+        ['Kube Config', selectedRuntime.kubeConfigRef ?? '-'],
+      );
+    }
+    return items;
+  }, [selectedRuntime]);
+
+  function openCreate() {
+    setForm(emptyFlinkRuntimeForm);
+    setCreateOpen(true);
+  }
+
+  function openEdit(runtime: FlinkRuntimeResponse) {
+    setForm(formFromFlinkRuntime(runtime));
+    setEditingRuntime(runtime);
+  }
+
+  async function handleCreate() {
+    await onCreate(normalizeFlinkRuntimeForm(form));
+    setCreateOpen(false);
+    setSelectedId(null);
+    setForm(emptyFlinkRuntimeForm);
+  }
+
+  async function handleUpdate() {
+    if (!editingRuntime) return;
+    await onUpdate(editingRuntime, normalizeFlinkRuntimeForm(form, editingRuntime));
+    setEditingRuntime(null);
+    setForm(emptyFlinkRuntimeForm);
+  }
+
+  async function handleDelete() {
+    if (!pendingDeleteRuntime) return;
+    await onDelete(pendingDeleteRuntime);
+    if (selectedId === pendingDeleteRuntime.id) {
+      setSelectedId(null);
+    }
+    setPendingDeleteRuntime(null);
+  }
+
+  return (
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="min-w-0 border border-border-subtle bg-white">
+        <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-2">
+            <Waypoints className="h-4 w-4 text-primary" />
+            <h3 className="text-base font-bold text-foreground">Flink 运行时</h3>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button size="sm" disabled={!selectedRuntime || checking || mutating} onClick={() => selectedRuntime && void onCheck(selectedRuntime)}>测试连接</Button>
+            <Button size="sm" variant="primary" disabled={mutating} onClick={openCreate}>添加 Flink 运行时</Button>
+          </div>
+        </div>
+        <div className="grid gap-3 border-b border-border-subtle p-5 md:grid-cols-3">
+          {[
+            ['运行时', String(runtimes.length)],
+            ['运行中', String(runtimes.filter((runtime) => runtime.status === 'RUNNING').length)],
+            ['Gateway', String(runtimes.filter((runtime) => Boolean(runtime.gatewayAddress)).length)],
+          ].map(([label, value]) => (
+            <div key={label} className="bg-slate-50 px-4 py-3">
+              <div className="text-[11px] font-bold text-muted-foreground">{label}</div>
+              <div className="mt-1 text-xl font-bold text-slate-900">{value}</div>
+            </div>
+          ))}
+        </div>
+        <div className="border-b border-border-subtle p-4">
+          <div className="relative max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder="搜索 Flink 运行时"
+              className="h-9 w-full rounded-lg border border-border-subtle bg-white pl-9 pr-3 text-sm font-medium outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+            />
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <div className="min-w-[900px]">
+            <div className="grid grid-cols-[1.1fr_0.7fr_0.8fr_1.6fr_1.6fr_0.7fr_6rem] bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+              <span>名称</span>
+              <span>类型</span>
+              <span>模式</span>
+              <span>REST 地址</span>
+              <span>SQL Gateway</span>
+              <span>版本</span>
+              <span className="text-right">状态</span>
+            </div>
+            {filteredRuntimes.length > 0 ? (
+              filteredRuntimes.map((runtime) => {
+                const selected = selectedRuntime?.id === runtime.id;
+                return (
+                  <button
+                    key={runtime.id}
+                    type="button"
+                    onClick={() => setSelectedId(runtime.id ?? null)}
+                    className={cn(
+                      'grid w-full grid-cols-[1.1fr_0.7fr_0.8fr_1.6fr_1.6fr_0.7fr_6rem] border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
+                      selected ? 'bg-primary/5' : 'hover:bg-slate-50',
+                    )}
+                  >
+                    <span className="min-w-0 truncate font-bold text-slate-900">{runtime.clusterName}</span>
+                    <span className="min-w-0 truncate text-slate-600">{runtime.clusterType ?? '-'}</span>
+                    <span className="min-w-0 truncate text-slate-600">{runtime.deploymentMode ?? '-'}</span>
+                    <span className="min-w-0 truncate text-slate-600">{runtime.address ?? '-'}</span>
+                    <span className="min-w-0 truncate text-slate-600">{runtime.gatewayAddress ?? '-'}</span>
+                    <span className="min-w-0 truncate text-slate-600">{runtime.flinkVersion ?? '-'}</span>
+                    <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(runtime.status)} /></span>
+                  </button>
+                );
+              })
+            ) : (
+              <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">
+                {runtimes.length === 0 ? '暂无 Flink 运行时，请添加真实运行时连接。' : '没有匹配的运行时'}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="border border-border-subtle bg-white p-5">
+        <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-4">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">当前选择</div>
+            <div className="mt-1 text-base font-bold text-foreground">{selectedRuntime?.clusterName ?? '-'}</div>
+          </div>
+          {selectedRuntime ? <ConnectionStatusBadge status={connectionStatusLabel(selectedRuntime.status)} /> : null}
+        </div>
+        <div className="mt-4 space-y-3">
+          {runtimeDetailItems.map(([label, value]) => (
+            <div key={label} className="flex items-start justify-between gap-4 text-sm">
+              <span className="shrink-0 text-muted-foreground">{label}</span>
+              <span className="min-w-0 break-words text-right font-semibold text-slate-700">{value}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <Button size="sm" disabled={!selectedRuntime || mutating} onClick={() => selectedRuntime && openEdit(selectedRuntime)}>编辑</Button>
+          <Button size="sm" variant="ghost" disabled={!selectedRuntime || mutating} onClick={() => selectedRuntime && setPendingDeleteRuntime(selectedRuntime)}>删除</Button>
+        </div>
+      </div>
+
+      <FlinkRuntimeFormModal
+        disabled={mutating}
+        form={form}
+        onFormChange={setForm}
+        onOpenChange={setCreateOpen}
+        onSubmit={handleCreate}
+        open={createOpen}
+        submitLabel="添加"
+        title="添加 Flink 运行时"
+      />
+      <FlinkRuntimeFormModal
+        disabled={mutating}
+        form={form}
+        onFormChange={setForm}
+        onOpenChange={(open) => {
+          if (!open) setEditingRuntime(null);
+        }}
+        onSubmit={handleUpdate}
+        open={Boolean(editingRuntime)}
+        submitLabel="保存"
+        title={`编辑 ${editingRuntime?.clusterName ?? ''}`}
+      />
+      <ConfirmModal
+        confirmLabel="删除"
+        description={`删除后将移除 Flink 运行时「${pendingDeleteRuntime?.clusterName ?? ''}」。`}
+        onClose={() => setPendingDeleteRuntime(null)}
+        onConfirm={() => void handleDelete()}
+        open={Boolean(pendingDeleteRuntime)}
+        title="删除 Flink 运行时"
+        tone="danger"
+      />
+    </div>
+  );
+}
+
+function FlinkRuntimeFormModal({
+  disabled,
+  form,
+  onFormChange,
+  onOpenChange,
+  onSubmit,
+  open,
+  submitLabel,
+  title,
+}: {
+  disabled?: boolean;
+  form: FlinkRuntimeRequest;
+  onFormChange: (form: FlinkRuntimeRequest) => void;
+  onOpenChange: (open: boolean) => void;
+  onSubmit: () => void;
+  open: boolean;
+  submitLabel: string;
+  title: string;
+}) {
+  const isKubernetes = form.clusterType === 'kubernetes';
+  return (
+    <Modal
+      className="w-[min(56rem,calc(100vw-2rem))] max-w-none"
+      disabled={disabled}
+      onOpenChange={onOpenChange}
+      open={open}
+      submitLabel={submitLabel}
+      title={title}
+      onSubmit={onSubmit}
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field label="名称" value={form.clusterName} onChange={(event) => onFormChange({ ...form, clusterName: event.target.value })} placeholder="flink-dev" />
+        <SelectField
+          label="类型"
+          value={form.clusterType ?? 'standalone'}
+          onValueChange={(value) => onFormChange({
+            ...form,
+            clusterType: value,
+            deploymentMode: value === 'kubernetes' ? 'application' : 'session',
+          })}
+          options={[
+            { label: 'Standalone', value: 'standalone' },
+            { label: 'Kubernetes', value: 'kubernetes' },
+          ]}
+        />
+        {isKubernetes ? (
+          <SelectField
+            label="部署模式"
+            value={form.deploymentMode ?? 'application'}
+            onValueChange={(value) => onFormChange({ ...form, deploymentMode: value })}
+            options={[
+              { label: 'Application', value: 'application' },
+              { label: 'Session', value: 'session' },
+            ]}
+          />
+        ) : null}
+        <Field label="REST 地址" value={form.address} onChange={(event) => onFormChange({ ...form, address: event.target.value })} placeholder="http://flink-jobmanager:8081" />
+        <Field label="SQL Gateway" value={form.gatewayAddress ?? ''} onChange={(event) => onFormChange({ ...form, gatewayAddress: event.target.value })} placeholder="http://flink-sql-gateway:8083" />
+        <Field label="默认并行度" type="number" value={form.defaultParallelism ? String(form.defaultParallelism) : ''} onChange={(event) => onFormChange({ ...form, defaultParallelism: Number(event.target.value) || undefined })} placeholder="1" />
+        {isKubernetes ? (
+          <>
+            <Field label="Namespace" value={form.namespaceName ?? ''} onChange={(event) => onFormChange({ ...form, namespaceName: event.target.value })} placeholder="default" />
+            <Field label="ServiceAccount" value={form.serviceAccount ?? ''} onChange={(event) => onFormChange({ ...form, serviceAccount: event.target.value })} placeholder="flink" />
+            <Field label="镜像" value={form.image ?? ''} onChange={(event) => onFormChange({ ...form, image: event.target.value })} placeholder="flink:2.3.0" />
+            <SelectField
+              label="拉取策略"
+              value={form.imagePullPolicy ?? 'IfNotPresent'}
+              onValueChange={(value) => onFormChange({ ...form, imagePullPolicy: value })}
+              options={[
+                { label: 'IfNotPresent', value: 'IfNotPresent' },
+                { label: 'Always', value: 'Always' },
+                { label: 'Never', value: 'Never' },
+              ]}
+            />
+            <div className="md:col-span-2">
+              <Field label="Kube Config 引用" value={form.kubeConfigRef ?? ''} onChange={(event) => onFormChange({ ...form, kubeConfigRef: event.target.value })} placeholder="kubeconfig-secret-or-ref" />
+            </div>
+          </>
+        ) : null}
+        <div className="md:col-span-2">
+          <Field label="Checkpoint 路径" value={form.checkpointDir ?? ''} onChange={(event) => onFormChange({ ...form, checkpointDir: event.target.value })} placeholder="s3://rayflow-artifacts/checkpoints" />
+        </div>
+        <div className="md:col-span-2">
+          <Field label="Savepoint 路径" value={form.savepointDir ?? ''} onChange={(event) => onFormChange({ ...form, savepointDir: event.target.value })} placeholder="s3://rayflow-artifacts/savepoints" />
+        </div>
+        <div className="md:col-span-2">
+          <Field label="描述" value={form.description ?? ''} onChange={(event) => onFormChange({ ...form, description: event.target.value })} placeholder="运行时说明" />
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -403,7 +668,6 @@ function normalizeFlinkJarForm(form: FlinkJarResourceRequest): FlinkJarResourceR
   return {
     checksum: form.checksum?.trim() || undefined,
     compatibleFlinkVersion: form.compatibleFlinkVersion?.trim() || '2.x',
-    description: form.description?.trim() || undefined,
     resourceName: form.resourceName.trim(),
     resourceVersion: form.resourceVersion?.trim() || '1.0.0',
     status: form.status || 'ACTIVE',
@@ -484,7 +748,6 @@ function FlinkJarResourcesPanel() {
     setForm({
       checksum: resource.checksum ?? '',
       compatibleFlinkVersion: resource.compatibleFlinkVersion ?? '2.x',
-      description: resource.description ?? '',
       resourceName: resource.resourceName ?? '',
       resourceVersion: resource.resourceVersion ?? '1.0.0',
       status: resource.status ?? 'ACTIVE',
@@ -517,7 +780,6 @@ function FlinkJarResourcesPanel() {
         data: { file: uploadFile },
         params: {
           compatibleFlinkVersion: payload.compatibleFlinkVersion ?? '2.x',
-          description: payload.description,
           resourceName: payload.resourceName || inferJarResourceName(uploadFile.name),
           resourceVersion: payload.resourceVersion || inferJarResourceVersion(uploadFile.name),
           status: payload.status ?? 'ACTIVE',
@@ -741,9 +1003,6 @@ function FlinkJarUploadModal({
             { label: '停用', value: 'INACTIVE' },
           ]}
         />
-        <div className="md:col-span-2">
-          <Field label="描述" value={form.description ?? ''} onChange={(event) => onFormChange({ ...form, description: event.target.value })} placeholder="依赖说明" />
-        </div>
       </div>
     </Modal>
   );
@@ -784,408 +1043,11 @@ function FlinkJarFormModal({
           ]}
         />
         <div className="md:col-span-2">
-          <Field label="S3 地址" value={form.storageUri} onChange={(event) => onFormChange({ ...form, storageUri: event.target.value })} placeholder="s3://rayflow-artifacts/flink-jars/connector.jar" />
+          <Field label="S3 地址" value={form.storageUri} onChange={(event) => onFormChange({ ...form, storageUri: event.target.value })} placeholder="s3://rayflow-artifacts/flink-jars/default/connector/1.0.0/connector-1.0.0.jar" />
         </div>
         <div className="md:col-span-2">
           <Field label="Checksum" value={form.checksum ?? ''} onChange={(event) => onFormChange({ ...form, checksum: event.target.value })} placeholder="sha256:..." />
         </div>
-        <div className="md:col-span-2">
-          <Field label="描述" value={form.description ?? ''} onChange={(event) => onFormChange({ ...form, description: event.target.value })} placeholder="依赖说明" />
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-function ConnectionManagerPanel({
-  actionLabel,
-  checking = false,
-  columns,
-  detailItems,
-  emptyText = '暂无连接资源',
-  fieldOptions,
-  mutating = false,
-  onCheckConnection,
-  onCreateConnection,
-  onDeleteConnection,
-  onUpdateConnection,
-  readOnlyColumns = [],
-  rows,
-  stats,
-  title,
-}: {
-  actionLabel: string;
-  checking?: boolean;
-  columns: string[];
-  detailItems: Array<[string, string]>;
-  emptyText?: string;
-  fieldOptions?: ConnectionFieldOptions;
-  mutating?: boolean;
-  onCheckConnection?: (row: string[]) => Promise<ConnectionMutationResult>;
-  onCreateConnection?: (columns: string[], form: string[]) => Promise<ConnectionMutationResult>;
-  onDeleteConnection?: (row: string[]) => Promise<ConnectionMutationResult>;
-  onUpdateConnection?: (columns: string[], row: string[], form: string[]) => Promise<ConnectionMutationResult>;
-  readOnlyColumns?: string[];
-  rows: string[][];
-  stats: Array<[string, string]>;
-  title: string;
-}) {
-  const columnStyle = {
-    gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`,
-  };
-  const tableMinWidth = {
-    minWidth: `${Math.max(760, columns.length * 132)}px`,
-  };
-  const [localRows, setLocalRows] = useState<string[][]>(() => rows);
-  const [selectedRowKey, setSelectedRowKey] = useState<string | null>(null);
-  const [keyword, setKeyword] = useState('');
-  const [createOpen, setCreateOpen] = useState(false);
-  const [editingRow, setEditingRow] = useState<string[] | null>(null);
-  const [pendingDeleteRow, setPendingDeleteRow] = useState<string[] | null>(null);
-  const emptyForm = useMemo(() => columns.map((column) => (column === '状态' ? '健康' : '')), [columns]);
-  const [form, setForm] = useState<string[]>(() => emptyForm);
-  const filteredRows = useMemo(() => {
-    const normalizedKeyword = keyword.trim().toLowerCase();
-    if (!normalizedKeyword) return localRows;
-    return localRows.filter((row) => row.join(' ').toLowerCase().includes(normalizedKeyword));
-  }, [keyword, localRows]);
-  const resolvedSelectedRow = filteredRows.find((row) => row[0] === selectedRowKey) ?? filteredRows[0];
-  const selectedDetails = useMemo<Array<[string, string]>>(
-    () => (resolvedSelectedRow ? columns.slice(0, -1).map((column, index) => [column, resolvedSelectedRow[index] ?? '-']) : []),
-    [columns, resolvedSelectedRow],
-  );
-  const visibleDetailItems = useMemo(() => {
-    const selectedLabels = new Set(selectedDetails.map(([label]) => label));
-    return detailItems.filter(([label]) => !selectedLabels.has(label));
-  }, [detailItems, selectedDetails]);
-  const editableColumns = columns.slice(0, -1).filter((column) => !readOnlyColumns.includes(column));
-  const displayedStats = stats.map(([label, value], index) => [label, index === 0 ? String(localRows.length) : value] as [string, string]);
-
-  function updateFormValue(index: number, value: string) {
-    setForm((current) => current.map((item, itemIndex) => (itemIndex === index ? value : item)));
-  }
-
-  function openCreate() {
-    setForm(emptyForm);
-    setCreateOpen(true);
-  }
-
-  function openEdit(row: string[]) {
-    setForm(row);
-    setEditingRow(row);
-  }
-
-  async function handleCreate() {
-    if (onCreateConnection) {
-      try {
-        const result = await onCreateConnection(columns, form);
-        if (result.ok) {
-          toast.success(result.message);
-          setSelectedRowKey(form[0]);
-          setCreateOpen(false);
-          setForm(emptyForm);
-        } else {
-          toast.error(result.message);
-        }
-      } catch (error) {
-        toast.error(getErrorMessage(error, '连接添加失败'));
-      }
-      return;
-    }
-    const nextRow = columns.map((column, index) => {
-      if (column === '状态') return '待检查';
-      return form[index]?.trim() || '-';
-    });
-    setLocalRows((current) => [...current, nextRow]);
-    setSelectedRowKey(nextRow[0]);
-    setCreateOpen(false);
-    setForm(emptyForm);
-    toast.success(`连接「${nextRow[0]}」已添加`);
-  }
-
-  async function handleUpdate() {
-    if (!editingRow) return;
-    if (onUpdateConnection) {
-      try {
-        const result = await onUpdateConnection(columns, editingRow, form);
-        if (result.ok) {
-          toast.success(result.message);
-          setSelectedRowKey(form[0]);
-          setEditingRow(null);
-          setForm(emptyForm);
-        } else {
-          toast.error(result.message);
-        }
-      } catch (error) {
-        toast.error(getErrorMessage(error, `连接「${editingRow[0]}」更新失败`));
-      }
-      return;
-    }
-    const nextRow = columns.map((column, index) => {
-      if (column === '状态') return editingRow[index] || '待检查';
-      return form[index]?.trim() || '-';
-    });
-    setLocalRows((current) => current.map((row) => (row[0] === editingRow[0] ? nextRow : row)));
-    setSelectedRowKey(nextRow[0]);
-    setEditingRow(null);
-    setForm(emptyForm);
-    toast.success(`连接「${nextRow[0]}」已更新`);
-  }
-
-  async function handleDelete() {
-    if (!pendingDeleteRow) return;
-    if (onDeleteConnection) {
-      try {
-        const result = await onDeleteConnection(pendingDeleteRow);
-        if (result.ok) {
-          toast.success(result.message);
-          if (selectedRowKey === pendingDeleteRow[0]) {
-            setSelectedRowKey(null);
-          }
-          setPendingDeleteRow(null);
-        } else {
-          toast.error(result.message);
-        }
-      } catch (error) {
-        toast.error(getErrorMessage(error, `连接「${pendingDeleteRow[0]}」删除失败`));
-      }
-      return;
-    }
-    setLocalRows((current) => current.filter((row) => row[0] !== pendingDeleteRow[0]));
-    if (selectedRowKey === pendingDeleteRow[0]) {
-      setSelectedRowKey(null);
-    }
-    toast.success(`连接「${pendingDeleteRow[0]}」已删除`);
-    setPendingDeleteRow(null);
-  }
-
-  async function handleCheckConnection() {
-    if (!resolvedSelectedRow) return;
-    if (onCheckConnection) {
-      try {
-        const result = await onCheckConnection(resolvedSelectedRow);
-        setLocalRows((current) =>
-          current.map((row) =>
-            row[0] === resolvedSelectedRow[0]
-              ? row.map((cell, index) => (index === row.length - 1 ? (result.ok ? '健康' : '不可用') : cell))
-              : row,
-          ),
-        );
-        if (result.ok) {
-          toast.success(result.message);
-        } else {
-          toast.error(result.message);
-        }
-      } catch (error) {
-        toast.error(getErrorMessage(error, `连接「${resolvedSelectedRow[0]}」检测失败`));
-      }
-      return;
-    }
-    setLocalRows((current) =>
-      current.map((row) =>
-        row[0] === resolvedSelectedRow[0]
-          ? row.map((cell, index) => (index === row.length - 1 ? '健康' : cell))
-          : row,
-      ),
-    );
-    toast.success(`连接「${resolvedSelectedRow[0]}」检测通过`);
-  }
-
-  return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="min-w-0 border border-border-subtle bg-white">
-        <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-2">
-            <DatabaseZap className="h-4 w-4 text-primary" />
-            <h3 className="text-base font-bold text-foreground">{title}</h3>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button size="sm" disabled={!resolvedSelectedRow || checking || mutating} onClick={() => void handleCheckConnection()}>测试连接</Button>
-            <Button size="sm" variant="primary" disabled={mutating} onClick={openCreate}>{actionLabel}</Button>
-          </div>
-        </div>
-        <div className="grid gap-3 border-b border-border-subtle p-5 md:grid-cols-3">
-          {displayedStats.map(([label, value]) => (
-            <div key={label} className="bg-slate-50 px-4 py-3">
-              <div className="text-[11px] font-bold text-muted-foreground">{label}</div>
-              <div className="mt-1 text-xl font-bold text-slate-900">{value}</div>
-            </div>
-          ))}
-        </div>
-        <div className="border-b border-border-subtle p-4">
-          <div className="relative max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-              placeholder="搜索连接"
-              className="h-9 w-full rounded-lg border border-border-subtle bg-white pl-9 pr-3 text-sm font-medium outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
-            />
-          </div>
-        </div>
-        <div className="overflow-x-auto">
-          <div style={tableMinWidth}>
-            <div className="grid bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground" style={columnStyle}>
-              {columns.map((column) => (
-                <span key={column} className={column === '状态' ? 'text-right' : undefined}>{column}</span>
-              ))}
-            </div>
-            {filteredRows.length > 0 ? (
-              filteredRows.map((row) => {
-                const selected = resolvedSelectedRow?.[0] === row[0];
-                return (
-                <button
-                  key={row[0]}
-                  type="button"
-                  onClick={() => setSelectedRowKey(row[0])}
-                  style={columnStyle}
-                  className={cn(
-                    'grid w-full border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
-                    selected ? 'bg-primary/5' : 'hover:bg-slate-50',
-                  )}
-                >
-                  {row.map((cell, index) => (
-                    <span
-                      key={`${row[0]}-${index}`}
-                      className={cn(
-                        'min-w-0 truncate',
-                        index === 0 ? 'font-bold text-slate-900' : 'text-slate-600',
-                        index === row.length - 1 ? 'text-right' : undefined,
-                      )}
-                    >
-                      {index === row.length - 1 ? <ConnectionStatusBadge status={cell} /> : cell}
-                    </span>
-                  ))}
-                </button>
-              );
-              })
-            ) : (
-              <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">
-                {localRows.length === 0 ? emptyText : '没有匹配的连接'}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="border border-border-subtle bg-white p-5">
-        <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-4">
-          <div>
-            <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">当前选择</div>
-            <div className="mt-1 text-base font-bold text-foreground">{resolvedSelectedRow?.[0] ?? '-'}</div>
-          </div>
-          {resolvedSelectedRow ? <ConnectionStatusBadge status={resolvedSelectedRow[resolvedSelectedRow.length - 1]} /> : null}
-        </div>
-        <div className="mt-4 space-y-3">
-          {[...selectedDetails, ...visibleDetailItems].map(([label, value], index) => (
-            <div key={`${label}-${index}`} className="flex items-start justify-between gap-4 text-sm">
-              <span className="shrink-0 text-muted-foreground">{label}</span>
-              <span className="min-w-0 break-words text-right font-semibold text-slate-700">{value}</span>
-            </div>
-          ))}
-        </div>
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          <Button size="sm" disabled={!resolvedSelectedRow || mutating} onClick={() => resolvedSelectedRow && openEdit(resolvedSelectedRow)}>编辑</Button>
-          <Button size="sm" variant="ghost" disabled={!resolvedSelectedRow || mutating} onClick={() => resolvedSelectedRow && setPendingDeleteRow(resolvedSelectedRow)}>删除</Button>
-        </div>
-      </div>
-      <ConnectionFormModal
-        columns={columns}
-        editableColumns={editableColumns}
-        fieldOptions={fieldOptions}
-        form={form}
-        onFormChange={updateFormValue}
-        onOpenChange={setCreateOpen}
-        onSubmit={() => void handleCreate()}
-        open={createOpen}
-        submitLabel="添加"
-        title={actionLabel}
-      />
-      <ConnectionFormModal
-        columns={columns}
-        editableColumns={editableColumns}
-        fieldOptions={fieldOptions}
-        form={form}
-        onFormChange={updateFormValue}
-        onOpenChange={(open) => {
-          if (!open) setEditingRow(null);
-        }}
-        onSubmit={() => void handleUpdate()}
-        open={Boolean(editingRow)}
-        submitLabel="保存"
-        title={`编辑 ${editingRow?.[0] ?? ''}`}
-      />
-      <ConfirmModal
-        confirmLabel="删除"
-        description={`删除后将移除连接「${pendingDeleteRow?.[0] ?? ''}」。`}
-        onClose={() => setPendingDeleteRow(null)}
-        onConfirm={() => void handleDelete()}
-        open={Boolean(pendingDeleteRow)}
-        title="删除连接"
-        tone="danger"
-      />
-    </div>
-  );
-}
-
-function ConnectionFormModal({
-  columns,
-  editableColumns,
-  fieldOptions,
-  form,
-  onFormChange,
-  onOpenChange,
-  onSubmit,
-  open,
-  submitLabel,
-  title,
-}: {
-  columns: string[];
-  editableColumns: string[];
-  fieldOptions?: ConnectionFieldOptions;
-  form: string[];
-  onFormChange: (index: number, value: string) => void;
-  onOpenChange: (open: boolean) => void;
-  onSubmit: () => void;
-  open: boolean;
-  submitLabel: string;
-  title: string;
-}) {
-  return (
-    <Modal
-      className="w-[min(56rem,calc(100vw-2rem))] max-w-none"
-      bodyClassName="min-h-[22rem]"
-      onOpenChange={onOpenChange}
-      open={open}
-      submitLabel={submitLabel}
-      title={title}
-      onSubmit={onSubmit}
-    >
-      <div className="grid gap-4 md:grid-cols-2">
-        {editableColumns.map((column) => {
-          const index = columns.indexOf(column);
-          const options = fieldOptions?.[column];
-          if (options) {
-            return (
-              <SelectField
-                key={column}
-                label={column}
-                onValueChange={(value) => onFormChange(index, value)}
-                options={options}
-                value={form[index] ?? ''}
-              />
-            );
-          }
-          return (
-          <Field
-            key={column}
-            label={column}
-            value={form[index] ?? ''}
-            onChange={(event) => onFormChange(index, event.target.value)}
-            placeholder={column}
-          />
-          );
-        })}
       </div>
     </Modal>
   );

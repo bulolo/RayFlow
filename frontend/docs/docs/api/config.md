@@ -1,6 +1,6 @@
 # 环境变量
 
-RayFlow 开发环境主要由 Docker Compose 注入服务连接配置。
+RayFlow 开发环境主要由 Docker Compose 注入服务连接配置。系统内部时间、数据库和 API 序列化默认使用 UTC；用户界面展示时区由系统设置统一控制。
 
 ## 后端
 
@@ -14,8 +14,41 @@ RayFlow 开发环境主要由 Docker Compose 注入服务连接配置。
 | `REDIS_HOST` | `redis` | Redis 主机名。 |
 | `REDIS_PORT` | `6379` | Redis 端口。 |
 | `SPRING_PROFILES_ACTIVE` | `dev` | Spring Boot Profile。 |
-| `RAYFLOW_PREVIEW_CALLBACK_BASE_URL` | 开发环境默认 `http://backend:3000` | `INSERT INTO ... SELECT ...` 查询预览结果回传地址。要求 Flink 运行时侧可访问。 |
+| `RAYFLOW_TIMEZONE` | `UTC` | 系统默认展示时区配置，持久化时间仍按 UTC 处理。 |
+| `JWT_SECRET` | 无 | JWT 签名密钥，生产必须显式配置。 |
+| `RAYFLOW_ADMIN_USERNAME` | 空 | 初始化管理员用户名。 |
+| `RAYFLOW_ADMIN_PASSWORD` | 空 | 初始化管理员密码。 |
+| `RAYFLOW_PREVIEW_CALLBACK_BASE_URL` | 开发环境默认 `http://backend:3000` | SQL 查询预览结果回传地址，要求 Flink 运行时侧可访问。 |
 | `RAYFLOW_PREVIEW_CALLBACK_TOKEN` | `rayflow-preview-token` | 查询预览内部回传鉴权 Token。 |
+
+## Artifact S3
+
+Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
+
+| 变量 | 开发默认值 | 说明 |
+| --- | --- | --- |
+| `RAYFLOW_ARTIFACT_S3_ENDPOINT` | `http://rustfs:9000` | 后端访问 S3 的 Endpoint。 |
+| `RAYFLOW_ARTIFACT_S3_ACCESS_KEY` | `rustfsadmin` | S3 Access Key。 |
+| `RAYFLOW_ARTIFACT_S3_SECRET_KEY` | `rustfsadmin` | S3 Secret Key。 |
+| `RAYFLOW_ARTIFACT_S3_BUCKET` | `rayflow-artifacts` | JAR 资源 Bucket。 |
+| `RAYFLOW_ARTIFACT_S3_REGION` | `us-east-1` | S3 Region。 |
+
+## Flink
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `FLINK_IMAGE` | `flink:2.3.0` | 开发环境内置 Flink 镜像。 |
+| `FLINK_REST_PORT` | `8081` | 生产 Compose 暴露 Flink REST 端口。 |
+| `FLINK_SQL_GATEWAY_PORT` | `8083` | 生产 Compose 暴露 SQL Gateway 端口。 |
+| `FLINK_SQL_RUNNER_JAR` | 空 | 可选，显式指定 RayFlow SQL Runner JAR 路径。一般开发环境无需配置。 |
+
+## 模型提供商
+
+模型提供商通过配置中心维护，当前只保留 OpenAI 兼容接口方式：
+
+- Base URL，例如 `https://ai-gateway.example.com/v1`。
+- API Key。
+- 模型名。
 
 ## 前端
 

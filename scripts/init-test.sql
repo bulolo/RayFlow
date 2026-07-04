@@ -393,10 +393,9 @@ UPDATE rf_flink_jar_resource
 SET
   resource_version = '1.0.0',
   compatible_flink_version = '2.x',
-  storage_uri = 's3://rayflow-artifacts/flink-jars/default/rayflow-demo-connector/1.0.0/rayflow-demo-connector.jar',
+  storage_uri = 's3://rayflow-artifacts/flink-jars/default/rayflow-demo-connector/1.0.0/rayflow-demo-connector-1.0.0.jar',
   checksum = NULL,
   status = 'ACTIVE',
-  description = '示例 JAR 资源，用于验证资源中心依赖管理闭环',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE resource_name = 'rayflow-demo-connector'
@@ -409,17 +408,15 @@ INSERT INTO rf_flink_jar_resource (
   storage_uri,
   checksum,
   status,
-  description,
   tenant_id
 )
 SELECT
   'rayflow-demo-connector',
   '1.0.0',
   '2.x',
-  's3://rayflow-artifacts/flink-jars/default/rayflow-demo-connector/1.0.0/rayflow-demo-connector.jar',
+  's3://rayflow-artifacts/flink-jars/default/rayflow-demo-connector/1.0.0/rayflow-demo-connector-1.0.0.jar',
   NULL,
   'ACTIVE',
-  '示例 JAR 资源，用于验证资源中心依赖管理闭环',
   :default_tenant_id
 WHERE NOT EXISTS (
   SELECT 1

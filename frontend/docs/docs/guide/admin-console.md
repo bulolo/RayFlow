@@ -12,16 +12,11 @@ Admin 控制台面向平台管理员和实时开发人员，提供 RayFlow 的�
 
 - 查看作业列表、状态、并行度和运行时。
 - 创建 SQL 或 JAR 类型作业记录。
+- SQL 作业可选择 REST SQL Runner 或 SQL Gateway 提交方式。
+- SQL 作业可绑定资源中心中的 JAR 依赖资源。
+- JAR 作业通过资源中心/S3 JAR URI 选择主程序包。
 - 对运行中的作业发起取消操作。
 - 创建 Savepoint 请求并记录快照路径。
-
-## Fluss
-
-Fluss 页用于集中管理实时流通道 Topic。当前实现以元数据管理为主，后续可以扩展 Schema、分区、副本、吞吐和消费组视图。
-
-## Paimon
-
-Paimon 页用于登记和查看 Catalog。生产环境中建议将凭证、存储路径和权限策略纳入后端统一管理，前端只暴露必要的业务字段。
 
 ## 任务编排 (Scheduler)
 
@@ -33,9 +28,19 @@ Paimon 页用于登记和查看 Catalog。生产环境中建议将凭证、存�
 
 ## 资源中心 (Resource Center)
 
-资源中心用于统一管理、隔离和存储外部组件的访问连接信息和全局配置，降低硬编码风险：
+资源中心用于统一管理、隔离和存储外部组件连接与 Flink JAR 资源：
 
-- **全局变量**：定义 `${var_name}` 全局环境变量，在 Flink SQL 预览或提交运行时由后端统一解析和占位符热替换。
-- **Fluss 集群**：集中维护 Fluss 实时流计算通道集群连接信息。
+- **Paimon Catalog**：登记 Paimon Catalog、Warehouse 与 S3 访问参数。
+- **Fluss 集群**：集中维护 Fluss 集群连接信息，并在选中集群后管理 Topic。
 - **StarRocks 连接**：集中维护 StarRocks 数据库的数据源连接凭据。
-- **通知渠道**：配置 Webhook 等系统告警渠道，实现 Flink 任务挂掉时实时推送异常警报。
+- **Flink 运行时**：登记 Standalone Flink 运行时，检测 REST 与 SQL Gateway 连接。
+- **Flink JAR 资源**：上传或登记 S3 JAR，用于 JAR 作业主包和 SQL 作业依赖。
+
+## 配置中心 (Settings)
+
+配置中心用于维护平台级配置：
+
+- **变量**：定义 `${var_name}` 变量，在 Flink SQL 预览或提交运行时由后端统一解析和替换。
+- **通知渠道**：配置 Webhook 等告警渠道。
+- **系统时区**：统一控制前端展示时区，后端持久化仍按 UTC。
+- **模型提供商**：配置 OpenAI 兼容接口 Base URL、API Key 和模型名。

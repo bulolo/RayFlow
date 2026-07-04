@@ -1,6 +1,6 @@
 # Docker 开发环境
 
-开发环境由 `docker-compose.dev.yml` 编排，包含后端、Admin、Nginx、PostgreSQL 和 Redis。
+开发环境由 `docker-compose.dev.yml` 编排，包含后端、Admin、Docs、Nginx、PostgreSQL、Redis、RustFS 和内置 Flink。
 
 ## 启动
 
@@ -14,11 +14,42 @@ make dev-up
 
 | 服务 | 容器 | 说明 |
 | --- | --- | --- |
-| backend | `rayflow_backend_dev` | Spring Boot API，容器内访问 PostgreSQL 和 Redis。 |
+| backend | `rayflow_backend_dev` | Spring Boot API，容器内访问 PostgreSQL、Redis、RustFS 和 Flink。 |
 | admin | `rayflow_admin_dev` | Next.js 管理后台开发服务。 |
+| docs | `rayflow_docs_dev` | VitePress 文档站，监听 `localhost:8003`。 |
 | nginx | `rayflow_nginx_dev` | 本地统一入口，监听 `localhost:8080`。 |
-| postgres | `rayflow_postgres_dev` | PostgreSQL 16，宿主机端口 `5433`。 |
+| postgres | `rayflow_postgres_dev` | PostgreSQL 16，宿主机端口 `5433`，数据库时区固定 UTC。 |
 | redis | `rayflow_redis_dev` | Redis 7，宿主机端口 `6379`。 |
+| rustfs | `rayflow_rustfs_dev` | S3 兼容对象存储，API `localhost:9010`，Console `localhost:9011`。 |
+| flink | `rayflow_flink_dev` | 内置 Flink 2.3.0，REST `localhost:8081`，SQL Gateway `localhost:8083`。 |
+
+## RustFS / S3
+
+开发环境默认创建两个 Bucket：
+
+- `rayflow-artifacts`：用于 Flink JAR 资源、作业依赖等平台制品。
+- `rayflow-lake`：用于 Paimon 本地数据湖测试。
+
+默认凭证：
+
+```text
+access key: rustfsadmin
+secret key: rustfsadmin
+```
+
+后端容器通过 `http://rustfs:9000` 访问 RustFS；宿主机可以通过 `http://localhost:9010` 访问 S3 API。
+
+## 内置 Flink
+
+开发环境内置 Flink 默认镜像为 `flink:2.3.0`，可通过 `FLINK_IMAGE` 覆盖。
+
+内置 Flink 会启动：
+
+- JobManager
+- TaskManager
+- SQL Gateway
+
+同时会启用 Flink 的 S3 filesystem 插件，使 SQL Gateway、REST classpaths 和 Paimon S3 Warehouse 可以访问 RustFS。
 
 ## 停止和清理
 
@@ -26,20 +57,20 @@ make dev-up
 make dev-down
 ```
 
-保留数据库卷。
+停止容器并保留数据卷。
 
 ```bash
 make dev-clean
 ```
 
-清理容器和数据卷，PostgreSQL 本地数据会丢失。
+清理容器和数据卷，PostgreSQL 与 RustFS 本地数据都会丢失。
 
-## 文档站
+## 生产 Compose
 
-文档站默认不挂入开发 compose，可单独运行：
+`deploy/docker-compose.yml` 是生产部署模板。生产环境应显式配置外部 S3/RustFS/MinIO 兼容服务，并通过环境变量传给后端：
 
-```bash
-make run-docs
-```
-
-访问 `http://localhost:8003`。
+- `RAYFLOW_ARTIFACT_S3_ENDPOINT`
+- `RAYFLOW_ARTIFACT_S3_ACCESS_KEY`
+- `RAYFLOW_ARTIFACT_S3_SECRET_KEY`
+- `RAYFLOW_ARTIFACT_S3_BUCKET`
+- `RAYFLOW_ARTIFACT_S3_REGION`

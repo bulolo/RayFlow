@@ -17,7 +17,6 @@ public class FlinkJarResourceResponse {
     private String storageUri;
     private String checksum;
     private String status;
-    private String description;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -30,7 +29,6 @@ public class FlinkJarResourceResponse {
                 .storageUri(resource.getStorageUri())
                 .checksum(resource.getChecksum())
                 .status(resource.getStatus())
-                .description(resource.getDescription())
                 .createdAt(resource.getCreatedAt())
                 .updatedAt(resource.getUpdatedAt())
                 .build();

@@ -69,14 +69,12 @@ public class FlinkJarResourceController {
             @RequestParam(required = false) String resourceName,
             @RequestParam(required = false) String resourceVersion,
             @RequestParam(required = false, defaultValue = "2.x") String compatibleFlinkVersion,
-            @RequestParam(required = false, defaultValue = "ACTIVE") String status,
-            @RequestParam(required = false) String description) {
+            @RequestParam(required = false, defaultValue = "ACTIVE") String status) {
         FlinkJarResource resource = new FlinkJarResource();
         resource.setResourceName(resourceName);
         resource.setResourceVersion(resourceVersion);
         resource.setCompatibleFlinkVersion(compatibleFlinkVersion);
         resource.setStatus(status);
-        resource.setDescription(description);
         return R.ok(FlinkJarResourceResponse.from(flinkJarResourceService.uploadResource(file, resource)));
     }
 

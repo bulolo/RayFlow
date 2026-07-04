@@ -142,7 +142,7 @@ spec:
   flinkVersion: v2_0
   mode: native
   job:
-    jarURI: s3://rayflow-artifacts/flink-jars/default/job/1.0.0/job.jar
+    jarURI: s3://rayflow-artifacts/flink-jars/default/job/1.0.0/job-1.0.0.jar
     entryClass: com.example.Job
     parallelism: 4
     upgradeMode: savepoint
