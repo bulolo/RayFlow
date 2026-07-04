@@ -104,19 +104,28 @@ function connectionStatusLabel(status?: string) {
 
 function getFormCell(columns: string[], form: string[], column: string) {
   const index = columns.indexOf(column);
-  return index >= 0 ? form[index]?.trim() ?? '' : '';
+  const value = index >= 0 ? form[index]?.trim() ?? '' : '';
+  return value === '-' ? '' : value;
 }
 
 function buildFlinkClusterRequest(columns: string[], form: string[], existing?: FlinkClusterResponse): FlinkClusterRequest {
   const gatewayAddress = getFormCell(columns, form, 'SQL Gateway');
+  const defaultParallelism = Number(getFormCell(columns, form, '默认并行度'));
   return {
     clusterName: getFormCell(columns, form, '名称'),
     clusterType: getFormCell(columns, form, '类型') || 'standalone',
-    deploymentMode: existing?.deploymentMode || 'session',
+    deploymentMode: getFormCell(columns, form, '部署模式') || existing?.deploymentMode || 'session',
     address: getFormCell(columns, form, 'REST 地址'),
     gatewayAddress: gatewayAddress || undefined,
     status: existing?.status || 'UNREACHABLE',
     flinkVersion: existing?.flinkVersion,
+    namespaceName: getFormCell(columns, form, 'Namespace') || undefined,
+    serviceAccount: getFormCell(columns, form, 'ServiceAccount') || undefined,
+    image: getFormCell(columns, form, '镜像') || undefined,
+    imagePullPolicy: getFormCell(columns, form, '拉取策略') || undefined,
+    defaultParallelism: Number.isFinite(defaultParallelism) && defaultParallelism > 0 ? defaultParallelism : undefined,
+    checkpointDir: getFormCell(columns, form, 'Checkpoint 路径') || undefined,
+    savepointDir: getFormCell(columns, form, 'Savepoint 路径') || undefined,
     description: existing?.description,
   };
 }
@@ -138,14 +147,24 @@ export function ResourceCenterPage() {
       detailItems: [
         ['连接类型', 'Flink Cluster'],
         ['Flink 版本', formatValue(firstCluster?.flinkVersion).toString()],
+        ['部署模式', formatValue(firstCluster?.deploymentMode).toString()],
+        ['Namespace', formatValue(firstCluster?.namespaceName).toString()],
         ['SQL Gateway', formatValue(firstCluster?.gatewayAddress).toString()],
         ['管理能力', '创建 / 编辑 / 删除 / 健康检查'],
       ],
       rows: flinkClusters.map((cluster) => [
         cluster.clusterName ?? `cluster-${cluster.id ?? 'unknown'}`,
         cluster.clusterType ?? '-',
+        cluster.deploymentMode ?? 'session',
         cluster.address ?? '-',
         cluster.gatewayAddress ?? '-',
+        cluster.namespaceName ?? '-',
+        cluster.serviceAccount ?? '-',
+        cluster.image ?? '-',
+        cluster.imagePullPolicy ?? 'IfNotPresent',
+        cluster.defaultParallelism ? String(cluster.defaultParallelism) : '-',
+        cluster.checkpointDir ?? '-',
+        cluster.savepointDir ?? '-',
         cluster.flinkVersion ?? '-',
         connectionStatusLabel(cluster.status),
       ]),
@@ -309,13 +328,37 @@ function ConnectionResources({
           <ConnectionManagerPanel
             key={`flink-${flinkData.rows.map((row) => row.join('|')).join(';')}`}
             actionLabel="添加 Flink 集群"
-            columns={['名称', '类型', 'REST 地址', 'SQL Gateway', '版本', '状态']}
+            columns={[
+              '名称',
+              '类型',
+              '部署模式',
+              'REST 地址',
+              'SQL Gateway',
+              'Namespace',
+              'ServiceAccount',
+              '镜像',
+              '拉取策略',
+              '默认并行度',
+              'Checkpoint 路径',
+              'Savepoint 路径',
+              '版本',
+              '状态',
+            ]}
             detailItems={flinkData.detailItems}
             emptyText="暂无 Flink 集群，请添加真实集群连接。"
             fieldOptions={{
               类型: [
                 { label: 'Standalone', value: 'standalone' },
                 { label: 'Kubernetes', value: 'kubernetes' },
+              ],
+              部署模式: [
+                { label: 'Session', value: 'session' },
+                { label: 'Application', value: 'application' },
+              ],
+              拉取策略: [
+                { label: 'IfNotPresent', value: 'IfNotPresent' },
+                { label: 'Always', value: 'Always' },
+                { label: 'Never', value: 'Never' },
               ],
             }}
             onCheckConnection={checkFlinkConnection}
@@ -370,6 +413,9 @@ function ConnectionManagerPanel({
 }) {
   const columnStyle = {
     gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`,
+  };
+  const tableMinWidth = {
+    minWidth: `${Math.max(760, columns.length * 132)}px`,
   };
   const [localRows, setLocalRows] = useState<string[][]>(() => rows);
   const [selectedRowKey, setSelectedRowKey] = useState<string | null>(null);
@@ -559,7 +605,7 @@ function ConnectionManagerPanel({
           </div>
         </div>
         <div className="overflow-x-auto">
-          <div className="min-w-[760px]">
+          <div style={tableMinWidth}>
             <div className="grid bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground" style={columnStyle}>
               {columns.map((column) => (
                 <span key={column} className={column === '状态' ? 'text-right' : undefined}>{column}</span>

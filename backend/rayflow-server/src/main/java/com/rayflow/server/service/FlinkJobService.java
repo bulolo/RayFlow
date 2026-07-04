@@ -205,7 +205,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业已在运行中，不能重复启动");
         }
         FlinkCluster cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), tenantId);
-        if ("K8S_APPLICATION".equalsIgnoreCase(job.getSubmitType())) {
+        if ("K8S_APPLICATION".equalsIgnoreCase(job.getSubmitType()) || "k8s-application".equalsIgnoreCase(job.getExecutionMode())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 提交尚未启用");
         }
         flinkClusterService.ensureSupportedFlink2Cluster(cluster);

@@ -246,15 +246,56 @@ export function SettingsPanel({
           <SelectField
             label="提交方式"
             value={draft.submitType ?? 'REST'}
-            onValueChange={(value) => onChange({ ...draft, submitType: value })}
+            onValueChange={(value) => onChange({
+              ...draft,
+              submitType: value,
+              executionMode: value === 'K8S_APPLICATION' ? 'k8s-application' : 'standalone',
+            })}
             options={[
               { label: 'REST API (RayFlow SQL Runner)', value: 'REST' },
               { label: 'SQL Gateway', value: 'SQL_GATEWAY' },
             ]}
           />
         ) : null}
+        <SelectField
+          label="执行模式"
+          value={draft.executionMode ?? 'standalone'}
+          onValueChange={(value) => onChange({ ...draft, executionMode: value })}
+          options={[
+            { label: 'Standalone Session', value: 'standalone' },
+            { label: 'K8s Application (预留)', value: 'k8s-application' },
+          ]}
+        />
+        <Field
+          label="目标 Flink 版本"
+          value={draft.targetFlinkVersion ?? ''}
+          onChange={(event) => onChange({ ...draft, targetFlinkVersion: event.target.value })}
+          placeholder="2.x"
+        />
         <Field label="并行度" type="number" value={String(draft.parallelism ?? 1)} onChange={(event) => onChange({ ...draft, parallelism: Number(event.target.value) || 1 })} />
+        {draft.jobType === 'JAR' || draft.executionMode === 'k8s-application' ? (
+          <Field
+            label="JAR URI"
+            value={draft.jarUri ?? ''}
+            onChange={(event) => onChange({ ...draft, jarUri: event.target.value })}
+            placeholder="s3://bucket/jobs/app.jar 或 file:///opt/flink/usrlib/app.jar"
+          />
+        ) : null}
+        {draft.executionMode === 'k8s-application' ? (
+          <Field
+            label="作业镜像"
+            value={draft.applicationImage ?? ''}
+            onChange={(event) => onChange({ ...draft, applicationImage: event.target.value })}
+            placeholder="registry.example.com/rayflow/flink-job:2.3.0"
+          />
+        ) : null}
         <Field label="启动参数" value={draft.args ?? ''} onChange={(event) => onChange({ ...draft, args: event.target.value })} />
+        <Field
+          label="依赖资源引用"
+          value={draft.dependencyRefs ?? ''}
+          onChange={(event) => onChange({ ...draft, dependencyRefs: event.target.value })}
+          placeholder="后续关联资源中心 JAR 资源 ID，多个用逗号分隔"
+        />
         <Field label="Savepoint 恢复路径" value={draft.savepointPath ?? ''} onChange={(event) => onChange({ ...draft, savepointPath: event.target.value })} />
         <Field label="描述" value={draft.description ?? ''} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
       </div>
