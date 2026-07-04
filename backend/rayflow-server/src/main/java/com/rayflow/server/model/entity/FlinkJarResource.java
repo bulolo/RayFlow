@@ -21,17 +21,9 @@ public class FlinkJarResource {
 
     private String resourceVersion;
 
-    private String purpose;
-
     private String compatibleFlinkVersion;
 
-    private String storageType;
-
     private String storageUri;
-
-    private String bindingScope;
-
-    private Long boundRuntimeId;
 
     private String checksum;
 

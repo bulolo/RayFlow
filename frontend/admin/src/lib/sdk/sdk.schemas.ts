@@ -524,24 +524,14 @@ export interface FlinkJarResourceRequest {
   resourceVersion?: string;
   /**
      * @minLength 0
-     * @maxLength 128
-     */
-  purpose?: string;
-  /**
-     * @minLength 0
      * @maxLength 64
      */
   compatibleFlinkVersion?: string;
-  /** @pattern LOCAL|S3|HTTP */
-  storageType?: string;
   /**
      * @minLength 0
      * @maxLength 512
      */
   storageUri: string;
-  /** @pattern RUNTIME|JOB|SQL_GATEWAY */
-  bindingScope?: string;
-  boundRuntimeId?: number;
   /**
      * @minLength 0
      * @maxLength 128
@@ -688,6 +678,19 @@ export interface FlinkSavepointResponse {
   flinkJobId?: string;
   targetDirectory?: string;
   cancelJob?: boolean;
+}
+
+export interface FlinkJarResourceResponse {
+  id?: number;
+  resourceName?: string;
+  resourceVersion?: string;
+  compatibleFlinkVersion?: string;
+  storageUri?: string;
+  checksum?: string;
+  status?: string;
+  description?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface LoginRequest {
@@ -909,23 +912,6 @@ export interface PageResponseFlinkRuntimeResponse {
 export interface PageResponseFlinkJobResponse {
   list?: FlinkJobResponse[];
   pagination?: Pagination;
-}
-
-export interface FlinkJarResourceResponse {
-  id?: number;
-  resourceName?: string;
-  resourceVersion?: string;
-  purpose?: string;
-  compatibleFlinkVersion?: string;
-  storageType?: string;
-  storageUri?: string;
-  bindingScope?: string;
-  boundRuntimeId?: number;
-  checksum?: string;
-  status?: string;
-  description?: string;
-  createdAt?: string;
-  updatedAt?: string;
 }
 
 export interface PageResponseFlinkJarResourceResponse {
@@ -1373,6 +1359,22 @@ export type CreateFlinkJarResource200 = { [key: string]: unknown };
 export type CreateFlinkJarResource400 = { [key: string]: unknown };
 
 export type CreateFlinkJarResource500 = { [key: string]: unknown };
+
+export type UploadFlinkJarResourceParams = {
+resourceName?: string;
+resourceVersion?: string;
+compatibleFlinkVersion?: string;
+status?: string;
+description?: string;
+};
+
+export type UploadFlinkJarResourceBody = {
+  file: Blob;
+};
+
+export type UploadFlinkJarResource400 = { [key: string]: unknown };
+
+export type UploadFlinkJarResource500 = { [key: string]: unknown };
 
 export type Logout200 = { [key: string]: unknown };
 

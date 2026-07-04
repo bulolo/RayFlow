@@ -47,7 +47,7 @@ export async function apiClient<T>(url: string, init?: RequestInit): Promise<T> 
 
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (tenantSlug) headers.set('X-Tenant-Slug', tenantSlug);
-  if (init?.body !== undefined && !headers.has('Content-Type')) {
+  if (init?.body !== undefined && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 

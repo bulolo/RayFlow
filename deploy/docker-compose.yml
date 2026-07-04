@@ -64,8 +64,6 @@ services:
     ports:
       - "${FLINK_REST_PORT:-8081}:8081"
       - "${FLINK_SQL_GATEWAY_PORT:-8083}:8083"
-    volumes:
-      - ./docker/flink/custom-lib:/opt/flink/lib/custom-lib:ro
     command: >
       bash -c "
         /opt/flink/bin/jobmanager.sh start-foreground &

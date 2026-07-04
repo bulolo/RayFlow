@@ -192,6 +192,11 @@ public class FlinkRestClient {
      */
     @SuppressWarnings("unchecked")
     public String runJar(String jarId, String entryClass, String programArgs, Integer parallelism, String savepointPath) {
+        return runJar(jarId, entryClass, programArgs, parallelism, savepointPath, List.of());
+    }
+
+    @SuppressWarnings("unchecked")
+    public String runJar(String jarId, String entryClass, String programArgs, Integer parallelism, String savepointPath, List<String> classpaths) {
         String url = baseUrl + "/jars/" + jarId + "/run";
         log.info("Flink REST: POST {} (run jar)", url);
         Map<String, Object> body = new LinkedHashMap<>();
@@ -207,6 +212,9 @@ public class FlinkRestClient {
         }
         if (savepointPath != null && !savepointPath.isBlank()) {
             body.put("savepointPath", savepointPath);
+        }
+        if (classpaths != null && !classpaths.isEmpty()) {
+            body.put("classpaths", classpaths);
         }
         Map<String, Object> response = restTemplate.postForObject(url, body, Map.class);
         if (response != null && response.containsKey("jobid")) {

@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,7 +22,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @Tag(name = "Flink Jar Resource Management")
 @RestController
@@ -57,6 +60,24 @@ public class FlinkJarResourceController {
     public R<Void> create(@Valid @RequestBody FlinkJarResourceRequest request) {
         flinkJarResourceService.createResource(toEntity(request));
         return R.ok();
+    }
+
+    @Operation(summary = "上传 Flink JAR 资源", operationId = "uploadFlinkJarResource")
+    @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public R<FlinkJarResourceResponse> upload(
+            @RequestPart("file") MultipartFile file,
+            @RequestParam(required = false) String resourceName,
+            @RequestParam(required = false) String resourceVersion,
+            @RequestParam(required = false, defaultValue = "2.x") String compatibleFlinkVersion,
+            @RequestParam(required = false, defaultValue = "ACTIVE") String status,
+            @RequestParam(required = false) String description) {
+        FlinkJarResource resource = new FlinkJarResource();
+        resource.setResourceName(resourceName);
+        resource.setResourceVersion(resourceVersion);
+        resource.setCompatibleFlinkVersion(compatibleFlinkVersion);
+        resource.setStatus(status);
+        resource.setDescription(description);
+        return R.ok(FlinkJarResourceResponse.from(flinkJarResourceService.uploadResource(file, resource)));
     }
 
     @Operation(summary = "更新 Flink JAR 资源", operationId = "updateFlinkJarResource")

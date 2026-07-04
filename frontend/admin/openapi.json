@@ -4349,6 +4349,109 @@
         }
       }
     },
+    "/api/flink/jar-resources/upload": {
+      "post": {
+        "tags": [
+          "Flink Jar Resource Management"
+        ],
+        "summary": "上传 Flink JAR 资源",
+        "operationId": "uploadFlinkJarResource",
+        "parameters": [
+          {
+            "name": "resourceName",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceVersion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "compatibleFlinkVersion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "2.x"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "ACTIVE"
+            }
+          },
+          {
+            "name": "description",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJarResourceResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/logout": {
       "post": {
         "tags": [
@@ -5805,32 +5908,15 @@
             "minLength": 0,
             "type": "string"
           },
-          "purpose": {
-            "maxLength": 128,
-            "minLength": 0,
-            "type": "string"
-          },
           "compatibleFlinkVersion": {
             "maxLength": 64,
             "minLength": 0,
-            "type": "string"
-          },
-          "storageType": {
-            "pattern": "LOCAL|S3|HTTP",
             "type": "string"
           },
           "storageUri": {
             "maxLength": 512,
             "minLength": 0,
             "type": "string"
-          },
-          "bindingScope": {
-            "pattern": "RUNTIME|JOB|SQL_GATEWAY",
-            "type": "string"
-          },
-          "boundRuntimeId": {
-            "type": "integer",
-            "format": "int64"
           },
           "checksum": {
             "maxLength": 128,
@@ -6202,6 +6288,44 @@
           },
           "cancelJob": {
             "type": "boolean"
+          }
+        }
+      },
+      "FlinkJarResourceResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "resourceName": {
+            "type": "string"
+          },
+          "resourceVersion": {
+            "type": "string"
+          },
+          "compatibleFlinkVersion": {
+            "type": "string"
+          },
+          "storageUri": {
+            "type": "string"
+          },
+          "checksum": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -6852,57 +6976,6 @@
           },
           "pagination": {
             "$ref": "#/components/schemas/Pagination"
-          }
-        }
-      },
-      "FlinkJarResourceResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "resourceName": {
-            "type": "string"
-          },
-          "resourceVersion": {
-            "type": "string"
-          },
-          "purpose": {
-            "type": "string"
-          },
-          "compatibleFlinkVersion": {
-            "type": "string"
-          },
-          "storageType": {
-            "type": "string"
-          },
-          "storageUri": {
-            "type": "string"
-          },
-          "bindingScope": {
-            "type": "string"
-          },
-          "boundRuntimeId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "checksum": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
           }
         }
       },

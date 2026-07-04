@@ -142,7 +142,7 @@ spec:
   flinkVersion: v2_0
   mode: native
   job:
-    jarURI: local:///opt/flink/usrlib/job.jar
+    jarURI: s3://rayflow-artifacts/flink-jars/default/job/1.0.0/job.jar
     entryClass: com.example.Job
     parallelism: 4
     upgradeMode: savepoint
@@ -230,40 +230,31 @@ dependency_refs         依赖资源引用
 - 资源规格
 - checkpoint/savepoint 配置
 
-## 依赖库和 JAR 资源规划
+## JAR 资源规划
 
-后续资源中心应新增 Flink 依赖库 / JAR 资源管理。
+资源中心提供 Flink JAR 资源管理，统一使用 S3 存储，避免用户手动拷贝到 Flink 服务器或运行时 lib 目录。
 
-建议字段：
+核心字段：
 
 ```text
 name
 version
-purpose
 compatible_flink_versions
 storage_uri
 checksum
-scope: cluster / job / sql_gateway_session
 enabled
 ```
 
-绑定关系：
+当前闭环：
 
-- 运行时级依赖：放入 Flink runtime lib 或镜像中。
-- 作业级依赖：随作业提交或打入 Application 镜像。
-- SQL Gateway 会话依赖：用于 SQL 执行依赖隔离。
-
-Standalone 阶段可以先支持：
-
-- 只记录依赖元数据。
-- 明确提示 `/opt/flink/lib/custom-lib` 是内置运行时挂载目录。
-- 不自动向远程 Flink 服务器拷贝 JAR。
+- JAR 作业：选择资源中心 JAR 作为主程序包，RayFlow 从 S3 下载临时文件，再通过 Flink REST `/jars/upload` 和 `/jars/:jarid/run` 提交。
+- SQL REST 作业：选择资源中心 JAR 作为作业级依赖，通过 Flink REST `classpaths` 传入 SQL Runner 作业。
+- SQL Gateway 作业：选择资源中心 JAR 作为会话依赖，通过 `ADD JAR 's3://...'` 加载。
 
 K8s Application 阶段应优先支持：
 
 - 构建或选择包含依赖的 Flink 作业镜像。
-- `local:///opt/flink/usrlib/...` 形式引用 JAR。
-- 通过镜像版本实现依赖闭环。
+- 通过对象存储 URI 结合 Operator 支持能力加载 JAR。
 
 ## 提交器规划
 
@@ -329,14 +320,17 @@ K8s Application 提交尚未启用
 
 目标：
 
-- 资源中心新增 Flink JAR / 依赖库资源。
+- 资源中心新增 Flink JAR 资源。
+- JAR 统一上传到 S3。
 - 记录兼容 Flink 版本。
-- 支持绑定到运行时、作业、SQL Gateway 会话。
-- Standalone 内置运行时支持 custom-lib 目录说明和挂载。
+- 支持 JAR 作业选择主程序 JAR。
+- 支持 SQL REST 作业通过 `classpaths` 加载依赖 JAR。
+- 支持 SQL Gateway 作业通过 `ADD JAR` 加载依赖 JAR。
 
 不做：
 
 - 自动远程拷贝任意服务器 JAR。
+- 运行时级 lib 挂载。
 - 自动构建 K8s 镜像。
 
 ### Phase 3：K8s Runtime 配置

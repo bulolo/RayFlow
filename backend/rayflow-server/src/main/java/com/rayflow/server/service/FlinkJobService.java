@@ -208,6 +208,9 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         if ("K8S_APPLICATION".equalsIgnoreCase(job.getSubmitType()) || "k8s-application".equalsIgnoreCase(job.getExecutionMode())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 提交尚未启用");
         }
+        if (StringUtils.hasText(job.getDependencyRefs()) && !"SQL".equalsIgnoreCase(job.getJobType())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 依赖资源当前仅支持 SQL 作业自动加载");
+        }
         flinkClusterService.ensureSupportedFlink2Cluster(cluster);
         FlinkJob runtimeJob = copyJobForRuntime(job);
 

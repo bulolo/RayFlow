@@ -41,7 +41,11 @@ import type {
   PageResponseFlinkJarResourceResponse,
   UpdateFlinkJarResource200,
   UpdateFlinkJarResource400,
-  UpdateFlinkJarResource500
+  UpdateFlinkJarResource500,
+  UploadFlinkJarResource400,
+  UploadFlinkJarResource500,
+  UploadFlinkJarResourceBody,
+  UploadFlinkJarResourceParams
 } from './sdk.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -482,4 +486,86 @@ export const useCreateFlinkJarResource = <TError = CreateFlinkJarResource400 | C
         TContext
       > => {
       return useMutation(getCreateFlinkJarResourceMutationOptions(options), queryClient);
+    }
+    export const getUploadFlinkJarResourceUrl = (params?: UploadFlinkJarResourceParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/flink/jar-resources/upload?${stringifiedParams}` : `/api/flink/jar-resources/upload`
+}
+
+/**
+ * @summary 上传 Flink JAR 资源
+ */
+export const uploadFlinkJarResource = async (uploadFlinkJarResourceBody?: UploadFlinkJarResourceBody,
+    params?: UploadFlinkJarResourceParams, options?: RequestInit): Promise<FlinkJarResourceResponse> => {
+    const formData = new FormData();
+if(uploadFlinkJarResourceBody?.file !== undefined) {
+ formData.append(`file`, uploadFlinkJarResourceBody.file);
+ }
+
+  return customFetch<FlinkJarResourceResponse>(getUploadFlinkJarResourceUrl(params),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getUploadFlinkJarResourceMutationOptions = <TError = UploadFlinkJarResource400 | UploadFlinkJarResource500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadFlinkJarResource>>, TError,{data?: UploadFlinkJarResourceBody;params?: UploadFlinkJarResourceParams}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof uploadFlinkJarResource>>, TError,{data?: UploadFlinkJarResourceBody;params?: UploadFlinkJarResourceParams}, TContext> => {
+
+const mutationKey = ['uploadFlinkJarResource'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadFlinkJarResource>>, {data?: UploadFlinkJarResourceBody;params?: UploadFlinkJarResourceParams}> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  uploadFlinkJarResource(data,params,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadFlinkJarResourceMutationResult = NonNullable<Awaited<ReturnType<typeof uploadFlinkJarResource>>>
+    export type UploadFlinkJarResourceMutationBody = UploadFlinkJarResourceBody | undefined
+    export type UploadFlinkJarResourceMutationError = UploadFlinkJarResource400 | UploadFlinkJarResource500
+
+    /**
+ * @summary 上传 Flink JAR 资源
+ */
+export const useUploadFlinkJarResource = <TError = UploadFlinkJarResource400 | UploadFlinkJarResource500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadFlinkJarResource>>, TError,{data?: UploadFlinkJarResourceBody;params?: UploadFlinkJarResourceParams}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadFlinkJarResource>>,
+        TError,
+        {data?: UploadFlinkJarResourceBody;params?: UploadFlinkJarResourceParams},
+        TContext
+      > => {
+      return useMutation(getUploadFlinkJarResourceMutationOptions(options), queryClient);
     }

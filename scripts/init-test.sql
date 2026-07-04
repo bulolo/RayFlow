@@ -101,13 +101,13 @@ WHERE NOT EXISTS (
 -- ------------------------------------------------------------------------------
 UPDATE rf_paimon_catalog
 SET
-  warehouse = 's3://lakedata/paimon',
+  warehouse = 's3://rayflow-lake/paimon',
   metastore_type = 'filesystem',
   options = '{
     "type": "paimon",
-    "s3.endpoint": "http://192.168.103.113:9010",
-    "s3.access-key": "yTaSTipLTvJY86qkJGEO",
-    "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
+    "s3.endpoint": "http://rustfs:9000",
+    "s3.access-key": "rustfsadmin",
+    "s3.secret-key": "rustfsadmin",
     "s3.path.style.access": "true",
     "s3.region": "us-east-1",
     "fs.s3a.connection.timeout": "600",
@@ -132,13 +132,13 @@ INSERT INTO rf_paimon_catalog (
 )
 SELECT
   'paimon',
-  's3://lakedata/paimon',
+  's3://rayflow-lake/paimon',
   'filesystem',
   '{
     "type": "paimon",
-    "s3.endpoint": "http://192.168.103.113:9010",
-    "s3.access-key": "yTaSTipLTvJY86qkJGEO",
-    "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
+    "s3.endpoint": "http://rustfs:9000",
+    "s3.access-key": "rustfsadmin",
+    "s3.secret-key": "rustfsadmin",
     "s3.path.style.access": "true",
     "s3.region": "us-east-1",
     "fs.s3a.connection.timeout": "600",
@@ -392,12 +392,8 @@ WHERE NOT EXISTS (
 UPDATE rf_flink_jar_resource
 SET
   resource_version = '1.0.0',
-  purpose = 'SQL Runner 公共依赖示例',
   compatible_flink_version = '2.x',
-  storage_type = 'LOCAL',
-  storage_uri = '/opt/flink/lib/rayflow-deps/rayflow-demo-connector.jar',
-  binding_scope = 'JOB',
-  bound_runtime_id = NULL,
+  storage_uri = 's3://rayflow-artifacts/flink-jars/default/rayflow-demo-connector/1.0.0/rayflow-demo-connector.jar',
   checksum = NULL,
   status = 'ACTIVE',
   description = '示例 JAR 资源，用于验证资源中心依赖管理闭环',
@@ -409,12 +405,8 @@ WHERE resource_name = 'rayflow-demo-connector'
 INSERT INTO rf_flink_jar_resource (
   resource_name,
   resource_version,
-  purpose,
   compatible_flink_version,
-  storage_type,
   storage_uri,
-  binding_scope,
-  bound_runtime_id,
   checksum,
   status,
   description,
@@ -423,12 +415,8 @@ INSERT INTO rf_flink_jar_resource (
 SELECT
   'rayflow-demo-connector',
   '1.0.0',
-  'SQL Runner 公共依赖示例',
   '2.x',
-  'LOCAL',
-  '/opt/flink/lib/rayflow-deps/rayflow-demo-connector.jar',
-  'JOB',
-  NULL,
+  's3://rayflow-artifacts/flink-jars/default/rayflow-demo-connector/1.0.0/rayflow-demo-connector.jar',
   NULL,
   'ACTIVE',
   '示例 JAR 资源，用于验证资源中心依赖管理闭环',

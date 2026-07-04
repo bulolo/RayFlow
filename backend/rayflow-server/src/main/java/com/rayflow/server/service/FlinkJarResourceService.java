@@ -7,19 +7,53 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlinkJarResourceMapper;
 import com.rayflow.server.model.entity.FlinkJarResource;
+import com.rayflow.server.model.entity.Tenant;
+import io.minio.BucketExistsArgs;
+import io.minio.MakeBucketArgs;
+import io.minio.MinioClient;
+import io.minio.PutObjectArgs;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.InputStream;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper, FlinkJarResource> {
 
+    private static final Pattern JAR_VERSION_PATTERN = Pattern.compile("[-_.](v?\\d+(?:\\.\\d+){1,3}(?:[-_.]?(?:SNAPSHOT|RELEASE|FINAL|RC\\d*|BETA\\d*|ALPHA\\d*))?)$", Pattern.CASE_INSENSITIVE);
+
     private final TenantAccessService tenantAccessService;
+
+    @Value("${rayflow.artifact.s3.endpoint}")
+    private String artifactEndpoint;
+
+    @Value("${rayflow.artifact.s3.access-key}")
+    private String artifactAccessKey;
+
+    @Value("${rayflow.artifact.s3.secret-key}")
+    private String artifactSecretKey;
+
+    @Value("${rayflow.artifact.s3.bucket}")
+    private String artifactBucket;
+
+    @Value("${rayflow.artifact.s3.region}")
+    private String artifactRegion;
 
     public List<FlinkJarResource> listCurrentTenantResources() {
         return buildTenantResourceQuery().list();
@@ -70,6 +104,28 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         }
     }
 
+    public FlinkJarResource uploadResource(MultipartFile file, FlinkJarResource resource) {
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 文件不能为空");
+        }
+        String originalFilename = file.getOriginalFilename();
+        if (!StringUtils.hasText(originalFilename) || !originalFilename.toLowerCase().endsWith(".jar")) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "只支持上传 .jar 文件");
+        }
+
+        normalizeUploadResource(resource, originalFilename);
+        validateUnique(resource, null);
+        Tenant tenant = tenantAccessService.requireCurrentTenant();
+        String objectKey = buildObjectKey(tenant.getTenantSlug(), resource);
+        String checksum = uploadJarObject(file, objectKey);
+
+        resource.setTenantId(tenant.getId());
+        resource.setStorageUri("s3://" + artifactBucket + "/" + objectKey);
+        resource.setChecksum(checksum);
+        save(resource);
+        return resource;
+    }
+
     public List<String> resolveActiveStorageUrisForTenant(String dependencyRefs, Long tenantId) {
         Set<Long> resourceIds = parseDependencyRefs(dependencyRefs);
         if (resourceIds.isEmpty()) {
@@ -83,8 +139,12 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         if (resources.size() != resourceIds.size()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "依赖 JAR 资源不存在或未启用");
         }
-        return resources.stream()
-                .map(FlinkJarResource::getStorageUri)
+        Map<Long, String> uriById = new LinkedHashMap<>();
+        for (FlinkJarResource resource : resources) {
+            uriById.put(resource.getId(), resource.getStorageUri());
+        }
+        return resourceIds.stream()
+                .map(uriById::get)
                 .filter(StringUtils::hasText)
                 .toList();
     }
@@ -108,6 +168,85 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         return resourceIds;
     }
 
+    private String uploadJarObject(MultipartFile file, String objectKey) {
+        try {
+            MinioClient client = MinioClient.builder()
+                    .endpoint(artifactEndpoint)
+                    .credentials(artifactAccessKey, artifactSecretKey)
+                    .region(artifactRegion)
+                    .build();
+            boolean bucketExists = client.bucketExists(BucketExistsArgs.builder().bucket(artifactBucket).build());
+            if (!bucketExists) {
+                client.makeBucket(MakeBucketArgs.builder().bucket(artifactBucket).build());
+            }
+
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (InputStream inputStream = file.getInputStream();
+                 DigestInputStream digestInputStream = new DigestInputStream(inputStream, digest)) {
+                client.putObject(PutObjectArgs.builder()
+                        .bucket(artifactBucket)
+                        .object(objectKey)
+                        .stream(digestInputStream, file.getSize(), -1)
+                        .contentType("application/java-archive")
+                        .build());
+            }
+            return "sha256:" + HexFormat.of().formatHex(digest.digest());
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "上传 JAR 到 S3 失败: " + e.getMessage());
+        }
+    }
+
+    private static String buildObjectKey(String tenantSlug, FlinkJarResource resource) {
+        String timestamp = DateTimeFormatter.ofPattern("yyyyMMddHHmmss").format(LocalDateTime.now());
+        return "flink-jars/"
+                + sanitizePathPart(tenantSlug) + "/"
+                + sanitizePathPart(resource.getResourceName()) + "/"
+                + sanitizePathPart(resource.getResourceVersion()) + "/"
+                + timestamp + "/"
+                + sanitizePathPart(resource.getResourceName()) + ".jar";
+    }
+
+    private static String sanitizePathPart(String value) {
+        if (!StringUtils.hasText(value)) {
+            return "unknown";
+        }
+        return value.trim().replaceAll("[^A-Za-z0-9._-]", "-");
+    }
+
+    private static void normalizeUploadResource(FlinkJarResource resource, String originalFilename) {
+        String filenameWithoutExtension = originalFilename.trim().substring(0, originalFilename.trim().length() - 4);
+        if (!StringUtils.hasText(resource.getResourceName())) {
+            resource.setResourceName(stripJarVersion(filenameWithoutExtension));
+        }
+        if (resource.getResourceVersion() == null || resource.getResourceVersion().isBlank()) {
+            resource.setResourceVersion(inferJarVersion(filenameWithoutExtension));
+        }
+        if (resource.getCompatibleFlinkVersion() == null || resource.getCompatibleFlinkVersion().isBlank()) {
+            resource.setCompatibleFlinkVersion("2.x");
+        }
+        if (resource.getStatus() == null || resource.getStatus().isBlank()) {
+            resource.setStatus("ACTIVE");
+        }
+        if (!Set.of("ACTIVE", "INACTIVE").contains(resource.getStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源状态不合法");
+        }
+    }
+
+    private static String stripJarVersion(String filename) {
+        return JAR_VERSION_PATTERN.matcher(filename).replaceFirst("");
+    }
+
+    private static String inferJarVersion(String filename) {
+        Matcher matcher = JAR_VERSION_PATTERN.matcher(filename);
+        if (!matcher.find()) {
+            return "1.0.0";
+        }
+        String version = matcher.group(1);
+        return version.toLowerCase().startsWith("v") ? version.substring(1) : version;
+    }
+
     private void validateUnique(FlinkJarResource resource, Long currentId) {
         Long duplicateCount = lambdaQuery()
                 .eq(FlinkJarResource::getTenantId, tenantAccessService.requireCurrentTenantId())
@@ -121,20 +260,21 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     }
 
     private static void normalize(FlinkJarResource resource) {
+        if (!StringUtils.hasText(resource.getStorageUri()) || !resource.getStorageUri().trim().startsWith("s3://")) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 资源地址必须使用 s3://");
+        }
+        resource.setStorageUri(resource.getStorageUri().trim());
         if (resource.getResourceVersion() == null || resource.getResourceVersion().isBlank()) {
             resource.setResourceVersion("1.0.0");
         }
         if (resource.getCompatibleFlinkVersion() == null || resource.getCompatibleFlinkVersion().isBlank()) {
             resource.setCompatibleFlinkVersion("2.x");
         }
-        if (resource.getStorageType() == null || resource.getStorageType().isBlank()) {
-            resource.setStorageType("LOCAL");
-        }
-        if (resource.getBindingScope() == null || resource.getBindingScope().isBlank()) {
-            resource.setBindingScope("JOB");
-        }
         if (resource.getStatus() == null || resource.getStatus().isBlank()) {
             resource.setStatus("ACTIVE");
+        }
+        if (!Set.of("ACTIVE", "INACTIVE").contains(resource.getStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源状态不合法");
         }
     }
 }

@@ -89,3 +89,10 @@ rayflow:
     callback-base-url: ${RAYFLOW_PREVIEW_CALLBACK_BASE_URL:}
     callback-token: ${RAYFLOW_PREVIEW_CALLBACK_TOKEN:rayflow-preview-token}
     wait-timeout-ms: ${RAYFLOW_PREVIEW_WAIT_TIMEOUT_MS:60000}
+  artifact:
+    s3:
+      endpoint: ${RAYFLOW_ARTIFACT_S3_ENDPOINT:http://localhost:9010}
+      access-key: ${RAYFLOW_ARTIFACT_S3_ACCESS_KEY:rustfsadmin}
+      secret-key: ${RAYFLOW_ARTIFACT_S3_SECRET_KEY:rustfsadmin}
+      bucket: ${RAYFLOW_ARTIFACT_S3_BUCKET:rayflow-artifacts}
+      region: ${RAYFLOW_ARTIFACT_S3_REGION:us-east-1}
