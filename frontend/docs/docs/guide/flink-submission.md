@@ -41,14 +41,14 @@ Flink 提供了多样化的机制来适应不同规模和生命周期的实时�
 
 ### 3. Flink 2.X 在 SQL 提交上的新生态 (SQL Gateway)
 
-在 Flink 1.X 生态中，提交 Flink SQL 通常需要封装自定义的 SQL 执行 JAR。
-而 Flink 2.X 中，官方极力推广了 **SQL Gateway**。它向外暴露了标准的 REST/JDBC 接口，外部系统只需发送 `POST /v1/sessions/:session_handle/statements`，携带纯文本 SQL 语句，网关便能代为解析、优化，并自动在后端的 Flink 集群上运行，使得 SQL 的提交流程高度规范化。
+传统 Flink SQL 提交通常需要封装自定义的 SQL 执行 JAR。
+RayFlow 当前面向 Flink 2.X 设计，优先使用官方 **SQL Gateway**。它向外暴露了标准的 REST/JDBC 接口，外部系统只需发送 `POST /v1/sessions/:session_handle/statements`，携带纯文本 SQL 语句，网关便能代为解析、优化，并自动在后端的 Flink 集群上运行，使得 SQL 的提交流程高度规范化。
 
 ---
 
 ## 第二部分：RayFlow 平台 Flink 2.X 任务提交机制
 
-RayFlow 针对 Apache Flink 2.X（基于 Flink 2.3.0）提供了一种**轻量、无状态**的任务提交与管理方案。平台无需在本地配置繁重的 Hadoop 客户端或 Kubernetes 凭证，完全通过 Flink 的 **REST API** 闭环管理作业生命周期。
+RayFlow 针对 Apache Flink 2.X（默认基于 Flink 2.3.0 + Java 17 构建 SQL Runner）提供了一种**轻量、无状态**的任务提交与管理方案。平台无需在本地配置繁重的 Hadoop 客户端或 Kubernetes 凭证，完全通过 Flink 的 **REST API** 闭环管理作业生命周期。
 
 ### 1. 提交机制概览
 

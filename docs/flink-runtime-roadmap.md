@@ -1,0 +1,390 @@
+# Flink Runtime 规划
+
+## 背景
+
+RayFlow 当前优先解决批任务提交到内置或外部 Standalone Flink 集群的问题。后续流任务会逐步引入 Kubernetes Application Mode，因此 Flink 相关能力需要提前抽象边界，避免后续从 Standalone 重构到 K8s 时推翻现有设计。
+
+本规划采用“先轻量闭环，再扩展运行时”的策略：
+
+- 当前只面向 Flink 2.x。
+- 内置 Flink 默认使用 2.3.0。
+- 当前批任务优先走 Standalone Session 集群。
+- 后续流任务优先通过 Flink Kubernetes Operator 的 Application Deployment 接入。
+- 暂不引入 StreamPark 式本地 `FLINK_HOME` 多版本管理。
+
+## 设计原则
+
+### 只支持 Flink 2.x
+
+RayFlow 不再把 Flink 1.20 作为近期目标。
+
+原因：
+
+- 当前没有历史 1.x 作业迁移包袱。
+- Flink 2.x + Java 17 更符合新平台默认技术线。
+- 先把 2.x 的 REST、SQL Gateway、SQL Runner、Savepoint、Cancel、状态同步做稳定，比提前引入 1.x/2.x 多版本矩阵更重要。
+
+需要保留的扩展点：
+
+- 集群仍然记录 `flinkVersion`，但它是探测结果，不是让用户自由选择兼容线。
+- 作业和依赖资源后续可以记录兼容 Flink 版本范围。
+- 提交器内部保留按 runtime 类型扩展的结构。
+
+### 不引入 FLINK_HOME
+
+StreamPark 需要配置 `FLINK_HOME`，主要是因为它要在平台侧持有不同 Flink 发行版的 `bin/lib/conf`，用于本地构建 classpath、执行 CLI、组装提交上下文和多版本隔离。
+
+RayFlow 当前不走这个方向。
+
+当前 RayFlow 的提交模型是：
+
+```text
+RayFlow -> Flink REST API / SQL Gateway -> 已运行的 Flink 集群
+```
+
+因此当前不要求用户在 RayFlow 服务端安装多个 Flink 发行包。
+
+只有未来需要下列能力时，才重新评估是否引入 Flink Home 或 Flink Client Runtime：
+
+- 本地执行 `flink run` 或 `flink run-application`。
+- Yarn Application 提交。
+- 直接使用 Flink Java Client SDK 组装并提交作业。
+- 根据 Flink 版本动态编译用户作业。
+- 平台侧自动构建 Flink 运行镜像。
+
+## Runtime 抽象
+
+RayFlow 不应把 Flink 集群只理解为一个 REST 地址，而应抽象为 Flink Runtime。
+
+建议 runtime 类型：
+
+```text
+standalone-session
+kubernetes-application
+kubernetes-session
+```
+
+当前实现：
+
+```text
+standalone-session
+```
+
+后续优先实现：
+
+```text
+kubernetes-application
+```
+
+## 当前阶段：Standalone 批任务
+
+目标：
+
+- 内置 Flink 2.3.0 可直接运行。
+- 外部 Standalone Flink 2.x 集群可接入。
+- 批任务可以通过 REST 或 SQL Gateway 提交。
+- 作业状态、Cancel、Savepoint、日志/运行记录形成闭环。
+
+当前提交方式：
+
+```text
+JAR 作业:
+RayFlow -> /jars/upload -> /jars/:jarid/run
+
+SQL 作业:
+RayFlow -> SQL Gateway
+或
+RayFlow -> 上传 RayFlow SQL Runner -> /jars/:jarid/run
+```
+
+当前约束：
+
+- 集群探测到非 Flink 2.x 时应标记不可用。
+- 作业提交前必须确认目标集群是 Flink 2.x。
+- SQL Runner 使用 Java 17 构建。
+- 内置 Docker Flink 镜像默认 2.3.0，并允许通过 `FLINK_IMAGE` 覆盖。
+
+## 后续阶段：K8s Application 流任务
+
+Kubernetes Application Mode 与 Standalone Session 的核心区别：
+
+```text
+Standalone Session:
+提交作业到已有 Flink 集群。
+
+K8s Application:
+为一个作业创建独立 Flink 应用集群。
+```
+
+推荐接入方式：
+
+```text
+RayFlow -> Kubernetes API -> FlinkDeployment
+```
+
+优先使用 Flink Kubernetes Operator，而不是在 RayFlow 后端直接拼 `flink run-application` 命令。
+
+原因：
+
+- Operator 负责 reconcile。
+- Operator 负责 JobManager / TaskManager 生命周期。
+- Operator 支持 savepoint upgrade。
+- Operator 暴露标准 CRD 状态，方便 RayFlow 同步运行态。
+- RayFlow 不需要持有本地 Flink Home。
+
+目标资源形态：
+
+```yaml
+apiVersion: flink.apache.org/v1beta1
+kind: FlinkDeployment
+spec:
+  image: your-flink-job-image
+  flinkVersion: v2_0
+  mode: native
+  job:
+    jarURI: local:///opt/flink/usrlib/job.jar
+    entryClass: com.example.Job
+    parallelism: 4
+    upgradeMode: savepoint
+```
+
+RayFlow 需要管理的 K8s Application 信息：
+
+- Kubernetes 集群凭证引用。
+- namespace。
+- serviceAccount。
+- Flink 镜像。
+- 作业镜像或 JAR URI。
+- JobManager / TaskManager 资源。
+- parallelism。
+- checkpoint 配置。
+- savepoint 路径。
+- upgradeMode。
+- restart policy。
+- flinkConfiguration。
+
+## 数据模型准备
+
+### Flink Runtime / Cluster
+
+建议在 `rf_flink_cluster` 中逐步补齐以下字段：
+
+```text
+cluster_type          standalone / kubernetes
+deployment_mode       session / application
+flink_version         探测或配置的 Flink 版本
+address               Standalone REST 地址
+gateway_address       SQL Gateway 地址
+namespace_name        K8s namespace
+service_account       K8s serviceAccount
+image                 Flink runtime image
+image_pull_policy     IfNotPresent / Always
+kube_config_ref       K8s 凭证引用
+default_parallelism   默认并行度
+checkpoint_dir        默认 checkpoint 路径
+savepoint_dir         默认 savepoint 路径
+```
+
+当前 UI 可以只暴露 Standalone 必需字段：
+
+- 集群名称
+- REST 地址
+- SQL Gateway 地址
+- 版本探测结果
+- 状态
+
+K8s 字段先作为后端承载位，不急着完整开放。
+
+### Flink Job
+
+建议在 `rf_flink_job` 中逐步补齐以下字段：
+
+```text
+submit_type             REST / SQL_GATEWAY / K8S_APPLICATION
+execution_mode          standalone / k8s-application
+cluster_id              目标 runtime
+application_image       K8s Application 作业镜像
+jar_uri                 K8s Application JAR URI
+main_class              主类
+args                    启动参数
+parallelism             并行度
+flink_config            Flink 配置 JSON
+savepoint_path          恢复路径
+target_flink_version    目标 Flink 版本
+dependency_refs         依赖资源引用
+```
+
+当前 UI 可以继续保持简单：
+
+- 批任务默认 `standalone`。
+- SQL 默认 `SQL_GATEWAY` 或 `REST + SQL Runner`。
+- JAR 默认 `REST`。
+- 暂不开放 `K8S_APPLICATION` 提交按钮。
+
+当后续实现 K8s Application 时，再开放：
+
+- 作业镜像
+- JAR URI
+- K8s namespace
+- savepoint upgrade 策略
+- 资源规格
+- checkpoint/savepoint 配置
+
+## 依赖库和 JAR 资源规划
+
+后续资源中心应新增 Flink 依赖库 / JAR 资源管理。
+
+建议字段：
+
+```text
+name
+version
+purpose
+compatible_flink_versions
+storage_uri
+checksum
+scope: cluster / job / sql_gateway_session
+enabled
+```
+
+绑定关系：
+
+- 集群级依赖：放入 Flink runtime lib 或镜像中。
+- 作业级依赖：随作业提交或打入 Application 镜像。
+- SQL Gateway 会话依赖：用于 SQL 执行依赖隔离。
+
+Standalone 阶段可以先支持：
+
+- 只记录依赖元数据。
+- 明确提示 `/opt/flink/lib/custom-lib` 是内置集群挂载目录。
+- 不自动向远程 Flink 服务器拷贝 JAR。
+
+K8s Application 阶段应优先支持：
+
+- 构建或选择包含依赖的 Flink 作业镜像。
+- `local:///opt/flink/usrlib/...` 形式引用 JAR。
+- 通过镜像版本实现依赖闭环。
+
+## 提交器规划
+
+建议后端提交器分层：
+
+```text
+FlinkJobSubmitter
+├── StandaloneRestSubmitter
+├── StandaloneSqlGatewaySubmitter
+└── K8sApplicationSubmitter
+```
+
+当前实现：
+
+- `StandaloneRestSubmitter`
+- `StandaloneSqlGatewaySubmitter`
+
+未来新增：
+
+- `K8sApplicationSubmitter`
+
+调度逻辑：
+
+```text
+if submitType == REST:
+  standalone REST
+
+if submitType == SQL_GATEWAY:
+  standalone SQL Gateway
+
+if submitType == K8S_APPLICATION:
+  Kubernetes Operator CRD
+```
+
+在 `K8S_APPLICATION` 未实现前，后端应明确拒绝：
+
+```text
+K8s Application 提交尚未启用
+```
+
+不要静默 fallback 到 REST。
+
+## 阶段计划
+
+### Phase 1：Standalone 批任务闭环
+
+目标：
+
+- Flink 2.x Standalone 集群接入。
+- 内置 Flink 2.3.0。
+- REST / SQL Gateway 提交。
+- Cancel / Savepoint / 状态同步。
+- 资源中心展示版本、状态、Gateway 状态。
+- 作业提交前校验 Flink 2.x。
+
+不做：
+
+- K8s 提交。
+- 多 Flink 主版本适配。
+- Flink Home 管理。
+
+### Phase 2：依赖资源管理
+
+目标：
+
+- 资源中心新增 Flink JAR / 依赖库资源。
+- 记录兼容 Flink 版本。
+- 支持绑定到集群、作业、SQL Gateway 会话。
+- Standalone 内置集群支持 custom-lib 目录说明和挂载。
+
+不做：
+
+- 自动远程拷贝任意服务器 JAR。
+- 自动构建 K8s 镜像。
+
+### Phase 3：K8s Runtime 配置
+
+目标：
+
+- 支持配置 Kubernetes Runtime。
+- 记录 namespace、serviceAccount、image、checkpoint/savepoint 目录。
+- 对接 K8s API 凭证引用。
+- 只做配置和连通性检测，不立即开放作业提交。
+
+### Phase 4：K8s Application 提交
+
+目标：
+
+- 新增 `K8S_APPLICATION` submit type。
+- 通过 Flink Kubernetes Operator 创建 `FlinkDeployment`。
+- 支持 Application 作业状态同步。
+- 支持 savepoint upgrade。
+- 支持 cancel/suspend。
+- 支持作业镜像和 JAR URI。
+
+### Phase 5：流任务治理
+
+目标：
+
+- Checkpoint 监控。
+- Savepoint 历史。
+- Upgrade / rollback。
+- 自动重启策略。
+- K8s 事件和 Flink Job 状态统一展示。
+
+## 当前不做的事情
+
+- 不支持 Flink 1.20。
+- 不做 Flink Home 管理。
+- 不做 Yarn。
+- 不做多版本 SQL Runner 矩阵。
+- 不假设一个作业天然可以运行在所有 Flink 版本上。
+
+## 关键结论
+
+RayFlow 当前应该保持轻量：
+
+```text
+Standalone 批任务先闭环
+Flink 2.x 先稳定
+K8s Application 作为下一阶段 runtime
+```
+
+这样当前实现不会被未来 K8s 流任务推翻，同时也不会过早引入 StreamPark 式复杂度。

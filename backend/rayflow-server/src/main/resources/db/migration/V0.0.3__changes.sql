@@ -144,6 +144,23 @@ CREATE TABLE IF NOT EXISTS rf_model_provider_config (
 ALTER TABLE rf_model_provider_config
     ALTER COLUMN provider SET DEFAULT 'openai_compatible';
 
+ALTER TABLE rf_flink_cluster
+    ADD COLUMN IF NOT EXISTS deployment_mode VARCHAR(32) NOT NULL DEFAULT 'session',
+    ADD COLUMN IF NOT EXISTS namespace_name VARCHAR(128),
+    ADD COLUMN IF NOT EXISTS service_account VARCHAR(128),
+    ADD COLUMN IF NOT EXISTS image VARCHAR(256),
+    ADD COLUMN IF NOT EXISTS image_pull_policy VARCHAR(32),
+    ADD COLUMN IF NOT EXISTS kube_config_ref VARCHAR(256),
+    ADD COLUMN IF NOT EXISTS default_parallelism INT,
+    ADD COLUMN IF NOT EXISTS checkpoint_dir VARCHAR(512),
+    ADD COLUMN IF NOT EXISTS savepoint_dir VARCHAR(512);
+
+ALTER TABLE rf_flink_job
+    ADD COLUMN IF NOT EXISTS application_image VARCHAR(256),
+    ADD COLUMN IF NOT EXISTS jar_uri VARCHAR(512),
+    ADD COLUMN IF NOT EXISTS target_flink_version VARCHAR(32),
+    ADD COLUMN IF NOT EXISTS dependency_refs TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_scheduler_workflow_tenant ON rf_scheduler_workflow(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_workflow_status ON rf_scheduler_workflow(status);
 CREATE INDEX IF NOT EXISTS idx_scheduler_node_workflow ON rf_scheduler_workflow_node(workflow_id);

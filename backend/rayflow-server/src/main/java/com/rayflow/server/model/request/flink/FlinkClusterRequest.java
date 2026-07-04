@@ -1,6 +1,8 @@
 package com.rayflow.server.model.request.flink;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -16,8 +18,11 @@ public class FlinkClusterRequest {
     private String clusterName;
 
     @NotBlank(message = "集群类型不能为空")
-    @Pattern(regexp = "standalone|yarn|k8s", message = "集群类型不合法")
+    @Pattern(regexp = "standalone|kubernetes", message = "集群类型不合法")
     private String clusterType;
+
+    @Pattern(regexp = "session|application", message = "部署模式不合法")
+    private String deploymentMode = "session";
 
     @NotBlank(message = "JobManager 地址不能为空")
     @Size(max = 256, message = "JobManager 地址不能超过 256 字符")
@@ -33,6 +38,31 @@ public class FlinkClusterRequest {
 
     @Size(max = 32, message = "Flink 版本不能超过 32 字符")
     private String flinkVersion;
+
+    @Size(max = 128, message = "Kubernetes namespace 不能超过 128 字符")
+    private String namespaceName;
+
+    @Size(max = 128, message = "Kubernetes serviceAccount 不能超过 128 字符")
+    private String serviceAccount;
+
+    @Size(max = 256, message = "镜像地址不能超过 256 字符")
+    private String image;
+
+    @Pattern(regexp = "IfNotPresent|Always|Never", message = "镜像拉取策略不合法")
+    private String imagePullPolicy;
+
+    @Size(max = 256, message = "Kubernetes 凭证引用不能超过 256 字符")
+    private String kubeConfigRef;
+
+    @Min(value = 1, message = "默认并行度不能小于 1")
+    @Max(value = 1024, message = "默认并行度不能超过 1024")
+    private Integer defaultParallelism;
+
+    @Size(max = 512, message = "Checkpoint 路径不能超过 512 字符")
+    private String checkpointDir;
+
+    @Size(max = 512, message = "Savepoint 路径不能超过 512 字符")
+    private String savepointDir;
 
     private String description;
 }

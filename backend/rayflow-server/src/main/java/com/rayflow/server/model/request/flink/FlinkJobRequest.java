@@ -23,10 +23,10 @@ public class FlinkJobRequest {
     @Pattern(regexp = "JAR|SQL", message = "作业类型不合法")
     private String jobType = "JAR";
 
-    @Pattern(regexp = "REST|SQL_GATEWAY", message = "提交方式不合法")
+    @Pattern(regexp = "REST|SQL_GATEWAY|K8S_APPLICATION", message = "提交方式不合法")
     private String submitType = "REST";
 
-    @Pattern(regexp = "standalone|yarn-session|yarn-per-job|k8s-session|k8s-application", message = "执行模式不合法")
+    @Pattern(regexp = "standalone|k8s-application", message = "执行模式不合法")
     private String executionMode = "standalone";
 
     private Long clusterId;
@@ -46,4 +46,15 @@ public class FlinkJobRequest {
     private String description;
 
     private String savepointPath;
+
+    @Size(max = 256, message = "作业镜像不能超过 256 字符")
+    private String applicationImage;
+
+    @Size(max = 512, message = "JAR URI 不能超过 512 字符")
+    private String jarUri;
+
+    @Size(max = 32, message = "目标 Flink 版本不能超过 32 字符")
+    private String targetFlinkVersion;
+
+    private String dependencyRefs;
 }

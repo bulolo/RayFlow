@@ -13,12 +13,21 @@ public class FlinkClusterResponse {
     private Long id;
     private String clusterName;
     private String clusterType;
+    private String deploymentMode;
     private String address;
     private String status;
     private String flinkVersion;
     private String description;
     private String gatewayAddress;
     private String gatewayStatus;
+    private String namespaceName;
+    private String serviceAccount;
+    private String image;
+    private String imagePullPolicy;
+    private String kubeConfigRef;
+    private Integer defaultParallelism;
+    private String checkpointDir;
+    private String savepointDir;
     private String clusterScope;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -28,12 +37,21 @@ public class FlinkClusterResponse {
                 .id(cluster.getId())
                 .clusterName(cluster.getClusterName())
                 .clusterType(cluster.getClusterType())
+                .deploymentMode(cluster.getDeploymentMode())
                 .address(cluster.getAddress())
                 .status(cluster.getStatus())
                 .flinkVersion(cluster.getFlinkVersion())
                 .description(cluster.getDescription())
                 .gatewayAddress(cluster.getGatewayAddress())
                 .gatewayStatus(cluster.getGatewayStatus())
+                .namespaceName(cluster.getNamespaceName())
+                .serviceAccount(cluster.getServiceAccount())
+                .image(cluster.getImage())
+                .imagePullPolicy(cluster.getImagePullPolicy())
+                .kubeConfigRef(cluster.getKubeConfigRef())
+                .defaultParallelism(cluster.getDefaultParallelism())
+                .checkpointDir(cluster.getCheckpointDir())
+                .savepointDir(cluster.getSavepointDir())
                 .clusterScope(cluster.getClusterScope())
                 .createdAt(cluster.getCreatedAt())
                 .updatedAt(cluster.getUpdatedAt())

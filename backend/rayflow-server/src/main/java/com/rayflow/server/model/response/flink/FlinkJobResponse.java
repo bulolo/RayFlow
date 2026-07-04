@@ -25,6 +25,10 @@ public class FlinkJobResponse {
     private String flinkConfig;
     private Integer parallelism;
     private String savepointPath;
+    private String applicationImage;
+    private String jarUri;
+    private String targetFlinkVersion;
+    private String dependencyRefs;
     private String description;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -46,6 +50,10 @@ public class FlinkJobResponse {
                 .flinkConfig(job.getFlinkConfig())
                 .parallelism(job.getParallelism())
                 .savepointPath(job.getSavepointPath())
+                .applicationImage(job.getApplicationImage())
+                .jarUri(job.getJarUri())
+                .targetFlinkVersion(job.getTargetFlinkVersion())
+                .dependencyRefs(job.getDependencyRefs())
                 .description(job.getDescription())
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())

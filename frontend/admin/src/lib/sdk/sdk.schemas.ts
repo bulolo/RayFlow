@@ -408,9 +408,9 @@ export interface FlinkJobRequest {
   jobGroup?: string;
   /** @pattern JAR|SQL */
   jobType?: string;
-  /** @pattern REST|SQL_GATEWAY */
+  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION */
   submitType?: string;
-  /** @pattern standalone|yarn-session|yarn-per-job|k8s-session|k8s-application */
+  /** @pattern standalone|k8s-application */
   executionMode?: string;
   clusterId?: number;
   content?: string;
@@ -424,6 +424,22 @@ export interface FlinkJobRequest {
   parallelism?: number;
   description?: string;
   savepointPath?: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  applicationImage?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  jarUri?: string;
+  /**
+     * @minLength 0
+     * @maxLength 32
+     */
+  targetFlinkVersion?: string;
+  dependencyRefs?: string;
 }
 
 export interface FlinkClusterRequest {
@@ -432,8 +448,10 @@ export interface FlinkClusterRequest {
      * @maxLength 128
      */
   clusterName: string;
-  /** @pattern standalone|yarn|k8s */
+  /** @pattern standalone|kubernetes */
   clusterType: string;
+  /** @pattern session|application */
+  deploymentMode?: string;
   /**
      * @minLength 0
      * @maxLength 256
@@ -453,6 +471,43 @@ export interface FlinkClusterRequest {
      * @maxLength 32
      */
   flinkVersion?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  namespaceName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  serviceAccount?: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  image?: string;
+  /** @pattern IfNotPresent|Always|Never */
+  imagePullPolicy?: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  kubeConfigRef?: string;
+  /**
+     * @minimum 1
+     * @maximum 1024
+     */
+  defaultParallelism?: number;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  checkpointDir?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  savepointDir?: string;
   description?: string;
 }
 
@@ -564,6 +619,10 @@ export interface FlinkJobResponse {
   flinkConfig?: string;
   parallelism?: number;
   savepointPath?: string;
+  applicationImage?: string;
+  jarUri?: string;
+  targetFlinkVersion?: string;
+  dependencyRefs?: string;
   description?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -786,12 +845,21 @@ export interface FlinkClusterResponse {
   id?: number;
   clusterName?: string;
   clusterType?: string;
+  deploymentMode?: string;
   address?: string;
   status?: string;
   flinkVersion?: string;
   description?: string;
   gatewayAddress?: string;
   gatewayStatus?: string;
+  namespaceName?: string;
+  serviceAccount?: string;
+  image?: string;
+  imagePullPolicy?: string;
+  kubeConfigRef?: string;
+  defaultParallelism?: number;
+  checkpointDir?: string;
+  savepointDir?: string;
   clusterScope?: string;
   createdAt?: string;
   updatedAt?: string;

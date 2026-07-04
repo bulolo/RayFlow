@@ -25,10 +25,10 @@ public class FlinkJob {
     @TableField("job_type")
     private String jobType;
 
-    /** 提交方式: REST / SQL_GATEWAY */
+    /** 提交方式: REST / SQL_GATEWAY / K8S_APPLICATION */
     private String submitType;
 
-    /** 执行模式: standalone / yarn-session / yarn-per-job / k8s-session / k8s-application */
+    /** 执行模式: standalone / k8s-application */
     private String executionMode;
 
     /** Flink 集群 ID */
@@ -57,6 +57,18 @@ public class FlinkJob {
 
     /** 最后 Savepoint 路径 */
     private String savepointPath;
+
+    /** K8s Application 作业镜像 */
+    private String applicationImage;
+
+    /** K8s Application JAR URI */
+    private String jarUri;
+
+    /** 目标 Flink 版本 */
+    private String targetFlinkVersion;
+
+    /** 依赖资源引用 */
+    private String dependencyRefs;
 
     /** 描述 */
     private String description;

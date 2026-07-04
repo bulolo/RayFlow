@@ -111,6 +111,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     }
 
     public void createCluster(FlinkCluster cluster) {
+        normalizeRuntimeFields(cluster);
         cluster.setTenantId(tenantAccessService.requireCurrentTenantId());
         cluster.setClusterScope(SCOPE_TENANT);
         cluster.setGatewayStatus(resolveGatewayStatus(cluster.getGatewayAddress()));
@@ -123,6 +124,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         cluster.setId(existing.getId());
         cluster.setTenantId(existing.getTenantId());
         cluster.setClusterScope(existing.getClusterScope());
+        normalizeRuntimeFields(cluster);
         if (!sameValue(existing.getAddress(), cluster.getAddress())) {
             cluster.setStatus("UNREACHABLE");
             cluster.setFlinkVersion(null);
@@ -156,6 +158,15 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                     new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs).probeCluster();
             healthy = probeResult.isHealthy();
             cluster.setFlinkVersion(probeResult.getFlinkVersion());
+            if (healthy && !isSupportedFlinkVersion(probeResult.getFlinkVersion())) {
+                healthy = false;
+                log.warn(
+                        "Unsupported Flink cluster version: id={}, address={}, version={}",
+                        id,
+                        cluster.getAddress(),
+                        probeResult.getFlinkVersion()
+                );
+            }
         } catch (Exception e) {
             healthy = false;
             cluster.setFlinkVersion(null);
@@ -167,6 +178,31 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         cluster.setStatus(clusterStatus);
         updateById(cluster);
         return new FlinkClusterCheckResponse(healthy, clusterStatus, gatewayStatus, cluster.getFlinkVersion());
+    }
+
+    public void ensureSupportedFlink2Cluster(FlinkCluster cluster) {
+        String flinkVersion = cluster.getFlinkVersion();
+        if (flinkVersion == null || flinkVersion.isBlank()) {
+            try {
+                FlinkRestClient.ClusterProbeResult probeResult =
+                        new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs).probeCluster();
+                flinkVersion = probeResult.getFlinkVersion();
+                cluster.setFlinkVersion(flinkVersion);
+                cluster.setStatus(probeResult.isHealthy() ? "RUNNING" : "UNREACHABLE");
+                updateById(cluster);
+                if (!probeResult.isHealthy()) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 集群连接失败，请先测试连接");
+                }
+            } catch (Exception e) {
+                if (e instanceof BusinessException businessException) {
+                    throw businessException;
+                }
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 集群版本探测失败，请先测试连接");
+            }
+        }
+        if (!isSupportedFlinkVersion(flinkVersion)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "RayFlow 当前仅支持 Flink 2.x 集群，当前集群版本: " + (flinkVersion == null ? "未知" : flinkVersion));
+        }
     }
 
     private String probeGatewayStatus(FlinkCluster cluster) {
@@ -184,6 +220,22 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
 
     private static String resolveGatewayStatus(String gatewayAddress) {
         return gatewayAddress == null || gatewayAddress.isBlank() ? "NOT_CONFIGURED" : "UNREACHABLE";
+    }
+
+    private static boolean isSupportedFlinkVersion(String flinkVersion) {
+        return flinkVersion != null && flinkVersion.trim().startsWith("2.");
+    }
+
+    private static void normalizeRuntimeFields(FlinkCluster cluster) {
+        if (cluster.getClusterType() == null || cluster.getClusterType().isBlank()) {
+            cluster.setClusterType("standalone");
+        }
+        if (cluster.getDeploymentMode() == null || cluster.getDeploymentMode().isBlank()) {
+            cluster.setDeploymentMode("session");
+        }
+        if (cluster.getImagePullPolicy() == null || cluster.getImagePullPolicy().isBlank()) {
+            cluster.setImagePullPolicy("IfNotPresent");
+        }
     }
 
     private void ensureTenantManaged(FlinkCluster cluster) {

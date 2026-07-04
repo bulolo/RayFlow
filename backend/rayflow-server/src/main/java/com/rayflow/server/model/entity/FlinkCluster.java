@@ -18,8 +18,11 @@ public class FlinkCluster {
     /** 集群名称 */
     private String clusterName;
 
-    /** 集群类型: standalone / yarn / k8s */
+    /** 集群类型: standalone / kubernetes */
     private String clusterType;
+
+    /** 部署模式: session / application */
+    private String deploymentMode;
 
     /** JobManager 地址 */
     private String address;
@@ -38,6 +41,30 @@ public class FlinkCluster {
 
     /** SQL Gateway 状态: RUNNING / UNREACHABLE / NOT_CONFIGURED */
     private String gatewayStatus;
+
+    /** K8s namespace */
+    private String namespaceName;
+
+    /** K8s serviceAccount */
+    private String serviceAccount;
+
+    /** Flink runtime 镜像 */
+    private String image;
+
+    /** 镜像拉取策略 */
+    private String imagePullPolicy;
+
+    /** K8s 凭证引用 */
+    private String kubeConfigRef;
+
+    /** 默认并行度 */
+    private Integer defaultParallelism;
+
+    /** 默认 checkpoint 路径 */
+    private String checkpointDir;
+
+    /** 默认 savepoint 路径 */
+    private String savepointDir;
 
     /** 集群作用域: PLATFORM / TENANT */
     private String clusterScope;

@@ -11,6 +11,8 @@ import {
   Waypoints,
 } from 'lucide-react';
 import {
+  type FlinkClusterRequest,
+  type FlinkClusterResponse,
   type FlussClusterResponse,
   type FlussClusterRequest,
   type FlussTopicResponse,
@@ -19,13 +21,16 @@ import {
   type PaimonCatalogRequest,
   type StarRocksConnectionResponse,
   type StarRocksConnectionRequest,
+  useCheckFlinkCluster,
   useCheckFlussCluster,
   useCheckPaimonCatalog,
   useCheckStarRocksConnection,
+  useCreateFlinkCluster,
   useCreateFlussCluster,
   useCreateFlussTopic,
   useCreatePaimonCatalog,
   useCreateStarRocksConnection,
+  useDeleteFlinkCluster,
   useDeleteFlussCluster,
   useDeleteFlussTopic,
   useDeletePaimonCatalog,
@@ -35,6 +40,7 @@ import {
   useListPaimonCatalogs,
   useListStarRocksConnections,
   useUpdateFlussCluster,
+  useUpdateFlinkCluster,
   useUpdateFlussTopic,
   useUpdatePaimonCatalog,
   useUpdateStarRocksConnection,
@@ -53,6 +59,7 @@ type ConnectionManagerData = {
   stats: Array<[string, string]>;
 };
 type ConnectionFieldOptions = Record<string, Array<{ label: string; value: string }>>;
+type ConnectionMutationResult = { message: string; ok: boolean };
 
 function formatValue(value?: string | number) {
   if (value === undefined || value === null || value === '') return '-';
@@ -91,38 +98,118 @@ function setStringOption(options: Record<string, unknown>, key: string, value: s
 function connectionStatusLabel(status?: string) {
   if (status === 'ACTIVE' || status === 'RUNNING') return '健康';
   if (status === 'INACTIVE' || status === 'STOPPED') return '停用';
+  if (status === 'UNREACHABLE') return '不可用';
   return status || '未知';
+}
+
+function getFormCell(columns: string[], form: string[], column: string) {
+  const index = columns.indexOf(column);
+  return index >= 0 ? form[index]?.trim() ?? '' : '';
+}
+
+function buildFlinkClusterRequest(columns: string[], form: string[], existing?: FlinkClusterResponse): FlinkClusterRequest {
+  const gatewayAddress = getFormCell(columns, form, 'SQL Gateway');
+  return {
+    clusterName: getFormCell(columns, form, '名称'),
+    clusterType: getFormCell(columns, form, '类型') || 'standalone',
+    deploymentMode: existing?.deploymentMode || 'session',
+    address: getFormCell(columns, form, 'REST 地址'),
+    gatewayAddress: gatewayAddress || undefined,
+    status: existing?.status || 'UNREACHABLE',
+    flinkVersion: existing?.flinkVersion,
+    description: existing?.description,
+  };
 }
 
 export function ResourceCenterPage() {
   const hasToken = useAuthTokenState();
   const [activeConnectionTab, setActiveConnectionTab] = useState<ConnectionTab>('paimon');
   const clusterSettings = useClusterSettings(hasToken && activeConnectionTab === 'flink');
+  const checkFlinkCluster = useCheckFlinkCluster();
+  const createFlinkCluster = useCreateFlinkCluster();
+  const updateFlinkCluster = useUpdateFlinkCluster();
+  const deleteFlinkCluster = useDeleteFlinkCluster();
+  const flinkClusters = useMemo(() => clusterSettings.clusters.data?.list ?? [], [clusterSettings.clusters.data]);
 
   const flinkConnectionData = useMemo<ConnectionManagerData>(() => {
-    const clusters = clusterSettings.clusters.data?.list ?? [];
-    const firstCluster = clusters[0];
+    const firstCluster = flinkClusters[0];
 
     return {
       detailItems: [
         ['连接类型', 'Flink Cluster'],
+        ['Flink 版本', formatValue(firstCluster?.flinkVersion).toString()],
         ['SQL Gateway', formatValue(firstCluster?.gatewayAddress).toString()],
         ['管理能力', '创建 / 编辑 / 删除 / 健康检查'],
       ],
-      rows: clusters.map((cluster) => [
+      rows: flinkClusters.map((cluster) => [
         cluster.clusterName ?? `cluster-${cluster.id ?? 'unknown'}`,
         cluster.clusterType ?? '-',
         cluster.address ?? '-',
         cluster.gatewayAddress ?? '-',
+        cluster.flinkVersion ?? '-',
         connectionStatusLabel(cluster.status),
       ]),
       stats: [
-        ['集群', String(clusters.length)],
-        ['运行中', String(clusters.filter((cluster) => cluster.status === 'RUNNING').length)],
-        ['Gateway', String(clusters.filter((cluster) => Boolean(cluster.gatewayAddress)).length)],
+        ['集群', String(flinkClusters.length)],
+        ['运行中', String(flinkClusters.filter((cluster) => cluster.status === 'RUNNING').length)],
+        ['Gateway', String(flinkClusters.filter((cluster) => Boolean(cluster.gatewayAddress)).length)],
       ],
     };
-  }, [clusterSettings.clusters.data]);
+  }, [flinkClusters]);
+
+  async function handleCheckFlinkConnection(row: string[]) {
+    const cluster = flinkClusters.find((item) => item.clusterName === row[0]);
+    if (!cluster?.id) {
+      return { ok: false, message: `未找到 Flink 集群「${row[0] ?? '-'}」` };
+    }
+    const result = await checkFlinkCluster.mutateAsync({ id: cluster.id });
+    await clusterSettings.clusters.refetch();
+    if (result.clusterReachable) {
+      const gatewayMessage = result.gatewayStatus === 'RUNNING'
+        ? '，SQL Gateway 正常'
+        : result.gatewayStatus === 'UNREACHABLE'
+          ? '，SQL Gateway 不可用'
+          : '';
+      return {
+        ok: true,
+        message: `连接「${cluster.clusterName}」检测通过，Flink ${result.flinkVersion ?? '2.x'}${gatewayMessage}`,
+      };
+    }
+    return {
+      ok: false,
+      message: result.flinkVersion
+        ? `连接「${cluster.clusterName}」不可用，当前版本 ${result.flinkVersion}；RayFlow 仅支持 Flink 2.x`
+        : `连接「${cluster.clusterName}」不可用，请检查 REST 地址`,
+    };
+  }
+
+  async function handleCreateFlinkConnection(columns: string[], form: string[]): Promise<ConnectionMutationResult> {
+    const data = buildFlinkClusterRequest(columns, form);
+    await createFlinkCluster.mutateAsync({ data });
+    await clusterSettings.clusters.refetch();
+    return { ok: true, message: `Flink 集群「${data.clusterName}」已添加` };
+  }
+
+  async function handleUpdateFlinkConnection(columns: string[], row: string[], form: string[]): Promise<ConnectionMutationResult> {
+    const cluster = flinkClusters.find((item) => item.clusterName === row[0]);
+    if (!cluster?.id) {
+      return { ok: false, message: `未找到 Flink 集群「${row[0] ?? '-'}」` };
+    }
+    const data = buildFlinkClusterRequest(columns, form, cluster);
+    await updateFlinkCluster.mutateAsync({ id: cluster.id, data });
+    await clusterSettings.clusters.refetch();
+    return { ok: true, message: `Flink 集群「${data.clusterName}」已更新` };
+  }
+
+  async function handleDeleteFlinkConnection(row: string[]): Promise<ConnectionMutationResult> {
+    const cluster = flinkClusters.find((item) => item.clusterName === row[0]);
+    if (!cluster?.id) {
+      return { ok: false, message: `未找到 Flink 集群「${row[0] ?? '-'}」` };
+    }
+    await deleteFlinkCluster.mutateAsync({ id: cluster.id });
+    await clusterSettings.clusters.refetch();
+    return { ok: true, message: `Flink 集群「${cluster.clusterName}」已删除` };
+  }
 
   return (
     <main className="flex h-[calc(100vh-4rem)] min-h-0 flex-col overflow-hidden px-6 py-6 lg:px-8 animate-in fade-in-50 duration-200">
@@ -140,8 +227,18 @@ export function ResourceCenterPage() {
 
       <ConnectionResources
         activeTab={activeConnectionTab}
+        checkingFlink={checkFlinkCluster.isPending || clusterSettings.clusters.isFetching}
+        checkFlinkConnection={handleCheckFlinkConnection}
         flinkData={flinkConnectionData}
+        mutatingFlink={
+          createFlinkCluster.isPending
+          || updateFlinkCluster.isPending
+          || deleteFlinkCluster.isPending
+        }
+        onCreateFlinkConnection={handleCreateFlinkConnection}
+        onDeleteFlinkConnection={handleDeleteFlinkConnection}
         onTabChange={setActiveConnectionTab}
+        onUpdateFlinkConnection={handleUpdateFlinkConnection}
       />
     </main>
   );
@@ -149,12 +246,24 @@ export function ResourceCenterPage() {
 
 function ConnectionResources({
   activeTab,
+  checkingFlink,
+  checkFlinkConnection,
   flinkData,
+  mutatingFlink,
+  onCreateFlinkConnection,
+  onDeleteFlinkConnection,
   onTabChange,
+  onUpdateFlinkConnection,
 }: {
   activeTab: ConnectionTab;
+  checkingFlink: boolean;
+  checkFlinkConnection: (row: string[]) => Promise<ConnectionMutationResult>;
   flinkData: ConnectionManagerData;
+  mutatingFlink: boolean;
+  onCreateFlinkConnection: (columns: string[], form: string[]) => Promise<ConnectionMutationResult>;
+  onDeleteFlinkConnection: (row: string[]) => Promise<ConnectionMutationResult>;
   onTabChange: (tab: ConnectionTab) => void;
+  onUpdateFlinkConnection: (columns: string[], row: string[], form: string[]) => Promise<ConnectionMutationResult>;
 }) {
   const tabs: Array<{ icon: typeof Database; key: ConnectionTab; label: string }> = [
     { key: 'paimon', label: 'Paimon', icon: Database },
@@ -200,16 +309,22 @@ function ConnectionResources({
           <ConnectionManagerPanel
             key={`flink-${flinkData.rows.map((row) => row.join('|')).join(';')}`}
             actionLabel="添加 Flink 集群"
-            columns={['名称', '类型', 'REST 地址', 'SQL Gateway', '状态']}
+            columns={['名称', '类型', 'REST 地址', 'SQL Gateway', '版本', '状态']}
             detailItems={flinkData.detailItems}
             emptyText="暂无 Flink 集群，请添加真实集群连接。"
             fieldOptions={{
               类型: [
                 { label: 'Standalone', value: 'standalone' },
-                { label: 'YARN', value: 'yarn' },
-                { label: 'Kubernetes', value: 'k8s' },
+                { label: 'Kubernetes', value: 'kubernetes' },
               ],
             }}
+            onCheckConnection={checkFlinkConnection}
+            checking={checkingFlink}
+            mutating={mutatingFlink}
+            onCreateConnection={onCreateFlinkConnection}
+            onDeleteConnection={onDeleteFlinkConnection}
+            onUpdateConnection={onUpdateFlinkConnection}
+            readOnlyColumns={['版本']}
             rows={flinkData.rows}
             stats={flinkData.stats}
             title="Flink 集群"
@@ -222,19 +337,33 @@ function ConnectionResources({
 
 function ConnectionManagerPanel({
   actionLabel,
+  checking = false,
   columns,
   detailItems,
   emptyText = '暂无连接资源',
   fieldOptions,
+  mutating = false,
+  onCheckConnection,
+  onCreateConnection,
+  onDeleteConnection,
+  onUpdateConnection,
+  readOnlyColumns = [],
   rows,
   stats,
   title,
 }: {
   actionLabel: string;
+  checking?: boolean;
   columns: string[];
   detailItems: Array<[string, string]>;
   emptyText?: string;
   fieldOptions?: ConnectionFieldOptions;
+  mutating?: boolean;
+  onCheckConnection?: (row: string[]) => Promise<ConnectionMutationResult>;
+  onCreateConnection?: (columns: string[], form: string[]) => Promise<ConnectionMutationResult>;
+  onDeleteConnection?: (row: string[]) => Promise<ConnectionMutationResult>;
+  onUpdateConnection?: (columns: string[], row: string[], form: string[]) => Promise<ConnectionMutationResult>;
+  readOnlyColumns?: string[];
   rows: string[][];
   stats: Array<[string, string]>;
   title: string;
@@ -264,7 +393,7 @@ function ConnectionManagerPanel({
     const selectedLabels = new Set(selectedDetails.map(([label]) => label));
     return detailItems.filter(([label]) => !selectedLabels.has(label));
   }, [detailItems, selectedDetails]);
-  const editableColumns = columns.slice(0, -1);
+  const editableColumns = columns.slice(0, -1).filter((column) => !readOnlyColumns.includes(column));
   const displayedStats = stats.map(([label, value], index) => [label, index === 0 ? String(localRows.length) : value] as [string, string]);
 
   function updateFormValue(index: number, value: string) {
@@ -281,7 +410,23 @@ function ConnectionManagerPanel({
     setEditingRow(row);
   }
 
-  function handleCreate() {
+  async function handleCreate() {
+    if (onCreateConnection) {
+      try {
+        const result = await onCreateConnection(columns, form);
+        if (result.ok) {
+          toast.success(result.message);
+          setSelectedRowKey(form[0]);
+          setCreateOpen(false);
+          setForm(emptyForm);
+        } else {
+          toast.error(result.message);
+        }
+      } catch (error) {
+        toast.error(getErrorMessage(error, '连接添加失败'));
+      }
+      return;
+    }
     const nextRow = columns.map((column, index) => {
       if (column === '状态') return '待检查';
       return form[index]?.trim() || '-';
@@ -293,8 +438,24 @@ function ConnectionManagerPanel({
     toast.success(`连接「${nextRow[0]}」已添加`);
   }
 
-  function handleUpdate() {
+  async function handleUpdate() {
     if (!editingRow) return;
+    if (onUpdateConnection) {
+      try {
+        const result = await onUpdateConnection(columns, editingRow, form);
+        if (result.ok) {
+          toast.success(result.message);
+          setSelectedRowKey(form[0]);
+          setEditingRow(null);
+          setForm(emptyForm);
+        } else {
+          toast.error(result.message);
+        }
+      } catch (error) {
+        toast.error(getErrorMessage(error, `连接「${editingRow[0]}」更新失败`));
+      }
+      return;
+    }
     const nextRow = columns.map((column, index) => {
       if (column === '状态') return editingRow[index] || '待检查';
       return form[index]?.trim() || '-';
@@ -306,8 +467,25 @@ function ConnectionManagerPanel({
     toast.success(`连接「${nextRow[0]}」已更新`);
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!pendingDeleteRow) return;
+    if (onDeleteConnection) {
+      try {
+        const result = await onDeleteConnection(pendingDeleteRow);
+        if (result.ok) {
+          toast.success(result.message);
+          if (selectedRowKey === pendingDeleteRow[0]) {
+            setSelectedRowKey(null);
+          }
+          setPendingDeleteRow(null);
+        } else {
+          toast.error(result.message);
+        }
+      } catch (error) {
+        toast.error(getErrorMessage(error, `连接「${pendingDeleteRow[0]}」删除失败`));
+      }
+      return;
+    }
     setLocalRows((current) => current.filter((row) => row[0] !== pendingDeleteRow[0]));
     if (selectedRowKey === pendingDeleteRow[0]) {
       setSelectedRowKey(null);
@@ -316,8 +494,28 @@ function ConnectionManagerPanel({
     setPendingDeleteRow(null);
   }
 
-  function handleCheckConnection() {
+  async function handleCheckConnection() {
     if (!resolvedSelectedRow) return;
+    if (onCheckConnection) {
+      try {
+        const result = await onCheckConnection(resolvedSelectedRow);
+        setLocalRows((current) =>
+          current.map((row) =>
+            row[0] === resolvedSelectedRow[0]
+              ? row.map((cell, index) => (index === row.length - 1 ? (result.ok ? '健康' : '不可用') : cell))
+              : row,
+          ),
+        );
+        if (result.ok) {
+          toast.success(result.message);
+        } else {
+          toast.error(result.message);
+        }
+      } catch (error) {
+        toast.error(getErrorMessage(error, `连接「${resolvedSelectedRow[0]}」检测失败`));
+      }
+      return;
+    }
     setLocalRows((current) =>
       current.map((row) =>
         row[0] === resolvedSelectedRow[0]
@@ -337,8 +535,8 @@ function ConnectionManagerPanel({
             <h3 className="text-base font-bold text-foreground">{title}</h3>
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" disabled={!resolvedSelectedRow} onClick={handleCheckConnection}>测试连接</Button>
-            <Button size="sm" variant="primary" onClick={openCreate}>{actionLabel}</Button>
+            <Button size="sm" disabled={!resolvedSelectedRow || checking || mutating} onClick={() => void handleCheckConnection()}>测试连接</Button>
+            <Button size="sm" variant="primary" disabled={mutating} onClick={openCreate}>{actionLabel}</Button>
           </div>
         </div>
         <div className="grid gap-3 border-b border-border-subtle p-5 md:grid-cols-3">
@@ -383,7 +581,7 @@ function ConnectionManagerPanel({
                 >
                   {row.map((cell, index) => (
                     <span
-                      key={`${row[0]}-${cell}`}
+                      key={`${row[0]}-${index}`}
                       className={cn(
                         'min-w-0 truncate',
                         index === 0 ? 'font-bold text-slate-900' : 'text-slate-600',
@@ -422,8 +620,8 @@ function ConnectionManagerPanel({
           ))}
         </div>
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <Button size="sm" disabled={!resolvedSelectedRow} onClick={() => resolvedSelectedRow && openEdit(resolvedSelectedRow)}>编辑</Button>
-          <Button size="sm" variant="ghost" disabled={!resolvedSelectedRow} onClick={() => resolvedSelectedRow && setPendingDeleteRow(resolvedSelectedRow)}>删除</Button>
+          <Button size="sm" disabled={!resolvedSelectedRow || mutating} onClick={() => resolvedSelectedRow && openEdit(resolvedSelectedRow)}>编辑</Button>
+          <Button size="sm" variant="ghost" disabled={!resolvedSelectedRow || mutating} onClick={() => resolvedSelectedRow && setPendingDeleteRow(resolvedSelectedRow)}>删除</Button>
         </div>
       </div>
       <ConnectionFormModal
@@ -433,7 +631,7 @@ function ConnectionManagerPanel({
         form={form}
         onFormChange={updateFormValue}
         onOpenChange={setCreateOpen}
-        onSubmit={handleCreate}
+        onSubmit={() => void handleCreate()}
         open={createOpen}
         submitLabel="添加"
         title={actionLabel}
@@ -447,7 +645,7 @@ function ConnectionManagerPanel({
         onOpenChange={(open) => {
           if (!open) setEditingRow(null);
         }}
-        onSubmit={handleUpdate}
+        onSubmit={() => void handleUpdate()}
         open={Boolean(editingRow)}
         submitLabel="保存"
         title={`编辑 ${editingRow?.[0] ?? ''}`}
@@ -456,7 +654,7 @@ function ConnectionManagerPanel({
         confirmLabel="删除"
         description={`删除后将移除连接「${pendingDeleteRow?.[0] ?? ''}」。`}
         onClose={() => setPendingDeleteRow(null)}
-        onConfirm={handleDelete}
+        onConfirm={() => void handleDelete()}
         open={Boolean(pendingDeleteRow)}
         title="删除连接"
         tone="danger"
@@ -1743,6 +1941,7 @@ function StarRocksFormModal({
 function ConnectionStatusBadge({ status }: { status: string }) {
   const active = status === '健康';
   const inactive = status === '停用';
+  const unreachable = status === '不可用' || status === 'UNREACHABLE';
   return (
     <span
       className={cn(
@@ -1751,7 +1950,9 @@ function ConnectionStatusBadge({ status }: { status: string }) {
           ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
           : inactive
             ? 'bg-slate-100 text-slate-600 ring-slate-200'
-            : 'bg-amber-50 text-amber-700 ring-amber-200',
+            : unreachable
+              ? 'bg-rose-50 text-rose-700 ring-rose-200'
+              : 'bg-amber-50 text-amber-700 ring-amber-200',
       )}
     >
       {status}
