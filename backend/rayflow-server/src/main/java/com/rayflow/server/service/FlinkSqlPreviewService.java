@@ -48,7 +48,7 @@ public class FlinkSqlPreviewService {
     @Value("${rayflow.preview.callback-base-url:}")
     private String previewCallbackBaseUrl;
 
-    @Value("${rayflow.preview.callback-token:rayflow-preview-token}")
+    @Value("${rayflow.preview.callback-token:}")
     private String previewCallbackToken;
 
     @Value("${rayflow.preview.wait-timeout-ms:60000}")

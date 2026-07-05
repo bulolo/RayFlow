@@ -6,7 +6,9 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlussClusterMapper;
+import com.rayflow.server.mapper.FlussTopicMapper;
 import com.rayflow.server.model.entity.FlussCluster;
+import com.rayflow.server.model.entity.FlussTopic;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,6 +26,7 @@ import java.util.List;
 public class FlussClusterService extends ServiceImpl<FlussClusterMapper, FlussCluster> {
 
     private final TenantAccessService tenantAccessService;
+    private final FlussTopicMapper flussTopicMapper;
 
     public List<FlussCluster> listCurrentTenantClusters() {
         return buildTenantClusterQuery()
@@ -36,7 +39,14 @@ public class FlussClusterService extends ServiceImpl<FlussClusterMapper, FlussCl
     }
 
     public void deleteCluster(Long id) {
-        getRequired(id);
+        FlussCluster cluster = getRequired(id);
+        long topicCount = flussTopicMapper.selectCount(com.baomidou.mybatisplus.core.toolkit.Wrappers
+                .lambdaQuery(FlussTopic.class)
+                .eq(FlussTopic::getClusterId, cluster.getId())
+                .eq(FlussTopic::getTenantId, tenantAccessService.requireCurrentTenantId()));
+        if (topicCount > 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Fluss 集群已被 Topic 引用，不能删除");
+        }
         removeById(id);
     }
 

@@ -53,7 +53,6 @@ mybatis-plus:
       id-type: auto
   configuration:
     map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
 # Knife4j
 knife4j:
@@ -65,7 +64,7 @@ knife4j:
 logging:
   level:
     root: INFO
-    com.rayflow: DEBUG
+    com.rayflow: INFO
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
 
@@ -76,6 +75,8 @@ rayflow:
   jwt:
     secret: ${JWT_SECRET}
     expiration: 86400000  # 24 hours
+  security:
+    encryption-key: ${RAYFLOW_SECRET_ENCRYPTION_KEY:${JWT_SECRET}}
   admin:
     username: ${RAYFLOW_ADMIN_USERNAME:}
     password: ${RAYFLOW_ADMIN_PASSWORD:}
@@ -85,9 +86,11 @@ rayflow:
     rest-connect-timeout-ms: ${FLINK_REST_CONNECT_TIMEOUT_MS:3000}
     rest-read-timeout-ms: ${FLINK_REST_READ_TIMEOUT_MS:10000}
     sql-runner-jar: ${FLINK_SQL_RUNNER_JAR:}
+  scheduler:
+    instance-id: ${RAYFLOW_SCHEDULER_INSTANCE_ID:${HOSTNAME:local}}
   preview:
     callback-base-url: ${RAYFLOW_PREVIEW_CALLBACK_BASE_URL:}
-    callback-token: ${RAYFLOW_PREVIEW_CALLBACK_TOKEN:rayflow-preview-token}
+    callback-token: ${RAYFLOW_PREVIEW_CALLBACK_TOKEN:}
     wait-timeout-ms: ${RAYFLOW_PREVIEW_WAIT_TIMEOUT_MS:60000}
   artifact:
     s3:

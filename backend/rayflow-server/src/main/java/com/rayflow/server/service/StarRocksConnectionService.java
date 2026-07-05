@@ -7,6 +7,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.StarRocksConnectionMapper;
 import com.rayflow.server.model.entity.StarRocksConnection;
+import com.rayflow.server.security.SecretCipher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -26,6 +27,7 @@ import java.util.Properties;
 public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionMapper, StarRocksConnection> {
 
     private final TenantAccessService tenantAccessService;
+    private final SecretCipher secretCipher;
 
     public List<StarRocksConnection> listCurrentTenantConnections() {
         return buildTenantConnectionQuery()
@@ -57,6 +59,7 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
 
     public void createConnection(StarRocksConnection connection) {
         validateConnection(connection, null);
+        connection.setPassword(secretCipher.encrypt(connection.getPassword()));
         connection.setTenantId(tenantAccessService.requireCurrentTenantId());
         save(connection);
     }
@@ -67,6 +70,8 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
         connection.setTenantId(existing.getTenantId());
         if (connection.getPassword() == null || connection.getPassword().isBlank()) {
             connection.setPassword(existing.getPassword());
+        } else {
+            connection.setPassword(secretCipher.encrypt(connection.getPassword()));
         }
         validateConnection(connection, id);
         updateById(connection);
@@ -93,7 +98,7 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
                 + "?connectTimeout=2000&socketTimeout=2000&useSSL=false&allowPublicKeyRetrieval=true";
         Properties properties = new Properties();
         properties.setProperty("user", connection.getUsername() == null ? "" : connection.getUsername().trim());
-        properties.setProperty("password", connection.getPassword() == null ? "" : connection.getPassword());
+        properties.setProperty("password", connection.getPassword() == null ? "" : secretCipher.decrypt(connection.getPassword()));
         try (Connection jdbcConnection = DriverManager.getConnection(jdbcUrl, properties);
              Statement statement = jdbcConnection.createStatement()) {
             statement.execute("SELECT 1");

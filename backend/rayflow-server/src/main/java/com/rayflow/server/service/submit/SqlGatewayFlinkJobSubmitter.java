@@ -60,7 +60,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
 
             // 1. 依次同步执行 DDL / SET 等前置语句
             for (String ddlStmt : ddlOrSetStatements) {
-                log.info("SQL Gateway Submitter: executing pre-statement: {}", ddlStmt);
+                log.info("SQL Gateway Submitter: executing pre-statement, jobId={}, type={}", job.getId(), statementType(ddlStmt));
                 String opHandle = client.executeStatement(sessionHandle, ddlStmt);
                 waitOperationFinished(client, sessionHandle, opHandle, 30000); // 前置配置/DDL 等待30秒
             }
@@ -84,7 +84,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
                 dmlSql = sb.toString();
             }
 
-            log.info("SQL Gateway Submitter: submitting DML statement: {}", dmlSql);
+            log.info("SQL Gateway Submitter: submitting DML statement, jobId={}, insertCount={}", job.getId(), insertStatements.size());
             String dmlOpHandle = client.executeStatement(sessionHandle, dmlSql);
             
             // 3. 轮询等待 DML 作业运行并获取生成的 Flink Job ID
@@ -143,6 +143,21 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
 
     private String escapeSqlLiteral(String value) {
         return value.replace("'", "''");
+    }
+
+    private static String statementType(String statement) {
+        if (statement == null || statement.isBlank()) {
+            return "EMPTY";
+        }
+        String trimmed = statement.trim();
+        int end = trimmed.length();
+        for (int i = 0; i < trimmed.length(); i++) {
+            if (Character.isWhitespace(trimmed.charAt(i))) {
+                end = i;
+                break;
+            }
+        }
+        return trimmed.substring(0, end).toUpperCase(Locale.ROOT);
     }
 
 }

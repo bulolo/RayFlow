@@ -31,6 +31,9 @@ public class S3JarResolver {
     @Value("${rayflow.artifact.s3.region}")
     private String artifactRegion;
 
+    @Value("${rayflow.artifact.s3.bucket}")
+    private String artifactBucket;
+
     public Path downloadToTempFile(String s3Uri) {
         if (!StringUtils.hasText(s3Uri) || !s3Uri.trim().startsWith("s3://")) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR URI 必须使用 s3://");
@@ -41,6 +44,9 @@ public class S3JarResolver {
             String objectKey = uri.getPath() == null ? "" : uri.getPath().replaceFirst("^/", "");
             if (!StringUtils.hasText(bucket) || !StringUtils.hasText(objectKey)) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR URI 不合法: " + s3Uri);
+            }
+            if (!artifactBucket.equals(bucket)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR URI 必须位于平台 Artifact Bucket: " + artifactBucket);
             }
 
             MinioClient client = MinioClient.builder()

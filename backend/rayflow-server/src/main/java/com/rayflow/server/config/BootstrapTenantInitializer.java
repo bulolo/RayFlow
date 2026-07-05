@@ -66,7 +66,7 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
     }
 
     private static String resolveTenantRole(User user) {
-        if ("admin@rayflow.cn".equalsIgnoreCase(user.getUsername())) {
+        if (PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole())) {
             return TenantRole.ADMIN;
         }
         return TenantRole.MEMBER;

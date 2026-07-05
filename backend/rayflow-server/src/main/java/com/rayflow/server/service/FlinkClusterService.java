@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlinkClusterMapper;
+import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.response.flink.FlinkClusterCheckResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.flink.client.FlinkRestClient;
@@ -28,6 +30,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     private static final String SCOPE_TENANT = "TENANT";
 
     private final TenantAccessService tenantAccessService;
+    private final FlinkJobMapper flinkJobMapper;
 
     @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
     private int connectTimeoutMs;
@@ -143,6 +146,13 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     public void deleteCluster(Long id) {
         FlinkCluster cluster = getRequired(id);
         ensureTenantManaged(cluster);
+        long jobCount = flinkJobMapper.selectCount(com.baomidou.mybatisplus.core.toolkit.Wrappers
+                .lambdaQuery(FlinkJob.class)
+                .eq(FlinkJob::getClusterId, cluster.getId())
+                .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId()));
+        if (jobCount > 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "运行时已被作业引用，不能删除");
+        }
         removeById(id);
     }
 

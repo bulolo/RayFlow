@@ -259,6 +259,8 @@ CREATE TABLE IF NOT EXISTS rf_scheduler_execution (
     message             TEXT,
     started_at          TIMESTAMP,
     finished_at         TIMESTAMP,
+    owner_instance_id   VARCHAR(128),
+    heartbeat_at        TIMESTAMP,
     tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
     created_by          BIGINT,
     created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,

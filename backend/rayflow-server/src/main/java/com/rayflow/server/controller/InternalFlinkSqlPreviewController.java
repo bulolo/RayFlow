@@ -24,7 +24,7 @@ public class InternalFlinkSqlPreviewController {
 
     private final FlinkSqlPreviewResultStore previewResultStore;
 
-    @Value("${rayflow.preview.callback-token:rayflow-preview-token}")
+    @Value("${rayflow.preview.callback-token:}")
     private String callbackToken;
 
     @PostMapping("/{previewId}")
@@ -33,7 +33,7 @@ public class InternalFlinkSqlPreviewController {
             @RequestHeader(name = TOKEN_HEADER, required = false) String token,
             @Valid @RequestBody InternalSqlPreviewResultRequest request
     ) {
-        if (callbackToken != null && !callbackToken.isBlank() && !callbackToken.equals(token)) {
+        if (callbackToken == null || callbackToken.isBlank() || !callbackToken.equals(token)) {
             return R.fail(403, "preview callback token invalid");
         }
         if (Boolean.TRUE.equals(request.getSuccess())) {

@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class HealthController {
 
-    @Value("${rayflow.version:0.0.1}")
+    @Value("${rayflow.version:0.0.3}")
     private String version;
 
     @Operation(summary = "健康检查", operationId = "getHealth")

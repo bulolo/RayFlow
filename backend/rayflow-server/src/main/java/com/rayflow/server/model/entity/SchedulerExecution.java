@@ -24,6 +24,8 @@ public class SchedulerExecution {
     private String message;
     private LocalDateTime startedAt;
     private LocalDateTime finishedAt;
+    private String ownerInstanceId;
+    private LocalDateTime heartbeatAt;
     private Long tenantId;
     private Long createdBy;
 

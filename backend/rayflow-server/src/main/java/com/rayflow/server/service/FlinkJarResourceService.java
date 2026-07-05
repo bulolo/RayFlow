@@ -6,7 +6,9 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlinkJarResourceMapper;
+import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.entity.FlinkJarResource;
+import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.Tenant;
 import io.minio.BucketExistsArgs;
 import io.minio.MakeBucketArgs;
@@ -37,6 +39,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     private static final Pattern JAR_VERSION_PATTERN = Pattern.compile("[-_.](v?\\d+(?:\\.\\d+){1,3}(?:[-_.]?(?:SNAPSHOT|RELEASE|FINAL|RC\\d*|BETA\\d*|ALPHA\\d*))?)$", Pattern.CASE_INSENSITIVE);
 
     private final TenantAccessService tenantAccessService;
+    private final FlinkJobMapper flinkJobMapper;
 
     @Value("${rayflow.artifact.s3.endpoint}")
     private String artifactEndpoint;
@@ -96,7 +99,8 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     }
 
     public void deleteResource(Long id) {
-        getRequired(id);
+        FlinkJarResource resource = getRequired(id);
+        assertNotReferenced(resource);
         if (!removeById(id)) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
@@ -264,7 +268,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         }
     }
 
-    private static void normalize(FlinkJarResource resource) {
+    private void normalize(FlinkJarResource resource) {
         if (!StringUtils.hasText(resource.getResourceName())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源名称不能为空");
         }
@@ -273,6 +277,9 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 资源地址必须使用 s3://");
         }
         resource.setStorageUri(resource.getStorageUri().trim());
+        if (!resource.getStorageUri().startsWith("s3://" + artifactBucket + "/")) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 资源必须存储在平台 Artifact Bucket: " + artifactBucket);
+        }
         if (resource.getResourceVersion() == null || resource.getResourceVersion().isBlank()) {
             resource.setResourceVersion("1.0.0");
         }
@@ -287,6 +294,17 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         resource.setStatus(resource.getStatus().trim());
         if (!Set.of("ACTIVE", "INACTIVE").contains(resource.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源状态不合法");
+        }
+    }
+
+    private void assertNotReferenced(FlinkJarResource resource) {
+        List<FlinkJob> jobs = flinkJobMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers
+                .lambdaQuery(FlinkJob.class)
+                .eq(FlinkJob::getTenantId, resource.getTenantId()));
+        for (FlinkJob job : jobs) {
+            if (parseDependencyRefs(job.getDependencyRefs()).contains(resource.getId())) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 资源已被作业引用，不能删除: " + job.getJobName());
+            }
         }
     }
 }

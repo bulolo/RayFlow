@@ -91,13 +91,16 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     private final ObjectMapper objectMapper;
     @Value("${rayflow.timezone:UTC}")
     private String defaultTimezone;
+    @Value("${rayflow.scheduler.instance-id:${HOSTNAME:local}}")
+    private String schedulerInstanceId;
     @Resource(name = "schedulerTaskExecutor")
     private Executor schedulerExecutor;
 
     @PostConstruct
     public void recoverInterruptedExecutions() {
         List<SchedulerExecution> runningExecutions = executionMapper.selectList(new LambdaQueryWrapper<SchedulerExecution>()
-                .eq(SchedulerExecution::getStatus, EXECUTION_STATUS_RUNNING));
+                .eq(SchedulerExecution::getStatus, EXECUTION_STATUS_RUNNING)
+                .eq(SchedulerExecution::getOwnerInstanceId, schedulerInstanceId));
         for (SchedulerExecution execution : runningExecutions) {
             execution.setStatus(EXECUTION_STATUS_FAILED);
             execution.setMessage("后端服务重启，运行实例已中断，请重新运行");
@@ -328,6 +331,8 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         execution.setStatus(EXECUTION_STATUS_RUNNING);
         execution.setMessage("调度运行实例已创建，开始按 DAG 拓扑执行 Flink 作业");
         execution.setStartedAt(LocalDateTime.now());
+        execution.setOwnerInstanceId(schedulerInstanceId);
+        execution.setHeartbeatAt(execution.getStartedAt());
         execution.setTenantId(workflow.getTenantId());
         execution.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         executionMapper.insert(execution);

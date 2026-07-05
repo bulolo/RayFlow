@@ -33,6 +33,6 @@ public class R<T> {
     }
 
     public static <T> R<T> fail(int code, String msg) {
-        return new R<>(1, msg, null);
+        return new R<>(code, msg, null);
     }
 }

@@ -86,9 +86,7 @@ public class ClusterController {
     private static FlinkCluster toEntity(FlinkClusterRequest request) {
         FlinkCluster cluster = new FlinkCluster();
         BeanUtils.copyProperties(request, cluster);
-        if (cluster.getStatus() == null || cluster.getStatus().isBlank()) {
-            cluster.setStatus("RUNNING");
-        }
+        cluster.setStatus("UNREACHABLE");
         return cluster;
     }
 }

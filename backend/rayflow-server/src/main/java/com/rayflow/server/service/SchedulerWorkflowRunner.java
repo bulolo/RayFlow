@@ -63,6 +63,7 @@ public class SchedulerWorkflowRunner {
                 return;
             }
             ExecutionOutcome outcome = executeDagNodes(workflow, execution, nodes, edges, nodeExecutions);
+            execution.setHeartbeatAt(LocalDateTime.now());
             if (isExecutionCanceled(execution.getId())) {
                 executionLogService.appendExecutionLog(execution, "WARN", "EXECUTION_CANCELED_BEFORE_FINISH", "工作流结束前已被取消");
                 return;
@@ -91,6 +92,7 @@ public class SchedulerWorkflowRunner {
         }
 
         execution.setFinishedAt(LocalDateTime.now());
+        execution.setHeartbeatAt(execution.getFinishedAt());
         executionMapper.updateById(execution);
     }
 
@@ -279,6 +281,7 @@ public class SchedulerWorkflowRunner {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流运行已取消");
             }
             current = flinkJobService.syncJobStatusForTenant(current, tenantId);
+            heartbeatExecution(executionId);
             if (isTerminalFlinkStatus(current.getStatus())) {
                 executionLogService.appendNodeExecutionLog(null, nodeExecution, "INFO", "NODE_FLINK_TERMINAL", "Flink 作业进入终态: " + current.getStatus());
                 return current;
@@ -299,6 +302,15 @@ public class SchedulerWorkflowRunner {
     private boolean isExecutionCanceled(Long executionId) {
         SchedulerExecution execution = executionMapper.selectById(executionId);
         return execution != null && EXECUTION_STATUS_CANCELED.equals(execution.getStatus());
+    }
+
+    private void heartbeatExecution(Long executionId) {
+        SchedulerExecution execution = executionMapper.selectById(executionId);
+        if (execution == null || !EXECUTION_STATUS_RUNNING.equals(execution.getStatus())) {
+            return;
+        }
+        execution.setHeartbeatAt(LocalDateTime.now());
+        executionMapper.updateById(execution);
     }
 
     private List<String> topologicalOrder(List<SchedulerWorkflowNode> nodes, List<SchedulerWorkflowEdge> edges) {

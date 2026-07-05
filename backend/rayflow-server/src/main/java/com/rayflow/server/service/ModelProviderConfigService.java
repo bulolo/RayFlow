@@ -7,6 +7,7 @@ import com.rayflow.server.mapper.ModelProviderConfigMapper;
 import com.rayflow.server.model.entity.ModelProviderConfig;
 import com.rayflow.server.model.request.resource.ModelProviderConfigRequest;
 import com.rayflow.server.model.response.resource.ModelProviderConfigResponse;
+import com.rayflow.server.security.SecretCipher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -26,6 +27,7 @@ public class ModelProviderConfigService extends ServiceImpl<ModelProviderConfigM
     private static final String PROVIDER_OPENAI_COMPATIBLE = "openai_compatible";
 
     private final TenantAccessService tenantAccessService;
+    private final SecretCipher secretCipher;
 
     public ModelProviderConfigResponse getCurrentTenantConfig() {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
@@ -99,7 +101,7 @@ public class ModelProviderConfigService extends ServiceImpl<ModelProviderConfigM
         config.setProvider(PROVIDER_OPENAI_COMPATIBLE);
         config.setBaseUrl(normalizeBaseUrl(request.getBaseUrl()));
         if (request.getApiKey() != null && !isMaskedApiKey(request.getApiKey())) {
-            config.setApiKey(request.getApiKey().trim());
+            config.setApiKey(secretCipher.encrypt(request.getApiKey().trim()));
         }
         config.setDefaultModel(request.getDefaultModel().trim());
         config.setModels(request.getModels() == null ? "" : request.getModels().trim());
@@ -111,7 +113,7 @@ public class ModelProviderConfigService extends ServiceImpl<ModelProviderConfigM
         response.setId(config.getId());
         response.setProvider(config.getProvider());
         response.setBaseUrl(config.getBaseUrl());
-        response.setApiKey(maskApiKey(config.getApiKey()));
+        response.setApiKey(maskApiKey(secretCipher.decrypt(config.getApiKey())));
         response.setDefaultModel(config.getDefaultModel());
         response.setModels(config.getModels());
         response.setEnabled(config.getEnabled() != null && config.getEnabled() == 1);
@@ -155,7 +157,7 @@ public class ModelProviderConfigService extends ServiceImpl<ModelProviderConfigM
 
     private String resolveApiKey(ModelProviderConfig existing, String requestApiKey) {
         if (isMaskedApiKey(requestApiKey)) {
-            return existing == null ? "" : existing.getApiKey();
+            return existing == null ? "" : secretCipher.decrypt(existing.getApiKey());
         }
         return requestApiKey == null ? "" : requestApiKey.trim();
     }

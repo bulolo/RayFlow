@@ -12,6 +12,7 @@ import com.rayflow.server.mapper.NotificationChannelMapper;
 import com.rayflow.server.model.request.resource.NotificationChannelRequest;
 import com.rayflow.server.model.response.resource.NotificationChannelResponse;
 import com.rayflow.server.model.entity.NotificationChannel;
+import com.rayflow.server.security.SecretCipher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -40,6 +41,7 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
 
     private final TenantAccessService tenantAccessService;
     private final ObjectMapper objectMapper;
+    private final SecretCipher secretCipher;
 
     public List<NotificationChannelResponse> listCurrentTenantChannels(String keyword) {
         return listCurrentTenantChannelEntities(keyword).stream()
@@ -174,7 +176,11 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
             return new LinkedHashMap<>();
         }
         try {
-            return objectMapper.readValue(json, STRING_MAP);
+            Map<String, String> config = objectMapper.readValue(json, STRING_MAP);
+            if (StringUtils.hasText(config.get("secret"))) {
+                config.put("secret", secretCipher.decrypt(config.get("secret")));
+            }
+            return config;
         } catch (JsonProcessingException e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "通知渠道配置解析失败");
         }
@@ -182,7 +188,11 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
 
     private String writeConfig(Map<String, String> config) {
         try {
-            return objectMapper.writeValueAsString(config == null ? Map.of() : config);
+            Map<String, String> next = new LinkedHashMap<>(config == null ? Map.of() : config);
+            if (StringUtils.hasText(next.get("secret"))) {
+                next.put("secret", secretCipher.encrypt(next.get("secret")));
+            }
+            return objectMapper.writeValueAsString(next);
         } catch (JsonProcessingException e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "通知渠道配置序列化失败");
         }

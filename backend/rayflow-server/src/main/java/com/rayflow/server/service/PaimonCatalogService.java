@@ -9,17 +9,17 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.PaimonCatalogMapper;
 import com.rayflow.server.model.entity.PaimonCatalog;
+import com.rayflow.server.security.SecretCipher;
+import io.minio.BucketExistsArgs;
+import io.minio.MinioClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
-import java.net.HttpURLConnection;
 import java.net.URI;
-import java.net.URL;
-import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -33,21 +33,20 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
 
     private final ObjectMapper objectMapper;
     private final TenantAccessService tenantAccessService;
-
-    @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
-    private int connectTimeoutMs;
-
-    @Value("${rayflow.flink.rest-read-timeout-ms:10000}")
-    private int readTimeoutMs;
+    private final SecretCipher secretCipher;
 
     public List<PaimonCatalog> listCurrentTenantCatalogs() {
         return buildTenantCatalogQuery()
-                .list();
+                .list()
+                .stream()
+                .map(this::maskCatalogSecrets)
+                .toList();
     }
 
     public IPage<PaimonCatalog> pageCurrentTenantCatalogs(Page<PaimonCatalog> page) {
-        return buildTenantCatalogQuery()
-                .page(page);
+        IPage<PaimonCatalog> result = buildTenantCatalogQuery().page(page);
+        result.setRecords(result.getRecords().stream().map(this::maskCatalogSecrets).toList());
+        return result;
     }
 
     private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<PaimonCatalog> buildTenantCatalogQuery() {
@@ -57,6 +56,10 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
     }
 
     public PaimonCatalog getRequired(Long id) {
+        return maskCatalogSecrets(getRequiredStorage(id));
+    }
+
+    private PaimonCatalog getRequiredStorage(Long id) {
         PaimonCatalog catalog = lambdaQuery()
                 .eq(PaimonCatalog::getId, id)
                 .eq(PaimonCatalog::getTenantId, tenantAccessService.requireCurrentTenantId())
@@ -70,14 +73,16 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
 
     public void createCatalog(PaimonCatalog catalog) {
         validateCatalog(catalog, null);
+        catalog.setOptions(writeOptions(encryptSecretOptions(readOptions(catalog))));
         catalog.setTenantId(tenantAccessService.requireCurrentTenantId());
         save(catalog);
     }
 
     public void updateCatalog(Long id, PaimonCatalog catalog) {
-        PaimonCatalog existing = getRequired(id);
+        PaimonCatalog existing = getRequiredStorage(id);
         catalog.setId(existing.getId());
         catalog.setTenantId(existing.getTenantId());
+        catalog.setOptions(writeOptions(mergeAndEncryptOptions(existing, catalog)));
         validateCatalog(catalog, id);
         updateById(catalog);
     }
@@ -90,13 +95,12 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
     }
 
     public boolean checkCatalog(Long id) {
-        PaimonCatalog catalog = getRequired(id);
-        String endpoint = extractEndpoint(catalog);
-        if (endpoint != null) {
-            return checkHttpEndpoint(endpoint);
+        PaimonCatalog catalog = getRequiredStorage(id);
+        if (catalog.getWarehouse() != null && catalog.getWarehouse().startsWith("s3://")) {
+            return checkS3Warehouse(catalog);
         }
         if (catalog.getWarehouse() != null && catalog.getWarehouse().startsWith("file://")) {
-            return Files.exists(Path.of(URI.create(catalog.getWarehouse())));
+            return java.nio.file.Files.exists(Path.of(URI.create(catalog.getWarehouse())));
         }
         return false;
     }
@@ -120,35 +124,116 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
         }
     }
 
-    private String extractEndpoint(PaimonCatalog catalog) {
+    private Map<String, String> readOptions(PaimonCatalog catalog) {
         if (catalog.getOptions() == null || catalog.getOptions().isBlank()) {
-            return null;
+            return new LinkedHashMap<>();
         }
         try {
-            Map<String, String> options = objectMapper.readValue(catalog.getOptions(), new TypeReference<>() {});
-            String endpoint = options.get("s3.endpoint");
-            if (endpoint == null || endpoint.isBlank()) {
-                endpoint = options.get("fs.s3a.endpoint");
-            }
-            return endpoint == null || endpoint.isBlank() ? null : endpoint.trim();
+            Map<String, String> options = new LinkedHashMap<>(objectMapper.readValue(catalog.getOptions(), new TypeReference<Map<String, String>>() {}));
+            decryptSecretOptions(options);
+            return options;
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Options 必须是合法 JSON");
         }
     }
 
-    private boolean checkHttpEndpoint(String endpoint) {
+    private boolean checkS3Warehouse(PaimonCatalog catalog) {
         try {
-            URL url = URI.create(endpoint).toURL();
-            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-            connection.setRequestMethod("GET");
-            connection.setConnectTimeout(connectTimeoutMs);
-            connection.setReadTimeout(readTimeoutMs);
-            connection.connect();
-            int code = connection.getResponseCode();
-            return (code >= 200 && code < 400) || code == HttpURLConnection.HTTP_FORBIDDEN;
+            Map<String, String> options = readOptions(catalog);
+            String endpoint = firstText(options, "s3.endpoint", "fs.s3a.endpoint");
+            String accessKey = firstText(options, "s3.access-key", "fs.s3a.access.key", "fs.s3a.access-key");
+            String secretKey = firstText(options, "s3.secret-key", "fs.s3a.secret.key", "fs.s3a.secret-key");
+            if (endpoint == null || accessKey == null || secretKey == null) {
+                return false;
+            }
+            URI warehouseUri = URI.create(catalog.getWarehouse());
+            String bucket = warehouseUri.getHost();
+            if (bucket == null || bucket.isBlank()) {
+                return false;
+            }
+            MinioClient client = MinioClient.builder()
+                    .endpoint(endpoint)
+                    .credentials(accessKey, secretKey)
+                    .build();
+            return client.bucketExists(BucketExistsArgs.builder().bucket(bucket).build());
         } catch (IOException | IllegalArgumentException e) {
-            log.warn("Paimon catalog endpoint unreachable: {}", endpoint);
+            log.warn("Paimon catalog S3 warehouse unreachable: {}", catalog.getWarehouse());
+            return false;
+        } catch (Exception e) {
+            log.warn("Paimon catalog S3 warehouse check failed: {}", catalog.getWarehouse(), e);
             return false;
         }
+    }
+
+    private static String firstText(Map<String, String> options, String... keys) {
+        for (String key : keys) {
+            String value = options.get(key);
+            if (value != null && !value.isBlank()) {
+                return value.trim();
+            }
+        }
+        return null;
+    }
+
+    private Map<String, String> mergeAndEncryptOptions(PaimonCatalog existing, PaimonCatalog nextCatalog) {
+        Map<String, String> current = readOptions(existing);
+        Map<String, String> next = readOptions(nextCatalog);
+        for (String key : secretOptionKeys()) {
+            String value = next.get(key);
+            if (value != null && value.contains("******")) {
+                String currentValue = current.get(key);
+                if (currentValue != null) {
+                    next.put(key, currentValue);
+                }
+            }
+        }
+        return encryptSecretOptions(next);
+    }
+
+    private PaimonCatalog maskCatalogSecrets(PaimonCatalog catalog) {
+        if (catalog == null) {
+            return null;
+        }
+        PaimonCatalog copy = new PaimonCatalog();
+        org.springframework.beans.BeanUtils.copyProperties(catalog, copy);
+        Map<String, String> options = readOptions(catalog);
+        for (String key : secretOptionKeys()) {
+            if (options.containsKey(key) && options.get(key) != null && !options.get(key).isBlank()) {
+                options.put(key, "******");
+            }
+        }
+        copy.setOptions(writeOptions(options));
+        return copy;
+    }
+
+    private Map<String, String> encryptSecretOptions(Map<String, String> options) {
+        for (String key : secretOptionKeys()) {
+            String value = options.get(key);
+            if (value != null && !value.isBlank() && !value.contains("******")) {
+                options.put(key, secretCipher.encrypt(value));
+            }
+        }
+        return options;
+    }
+
+    private void decryptSecretOptions(Map<String, String> options) {
+        for (String key : secretOptionKeys()) {
+            String value = options.get(key);
+            if (value != null && !value.isBlank() && !value.contains("******")) {
+                options.put(key, secretCipher.decrypt(value));
+            }
+        }
+    }
+
+    private String writeOptions(Map<String, String> options) {
+        try {
+            return objectMapper.writeValueAsString(options == null ? Map.of() : options);
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Options 序列化失败");
+        }
+    }
+
+    private static List<String> secretOptionKeys() {
+        return List.of("s3.secret-key", "fs.s3a.secret.key", "fs.s3a.secret-key");
     }
 }

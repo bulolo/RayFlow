@@ -40,9 +40,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     @Value("${rayflow.flink.rest-read-timeout-ms:10000}")
     private int readTimeoutMs;
 
-    /**
-     * 分页查询作业列表，并联动同步活跃作业的 Flink 运行时状态
-     */
     public IPage<FlinkJob> pageJobs(Page<FlinkJob> page) {
         return pageJobs(page, null, null, null);
     }
@@ -50,7 +47,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     public IPage<FlinkJob> pageJobs(Page<FlinkJob> page, String keyword, String status, String jobType) {
         String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
         String[] statusValues = StringUtils.hasText(status) ? status.split(",") : new String[0];
-        IPage<FlinkJob> jobPage = this.lambdaQuery()
+        return this.lambdaQuery()
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .and(StringUtils.hasText(trimmedKeyword), wrapper -> wrapper
                         .like(FlinkJob::getJobName, trimmedKeyword)
@@ -64,20 +61,12 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 .eq(StringUtils.hasText(jobType), FlinkJob::getJobType, jobType)
                 .orderByDesc(FlinkJob::getId)
                 .page(page);
-        if (jobPage != null && jobPage.getRecords() != null) {
-            for (FlinkJob job : jobPage.getRecords()) {
-                if ("RUNNING".equals(job.getStatus()) || "CREATED".equals(job.getStatus())) {
-                    syncJobStatus(job);
-                }
-            }
-        }
-        return jobPage;
     }
 
     public List<FlinkJob> listJobs(String keyword, String status, String jobType) {
         String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
         String[] statusValues = StringUtils.hasText(status) ? status.split(",") : new String[0];
-        List<FlinkJob> jobs = this.lambdaQuery()
+        return this.lambdaQuery()
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .and(StringUtils.hasText(trimmedKeyword), wrapper -> wrapper
                         .like(FlinkJob::getJobName, trimmedKeyword)
@@ -91,12 +80,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 .eq(StringUtils.hasText(jobType), FlinkJob::getJobType, jobType)
                 .orderByDesc(FlinkJob::getId)
                 .list();
-        for (FlinkJob job : jobs) {
-            if ("RUNNING".equals(job.getStatus()) || "CREATED".equals(job.getStatus())) {
-                syncJobStatus(job);
-            }
-        }
-        return jobs;
     }
 
     public FlinkJob getRequired(Long id) {
@@ -304,12 +287,24 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     }
 
     public void deleteJob(Long id) {
-        getRequired(id);
+        FlinkJob job = getRequired(id);
+        if ("RUNNING".equals(job.getStatus())) {
+            job = syncJobStatus(job);
+        }
+        if ("RUNNING".equals(job.getStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业正在运行中，请先取消后再删除");
+        }
         removeById(id);
     }
 
     public void updateJob(Long id, FlinkJob nextJob) {
         FlinkJob existing = getRequired(id);
+        if ("RUNNING".equals(existing.getStatus())) {
+            existing = syncJobStatus(existing);
+        }
+        if ("RUNNING".equals(existing.getStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业正在运行中，不能修改定义");
+        }
         nextJob.setId(existing.getId());
         nextJob.setTenantId(existing.getTenantId());
         nextJob.setCreatedBy(existing.getCreatedBy());

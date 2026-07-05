@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class SwaggerConfig {
 
-    @Value("${rayflow.version:0.0.1}")
+    @Value("${rayflow.version:0.0.3}")
     private String version;
 
     @Bean
