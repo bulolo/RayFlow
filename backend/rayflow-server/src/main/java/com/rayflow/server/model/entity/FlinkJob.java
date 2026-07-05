@@ -25,6 +25,9 @@ public class FlinkJob {
     @TableField("job_type")
     private String jobType;
 
+    /** SQL 运行模式: BATCH / STREAMING */
+    private String runtimeMode;
+
     /** 提交方式: REST / SQL_GATEWAY / K8S_APPLICATION */
     private String submitType;
 
@@ -69,9 +72,6 @@ public class FlinkJob {
 
     /** K8s Application JAR URI */
     private String jarUri;
-
-    /** 目标 Flink 版本 */
-    private String targetFlinkVersion;
 
     /** 依赖资源引用 */
     private String dependencyRefs;

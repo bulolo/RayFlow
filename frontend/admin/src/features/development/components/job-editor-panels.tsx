@@ -4,6 +4,8 @@ export type { PreviewData } from '@/features/development/components/job-editor-t
 export { SqlEditor } from '@/features/development/components/sql-editor';
 export { PreviewPanel } from '@/features/development/components/preview-panel';
 export {
+  AlertSettingsPanel,
+  CommandPreviewPanel,
   JarConfigPanel,
   JobInfoPanel,
   SavepointsPanel,

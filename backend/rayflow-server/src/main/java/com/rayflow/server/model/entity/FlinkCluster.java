@@ -54,8 +54,14 @@ public class FlinkCluster {
     /** 镜像拉取策略 */
     private String imagePullPolicy;
 
+    /** K8s 服务对外类型: CLUSTER_IP / NODE_PORT / LOAD_BALANCER / INGRESS */
+    private String serviceExposureType;
+
     /** K8s 凭证引用 */
     private String kubeConfigRef;
+
+    /** Kubernetes Pod Template YAML */
+    private String podTemplate;
 
     /** 默认并行度 */
     private Integer defaultParallelism;

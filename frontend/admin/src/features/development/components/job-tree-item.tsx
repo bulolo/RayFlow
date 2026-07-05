@@ -31,7 +31,7 @@ export function JobTreeItem({
       onDragStart={(event) => onDragStart(event, job)}
       onDragEnd={onDragEnd}
       title={job.description || job.jobName || ''}
-      className={`group flex w-full items-start gap-2 rounded-lg border py-1.5 pr-3 text-left transition ${
+      className={`group flex w-full min-w-0 items-start gap-2 overflow-hidden rounded-lg border py-1.5 pr-3 text-left transition ${
         active ? 'border-primary bg-primary text-white shadow-sm' : 'border-border-subtle bg-white hover:border-primary/20 hover:shadow-sm'
       }`}
       style={{ paddingLeft: `${12 + level * 14}px` }}
@@ -40,8 +40,8 @@ export function JobTreeItem({
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center justify-between gap-2">
           <span className="block min-w-0 flex-1 truncate text-[12px] font-bold leading-5">{job.jobName || '-'}</span>
-          <span className={`inline-flex shrink-0 items-center gap-1.5 truncate text-[10px] font-semibold ${active ? 'text-white/80' : 'text-muted-foreground'}`}>
-            <span>{job.jobType}</span>
+          <span className={`inline-flex max-w-[4.5rem] shrink-0 items-center gap-1.5 truncate text-[10px] font-semibold ${active ? 'text-white/80' : 'text-muted-foreground'}`}>
+            <span className="truncate">{job.jobType}</span>
             <span
               className={`h-1.5 w-1.5 rounded-full ${active ? statusMeta.activeDotClass : statusMeta.dotClass}`}
               title={statusMeta.label}

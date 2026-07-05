@@ -1,8 +1,8 @@
 package com.rayflow.server.model.request.flink;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -26,7 +26,6 @@ public class FlinkClusterRequest {
     @Pattern(regexp = "session|application", message = "部署模式不合法")
     private String deploymentMode = "session";
 
-    @NotBlank(message = "JobManager 地址不能为空")
     @Size(max = 256, message = "JobManager 地址不能超过 256 字符")
     @Pattern(regexp = "https?://[^\\s]+", message = "JobManager 地址必须是 http(s) URL")
     private String address;
@@ -53,8 +52,12 @@ public class FlinkClusterRequest {
     @Pattern(regexp = "IfNotPresent|Always|Never", message = "镜像拉取策略不合法")
     private String imagePullPolicy;
 
-    @Size(max = 256, message = "Kubernetes 凭证引用不能超过 256 字符")
+    @Pattern(regexp = "CLUSTER_IP|NODE_PORT|LOAD_BALANCER|INGRESS", message = "Kubernetes 服务对外类型不合法")
+    private String serviceExposureType;
+
     private String kubeConfigRef;
+
+    private String podTemplate;
 
     @Min(value = 1, message = "默认并行度不能小于 1")
     @Max(value = 1024, message = "默认并行度不能超过 1024")

@@ -38,12 +38,24 @@ CREATE TABLE IF NOT EXISTS rf_tenant_user (
     CONSTRAINT uk_tenant_user UNIQUE (tenant_id, user_id)
 );
 
+CREATE TABLE IF NOT EXISTS rf_notification_channel (
+    id              BIGSERIAL PRIMARY KEY,
+    name            VARCHAR(128) NOT NULL,
+    type            VARCHAR(32)  NOT NULL,
+    config_json     TEXT,
+    enabled         INT          NOT NULL DEFAULT 1,
+    tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted         INT          NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS rf_flink_cluster (
     id                  BIGSERIAL PRIMARY KEY,
     cluster_name        VARCHAR(128) NOT NULL,
     cluster_type        VARCHAR(32)  NOT NULL DEFAULT 'standalone',
     deployment_mode     VARCHAR(32)  NOT NULL DEFAULT 'session',
-    address             VARCHAR(256) NOT NULL,
+    address             VARCHAR(256),
     gateway_address     VARCHAR(256),
     gateway_status      VARCHAR(32)  NOT NULL DEFAULT 'NOT_CONFIGURED',
     status              VARCHAR(32)  NOT NULL DEFAULT 'RUNNING',
@@ -52,7 +64,9 @@ CREATE TABLE IF NOT EXISTS rf_flink_cluster (
     service_account     VARCHAR(128),
     image               VARCHAR(256),
     image_pull_policy   VARCHAR(32),
-    kube_config_ref     VARCHAR(256),
+    service_exposure_type VARCHAR(32),
+    kube_config_ref     TEXT,
+    pod_template         TEXT,
     default_parallelism INT,
     checkpoint_dir      VARCHAR(512),
     savepoint_dir       VARCHAR(512),
@@ -69,6 +83,7 @@ CREATE TABLE IF NOT EXISTS rf_flink_job (
     job_name              VARCHAR(256) NOT NULL,
     job_group             VARCHAR(128),
     job_type              VARCHAR(32)  NOT NULL DEFAULT 'JAR',
+    runtime_mode          VARCHAR(32)  DEFAULT 'STREAMING',
     submit_type           VARCHAR(32)  NOT NULL DEFAULT 'REST',
     execution_mode        VARCHAR(64)  NOT NULL DEFAULT 'standalone',
     cluster_id            BIGINT       REFERENCES rf_flink_cluster(id),
@@ -82,8 +97,9 @@ CREATE TABLE IF NOT EXISTS rf_flink_job (
     savepoint_path        VARCHAR(512),
     application_image     VARCHAR(256),
     jar_uri               VARCHAR(512),
-    target_flink_version  VARCHAR(32),
     dependency_refs       TEXT,
+    alert_channel_id      BIGINT       REFERENCES rf_notification_channel(id),
+    alert_rule            VARCHAR(128) NOT NULL DEFAULT 'FAILED',
     description           TEXT,
     tenant_id             BIGINT       NOT NULL REFERENCES rf_tenant(id),
     created_by            BIGINT,
@@ -91,6 +107,27 @@ CREATE TABLE IF NOT EXISTS rf_flink_job (
     updated_at            TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted               INT          NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS rf_flink_savepoint (
+    id                  BIGSERIAL PRIMARY KEY,
+    job_id              BIGINT       NOT NULL REFERENCES rf_flink_job(id),
+    job_name            VARCHAR(256) NOT NULL,
+    flink_job_id        VARCHAR(64)  NOT NULL,
+    request_id          VARCHAR(128),
+    location            VARCHAR(512),
+    target_directory    VARCHAR(512),
+    cancel_job          BOOLEAN      NOT NULL DEFAULT FALSE,
+    status              VARCHAR(32)  NOT NULL DEFAULT 'TRIGGERED',
+    trigger_message     TEXT,
+    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted             INT          NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_flink_savepoint_job
+    ON rf_flink_savepoint(job_id, created_at DESC)
+    WHERE deleted = 0;
 
 CREATE TABLE IF NOT EXISTS rf_fluss_cluster (
     id                  BIGSERIAL PRIMARY KEY,
@@ -148,18 +185,6 @@ CREATE TABLE IF NOT EXISTS rf_starrocks_connection (
     created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted             INT          NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS rf_notification_channel (
-    id              BIGSERIAL PRIMARY KEY,
-    name            VARCHAR(128) NOT NULL,
-    type            VARCHAR(32)  NOT NULL,
-    config_json     TEXT,
-    enabled         INT          NOT NULL DEFAULT 1,
-    tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
-    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted         INT          NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS rf_variable (
@@ -335,6 +360,7 @@ CREATE INDEX IF NOT EXISTS idx_tenant_user_user ON rf_tenant_user(user_id);
 CREATE INDEX IF NOT EXISTS idx_cluster_tenant ON rf_flink_cluster(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_flink_job_status ON rf_flink_job(status);
 CREATE INDEX IF NOT EXISTS idx_flink_job_cluster ON rf_flink_job(cluster_id);
+CREATE INDEX IF NOT EXISTS idx_flink_job_alert_channel ON rf_flink_job(alert_channel_id);
 CREATE INDEX IF NOT EXISTS idx_job_tenant ON rf_flink_job(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_fluss_cluster_tenant ON rf_fluss_cluster(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_fluss_topic_namespace ON rf_fluss_topic(namespace_name);

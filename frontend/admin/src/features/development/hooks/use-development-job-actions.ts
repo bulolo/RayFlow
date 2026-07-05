@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, type Dispatch, type SetStateAction } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
+import { getListFlinkSavepointsQueryKey, type FlinkJobResponse, type FlinkJobRequest } from '@/shared/api/generated';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { defaultSql, emptyJobForm } from '@/features/development/lib/job-forms';
 import { getErrorMessage } from '@/lib/error-message';
@@ -110,6 +111,7 @@ export function useDevelopmentJobActions({
   triggerSavepoint,
   updateJob,
 }: UseDevelopmentJobActionsOptions) {
+  const queryClient = useQueryClient();
   const [batchSavepointJobs, setBatchSavepointJobs] = useState<ExtendedFlinkJob[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [newJob, setNewJob] = useState<FlinkJobRequest>(emptyJobForm());
@@ -345,6 +347,7 @@ export function useDevelopmentJobActions({
       setSelectedOpsJobIds([]);
       setSavepointTarget('');
       setSavepointCancel(false);
+      await Promise.all(targetJobs.map((job) => queryClient.invalidateQueries({ queryKey: getListFlinkSavepointsQueryKey(job.id) })));
       await jobsRefetch();
       toast.success(targetJobs.length > 1 ? `已触发 ${targetJobs.length} 个 Savepoint` : 'Savepoint 触发成功');
     } catch (error) {

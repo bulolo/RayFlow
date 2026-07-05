@@ -33,14 +33,20 @@ import type {
   DeleteFlinkJob200,
   DeleteFlinkJob400,
   DeleteFlinkJob500,
+  FlinkCheckpointResponse,
   FlinkJobRequest,
   FlinkJobResponse,
+  FlinkSavepointRecordResponse,
   FlinkSavepointResponse,
+  GetFlinkCheckpoints400,
+  GetFlinkCheckpoints500,
   GetFlinkJob400,
   GetFlinkJob500,
   ListFlinkJobs400,
   ListFlinkJobs500,
   ListFlinkJobsParams,
+  ListFlinkSavepoints400,
+  ListFlinkSavepoints500,
   PageResponseFlinkJobResponse,
   SavepointRequest,
   StartFlinkJob400,
@@ -702,3 +708,197 @@ export const useCancelFlinkJob = <TError = CancelFlinkJob400 | CancelFlinkJob500
       > => {
       return useMutation(getCancelFlinkJobMutationOptions(options), queryClient);
     }
+    export const getListFlinkSavepointsUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/jobs/${id}/savepoints`
+}
+
+/**
+ * @summary 查询作业 Savepoint 列表
+ */
+export const listFlinkSavepoints = async (id: number, options?: RequestInit): Promise<FlinkSavepointRecordResponse[]> => {
+
+  return customFetch<FlinkSavepointRecordResponse[]>(getListFlinkSavepointsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFlinkSavepointsQueryKey = (id: number,) => {
+    return [
+    `/api/flink/jobs/${id}/savepoints`
+    ] as const;
+    }
+
+
+export const getListFlinkSavepointsQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkSavepoints>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFlinkSavepointsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlinkSavepoints>>> = ({ signal }) => listFlinkSavepoints(id, { signal });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFlinkSavepoints>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListFlinkSavepointsQueryResult = NonNullable<Awaited<ReturnType<typeof listFlinkSavepoints>>>
+export type ListFlinkSavepointsQueryError = ListFlinkSavepoints400 | ListFlinkSavepoints500
+
+
+export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints500>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkSavepoints>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFlinkSavepoints>>,
+          TError,
+          Awaited<ReturnType<typeof listFlinkSavepoints>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkSavepoints>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFlinkSavepoints>>,
+          TError,
+          Awaited<ReturnType<typeof listFlinkSavepoints>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkSavepoints>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 查询作业 Savepoint 列表
+ */
+
+export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkSavepoints>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListFlinkSavepointsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetFlinkCheckpointsUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/jobs/${id}/checkpoints`
+}
+
+/**
+ * @summary 查询作业 Checkpoint 状态
+ */
+export const getFlinkCheckpoints = async (id: number, options?: RequestInit): Promise<FlinkCheckpointResponse> => {
+
+  return customFetch<FlinkCheckpointResponse>(getGetFlinkCheckpointsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFlinkCheckpointsQueryKey = (id: number,) => {
+    return [
+    `/api/flink/jobs/${id}/checkpoints`
+    ] as const;
+    }
+
+
+export const getGetFlinkCheckpointsQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFlinkCheckpointsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlinkCheckpoints>>> = ({ signal }) => getFlinkCheckpoints(id, { signal });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFlinkCheckpointsQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkCheckpoints>>>
+export type GetFlinkCheckpointsQueryError = GetFlinkCheckpoints400 | GetFlinkCheckpoints500
+
+
+export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints500>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlinkCheckpoints>>,
+          TError,
+          Awaited<ReturnType<typeof getFlinkCheckpoints>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlinkCheckpoints>>,
+          TError,
+          Awaited<ReturnType<typeof getFlinkCheckpoints>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 查询作业 Checkpoint 状态
+ */
+
+export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFlinkCheckpointsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}

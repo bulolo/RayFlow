@@ -8,6 +8,8 @@ import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/compone
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import type { Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 
+const workflowSkeletonRows = Array.from({ length: 7 });
+
 function schedulerStatusLabel(status?: string) {
   const labels: Record<string, string> = {
     FAILED: '失败',
@@ -44,6 +46,7 @@ export function WorkflowListView({
   onDelete,
   onDesignerOpen,
   onLogsOpen,
+  loading,
   onPageChange,
   onCancelRun,
   onRun,
@@ -64,6 +67,7 @@ export function WorkflowListView({
   onDelete: (workflow: Workflow) => void;
   onDesignerOpen: (workflow: Workflow) => void;
   onLogsOpen: (workflow: Workflow) => void;
+  loading: boolean;
   onPageChange: (page: number) => void;
   onCancelRun: (workflow: Workflow) => void;
   onRun: (workflow: Workflow) => void;
@@ -88,7 +92,6 @@ export function WorkflowListView({
             新建工作流
           </Button>
         )}
-        count={total}
         onSearchChange={onSearchChange}
         searchPlaceholder="搜索工作流名称、描述、周期或状态"
         searchValue={searchValue}
@@ -109,7 +112,34 @@ export function WorkflowListView({
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle bg-white">
-            {rows.length ? (
+            {loading && rows.length === 0 ? (
+              workflowSkeletonRows.map((_, rowIndex) => (
+                <tr key={rowIndex}>
+                  <td className="px-5 py-3">
+                    <div className="flex items-start gap-2">
+                      <div className="mt-0.5 h-4 w-4 shrink-0 animate-pulse rounded bg-slate-100" />
+                      <div className="min-w-0 flex-1">
+                        <div className="h-4 animate-pulse rounded bg-slate-200" style={{ width: `${rowIndex % 2 === 0 ? 58 : 42}%` }} />
+                        <div className="mt-2 h-3 w-44 max-w-full animate-pulse rounded bg-slate-100" />
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-5 py-3"><div className="h-6 w-16 animate-pulse rounded-full bg-slate-100" /></td>
+                  <td className="px-5 py-3"><div className="h-6 w-16 animate-pulse rounded-full bg-slate-100" /></td>
+                  <td className="px-5 py-3"><div className="h-3 w-8 animate-pulse rounded bg-slate-100" /></td>
+                  <td className="px-5 py-3"><div className="h-3 w-10 animate-pulse rounded bg-slate-100" /></td>
+                  <td className="px-5 py-3"><div className="h-3 w-20 animate-pulse rounded bg-slate-100" /></td>
+                  <td className="px-5 py-3"><div className="h-3 w-24 animate-pulse rounded bg-slate-100" /></td>
+                  <td className="px-5 py-3">
+                    <div className="flex justify-end gap-1.5">
+                      {Array.from({ length: 5 }).map((_, index) => (
+                        <div key={index} className="h-7 w-7 animate-pulse rounded-md bg-slate-100" />
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            ) : rows.length ? (
               rows.map((workflow) => {
                 const executionStatus = runningWorkflowId === workflow.id ? 'RUNNING' : workflow.latestExecutionStatus;
                 return (
@@ -196,6 +226,7 @@ export function WorkflowListView({
           </tbody>
         </table>
         <TablePagination
+          disabled={loading}
           end={Math.min(page * pageSize, total)}
           onPageChange={onPageChange}
           onPageSizeChange={setPageSize}

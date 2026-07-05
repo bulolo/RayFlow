@@ -2,11 +2,13 @@
 
 import type { FlinkRuntimeResponse, FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
 import {
+  AlertSettingsPanel,
+  CommandPreviewPanel,
   JobInfoPanel,
   SavepointsPanel,
   SettingsPanel,
   VersionsPanel,
-} from '@/features/development/components/job-editor-panels';
+} from '@/features/development/components/job-side-panels';
 import { RightPanelTabs, type RightPanelTab } from '@/features/development/components/panel-rails';
 
 interface DevelopmentSettingsSidebarProps {
@@ -27,6 +29,8 @@ interface DevelopmentSettingsSidebarProps {
 
 function rightPanelTitle(tab: RightPanelTab) {
   if (tab === 'config') return '作业配置';
+  if (tab === 'alerts') return '告警配置';
+  if (tab === 'command') return '提交命令';
   if (tab === 'versions') return '历史版本';
   if (tab === 'savepoints') return '保存点';
   return '作业信息';
@@ -61,11 +65,15 @@ export function DevelopmentSettingsSidebar({
             {rightPanelTab === 'config' ? (
               <SettingsPanel draft={draft} clusterList={clusterList} groupOptions={groupOptions} onChange={onChangeDraft} />
             ) : null}
+            {rightPanelTab === 'alerts' ? <AlertSettingsPanel draft={draft} onChange={onChangeDraft} /> : null}
+            {rightPanelTab === 'command' ? <CommandPreviewPanel draft={draft} /> : null}
             {rightPanelTab === 'versions' ? <VersionsPanel job={selectedJob} draft={draft} /> : null}
             {rightPanelTab === 'savepoints' ? (
               <SavepointsPanel
+                draft={draft}
                 isRunning={isRunning}
                 job={selectedJob}
+                onChange={onChangeDraft}
                 onTrigger={onTriggerSavepoint}
                 clusterAddress={clusterAddress}
               />

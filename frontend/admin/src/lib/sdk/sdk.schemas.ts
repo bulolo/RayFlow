@@ -410,7 +410,7 @@ export interface FlinkRuntimeRequest {
      * @maxLength 256
      * @pattern https?://[^\s]+
      */
-  address: string;
+  address?: string;
   /**
      * @minLength 0
      * @maxLength 256
@@ -441,11 +441,10 @@ export interface FlinkRuntimeRequest {
   image?: string;
   /** @pattern IfNotPresent|Always|Never */
   imagePullPolicy?: string;
-  /**
-     * @minLength 0
-     * @maxLength 256
-     */
+  /** @pattern CLUSTER_IP|NODE_PORT|LOAD_BALANCER|INGRESS */
+  serviceExposureType?: string;
   kubeConfigRef?: string;
+  podTemplate?: string;
   /**
      * @minimum 1
      * @maximum 1024
@@ -477,6 +476,8 @@ export interface FlinkJobRequest {
   jobGroup?: string;
   /** @pattern JAR|SQL */
   jobType?: string;
+  /** @pattern BATCH|STREAMING */
+  runtimeMode?: string;
   /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION */
   submitType?: string;
   /** @pattern standalone|k8s-application */
@@ -503,11 +504,6 @@ export interface FlinkJobRequest {
      * @maxLength 512
      */
   jarUri?: string;
-  /**
-     * @minLength 0
-     * @maxLength 32
-     */
-  targetFlinkVersion?: string;
   dependencyRefs?: string;
   alertChannelId?: number;
   alertRule?: string;
@@ -647,6 +643,7 @@ export interface FlinkJobResponse {
   jobName?: string;
   jobGroup?: string;
   jobType?: string;
+  runtimeMode?: string;
   submitType?: string;
   executionMode?: string;
   clusterId?: number;
@@ -660,7 +657,6 @@ export interface FlinkJobResponse {
   savepointPath?: string;
   applicationImage?: string;
   jarUri?: string;
-  targetFlinkVersion?: string;
   dependencyRefs?: string;
   description?: string;
   alertChannelId?: number;
@@ -675,6 +671,7 @@ export interface SavepointRequest {
 }
 
 export interface FlinkSavepointResponse {
+  recordId?: number;
   requestId?: string;
   location?: string;
   status?: string;
@@ -897,7 +894,9 @@ export interface FlinkRuntimeResponse {
   serviceAccount?: string;
   image?: string;
   imagePullPolicy?: string;
+  serviceExposureType?: string;
   kubeConfigRef?: string;
+  podTemplate?: string;
   defaultParallelism?: number;
   checkpointDir?: string;
   savepointDir?: string;
@@ -914,6 +913,40 @@ export interface PageResponseFlinkRuntimeResponse {
 export interface PageResponseFlinkJobResponse {
   list?: FlinkJobResponse[];
   pagination?: Pagination;
+}
+
+export interface FlinkSavepointRecordResponse {
+  id?: number;
+  jobId?: number;
+  jobName?: string;
+  flinkJobId?: string;
+  requestId?: string;
+  location?: string;
+  targetDirectory?: string;
+  cancelJob?: boolean;
+  status?: string;
+  triggerMessage?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type FlinkCheckpointResponseCounts = {[key: string]: { [key: string]: unknown }};
+
+export type FlinkCheckpointResponseSummary = {[key: string]: { [key: string]: unknown }};
+
+export type FlinkCheckpointResponseLatest = {[key: string]: { [key: string]: unknown }};
+
+export type FlinkCheckpointResponseHistoryItem = {[key: string]: { [key: string]: unknown }};
+
+export type FlinkCheckpointResponseRaw = {[key: string]: { [key: string]: unknown }};
+
+export interface FlinkCheckpointResponse {
+  flinkJobId?: string;
+  counts?: FlinkCheckpointResponseCounts;
+  summary?: FlinkCheckpointResponseSummary;
+  latest?: FlinkCheckpointResponseLatest;
+  history?: FlinkCheckpointResponseHistoryItem[];
+  raw?: FlinkCheckpointResponseRaw;
 }
 
 export interface PageResponseFlinkJarResourceResponse {
@@ -1421,6 +1454,14 @@ export type ListSchedulerExecutionLogs500 = { [key: string]: unknown };
 export type GetHealth400 = { [key: string]: unknown };
 
 export type GetHealth500 = { [key: string]: unknown };
+
+export type ListFlinkSavepoints400 = { [key: string]: unknown };
+
+export type ListFlinkSavepoints500 = { [key: string]: unknown };
+
+export type GetFlinkCheckpoints400 = { [key: string]: unknown };
+
+export type GetFlinkCheckpoints500 = { [key: string]: unknown };
 
 export type GetCurrentUser400 = { [key: string]: unknown };
 

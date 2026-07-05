@@ -1,6 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { yaml } from '@codemirror/lang-yaml';
+import { EditorView } from '@codemirror/view';
+import CodeMirror from '@uiw/react-codemirror';
 import { Search, Waypoints } from 'lucide-react';
 import {
   type FlinkRuntimeRequest,
@@ -12,6 +15,7 @@ import {
 } from '@/shared/api/generated';
 import { Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
+import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {
   connectionStatusLabel,
   emptyFlinkRuntimeForm,
@@ -23,6 +27,46 @@ import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
+function serviceExposureTypeLabel(value?: string) {
+  const labels: Record<string, string> = {
+    CLUSTER_IP: 'ClusterIP',
+    NODE_PORT: 'NodePort',
+    LOAD_BALANCER: 'LoadBalancer',
+    INGRESS: 'Ingress',
+  };
+  return value ? labels[value] ?? value : '-';
+}
+
+function runtimeAddressLabel(runtime: FlinkRuntimeResponse) {
+  if (runtime.clusterType === 'kubernetes' && runtime.deploymentMode === 'application') {
+    return serviceExposureTypeLabel(runtime.serviceExposureType);
+  }
+  return runtime.address ?? '-';
+}
+
+const yamlEditorTheme = EditorView.theme({
+  '&': {
+    fontSize: '12px',
+  },
+  '.cm-editor': {
+    height: '100%',
+  },
+  '.cm-scroller': {
+    fontFamily: 'var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace',
+    lineHeight: '1.55',
+  },
+  '.cm-content': {
+    padding: '10px 0',
+  },
+  '.cm-line': {
+    padding: '0 12px',
+  },
+});
+
+function trimLeadingBlankLines(value: string) {
+  return value.replace(/^(?:[ \t]*\r?\n)+/, '');
+}
+
 export function FlinkRuntimePanel() {
   const hasToken = useAuthTokenState();
   const runtimeSettings = useRuntimeSettings(hasToken);
@@ -33,6 +77,7 @@ export function FlinkRuntimePanel() {
   const runtimes = useMemo(() => runtimeSettings.runtimes.data?.list ?? [], [runtimeSettings.runtimes.data]);
   const checking = checkFlinkRuntime.isPending || runtimeSettings.runtimes.isFetching;
   const mutating = createFlinkRuntime.isPending || updateFlinkRuntime.isPending || deleteFlinkRuntime.isPending;
+  const initialLoading = hasToken && !runtimeSettings.runtimes.data && (runtimeSettings.runtimes.isLoading || runtimeSettings.runtimes.isFetching);
 
   async function handleCheckRuntime(cluster: FlinkRuntimeResponse) {
     if (!cluster.id) return;
@@ -81,6 +126,7 @@ export function FlinkRuntimePanel() {
   return (
     <FlinkRuntimeContent
       checking={checking}
+      initialLoading={initialLoading}
       mutating={mutating}
       onCheck={handleCheckRuntime}
       onCreate={handleCreateRuntime}
@@ -93,6 +139,7 @@ export function FlinkRuntimePanel() {
 
 function FlinkRuntimeContent({
   checking,
+  initialLoading,
   mutating,
   onCheck,
   onCreate,
@@ -101,6 +148,7 @@ function FlinkRuntimeContent({
   runtimes,
 }: {
   checking: boolean;
+  initialLoading: boolean;
   mutating: boolean;
   onCheck: (runtime: FlinkRuntimeResponse) => Promise<void>;
   onCreate: (data: FlinkRuntimeRequest) => Promise<void>;
@@ -118,7 +166,7 @@ function FlinkRuntimeContent({
     const normalizedKeyword = keyword.trim().toLowerCase();
     if (!normalizedKeyword) return runtimes;
     return runtimes.filter((runtime) =>
-      [runtime.clusterName, runtime.clusterType, runtime.deploymentMode, runtime.address, runtime.gatewayAddress, runtime.flinkVersion, runtime.status]
+      [runtime.clusterName, runtime.clusterType, runtime.deploymentMode, runtime.address, runtime.gatewayAddress, runtime.serviceExposureType, runtime.flinkVersion, runtime.status]
         .join(' ')
         .toLowerCase()
         .includes(normalizedKeyword),
@@ -130,9 +178,10 @@ function FlinkRuntimeContent({
     const items: Array<[string, string]> = [
       ['类型', selectedRuntime.clusterType ?? '-'],
       ['部署模式', selectedRuntime.deploymentMode ?? '-'],
-      ['REST 地址', selectedRuntime.address ?? '-'],
-      ['SQL Gateway', selectedRuntime.gatewayAddress ?? '-'],
-      ['Gateway 状态', selectedRuntime.gatewayStatus ?? '-'],
+      [
+        selectedRuntime.clusterType === 'kubernetes' && selectedRuntime.deploymentMode === 'application' ? '服务对外类型' : 'REST 地址',
+        runtimeAddressLabel(selectedRuntime),
+      ],
       ['Flink 版本', selectedRuntime.flinkVersion ?? '-'],
       ['默认并行度', selectedRuntime.defaultParallelism ? String(selectedRuntime.defaultParallelism) : '-'],
       ['Checkpoint 路径', selectedRuntime.checkpointDir ?? '-'],
@@ -147,7 +196,15 @@ function FlinkRuntimeContent({
         ['ServiceAccount', selectedRuntime.serviceAccount ?? '-'],
         ['镜像', selectedRuntime.image ?? '-'],
         ['拉取策略', selectedRuntime.imagePullPolicy ?? '-'],
-        ['Kube Config', selectedRuntime.kubeConfigRef ?? '-'],
+        ['Kube Config', selectedRuntime.kubeConfigRef ? '已配置' : '默认 /root/.kube/config'],
+        ['Pod Template', selectedRuntime.podTemplate ? '已配置' : '-'],
+      );
+    } else {
+      items.splice(
+        4,
+        0,
+        ['SQL Gateway', selectedRuntime.gatewayAddress ?? '-'],
+        ['Gateway 状态', selectedRuntime.gatewayStatus ?? '-'],
       );
     }
     return items;
@@ -187,6 +244,7 @@ function FlinkRuntimeContent({
   }
 
   return (
+    initialLoading ? <ResourcePanelSkeleton /> :
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 border border-border-subtle bg-white">
         <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">
@@ -228,7 +286,7 @@ function FlinkRuntimeContent({
               <span>名称</span>
               <span>类型</span>
               <span>模式</span>
-              <span>REST 地址</span>
+              <span>入口</span>
               <span>SQL Gateway</span>
               <span>版本</span>
               <span className="text-right">状态</span>
@@ -249,8 +307,8 @@ function FlinkRuntimeContent({
                     <span className="min-w-0 truncate font-bold text-slate-900">{runtime.clusterName}</span>
                     <span className="min-w-0 truncate text-slate-600">{runtime.clusterType ?? '-'}</span>
                     <span className="min-w-0 truncate text-slate-600">{runtime.deploymentMode ?? '-'}</span>
-                    <span className="min-w-0 truncate text-slate-600">{runtime.address ?? '-'}</span>
-                    <span className="min-w-0 truncate text-slate-600">{runtime.gatewayAddress ?? '-'}</span>
+                    <span className="min-w-0 truncate text-slate-600">{runtimeAddressLabel(runtime)}</span>
+                    <span className="min-w-0 truncate text-slate-600">{runtime.clusterType === 'kubernetes' && runtime.deploymentMode === 'application' ? '-' : runtime.gatewayAddress ?? '-'}</span>
                     <span className="min-w-0 truncate text-slate-600">{runtime.flinkVersion ?? '-'}</span>
                     <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(runtime.status)} /></span>
                   </button>
@@ -342,6 +400,8 @@ function FlinkRuntimeFormModal({
   title: string;
 }) {
   const isKubernetes = form.clusterType === 'kubernetes';
+  const isKubernetesApplication = isKubernetes && (form.deploymentMode ?? 'application') === 'application';
+  const [k8sConfigTab, setK8sConfigTab] = useState<'kubeConfig' | 'podTemplate'>('kubeConfig');
   return (
     <Modal
       className="w-[min(56rem,calc(100vw-2rem))] max-w-none"
@@ -359,8 +419,11 @@ function FlinkRuntimeFormModal({
           value={form.clusterType ?? 'standalone'}
           onValueChange={(value) => onFormChange({
             ...form,
+            address: value === 'kubernetes' ? '' : form.address,
             clusterType: value,
             deploymentMode: value === 'kubernetes' ? 'application' : 'session',
+            gatewayAddress: value === 'kubernetes' ? '' : form.gatewayAddress,
+            serviceExposureType: value === 'kubernetes' ? (form.serviceExposureType || 'CLUSTER_IP') : undefined,
           })}
           options={[
             { label: 'Standalone', value: 'standalone' },
@@ -378,8 +441,24 @@ function FlinkRuntimeFormModal({
             ]}
           />
         ) : null}
-        <Field label="REST 地址" value={form.address} onChange={(event) => onFormChange({ ...form, address: event.target.value })} placeholder="http://flink-jobmanager:8081" />
-        <Field label="SQL Gateway" value={form.gatewayAddress ?? ''} onChange={(event) => onFormChange({ ...form, gatewayAddress: event.target.value })} placeholder="http://flink-sql-gateway:8083" />
+        {!isKubernetesApplication ? (
+          <>
+            <Field label="REST 地址" value={form.address ?? ''} onChange={(event) => onFormChange({ ...form, address: event.target.value })} placeholder="http://flink-jobmanager:8081" />
+            <Field label="SQL Gateway" value={form.gatewayAddress ?? ''} onChange={(event) => onFormChange({ ...form, gatewayAddress: event.target.value })} placeholder="http://flink-sql-gateway:8083" />
+          </>
+        ) : (
+          <SelectField
+            label="K8S 服务对外类型"
+            value={form.serviceExposureType ?? 'CLUSTER_IP'}
+            onValueChange={(value) => onFormChange({ ...form, serviceExposureType: value })}
+            options={[
+              { label: 'ClusterIP', value: 'CLUSTER_IP' },
+              { label: 'NodePort', value: 'NODE_PORT' },
+              { label: 'LoadBalancer', value: 'LOAD_BALANCER' },
+              { label: 'Ingress', value: 'INGRESS' },
+            ]}
+          />
+        )}
         <Field label="默认并行度" type="number" value={form.defaultParallelism ? String(form.defaultParallelism) : ''} onChange={(event) => onFormChange({ ...form, defaultParallelism: Number(event.target.value) || undefined })} placeholder="1" />
         {isKubernetes ? (
           <>
@@ -397,7 +476,65 @@ function FlinkRuntimeFormModal({
               ]}
             />
             <div className="md:col-span-2">
-              <Field label="Kube Config 引用" value={form.kubeConfigRef ?? ''} onChange={(event) => onFormChange({ ...form, kubeConfigRef: event.target.value })} placeholder="kubeconfig-secret-or-ref" />
+              <div className="mb-2 flex rounded-lg border border-border bg-slate-50 p-0.5">
+                {[
+                  { label: 'Kube Config', value: 'kubeConfig' },
+                  { label: 'Pod Template', value: 'podTemplate' },
+                ].map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => setK8sConfigTab(item.value as 'kubeConfig' | 'podTemplate')}
+                    className={cn(
+                      'h-8 rounded-md px-3 text-xs font-bold transition',
+                      k8sConfigTab === item.value ? 'bg-white text-slate-900 shadow-sm' : 'text-muted-foreground hover:text-slate-700',
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              {k8sConfigTab === 'kubeConfig' ? (
+                <label className="block">
+                  <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Kube Config</span>
+                  <CodeMirror
+                    className="h-64 overflow-hidden rounded-lg border border-border bg-white text-xs outline-none transition focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/10"
+                    value={form.kubeConfigRef ?? ''}
+                    height="16rem"
+                    basicSetup={{
+                      bracketMatching: true,
+                      closeBrackets: true,
+                      foldGutter: true,
+                      highlightActiveLine: true,
+                      highlightActiveLineGutter: true,
+                      lineNumbers: true,
+                    }}
+                    extensions={[yaml(), yamlEditorTheme]}
+                    placeholder="留空使用容器 /root/.kube/config；也可以填写 kubeconfig 路径或粘贴 kubeconfig 内容"
+                    onChange={(value) => onFormChange({ ...form, kubeConfigRef: trimLeadingBlankLines(value) })}
+                  />
+                </label>
+              ) : (
+                <label className="block">
+                  <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Kubernetes Pod 模板</span>
+                  <CodeMirror
+                    className="h-64 overflow-hidden rounded-lg border border-border bg-white text-xs outline-none transition focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/10"
+                    value={form.podTemplate ?? ''}
+                    height="16rem"
+                    basicSetup={{
+                      bracketMatching: true,
+                      closeBrackets: true,
+                      foldGutter: true,
+                      highlightActiveLine: true,
+                      highlightActiveLineGutter: true,
+                      lineNumbers: true,
+                    }}
+                    extensions={[yaml(), yamlEditorTheme]}
+                    placeholder="apiVersion: v1&#10;kind: Pod&#10;metadata:&#10;  name: pod-template"
+                    onChange={(value) => onFormChange({ ...form, podTemplate: trimLeadingBlankLines(value) })}
+                  />
+                </label>
+              )}
             </div>
           </>
         ) : null}

@@ -49,7 +49,6 @@ export function DataTable<TData>({
   return (
     <div className="space-y-4">
       <TableToolbar
-        count={table.getFilteredRowModel().rows.length}
         onSearchChange={setGlobalFilter}
         searchPlaceholder={searchPlaceholder}
         searchValue={globalFilter}

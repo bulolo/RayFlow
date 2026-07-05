@@ -284,7 +284,6 @@ export function Tenants() {
       ) : (
         <>
           <TableToolbar
-            count={total}
             onSearchChange={(value) => {
               setKeyword(value);
               setPage(1);

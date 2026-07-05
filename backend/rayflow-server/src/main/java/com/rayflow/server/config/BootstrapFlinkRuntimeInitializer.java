@@ -58,6 +58,11 @@ public class BootstrapFlinkRuntimeInitializer implements ApplicationRunner {
         runtime.setFlinkVersion(flinkVersion);
         runtime.setImage(image);
         runtime.setImagePullPolicy("IfNotPresent");
+        runtime.setServiceExposureType(null);
+        runtime.setNamespaceName(null);
+        runtime.setServiceAccount(null);
+        runtime.setKubeConfigRef(null);
+        runtime.setPodTemplate(null);
         runtime.setDefaultParallelism(1);
         runtime.setDescription("内置 Flink 运行时");
 

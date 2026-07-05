@@ -115,6 +115,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
 
     public void createCluster(FlinkCluster cluster) {
         normalizeRuntimeFields(cluster);
+        validateRuntimeFields(cluster);
         cluster.setTenantId(tenantAccessService.requireCurrentTenantId());
         cluster.setClusterScope(SCOPE_TENANT);
         cluster.setGatewayStatus(resolveGatewayStatus(cluster.getGatewayAddress()));
@@ -128,6 +129,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         cluster.setTenantId(existing.getTenantId());
         cluster.setClusterScope(existing.getClusterScope());
         normalizeRuntimeFields(cluster);
+        validateRuntimeFields(cluster);
         if (!sameValue(existing.getAddress(), cluster.getAddress())) {
             cluster.setStatus("UNREACHABLE");
             cluster.setFlinkVersion(null);
@@ -161,6 +163,12 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
      */
     public FlinkClusterCheckResponse checkCluster(Long id) {
         FlinkCluster cluster = getRequired(id);
+        if ("kubernetes".equalsIgnoreCase(cluster.getClusterType()) && "application".equalsIgnoreCase(cluster.getDeploymentMode())) {
+            cluster.setStatus("UNREACHABLE");
+            cluster.setGatewayStatus("NOT_CONFIGURED");
+            updateById(cluster);
+            return new FlinkClusterCheckResponse(false, cluster.getStatus(), cluster.getGatewayStatus(), cluster.getFlinkVersion());
+        }
         log.info("Cluster check: id={}, address={}", id, cluster.getAddress());
         boolean healthy;
         try {
@@ -240,11 +248,37 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         if (cluster.getClusterType() == null || cluster.getClusterType().isBlank()) {
             cluster.setClusterType("standalone");
         }
-        if (cluster.getDeploymentMode() == null || cluster.getDeploymentMode().isBlank()) {
+        if ("kubernetes".equalsIgnoreCase(cluster.getClusterType())) {
+            if (cluster.getDeploymentMode() == null || cluster.getDeploymentMode().isBlank()) {
+                cluster.setDeploymentMode("application");
+            }
+            if (cluster.getServiceExposureType() == null || cluster.getServiceExposureType().isBlank()) {
+                cluster.setServiceExposureType("CLUSTER_IP");
+            }
+            if ("application".equalsIgnoreCase(cluster.getDeploymentMode())) {
+                cluster.setAddress(null);
+                cluster.setGatewayAddress(null);
+                cluster.setGatewayStatus("NOT_CONFIGURED");
+            }
+        } else {
+            cluster.setClusterType("standalone");
             cluster.setDeploymentMode("session");
+            cluster.setNamespaceName(null);
+            cluster.setServiceAccount(null);
+            cluster.setServiceExposureType(null);
+            cluster.setKubeConfigRef(null);
+            cluster.setPodTemplate(null);
         }
         if (cluster.getImagePullPolicy() == null || cluster.getImagePullPolicy().isBlank()) {
             cluster.setImagePullPolicy("IfNotPresent");
+        }
+    }
+
+    private static void validateRuntimeFields(FlinkCluster cluster) {
+        if (!"kubernetes".equalsIgnoreCase(cluster.getClusterType()) || !"application".equalsIgnoreCase(cluster.getDeploymentMode())) {
+            if (cluster.getAddress() == null || cluster.getAddress().isBlank()) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Standalone 或 Kubernetes Session 运行时必须填写 REST 地址");
+            }
         }
     }
 

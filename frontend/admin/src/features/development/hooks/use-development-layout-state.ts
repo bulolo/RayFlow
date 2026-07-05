@@ -7,9 +7,9 @@ export function useDevelopmentLayoutState() {
   const [previewHeight, setPreviewHeight] = useState(36);
   const [rightPanelTab, setRightPanelTab] = useState<RightPanelTab>('config');
   const [settingsCollapsed, setSettingsCollapsed] = useState(false);
-  const [settingsWidth, setSettingsWidth] = useState(380);
+  const [settingsWidth, setSettingsWidth] = useState(560);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [sidebarWidth, setSidebarWidth] = useState(360);
+  const [sidebarWidth, setSidebarWidth] = useState(300);
 
   function startHorizontalResize(
     event: React.MouseEvent,

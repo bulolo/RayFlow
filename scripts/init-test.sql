@@ -337,6 +337,159 @@ WHERE NOT EXISTS (
       AND c.tenant_id = :default_tenant_id
   );
 
+UPDATE rf_flink_cluster
+SET
+  cluster_type = 'kubernetes',
+  deployment_mode = 'application',
+  address = NULL,
+  gateway_address = NULL,
+  status = 'UNREACHABLE',
+  flink_version = '2.3.0',
+  namespace_name = 'flink-dev',
+  service_account = 'flink-dev',
+  image = 'flink:2.3.0',
+  image_pull_policy = 'IfNotPresent',
+  service_exposure_type = 'NODE_PORT',
+  kube_config_ref = NULL,
+  pod_template = $pod_template$
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-template
+spec:
+  nodeSelector:
+    env: dev
+    flink: "true"
+    dwd: "true"
+  tolerations:
+    - key: "env"
+      operator: "Equal"
+      value: dev-flink
+      effect: "NoSchedule"
+  containers:
+    - name: flink-main-container
+      imagePullPolicy: IfNotPresent
+      volumeMounts:
+        - mountPath: /opt/flink/lib/ext-lib
+          name: flink-customjar-pvc
+        - mountPath: /tmp/points
+          name: flink-points-pvc
+        - mountPath: /opt/flink/plugins
+          name: flink-plugins-pvc
+  volumes:
+    - name: flink-customjar-pvc
+      persistentVolumeClaim:
+        claimName: flink-customjar-pvc
+    - name: flink-points-pvc
+      persistentVolumeClaim:
+        claimName: flink-points-pvc
+    - name: flink-plugins-pvc
+      persistentVolumeClaim:
+        claimName: flink-plugins-pvc
+  imagePullSecrets:
+    - name: image-registry-secret
+$pod_template$,
+  default_parallelism = 1,
+  checkpoint_dir = 's3://rayflow-artifacts/checkpoints/flink-k8s-application-dev',
+  savepoint_dir = 's3://rayflow-artifacts/savepoints/flink-k8s-application-dev',
+  description = '测试 Kubernetes Application Flink Runtime，Kube Config 留空时使用容器 /root/.kube/config',
+  gateway_status = 'NOT_CONFIGURED',
+  cluster_scope = 'TENANT',
+  tenant_id = :default_tenant_id,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE cluster_name = 'flink-k8s-application-dev'
+  AND tenant_id = :default_tenant_id;
+
+INSERT INTO rf_flink_cluster (
+  cluster_name,
+  cluster_type,
+  deployment_mode,
+  address,
+  gateway_address,
+  status,
+  flink_version,
+  namespace_name,
+  service_account,
+  image,
+  image_pull_policy,
+  service_exposure_type,
+  kube_config_ref,
+  pod_template,
+  default_parallelism,
+  checkpoint_dir,
+  savepoint_dir,
+  description,
+  gateway_status,
+  cluster_scope,
+  tenant_id
+)
+SELECT
+  'flink-k8s-application-dev',
+  'kubernetes',
+  'application',
+  NULL,
+  NULL,
+  'UNREACHABLE',
+  '2.3.0',
+  'flink-dev',
+  'flink-dev',
+  'flink:2.3.0',
+  'IfNotPresent',
+  'NODE_PORT',
+  NULL,
+  $pod_template$
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-template
+spec:
+  nodeSelector:
+    env: dev
+    flink: "true"
+    dwd: "true"
+  tolerations:
+    - key: "env"
+      operator: "Equal"
+      value: dev-flink
+      effect: "NoSchedule"
+  containers:
+    - name: flink-main-container
+      imagePullPolicy: IfNotPresent
+      volumeMounts:
+        - mountPath: /opt/flink/lib/ext-lib
+          name: flink-customjar-pvc
+        - mountPath: /tmp/points
+          name: flink-points-pvc
+        - mountPath: /opt/flink/plugins
+          name: flink-plugins-pvc
+  volumes:
+    - name: flink-customjar-pvc
+      persistentVolumeClaim:
+        claimName: flink-customjar-pvc
+    - name: flink-points-pvc
+      persistentVolumeClaim:
+        claimName: flink-points-pvc
+    - name: flink-plugins-pvc
+      persistentVolumeClaim:
+        claimName: flink-plugins-pvc
+  imagePullSecrets:
+    - name: image-registry-secret
+$pod_template$,
+  1,
+  's3://rayflow-artifacts/checkpoints/flink-k8s-application-dev',
+  's3://rayflow-artifacts/savepoints/flink-k8s-application-dev',
+  '测试 Kubernetes Application Flink Runtime，Kube Config 留空时使用容器 /root/.kube/config',
+  'NOT_CONFIGURED',
+  'TENANT',
+  :default_tenant_id
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_cluster c
+    WHERE c.cluster_name = 'flink-k8s-application-dev'
+      AND c.tenant_id = :default_tenant_id
+  );
+
 -- ------------------------------------------------------------------------------
 -- Flink JAR 资源
 -- ------------------------------------------------------------------------------
@@ -385,6 +538,7 @@ UPDATE rf_flink_job
 SET
   cluster_id = :platform_cluster_id,
   job_type = 'SQL',
+  runtime_mode = 'STREAMING',
   job_group = 'demo',
   execution_mode = 'standalone',
   status = 'CREATED',
@@ -413,8 +567,15 @@ SELECT id, name
 FROM demo_source;
 $$,
   args = '',
-  flink_config = '{}',
-  parallelism = 1,
+  flink_config = $$
+{
+  "execution.checkpointing.interval": "10s",
+  "execution.checkpointing.mode": "EXACTLY_ONCE",
+  "state.checkpoints.dir": "s3://rayflow-artifacts/checkpoints/flink-sql-datagen-demo",
+  "pipeline.operator-chaining": "true"
+}
+$$,
+  parallelism = 2,
   savepoint_path = NULL,
   description = '最小 Flink SQL 测试任务：datagen source 写入 blackhole sink',
   updated_at = CURRENT_TIMESTAMP,
@@ -426,6 +587,7 @@ INSERT INTO rf_flink_job (
   job_name,
   job_group,
   job_type,
+  runtime_mode,
   execution_mode,
   cluster_id,
   status,
@@ -440,6 +602,7 @@ SELECT
   'flink-sql-datagen-demo',
   'demo',
   'SQL',
+  'STREAMING',
   'standalone',
   :platform_cluster_id,
   'CREATED',
@@ -468,8 +631,15 @@ SELECT id, name
 FROM demo_source;
 $$,
   '',
-  '{}',
-  1,
+  $$
+{
+  "execution.checkpointing.interval": "10s",
+  "execution.checkpointing.mode": "EXACTLY_ONCE",
+  "state.checkpoints.dir": "s3://rayflow-artifacts/checkpoints/flink-sql-datagen-demo",
+  "pipeline.operator-chaining": "true"
+}
+$$,
+  2,
   '最小 Flink SQL 测试任务：datagen source 写入 blackhole sink',
   :default_tenant_id
 WHERE NOT EXISTS (
@@ -484,6 +654,7 @@ UPDATE rf_flink_job
 SET
   cluster_id = :platform_cluster_id,
   job_type = 'SQL',
+  runtime_mode = 'STREAMING',
   job_group = 'demo',
   submit_type = 'REST',
   execution_mode = 'standalone',
@@ -517,7 +688,13 @@ SELECT
 FROM order_source;
 $$,
   args = '',
-  flink_config = '{}',
+  flink_config = $$
+{
+  "pipeline.name": "rayflow-select-preview-demo",
+  "table.exec.resource.default-parallelism": "1",
+  "pipeline.operator-chaining": "false"
+}
+$$,
   parallelism = 1,
   savepoint_path = NULL,
   description = 'Flink SQL 查询 Demo：datagen 数据源实时 select 结果展示',
@@ -530,6 +707,7 @@ INSERT INTO rf_flink_job (
   job_name,
   job_group,
   job_type,
+  runtime_mode,
   execution_mode,
   cluster_id,
   submit_type,
@@ -545,6 +723,7 @@ SELECT
   'flink-sql-select-preview-demo',
   'demo',
   'SQL',
+  'STREAMING',
   'standalone',
   :platform_cluster_id,
   'REST',
@@ -578,7 +757,13 @@ SELECT
 FROM order_source;
 $$,
   '',
-  '{}',
+  $$
+{
+  "pipeline.name": "rayflow-select-preview-demo",
+  "table.exec.resource.default-parallelism": "1",
+  "pipeline.operator-chaining": "false"
+}
+$$,
   1,
   'Flink SQL 查询 Demo：datagen 数据源实时 select 结果展示',
   :default_tenant_id
@@ -596,12 +781,11 @@ UPDATE rf_flink_job
 SET
   cluster_id = :platform_cluster_id,
   job_type = 'SQL',
+  runtime_mode = 'BATCH',
   job_group = 'scheduler-demo',
   execution_mode = 'standalone',
   status = 'CREATED',
   content = $$
-SET 'execution.runtime-mode' = 'BATCH';
-
 -- ods-user-log-sync: 批采集用户访问日志数据并同步至 ODS
 CREATE TEMPORARY TABLE user_activity_source (
   user_id STRING,
@@ -637,8 +821,14 @@ SELECT
 FROM user_activity_source;
 $$,
   args = '',
-  flink_config = '{}',
-  parallelism = 1,
+  flink_config = $$
+{
+  "pipeline.name": "ods-user-log-sync",
+  "execution.checkpointing.interval": "60s",
+  "state.checkpoints.dir": "s3://rayflow-artifacts/checkpoints/ods-user-log-sync"
+}
+$$,
+  parallelism = 2,
   savepoint_path = NULL,
   description = '批任务 - 编排链源头：ods-user-log-sync - 批采集日志并同步 ODS，约 6 秒完成',
   updated_at = CURRENT_TIMESTAMP,
@@ -650,6 +840,7 @@ INSERT INTO rf_flink_job (
   job_name,
   job_group,
   job_type,
+  runtime_mode,
   execution_mode,
   cluster_id,
   status,
@@ -664,12 +855,11 @@ SELECT
   'ods-user-log-sync',
   'scheduler-demo',
   'SQL',
+  'BATCH',
   'standalone',
   :platform_cluster_id,
   'CREATED',
   $$
-SET 'execution.runtime-mode' = 'BATCH';
-
 -- ods-user-log-sync: 批采集用户访问日志数据并同步至 ODS
 CREATE TEMPORARY TABLE user_activity_source (
   user_id STRING,
@@ -705,8 +895,14 @@ SELECT
 FROM user_activity_source;
 $$,
   '',
-  '{}',
-  1,
+  $$
+{
+  "pipeline.name": "ods-user-log-sync",
+  "execution.checkpointing.interval": "60s",
+  "state.checkpoints.dir": "s3://rayflow-artifacts/checkpoints/ods-user-log-sync"
+}
+$$,
+  2,
   '批任务 - 编排链源头：ods-user-log-sync - 批采集日志并同步 ODS，约 6 秒完成',
   :default_tenant_id
 WHERE NOT EXISTS (
@@ -723,12 +919,11 @@ UPDATE rf_flink_job
 SET
   cluster_id = :platform_cluster_id,
   job_type = 'SQL',
+  runtime_mode = 'BATCH',
   job_group = 'scheduler-demo',
   execution_mode = 'standalone',
   status = 'CREATED',
   content = $$
-SET 'execution.runtime-mode' = 'BATCH';
-
 -- dwd-click-event-cleanup: 批清洗 ODS 原始日志，剔除空用户与非点击事件
 CREATE TEMPORARY TABLE ods_user_log_source (
   user_id STRING,
@@ -761,8 +956,15 @@ FROM ods_user_log_source
 WHERE user_id IS NOT NULL AND behavior = 'click';
 $$,
   args = '',
-  flink_config = '{}',
-  parallelism = 1,
+  flink_config = $$
+{
+  "pipeline.name": "dwd-click-event-cleanup",
+  "restart-strategy.type": "fixed-delay",
+  "restart-strategy.fixed-delay.attempts": "3",
+  "restart-strategy.fixed-delay.delay": "10s"
+}
+$$,
+  parallelism = 2,
   savepoint_path = NULL,
   description = '批任务 - 编排链中游：dwd-click-event-cleanup - 批清洗 ODS 日志明细，约 12 秒完成',
   updated_at = CURRENT_TIMESTAMP,
@@ -774,6 +976,7 @@ INSERT INTO rf_flink_job (
   job_name,
   job_group,
   job_type,
+  runtime_mode,
   execution_mode,
   cluster_id,
   status,
@@ -788,12 +991,11 @@ SELECT
   'dwd-click-event-cleanup',
   'scheduler-demo',
   'SQL',
+  'BATCH',
   'standalone',
   :platform_cluster_id,
   'CREATED',
   $$
-SET 'execution.runtime-mode' = 'BATCH';
-
 -- dwd-click-event-cleanup: 批清洗 ODS 原始日志，剔除空用户与非点击事件
 CREATE TEMPORARY TABLE ods_user_log_source (
   user_id STRING,
@@ -826,8 +1028,15 @@ FROM ods_user_log_source
 WHERE user_id IS NOT NULL AND behavior = 'click';
 $$,
   '',
-  '{}',
-  1,
+  $$
+{
+  "pipeline.name": "dwd-click-event-cleanup",
+  "restart-strategy.type": "fixed-delay",
+  "restart-strategy.fixed-delay.attempts": "3",
+  "restart-strategy.fixed-delay.delay": "10s"
+}
+$$,
+  2,
   '批任务 - 编排链中游：dwd-click-event-cleanup - 批清洗 ODS 日志明细，约 12 秒完成',
   :default_tenant_id
 WHERE NOT EXISTS (
@@ -844,12 +1053,11 @@ UPDATE rf_flink_job
 SET
   cluster_id = :platform_cluster_id,
   job_type = 'SQL',
+  runtime_mode = 'BATCH',
   job_group = 'scheduler-demo',
   execution_mode = 'standalone',
   status = 'CREATED',
   content = $$
-SET 'execution.runtime-mode' = 'BATCH';
-
 -- dws-user-behavior-hourly: 批聚合用户的点击频率，构建 DWS 聚合层
 CREATE TEMPORARY TABLE dwd_click_event_source (
   user_id STRING,
@@ -877,8 +1085,14 @@ FROM dwd_click_event_source
 GROUP BY category_id;
 $$,
   args = '',
-  flink_config = '{}',
-  parallelism = 1,
+  flink_config = $$
+{
+  "pipeline.name": "dws-user-behavior-hourly",
+  "table.exec.resource.default-parallelism": "2",
+  "pipeline.operator-chaining": "true"
+}
+$$,
+  parallelism = 2,
   savepoint_path = NULL,
   description = '批任务 - 编排链终端：dws-user-behavior-hourly - 批聚合用户点击指标，约 18 秒完成',
   updated_at = CURRENT_TIMESTAMP,
@@ -890,6 +1104,7 @@ INSERT INTO rf_flink_job (
   job_name,
   job_group,
   job_type,
+  runtime_mode,
   execution_mode,
   cluster_id,
   status,
@@ -904,12 +1119,11 @@ SELECT
   'dws-user-behavior-hourly',
   'scheduler-demo',
   'SQL',
+  'BATCH',
   'standalone',
   :platform_cluster_id,
   'CREATED',
   $$
-SET 'execution.runtime-mode' = 'BATCH';
-
 -- dws-user-behavior-hourly: 批聚合用户的点击频率，构建 DWS 聚合层
 CREATE TEMPORARY TABLE dwd_click_event_source (
   user_id STRING,
@@ -937,8 +1151,14 @@ FROM dwd_click_event_source
 GROUP BY category_id;
 $$,
   '',
-  '{}',
-  1,
+  $$
+{
+  "pipeline.name": "dws-user-behavior-hourly",
+  "table.exec.resource.default-parallelism": "2",
+  "pipeline.operator-chaining": "true"
+}
+$$,
+  2,
   '批任务 - 编排链终端：dws-user-behavior-hourly - 批聚合用户点击指标，约 18 秒完成',
   :default_tenant_id
 WHERE NOT EXISTS (

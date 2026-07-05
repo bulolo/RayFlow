@@ -14,6 +14,7 @@ public class FlinkJobResponse {
     private String jobName;
     private String jobGroup;
     private String jobType;
+    private String runtimeMode;
     private String submitType;
     private String executionMode;
     private Long clusterId;
@@ -27,7 +28,6 @@ public class FlinkJobResponse {
     private String savepointPath;
     private String applicationImage;
     private String jarUri;
-    private String targetFlinkVersion;
     private String dependencyRefs;
     private String description;
     private Long alertChannelId;
@@ -41,6 +41,7 @@ public class FlinkJobResponse {
                 .jobName(job.getJobName())
                 .jobGroup(job.getJobGroup())
                 .jobType(job.getJobType())
+                .runtimeMode(job.getRuntimeMode())
                 .submitType(job.getSubmitType())
                 .executionMode(job.getExecutionMode())
                 .clusterId(job.getClusterId())
@@ -54,7 +55,6 @@ public class FlinkJobResponse {
                 .savepointPath(job.getSavepointPath())
                 .applicationImage(job.getApplicationImage())
                 .jarUri(job.getJarUri())
-                .targetFlinkVersion(job.getTargetFlinkVersion())
                 .dependencyRefs(job.getDependencyRefs())
                 .description(job.getDescription())
                 .alertChannelId(job.getAlertChannelId())

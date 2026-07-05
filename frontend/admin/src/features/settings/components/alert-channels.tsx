@@ -228,7 +228,6 @@ export function AlertChannels() {
       />
 
       <TableToolbar
-        count={total}
         onSearchChange={(value) => {
           setKeyword(value);
           setPage(1);

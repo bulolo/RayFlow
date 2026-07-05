@@ -26,6 +26,7 @@ export const emptyFlinkRuntimeForm: FlinkRuntimeRequest = {
   deploymentMode: 'session',
   gatewayAddress: '',
   imagePullPolicy: 'IfNotPresent',
+  serviceExposureType: 'CLUSTER_IP',
   status: 'UNREACHABLE',
 };
 
@@ -111,7 +112,7 @@ export function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: 
     : 'session';
   const defaultParallelism = Number(form.defaultParallelism);
   const base: FlinkRuntimeRequest = {
-    address: form.address.trim(),
+    address: clusterType === 'kubernetes' && deploymentMode === 'application' ? undefined : form.address?.trim() || undefined,
     checkpointDir: form.checkpointDir?.trim() || undefined,
     clusterName: form.clusterName.trim(),
     clusterType,
@@ -119,7 +120,7 @@ export function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: 
     deploymentMode,
     description: form.description?.trim() || undefined,
     flinkVersion: existing?.flinkVersion,
-    gatewayAddress: form.gatewayAddress?.trim() || undefined,
+    gatewayAddress: clusterType === 'kubernetes' && deploymentMode === 'application' ? undefined : form.gatewayAddress?.trim() || undefined,
     savepointDir: form.savepointDir?.trim() || undefined,
     status: existing?.status || 'UNREACHABLE',
   };
@@ -130,6 +131,8 @@ export function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: 
       imagePullPolicy: form.imagePullPolicy || 'IfNotPresent',
       kubeConfigRef: form.kubeConfigRef?.trim() || undefined,
       namespaceName: form.namespaceName?.trim() || undefined,
+      podTemplate: form.podTemplate?.trim() || undefined,
+      serviceExposureType: form.serviceExposureType || 'CLUSTER_IP',
       serviceAccount: form.serviceAccount?.trim() || undefined,
     };
   }
@@ -151,7 +154,9 @@ export function formFromFlinkRuntime(runtime?: FlinkRuntimeResponse | null): Fli
     imagePullPolicy: runtime.imagePullPolicy ?? 'IfNotPresent',
     kubeConfigRef: runtime.kubeConfigRef ?? '',
     namespaceName: runtime.namespaceName ?? '',
+    podTemplate: runtime.podTemplate ?? '',
     savepointDir: runtime.savepointDir ?? '',
+    serviceExposureType: runtime.serviceExposureType ?? 'CLUSTER_IP',
     serviceAccount: runtime.serviceAccount ?? '',
     status: runtime.status ?? 'UNREACHABLE',
   };

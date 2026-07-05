@@ -99,8 +99,8 @@ export function VariablesPanel({
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-white px-3.5">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex h-14 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-border bg-white px-3">
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-foreground">变量</div>
             <div className="mt-0.5 text-[10px] text-muted-foreground">使用 `${'{var_name}'}` 在 SQL 中占位</div>

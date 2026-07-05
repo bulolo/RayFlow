@@ -218,6 +218,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         runtime.setJobName(source.getJobName());
         runtime.setJobGroup(source.getJobGroup());
         runtime.setJobType(source.getJobType());
+        runtime.setRuntimeMode(normalizeRuntimeMode(source));
         runtime.setSubmitType(source.getSubmitType());
         runtime.setExecutionMode(source.getExecutionMode());
         runtime.setClusterId(source.getClusterId());
@@ -226,7 +227,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         runtime.setFlinkJobId(source.getFlinkJobId());
         runtime.setStatus(source.getStatus());
         runtime.setContent("SQL".equalsIgnoreCase(source.getJobType())
-                ? variableService.renderSql(source.getContent(), source.getTenantId())
+                ? applySqlRuntimeMode(variableService.renderSql(source.getContent(), source.getTenantId()), runtime.getRuntimeMode())
                 : source.getContent());
         runtime.setMainClass(source.getMainClass());
         runtime.setArgs(source.getArgs());
@@ -235,7 +236,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         runtime.setSavepointPath(source.getSavepointPath());
         runtime.setApplicationImage(source.getApplicationImage());
         runtime.setJarUri(source.getJarUri());
-        runtime.setTargetFlinkVersion(source.getTargetFlinkVersion());
         runtime.setDependencyRefs(source.getDependencyRefs());
         runtime.setDescription(source.getDescription());
         runtime.setTenantId(source.getTenantId());
@@ -244,6 +244,33 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         runtime.setUpdatedAt(source.getUpdatedAt());
         runtime.setDeleted(source.getDeleted());
         return runtime;
+    }
+
+    private static String normalizeRuntimeMode(FlinkJob job) {
+        if (!"SQL".equalsIgnoreCase(job.getJobType())) {
+            return null;
+        }
+        String value = job.getRuntimeMode();
+        if ("BATCH".equalsIgnoreCase(value)) {
+            return "BATCH";
+        }
+        return "STREAMING";
+    }
+
+    private static String applySqlRuntimeMode(String sql, String runtimeMode) {
+        if (sql == null || sql.isBlank()) {
+            return sql;
+        }
+        String normalizedMode = "BATCH".equalsIgnoreCase(runtimeMode) ? "BATCH" : "STREAMING";
+        StringBuilder cleaned = new StringBuilder();
+        for (String line : sql.replace("\r\n", "\n").split("\n")) {
+            String normalizedLine = line.trim().toUpperCase();
+            if (normalizedLine.matches("^SET\\s+['\"]?EXECUTION\\.RUNTIME-MODE['\"]?\\s*=.*;?$")) {
+                continue;
+            }
+            cleaned.append(line).append('\n');
+        }
+        return "SET 'execution.runtime-mode' = '" + normalizedMode + "';\n\n" + cleaned.toString().trim();
     }
 
     /**

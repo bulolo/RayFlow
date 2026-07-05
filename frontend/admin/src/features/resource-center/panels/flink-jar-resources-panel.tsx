@@ -13,6 +13,7 @@ import {
 } from '@/shared/api/generated';
 import { Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
+import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {
   connectionStatusLabel,
   emptyFlinkJarForm,
@@ -52,6 +53,7 @@ export function FlinkJarResourcesPanel() {
   }, [keyword, rows]);
   const selectedResource = filteredRows.find((row) => row.id === selectedId) ?? filteredRows[0];
   const saving = uploading || uploadResource.isPending || createResource.isPending || updateResource.isPending || deleteResource.isPending;
+  const initialLoading = !resources.data && (resources.isLoading || resources.isFetching);
 
   function resetForm() {
     setForm(emptyFlinkJarForm);
@@ -163,6 +165,7 @@ export function FlinkJarResourcesPanel() {
   }
 
   return (
+    initialLoading ? <ResourcePanelSkeleton metrics={2} /> :
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 border border-border-subtle bg-white">
         <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">

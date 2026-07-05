@@ -26,7 +26,9 @@ public class FlinkClusterResponse {
     private String serviceAccount;
     private String image;
     private String imagePullPolicy;
+    private String serviceExposureType;
     private String kubeConfigRef;
+    private String podTemplate;
     private Integer defaultParallelism;
     private String checkpointDir;
     private String savepointDir;
@@ -50,7 +52,9 @@ public class FlinkClusterResponse {
                 .serviceAccount(cluster.getServiceAccount())
                 .image(cluster.getImage())
                 .imagePullPolicy(cluster.getImagePullPolicy())
+                .serviceExposureType(cluster.getServiceExposureType())
                 .kubeConfigRef(cluster.getKubeConfigRef())
+                .podTemplate(cluster.getPodTemplate())
                 .defaultParallelism(cluster.getDefaultParallelism())
                 .checkpointDir(cluster.getCheckpointDir())
                 .savepointDir(cluster.getSavepointDir())

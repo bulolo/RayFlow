@@ -12,6 +12,7 @@ import {
 } from '@/shared/api/generated';
 import { Button, ConfirmModal, Field, Modal, SelectField, Textarea } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
+import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {
   type PaimonCatalogFormState,
   connectionStatusLabel,
@@ -52,6 +53,7 @@ export function PaimonConnectionsPanel() {
   const selectedCatalog = filteredRows.find((row) => row.id === selectedId) ?? filteredRows[0];
   const saving = createCatalog.isPending || updateCatalog.isPending || deleteCatalog.isPending || checkCatalog.isPending;
   const metastoreTypes = useMemo(() => new Set(rows.map((row) => row.metastoreType).filter(Boolean)), [rows]);
+  const initialLoading = !paimon.data && (paimon.isLoading || paimon.isFetching);
 
   function resetForm() {
     setForm(emptyPaimonForm);
@@ -124,6 +126,7 @@ export function PaimonConnectionsPanel() {
   }
 
   return (
+    initialLoading ? <ResourcePanelSkeleton /> :
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 border border-border-subtle bg-white">
         <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">

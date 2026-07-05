@@ -173,27 +173,26 @@ RayFlow 需要管理的 K8s Application 信息：
 cluster_type          standalone / kubernetes
 deployment_mode       session / application
 flink_version         探测或配置的 Flink 版本
-address               Standalone REST 地址
-gateway_address       SQL Gateway 地址
+address               Standalone / Kubernetes Session REST 地址；Kubernetes Application 不依赖该字段
+gateway_address       SQL Gateway 地址；Kubernetes Application 不要求配置
 namespace_name        K8s namespace
 service_account       K8s serviceAccount
 image                 Flink runtime image
 image_pull_policy     IfNotPresent / Always
-kube_config_ref       K8s 凭证引用
+service_exposure_type K8s Application 服务对外类型: ClusterIP / NodePort / LoadBalancer / Ingress
+kube_config_ref       K8s kubeconfig；为空时使用容器默认 /root/.kube/config，也可保存 kubeconfig 内容
+pod_template          K8s Application Pod Template YAML
 default_parallelism   默认并行度
 checkpoint_dir        默认 checkpoint 路径
 savepoint_dir         默认 savepoint 路径
 ```
 
-当前 UI 可以只暴露 Standalone 必需字段：
+当前 UI 已按运行时类型区分配置：
 
-- 运行时名称
-- REST 地址
-- SQL Gateway 地址
-- 版本探测结果
-- 状态
+- Standalone / Kubernetes Session：REST 地址、可选 SQL Gateway、版本探测结果、状态。
+- Kubernetes Application：namespace、serviceAccount、运行镜像、镜像拉取策略、服务对外类型、Kube Config、Pod Template。
 
-K8s 字段先作为后端承载位，不急着完整开放。
+Kube Config 和 Pod Template 使用 YAML 编辑器维护；Kube Config 留空时使用后端容器内的 `/root/.kube/config`。
 
 ### Flink Job
 
@@ -228,6 +227,39 @@ dependency_refs         依赖资源引用
 - K8s namespace
 - savepoint upgrade 策略
 - 资源规格
+
+## SQL 运行模式与作业 Flink 配置规范
+
+RayFlow 同时支持在 SQL 文本中写 `SET`，也支持在作业配置中维护 `flink_config`。两者不要混用同一个 key，避免执行时优先级不清晰。
+
+推荐归属如下：
+
+- SQL 作业的流批模式使用作业字段“运行模式”维护。RayFlow 提交时会自动生成 `execution.runtime-mode`，不要在 SQL 文本里手写这个 key。
+- SQL 语义、SQL Planner、表执行行为可以放在 SQL 文本里，例如 `SET 'table.local-time-zone' = 'Asia/Shanghai';`。
+- 平台提交、作业运行、运维治理参数放在 `flink_config`，例如 `pipeline.name`、checkpoint 路径、checkpoint 间隔、restart strategy、operator chaining。
+- JAR 作业没有 SQL 文本，运行行为统一放在作业参数和 `flink_config`。
+- 同一个配置项如果 SQL 和 `flink_config` 都能设置，优先选择离用户意图最近的位置：影响 SQL 结果语义的放 SQL，影响提交运行治理的放 `flink_config`。
+
+批 SQL 作业建议配置方式：
+
+- 作业字段“运行模式”选择 `BATCH`。
+- SQL 文本只保留业务 SQL。
+
+```sql
+INSERT INTO sink_table
+SELECT ...
+FROM source_table;
+```
+
+对应作业级 `flink_config` 只保留运行治理配置：
+
+```json
+{
+  "pipeline.name": "daily-user-sync",
+  "execution.checkpointing.interval": "60s",
+  "state.checkpoints.dir": "s3://rayflow-artifacts/checkpoints/daily-user-sync"
+}
+```
 - checkpoint/savepoint 配置
 
 ## JAR 资源规划

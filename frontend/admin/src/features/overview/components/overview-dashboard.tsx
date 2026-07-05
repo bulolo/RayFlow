@@ -24,6 +24,10 @@ import { getErrorMessage } from '@/lib/error-message';
 import { statusTone } from '@/shared/ui/status-tone';
 
 type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
+const overviewMetricSkeletons = Array.from({ length: 4 });
+const overviewJobSkeletons = Array.from({ length: 5 });
+const overviewRuntimeSkeletons = Array.from({ length: 4 });
+const overviewStatusSkeletons = Array.from({ length: 4 });
 
 function normalizeJobs(data: { list?: FlinkJobResponse[] } | undefined) {
   return data?.list ?? [];
@@ -366,17 +370,99 @@ function OverviewLoading() {
   return (
     <div className="space-y-3">
       <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
+        {overviewMetricSkeletons.map((_, index) => (
           <Card key={index} className="p-3.5">
-            <div className="h-3 w-20 rounded bg-slate-100" />
-            <div className="mt-3 h-8 w-14 rounded bg-slate-100" />
-            <div className="mt-3 h-3 w-32 rounded bg-slate-100" />
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="h-3 w-20 animate-pulse rounded bg-slate-100" />
+                <div className="mt-3 h-8 w-14 animate-pulse rounded bg-slate-200" />
+                <div className="mt-3 h-3 w-32 max-w-full animate-pulse rounded bg-slate-100" />
+              </div>
+              <div className="h-9 w-9 shrink-0 animate-pulse rounded-lg border border-slate-100 bg-slate-50" />
+            </div>
           </Card>
         ))}
       </section>
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <Card className="h-72 animate-pulse bg-slate-50" />
-        <Card className="h-72 animate-pulse bg-slate-50" />
+        <Card className="overflow-hidden">
+          <div className="flex min-h-12 items-center justify-between gap-4 border-b border-border-subtle px-4 py-2.5">
+            <div className="min-w-0">
+              <div className="h-4 w-20 animate-pulse rounded bg-slate-200" />
+              <div className="mt-2 h-3 w-36 animate-pulse rounded bg-slate-100" />
+            </div>
+            <div className="h-8 w-20 animate-pulse rounded-lg bg-slate-100" />
+          </div>
+          <div className="divide-y divide-border-subtle">
+            {overviewJobSkeletons.map((_, index) => (
+              <div key={index} className="flex items-center justify-between gap-4 px-4 py-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div className="h-8 w-8 shrink-0 animate-pulse rounded-lg bg-slate-100" />
+                  <div className="min-w-0 flex-1">
+                    <div className="h-4 animate-pulse rounded bg-slate-200" style={{ width: `${index % 2 === 0 ? 46 : 62}%` }} />
+                    <div className="mt-2 flex gap-2">
+                      <div className="h-3 w-14 animate-pulse rounded bg-slate-100" />
+                      <div className="h-3 w-16 animate-pulse rounded bg-slate-100" />
+                      <div className="h-3 w-20 animate-pulse rounded bg-slate-100" />
+                    </div>
+                  </div>
+                </div>
+                <div className="h-6 w-16 shrink-0 animate-pulse rounded-full bg-slate-100" />
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <div className="space-y-3">
+          <Card className="overflow-hidden">
+            <div className="flex min-h-12 items-center justify-between gap-4 border-b border-border-subtle px-4 py-2.5">
+              <div className="min-w-0">
+                <div className="h-4 w-20 animate-pulse rounded bg-slate-200" />
+                <div className="mt-2 h-3 w-32 animate-pulse rounded bg-slate-100" />
+              </div>
+              <div className="h-6 w-12 animate-pulse rounded-full bg-slate-100" />
+            </div>
+            <div className="divide-y divide-border-subtle">
+              {overviewRuntimeSkeletons.map((_, index) => (
+                <div key={index} className="px-4 py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="h-4 animate-pulse rounded bg-slate-200" style={{ width: `${index % 2 === 0 ? 64 : 48}%` }} />
+                      <div className="mt-2 h-3 w-40 max-w-full animate-pulse rounded bg-slate-100" />
+                    </div>
+                    <div className="h-6 w-14 shrink-0 animate-pulse rounded-full bg-slate-100" />
+                  </div>
+                  <div className="mt-2 flex gap-2">
+                    <div className="h-6 w-20 animate-pulse rounded-full bg-slate-100" />
+                    <div className="h-3 w-16 self-center animate-pulse rounded bg-slate-100" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="h-4 w-20 animate-pulse rounded bg-slate-200" />
+                <div className="mt-2 h-3 w-32 animate-pulse rounded bg-slate-100" />
+              </div>
+              <div className="h-6 w-16 animate-pulse rounded-full bg-slate-100" />
+            </div>
+            <div className="mt-3 space-y-2.5">
+              {overviewStatusSkeletons.map((_, index) => (
+                <div key={index}>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <div className="h-3 w-14 animate-pulse rounded bg-slate-100" />
+                    <div className="h-3 w-6 animate-pulse rounded bg-slate-100" />
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full animate-pulse rounded-full bg-slate-200" style={{ width: `${index === 0 ? 58 : index === 1 ? 24 : index === 2 ? 42 : 72}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
       </div>
     </div>
   );

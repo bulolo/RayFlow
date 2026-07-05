@@ -23,6 +23,9 @@ public class FlinkJobRequest {
     @Pattern(regexp = "JAR|SQL", message = "作业类型不合法")
     private String jobType = "JAR";
 
+    @Pattern(regexp = "BATCH|STREAMING", message = "运行模式不合法")
+    private String runtimeMode = "STREAMING";
+
     @Pattern(regexp = "REST|SQL_GATEWAY|K8S_APPLICATION", message = "提交方式不合法")
     private String submitType = "REST";
 
@@ -52,9 +55,6 @@ public class FlinkJobRequest {
 
     @Size(max = 512, message = "JAR URI 不能超过 512 字符")
     private String jarUri;
-
-    @Size(max = 32, message = "目标 Flink 版本不能超过 32 字符")
-    private String targetFlinkVersion;
 
     private String dependencyRefs;
 

@@ -46,6 +46,11 @@ function jobTypeLabel(type?: string) {
   return type ? labels[type] ?? '其他' : '未分类';
 }
 
+function runtimeModeLabel(mode?: string, jobType?: string) {
+  if (jobType !== 'SQL') return '-';
+  return mode === 'BATCH' ? '批处理' : '流处理';
+}
+
 function submitTypeLabel(type?: string) {
   const labels: Record<string, string> = {
     REST: 'REST',
@@ -155,14 +160,13 @@ export function JobOpsView({
       <div className={`min-h-0 flex-1 overflow-auto p-4 ${selectionMode ? 'pb-24' : ''}`}>
         <div className="mb-4">
           <TableToolbar
-            count={totalJobs}
             onSearchChange={onKeywordChange}
             searchPlaceholder="搜索作业名称、目录、状态或类型"
             searchValue={keyword}
           />
         </div>
         <TableShell>
-          <table className="w-full min-w-[940px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[1020px] border-collapse text-left text-sm">
             <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
               <tr>
                 {selectionMode ? (
@@ -180,6 +184,7 @@ export function JobOpsView({
                 <th className="px-5 py-3 font-semibold">作业名称</th>
                 <th className="px-5 py-3 font-semibold">目录</th>
                 <th className="px-5 py-3 font-semibold">类型</th>
+                <th className="px-5 py-3 font-semibold">模式</th>
                 <th className="px-5 py-3 font-semibold">状态</th>
                 <th className="px-5 py-3 font-semibold">运行时</th>
                 <th className="px-5 py-3 font-semibold">并行度</th>
@@ -230,6 +235,7 @@ export function JobOpsView({
                     </td>
                     <td className="px-5 py-3 text-xs font-semibold text-slate-500">{normalizeGroupPath(job.jobGroup) || '未分组'}</td>
                     <td className="px-5 py-3 text-xs font-semibold text-slate-600">{jobTypeLabel(job.jobType)}</td>
+                    <td className="px-5 py-3 text-xs font-semibold text-slate-500">{runtimeModeLabel(job.runtimeMode, job.jobType)}</td>
                     <td className="px-5 py-3">
                       <Badge tone={jobStatusTone(job.status)}>{jobStatusLabel(job.status)}</Badge>
                     </td>
@@ -367,7 +373,7 @@ export function JobOpsView({
                 );
               })}
               {!jobs.length ? (
-                <TableEmpty colSpan={selectionMode ? 10 : 9} message="当前筛选暂无作业，可在左侧筛选中切回「全部」" />
+                <TableEmpty colSpan={selectionMode ? 12 : 11} message="当前筛选暂无作业，可在左侧筛选中切回「全部」" />
               ) : null}
             </tbody>
           </table>

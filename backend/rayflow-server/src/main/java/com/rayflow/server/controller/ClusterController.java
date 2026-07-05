@@ -94,7 +94,9 @@ public class ClusterController {
         cluster.setServiceAccount(request.getServiceAccount());
         cluster.setImage(request.getImage());
         cluster.setImagePullPolicy(request.getImagePullPolicy());
+        cluster.setServiceExposureType(request.getServiceExposureType());
         cluster.setKubeConfigRef(request.getKubeConfigRef());
+        cluster.setPodTemplate(request.getPodTemplate());
         cluster.setDefaultParallelism(request.getDefaultParallelism());
         cluster.setCheckpointDir(request.getCheckpointDir());
         cluster.setSavepointDir(request.getSavepointDir());

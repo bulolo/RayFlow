@@ -1,11 +1,13 @@
 'use client';
 
-import { Camera, FileCode2, Play, Save, Square } from 'lucide-react';
-import { useMemo } from 'react';
+import { Camera, Check, Copy, FileCode2, HelpCircle, Play, Plus, Save, Square, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type FlinkJobResponse,
   type FlinkJobRequest,
+  useGetFlinkCheckpoints,
   useListFlinkJarResources,
+  useListFlinkSavepoints,
   useListNotificationChannels,
 } from '@/shared/api/generated';
 import { Button, Field, SelectField, Tooltip } from '@/components/ui';
@@ -25,6 +27,154 @@ interface JarConfigPanelProps {
   runDisabled: boolean;
   saveDisabled: boolean;
   status?: string;
+}
+
+type FlinkConfigEntry = {
+  key: string;
+  value: string;
+};
+
+function parseFlinkConfigEntries(rawConfig?: string): { entries: FlinkConfigEntry[]; invalid: boolean } {
+  if (!rawConfig?.trim()) return { entries: [], invalid: false };
+  try {
+    const parsed = JSON.parse(rawConfig);
+    if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
+      return { entries: [], invalid: true };
+    }
+    return {
+      entries: Object.entries(parsed).map(([key, value]) => ({ key, value: String(value ?? '') })),
+      invalid: false,
+    };
+  } catch {
+    return { entries: [], invalid: true };
+  }
+}
+
+function stringifyFlinkConfigEntries(entries: FlinkConfigEntry[]) {
+  const config = entries.reduce<Record<string, string>>((result, entry) => {
+    const key = entry.key.trim();
+    if (key) {
+      result[key] = entry.value;
+    }
+    return result;
+  }, {});
+  return JSON.stringify(config, null, 2);
+}
+
+function jobArgsPlaceholder(jobType?: string) {
+  if (jobType === 'JAR') {
+    return '--input s3://rayflow-lake/demo/input --output s3://rayflow-lake/demo/output --mode batch';
+  }
+  return '';
+}
+
+function shellQuote(value: string) {
+  if (!value) return "''";
+  if (/^[A-Za-z0-9_./:@%+=,-]+$/.test(value)) return value;
+  return `'${value.replaceAll("'", "'\"'\"'")}'`;
+}
+
+function commandLine(parts: string[]) {
+  return parts.filter(Boolean).join(' \\\n  ');
+}
+
+function normalizedJobName(name?: string) {
+  return (name || 'rayflow-job').trim().replaceAll(/\s+/g, '-').toLowerCase();
+}
+
+function parseFlinkConfigObject(rawConfig?: string): { config: Record<string, string>; invalid: boolean } {
+  if (!rawConfig?.trim()) return { config: {}, invalid: false };
+  try {
+    const parsed = JSON.parse(rawConfig);
+    if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') return { config: {}, invalid: true };
+    return {
+      config: Object.fromEntries(Object.entries(parsed).map(([key, value]) => [key, String(value ?? '')])),
+      invalid: false,
+    };
+  } catch {
+    return { config: {}, invalid: true };
+  }
+}
+
+function buildFlinkRunCommand(draft: FlinkJobRequest, dependencyUris: string[], flinkConfig: Record<string, string>) {
+  const parts = ['flink run'];
+  Object.entries(flinkConfig).forEach(([key, value]) => {
+    parts.push(`-D${key}=${shellQuote(value)}`);
+  });
+  dependencyUris.forEach((uri) => {
+    parts.push(`-C ${shellQuote(uri)}`);
+  });
+  if (draft.parallelism) {
+    parts.push(`-p ${draft.parallelism}`);
+  }
+  if (draft.savepointPath?.trim()) {
+    parts.push(`-s ${shellQuote(draft.savepointPath.trim())}`);
+  }
+
+  if (draft.jobType === 'JAR') {
+    if (draft.mainClass?.trim()) {
+      parts.push(`-c ${shellQuote(draft.mainClass.trim())}`);
+    }
+    parts.push(shellQuote(draft.jarUri?.trim() || '<job-jar-uri>'));
+    if (draft.args?.trim()) {
+      parts.push(draft.args.trim());
+    }
+    return commandLine(parts);
+  }
+
+  parts.push('-c com.rayflow.flink.sql.runner.RayFlowSqlRunner');
+  parts.push('/opt/rayflow/lib/rayflow-flink-sql-runner.jar');
+  parts.push(`--job-name ${shellQuote(draft.jobName || 'rayflow-sql-job')}`);
+  parts.push(`--sql-file ${shellQuote(`/tmp/rayflow/jobs/${normalizedJobName(draft.jobName)}.sql`)}`);
+  return commandLine(parts);
+}
+
+function buildSqlGatewayCommand(draft: FlinkJobRequest) {
+  const statementPath = `/tmp/rayflow/jobs/${normalizedJobName(draft.jobName)}.sql`;
+  return commandLine([
+    'curl -X POST "$SQL_GATEWAY_URL/v1/sessions/$SESSION_HANDLE/statements"',
+    "-H 'Content-Type: application/json'",
+    `--data-binary @${shellQuote(statementPath)}`,
+  ]);
+}
+
+function FieldLabelWithHelp({ content, label }: { content: string; label: string }) {
+  return (
+    <div className="mb-1.5 flex items-center gap-1.5">
+      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</span>
+      <Tooltip
+        content={content}
+        side="right"
+        tooltipClassName="w-72 whitespace-normal text-left leading-5"
+      >
+        <HelpCircle className="h-3.5 w-3.5 cursor-help text-slate-400" />
+      </Tooltip>
+    </div>
+  );
+}
+
+function formatDateTime(value?: string) {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString();
+}
+
+function formatEpochMillis(value: unknown) {
+  if (value === undefined || value === null || value === '') return '-';
+  const date = new Date(Number(value));
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString();
+}
+
+function readText(source: Record<string, unknown> | undefined, key: string) {
+  const value = source?.[key];
+  return value === undefined || value === null || value === '' ? '-' : String(value);
+}
+
+function readNumber(source: Record<string, unknown> | undefined, key: string) {
+  const value = source?.[key];
+  return typeof value === 'number' ? value : Number(value ?? 0) || 0;
 }
 
 export function JarConfigPanel({
@@ -130,16 +280,41 @@ export function VersionsPanel({ draft, job }: { draft: FlinkJobRequest; job: Fli
 
 export function SavepointsPanel({
   clusterAddress,
+  draft,
   isRunning,
   job,
+  onChange,
   onTrigger,
 }: {
   clusterAddress?: string;
+  draft: FlinkJobRequest;
   isRunning: boolean;
   job: FlinkJobResponse | null;
+  onChange: (value: FlinkJobRequest) => void;
   onTrigger: () => void;
 }) {
   const statusMeta = getJobStatusMeta(job?.status);
+  const hasToken = useAuthTokenState();
+  const savepoints = useListFlinkSavepoints(job?.id ?? 0, {
+    query: {
+      enabled: hasToken && Boolean(job?.id),
+      refetchOnMount: 'always',
+    },
+  });
+  const checkpoints = useGetFlinkCheckpoints(job?.id ?? 0, {
+    query: {
+      enabled: hasToken && Boolean(job?.id && job?.flinkJobId),
+      refetchOnMount: 'always',
+      retry: false,
+    },
+  });
+  const savepointRows = savepoints.data ?? [];
+  const checkpointCounts = checkpoints.data?.counts as Record<string, unknown> | undefined;
+  const checkpointLatest = checkpoints.data?.latest as Record<string, unknown> | undefined;
+  const latestCompleted = checkpointLatest?.completed as Record<string, unknown> | undefined;
+  const latestFailed = checkpointLatest?.failed as Record<string, unknown> | undefined;
+  const latestRestored = checkpointLatest?.restored as Record<string, unknown> | undefined;
+  const checkpointHistory = (checkpoints.data?.history ?? []).slice(0, 5);
   const flinkJobIdNode = job?.flinkJobId ? (
     clusterAddress ? (
       <a href={getFlinkUiUrl(clusterAddress, job)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
@@ -160,11 +335,124 @@ export function SavepointsPanel({
         <InfoRow label="当前状态" value={statusMeta?.label || '-'} />
         <InfoRow label="恢复路径" value={job?.savepointPath || '-'} />
       </div>
+      <div className="mt-4 rounded-lg border border-border bg-zinc-50 p-3">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="text-xs font-bold text-muted-foreground">Checkpoint 状态</div>
+          <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => void checkpoints.refetch()} disabled={!job?.flinkJobId || checkpoints.isFetching}>
+            刷新
+          </Button>
+        </div>
+        {!job?.flinkJobId ? (
+          <div className="rounded-md border border-dashed border-border bg-white px-3 py-3 text-center text-xs font-semibold text-muted-foreground">
+            作业尚未提交到 Flink，暂无 Checkpoint 状态。
+          </div>
+        ) : checkpoints.isLoading ? (
+          <div className="space-y-2">
+            <div className="h-12 animate-pulse rounded-md bg-white" />
+            <div className="h-20 animate-pulse rounded-md bg-white" />
+          </div>
+        ) : checkpoints.isError ? (
+          <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-3 text-xs font-semibold text-amber-700">
+            无法读取 Flink Checkpoint 状态。作业可能已结束，或 Flink Runtime 不再保留该 Job ID。
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-2 text-center">
+              {[
+                ['成功', readNumber(checkpointCounts, 'completed')],
+                ['失败', readNumber(checkpointCounts, 'failed')],
+                ['进行中', readNumber(checkpointCounts, 'in_progress')],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-md bg-white px-2 py-2">
+                  <div className="text-base font-bold text-slate-800">{value}</div>
+                  <div className="text-[10px] font-semibold text-muted-foreground">{label}</div>
+                </div>
+              ))}
+            </div>
+            <div className="space-y-1 text-xs text-muted-foreground">
+              <InfoRow label="最近成功 ID" value={readText(latestCompleted, 'id')} />
+              <InfoRow label="最近成功路径" value={readText(latestCompleted, 'external_path')} />
+              <InfoRow label="最近失败 ID" value={readText(latestFailed, 'id')} />
+              <InfoRow label="最近恢复路径" value={readText(latestRestored, 'external_path')} />
+            </div>
+            {checkpointHistory.length ? (
+              <div className="max-h-36 space-y-1 overflow-y-auto">
+                {checkpointHistory.map((item, index) => (
+                  <div key={`${String(item.id ?? 'checkpoint')}-${index}`} className="flex items-center justify-between gap-2 rounded-md bg-white px-2 py-1.5 text-[11px] font-semibold text-muted-foreground">
+                    <span className="min-w-0 truncate">#{String(item.id ?? '-')} · {String(item.status ?? '-')}</span>
+                    <span className="shrink-0">{formatEpochMillis(item.trigger_timestamp)}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        )}
+      </div>
+      <div className="mt-4">
+        <FieldLabelWithHelp
+          label="下次提交恢复路径"
+          content="用于重新提交作业时从指定 savepoint 恢复状态。它不是 checkpoint 存储目录；只有恢复、迁移或升级作业时才需要填写。"
+        />
+        <input
+          value={draft.savepointPath ?? ''}
+          onChange={(event) => onChange({ ...draft, savepointPath: event.target.value })}
+          placeholder="s3://rayflow-artifacts/savepoints/job/savepoint-xxx"
+          className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-50"
+        />
+      </div>
       <Button onClick={onTrigger} disabled={!job || !isRunning} variant="primary" className="mt-4 flex w-full items-center justify-center gap-1.5">
         <Camera className="h-3.5 w-3.5" />
         触发 Savepoint
       </Button>
       {!isRunning ? <div className="mt-3 text-center text-xs font-medium text-muted-foreground">只有运行中的作业可以触发 Savepoint。</div> : null}
+      <div className="mt-5 border-t border-border-subtle pt-4">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="text-xs font-bold text-muted-foreground">快照列表</div>
+          <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => void savepoints.refetch()} disabled={!job?.id || savepoints.isFetching}>
+            刷新
+          </Button>
+        </div>
+        {savepoints.isLoading ? (
+          <div className="space-y-2">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <div key={index} className="h-16 animate-pulse rounded-lg border border-border bg-slate-50" />
+            ))}
+          </div>
+        ) : savepointRows.length ? (
+          <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+            {savepointRows.map((row) => {
+              const restorePath = row.location || row.targetDirectory || '';
+              return (
+                <div key={row.id ?? row.requestId ?? row.createdAt} className="rounded-lg border border-border bg-white p-3 text-xs shadow-sm">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-700">{row.status || 'TRIGGERED'}</span>
+                    <span className="shrink-0 text-[11px] font-medium text-muted-foreground">{formatDateTime(row.createdAt)}</span>
+                  </div>
+                  <div className="space-y-1 text-muted-foreground">
+                    <InfoRow label="位置" value={restorePath || '-'} />
+                    <InfoRow label="Request ID" value={row.requestId || '-'} />
+                    <InfoRow label="停止作业" value={row.cancelJob ? '是' : '否'} />
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="mt-2 h-7 px-2 text-xs"
+                    disabled={!restorePath}
+                    onClick={() => onChange({ ...draft, savepointPath: restorePath })}
+                  >
+                    用于恢复
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-5 text-center text-xs font-semibold text-muted-foreground">
+            暂无 Savepoint 记录。运行中的作业触发后会在这里出现。
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -215,6 +503,9 @@ export function SettingsPanel({
   onChange: (value: FlinkJobRequest) => void;
 }) {
   const hasToken = useAuthTokenState();
+  const [flinkConfigMode, setFlinkConfigMode] = useState<'visual' | 'json'>('visual');
+  const [visualFlinkConfigEntries, setVisualFlinkConfigEntries] = useState<FlinkConfigEntry[]>([]);
+  const lastSyncedFlinkConfigRef = useRef<string | undefined>(undefined);
   const jarResources = useListFlinkJarResources(undefined, { query: { enabled: hasToken, refetchOnMount: 'always' } });
   const activeJarResources = useMemo(
     () => (jarResources.data?.list ?? []).filter((resource) => resource.status === 'ACTIVE' && resource.id),
@@ -247,39 +538,34 @@ export function SettingsPanel({
     [activeJarResources],
   );
 
-  const channels = useListNotificationChannels({ is_pager: 0 }, { query: { enabled: hasToken } });
-  const channelOptions = useMemo(
-    () => [
-      { label: '不启用告警渠道', value: '' },
-      ...(channels.data?.list ?? [])
-        .filter((channel) => channel.enabled !== false && channel.id)
-        .map((channel) => ({
-          label: `${channel.name} (${channel.type})`,
-          value: String(channel.id),
-        })),
-    ],
-    [channels.data?.list],
-  );
-
-  const alertRules = useMemo(
-    () => new Set((draft.alertRule ?? 'FAILED').split(',').map((s) => s.trim()).filter(Boolean)),
-    [draft.alertRule]
-  );
-
-  function toggleAlertRule(rule: string) {
-    const nextRules = new Set(alertRules);
-    if (nextRules.has(rule)) {
-      nextRules.delete(rule);
-    } else {
-      nextRules.add(rule);
-    }
-    onChange({ ...draft, alertRule: Array.from(nextRules).join(',') });
-  }
-
   const selectedJarResourceUri = useMemo(
     () => jarResourceOptions.some((option) => option.value && option.value === draft.jarUri) ? draft.jarUri ?? '' : '',
     [draft.jarUri, jarResourceOptions],
   );
+  const flinkConfigState = useMemo(() => parseFlinkConfigEntries(draft.flinkConfig), [draft.flinkConfig]);
+
+  useEffect(() => {
+    if (draft.flinkConfig === lastSyncedFlinkConfigRef.current) return;
+    lastSyncedFlinkConfigRef.current = draft.flinkConfig;
+    setVisualFlinkConfigEntries(flinkConfigState.invalid ? [] : flinkConfigState.entries);
+  }, [draft.flinkConfig, flinkConfigState.entries, flinkConfigState.invalid]);
+
+  function updateFlinkConfigEntries(entries: FlinkConfigEntry[]) {
+    const nextConfig = stringifyFlinkConfigEntries(entries);
+    lastSyncedFlinkConfigRef.current = nextConfig;
+    setVisualFlinkConfigEntries(entries);
+    onChange({ ...draft, flinkConfig: nextConfig });
+  }
+
+  function updateFlinkConfigEntry(index: number, patch: Partial<FlinkConfigEntry>) {
+    updateFlinkConfigEntries(visualFlinkConfigEntries.map((entry, currentIndex) => (
+      currentIndex === index ? { ...entry, ...patch } : entry
+    )));
+  }
+
+  function addFlinkConfigEntry() {
+    updateFlinkConfigEntries([...visualFlinkConfigEntries, { key: '', value: '' }]);
+  }
 
   return (
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
@@ -297,10 +583,12 @@ export function SettingsPanel({
           value={draft.jobType ?? 'SQL'}
           onValueChange={(value) => onChange({
             ...draft,
+            args: value === 'SQL' ? '' : draft.args,
             content: value === 'JAR' ? '' : draft.content,
             dependencyRefs: value === 'SQL' ? draft.dependencyRefs : '',
             executionMode: value === 'JAR' ? 'standalone' : draft.executionMode,
             jobType: value,
+            runtimeMode: value === 'SQL' ? (draft.runtimeMode || 'STREAMING') : undefined,
             submitType: value === 'JAR' ? 'REST' : draft.submitType,
           })}
           options={[
@@ -308,6 +596,33 @@ export function SettingsPanel({
             { label: 'JAR', value: 'JAR' },
           ]}
         />
+        {draft.jobType === 'SQL' ? (
+          <div>
+            <FieldLabelWithHelp
+              label="运行模式"
+              content="决定 SQL 作业按有限数据批处理执行，还是按无界数据流持续执行。RayFlow 提交时会自动生成 execution.runtime-mode SET，不需要在 SQL 里手写。"
+            />
+            <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-slate-50 p-1">
+              {[
+                { label: '流处理', value: 'STREAMING' },
+                { label: '批处理', value: 'BATCH' },
+              ].map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => onChange({ ...draft, runtimeMode: item.value })}
+                  className={`h-8 rounded-md text-xs font-bold transition ${
+                    (draft.runtimeMode || 'STREAMING') === item.value
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-muted-foreground hover:text-slate-700'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <SelectField
           label="运行时"
           value={String(draft.clusterId ?? '')}
@@ -317,41 +632,6 @@ export function SettingsPanel({
             ...clusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') })),
           ]}
         />
-        <SelectField
-          label="告警通知渠道"
-          value={String(draft.alertChannelId ?? '')}
-          onValueChange={(value) => {
-            const channelId = Number(value) || undefined;
-            onChange({
-              ...draft,
-              alertChannelId: channelId,
-              alertRule: channelId ? (draft.alertRule || 'FAILED') : '',
-            });
-          }}
-          options={channelOptions}
-        />
-        {draft.alertChannelId ? (
-          <div>
-            <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">告警策略</div>
-            <div className="flex flex-wrap gap-4 rounded-lg border border-border bg-slate-50/50 p-2.5">
-              {[
-                { label: '运行失败', value: 'FAILED' },
-                { label: '作业取消', value: 'CANCELED' },
-                { label: '运行完成', value: 'FINISHED' },
-              ].map((item) => (
-                <label key={item.value} className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-700">
-                  <input
-                    type="checkbox"
-                    className="h-3.5 w-3.5 rounded border-border text-primary focus:ring-primary/20"
-                    checked={alertRules.has(item.value)}
-                    onChange={() => toggleAlertRule(item.value)}
-                  />
-                  <span>{item.label}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-        ) : null}
         {draft.jobType === 'SQL' ? (
           <SelectField
             label="提交方式"
@@ -375,12 +655,6 @@ export function SettingsPanel({
             { label: 'Standalone Session', value: 'standalone' },
             { label: 'K8s Application (预留)', value: 'k8s-application' },
           ]}
-        />
-        <Field
-          label="目标 Flink 版本"
-          value={draft.targetFlinkVersion ?? ''}
-          onChange={(event) => onChange({ ...draft, targetFlinkVersion: event.target.value })}
-          placeholder="2.x"
         />
         <Field label="并行度" type="number" value={String(draft.parallelism ?? 1)} onChange={(event) => onChange({ ...draft, parallelism: Number(event.target.value) || 1 })} />
         {draft.jobType === 'JAR' || draft.executionMode === 'k8s-application' ? (
@@ -407,7 +681,108 @@ export function SettingsPanel({
             placeholder="registry.example.com/rayflow/flink-job:2.3.0"
           />
         ) : null}
-        <Field label="启动参数" value={draft.args ?? ''} onChange={(event) => onChange({ ...draft, args: event.target.value })} />
+        {draft.jobType === 'JAR' ? (
+          <div>
+            <FieldLabelWithHelp
+              label="启动参数"
+              content="提交 JAR 作业时传给 main 方法的 Program Arguments，例如输入路径、输出路径、业务日期等。"
+            />
+            <input
+              value={draft.args ?? ''}
+              onChange={(event) => onChange({ ...draft, args: event.target.value })}
+              placeholder={jobArgsPlaceholder(draft.jobType)}
+              className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-50"
+            />
+          </div>
+        ) : null}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <FieldLabelWithHelp
+              label="Flink 配置"
+              content="作业级 Flink configuration，提交时会转换为 flinkConfiguration 或 flink run 的 -D 参数。适合 checkpoint、restart strategy、pipeline.name、state 路径等运行治理配置；SQL 语义相关配置建议写在 SQL SET 中。"
+            />
+            <div className="flex rounded-lg border border-border bg-slate-50 p-0.5">
+              {[
+                { label: '可视化', value: 'visual' },
+                { label: 'JSON', value: 'json' },
+              ].map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setFlinkConfigMode(item.value as 'visual' | 'json')}
+                  className={`h-6 rounded-md px-2 text-[11px] font-bold transition ${flinkConfigMode === item.value ? 'bg-white text-slate-900 shadow-sm' : 'text-muted-foreground hover:text-slate-700'}`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2 rounded-lg border border-border bg-white p-2.5">
+            {flinkConfigMode === 'json' ? (
+              <>
+                <textarea
+                  value={draft.flinkConfig ?? '{}'}
+                  onChange={(event) => onChange({ ...draft, flinkConfig: event.target.value })}
+                  placeholder={'{\n  "execution.checkpointing.interval": "30s",\n  "state.checkpoints.dir": "s3://rayflow-artifacts/checkpoints/demo",\n  "pipeline.operator-chaining": "true"\n}'}
+                  rows={8}
+                  className="min-h-40 w-full rounded-lg border border-border bg-white px-3 py-2.5 font-mono text-xs leading-5 outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+                />
+                <div className="text-[11px] leading-5 text-muted-foreground">
+                  JSON 会原样保存到作业配置，并在 REST 提交时作为 Flink `flinkConfiguration` 传入。
+                </div>
+              </>
+            ) : (
+              <>
+                {flinkConfigState.invalid ? (
+                  <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                    当前 Flink 配置不是合法 JSON 对象，可切到 JSON 修正，或重置后重新添加配置项。
+                    <Button type="button" size="sm" variant="ghost" className="ml-2 h-6 px-2 text-xs" onClick={() => onChange({ ...draft, flinkConfig: '{}' })}>重置</Button>
+                  </div>
+                ) : null}
+                {!flinkConfigState.invalid ? (
+                  <div className="space-y-1.5">
+                    {visualFlinkConfigEntries.length ? (
+                      visualFlinkConfigEntries.map((entry, index) => (
+                        <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)_2rem] gap-1.5">
+                          <input
+                            value={entry.key}
+                            onChange={(event) => updateFlinkConfigEntry(index, { key: event.target.value })}
+                            placeholder="配置键，例如 execution.checkpointing.interval"
+                            className="h-8 min-w-0 rounded-md border border-border bg-white px-2 text-xs font-semibold outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+                          />
+                          <input
+                            value={entry.value}
+                            onChange={(event) => updateFlinkConfigEntry(index, { value: event.target.value })}
+                            placeholder="配置值，例如 30s"
+                            className="h-8 min-w-0 rounded-md border border-border bg-white px-2 text-xs outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 w-8 p-0 text-rose-600"
+                            aria-label="删除配置"
+                            onClick={() => updateFlinkConfigEntries(visualFlinkConfigEntries.filter((_, currentIndex) => currentIndex !== index))}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="rounded-md bg-slate-50 px-3 py-2 text-xs font-medium text-muted-foreground">
+                        暂无作业级 Flink 配置。点击下方按钮添加配置项，或切换 JSON 粘贴整段配置。
+                      </div>
+                    )}
+                    <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => addFlinkConfigEntry()}>
+                      <Plus className="h-3.5 w-3.5" />
+                      添加自定义配置
+                    </Button>
+                  </div>
+                ) : null}
+              </>
+            )}
+          </div>
+        </div>
         {draft.jobType === 'SQL' ? (
           <div>
             <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">JAR 依赖资源</div>
@@ -435,8 +810,169 @@ export function SettingsPanel({
             </div>
           </div>
         ) : null}
-        <Field label="Savepoint 恢复路径" value={draft.savepointPath ?? ''} onChange={(event) => onChange({ ...draft, savepointPath: event.target.value })} />
         <Field label="描述" value={draft.description ?? ''} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+      </div>
+    </div>
+  );
+}
+
+export function AlertSettingsPanel({
+  draft,
+  onChange,
+}: {
+  draft: FlinkJobRequest;
+  onChange: (value: FlinkJobRequest) => void;
+}) {
+  const hasToken = useAuthTokenState();
+  const channels = useListNotificationChannels({ is_pager: 0 }, { query: { enabled: hasToken, refetchOnMount: 'always' } });
+  const enabledChannels = useMemo(
+    () => (channels.data?.list ?? []).filter((channel) => channel.enabled !== false && channel.id),
+    [channels.data?.list],
+  );
+  const channelOptions = useMemo(
+    () => [
+      { label: '不启用告警渠道', value: '' },
+      ...enabledChannels.map((channel) => ({
+        label: `${channel.name} (${channel.type})`,
+        value: String(channel.id),
+      })),
+    ],
+    [enabledChannels],
+  );
+  const alertRules = useMemo(
+    () => new Set((draft.alertRule ?? 'FAILED').split(',').map((s) => s.trim()).filter(Boolean)),
+    [draft.alertRule],
+  );
+  const selectedChannel = useMemo(
+    () => enabledChannels.find((channel) => channel.id === draft.alertChannelId),
+    [draft.alertChannelId, enabledChannels],
+  );
+
+  function toggleAlertRule(rule: string) {
+    const nextRules = new Set(alertRules);
+    if (nextRules.has(rule)) {
+      nextRules.delete(rule);
+    } else {
+      nextRules.add(rule);
+    }
+    onChange({ ...draft, alertRule: Array.from(nextRules).join(',') });
+  }
+
+  return (
+    <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
+      <div className="mb-3 border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">告警配置</div>
+      <div className="space-y-4">
+        <SelectField
+          label="通知渠道"
+          value={String(draft.alertChannelId ?? '')}
+          onValueChange={(value) => {
+            const channelId = Number(value) || undefined;
+            onChange({
+              ...draft,
+              alertChannelId: channelId,
+              alertRule: channelId ? (draft.alertRule || 'FAILED') : '',
+            });
+          }}
+          options={channelOptions}
+        />
+        {draft.alertChannelId ? (
+          <>
+            <div>
+              <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">触发策略</div>
+              <div className="grid gap-2 rounded-lg border border-border bg-slate-50/50 p-2.5">
+                {[
+                  { label: '运行失败', value: 'FAILED' },
+                  { label: '作业取消', value: 'CANCELED' },
+                  { label: '运行完成', value: 'FINISHED' },
+                ].map((item) => (
+                  <label key={item.value} className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-xs font-semibold text-slate-700 hover:bg-white">
+                    <input
+                      type="checkbox"
+                      className="h-3.5 w-3.5 rounded border-border text-primary focus:ring-primary/20"
+                      checked={alertRules.has(item.value)}
+                      onChange={() => toggleAlertRule(item.value)}
+                    />
+                    <span>{item.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="rounded-lg border border-border bg-zinc-50 px-3 py-2 text-xs font-medium text-muted-foreground">
+              <InfoRow label="当前渠道" value={selectedChannel ? `${selectedChannel.name} (${selectedChannel.type})` : '当前渠道不可用'} />
+              <InfoRow label="触发条件" value={alertRules.size ? Array.from(alertRules).join(', ') : '未选择'} />
+            </div>
+          </>
+        ) : (
+          <div className="rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-4 text-center text-xs font-semibold text-muted-foreground">
+            当前作业未启用告警。选择通知渠道后可配置触发策略。
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
+  const hasToken = useAuthTokenState();
+  const [copied, setCopied] = useState(false);
+  const jarResources = useListFlinkJarResources(undefined, { query: { enabled: hasToken, refetchOnMount: 'always' } });
+  const dependencyIds = useMemo(
+    () => new Set((draft.dependencyRefs ?? '').split(',').map((value) => Number(value.trim())).filter(Boolean)),
+    [draft.dependencyRefs],
+  );
+  const dependencyUris = useMemo(
+    () => (jarResources.data?.list ?? [])
+      .filter((resource) => resource.id && dependencyIds.has(resource.id) && resource.storageUri)
+      .map((resource) => resource.storageUri as string),
+    [dependencyIds, jarResources.data?.list],
+  );
+  const flinkConfigState = useMemo(() => parseFlinkConfigObject(draft.flinkConfig), [draft.flinkConfig]);
+  const command = useMemo(() => {
+    if (draft.jobType === 'SQL' && draft.submitType === 'SQL_GATEWAY') {
+      return buildSqlGatewayCommand(draft);
+    }
+    return buildFlinkRunCommand(draft, dependencyUris, flinkConfigState.config);
+  }, [dependencyUris, draft, flinkConfigState.config]);
+  const commandType = draft.jobType === 'SQL' && draft.submitType === 'SQL_GATEWAY'
+    ? 'SQL Gateway REST 提交'
+    : 'Flink CLI 提交';
+
+  async function copyCommand() {
+    await navigator.clipboard.writeText(command);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1200);
+  }
+
+  return (
+    <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
+      <div className="mb-3 flex items-center justify-between gap-3 border-b border-border-subtle pb-2">
+        <div className="text-xs font-bold text-muted-foreground">提交命令预览</div>
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => void copyCommand()}>
+          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? '已复制' : '复制'}
+        </Button>
+      </div>
+      <div className="space-y-3">
+        <div className="rounded-lg border border-border bg-zinc-50 px-3 py-2 text-xs font-medium text-muted-foreground">
+          <InfoRow label="提交形态" value={commandType} />
+          <InfoRow label="作业类型" value={draft.jobType || '-'} />
+          <InfoRow label="运行模式" value={draft.jobType === 'SQL' ? ((draft.runtimeMode || 'STREAMING') === 'BATCH' ? '批处理' : '流处理') : '-'} />
+          <InfoRow label="提交方式" value={draft.submitType || '-'} />
+          <InfoRow label="依赖 JAR" value={dependencyUris.length ? `${dependencyUris.length} 个` : '无'} />
+        </div>
+        {flinkConfigState.invalid ? (
+          <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+            当前 Flink 配置不是合法 JSON 对象，命令预览已暂时忽略 `-D` 配置。
+          </div>
+        ) : null}
+        {draft.jobType === 'SQL' && draft.submitType === 'SQL_GATEWAY' ? (
+          <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-700">
+            SQL Gateway 不是 `flink run` 提交模型，最终会通过 Gateway 会话提交 SQL statement。
+          </div>
+        ) : null}
+        <pre className="max-h-[420px] overflow-auto rounded-lg border border-slate-900 bg-slate-950 p-3 text-[11px] font-semibold leading-5 text-slate-100">
+          <code>{command}</code>
+        </pre>
       </div>
     </div>
   );

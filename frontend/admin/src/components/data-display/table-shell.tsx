@@ -39,13 +39,11 @@ export function TableEmpty({
 
 export function TableToolbar({
   action,
-  count,
   onSearchChange,
   searchPlaceholder = '搜索',
   searchValue,
 }: {
   action?: ReactNode;
-  count?: number;
   onSearchChange: (value: string) => void;
   searchPlaceholder?: string;
   searchValue: string;
@@ -62,7 +60,6 @@ export function TableToolbar({
         />
       </label>
       <div className="flex shrink-0 items-center gap-3">
-        {typeof count === 'number' ? <div className="label-xs whitespace-nowrap">共 {count} 项</div> : null}
         {action}
       </div>
     </div>

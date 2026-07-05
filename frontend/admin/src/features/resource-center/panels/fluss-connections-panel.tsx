@@ -19,6 +19,7 @@ import {
 } from '@/shared/api/generated';
 import { Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
+import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {
   connectionStatusLabel,
   emptyFlussClusterForm,
@@ -75,6 +76,9 @@ export function FlussConnectionsPanel() {
     createTopic.isPending ||
     updateTopic.isPending ||
     deleteTopic.isPending;
+  const initialLoading =
+    (!clusters.data && (clusters.isLoading || clusters.isFetching)) ||
+    (!topics.data && (topics.isLoading || topics.isFetching));
 
   function openCreateCluster() {
     setClusterForm(emptyFlussClusterForm);
@@ -205,6 +209,7 @@ export function FlussConnectionsPanel() {
   }
 
   return (
+    initialLoading ? <ResourcePanelSkeleton /> :
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-5">
         <div className="border border-border-subtle bg-white">

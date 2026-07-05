@@ -15,6 +15,9 @@ import { JobOpsView } from '@/features/development/components/job-ops-view';
 import type { RightPanelTab } from '@/features/development/components/panel-rails';
 import type { ExtendedFlinkJob } from '@/types/extended';
 
+const editorSkeletonRows = Array.from({ length: 13 });
+const settingsSkeletonRows = Array.from({ length: 6 });
+
 interface DevelopmentMainContentProps {
   cancelDisabled: boolean;
   clusterAddressById: Map<number | undefined, string | undefined>;
@@ -23,6 +26,7 @@ interface DevelopmentMainContentProps {
   draft: FlinkJobRequest;
   groupOptions: string[];
   hasJobs: boolean;
+  initialLoading: boolean;
   isRunning: boolean;
   isSql: boolean;
   jobDescription?: string;
@@ -94,6 +98,7 @@ export function DevelopmentMainContent({
   draft,
   groupOptions,
   hasJobs,
+  initialLoading,
   isRunning,
   isSql,
   jobDescription,
@@ -156,29 +161,100 @@ export function DevelopmentMainContent({
   sqlValidationDiagnostic,
   viewMode,
 }: DevelopmentMainContentProps) {
-  return (
-    <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {!hasJobs ? (
-        <section className="flex min-h-0 flex-1 items-center justify-center bg-zinc-50/60 p-8">
-          <div className="flex max-w-md flex-col items-center text-center">
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <Folder className="h-7 w-7 text-slate-300" />
+  if (initialLoading) {
+    return (
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-zinc-50/60">
+        <div
+          className="grid min-h-0 flex-1"
+          style={{ gridTemplateColumns: settingsCollapsed ? 'minmax(0, 1fr) 56px' : `minmax(0, 1fr) 5px ${settingsWidth}px` }}
+        >
+          <section className="min-h-0 min-w-0 bg-white p-4">
+            <div className="flex h-12 items-center justify-between border-b border-slate-100 pb-3">
+              <div className="h-7 w-52 animate-pulse rounded-md bg-slate-200" />
+              <div className="flex gap-2">
+                <div className="h-8 w-20 animate-pulse rounded-md bg-slate-100" />
+                <div className="h-8 w-20 animate-pulse rounded-md bg-slate-100" />
+              </div>
             </div>
-            <h2 className="text-base font-semibold text-slate-900">还没有作业</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">先创建一个 SQL 或 JAR 作业，再进入编辑器、预览结果和配置面板继续开发。</p>
-            <div className="mt-6 flex items-center gap-2">
-              <Button onClick={onCreateGroup} type="button">
-                <FolderPlus className="h-4 w-4" />
-                新建目录
-              </Button>
-              <Button onClick={onCreateJob} type="button" variant="primary">
-                <Plus className="h-4 w-4" />
-                新建作业
-              </Button>
+            <div className="mt-5 space-y-3">
+              {editorSkeletonRows.map((_, index) => (
+                <div
+                  key={index}
+                  className="h-4 animate-pulse rounded bg-slate-100"
+                  style={{ width: `${index % 4 === 0 ? 86 : index % 4 === 1 ? 62 : index % 4 === 2 ? 94 : 48}%` }}
+                />
+              ))}
+            </div>
+            <div className="mt-8 h-28 animate-pulse rounded-lg border border-slate-100 bg-slate-50" />
+          </section>
+
+          {!settingsCollapsed ? <div className="h-full w-full bg-zinc-100" /> : null}
+
+          <aside className="min-h-0 border-l border-slate-200 bg-white p-4">
+            {settingsCollapsed ? (
+              <div className="flex flex-col items-center gap-3">
+                {Array.from({ length: 4 }).map((_, index) => (
+                  <div key={index} className="h-8 w-8 animate-pulse rounded-lg bg-slate-100" />
+                ))}
+              </div>
+            ) : (
+              <>
+                <div className="h-6 w-28 animate-pulse rounded bg-slate-200" />
+                <div className="mt-5 space-y-3">
+                  {settingsSkeletonRows.map((_, index) => (
+                    <div key={index} className="h-11 animate-pulse rounded-lg bg-slate-50" />
+                  ))}
+                </div>
+              </>
+            )}
+          </aside>
+        </div>
+      </main>
+    );
+  }
+
+  if (viewMode === 'ops' && opsLoading && !opsJobs.length) {
+    return (
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-zinc-50/60">
+        <section className="relative flex min-h-0 flex-1 flex-col bg-zinc-50/60">
+          <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4">
+            <div>
+              <div className="h-4 w-28 animate-pulse rounded bg-slate-200" />
+              <div className="mt-2 h-3 w-56 animate-pulse rounded bg-slate-100" />
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-hidden p-4">
+            <div className="mb-4 flex h-10 items-center justify-between">
+              <div className="h-9 w-72 animate-pulse rounded-lg bg-slate-100" />
+              <div className="h-8 w-20 animate-pulse rounded-md bg-slate-100" />
+            </div>
+            <div className="overflow-hidden rounded-lg border border-border-subtle bg-white">
+              <div className="grid h-10 grid-cols-[2fr_1fr_1fr_1fr_1.4fr_1fr_1fr_1.4fr] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5">
+                {Array.from({ length: 8 }).map((_, index) => (
+                  <div key={index} className="h-3 animate-pulse rounded bg-slate-200" />
+                ))}
+              </div>
+              {Array.from({ length: 8 }).map((_, rowIndex) => (
+                <div key={rowIndex} className="grid h-14 grid-cols-[2fr_1fr_1fr_1fr_1.4fr_1fr_1fr_1.4fr] items-center gap-4 border-b border-border-subtle px-5 last:border-b-0">
+                  {Array.from({ length: 8 }).map((_, columnIndex) => (
+                    <div
+                      key={columnIndex}
+                      className="h-3 animate-pulse rounded bg-slate-100"
+                      style={{ width: `${columnIndex === 0 ? 88 : columnIndex % 3 === 0 ? 52 : 72}%` }}
+                    />
+                  ))}
+                </div>
+              ))}
             </div>
           </div>
         </section>
-      ) : viewMode === 'ops' ? (
+      </main>
+    );
+  }
+
+  return (
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {viewMode === 'ops' ? (
         <JobOpsView
           clusterNameById={clusterNameById}
           clusterAddressById={clusterAddressById}
@@ -208,6 +284,26 @@ export function DevelopmentMainContent({
           onSelectionModeChange={onSelectionModeChange}
           totalJobs={opsTotal}
         />
+      ) : !hasJobs ? (
+        <section className="flex min-h-0 flex-1 items-center justify-center bg-zinc-50/60 p-8">
+          <div className="flex max-w-md flex-col items-center text-center">
+            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <Folder className="h-7 w-7 text-slate-300" />
+            </div>
+            <h2 className="text-base font-semibold text-slate-900">还没有作业</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">先创建一个 SQL 或 JAR 作业，再进入编辑器、预览结果和配置面板继续开发。</p>
+            <div className="mt-6 flex items-center gap-2">
+              <Button onClick={onCreateGroup} type="button">
+                <FolderPlus className="h-4 w-4" />
+                新建目录
+              </Button>
+              <Button onClick={onCreateJob} type="button" variant="primary">
+                <Plus className="h-4 w-4" />
+                新建作业
+              </Button>
+            </div>
+          </div>
+        </section>
       ) : (
         <div
           className="grid min-h-0 flex-1 bg-zinc-50/60"

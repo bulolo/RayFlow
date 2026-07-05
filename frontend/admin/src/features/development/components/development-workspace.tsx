@@ -371,6 +371,12 @@ export function DevelopmentWorkspace({
   const isRunning = selectedJob?.status === 'RUNNING';
   const isSql = draft.jobType === 'SQL';
   const hasJobs = currentJobs.length > 0;
+  const jobsInitialLoading = hasToken && !jobs.data && (jobs.isLoading || jobs.isFetching);
+  const clustersInitialLoading = hasToken && !clusters.data && (clusters.isLoading || clusters.isFetching);
+  const developInitialLoading = viewMode === 'develop' && (jobsInitialLoading || clustersInitialLoading);
+  const developRefreshing = !developInitialLoading && (jobs.isFetching || clusters.isFetching);
+  const opsInitialLoading = viewMode === 'ops' && !opsJobs.data && (opsJobs.isLoading || opsJobs.isFetching);
+  const opsRefreshing = viewMode === 'ops' && !opsInitialLoading && opsJobs.isFetching;
   const {
     handlePreview,
     previewData,
@@ -513,7 +519,7 @@ export function DevelopmentWorkspace({
             opsSelectionMode={opsSelectionMode}
             opsTypeFilterOptions={opsTypeFilterOptions}
             opsTypeFilterValue={opsTypeFilter}
-            refreshing={jobs.isFetching || clusters.isFetching}
+            refreshing={viewMode === 'ops' ? opsInitialLoading || opsRefreshing : developInitialLoading || developRefreshing}
             viewMode={viewMode}
           />
             {!sidebarCollapsed && viewMode === 'develop' && leftPanelTab === 'jobs' && (
@@ -524,8 +530,9 @@ export function DevelopmentWorkspace({
                 draggingGroupKey={draggingGroupKey}
                 draggingJobId={draggingJobId}
                 groupTree={groupTree}
-                isRefreshing={jobs.isFetching || clusters.isFetching}
+                isRefreshing={developRefreshing}
                 jobSearch={jobSearch}
+                loading={developInitialLoading}
                 onCreateGroup={() => openCreateGroup()}
                 onCreateJob={openCreateJob}
                 onDragLeaveGroup={(groupKey) => {
@@ -591,7 +598,7 @@ export function DevelopmentWorkspace({
               role="separator"
               aria-orientation="vertical"
               aria-label="拖动调整作业导航宽度"
-              onMouseDown={(event) => startHorizontalResize(event, sidebarWidth, setSidebarWidth, { min: 320, max: 560 })}
+              onMouseDown={(event) => startHorizontalResize(event, sidebarWidth, setSidebarWidth, { min: 300, max: 480 })}
               className="h-full w-full cursor-col-resize bg-zinc-100 transition hover:bg-primary/20"
             />
           </Tooltip>
@@ -605,6 +612,7 @@ export function DevelopmentWorkspace({
           draft={draft}
           groupOptions={groupOptions}
           hasJobs={hasJobs}
+          initialLoading={developInitialLoading}
           isRunning={isRunning}
           isSql={isSql}
           jobDescription={draft.description || selectedJob?.description || ''}
@@ -641,13 +649,13 @@ export function DevelopmentWorkspace({
           onValidateSql={handleValidateSql}
           onSelectedOpsJobIdsChange={setSelectedOpsJobIds}
           onSelectionModeChange={handleOpsSelectionModeChange}
-          onSettingsResizeStart={(event) => startHorizontalResize(event, settingsWidth, setSettingsWidth, { direction: 'left', min: 320, max: 560 })}
+          onSettingsResizeStart={(event) => startHorizontalResize(event, settingsWidth, setSettingsWidth, { direction: 'left', min: 440, max: 860 })}
           onToggleSettings={toggleSettingsPanel}
           onTriggerSavepoint={() => selectedJob && openJobSavepoint(selectedJob)}
           operatingJobIds={operatingJobIds}
           opsJobs={opsRows}
           opsKeyword={opsKeyword}
-          opsLoading={opsJobs.isLoading || opsJobs.isFetching}
+          opsLoading={opsInitialLoading || opsRefreshing}
           opsPage={opsPage}
           opsPageCount={opsPageCount}
           opsPageSize={opsPageSize}

@@ -136,12 +136,27 @@ export function DevelopmentModals({
           <SelectField
             label="作业类型"
             value={newJob.jobType}
-            onValueChange={(value) => onNewJobChange({ ...newJob, jobType: value })}
+            onValueChange={(value) => onNewJobChange({
+              ...newJob,
+              jobType: value,
+              runtimeMode: value === 'SQL' ? (newJob.runtimeMode || 'STREAMING') : undefined,
+            })}
             options={[
               { label: 'SQL', value: 'SQL' },
               { label: 'JAR', value: 'JAR' },
             ]}
           />
+          {newJob.jobType === 'SQL' ? (
+            <SelectField
+              label="运行模式"
+              value={newJob.runtimeMode ?? 'STREAMING'}
+              onValueChange={(value) => onNewJobChange({ ...newJob, runtimeMode: value })}
+              options={[
+                { label: '流处理', value: 'STREAMING' },
+                { label: '批处理', value: 'BATCH' },
+              ]}
+            />
+          ) : null}
           <SelectField
             label="运行时"
             value={String(newJob.clusterId ?? '')}

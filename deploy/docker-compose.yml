@@ -32,6 +32,9 @@ services:
       - RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL=${RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL:-http://flink-sql-gateway:8083}
       - RAYFLOW_BUILTIN_FLINK_VERSION=${RAYFLOW_BUILTIN_FLINK_VERSION:-2.3.0}
       - RAYFLOW_BUILTIN_FLINK_IMAGE=${FLINK_IMAGE:-flink:2.3.0}
+      - KUBECONFIG=/root/.kube/config
+    volumes:
+      - ${RAYFLOW_KUBECONFIG_DIR:-${HOME}/.kube}:/root/.kube:ro
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://localhost:3000/api/health >/dev/null || exit 1"]

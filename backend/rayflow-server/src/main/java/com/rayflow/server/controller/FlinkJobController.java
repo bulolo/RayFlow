@@ -5,7 +5,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.flink.FlinkJobRequest;
 import com.rayflow.server.model.request.flink.SavepointRequest;
+import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
+import com.rayflow.server.model.response.flink.FlinkSavepointRecordResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointResponse;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.vo.PageResponse;
@@ -24,6 +26,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * Flink 作业管理
@@ -96,6 +100,18 @@ public class FlinkJobController {
         ));
     }
 
+    @Operation(summary = "查询作业 Savepoint 列表", operationId = "listFlinkSavepoints")
+    @GetMapping("/jobs/{id}/savepoints")
+    public R<List<FlinkSavepointRecordResponse>> listSavepoints(@PathVariable Long id) {
+        return R.ok(flinkSavepointService.listByJob(id));
+    }
+
+    @Operation(summary = "查询作业 Checkpoint 状态", operationId = "getFlinkCheckpoints")
+    @GetMapping("/jobs/{id}/checkpoints")
+    public R<FlinkCheckpointResponse> getCheckpoints(@PathVariable Long id) {
+        return R.ok(flinkSavepointService.getCheckpoints(id));
+    }
+
     @Operation(summary = "删除作业", operationId = "deleteFlinkJob")
     @DeleteMapping("/jobs/{id}")
     public R<Void> delete(@PathVariable Long id) {
@@ -108,6 +124,7 @@ public class FlinkJobController {
         job.setJobName(request.getJobName());
         job.setJobGroup(request.getJobGroup());
         job.setJobType(request.getJobType());
+        job.setRuntimeMode("SQL".equalsIgnoreCase(request.getJobType()) ? request.getRuntimeMode() : null);
         job.setSubmitType(request.getSubmitType());
         job.setExecutionMode(request.getExecutionMode());
         job.setClusterId(request.getClusterId());
@@ -120,7 +137,6 @@ public class FlinkJobController {
         job.setSavepointPath(request.getSavepointPath());
         job.setApplicationImage(request.getApplicationImage());
         job.setJarUri(request.getJarUri());
-        job.setTargetFlinkVersion(request.getTargetFlinkVersion());
         job.setDependencyRefs(request.getDependencyRefs());
         job.setAlertChannelId(request.getAlertChannelId());
         job.setAlertRule(request.getAlertRule() != null ? request.getAlertRule() : "FAILED");

@@ -202,7 +202,6 @@ export function Users() {
       ) : null}
 
       <TableToolbar
-        count={total}
         onSearchChange={(value) => {
           setKeyword(value);
           setPage(1);

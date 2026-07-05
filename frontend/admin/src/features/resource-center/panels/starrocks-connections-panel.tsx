@@ -13,6 +13,7 @@ import {
 } from '@/shared/api/generated';
 import { Button, ConfirmModal, Field, Modal } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
+import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {
   connectionStatusLabel,
   emptyStarRocksForm,
@@ -47,6 +48,7 @@ export function StarRocksConnectionsPanel() {
   }, [keyword, rows]);
   const selectedConnection = filteredRows.find((row) => row.id === selectedId) ?? filteredRows[0];
   const saving = createConnection.isPending || updateConnection.isPending || deleteConnection.isPending || checkConnection.isPending;
+  const initialLoading = !starrocks.data && (starrocks.isLoading || starrocks.isFetching);
 
   function resetForm() {
     setForm(emptyStarRocksForm);
@@ -127,6 +129,7 @@ export function StarRocksConnectionsPanel() {
   }
 
   return (
+    initialLoading ? <ResourcePanelSkeleton /> :
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 border border-border-subtle bg-white">
         <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">

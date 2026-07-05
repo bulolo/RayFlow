@@ -185,6 +185,7 @@ export function SchedulerWorkspace() {
     workflowToConfig,
     workflowToDelete,
     workflowTotal,
+    workflowsLoading,
   } = useSchedulerWorkflowState({
     selectedWorkflow,
     setSelectedWorkflow,
@@ -533,6 +534,7 @@ export function SchedulerWorkspace() {
       {viewMode === 'workflows' ? (
         <WorkflowListView
           channelsList={channelsList}
+          loading={workflowsLoading}
           onCreate={handleOpenCreateModal}
           onDelete={handleRequestDelete}
           onDesignerOpen={(workflow) => {

@@ -10,6 +10,7 @@ services:
     volumes:
       - ./backend:/app
       - m2:/root/.m2
+      - ${RAYFLOW_KUBECONFIG_DIR:-${HOME}/.kube}:/root/.kube:ro
     environment:
       - DB_HOST=postgres
       - DB_PORT=5432
@@ -34,6 +35,7 @@ services:
       - RAYFLOW_ARTIFACT_S3_BUCKET=${RAYFLOW_ARTIFACT_S3_BUCKET:-rayflow-artifacts}
       - RAYFLOW_ARTIFACT_S3_REGION=${RAYFLOW_ARTIFACT_S3_REGION:-us-east-1}
       - RAYFLOW_ARTIFACT_S3_PATH_STYLE=true
+      - KUBECONFIG=/root/.kube/config
       - RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME=内置
       - RAYFLOW_BUILTIN_FLINK_REST_URL=http://flink-jobmanager:8081
       - RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL=http://flink-sql-gateway:8083

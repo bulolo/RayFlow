@@ -123,6 +123,17 @@ public class FlinkRestClient {
     }
 
     /**
+     * 获取作业 Checkpoint 详情
+     * GET /jobs/:jobId/checkpoints
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getJobCheckpoints(String jobId) {
+        String url = baseUrl + "/jobs/" + jobId + "/checkpoints";
+        log.debug("Flink REST: GET {}", url);
+        return restTemplate.getForObject(url, Map.class);
+    }
+
+    /**
      * 获取 TaskManager 列表
      * GET /taskmanagers
      */
@@ -197,6 +208,19 @@ public class FlinkRestClient {
 
     @SuppressWarnings("unchecked")
     public String runJar(String jarId, String entryClass, String programArgs, Integer parallelism, String savepointPath, List<String> classpaths) {
+        return runJar(jarId, entryClass, programArgs, parallelism, savepointPath, classpaths, Map.of());
+    }
+
+    @SuppressWarnings("unchecked")
+    public String runJar(
+            String jarId,
+            String entryClass,
+            String programArgs,
+            Integer parallelism,
+            String savepointPath,
+            List<String> classpaths,
+            Map<String, String> flinkConfiguration
+    ) {
         String url = baseUrl + "/jars/" + jarId + "/run";
         log.info("Flink REST: POST {} (run jar)", url);
         Map<String, Object> body = new LinkedHashMap<>();
@@ -215,6 +239,9 @@ public class FlinkRestClient {
         }
         if (classpaths != null && !classpaths.isEmpty()) {
             body.put("classpaths", classpaths);
+        }
+        if (flinkConfiguration != null && !flinkConfiguration.isEmpty()) {
+            body.put("flinkConfiguration", flinkConfiguration);
         }
         Map<String, Object> response = restTemplate.postForObject(url, body, Map.class);
         if (response != null && response.containsKey("jobid")) {

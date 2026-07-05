@@ -1,4 +1,5 @@
 import {
+  Bell,
   Braces,
   Code2,
   Camera,
@@ -11,10 +12,11 @@ import {
   Filter,
   Search,
   Settings2,
+  TerminalSquare,
 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
 
-export type RightPanelTab = 'config' | 'versions' | 'savepoints' | 'info';
+export type RightPanelTab = 'config' | 'alerts' | 'command' | 'versions' | 'savepoints' | 'info';
 export type LeftPanelTab = 'jobs' | 'variables';
 export type DevelopmentViewMode = 'develop' | 'ops';
 export type OpsFilterOption = {
@@ -256,6 +258,8 @@ export function RightPanelTabs({
 }: RightPanelTabsProps) {
   const tabs: Array<{ key: RightPanelTab; label: string; icon: typeof FileCode2 }> = [
     { key: 'config', label: '配置', icon: Settings2 },
+    { key: 'alerts', label: '告警', icon: Bell },
+    { key: 'command', label: '命令', icon: TerminalSquare },
     { key: 'versions', label: '版本', icon: Clock3 },
     { key: 'savepoints', label: '快照', icon: Camera },
     { key: 'info', label: '信息', icon: Info },

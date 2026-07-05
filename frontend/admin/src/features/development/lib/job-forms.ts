@@ -25,6 +25,7 @@ export const emptyJobForm = (firstClusterId?: number): FlinkJobRequest => ({
   jobName: '',
   jobGroup: '',
   jobType: 'SQL',
+  runtimeMode: 'STREAMING',
   submitType: 'REST',
   executionMode: 'standalone',
   clusterId: firstClusterId,
@@ -37,7 +38,6 @@ export const emptyJobForm = (firstClusterId?: number): FlinkJobRequest => ({
   savepointPath: '',
   applicationImage: '',
   jarUri: '',
-  targetFlinkVersion: '2.x',
   dependencyRefs: '',
 });
 
@@ -87,6 +87,7 @@ export function formFromJob(job: FlinkJobResponse | null, firstClusterId?: numbe
     jobName: job.jobName ?? '',
     jobGroup: (job as FlinkJobResponse & { jobGroup?: string }).jobGroup ?? '',
     jobType: job.jobType ?? 'SQL',
+    runtimeMode: job.runtimeMode ?? 'STREAMING',
     submitType: job.submitType ?? 'REST',
     executionMode: job.executionMode ?? 'standalone',
     clusterId: job.clusterId ?? firstClusterId,
@@ -99,7 +100,6 @@ export function formFromJob(job: FlinkJobResponse | null, firstClusterId?: numbe
     savepointPath: job.savepointPath ?? '',
     applicationImage: job.applicationImage ?? '',
     jarUri: job.jarUri ?? '',
-    targetFlinkVersion: job.targetFlinkVersion ?? '2.x',
     dependencyRefs: job.dependencyRefs ?? '',
   };
 }
