@@ -12,6 +12,40 @@ RayFlow 当前优先解决批任务提交到内置或外部 Standalone Flink 运
 - 后续流任务优先通过 Flink Kubernetes Operator 的 Application Deployment 接入。
 - 暂不引入 StreamPark 式本地 `FLINK_HOME` 多版本管理。
 
+## 当前进度
+
+### 已完成
+
+- 统一抽象为 Flink Runtime，不再把运行目标只理解为 REST 地址。
+- 内置 Flink 2.3.0 运行时初始化。
+- 外部 Standalone Session 运行时接入、版本探测、状态检测。
+- Kubernetes Application Runtime 配置录入，包括 namespace、serviceAccount、镜像、镜像拉取策略、服务对外类型、Kube Config、Pod Template、checkpoint/savepoint 路径。
+- Kube Config 和 Pod Template 使用 YAML 编辑器维护，Kube Config 留空时使用后端容器内 `/root/.kube/config`。
+- 作业运行模式字段 `runtimeMode`，SQL 作业提交时统一生成 `execution.runtime-mode`。
+- Standalone REST 提交和 SQL Gateway 提交。
+- JAR 作业通过 REST `/jars/upload` 和 `/jars/:jarid/run` 提交。
+- SQL REST 作业通过 SQL Runner 提交，并支持作业级 JAR 依赖 `classpaths`。
+- SQL Gateway 作业支持通过 `ADD JAR` 加载作业级 JAR 依赖。
+- Flink JAR 资源管理：上传到 S3、登记已有 S3、列表、编辑、删除、选择绑定到作业。
+- Savepoint 触发、Savepoint 记录列表、Checkpoint 状态查询。
+- Cancel、状态同步、作业运行记录和运维视图基础闭环。
+- `make init-test` 已包含 Standalone Runtime、Kubernetes Application Runtime、JAR 资源、批/流 SQL 作业和资源配置示例。
+- OpenAPI 和前端 SDK 已覆盖 Flink Runtime、Flink Job、JAR Resource、Savepoint、Checkpoint 字段与接口。
+
+### 部分完成
+
+- Kubernetes Application Runtime 当前只完成配置模型、UI 录入和初始化示例；作业提交尚未开放。
+- Checkpoint 当前读取 Flink REST 保留的 Job ID 状态；历史化、告警化和失败诊断视图还未展开。
+- Savepoint 已有 RayFlow 触发记录；自动从 Flink 外部历史恢复的能力未做。
+
+### 未开始
+
+- 通过 Flink Kubernetes Operator 创建 `FlinkDeployment`。
+- K8s Application 作业状态同步、cancel/suspend、savepoint upgrade。
+- K8s 事件、Operator CRD 状态和 Flink Job 状态统一展示。
+- 自动构建 Flink 作业镜像。
+- Flink Home、多主版本 SQL Runner、Yarn。
+
 ## 设计原则
 
 ### 只支持 Flink 2.x
@@ -68,12 +102,13 @@ kubernetes-session
 
 ```text
 standalone-session
+kubernetes-application
 ```
 
-后续优先实现：
+后续可扩展：
 
 ```text
-kubernetes-application
+kubernetes-session
 ```
 
 ## 当前阶段：Standalone 批任务
@@ -167,7 +202,7 @@ RayFlow 需要管理的 K8s Application 信息：
 
 ### Flink Runtime / Cluster
 
-建议在 `rf_flink_cluster` 中逐步补齐以下字段：
+`rf_flink_cluster` 当前包含以下字段：
 
 ```text
 cluster_type          standalone / kubernetes
@@ -213,12 +248,12 @@ savepoint_path          恢复路径
 dependency_refs         依赖资源引用
 ```
 
-当前 UI 可以继续保持简单：
+当前 UI 保持轻量：
 
 - 批任务默认 `standalone`。
 - SQL 默认 `SQL_GATEWAY` 或 `REST + SQL Runner`。
 - JAR 默认 `REST`。
-- 暂不开放 `K8S_APPLICATION` 提交按钮。
+- `k8s-application` 作为预留执行模式展示，后端提交会明确拒绝，不静默降级到 REST。
 
 当后续实现 K8s Application 时，再开放：
 
@@ -260,7 +295,6 @@ FROM source_table;
   "state.checkpoints.dir": "s3://rayflow-artifacts/checkpoints/daily-user-sync"
 }
 ```
-- checkpoint/savepoint 配置
 
 ## JAR 资源规划
 
@@ -269,12 +303,12 @@ FROM source_table;
 核心字段：
 
 ```text
-name
-version
-compatible_flink_versions
+resource_name
+resource_version
+compatible_flink_version
 storage_uri
 checksum
-enabled
+status
 ```
 
 当前闭环：
@@ -333,6 +367,8 @@ K8s Application 提交尚未启用
 
 ### Phase 1：Standalone 批任务闭环
 
+状态：已完成基础闭环。
+
 目标：
 
 - Flink 2.x Standalone 运行时接入。
@@ -349,6 +385,8 @@ K8s Application 提交尚未启用
 - Flink Home 管理。
 
 ### Phase 2：依赖资源管理
+
+状态：已完成基础闭环。
 
 目标：
 
@@ -367,6 +405,8 @@ K8s Application 提交尚未启用
 
 ### Phase 3：K8s Runtime 配置
 
+状态：已完成配置录入和初始化示例，未开放提交。
+
 目标：
 
 - 支持配置 Kubernetes Runtime。
@@ -375,6 +415,8 @@ K8s Application 提交尚未启用
 - 只做配置和连通性检测，不立即开放作业提交。
 
 ### Phase 4：K8s Application 提交
+
+状态：未开始。
 
 目标：
 
@@ -386,6 +428,8 @@ K8s Application 提交尚未启用
 - 支持作业镜像和 JAR URI。
 
 ### Phase 5：流任务治理
+
+状态：部分完成。
 
 目标：
 
