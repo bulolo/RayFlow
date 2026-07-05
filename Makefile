@@ -6,7 +6,7 @@
 # ==============================================================================
 
 .PHONY: help \
-	check-dev-env dev-init dev-up dev-down dev-build dev-rebuild dev-restart dev-restart-backend dev-logs dev-logs-backend dev-clean \
+	check-dev-env dev-init dev-up dev-down dev-build dev-rebuild dev-restart dev-restart-backend dev-logs dev-logs-backend dev-clean dev-purge \
 	check-prod-env prod-init prod-up prod-up-build prod-down prod-rebuild prod-restart prod-logs prod-clean \
 	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
 	build-backend build-admin build-docs build-website \
@@ -45,7 +45,8 @@ help:
 	@echo "  make dev-restart-backend 仅重启后端服务"
 	@echo "  make dev-logs            查看开发环境日志"
 	@echo "  make dev-logs-backend    查看后端服务日志"
-	@echo "  make dev-clean           清理开发环境 (含数据卷)"
+	@echo "  make dev-clean           清理开发环境业务数据卷 (保留 Maven 缓存)"
+	@echo "  make dev-purge           彻底清理开发环境 (包含 Maven 缓存)"
 	@echo ""
 	@echo " 🚀 [生产环境]"
 	@echo "  make prod-init           初始化生产环境配置"
@@ -90,7 +91,7 @@ help:
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
 	@echo " 🚀 [版本管理]"
-	@echo "  make set-version v=0.0.3 统一修改项目版本号 (pom.xml, package.json)"
+	@echo "  make set-version v=0.0.3 统一修改项目版本号"
 	@echo ""
 # ee-only:start
 	@echo " 🚀 [开源同步]"
@@ -122,16 +123,60 @@ dev-init:
 	elif grep -q '^JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' backend/.env; then \
 		sed -i.bak 's|^JWT_SECRET=.*|JWT_SECRET=rayflow-dev-jwt-secret-at-least-32-bytes|' backend/.env && rm -f backend/.env.bak; \
 	fi
-	@if ! grep -q '^RAYFLOW_ADMIN_USERNAME=' backend/.env; then \
-		echo 'RAYFLOW_ADMIN_USERNAME=admin' >> backend/.env; \
+	@if ! grep -q '^RAYFLOW_SUPER_ADMIN_USERNAME=' backend/.env; then \
+		echo 'RAYFLOW_SUPER_ADMIN_USERNAME=superadmin@rayflow.cn' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME=' backend/.env; then \
+		echo 'RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME=admin@rayflow.cn' >> backend/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_TIMEZONE=' backend/.env; then \
 		echo 'RAYFLOW_TIMEZONE=UTC' >> backend/.env; \
 	fi
-	@if ! grep -q '^RAYFLOW_ADMIN_PASSWORD=' backend/.env; then \
-		echo 'RAYFLOW_ADMIN_PASSWORD=admin123' >> backend/.env; \
-	elif grep -q '^RAYFLOW_ADMIN_PASSWORD=change-me-before-start' backend/.env; then \
-		sed -i.bak 's|^RAYFLOW_ADMIN_PASSWORD=.*|RAYFLOW_ADMIN_PASSWORD=admin123|' backend/.env && rm -f backend/.env.bak; \
+	@if ! grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=' backend/.env; then \
+		echo 'RAYFLOW_SUPER_ADMIN_PASSWORD=admin123' >> backend/.env; \
+	elif grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=change-me-before-start' backend/.env; then \
+		sed -i.bak 's|^RAYFLOW_SUPER_ADMIN_PASSWORD=.*|RAYFLOW_SUPER_ADMIN_PASSWORD=admin123|' backend/.env && rm -f backend/.env.bak; \
+	fi
+	@if ! grep -q '^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=' backend/.env; then \
+		echo 'RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=admin123' >> backend/.env; \
+	elif grep -q '^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=change-me-before-start' backend/.env; then \
+		sed -i.bak 's|^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=.*|RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=admin123|' backend/.env && rm -f backend/.env.bak; \
+	fi
+	@if ! grep -q '^RAYFLOW_ARTIFACT_S3_ENDPOINT=' backend/.env; then \
+		echo 'RAYFLOW_ARTIFACT_S3_ENDPOINT=http://rustfs:9000' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_ARTIFACT_S3_ACCESS_KEY=' backend/.env; then \
+		echo 'RAYFLOW_ARTIFACT_S3_ACCESS_KEY=rustfsadmin' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_ARTIFACT_S3_SECRET_KEY=' backend/.env; then \
+		echo 'RAYFLOW_ARTIFACT_S3_SECRET_KEY=rustfsadmin' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_ARTIFACT_S3_BUCKET=' backend/.env; then \
+		echo 'RAYFLOW_ARTIFACT_S3_BUCKET=rayflow-artifacts' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_LAKE_S3_BUCKET=' backend/.env; then \
+		echo 'RAYFLOW_LAKE_S3_BUCKET=rayflow-lake' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_ARTIFACT_S3_REGION=' backend/.env; then \
+		echo 'RAYFLOW_ARTIFACT_S3_REGION=us-east-1' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_ARTIFACT_S3_PATH_STYLE=' backend/.env; then \
+		echo 'RAYFLOW_ARTIFACT_S3_PATH_STYLE=true' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME=' backend/.env; then \
+		echo 'RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME=内置' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_REST_URL=' backend/.env; then \
+		echo 'RAYFLOW_BUILTIN_FLINK_REST_URL=http://flink-jobmanager:8081' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL=' backend/.env; then \
+		echo 'RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL=http://flink-sql-gateway:8083' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_VERSION=' backend/.env; then \
+		echo 'RAYFLOW_BUILTIN_FLINK_VERSION=2.3.0' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_IMAGE=' backend/.env; then \
+		echo 'RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.3.0' >> backend/.env; \
 	fi
 
 check-prod-env:
@@ -157,17 +202,38 @@ prod-init:
 	@if grep -q '^DB_PASSWORD=rayflow123' deploy/.env; then \
 		sed -i.bak "s|^DB_PASSWORD=.*|DB_PASSWORD=$$(openssl rand -hex 16)|" deploy/.env && rm -f deploy/.env.bak; \
 	fi
-	@if ! grep -q '^RAYFLOW_ADMIN_USERNAME=' deploy/.env; then \
-		echo 'RAYFLOW_ADMIN_USERNAME=admin' >> deploy/.env; \
+	@if ! grep -q '^RAYFLOW_SUPER_ADMIN_USERNAME=' deploy/.env; then \
+		echo 'RAYFLOW_SUPER_ADMIN_USERNAME=superadmin@rayflow.cn' >> deploy/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME=' deploy/.env; then \
+		echo 'RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME=admin@rayflow.cn' >> deploy/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_TIMEZONE=' deploy/.env; then \
 		echo 'RAYFLOW_TIMEZONE=UTC' >> deploy/.env; \
 	fi
-	@if ! grep -q '^RAYFLOW_ADMIN_PASSWORD=' deploy/.env; then \
-		echo 'RAYFLOW_ADMIN_PASSWORD=change-me-before-start' >> deploy/.env; \
+	@if ! grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=' deploy/.env; then \
+		echo 'RAYFLOW_SUPER_ADMIN_PASSWORD=change-me-before-start' >> deploy/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=' deploy/.env; then \
+		echo 'RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=change-me-before-start' >> deploy/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME=' deploy/.env; then \
+		echo 'RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME=内置' >> deploy/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_REST_URL=' deploy/.env; then \
+		echo 'RAYFLOW_BUILTIN_FLINK_REST_URL=http://flink-jobmanager:8081' >> deploy/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL=' deploy/.env; then \
+		echo 'RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL=http://flink-sql-gateway:8083' >> deploy/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_VERSION=' deploy/.env; then \
+		echo 'RAYFLOW_BUILTIN_FLINK_VERSION=2.3.0' >> deploy/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_IMAGE=' deploy/.env; then \
+		echo 'RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.3.0' >> deploy/.env; \
 	fi
 	@echo "✅ JWT_SECRET 和 DB_PASSWORD 已自动随机生成。"
-	@echo "⚠️  请在生产启动前修改 deploy/.env 中的 RAYFLOW_ADMIN_PASSWORD。"
+	@echo "⚠️  请在生产启动前修改 deploy/.env 中的内置管理员密码。"
 
 # ------------------------------------------------------------------------------
 # 开发环境 (Docker Compose)
@@ -208,10 +274,19 @@ dev-logs-backend:
 
 dev-clean:
 	@echo "🧹 [DEV] 正在尝试清理 RayFlow 开发环境..."
-	@echo "⚠️  警告：此操作将删除开发环境容器和数据卷。"
+	@echo "⚠️  警告：此操作将删除开发环境容器和业务数据卷，保留 Maven 依赖缓存。"
+	@read -p "您确定要继续吗？[y/N] " ans && [ $${ans:-N} = y ] || (echo "❌ 操作已取消"; exit 1)
+	$(DEV_COMPOSE) down --remove-orphans
+	@docker volume rm rayflow_pgdata rayflow_rustfs_data 2>/dev/null || true
+	@echo "✅ 开发环境已清理"
+
+dev-purge:
+	@echo "🧨 [DEV] 正在尝试彻底清理 RayFlow 开发环境..."
+	@echo "⚠️  警告：此操作将删除开发环境容器、业务数据卷和 Maven 依赖缓存。"
 	@read -p "您确定要继续吗？[y/N] " ans && [ $${ans:-N} = y ] || (echo "❌ 操作已取消"; exit 1)
 	$(DEV_COMPOSE) down -v --remove-orphans
-	@echo "✅ 开发环境已清理"
+	@docker volume rm rayflow_m2 2>/dev/null || true
+	@echo "✅ 开发环境已彻底清理"
 
 # ------------------------------------------------------------------------------
 # 生产环境 (Docker Compose)

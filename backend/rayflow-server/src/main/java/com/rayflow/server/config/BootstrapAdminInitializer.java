@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 import java.util.Arrays;
 
 /**
- * Creates the first administrator from explicit environment variables.
+ * Ensures built-in platform and default-tenant administrator accounts exist.
  */
 @Slf4j
 @Component
@@ -28,42 +28,85 @@ public class BootstrapAdminInitializer implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final Environment environment;
 
-    @Value("${rayflow.admin.username:}")
-    private String adminUsername;
+    @Value("${rayflow.super-admin.username:}")
+    private String superAdminUsername;
 
-    @Value("${rayflow.admin.password:}")
-    private String adminPassword;
+    @Value("${rayflow.super-admin.password:}")
+    private String superAdminPassword;
+
+    @Value("${rayflow.default-tenant.admin.username:}")
+    private String defaultTenantAdminUsername;
+
+    @Value("${rayflow.default-tenant.admin.password:}")
+    private String defaultTenantAdminPassword;
 
     @Override
     public void run(ApplicationArguments args) {
-        if (userService.count() > 0) {
-            return;
-        }
-        if (isBlank(adminUsername) || isBlank(adminPassword)) {
-            if (isProd()) {
-                throw new IllegalStateException("No users exist. Set RAYFLOW_ADMIN_USERNAME and RAYFLOW_ADMIN_PASSWORD for first boot.");
-            }
-            log.warn("No users exist and bootstrap admin credentials are not configured.");
-            return;
-        }
-
-        if (isProd() && isWeakBootstrapPassword(adminPassword)) {
-            throw new IllegalStateException("RAYFLOW_ADMIN_PASSWORD is too weak for production.");
-        }
-
-        createInitialSuperAdmin(adminUsername.trim(), adminPassword);
+        ensureBootstrapUser(
+                superAdminUsername,
+                superAdminPassword,
+                "Super Admin",
+                PlatformRole.SUPER_ADMIN,
+                "RAYFLOW_SUPER_ADMIN_USERNAME",
+                "RAYFLOW_SUPER_ADMIN_PASSWORD"
+        );
+        ensureBootstrapUser(
+                defaultTenantAdminUsername,
+                defaultTenantAdminPassword,
+                "Default Tenant Admin",
+                PlatformRole.USER,
+                "RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME",
+                "RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD"
+        );
     }
 
-    private void createInitialSuperAdmin(String username, String password) {
+    private void ensureBootstrapUser(
+            String username,
+            String password,
+            String nickname,
+            String role,
+            String usernameEnv,
+            String passwordEnv
+    ) {
+        if (isBlank(username)) {
+            if (isProd()) {
+                throw new IllegalStateException(usernameEnv + " is required.");
+            }
+            log.warn("{} is not configured; skip bootstrap user creation.", usernameEnv);
+            return;
+        }
+
+        String normalizedUsername = username.trim();
+        User existing = userService.findByUsername(normalizedUsername);
+        if (existing != null) {
+            existing.setEmail(normalizedUsername);
+            existing.setNickname(nickname);
+            existing.setRole(role);
+            existing.setStatus(1);
+            userService.updateById(existing);
+            return;
+        }
+
+        if (isBlank(password)) {
+            if (isProd()) {
+                throw new IllegalStateException(passwordEnv + " is required.");
+            }
+            log.warn("{} is not configured; skip bootstrap user creation for {}.", passwordEnv, normalizedUsername);
+            return;
+        }
+        if (isProd() && isWeakBootstrapPassword(password)) {
+            throw new IllegalStateException(passwordEnv + " is too weak for production.");
+        }
+
         User user = new User();
-        user.setUsername(username);
-        user.setEmail(username);
+        user.setUsername(normalizedUsername);
+        user.setEmail(normalizedUsername);
         user.setPassword(passwordEncoder.encode(password));
-        user.setNickname("Super Admin");
-        user.setRole(PlatformRole.SUPER_ADMIN);
+        user.setNickname(nickname);
+        user.setRole(role);
         user.setStatus(1);
         userService.save(user);
-        log.info("Initial super admin created: {}", username);
+        log.info("Bootstrap user created: {}", normalizedUsername);
     }
 
     private boolean isProd() {

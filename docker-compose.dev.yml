@@ -9,7 +9,7 @@ services:
       - "3000:3000"
     volumes:
       - ./backend:/app
-      - rayflow_m2:/root/.m2
+      - m2:/root/.m2
     environment:
       - DB_HOST=postgres
       - DB_PORT=5432
@@ -22,16 +22,23 @@ services:
       - RAYFLOW_TIMEZONE=${RAYFLOW_TIMEZONE:-UTC}
       - JWT_SECRET=rayflow-dev-jwt-secret-at-least-32-bytes
       - RAYFLOW_SECRET_ENCRYPTION_KEY=rayflow-dev-secret-encryption-key
-      - RAYFLOW_ADMIN_USERNAME=admin
-      - RAYFLOW_ADMIN_PASSWORD=admin123
+      - RAYFLOW_SUPER_ADMIN_USERNAME=superadmin@rayflow.cn
+      - RAYFLOW_SUPER_ADMIN_PASSWORD=admin123
+      - RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME=admin@rayflow.cn
+      - RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=admin123
       - RAYFLOW_PREVIEW_CALLBACK_BASE_URL=http://backend:3000
       - RAYFLOW_PREVIEW_CALLBACK_TOKEN=rayflow-dev-preview-callback-token
-      - RAYFLOW_ARTIFACT_S3_ENDPOINT=http://rustfs:9000
-      - RAYFLOW_ARTIFACT_S3_ACCESS_KEY=rustfsadmin
-      - RAYFLOW_ARTIFACT_S3_SECRET_KEY=rustfsadmin
-      - RAYFLOW_ARTIFACT_S3_BUCKET=rayflow-artifacts
-      - RAYFLOW_ARTIFACT_S3_REGION=us-east-1
+      - RAYFLOW_ARTIFACT_S3_ENDPOINT=${RAYFLOW_ARTIFACT_S3_ENDPOINT:-http://rustfs:9000}
+      - RAYFLOW_ARTIFACT_S3_ACCESS_KEY=${RAYFLOW_ARTIFACT_S3_ACCESS_KEY:-rustfsadmin}
+      - RAYFLOW_ARTIFACT_S3_SECRET_KEY=${RAYFLOW_ARTIFACT_S3_SECRET_KEY:-rustfsadmin}
+      - RAYFLOW_ARTIFACT_S3_BUCKET=${RAYFLOW_ARTIFACT_S3_BUCKET:-rayflow-artifacts}
+      - RAYFLOW_ARTIFACT_S3_REGION=${RAYFLOW_ARTIFACT_S3_REGION:-us-east-1}
       - RAYFLOW_ARTIFACT_S3_PATH_STYLE=true
+      - RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME=内置
+      - RAYFLOW_BUILTIN_FLINK_REST_URL=http://flink-jobmanager:8081
+      - RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL=http://flink-sql-gateway:8083
+      - RAYFLOW_BUILTIN_FLINK_VERSION=2.3.0
+      - RAYFLOW_BUILTIN_FLINK_IMAGE=${FLINK_IMAGE:-flink:2.3.0}
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://localhost:3000/api/health >/dev/null || exit 1"]
       interval: 10s
@@ -120,7 +127,7 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - rayflow_pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U rayflow"]
       interval: 5s
@@ -149,12 +156,12 @@ services:
       - "9010:9000"
       - "9011:9001"
     environment:
-      RUSTFS_ACCESS_KEY: rustfsadmin
-      RUSTFS_SECRET_KEY: rustfsadmin
+      RUSTFS_ACCESS_KEY: ${RAYFLOW_ARTIFACT_S3_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_SECRET_KEY: ${RAYFLOW_ARTIFACT_S3_SECRET_KEY:-rustfsadmin}
       RUSTFS_CONSOLE_ENABLE: "true"
       TZ: Asia/Shanghai
     volumes:
-      - rayflow_rustfs_data:/data
+      - rustfs_data:/data
 
   rustfs-init:
     image: minio/mc:RELEASE.2025-05-21T01-59-54Z
@@ -164,9 +171,9 @@ services:
         condition: service_started
     entrypoint: >
       /bin/sh -c "
-        until mc alias set rayflow http://rustfs:9000 rustfsadmin rustfsadmin; do sleep 2; done &&
-        mc mb --ignore-existing rayflow/rayflow-artifacts &&
-        mc mb --ignore-existing rayflow/rayflow-lake
+        until mc alias set rayflow http://rustfs:9000 ${RAYFLOW_ARTIFACT_S3_ACCESS_KEY:-rustfsadmin} ${RAYFLOW_ARTIFACT_S3_SECRET_KEY:-rustfsadmin}; do sleep 2; done &&
+        mc mb --ignore-existing rayflow/${RAYFLOW_ARTIFACT_S3_BUCKET:-rayflow-artifacts} &&
+        mc mb --ignore-existing rayflow/${RAYFLOW_LAKE_S3_BUCKET:-rayflow-lake}
       "
 
   # Flink all-in-one: JobManager + TaskManager + SQL Gateway
@@ -194,11 +201,11 @@ services:
         taskmanager.numberOfTaskSlots: 4
         sql-gateway.endpoint.rest.address: 0.0.0.0
         sql-gateway.endpoint.rest.port: 8083
-        s3.endpoint: http://rustfs:9000
-        s3.access-key: rustfsadmin
-        s3.secret-key: rustfsadmin
+        s3.endpoint: ${RAYFLOW_ARTIFACT_S3_ENDPOINT:-http://rustfs:9000}
+        s3.access-key: ${RAYFLOW_ARTIFACT_S3_ACCESS_KEY:-rustfsadmin}
+        s3.secret-key: ${RAYFLOW_ARTIFACT_S3_SECRET_KEY:-rustfsadmin}
         s3.path.style.access: true
-        s3.region: us-east-1
+        s3.region: ${RAYFLOW_ARTIFACT_S3_REGION:-us-east-1}
     networks:
       default:
         aliases:
@@ -209,6 +216,6 @@ services:
         condition: service_completed_successfully
 
 volumes:
-  rayflow_pgdata:
-  rayflow_m2:
-  rayflow_rustfs_data:
+  pgdata:
+  m2:
+  rustfs_data:

@@ -16,8 +16,10 @@ RayFlow 开发环境主要由 Docker Compose 注入服务连接配置。系统�
 | `SPRING_PROFILES_ACTIVE` | `dev` | Spring Boot Profile。 |
 | `RAYFLOW_TIMEZONE` | `UTC` | 系统默认展示时区配置，持久化时间仍按 UTC 处理。 |
 | `JWT_SECRET` | 无 | JWT 签名密钥，生产必须显式配置。 |
-| `RAYFLOW_ADMIN_USERNAME` | 空 | 初始化管理员用户名。 |
-| `RAYFLOW_ADMIN_PASSWORD` | 空 | 初始化管理员密码。 |
+| `RAYFLOW_SUPER_ADMIN_USERNAME` | 空 | 平台超级管理员用户名。 |
+| `RAYFLOW_SUPER_ADMIN_PASSWORD` | 空 | 平台超级管理员密码。 |
+| `RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME` | 空 | default 租户管理员用户名。 |
+| `RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD` | 空 | default 租户管理员密码。 |
 | `RAYFLOW_PREVIEW_CALLBACK_BASE_URL` | 开发环境默认 `http://backend:3000` | SQL 查询预览结果回传地址，要求 Flink 运行时侧可访问。 |
 | `RAYFLOW_PREVIEW_CALLBACK_TOKEN` | `rayflow-preview-token` | 查询预览内部回传鉴权 Token。 |
 
@@ -41,6 +43,11 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 | `FLINK_REST_PORT` | `8081` | 生产 Compose 暴露 Flink REST 端口。 |
 | `FLINK_SQL_GATEWAY_PORT` | `8083` | 生产 Compose 暴露 SQL Gateway 端口。 |
 | `FLINK_SQL_RUNNER_JAR` | 空 | 可选，显式指定 RayFlow SQL Runner JAR 路径。一般开发环境无需配置。 |
+| `RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME` | `内置` | 系统启动时内置的 Flink 运行时名称。 |
+| `RAYFLOW_BUILTIN_FLINK_REST_URL` | `http://flink-jobmanager:8081` | 后端访问内置 Flink REST API 的地址。 |
+| `RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL` | `http://flink-sql-gateway:8083` | 后端访问内置 SQL Gateway 的地址。 |
+| `RAYFLOW_BUILTIN_FLINK_VERSION` | `2.3.0` | 内置 Flink 运行时版本。 |
+| `RAYFLOW_BUILTIN_FLINK_IMAGE` | `flink:2.3.0` | 内置 Flink 运行时镜像。 |
 
 ## 模型提供商
 

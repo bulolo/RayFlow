@@ -10,6 +10,7 @@ import com.rayflow.server.service.TenantUserService;
 import com.rayflow.server.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
@@ -25,6 +26,9 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
     private final TenantService tenantService;
     private final TenantUserService tenantUserService;
     private final UserService userService;
+
+    @Value("${rayflow.default-tenant.admin.username:}")
+    private String defaultTenantAdminUsername;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -61,12 +65,19 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
                 membership.setUserId(user.getId());
                 membership.setTenantRole(resolveTenantRole(user));
                 tenantUserService.save(membership);
+            } else {
+                tenantUserService.lambdaUpdate()
+                        .eq(TenantUser::getTenantId, tenant.getId())
+                        .eq(TenantUser::getUserId, user.getId())
+                        .set(TenantUser::getTenantRole, resolveTenantRole(user))
+                        .update();
             }
         }
     }
 
-    private static String resolveTenantRole(User user) {
-        if (PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole())) {
+    private String resolveTenantRole(User user) {
+        if (defaultTenantAdminUsername != null
+                && defaultTenantAdminUsername.equalsIgnoreCase(user.getUsername())) {
             return TenantRole.ADMIN;
         }
         return TenantRole.MEMBER;

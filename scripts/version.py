@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ==============================================================================
 # RayFlow DevOps 版本控制引擎
-# 一键修改前端、后端 Java pom 及 Makefile 的发布版本号
+# 一键修改前端、后端 Java pom、Compose 默认镜像 tag 及 Makefile 的发布版本号
 # ==============================================================================
 import os
 import re
@@ -90,7 +90,7 @@ def set_version(version):
     # 3. Makefile set-version 帮助说明中的版本示例变更
     if update_file(
         'Makefile',
-        r'make set-version v=[\d.]+(?:-SNAPSHOT)?',
+        r'make set-version v=[A-Za-z0-9][A-Za-z0-9._-]*',
         f'make set-version v={v_num}',
     ):
         print("✅ Updated: Makefile (help set-version example)")
@@ -103,13 +103,32 @@ def set_version(version):
     ):
         print("✅ Updated: application.yml (rayflow.version fallback)")
 
+    for java_path in [
+        'backend/rayflow-server/src/main/java/com/rayflow/server/controller/HealthController.java',
+        'backend/rayflow-server/src/main/java/com/rayflow/server/config/SwaggerConfig.java',
+    ]:
+        if update_file(
+            java_path,
+            r'\$\{rayflow\.version:[^}]+\}',
+            f'${{rayflow.version:{v_num}}}',
+        ):
+            print(f"✅ Updated: {java_path} (rayflow.version fallback)")
+
     # 5. docker-compose.dev.yml 中的 App 版本环境变量变更
     if update_file(
         'docker-compose.dev.yml',
-        r'- NEXT_PUBLIC_APP_VERSION=[\d.]+',
+        r'- NEXT_PUBLIC_APP_VERSION=[A-Za-z0-9][A-Za-z0-9._-]*',
         f'- NEXT_PUBLIC_APP_VERSION={v_num}',
     ):
         print(f"✅ Updated: docker-compose.dev.yml (NEXT_PUBLIC_APP_VERSION → {v_num})")
+
+    # 6. 静态站点生产 Compose 的默认镜像 tag
+    if update_file(
+        'deploy/docker-compose.static.yml',
+        r'DOCKER_IMAGE_TAG:-[^}]+',
+        f'DOCKER_IMAGE_TAG:-{v_num}',
+    ):
+        print(f"✅ Updated: deploy/docker-compose.static.yml (DOCKER_IMAGE_TAG fallback → {v_num})")
 
     print(f"\n🎉 Done. RayFlow version is now successfully set to {v_num}")
 

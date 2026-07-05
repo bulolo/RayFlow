@@ -224,7 +224,7 @@ make dev-up
 > **关于 `make dev-init`**: 它会从模板重新拷贝覆盖 `backend/.env`，如果您之前配置过，后续启动请直接使用 `make dev-up`。
 
 服务启动完毕后，可在本地浏览器访问以下入口：
-* 🎯 **Admin 控制台**: http://localhost:8080 (通过 Nginx 映射，用户名: `admin` / 密码: `admin123`)
+* 🎯 **Admin 控制台**: http://localhost:8080 (通过 Nginx 映射，超级管理员: `superadmin@rayflow.cn` / `admin123`，default 租户管理员: `admin@rayflow.cn` / `admin123`)
 * 📚 **Docs 文档站**: http://localhost:8003
 * 🌐 **Website 官网**: 默认不启动；按需执行 `docker compose -f docker-compose.dev.yml --profile website up website`
 * 🚀 **后端 API (直连)**: http://localhost:3000
@@ -243,7 +243,8 @@ make dev-up
 | `make dev-init` | **配置初始化**：自动检测并生成 `backend/.env` 本地开发配置文件。 |
 | `make dev-up` | **启动开发主链路**：前台一键构建并启动 Postgres、Redis、Backend、Admin、Docs、Nginx、Flink，聚合输出日志。 |
 | `make dev-down` | **停止服务**：停止开发容器，保留数据卷，下一次启动时数据库数据不丢失。 |
-| `make dev-clean` | **深度重置开发环境**：停止容器并**彻底删除所有数据卷**（⚠️ Postgres 库数据将清空丢失，危险操作）。 |
+| `make dev-clean` | **清理开发业务数据**：停止容器并删除 Postgres、RustFS 数据卷，保留 Maven 依赖缓存。 |
+| `make dev-purge` | **彻底重置开发环境**：停止容器并删除所有开发数据卷和 Maven 依赖缓存。 |
 | `make build-admin` | **编译前端**：触发 Next.js 的生产编译与打包检查，验证代码的类型安全。 |
 | `make build-docs` | **构建文档站**：本地构建 VitePress 静态文档资源。 |
 | `make run-docs` | **运行文档站**：本地启动 VitePress 开发服务。 |

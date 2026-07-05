@@ -16,8 +16,10 @@ services:
       - RAYFLOW_TIMEZONE=${RAYFLOW_TIMEZONE:-UTC}
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
       - RAYFLOW_SECRET_ENCRYPTION_KEY=${RAYFLOW_SECRET_ENCRYPTION_KEY:?RAYFLOW_SECRET_ENCRYPTION_KEY is required}
-      - RAYFLOW_ADMIN_USERNAME=${RAYFLOW_ADMIN_USERNAME:-}
-      - RAYFLOW_ADMIN_PASSWORD=${RAYFLOW_ADMIN_PASSWORD:-}
+      - RAYFLOW_SUPER_ADMIN_USERNAME=${RAYFLOW_SUPER_ADMIN_USERNAME:?RAYFLOW_SUPER_ADMIN_USERNAME is required}
+      - RAYFLOW_SUPER_ADMIN_PASSWORD=${RAYFLOW_SUPER_ADMIN_PASSWORD:?RAYFLOW_SUPER_ADMIN_PASSWORD is required}
+      - RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME=${RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME:?RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME is required}
+      - RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=${RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD:?RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD is required}
       - RAYFLOW_PREVIEW_CALLBACK_BASE_URL=${RAYFLOW_PREVIEW_CALLBACK_BASE_URL:-}
       - RAYFLOW_PREVIEW_CALLBACK_TOKEN=${RAYFLOW_PREVIEW_CALLBACK_TOKEN:?RAYFLOW_PREVIEW_CALLBACK_TOKEN is required}
       - RAYFLOW_ARTIFACT_S3_ENDPOINT=${RAYFLOW_ARTIFACT_S3_ENDPOINT:-http://rustfs:9000}
@@ -25,6 +27,11 @@ services:
       - RAYFLOW_ARTIFACT_S3_SECRET_KEY=${RAYFLOW_ARTIFACT_S3_SECRET_KEY:?RAYFLOW_ARTIFACT_S3_SECRET_KEY is required}
       - RAYFLOW_ARTIFACT_S3_BUCKET=${RAYFLOW_ARTIFACT_S3_BUCKET:-rayflow-artifacts}
       - RAYFLOW_ARTIFACT_S3_REGION=${RAYFLOW_ARTIFACT_S3_REGION:-us-east-1}
+      - RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME=${RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME:-内置}
+      - RAYFLOW_BUILTIN_FLINK_REST_URL=${RAYFLOW_BUILTIN_FLINK_REST_URL:-http://flink-jobmanager:8081}
+      - RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL=${RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL:-http://flink-sql-gateway:8083}
+      - RAYFLOW_BUILTIN_FLINK_VERSION=${RAYFLOW_BUILTIN_FLINK_VERSION:-2.3.0}
+      - RAYFLOW_BUILTIN_FLINK_IMAGE=${FLINK_IMAGE:-flink:2.3.0}
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://localhost:3000/api/health >/dev/null || exit 1"]
@@ -77,7 +84,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     command: ["postgres", "-c", "timezone=UTC"]
     volumes:
-      - rayflow_pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U rayflow"]
@@ -108,7 +115,7 @@ services:
       RUSTFS_CONSOLE_ENABLE: "true"
       TZ: ${RAYFLOW_TIMEZONE:-UTC}
     volumes:
-      - rayflow_rustfs_data:/data
+      - rustfs_data:/data
 
   rustfs-init:
     image: minio/mc:RELEASE.2025-05-21T01-59-54Z
@@ -163,5 +170,5 @@ services:
         condition: service_completed_successfully
 
 volumes:
-  rayflow_pgdata:
-  rayflow_rustfs_data:
+  pgdata:
+  rustfs_data:

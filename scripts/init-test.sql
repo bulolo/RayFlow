@@ -284,55 +284,6 @@ WHERE NOT EXISTS (
     AND t.tenant_id = :default_tenant_id
 );
 
--- ------------------------------------------------------------------------------
--- Flink 运行时
--- ------------------------------------------------------------------------------
-UPDATE rf_flink_cluster
-SET
-  cluster_type = 'standalone',
-  address = 'http://flink-jobmanager:8081',
-  gateway_address = 'http://flink-sql-gateway:8083',
-  status = 'RUNNING',
-  flink_version = '2.3.0',
-  description = '内置 Flink Runtime',
-  gateway_status = 'RUNNING',
-  cluster_scope = 'PLATFORM',
-  tenant_id = NULL,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
-WHERE cluster_name = '内置'
-  AND cluster_scope = 'PLATFORM';
-
-INSERT INTO rf_flink_cluster (
-  cluster_name,
-  cluster_type,
-  address,
-  gateway_address,
-  status,
-  flink_version,
-  description,
-  gateway_status,
-  cluster_scope,
-  tenant_id
-)
-SELECT
-  '内置',
-  'standalone',
-  'http://flink-jobmanager:8081',
-  'http://flink-sql-gateway:8083',
-  'RUNNING',
-  '2.3.0',
-  '内置 Flink Runtime',
-  'RUNNING',
-  'PLATFORM',
-  NULL
-WHERE NOT EXISTS (
-  SELECT 1
-  FROM rf_flink_cluster c
-  WHERE c.cluster_name = '内置'
-    AND c.cluster_scope = 'PLATFORM'
-);
-
 SELECT id AS platform_cluster_id
 FROM rf_flink_cluster
 WHERE cluster_name = '内置'
