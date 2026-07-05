@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 0.0.3
+ * OpenAPI spec version: 0.0.4
  */
 export interface VariableRequest {
   /**
@@ -509,6 +509,8 @@ export interface FlinkJobRequest {
      */
   targetFlinkVersion?: string;
   dependencyRefs?: string;
+  alertChannelId?: number;
+  alertRule?: string;
 }
 
 export interface FlinkJarResourceRequest {
@@ -661,6 +663,8 @@ export interface FlinkJobResponse {
   targetFlinkVersion?: string;
   dependencyRefs?: string;
   description?: string;
+  alertChannelId?: number;
+  alertRule?: string;
   createdAt?: string;
   updatedAt?: string;
 }

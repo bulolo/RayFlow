@@ -238,6 +238,95 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
         }
     }
 
+    /**
+     * 发送特定渠道的告警消息
+     */
+    public void sendAlert(Long channelId, String title, String content) {
+        if (channelId == null) {
+            return;
+        }
+        NotificationChannel channel = getById(channelId);
+        if (channel == null) {
+            log.warn("Notification channel not found for id {}", channelId);
+            return;
+        }
+        if (channel.getEnabled() == null || channel.getEnabled() == 0) {
+            log.info("Notification channel id={} is disabled, skip alert", channelId);
+            return;
+        }
+        try {
+            sendNotification(channel, title, content);
+        } catch (Exception e) {
+            log.error("Failed to send alert to channel id={}, name={}: {}", channel.getId(), channel.getName(), e.getMessage());
+        }
+    }
+
+    /**
+     * 发送租户级别的告警消息到所有启用的告警渠道中
+     */
+    public void sendAlertForTenant(Long tenantId, String title, String content) {
+        List<NotificationChannel> enabledChannels = lambdaQuery()
+                .eq(NotificationChannel::getTenantId, tenantId)
+                .eq(NotificationChannel::getEnabled, 1)
+                .list();
+        if (enabledChannels.isEmpty()) {
+            log.info("No enabled notification channel found for tenant {}", tenantId);
+            return;
+        }
+        for (NotificationChannel channel : enabledChannels) {
+            try {
+                sendNotification(channel, title, content);
+            } catch (Exception e) {
+                log.error("Failed to send alert to channel id={}, name={}: {}", channel.getId(), channel.getName(), e.getMessage());
+            }
+        }
+    }
+
+    private void sendNotification(NotificationChannel channel, String title, String content) throws Exception {
+        if ("inapp".equals(channel.getType())) {
+            log.info("[InApp Notification] {}: {}", title, content);
+            return;
+        }
+        Map<String, String> config = readConfig(channel.getConfigJson());
+        String webhookUrl = config.get("webhook_url");
+        if (!StringUtils.hasText(webhookUrl)) {
+            log.warn("Webhook URL is empty for channel id={}", channel.getId());
+            return;
+        }
+        String requestUrl = buildDingtalkUrl(channel.getType(), webhookUrl, config.get("secret"));
+        String body = buildPayload(channel.getType(), title, content);
+        HttpRequest request = HttpRequest.newBuilder(URI.create(requestUrl))
+                .timeout(Duration.ofSeconds(5))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new RuntimeException("HTTP Status Code: " + response.statusCode() + ", response: " + response.body());
+        }
+    }
+
+    private String buildPayload(String type, String title, String content) throws JsonProcessingException {
+        String formattedContent = title + "\n" + content;
+        Map<String, Object> payload;
+        switch (type) {
+            case "feishu" -> payload = Map.of(
+                    "msg_type", "text",
+                    "content", Map.of("text", formattedContent)
+            );
+            case "wecom", "dingtalk" -> payload = Map.of(
+                    "msgtype", "text",
+                    "text", Map.of("content", formattedContent)
+            );
+            case "webhook" -> payload = Map.of(
+                    "title", title,
+                    "message", content
+            );
+            default -> throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "暂不支持当前渠道类型: " + type);
+        }
+        return objectMapper.writeValueAsString(payload);
+    }
+
     private String buildTestPayload(String type) throws JsonProcessingException {
         String content = "[RayFlow] 告警渠道测试成功";
         Map<String, Object> payload;

@@ -34,6 +34,12 @@ public class FlinkJob {
     /** Flink 运行时 ID */
     private Long clusterId;
 
+    /** 告警通知渠道 ID */
+    private Long alertChannelId;
+
+    /** 告警触发策略（以逗号分隔，如 FAILED,CANCELED,FINISHED） */
+    private String alertRule = "FAILED";
+
     /** Flink Job ID (运行后分配) */
     private String flinkJobId;
 

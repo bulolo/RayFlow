@@ -6,6 +6,7 @@ import {
   type FlinkJobResponse,
   type FlinkJobRequest,
   useListFlinkJarResources,
+  useListNotificationChannels,
 } from '@/shared/api/generated';
 import { Button, Field, SelectField, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
@@ -246,6 +247,35 @@ export function SettingsPanel({
     [activeJarResources],
   );
 
+  const channels = useListNotificationChannels({ is_pager: 0 }, { query: { enabled: hasToken } });
+  const channelOptions = useMemo(
+    () => [
+      { label: '不启用告警渠道', value: '' },
+      ...(channels.data?.list ?? [])
+        .filter((channel) => channel.enabled !== false && channel.id)
+        .map((channel) => ({
+          label: `${channel.name} (${channel.type})`,
+          value: String(channel.id),
+        })),
+    ],
+    [channels.data?.list],
+  );
+
+  const alertRules = useMemo(
+    () => new Set((draft.alertRule ?? 'FAILED').split(',').map((s) => s.trim()).filter(Boolean)),
+    [draft.alertRule]
+  );
+
+  function toggleAlertRule(rule: string) {
+    const nextRules = new Set(alertRules);
+    if (nextRules.has(rule)) {
+      nextRules.delete(rule);
+    } else {
+      nextRules.add(rule);
+    }
+    onChange({ ...draft, alertRule: Array.from(nextRules).join(',') });
+  }
+
   const selectedJarResourceUri = useMemo(
     () => jarResourceOptions.some((option) => option.value && option.value === draft.jarUri) ? draft.jarUri ?? '' : '',
     [draft.jarUri, jarResourceOptions],
@@ -287,6 +317,41 @@ export function SettingsPanel({
             ...clusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') })),
           ]}
         />
+        <SelectField
+          label="告警通知渠道"
+          value={String(draft.alertChannelId ?? '')}
+          onValueChange={(value) => {
+            const channelId = Number(value) || undefined;
+            onChange({
+              ...draft,
+              alertChannelId: channelId,
+              alertRule: channelId ? (draft.alertRule || 'FAILED') : '',
+            });
+          }}
+          options={channelOptions}
+        />
+        {draft.alertChannelId ? (
+          <div>
+            <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">告警策略</div>
+            <div className="flex flex-wrap gap-4 rounded-lg border border-border bg-slate-50/50 p-2.5">
+              {[
+                { label: '运行失败', value: 'FAILED' },
+                { label: '作业取消', value: 'CANCELED' },
+                { label: '运行完成', value: 'FINISHED' },
+              ].map((item) => (
+                <label key={item.value} className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    className="h-3.5 w-3.5 rounded border-border text-primary focus:ring-primary/20"
+                    checked={alertRules.has(item.value)}
+                    onChange={() => toggleAlertRule(item.value)}
+                  />
+                  <span>{item.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {draft.jobType === 'SQL' ? (
           <SelectField
             label="提交方式"

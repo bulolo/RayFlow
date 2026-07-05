@@ -221,6 +221,8 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         runtime.setSubmitType(source.getSubmitType());
         runtime.setExecutionMode(source.getExecutionMode());
         runtime.setClusterId(source.getClusterId());
+        runtime.setAlertChannelId(source.getAlertChannelId());
+        runtime.setAlertRule(source.getAlertRule());
         runtime.setFlinkJobId(source.getFlinkJobId());
         runtime.setStatus(source.getStatus());
         runtime.setContent("SQL".equalsIgnoreCase(source.getJobType())

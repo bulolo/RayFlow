@@ -114,12 +114,14 @@ export function StarRocksConnectionsPanel() {
     if (!selectedConnection?.id) return;
     try {
       const ok = await checkConnection.mutateAsync({ id: selectedConnection.id });
+      await starrocks.refetch();
       if (ok) {
         toast.success(`StarRocks 连接「${selectedConnection.connectionName}」连通正常`);
         return;
       }
       toast.error(`StarRocks 连接「${selectedConnection.connectionName}」连通失败`);
     } catch (error) {
+      await starrocks.refetch();
       toast.error(getErrorMessage(error, '检测 StarRocks 连接失败'));
     }
   }

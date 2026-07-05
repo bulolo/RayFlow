@@ -1,8 +1,13 @@
 'use client';
 
+import { useMemo } from 'react';
 import { Camera, CheckSquare, Loader2, Pencil, Play, Square, Trash2, X } from 'lucide-react';
-import type { FlinkJobResponse } from '@/shared/api/generated';
+import {
+  type FlinkJobResponse,
+  useListNotificationChannels,
+} from '@/shared/api/generated';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
+import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 import { Badge, Button, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
 import { normalizeGroupPath } from '@/features/development/lib/job-groups';
@@ -24,11 +29,12 @@ function jobStatusLabel(status?: string) {
 }
 
 function jobStatusTone(status?: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
-  if (status === 'RUNNING' || status === 'FINISHED') return 'success';
+  if (status === 'RUNNING') return 'success';
+  if (status === 'FINISHED') return 'info';
   if (status === 'CREATED' || status === 'PENDING') return 'warning';
   if (status === 'FAILED' || status === 'ERROR') return 'danger';
   if (status === 'CANCELED' || status === 'CANCELLED' || status === 'STOPPED') return 'neutral';
-  return 'info';
+  return 'neutral';
 }
 
 function jobTypeLabel(type?: string) {
@@ -106,6 +112,17 @@ export function JobOpsView({
   onSelectionModeChange: (enabled: boolean) => void;
   totalJobs: number;
 }) {
+  const hasToken = useAuthTokenState();
+  const channels = useListNotificationChannels({ is_pager: 0 }, { query: { enabled: hasToken } });
+  const channelMap = useMemo(() => {
+    const map = new Map<number, string>();
+    (channels.data?.list ?? []).forEach((channel) => {
+      if (channel.id) {
+        map.set(channel.id, channel.name ?? '');
+      }
+    });
+    return map;
+  }, [channels.data?.list]);
   const selectableIds = jobs.map((job) => job.id).filter((id): id is number => Boolean(id));
   const allCurrentPageSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedJobIds.includes(id));
   const selectedRunningJobs = selectedJobs.filter((job) => job.status === 'RUNNING');
@@ -167,6 +184,7 @@ export function JobOpsView({
                 <th className="px-5 py-3 font-semibold">运行时</th>
                 <th className="px-5 py-3 font-semibold">并行度</th>
                 <th className="px-5 py-3 font-semibold">提交方式</th>
+                <th className="px-5 py-3 font-semibold">告警</th>
                 <th className="px-5 py-3 font-semibold">Flink Job ID</th>
                 <th className="px-5 py-3 text-right font-semibold">操作</th>
               </tr>
@@ -224,6 +242,21 @@ export function JobOpsView({
                     </td>
                     <td className="px-5 py-3 text-xs font-semibold text-slate-500">{job.parallelism ?? 1}</td>
                     <td className="px-5 py-3 text-xs font-semibold text-slate-500">{submitTypeLabel(job.submitType)}</td>
+                    <td className="max-w-[150px] px-5 py-3 text-xs">
+                      {job.alertChannelId ? (
+                        <div className="truncate font-semibold text-slate-600">
+                          {channelMap.get(job.alertChannelId) || '已启用'}
+                          <span className="ml-1 text-[10px] font-bold text-muted-foreground">
+                            ({(job.alertRule || 'FAILED').split(',').map(r => {
+                              const ruleLabels: Record<string, string> = { FAILED: '失败', CANCELED: '取消', FINISHED: '完成' };
+                              return ruleLabels[r.trim()] || r.trim();
+                            }).join('/')})
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-slate-400 font-medium">未配置</span>
+                      )}
+                    </td>
                     {(() => {
                       const address = job.clusterId ? clusterAddressById.get(job.clusterId) : undefined;
                       if (job.flinkJobId && address) {

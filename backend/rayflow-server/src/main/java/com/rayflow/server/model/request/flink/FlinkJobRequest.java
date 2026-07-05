@@ -57,4 +57,8 @@ public class FlinkJobRequest {
     private String targetFlinkVersion;
 
     private String dependencyRefs;
+
+    private Long alertChannelId;
+
+    private String alertRule = "FAILED";
 }

@@ -99,14 +99,21 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
         Properties properties = new Properties();
         properties.setProperty("user", connection.getUsername() == null ? "" : connection.getUsername().trim());
         properties.setProperty("password", connection.getPassword() == null ? "" : secretCipher.decrypt(connection.getPassword()));
+        boolean ok = false;
         try (Connection jdbcConnection = DriverManager.getConnection(jdbcUrl, properties);
              Statement statement = jdbcConnection.createStatement()) {
             statement.execute("SELECT 1");
-            return true;
+            ok = true;
         } catch (Exception e) {
             log.warn("Failed to login to StarRocks FE: {}:{}/{}", host, port, database, e);
-            return false;
+            ok = false;
         }
+        String nextStatus = ok ? "ACTIVE" : "UNREACHABLE";
+        if (!nextStatus.equals(connection.getStatus())) {
+            connection.setStatus(nextStatus);
+            updateById(connection);
+        }
+        return ok;
     }
 
     private void validateConnection(StarRocksConnection connection, Long currentId) {

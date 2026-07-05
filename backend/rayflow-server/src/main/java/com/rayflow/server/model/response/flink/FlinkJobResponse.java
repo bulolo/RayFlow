@@ -30,6 +30,8 @@ public class FlinkJobResponse {
     private String targetFlinkVersion;
     private String dependencyRefs;
     private String description;
+    private Long alertChannelId;
+    private String alertRule;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -55,6 +57,8 @@ public class FlinkJobResponse {
                 .targetFlinkVersion(job.getTargetFlinkVersion())
                 .dependencyRefs(job.getDependencyRefs())
                 .description(job.getDescription())
+                .alertChannelId(job.getAlertChannelId())
+                .alertRule(job.getAlertRule())
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
                 .build();

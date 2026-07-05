@@ -85,33 +85,43 @@ public class FlussClusterService extends ServiceImpl<FlussClusterMapper, FlussCl
     public boolean checkCluster(Long id) {
         FlussCluster cluster = getRequired(id);
         String servers = cluster.getBootstrapServers();
+        boolean ok = true;
         if (servers == null || servers.isBlank()) {
-            return false;
-        }
-        
-        for (String server : servers.split(",")) {
-            String trimmedServer = server.trim();
-            if (trimmedServer.isBlank()) {
-                return false;
-            }
-            String[] parts = trimmedServer.split(":");
-            String host = parts[0].trim();
-            int port = 9123;
-            if (host.isBlank() || parts.length > 2) {
-                return false;
-            }
-            if (parts.length == 2) {
-                try {
-                    port = Integer.parseInt(parts[1].trim());
-                } catch (NumberFormatException e) {
-                    return false;
+            ok = false;
+        } else {
+            for (String server : servers.split(",")) {
+                String trimmedServer = server.trim();
+                if (trimmedServer.isBlank()) {
+                    ok = false;
+                    break;
+                }
+                String[] parts = trimmedServer.split(":");
+                String host = parts[0].trim();
+                int port = 9123;
+                if (host.isBlank() || parts.length > 2) {
+                    ok = false;
+                    break;
+                }
+                if (parts.length == 2) {
+                    try {
+                        port = Integer.parseInt(parts[1].trim());
+                    } catch (NumberFormatException e) {
+                        ok = false;
+                        break;
+                    }
+                }
+                if (!checkServer(host, port)) {
+                    ok = false;
+                    break;
                 }
             }
-            if (!checkServer(host, port)) {
-                return false;
-            }
         }
-        return true;
+        String nextStatus = ok ? "ACTIVE" : "UNREACHABLE";
+        if (!nextStatus.equals(cluster.getStatus())) {
+            cluster.setStatus(nextStatus);
+            updateById(cluster);
+        }
+        return ok;
     }
 
     private boolean checkServer(String host, int port) {

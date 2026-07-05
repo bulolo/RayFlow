@@ -96,13 +96,23 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
 
     public boolean checkCatalog(Long id) {
         PaimonCatalog catalog = getRequiredStorage(id);
-        if (catalog.getWarehouse() != null && catalog.getWarehouse().startsWith("s3://")) {
-            return checkS3Warehouse(catalog);
+        boolean ok = false;
+        try {
+            if (catalog.getWarehouse() != null && catalog.getWarehouse().startsWith("s3://")) {
+                ok = checkS3Warehouse(catalog);
+            } else if (catalog.getWarehouse() != null && catalog.getWarehouse().startsWith("file://")) {
+                ok = java.nio.file.Files.exists(Path.of(URI.create(catalog.getWarehouse())));
+            }
+        } catch (Exception e) {
+            log.warn("Check catalog failed for id={}: {}", id, e.getMessage());
+            ok = false;
         }
-        if (catalog.getWarehouse() != null && catalog.getWarehouse().startsWith("file://")) {
-            return java.nio.file.Files.exists(Path.of(URI.create(catalog.getWarehouse())));
+        String nextStatus = ok ? "ACTIVE" : "UNREACHABLE";
+        if (!nextStatus.equals(catalog.getStatus())) {
+            catalog.setStatus(nextStatus);
+            updateById(catalog);
         }
-        return false;
+        return ok;
     }
 
     private void validateCatalog(PaimonCatalog catalog, Long currentId) {

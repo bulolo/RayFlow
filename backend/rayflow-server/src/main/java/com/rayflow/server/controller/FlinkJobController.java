@@ -122,6 +122,8 @@ public class FlinkJobController {
         job.setJarUri(request.getJarUri());
         job.setTargetFlinkVersion(request.getTargetFlinkVersion());
         job.setDependencyRefs(request.getDependencyRefs());
+        job.setAlertChannelId(request.getAlertChannelId());
+        job.setAlertRule(request.getAlertRule() != null ? request.getAlertRule() : "FAILED");
         return job;
     }
 }

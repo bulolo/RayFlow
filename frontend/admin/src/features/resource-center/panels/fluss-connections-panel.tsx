@@ -155,12 +155,14 @@ export function FlussConnectionsPanel() {
     if (!selectedCluster?.id) return;
     try {
       const ok = await checkCluster.mutateAsync({ id: selectedCluster.id });
+      await clusters.refetch();
       if (ok) {
         toast.success(`Fluss 集群「${selectedCluster.clusterName}」连通正常`);
         return;
       }
       toast.error(`Fluss 集群「${selectedCluster.clusterName}」连通失败`);
     } catch (error) {
+      await clusters.refetch();
       toast.error(getErrorMessage(error, '检测 Fluss 集群失败'));
     }
   }

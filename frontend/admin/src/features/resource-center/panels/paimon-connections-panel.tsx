@@ -111,12 +111,14 @@ export function PaimonConnectionsPanel() {
     if (!selectedCatalog?.id) return;
     try {
       const ok = await checkCatalog.mutateAsync({ id: selectedCatalog.id });
+      await paimon.refetch();
       if (ok) {
         toast.success(`Paimon Catalog「${selectedCatalog.catalogName}」S3 连通正常`);
         return;
       }
       toast.error(`Paimon Catalog「${selectedCatalog.catalogName}」S3 连通失败`);
     } catch (error) {
+      await paimon.refetch();
       toast.error(getErrorMessage(error, '检测 Paimon Catalog 失败'));
     }
   }
@@ -179,7 +181,14 @@ export function PaimonConnectionsPanel() {
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                     )}
                   >
-                    <span className="min-w-0 truncate font-bold text-slate-900">{row.catalogName}</span>
+                    <div className="min-w-0 flex flex-col justify-center">
+                      <span className="truncate font-bold text-slate-900">{row.catalogName}</span>
+                      {row.description ? (
+                        <span className="truncate text-xs text-slate-400 font-medium mt-0.5" title={row.description}>
+                          {row.description}
+                        </span>
+                      ) : null}
+                    </div>
                     <span className="min-w-0 truncate text-slate-600">{row.metastoreType}</span>
                     <span className="min-w-0 truncate text-slate-600">{getPaimonEndpoint(row.options) ?? '-'}</span>
                     <span className="min-w-0 truncate text-slate-600">{row.warehouse}</span>
@@ -206,6 +215,7 @@ export function PaimonConnectionsPanel() {
         </div>
         <div className="mt-4 space-y-3">
           {[
+            ['描述', selectedCatalog?.description ?? '-'],
             ['Metastore', selectedCatalog?.metastoreType ?? '-'],
             ['S3 Endpoint', getPaimonEndpoint(selectedCatalog?.options) ?? '-'],
             ['Warehouse', selectedCatalog?.warehouse ?? '-'],
