@@ -17,7 +17,6 @@
 | `GET` | `/flink/jobs` | 查询作业列表。 |
 | `GET` | `/flink/jobs/{id}` | 查询作业详情。 |
 | `POST` | `/flink/jobs` | 创建作业记录。 |
-| `POST` | `/flink/jobs:submit` | 创建并启动作业。 |
 | `POST` | `/flink/jobs/{id}:start` | 启动作业。 |
 | `PUT` | `/flink/jobs/{id}` | 更新作业。 |
 | `POST` | `/flink/jobs/{id}:cancel` | 取消作业。 |

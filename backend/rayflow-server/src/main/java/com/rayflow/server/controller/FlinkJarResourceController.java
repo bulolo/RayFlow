@@ -12,7 +12,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.BeanUtils;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -94,7 +93,12 @@ public class FlinkJarResourceController {
 
     private static FlinkJarResource toEntity(FlinkJarResourceRequest request) {
         FlinkJarResource resource = new FlinkJarResource();
-        BeanUtils.copyProperties(request, resource);
+        resource.setResourceName(request.getResourceName());
+        resource.setResourceVersion(request.getResourceVersion());
+        resource.setCompatibleFlinkVersion(request.getCompatibleFlinkVersion());
+        resource.setStorageUri(request.getStorageUri());
+        resource.setChecksum(request.getChecksum());
+        resource.setStatus(request.getStatus());
         return resource;
     }
 }

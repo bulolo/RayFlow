@@ -195,7 +195,16 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
             return null;
         }
         PaimonCatalog copy = new PaimonCatalog();
-        org.springframework.beans.BeanUtils.copyProperties(catalog, copy);
+        copy.setId(catalog.getId());
+        copy.setCatalogName(catalog.getCatalogName());
+        copy.setWarehouse(catalog.getWarehouse());
+        copy.setMetastoreType(catalog.getMetastoreType());
+        copy.setStatus(catalog.getStatus());
+        copy.setDescription(catalog.getDescription());
+        copy.setTenantId(catalog.getTenantId());
+        copy.setCreatedAt(catalog.getCreatedAt());
+        copy.setUpdatedAt(catalog.getUpdatedAt());
+        copy.setDeleted(catalog.getDeleted());
         Map<String, String> options = readOptions(catalog);
         for (String key : secretOptionKeys()) {
             if (options.containsKey(key) && options.get(key) != null && !options.get(key).isBlank()) {

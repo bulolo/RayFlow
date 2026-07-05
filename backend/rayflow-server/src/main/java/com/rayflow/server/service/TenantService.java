@@ -35,8 +35,12 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
                     .orderByAsc(Tenant::getId)
                     .list();
         }
+        List<Long> tenantIds = tenantIdsForUser(userId);
+        if (tenantIds.isEmpty()) {
+            return List.of();
+        }
         return lambdaQuery()
-                .inSql(Tenant::getId, "SELECT tenant_id FROM rf_tenant_user WHERE deleted = 0 AND user_id = " + userId)
+                .in(Tenant::getId, tenantIds)
                 .orderByAsc(Tenant::getId)
                 .list();
     }
@@ -144,9 +148,27 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
                         .like(Tenant::getStatus, normalizedKeyword))
                 .orderByAsc(Tenant::getId);
         if (!isPlatformAdmin(user)) {
-            query.inSql(Tenant::getId, "SELECT tenant_id FROM rf_tenant_user WHERE deleted = 0 AND user_id = " + userId);
+            List<Long> tenantIds = tenantIdsForUser(userId);
+            if (tenantIds.isEmpty()) {
+                query.eq(Tenant::getId, -1L);
+            } else {
+                query.in(Tenant::getId, tenantIds);
+            }
         }
         return query;
+    }
+
+    private List<Long> tenantIdsForUser(Long userId) {
+        if (userId == null) {
+            return List.of();
+        }
+        return tenantUserService.lambdaQuery()
+                .eq(TenantUser::getUserId, userId)
+                .list()
+                .stream()
+                .map(TenantUser::getTenantId)
+                .distinct()
+                .toList();
     }
 
     private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<Tenant> buildPlatformTenantQuery(String keyword) {

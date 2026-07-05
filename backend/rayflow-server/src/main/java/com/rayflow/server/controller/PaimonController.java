@@ -13,7 +13,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -85,7 +84,12 @@ public class PaimonController {
 
     private static PaimonCatalog toEntity(PaimonCatalogRequest request) {
         PaimonCatalog catalog = new PaimonCatalog();
-        BeanUtils.copyProperties(request, catalog);
+        catalog.setCatalogName(request.getCatalogName());
+        catalog.setWarehouse(request.getWarehouse());
+        catalog.setMetastoreType(request.getMetastoreType());
+        catalog.setOptions(request.getOptions());
+        catalog.setStatus(request.getStatus());
+        catalog.setDescription(request.getDescription());
         return catalog;
     }
 }

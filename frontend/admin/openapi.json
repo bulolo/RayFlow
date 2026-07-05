@@ -3965,58 +3965,7 @@
           "Flink Job Management"
         ],
         "summary": "创建作业",
-        "operationId": "submitFlinkJob",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkJobRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/jobs:submit": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "创建并启动作业",
-        "operationId": "submitAndStartFlinkJob",
+        "operationId": "createFlinkJob",
         "requestBody": {
           "content": {
             "application/json": {

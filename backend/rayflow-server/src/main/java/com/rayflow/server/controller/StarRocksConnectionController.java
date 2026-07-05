@@ -12,7 +12,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -84,7 +83,14 @@ public class StarRocksConnectionController {
 
     private static StarRocksConnection toEntity(StarRocksConnectionRequest request) {
         StarRocksConnection connection = new StarRocksConnection();
-        BeanUtils.copyProperties(request, connection);
+        connection.setConnectionName(request.getConnectionName());
+        connection.setFeAddress(request.getFeAddress());
+        connection.setQueryPort(request.getQueryPort());
+        connection.setUsername(request.getUsername());
+        connection.setPassword(request.getPassword());
+        connection.setDefaultDatabase(request.getDefaultDatabase());
+        connection.setStatus(request.getStatus());
+        connection.setDescription(request.getDescription());
         return connection;
     }
 }

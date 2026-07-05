@@ -1320,13 +1320,9 @@ export type ListFlinkJobs400 = { [key: string]: unknown };
 
 export type ListFlinkJobs500 = { [key: string]: unknown };
 
-export type SubmitFlinkJob400 = { [key: string]: unknown };
+export type CreateFlinkJob400 = { [key: string]: unknown };
 
-export type SubmitFlinkJob500 = { [key: string]: unknown };
-
-export type SubmitAndStartFlinkJob400 = { [key: string]: unknown };
-
-export type SubmitAndStartFlinkJob500 = { [key: string]: unknown };
+export type CreateFlinkJob500 = { [key: string]: unknown };
 
 export type TriggerFlinkSavepoint400 = { [key: string]: unknown };
 

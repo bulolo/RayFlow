@@ -16,7 +16,7 @@ type UpdateJobMutation = {
   mutateAsync: (input: { data: FlinkJobRequest; id: number }) => Promise<unknown>;
 };
 
-type SubmitJobMutation = {
+type CreateJobMutation = {
   isPending: boolean;
   mutateAsync: (input: { data: FlinkJobRequest }) => Promise<FlinkJobResponse>;
 };
@@ -61,7 +61,7 @@ interface UseDevelopmentJobActionsOptions {
   setSelectedJobId: (value: number | null) => void;
   setSelectedOpsJobIds: Dispatch<SetStateAction<number[]>>;
   startJob: StartJobMutation;
-  submitJob: SubmitJobMutation;
+  createJob: CreateJobMutation;
   triggerSavepoint: TriggerSavepointMutation;
   updateJob: UpdateJobMutation & { isPending: boolean };
 }
@@ -106,7 +106,7 @@ export function useDevelopmentJobActions({
   setSelectedJobId,
   setSelectedOpsJobIds,
   startJob,
-  submitJob,
+  createJob,
   triggerSavepoint,
   updateJob,
 }: UseDevelopmentJobActionsOptions) {
@@ -154,7 +154,7 @@ export function useDevelopmentJobActions({
       return;
     }
     try {
-      const created = await submitJob.mutateAsync({ data: newJob });
+      const created = await createJob.mutateAsync({ data: newJob });
       await jobsRefetch();
       if (created.id) setSelectedJobId(created.id);
       setCreateOpen(false);
@@ -390,7 +390,7 @@ export function useDevelopmentJobActions({
     setSavepointCancel,
     setSavepointTarget,
     closeSavepointDialog,
-    submitPending: submitJob.isPending,
+    submitPending: createJob.isPending,
     triggerSavepointPending: triggerSavepoint.isPending,
     updatePending: updateJob.isPending,
   };

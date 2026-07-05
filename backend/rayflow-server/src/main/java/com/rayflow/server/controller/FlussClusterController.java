@@ -12,7 +12,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -84,7 +83,11 @@ public class FlussClusterController {
 
     private static FlussCluster toEntity(FlussClusterRequest request) {
         FlussCluster cluster = new FlussCluster();
-        BeanUtils.copyProperties(request, cluster);
+        cluster.setClusterName(request.getClusterName());
+        cluster.setBootstrapServers(request.getBootstrapServers());
+        cluster.setDefaultDatabase(request.getDefaultDatabase());
+        cluster.setStatus(request.getStatus());
+        cluster.setDescription(request.getDescription());
         return cluster;
     }
 }

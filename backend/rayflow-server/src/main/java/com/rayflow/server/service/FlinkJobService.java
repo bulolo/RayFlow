@@ -159,17 +159,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         return job;
     }
 
-    /**
-     * 创建并立即启动，兼容原来的提交接口语义。
-     */
-    public FlinkJob submitJob(FlinkJob job) {
-        FlinkJob created = createJob(job);
-        return startJob(created.getId());
-    }
-
-    /**
-     * 启动作业并打通 Flink API 闭环。
-     */
     public FlinkJob startJob(Long id) {
         FlinkJob job = getRequired(id);
         return startJob(job, tenantAccessService.requireCurrentTenantId());

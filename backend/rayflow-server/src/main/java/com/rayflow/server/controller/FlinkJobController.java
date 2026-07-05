@@ -15,7 +15,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -61,16 +60,10 @@ public class FlinkJobController {
         return R.ok(FlinkJobResponse.from(flinkJobService.getRequired(id)));
     }
 
-    @Operation(summary = "创建作业", operationId = "submitFlinkJob")
+    @Operation(summary = "创建作业", operationId = "createFlinkJob")
     @PostMapping("/jobs")
     public R<FlinkJobResponse> submit(@Valid @RequestBody FlinkJobRequest request) {
         return R.ok(FlinkJobResponse.from(flinkJobService.createJob(toEntity(request))));
-    }
-
-    @Operation(summary = "创建并启动作业", operationId = "submitAndStartFlinkJob")
-    @PostMapping("/jobs:submit")
-    public R<FlinkJobResponse> submitAndStart(@Valid @RequestBody FlinkJobRequest request) {
-        return R.ok(FlinkJobResponse.from(flinkJobService.submitJob(toEntity(request))));
     }
 
     @Operation(summary = "启动作业", operationId = "startFlinkJob")
@@ -112,7 +105,23 @@ public class FlinkJobController {
 
     private static FlinkJob toEntity(FlinkJobRequest request) {
         FlinkJob job = new FlinkJob();
-        BeanUtils.copyProperties(request, job);
+        job.setJobName(request.getJobName());
+        job.setJobGroup(request.getJobGroup());
+        job.setJobType(request.getJobType());
+        job.setSubmitType(request.getSubmitType());
+        job.setExecutionMode(request.getExecutionMode());
+        job.setClusterId(request.getClusterId());
+        job.setContent(request.getContent());
+        job.setMainClass(request.getMainClass());
+        job.setArgs(request.getArgs());
+        job.setFlinkConfig(request.getFlinkConfig());
+        job.setParallelism(request.getParallelism());
+        job.setDescription(request.getDescription());
+        job.setSavepointPath(request.getSavepointPath());
+        job.setApplicationImage(request.getApplicationImage());
+        job.setJarUri(request.getJarUri());
+        job.setTargetFlinkVersion(request.getTargetFlinkVersion());
+        job.setDependencyRefs(request.getDependencyRefs());
         return job;
     }
 }

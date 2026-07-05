@@ -13,7 +13,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -85,7 +84,21 @@ public class ClusterController {
 
     private static FlinkCluster toEntity(FlinkClusterRequest request) {
         FlinkCluster cluster = new FlinkCluster();
-        BeanUtils.copyProperties(request, cluster);
+        cluster.setClusterName(request.getClusterName());
+        cluster.setClusterType(request.getClusterType());
+        cluster.setDeploymentMode(request.getDeploymentMode());
+        cluster.setAddress(request.getAddress());
+        cluster.setGatewayAddress(request.getGatewayAddress());
+        cluster.setFlinkVersion(request.getFlinkVersion());
+        cluster.setNamespaceName(request.getNamespaceName());
+        cluster.setServiceAccount(request.getServiceAccount());
+        cluster.setImage(request.getImage());
+        cluster.setImagePullPolicy(request.getImagePullPolicy());
+        cluster.setKubeConfigRef(request.getKubeConfigRef());
+        cluster.setDefaultParallelism(request.getDefaultParallelism());
+        cluster.setCheckpointDir(request.getCheckpointDir());
+        cluster.setSavepointDir(request.getSavepointDir());
+        cluster.setDescription(request.getDescription());
         cluster.setStatus("UNREACHABLE");
         return cluster;
     }

@@ -4,12 +4,12 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   type FlinkJobRequest,
   useCancelFlinkJob,
+  useCreateFlinkJob,
   useDeleteFlinkJob,
   useExecuteFlinkSqlPreview,
   useListFlinkRuntimes,
   useListFlinkJobs,
   useStartFlinkJob,
-  useSubmitFlinkJob,
   useTriggerFlinkSavepoint,
   useUpdateFlinkJob,
   useValidateFlinkSql,
@@ -144,7 +144,7 @@ export function DevelopmentWorkspace({
   const refetchClusters = clusters.refetch;
   const refetchJobs = jobs.refetch;
   const refetchOpsJobs = opsJobs.refetch;
-  const submitJob = useSubmitFlinkJob();
+  const createJob = useCreateFlinkJob();
   const updateJob = useUpdateFlinkJob();
   const deleteJob = useDeleteFlinkJob();
   const cancelJob = useCancelFlinkJob();
@@ -286,7 +286,7 @@ export function DevelopmentWorkspace({
     setSelectedJobId,
     setSelectedOpsJobIds,
     startJob,
-    submitJob,
+    createJob,
     triggerSavepoint,
     updateJob,
   });

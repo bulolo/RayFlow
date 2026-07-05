@@ -14,17 +14,5 @@ public class RayFlowApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(RayFlowApplication.class, args);
-        System.out.println("""
-            
-             ____              _____ _               
-            |  _ \\ __ _ _   _ |  ___| | _____      __
-            | |_) / _` | | | || |_  | |/ _ \\ \\ /\\ / /
-            |  _ < (_| | |_| ||  _| | | (_) \\ V  V / 
-            |_| \\_\\__,_|\\__, ||_|   |_|\\___/ \\_/\\_/  
-                        |___/                         
-            
-            🐟 RayFlow Server started successfully!
-            📖 API Docs: http://localhost:3000/doc.html
-            """);
     }
 }
