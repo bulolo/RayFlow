@@ -7,7 +7,7 @@
 - `components/`: shared presentational building blocks
 - `shared/`: cross-feature infrastructure such as API, auth persistence, tenant persistence
 - `stores/`: global client state with clear ownership boundaries
-- `lib/`: compatibility layer for legacy imports and narrow adapters only
+- `lib/`: generated SDK, app utilities, and narrow infrastructure adapters
 
 ## Import Rules
 
@@ -27,7 +27,7 @@
 
 - Extract components when a single file starts mixing page orchestration and detailed table/editor rendering.
 - Extract hooks when the logic is reusable or obscures the primary UI flow.
-- Keep generated SDK isolated behind shared exports so generator changes do not cascade through features.
+- Keep generated SDK imports routed through `@/shared/api/generated` so generator changes do not cascade through features.
 
 ## Production Baseline
 

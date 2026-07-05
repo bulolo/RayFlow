@@ -10,14 +10,8 @@ import {
   useUpdateSchedulerWorkflow,
 } from '@/shared/api/generated';
 import { toWorkflow, toWorkflowRequest } from '@/features/scheduler/api-adapters';
+import { getErrorMessage } from '@/lib/error-message';
 import type { Workflow } from '@/features/scheduler/types';
-
-function getErrorMessage(error: unknown, fallback: string) {
-  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
-    return error.message;
-  }
-  return fallback;
-}
 
 interface UseSchedulerWorkflowStateOptions {
   selectedWorkflow: Workflow | null;

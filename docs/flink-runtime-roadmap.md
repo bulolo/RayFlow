@@ -196,11 +196,12 @@ Kube Config 和 Pod Template 使用 YAML 编辑器维护；Kube Config 留空时
 
 ### Flink Job
 
-建议在 `rf_flink_job` 中逐步补齐以下字段：
+`rf_flink_job` 当前保留以下运行提交字段：
 
 ```text
 submit_type             REST / SQL_GATEWAY / K8S_APPLICATION
 execution_mode          standalone / k8s-application
+runtime_mode            BATCH / STREAMING
 cluster_id              目标 runtime
 application_image       K8s Application 作业镜像
 jar_uri                 K8s Application JAR URI
@@ -209,7 +210,6 @@ args                    启动参数
 parallelism             并行度
 flink_config            Flink 配置 JSON
 savepoint_path          恢复路径
-target_flink_version    目标 Flink 版本
 dependency_refs         依赖资源引用
 ```
 

@@ -36,18 +36,12 @@ import {
 } from '@/features/scheduler/hooks';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
 import { formatBackendUtcDateTime, formatBackendUtcDuration } from '@/features/scheduler/utils';
+import { getErrorMessage } from '@/lib/error-message';
 import type {
   SchedulerExecutionLogResponse,
   SchedulerExecutionResponse,
   SchedulerNodeExecutionResponse,
 } from '@/shared/api/generated';
-
-function getErrorMessage(error: unknown, fallback: string) {
-  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
-    return error.message;
-  }
-  return fallback;
-}
 
 function formatTime() {
   return new Date().toTimeString().split(' ')[0];
