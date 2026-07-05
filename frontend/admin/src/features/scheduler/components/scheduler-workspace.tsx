@@ -40,7 +40,7 @@ import type {
   SchedulerExecutionLogResponse,
   SchedulerExecutionResponse,
   SchedulerNodeExecutionResponse,
-} from '@/lib/sdk';
+} from '@/shared/api/generated';
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {

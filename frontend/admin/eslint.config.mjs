@@ -7,7 +7,11 @@ export default defineConfig([
   ...nextTypescript,
   globalIgnores([
     '.next/**',
+    '.pnpm-store/**',
+    'dist/**',
     'node_modules/**',
+    'out/**',
     'coverage/**',
+    '*.tsbuildinfo',
   ]),
 ]);

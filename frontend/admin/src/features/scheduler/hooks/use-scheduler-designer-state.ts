@@ -4,7 +4,7 @@ import { useState, type RefObject } from 'react';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import type { VersionSnapshot, Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import { edgeStrategyLabel, nextEdgeStrategy, wouldCauseCycle } from '@/features/scheduler/utils';
-import type { SchedulerExecutionResponse } from '@/lib/sdk';
+import type { SchedulerExecutionResponse } from '@/shared/api/generated';
 
 interface NotificationChannel {
   id?: number;

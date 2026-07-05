@@ -8,7 +8,7 @@ import type {
   SchedulerExecutionLogResponse,
   SchedulerExecutionResponse,
   SchedulerNodeExecutionResponse,
-} from '@/lib/sdk';
+} from '@/shared/api/generated';
 
 function statusLabel(status?: string) {
   const labels: Record<string, string> = {

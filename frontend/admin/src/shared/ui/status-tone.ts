@@ -1,8 +1,6 @@
-import type { FlinkJobResponse } from '@/shared/api/generated';
+export type StatusTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 
-export const fallbackJobs: FlinkJobResponse[] = [];
-
-export function statusTone(status?: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
+export function statusTone(status?: string): StatusTone {
   if (!status) return 'neutral';
   if (['RUNNING', 'FINISHED', 'UP', 'ACTIVE'].includes(status)) return 'success';
   if (['CREATED', 'PENDING', 'STOPPED'].includes(status)) return 'warning';

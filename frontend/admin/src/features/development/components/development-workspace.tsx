@@ -50,7 +50,6 @@ import {
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 import { getErrorMessage } from '@/lib/error-message';
-import { fallbackJobs } from '@/lib/mock';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { toast } from 'sonner';
 
@@ -180,7 +179,7 @@ export function DevelopmentWorkspace({
 
   const clusterList = useMemo(() => clusters.data?.list ?? [], [clusters.data]);
   const firstClusterId = clusterList[0]?.id;
-  const baseJobs = hasToken ? normalizeJobs(jobs.data) : fallbackJobs;
+  const baseJobs = useMemo(() => (hasToken ? normalizeJobs(jobs.data) : []), [hasToken, jobs.data]);
   const currentJobs = useMemo(
     () => baseJobs.map((job) => (job.id && job.id in jobGroupOverrides ? { ...job, jobGroup: jobGroupOverrides[job.id] } : job)),
     [baseJobs, jobGroupOverrides],

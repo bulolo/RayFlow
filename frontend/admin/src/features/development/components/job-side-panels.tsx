@@ -11,7 +11,7 @@ import { Button, Field, SelectField, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
 import { EditorToolButton, getJobStatusMeta, InfoRow, Badge } from '@/features/development/components/job-editor-shared';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
-import { statusTone } from '@/lib/mock';
+import { statusTone } from '@/shared/ui/status-tone';
 
 interface JarConfigPanelProps {
   cancelDisabled: boolean;

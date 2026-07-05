@@ -20,8 +20,8 @@ import {
 } from '@/shared/api/generated';
 import { Badge, Button, Card } from '@/components/ui';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
-import { fallbackJobs, statusTone } from '@/lib/mock';
 import { getErrorMessage } from '@/lib/error-message';
+import { statusTone } from '@/shared/ui/status-tone';
 
 type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
@@ -91,9 +91,9 @@ export function OverviewDashboard() {
   const clusters = useListFlinkRuntimes(undefined, { query: { enabled: hasToken } });
   const jobs = useListFlinkJobs({ is_pager: 0, page: 1, size: 100 }, { query: { enabled: hasToken } });
 
-  const jobRows = hasToken ? normalizeJobs(jobs.data) : fallbackJobs;
+  const jobRows = hasToken ? normalizeJobs(jobs.data) : [];
   const clusterRows = clusters.data?.list ?? [];
-  const currentJobs = jobRows.length ? jobRows : fallbackJobs;
+  const currentJobs = jobRows;
 
   const isLoading = hasToken && (clusters.isLoading || jobs.isLoading);
   const loadError = clusters.error || jobs.error;
