@@ -98,7 +98,7 @@ export function formFromJob(job: FlinkJobResponse | null, firstClusterId?: numbe
     flinkConfig: job.flinkConfig ?? '{}',
     parallelism: job.parallelism ?? 1,
     description: job.description ?? '',
-    docUrl: (job as FlinkJobResponse & { docUrl?: string }).docUrl ?? '',
+    docUrl: job.docUrl ?? '',
     savepointPath: job.savepointPath ?? '',
     applicationImage: job.applicationImage ?? '',
     jarUri: job.jarUri ?? '',

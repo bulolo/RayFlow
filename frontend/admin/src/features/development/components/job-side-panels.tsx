@@ -830,7 +830,7 @@ export function SettingsPanel({
           </div>
         ) : null}
         <Field label="描述" value={draft.description ?? ''} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
-        <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={(draft as any).docUrl ?? ''} onChange={(event) => onChange({ ...draft, docUrl: event.target.value })} />
+        <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={draft.docUrl ?? ''} onChange={(event) => onChange({ ...draft, docUrl: event.target.value })} />
       </div>
     </div>
   );

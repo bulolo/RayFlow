@@ -493,6 +493,11 @@ export interface FlinkJobRequest {
      */
   parallelism?: number;
   description?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1024
+     */
+  docUrl?: string;
   savepointPath?: string;
   /**
      * @minLength 0
@@ -696,6 +701,7 @@ export interface FlinkJobResponse {
   jarUri?: string;
   dependencyRefs?: string;
   description?: string;
+  docUrl?: string;
   alertChannelId?: number;
   alertRule?: string;
   createdAt?: string;

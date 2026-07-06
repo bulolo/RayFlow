@@ -1483,3 +1483,9 @@ export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeo
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+

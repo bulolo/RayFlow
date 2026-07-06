@@ -355,7 +355,7 @@ export function DevelopmentMainContent({
                   jobName={draft.jobName || '未命名作业'}
                   jobDescription={jobDescription || ''}
                   status={status}
-                  docUrl={(draft as any).docUrl}
+                  docUrl={draft.docUrl}
                 />
               ) : (
                 <JarConfigPanel
@@ -369,7 +369,7 @@ export function DevelopmentMainContent({
                   cancelDisabled={cancelDisabled}
                   clusterName={draft.clusterId ? clusterNameById.get(draft.clusterId) : undefined}
                   status={status}
-                  docUrl={(draft as any).docUrl}
+                  docUrl={draft.docUrl}
                 />
               )}
             </div>

@@ -316,10 +316,10 @@ export function JobOpsView({
                             {job.jobName || '未命名作业'}
                           </button>
                         </Tooltip>
-                        {(job as any).docUrl ? (
+                        {job.docUrl ? (
                           <Tooltip content="查看文档">
                             <a
-                              href={(job as any).docUrl}
+                              href={job.docUrl}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-primary/20 bg-primary/5 text-primary transition hover:bg-primary/10"

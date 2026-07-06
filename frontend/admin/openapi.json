@@ -7090,6 +7090,11 @@
           "description": {
             "type": "string"
           },
+          "docUrl": {
+            "maxLength": 1024,
+            "minLength": 0,
+            "type": "string"
+          },
           "savepointPath": {
             "type": "string"
           },
@@ -7541,6 +7546,9 @@
             "type": "string"
           },
           "description": {
+            "type": "string"
+          },
+          "docUrl": {
             "type": "string"
           },
           "alertChannelId": {
