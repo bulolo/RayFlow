@@ -1,5 +1,6 @@
 package com.rayflow.server.model.response.resource;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -22,6 +23,7 @@ public class PaimonTablePreviewResponse {
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
+    @Schema(name = "PaimonTablePreviewColumn")
     public static class Column {
         private String name;
         private String type;

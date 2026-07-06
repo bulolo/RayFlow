@@ -12,6 +12,9 @@ import com.rayflow.server.model.response.flink.FlinkClusterCheckResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
+import io.fabric8.kubernetes.client.Config;
+import io.fabric8.kubernetes.client.KubernetesClient;
+import io.fabric8.kubernetes.client.KubernetesClientBuilder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -164,10 +167,12 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     public FlinkClusterCheckResponse checkCluster(Long id) {
         FlinkCluster cluster = getRequired(id);
         if ("kubernetes".equalsIgnoreCase(cluster.getClusterType()) && "application".equalsIgnoreCase(cluster.getDeploymentMode())) {
-            cluster.setStatus("UNREACHABLE");
+            log.info("K8s Application cluster check: id={}, namespace={}", id, cluster.getNamespaceName());
+            boolean k8sHealthy = probeKubernetesConnectivity(cluster.getKubeConfigRef(), cluster.getNamespaceName());
+            cluster.setStatus(k8sHealthy ? "RUNNING" : "UNREACHABLE");
             cluster.setGatewayStatus("NOT_CONFIGURED");
             updateById(cluster);
-            return new FlinkClusterCheckResponse(false, cluster.getStatus(), cluster.getGatewayStatus(), cluster.getFlinkVersion());
+            return new FlinkClusterCheckResponse(k8sHealthy, cluster.getStatus(), cluster.getGatewayStatus(), cluster.getFlinkVersion());
         }
         log.info("Cluster check: id={}, address={}", id, cluster.getAddress());
         boolean healthy;
@@ -199,6 +204,18 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     }
 
     public void ensureSupportedFlink2Cluster(FlinkCluster cluster) {
+        if ("kubernetes".equalsIgnoreCase(cluster.getClusterType()) && "application".equalsIgnoreCase(cluster.getDeploymentMode())) {
+            String flinkVersion = cluster.getFlinkVersion();
+            if (flinkVersion == null || flinkVersion.isBlank()) {
+                normalizeRuntimeFields(cluster);
+                updateById(cluster);
+                flinkVersion = cluster.getFlinkVersion();
+            }
+            if (!isSupportedFlinkVersion(flinkVersion)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "RayFlow 当前仅支持 Flink 2.x 运行时，当前运行时版本: " + (flinkVersion == null ? "未知" : flinkVersion));
+            }
+            return;
+        }
         String flinkVersion = cluster.getFlinkVersion();
         if (flinkVersion == null || flinkVersion.isBlank()) {
             try {
@@ -259,6 +276,21 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                 cluster.setAddress(null);
                 cluster.setGatewayAddress(null);
                 cluster.setGatewayStatus("NOT_CONFIGURED");
+                if (cluster.getFlinkVersion() == null || cluster.getFlinkVersion().isBlank()) {
+                    String extractedVersion = null;
+                    if (cluster.getImage() != null && !cluster.getImage().isBlank()) {
+                        String image = cluster.getImage().trim();
+                        int colonIndex = image.lastIndexOf(':');
+                        if (colonIndex != -1 && colonIndex < image.length() - 1) {
+                            String tag = image.substring(colonIndex + 1);
+                            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("^\\d+\\.\\d+(\\.\\d+)?").matcher(tag);
+                            if (matcher.find()) {
+                                extractedVersion = matcher.group();
+                            }
+                        }
+                    }
+                    cluster.setFlinkVersion(extractedVersion != null ? extractedVersion : "2.2.1");
+                }
             }
         } else {
             cluster.setClusterType("standalone");
@@ -292,5 +324,39 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         String normalizedLeft = left == null ? "" : left.trim();
         String normalizedRight = right == null ? "" : right.trim();
         return normalizedLeft.equals(normalizedRight);
+    }
+
+    /**
+     * 探测 Kubernetes 配置连通性。
+     * <ul>
+     *   <li>kubeConfigRef 为空时使用容器内置 /root/.kube/config（AutoConfigure）。</li>
+     *   <li>kubeConfigRef 包含 apiVersion 关键字时视为内联 Kubeconfig YAML 文本。</li>
+     *   <li>其余情况视为容器内文件路径，读取后解析。</li>
+     * </ul>
+     * 通过向目标 Namespace（或 default）发送一次轻量 GET 请求来验证凭证与网络可达性。
+     */
+    private boolean probeKubernetesConnectivity(String kubeConfigRef, String namespace) {
+        try {
+            Config config;
+            if (kubeConfigRef == null || kubeConfigRef.isBlank()) {
+                config = Config.autoConfigure(null);
+            } else if (kubeConfigRef.contains("apiVersion:") && kubeConfigRef.contains("clusters:")) {
+                config = Config.fromKubeconfig(kubeConfigRef);
+            } else {
+                String content = java.nio.file.Files.readString(java.nio.file.Paths.get(kubeConfigRef.trim()));
+                config = Config.fromKubeconfig(content);
+            }
+            config.setConnectionTimeout(5000);
+            config.setRequestTimeout(5000);
+            try (KubernetesClient client = new KubernetesClientBuilder().withConfig(config).build()) {
+                String targetNamespace = (namespace == null || namespace.isBlank()) ? "default" : namespace.trim();
+                client.namespaces().withName(targetNamespace).get();
+                log.info("Kubernetes connectivity OK: namespace={}", targetNamespace);
+                return true;
+            }
+        } catch (Exception e) {
+            log.warn("Kubernetes connectivity check failed: {}", e.getMessage());
+            return false;
+        }
     }
 }

@@ -2391,6 +2391,130 @@
         }
       }
     },
+    "/api/starrocks/connections/{id}/query": {
+      "post": {
+        "tags": [
+          "StarRocks Connection Management"
+        ],
+        "summary": "执行 StarRocks SQL 命令",
+        "operationId": "executeStarRocksQuery",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarRocksSqlQueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarRocksPreviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/starrocks/connections/{id}/ddl": {
+      "post": {
+        "tags": [
+          "StarRocks Connection Management"
+        ],
+        "summary": "执行 StarRocks 建表或物化视图 DDL",
+        "operationId": "executeStarRocksDdl",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarRocksDdlRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/scheduler/workflows": {
       "get": {
         "tags": [
@@ -4566,6 +4690,451 @@
         }
       }
     },
+    "/api/starrocks/connections/{id}/databases": {
+      "get": {
+        "tags": [
+          "StarRocks Connection Management"
+        ],
+        "summary": "浏览 StarRocks Database 列表",
+        "operationId": "listStarRocksDatabases",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StarRocksDatabaseResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/starrocks/connections/{id}/databases/{databaseName}/objects": {
+      "get": {
+        "tags": [
+          "StarRocks Connection Management"
+        ],
+        "summary": "浏览 StarRocks 对象列表",
+        "operationId": "listStarRocksObjects",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "databaseName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StarRocksObjectResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/starrocks/connections/{id}/databases/{databaseName}/objects/{objectName}/schema": {
+      "get": {
+        "tags": [
+          "StarRocks Connection Management"
+        ],
+        "summary": "浏览 StarRocks 对象 Schema",
+        "operationId": "getStarRocksObjectSchema",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "databaseName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "objectName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarRocksObjectSchemaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/starrocks/connections/{id}/databases/{databaseName}/objects/{objectName}/preview": {
+      "get": {
+        "tags": [
+          "StarRocks Connection Management"
+        ],
+        "summary": "预览 StarRocks 对象数据",
+        "operationId": "previewStarRocksObject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "databaseName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "objectName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarRocksPreviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/starrocks/connections/{id}/databases/{databaseName}/objects/{objectName}/partitions": {
+      "get": {
+        "tags": [
+          "StarRocks Connection Management"
+        ],
+        "summary": "浏览 StarRocks 对象分区",
+        "operationId": "listStarRocksObjectPartitions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "databaseName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "objectName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarRocksPreviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/starrocks/connections/{id}/databases/{databaseName}/objects/{objectName}/definition": {
+      "get": {
+        "tags": [
+          "StarRocks Connection Management"
+        ],
+        "summary": "浏览 StarRocks 对象定义",
+        "operationId": "getStarRocksObjectDefinition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "databaseName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "objectName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarRocksObjectDefinitionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/scheduler/workflows/{id}/versions": {
       "get": {
         "tags": [
@@ -6621,6 +7190,81 @@
           }
         }
       },
+      "StarRocksSqlQueryRequest": {
+        "required": [
+          "sql"
+        ],
+        "type": "object",
+        "properties": {
+          "sql": {
+            "maxLength": 20000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 5000,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "StarRocksPreviewColumn": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "StarRocksPreviewResponse": {
+        "type": "object",
+        "properties": {
+          "databaseName": {
+            "type": "string"
+          },
+          "objectName": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarRocksPreviewColumn"
+            }
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object"
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "StarRocksDdlRequest": {
+        "required": [
+          "sql"
+        ],
+        "type": "object",
+        "properties": {
+          "sql": {
+            "maxLength": 20000,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
       "SchedulerValidationResponse": {
         "type": "object",
         "properties": {
@@ -7212,6 +7856,85 @@
           }
         }
       },
+      "StarRocksDatabaseResponse": {
+        "type": "object",
+        "properties": {
+          "databaseName": {
+            "type": "string"
+          }
+        }
+      },
+      "StarRocksObjectResponse": {
+        "type": "object",
+        "properties": {
+          "databaseName": {
+            "type": "string"
+          },
+          "objectName": {
+            "type": "string"
+          },
+          "objectType": {
+            "type": "string"
+          }
+        }
+      },
+      "StarRocksObjectSchemaColumn": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "nullable": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "defaultValue": {
+            "type": "string"
+          },
+          "extra": {
+            "type": "string"
+          }
+        }
+      },
+      "StarRocksObjectSchemaResponse": {
+        "type": "object",
+        "properties": {
+          "databaseName": {
+            "type": "string"
+          },
+          "objectName": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StarRocksObjectSchemaColumn"
+            }
+          }
+        }
+      },
+      "StarRocksObjectDefinitionResponse": {
+        "type": "object",
+        "properties": {
+          "databaseName": {
+            "type": "string"
+          },
+          "objectName": {
+            "type": "string"
+          },
+          "objectType": {
+            "type": "string"
+          },
+          "createSql": {
+            "type": "string"
+          }
+        }
+      },
       "PageResponseSchedulerWorkflowResponse": {
         "type": "object",
         "properties": {
@@ -7458,7 +8181,7 @@
           }
         }
       },
-      "Column": {
+      "PaimonTableSchemaColumn": {
         "type": "object",
         "properties": {
           "name": {
@@ -7493,8 +8216,19 @@
           "columns": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Column"
+              "$ref": "#/components/schemas/PaimonTableSchemaColumn"
             }
+          }
+        }
+      },
+      "PaimonTablePreviewColumn": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
           }
         }
       },
@@ -7510,7 +8244,7 @@
           "columns": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Column"
+              "$ref": "#/components/schemas/PaimonTablePreviewColumn"
             }
           },
           "data": {

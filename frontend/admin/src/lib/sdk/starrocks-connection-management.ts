@@ -33,14 +33,44 @@ import type {
   DeleteStarRocksConnection200,
   DeleteStarRocksConnection400,
   DeleteStarRocksConnection500,
+  ExecuteStarRocksDdl200,
+  ExecuteStarRocksDdl400,
+  ExecuteStarRocksDdl500,
+  ExecuteStarRocksQuery400,
+  ExecuteStarRocksQuery500,
   GetStarRocksConnection400,
   GetStarRocksConnection500,
+  GetStarRocksObjectDefinition400,
+  GetStarRocksObjectDefinition500,
+  GetStarRocksObjectDefinitionParams,
+  GetStarRocksObjectSchema400,
+  GetStarRocksObjectSchema500,
+  GetStarRocksObjectSchemaParams,
   ListStarRocksConnections400,
   ListStarRocksConnections500,
   ListStarRocksConnectionsParams,
+  ListStarRocksDatabases400,
+  ListStarRocksDatabases500,
+  ListStarRocksDatabasesParams,
+  ListStarRocksObjectPartitions400,
+  ListStarRocksObjectPartitions500,
+  ListStarRocksObjectPartitionsParams,
+  ListStarRocksObjects400,
+  ListStarRocksObjects500,
+  ListStarRocksObjectsParams,
   PageResponseStarRocksConnectionResponse,
+  PreviewStarRocksObject400,
+  PreviewStarRocksObject500,
+  PreviewStarRocksObjectParams,
   StarRocksConnectionRequest,
   StarRocksConnectionResponse,
+  StarRocksDatabaseResponse,
+  StarRocksDdlRequest,
+  StarRocksObjectDefinitionResponse,
+  StarRocksObjectResponse,
+  StarRocksObjectSchemaResponse,
+  StarRocksPreviewResponse,
+  StarRocksSqlQueryRequest,
   UpdateStarRocksConnection200,
   UpdateStarRocksConnection400,
   UpdateStarRocksConnection500
@@ -555,3 +585,901 @@ export const useCheckStarRocksConnection = <TError = CheckStarRocksConnection400
       > => {
       return useMutation(getCheckStarRocksConnectionMutationOptions(options), queryClient);
     }
+    export const getExecuteStarRocksQueryUrl = (id: number,) => {
+
+
+
+
+  return `/api/starrocks/connections/${id}/query`
+}
+
+/**
+ * @summary 执行 StarRocks SQL 命令
+ */
+export const executeStarRocksQuery = async (id: number,
+    starRocksSqlQueryRequest: StarRocksSqlQueryRequest, options?: RequestInit): Promise<StarRocksPreviewResponse> => {
+
+  return customFetch<StarRocksPreviewResponse>(getExecuteStarRocksQueryUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(starRocksSqlQueryRequest)
+  }
+);}
+
+
+
+
+
+export const getExecuteStarRocksQueryMutationOptions = <TError = ExecuteStarRocksQuery400 | ExecuteStarRocksQuery500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeStarRocksQuery>>, TError,{id: number;data: StarRocksSqlQueryRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof executeStarRocksQuery>>, TError,{id: number;data: StarRocksSqlQueryRequest}, TContext> => {
+
+const mutationKey = ['executeStarRocksQuery'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof executeStarRocksQuery>>, {id: number;data: StarRocksSqlQueryRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  executeStarRocksQuery(id,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExecuteStarRocksQueryMutationResult = NonNullable<Awaited<ReturnType<typeof executeStarRocksQuery>>>
+    export type ExecuteStarRocksQueryMutationBody = StarRocksSqlQueryRequest
+    export type ExecuteStarRocksQueryMutationError = ExecuteStarRocksQuery400 | ExecuteStarRocksQuery500
+
+    /**
+ * @summary 执行 StarRocks SQL 命令
+ */
+export const useExecuteStarRocksQuery = <TError = ExecuteStarRocksQuery400 | ExecuteStarRocksQuery500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeStarRocksQuery>>, TError,{id: number;data: StarRocksSqlQueryRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof executeStarRocksQuery>>,
+        TError,
+        {id: number;data: StarRocksSqlQueryRequest},
+        TContext
+      > => {
+      return useMutation(getExecuteStarRocksQueryMutationOptions(options), queryClient);
+    }
+    export const getExecuteStarRocksDdlUrl = (id: number,) => {
+
+
+
+
+  return `/api/starrocks/connections/${id}/ddl`
+}
+
+/**
+ * @summary 执行 StarRocks 建表或物化视图 DDL
+ */
+export const executeStarRocksDdl = async (id: number,
+    starRocksDdlRequest: StarRocksDdlRequest, options?: RequestInit): Promise<ExecuteStarRocksDdl200> => {
+
+  return customFetch<ExecuteStarRocksDdl200>(getExecuteStarRocksDdlUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(starRocksDdlRequest)
+  }
+);}
+
+
+
+
+
+export const getExecuteStarRocksDdlMutationOptions = <TError = ExecuteStarRocksDdl400 | ExecuteStarRocksDdl500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeStarRocksDdl>>, TError,{id: number;data: StarRocksDdlRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof executeStarRocksDdl>>, TError,{id: number;data: StarRocksDdlRequest}, TContext> => {
+
+const mutationKey = ['executeStarRocksDdl'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof executeStarRocksDdl>>, {id: number;data: StarRocksDdlRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  executeStarRocksDdl(id,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExecuteStarRocksDdlMutationResult = NonNullable<Awaited<ReturnType<typeof executeStarRocksDdl>>>
+    export type ExecuteStarRocksDdlMutationBody = StarRocksDdlRequest
+    export type ExecuteStarRocksDdlMutationError = ExecuteStarRocksDdl400 | ExecuteStarRocksDdl500
+
+    /**
+ * @summary 执行 StarRocks 建表或物化视图 DDL
+ */
+export const useExecuteStarRocksDdl = <TError = ExecuteStarRocksDdl400 | ExecuteStarRocksDdl500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeStarRocksDdl>>, TError,{id: number;data: StarRocksDdlRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof executeStarRocksDdl>>,
+        TError,
+        {id: number;data: StarRocksDdlRequest},
+        TContext
+      > => {
+      return useMutation(getExecuteStarRocksDdlMutationOptions(options), queryClient);
+    }
+    export const getListStarRocksDatabasesUrl = (id: number,
+    params?: ListStarRocksDatabasesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/databases?${stringifiedParams}` : `/api/starrocks/connections/${id}/databases`
+}
+
+/**
+ * @summary 浏览 StarRocks Database 列表
+ */
+export const listStarRocksDatabases = async (id: number,
+    params?: ListStarRocksDatabasesParams, options?: RequestInit): Promise<StarRocksDatabaseResponse[]> => {
+
+  return customFetch<StarRocksDatabaseResponse[]>(getListStarRocksDatabasesUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListStarRocksDatabasesQueryKey = (id: number,
+    params?: ListStarRocksDatabasesParams,) => {
+    return [
+    `/api/starrocks/connections/${id}/databases`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListStarRocksDatabasesQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ListStarRocksDatabases400 | ListStarRocksDatabases500>(id: number,
+    params?: ListStarRocksDatabasesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDatabases>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListStarRocksDatabasesQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listStarRocksDatabases>>> = ({ signal }) => listStarRocksDatabases(id,params, { signal });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDatabases>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListStarRocksDatabasesQueryResult = NonNullable<Awaited<ReturnType<typeof listStarRocksDatabases>>>
+export type ListStarRocksDatabasesQueryError = ListStarRocksDatabases400 | ListStarRocksDatabases500
+
+
+export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ListStarRocksDatabases400 | ListStarRocksDatabases500>(
+ id: number,
+    params: undefined |  ListStarRocksDatabasesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDatabases>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listStarRocksDatabases>>,
+          TError,
+          Awaited<ReturnType<typeof listStarRocksDatabases>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ListStarRocksDatabases400 | ListStarRocksDatabases500>(
+ id: number,
+    params?: ListStarRocksDatabasesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDatabases>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listStarRocksDatabases>>,
+          TError,
+          Awaited<ReturnType<typeof listStarRocksDatabases>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ListStarRocksDatabases400 | ListStarRocksDatabases500>(
+ id: number,
+    params?: ListStarRocksDatabasesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDatabases>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 浏览 StarRocks Database 列表
+ */
+
+export function useListStarRocksDatabases<TData = Awaited<ReturnType<typeof listStarRocksDatabases>>, TError = ListStarRocksDatabases400 | ListStarRocksDatabases500>(
+ id: number,
+    params?: ListStarRocksDatabasesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksDatabases>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListStarRocksDatabasesQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListStarRocksObjectsUrl = (id: number,
+    databaseName: string,
+    params?: ListStarRocksObjectsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/databases/${databaseName}/objects?${stringifiedParams}` : `/api/starrocks/connections/${id}/databases/${databaseName}/objects`
+}
+
+/**
+ * @summary 浏览 StarRocks 对象列表
+ */
+export const listStarRocksObjects = async (id: number,
+    databaseName: string,
+    params?: ListStarRocksObjectsParams, options?: RequestInit): Promise<StarRocksObjectResponse[]> => {
+
+  return customFetch<StarRocksObjectResponse[]>(getListStarRocksObjectsUrl(id,databaseName,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListStarRocksObjectsQueryKey = (id: number,
+    databaseName: string,
+    params?: ListStarRocksObjectsParams,) => {
+    return [
+    `/api/starrocks/connections/${id}/databases/${databaseName}/objects`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListStarRocksObjectsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ListStarRocksObjects400 | ListStarRocksObjects500>(id: number,
+    databaseName: string,
+    params?: ListStarRocksObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjects>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListStarRocksObjectsQueryKey(id,databaseName,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listStarRocksObjects>>> = ({ signal }) => listStarRocksObjects(id,databaseName,params, { signal });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && databaseName !== null && databaseName !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjects>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListStarRocksObjectsQueryResult = NonNullable<Awaited<ReturnType<typeof listStarRocksObjects>>>
+export type ListStarRocksObjectsQueryError = ListStarRocksObjects400 | ListStarRocksObjects500
+
+
+export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ListStarRocksObjects400 | ListStarRocksObjects500>(
+ id: number,
+    databaseName: string,
+    params: undefined |  ListStarRocksObjectsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjects>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listStarRocksObjects>>,
+          TError,
+          Awaited<ReturnType<typeof listStarRocksObjects>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ListStarRocksObjects400 | ListStarRocksObjects500>(
+ id: number,
+    databaseName: string,
+    params?: ListStarRocksObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjects>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listStarRocksObjects>>,
+          TError,
+          Awaited<ReturnType<typeof listStarRocksObjects>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ListStarRocksObjects400 | ListStarRocksObjects500>(
+ id: number,
+    databaseName: string,
+    params?: ListStarRocksObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjects>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 浏览 StarRocks 对象列表
+ */
+
+export function useListStarRocksObjects<TData = Awaited<ReturnType<typeof listStarRocksObjects>>, TError = ListStarRocksObjects400 | ListStarRocksObjects500>(
+ id: number,
+    databaseName: string,
+    params?: ListStarRocksObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjects>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListStarRocksObjectsQueryOptions(id,databaseName,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetStarRocksObjectSchemaUrl = (id: number,
+    databaseName: string,
+    objectName: string,
+    params?: GetStarRocksObjectSchemaParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/schema?${stringifiedParams}` : `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/schema`
+}
+
+/**
+ * @summary 浏览 StarRocks 对象 Schema
+ */
+export const getStarRocksObjectSchema = async (id: number,
+    databaseName: string,
+    objectName: string,
+    params?: GetStarRocksObjectSchemaParams, options?: RequestInit): Promise<StarRocksObjectSchemaResponse> => {
+
+  return customFetch<StarRocksObjectSchemaResponse>(getGetStarRocksObjectSchemaUrl(id,databaseName,objectName,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStarRocksObjectSchemaQueryKey = (id: number,
+    databaseName: string,
+    objectName: string,
+    params?: GetStarRocksObjectSchemaParams,) => {
+    return [
+    `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/schema`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetStarRocksObjectSchemaQueryOptions = <TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = GetStarRocksObjectSchema400 | GetStarRocksObjectSchema500>(id: number,
+    databaseName: string,
+    objectName: string,
+    params?: GetStarRocksObjectSchemaParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStarRocksObjectSchemaQueryKey(id,databaseName,objectName,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStarRocksObjectSchema>>> = ({ signal }) => getStarRocksObjectSchema(id,databaseName,objectName,params, { signal });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && databaseName !== null && databaseName !== undefined && objectName !== null && objectName !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetStarRocksObjectSchemaQueryResult = NonNullable<Awaited<ReturnType<typeof getStarRocksObjectSchema>>>
+export type GetStarRocksObjectSchemaQueryError = GetStarRocksObjectSchema400 | GetStarRocksObjectSchema500
+
+
+export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = GetStarRocksObjectSchema400 | GetStarRocksObjectSchema500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params: undefined |  GetStarRocksObjectSchemaParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStarRocksObjectSchema>>,
+          TError,
+          Awaited<ReturnType<typeof getStarRocksObjectSchema>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = GetStarRocksObjectSchema400 | GetStarRocksObjectSchema500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params?: GetStarRocksObjectSchemaParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStarRocksObjectSchema>>,
+          TError,
+          Awaited<ReturnType<typeof getStarRocksObjectSchema>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = GetStarRocksObjectSchema400 | GetStarRocksObjectSchema500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params?: GetStarRocksObjectSchemaParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 浏览 StarRocks 对象 Schema
+ */
+
+export function useGetStarRocksObjectSchema<TData = Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError = GetStarRocksObjectSchema400 | GetStarRocksObjectSchema500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params?: GetStarRocksObjectSchemaParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksObjectSchema>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetStarRocksObjectSchemaQueryOptions(id,databaseName,objectName,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getPreviewStarRocksObjectUrl = (id: number,
+    databaseName: string,
+    objectName: string,
+    params?: PreviewStarRocksObjectParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/preview?${stringifiedParams}` : `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/preview`
+}
+
+/**
+ * @summary 预览 StarRocks 对象数据
+ */
+export const previewStarRocksObject = async (id: number,
+    databaseName: string,
+    objectName: string,
+    params?: PreviewStarRocksObjectParams, options?: RequestInit): Promise<StarRocksPreviewResponse> => {
+
+  return customFetch<StarRocksPreviewResponse>(getPreviewStarRocksObjectUrl(id,databaseName,objectName,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getPreviewStarRocksObjectQueryKey = (id: number,
+    databaseName: string,
+    objectName: string,
+    params?: PreviewStarRocksObjectParams,) => {
+    return [
+    `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/preview`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getPreviewStarRocksObjectQueryOptions = <TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = PreviewStarRocksObject400 | PreviewStarRocksObject500>(id: number,
+    databaseName: string,
+    objectName: string,
+    params?: PreviewStarRocksObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewStarRocksObject>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPreviewStarRocksObjectQueryKey(id,databaseName,objectName,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewStarRocksObject>>> = ({ signal }) => previewStarRocksObject(id,databaseName,objectName,params, { signal });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && databaseName !== null && databaseName !== undefined && objectName !== null && objectName !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewStarRocksObject>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PreviewStarRocksObjectQueryResult = NonNullable<Awaited<ReturnType<typeof previewStarRocksObject>>>
+export type PreviewStarRocksObjectQueryError = PreviewStarRocksObject400 | PreviewStarRocksObject500
+
+
+export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = PreviewStarRocksObject400 | PreviewStarRocksObject500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params: undefined |  PreviewStarRocksObjectParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewStarRocksObject>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewStarRocksObject>>,
+          TError,
+          Awaited<ReturnType<typeof previewStarRocksObject>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = PreviewStarRocksObject400 | PreviewStarRocksObject500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params?: PreviewStarRocksObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewStarRocksObject>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewStarRocksObject>>,
+          TError,
+          Awaited<ReturnType<typeof previewStarRocksObject>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = PreviewStarRocksObject400 | PreviewStarRocksObject500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params?: PreviewStarRocksObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewStarRocksObject>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 预览 StarRocks 对象数据
+ */
+
+export function usePreviewStarRocksObject<TData = Awaited<ReturnType<typeof previewStarRocksObject>>, TError = PreviewStarRocksObject400 | PreviewStarRocksObject500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params?: PreviewStarRocksObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewStarRocksObject>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPreviewStarRocksObjectQueryOptions(id,databaseName,objectName,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListStarRocksObjectPartitionsUrl = (id: number,
+    databaseName: string,
+    objectName: string,
+    params?: ListStarRocksObjectPartitionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/partitions?${stringifiedParams}` : `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/partitions`
+}
+
+/**
+ * @summary 浏览 StarRocks 对象分区
+ */
+export const listStarRocksObjectPartitions = async (id: number,
+    databaseName: string,
+    objectName: string,
+    params?: ListStarRocksObjectPartitionsParams, options?: RequestInit): Promise<StarRocksPreviewResponse> => {
+
+  return customFetch<StarRocksPreviewResponse>(getListStarRocksObjectPartitionsUrl(id,databaseName,objectName,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListStarRocksObjectPartitionsQueryKey = (id: number,
+    databaseName: string,
+    objectName: string,
+    params?: ListStarRocksObjectPartitionsParams,) => {
+    return [
+    `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/partitions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListStarRocksObjectPartitionsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ListStarRocksObjectPartitions400 | ListStarRocksObjectPartitions500>(id: number,
+    databaseName: string,
+    objectName: string,
+    params?: ListStarRocksObjectPartitionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListStarRocksObjectPartitionsQueryKey(id,databaseName,objectName,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listStarRocksObjectPartitions>>> = ({ signal }) => listStarRocksObjectPartitions(id,databaseName,objectName,params, { signal });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && databaseName !== null && databaseName !== undefined && objectName !== null && objectName !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListStarRocksObjectPartitionsQueryResult = NonNullable<Awaited<ReturnType<typeof listStarRocksObjectPartitions>>>
+export type ListStarRocksObjectPartitionsQueryError = ListStarRocksObjectPartitions400 | ListStarRocksObjectPartitions500
+
+
+export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ListStarRocksObjectPartitions400 | ListStarRocksObjectPartitions500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params: undefined |  ListStarRocksObjectPartitionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listStarRocksObjectPartitions>>,
+          TError,
+          Awaited<ReturnType<typeof listStarRocksObjectPartitions>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ListStarRocksObjectPartitions400 | ListStarRocksObjectPartitions500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params?: ListStarRocksObjectPartitionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listStarRocksObjectPartitions>>,
+          TError,
+          Awaited<ReturnType<typeof listStarRocksObjectPartitions>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ListStarRocksObjectPartitions400 | ListStarRocksObjectPartitions500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params?: ListStarRocksObjectPartitionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 浏览 StarRocks 对象分区
+ */
+
+export function useListStarRocksObjectPartitions<TData = Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError = ListStarRocksObjectPartitions400 | ListStarRocksObjectPartitions500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params?: ListStarRocksObjectPartitionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksObjectPartitions>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListStarRocksObjectPartitionsQueryOptions(id,databaseName,objectName,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetStarRocksObjectDefinitionUrl = (id: number,
+    databaseName: string,
+    objectName: string,
+    params?: GetStarRocksObjectDefinitionParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/definition?${stringifiedParams}` : `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/definition`
+}
+
+/**
+ * @summary 浏览 StarRocks 对象定义
+ */
+export const getStarRocksObjectDefinition = async (id: number,
+    databaseName: string,
+    objectName: string,
+    params?: GetStarRocksObjectDefinitionParams, options?: RequestInit): Promise<StarRocksObjectDefinitionResponse> => {
+
+  return customFetch<StarRocksObjectDefinitionResponse>(getGetStarRocksObjectDefinitionUrl(id,databaseName,objectName,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStarRocksObjectDefinitionQueryKey = (id: number,
+    databaseName: string,
+    objectName: string,
+    params?: GetStarRocksObjectDefinitionParams,) => {
+    return [
+    `/api/starrocks/connections/${id}/databases/${databaseName}/objects/${objectName}/definition`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetStarRocksObjectDefinitionQueryOptions = <TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = GetStarRocksObjectDefinition400 | GetStarRocksObjectDefinition500>(id: number,
+    databaseName: string,
+    objectName: string,
+    params?: GetStarRocksObjectDefinitionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStarRocksObjectDefinitionQueryKey(id,databaseName,objectName,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStarRocksObjectDefinition>>> = ({ signal }) => getStarRocksObjectDefinition(id,databaseName,objectName,params, { signal });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && databaseName !== null && databaseName !== undefined && objectName !== null && objectName !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetStarRocksObjectDefinitionQueryResult = NonNullable<Awaited<ReturnType<typeof getStarRocksObjectDefinition>>>
+export type GetStarRocksObjectDefinitionQueryError = GetStarRocksObjectDefinition400 | GetStarRocksObjectDefinition500
+
+
+export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = GetStarRocksObjectDefinition400 | GetStarRocksObjectDefinition500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params: undefined |  GetStarRocksObjectDefinitionParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStarRocksObjectDefinition>>,
+          TError,
+          Awaited<ReturnType<typeof getStarRocksObjectDefinition>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = GetStarRocksObjectDefinition400 | GetStarRocksObjectDefinition500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params?: GetStarRocksObjectDefinitionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStarRocksObjectDefinition>>,
+          TError,
+          Awaited<ReturnType<typeof getStarRocksObjectDefinition>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = GetStarRocksObjectDefinition400 | GetStarRocksObjectDefinition500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params?: GetStarRocksObjectDefinitionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 浏览 StarRocks 对象定义
+ */
+
+export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError = GetStarRocksObjectDefinition400 | GetStarRocksObjectDefinition500>(
+ id: number,
+    databaseName: string,
+    objectName: string,
+    params?: GetStarRocksObjectDefinitionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStarRocksObjectDefinition>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetStarRocksObjectDefinitionQueryOptions(id,databaseName,objectName,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}

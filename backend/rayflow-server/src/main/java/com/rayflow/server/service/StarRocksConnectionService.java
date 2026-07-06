@@ -86,26 +86,14 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
 
     public boolean checkConnection(Long id) {
         StarRocksConnection connection = getRequired(id);
-        String host = connection.getFeAddress();
-        if (host == null || host.isBlank()) {
-            return false;
-        }
-        int port = connection.getQueryPort() == null ? 9030 : connection.getQueryPort();
-        String database = connection.getDefaultDatabase() == null || connection.getDefaultDatabase().isBlank()
-                ? "default"
-                : connection.getDefaultDatabase().trim();
-        String jdbcUrl = "jdbc:mysql://" + host.trim() + ":" + port + "/" + database
-                + "?connectTimeout=2000&socketTimeout=2000&useSSL=false&allowPublicKeyRetrieval=true";
-        Properties properties = new Properties();
-        properties.setProperty("user", connection.getUsername() == null ? "" : connection.getUsername().trim());
-        properties.setProperty("password", connection.getPassword() == null ? "" : secretCipher.decrypt(connection.getPassword()));
         boolean ok = false;
-        try (Connection jdbcConnection = DriverManager.getConnection(jdbcUrl, properties);
+        try (Connection jdbcConnection = openJdbcConnection(connection);
              Statement statement = jdbcConnection.createStatement()) {
             statement.execute("SELECT 1");
             ok = true;
         } catch (Exception e) {
-            log.warn("Failed to login to StarRocks FE: {}:{}/{}", host, port, database, e);
+            String database = normalizeDatabase(connection);
+            log.warn("Failed to login to StarRocks FE: {}:{}/{}", connection.getFeAddress(), normalizePort(connection), database, e);
             ok = false;
         }
         String nextStatus = ok ? "ACTIVE" : "UNREACHABLE";
@@ -114,6 +102,31 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
             updateById(connection);
         }
         return ok;
+    }
+
+    public Connection openJdbcConnection(StarRocksConnection connection) throws java.sql.SQLException {
+        String host = connection.getFeAddress();
+        if (host == null || host.isBlank()) {
+            throw new java.sql.SQLException("StarRocks FE 地址不能为空");
+        }
+        int port = normalizePort(connection);
+        String database = normalizeDatabase(connection);
+        String jdbcUrl = "jdbc:mysql://" + host.trim() + ":" + port + "/" + database
+                + "?connectTimeout=5000&socketTimeout=30000&useSSL=false&allowPublicKeyRetrieval=true";
+        Properties properties = new Properties();
+        properties.setProperty("user", connection.getUsername() == null ? "" : connection.getUsername().trim());
+        properties.setProperty("password", connection.getPassword() == null ? "" : secretCipher.decrypt(connection.getPassword()));
+        return DriverManager.getConnection(jdbcUrl, properties);
+    }
+
+    public String normalizeDatabase(StarRocksConnection connection) {
+        return connection.getDefaultDatabase() == null || connection.getDefaultDatabase().isBlank()
+                ? "scm"
+                : connection.getDefaultDatabase().trim();
+    }
+
+    public int normalizePort(StarRocksConnection connection) {
+        return connection.getQueryPort() == null ? 9030 : connection.getQueryPort();
     }
 
     private void validateConnection(StarRocksConnection connection, Long currentId) {

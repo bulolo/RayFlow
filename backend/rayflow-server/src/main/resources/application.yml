@@ -106,6 +106,9 @@ rayflow:
     browser:
       cache-ttl-ms: ${RAYFLOW_PAIMON_BROWSER_CACHE_TTL_MS:10800000}
       operation-timeout-ms: ${RAYFLOW_PAIMON_BROWSER_OPERATION_TIMEOUT_MS:30000}
+  starrocks:
+    browser:
+      cache-ttl-ms: ${RAYFLOW_STARROCKS_BROWSER_CACHE_TTL_MS:10800000}
   artifact:
     s3:
       endpoint: ${RAYFLOW_ARTIFACT_S3_ENDPOINT:http://localhost:9010}

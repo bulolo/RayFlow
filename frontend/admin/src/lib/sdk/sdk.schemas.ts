@@ -565,6 +565,43 @@ export interface UserCreateRequest {
   status?: number;
 }
 
+export interface StarRocksSqlQueryRequest {
+  /**
+     * @minLength 0
+     * @maxLength 20000
+     */
+  sql: string;
+  /**
+     * @minimum 1
+     * @maximum 5000
+     */
+  limit?: number;
+}
+
+export interface StarRocksPreviewColumn {
+  name?: string;
+  type?: string;
+}
+
+export type StarRocksPreviewResponseDataItem = {[key: string]: { [key: string]: unknown }};
+
+export interface StarRocksPreviewResponse {
+  databaseName?: string;
+  objectName?: string;
+  columns?: StarRocksPreviewColumn[];
+  data?: StarRocksPreviewResponseDataItem[];
+  truncated?: boolean;
+  message?: string;
+}
+
+export interface StarRocksDdlRequest {
+  /**
+     * @minLength 0
+     * @maxLength 20000
+     */
+  sql: string;
+}
+
 export interface SchedulerValidationResponse {
   valid?: boolean;
   errors?: string[];
@@ -768,6 +805,38 @@ export interface PageResponseStarRocksConnectionResponse {
   pagination?: Pagination;
 }
 
+export interface StarRocksDatabaseResponse {
+  databaseName?: string;
+}
+
+export interface StarRocksObjectResponse {
+  databaseName?: string;
+  objectName?: string;
+  objectType?: string;
+}
+
+export interface StarRocksObjectSchemaColumn {
+  name?: string;
+  type?: string;
+  nullable?: string;
+  key?: string;
+  defaultValue?: string;
+  extra?: string;
+}
+
+export interface StarRocksObjectSchemaResponse {
+  databaseName?: string;
+  objectName?: string;
+  columns?: StarRocksObjectSchemaColumn[];
+}
+
+export interface StarRocksObjectDefinitionResponse {
+  databaseName?: string;
+  objectName?: string;
+  objectType?: string;
+  createSql?: string;
+}
+
 export interface PageResponseSchedulerWorkflowResponse {
   list?: SchedulerWorkflowResponse[];
   pagination?: Pagination;
@@ -853,7 +922,7 @@ export interface PaimonTableSnapshotsResponse {
   message?: string;
 }
 
-export interface Column {
+export interface PaimonTableSchemaColumn {
   name?: string;
   type?: string;
   nullable?: string;
@@ -865,7 +934,12 @@ export interface Column {
 export interface PaimonTableSchemaResponse {
   databaseName?: string;
   tableName?: string;
-  columns?: Column[];
+  columns?: PaimonTableSchemaColumn[];
+}
+
+export interface PaimonTablePreviewColumn {
+  name?: string;
+  type?: string;
 }
 
 export type PaimonTablePreviewResponseDataItem = {[key: string]: { [key: string]: unknown }};
@@ -873,7 +947,7 @@ export type PaimonTablePreviewResponseDataItem = {[key: string]: { [key: string]
 export interface PaimonTablePreviewResponse {
   databaseName?: string;
   tableName?: string;
-  columns?: Column[];
+  columns?: PaimonTablePreviewColumn[];
   data?: PaimonTablePreviewResponseDataItem[];
   truncated?: boolean;
 }
@@ -1285,6 +1359,16 @@ export type CheckStarRocksConnection400 = { [key: string]: unknown };
 
 export type CheckStarRocksConnection500 = { [key: string]: unknown };
 
+export type ExecuteStarRocksQuery400 = { [key: string]: unknown };
+
+export type ExecuteStarRocksQuery500 = { [key: string]: unknown };
+
+export type ExecuteStarRocksDdl200 = { [key: string]: unknown };
+
+export type ExecuteStarRocksDdl400 = { [key: string]: unknown };
+
+export type ExecuteStarRocksDdl500 = { [key: string]: unknown };
+
 export type ListSchedulerWorkflowsParams = {
 is_pager?: number;
 page?: number;
@@ -1522,6 +1606,54 @@ keyword?: string;
 export type ListMyTenants400 = { [key: string]: unknown };
 
 export type ListMyTenants500 = { [key: string]: unknown };
+
+export type ListStarRocksDatabasesParams = {
+refresh?: boolean;
+};
+
+export type ListStarRocksDatabases400 = { [key: string]: unknown };
+
+export type ListStarRocksDatabases500 = { [key: string]: unknown };
+
+export type ListStarRocksObjectsParams = {
+refresh?: boolean;
+};
+
+export type ListStarRocksObjects400 = { [key: string]: unknown };
+
+export type ListStarRocksObjects500 = { [key: string]: unknown };
+
+export type GetStarRocksObjectSchemaParams = {
+refresh?: boolean;
+};
+
+export type GetStarRocksObjectSchema400 = { [key: string]: unknown };
+
+export type GetStarRocksObjectSchema500 = { [key: string]: unknown };
+
+export type PreviewStarRocksObjectParams = {
+limit?: number;
+};
+
+export type PreviewStarRocksObject400 = { [key: string]: unknown };
+
+export type PreviewStarRocksObject500 = { [key: string]: unknown };
+
+export type ListStarRocksObjectPartitionsParams = {
+refresh?: boolean;
+};
+
+export type ListStarRocksObjectPartitions400 = { [key: string]: unknown };
+
+export type ListStarRocksObjectPartitions500 = { [key: string]: unknown };
+
+export type GetStarRocksObjectDefinitionParams = {
+refresh?: boolean;
+};
+
+export type GetStarRocksObjectDefinition400 = { [key: string]: unknown };
+
+export type GetStarRocksObjectDefinition500 = { [key: string]: unknown };
 
 export type ListSchedulerWorkflowVersions400 = { [key: string]: unknown };
 

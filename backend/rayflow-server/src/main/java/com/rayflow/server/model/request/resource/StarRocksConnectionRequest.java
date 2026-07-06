@@ -33,7 +33,7 @@ public class StarRocksConnectionRequest {
     private String password;
 
     @Size(max = 128, message = "默认库不能超过 128 字符")
-    private String defaultDatabase = "default";
+    private String defaultDatabase = "scm";
 
     @Pattern(regexp = "ACTIVE|INACTIVE", message = "连接状态不合法")
     private String status = "ACTIVE";

@@ -83,13 +83,22 @@ export function FlinkRuntimePanel() {
     if (!cluster.id) return;
     const result = await checkFlinkRuntime.mutateAsync({ id: cluster.id });
     await runtimeSettings.runtimes.refetch();
+    const isK8sApp = cluster.clusterType === 'kubernetes' && cluster.deploymentMode === 'application';
     if (result.clusterReachable) {
-      const gatewayMessage = result.gatewayStatus === 'RUNNING'
-        ? '，SQL Gateway 正常'
-        : result.gatewayStatus === 'UNREACHABLE'
-          ? '，SQL Gateway 不可用'
-          : '';
-      toast.success(`连接「${cluster.clusterName}」检测通过，Flink ${result.flinkVersion ?? '2.x'}${gatewayMessage}`);
+      if (isK8sApp) {
+        toast.success(`K8s 配置「${cluster.clusterName}」检测通过，Namespace ${cluster.namespaceName ?? '-'} 可达`);
+      } else {
+        const gatewayMessage = result.gatewayStatus === 'RUNNING'
+          ? '，SQL Gateway 正常'
+          : result.gatewayStatus === 'UNREACHABLE'
+            ? '，SQL Gateway 不可用'
+            : '';
+        toast.success(`连接「${cluster.clusterName}」检测通过，Flink ${result.flinkVersion ?? '2.x'}${gatewayMessage}`);
+      }
+      return;
+    }
+    if (isK8sApp) {
+      toast.error(`K8s 配置「${cluster.clusterName}」不可用，请检查 Kube Config 和 Namespace 是否正确`);
       return;
     }
     toast.error(result.flinkVersion

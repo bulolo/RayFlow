@@ -21,6 +21,7 @@ RayFlow 当前优先解决批任务提交到内置或外部 Standalone Flink 运
 - 外部 Standalone Session 运行时接入、版本探测、状态检测。
 - Kubernetes Application Runtime 配置录入，包括 namespace、serviceAccount、镜像、镜像拉取策略、服务对外类型、Kube Config、Pod Template、checkpoint/savepoint 路径。
 - Kube Config 和 Pod Template 使用 YAML 编辑器维护，Kube Config 留空时使用后端容器内 `/root/.kube/config`。
+- Kubernetes Application Runtime **K8s 配置连通性检测**：通过 fabric8 Kubernetes Client 向目标 Namespace 发送轻量 GET 请求，验证 Kube Config 和网络可达性；检测结果写回 `status` 字段，前端展示专属 Toast 提示。
 - 作业运行模式字段 `runtimeMode`，SQL 作业提交时统一生成 `execution.runtime-mode`。
 - Standalone REST 提交和 SQL Gateway 提交。
 - JAR 作业通过 REST `/jars/upload` 和 `/jars/:jarid/run` 提交。
@@ -34,7 +35,7 @@ RayFlow 当前优先解决批任务提交到内置或外部 Standalone Flink 运
 
 ### 部分完成
 
-- Kubernetes Application Runtime 当前只完成配置模型、UI 录入和初始化示例；作业提交尚未开放。
+- Kubernetes Application Runtime 当前已完成配置模型、UI 录入、初始化示例和 K8s 连通性检测；作业提交尚未开放。
 - Checkpoint 当前读取 Flink REST 保留的 Job ID 状态；历史化、告警化和失败诊断视图还未展开。
 - Savepoint 已有 RayFlow 触发记录；自动从 Flink 外部历史恢复的能力未做。
 
@@ -405,14 +406,19 @@ K8s Application 提交尚未启用
 
 ### Phase 3：K8s Runtime 配置
 
-状态：已完成配置录入和初始化示例，未开放提交。
+状态：已完成配置录入、初始化示例和 **K8s 连通性检测**。
 
 目标：
 
 - 支持配置 Kubernetes Runtime。
 - 记录 namespace、serviceAccount、image、checkpoint/savepoint 目录。
 - 对接 K8s API 凭证引用。
-- 只做配置和连通性检测，不立即开放作业提交。
+- **K8s 连通性检测**：通过 Kube Config 调用 K8s API，验证 Namespace 可达性并写回状态。
+  - `kubeConfigRef` 为空时使用容器默认 `/root/.kube/config`。
+  - `kubeConfigRef` 为内联 YAML 文本时直接解析使用。
+  - `kubeConfigRef` 为文件路径时读取容器内文件后解析。
+  - 后端依赖：`io.fabric8:kubernetes-client:6.13.0`。
+  - 连通成功展示「K8s 配置检测通过，Namespace xxx 可达」；失败展示「请检查 Kube Config 和 Namespace」。
 
 ### Phase 4：K8s Application 提交
 

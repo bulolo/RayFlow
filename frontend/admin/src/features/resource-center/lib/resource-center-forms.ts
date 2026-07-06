@@ -61,7 +61,7 @@ export const emptyPaimonForm: PaimonCatalogFormState = {
 
 export const emptyStarRocksForm: StarRocksConnectionRequest = {
   connectionName: '',
-  defaultDatabase: 'default',
+  defaultDatabase: 'scm',
   feAddress: '',
   password: '',
   queryPort: 9030,
@@ -255,7 +255,7 @@ export function normalizePaimonForm(form: PaimonCatalogFormState): PaimonCatalog
 export function normalizeStarRocksForm(form: StarRocksConnectionRequest): StarRocksConnectionRequest {
   return {
     connectionName: form.connectionName.trim(),
-    defaultDatabase: form.defaultDatabase?.trim() || 'default',
+    defaultDatabase: form.defaultDatabase?.trim() || 'scm',
     description: form.description?.trim() || undefined,
     feAddress: form.feAddress.trim(),
     password: form.password?.trim() || undefined,

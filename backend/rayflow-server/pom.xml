@@ -116,6 +116,12 @@
             <artifactId>minio</artifactId>
             <version>8.5.17</version>
         </dependency>
+
+        <!-- Kubernetes Client (K8s Application Runtime connectivity check) -->
+        <dependency>
+            <groupId>io.fabric8</groupId>
+            <artifactId>kubernetes-client</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.apache.paimon</groupId>
             <artifactId>paimon-flink-2.2</artifactId>
