@@ -141,8 +141,10 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             if (sameValue(existing.getImage(), cluster.getImage())) {
                 // Image unchanged: keep existing version
                 cluster.setFlinkVersion(existing.getFlinkVersion());
+            } else {
+                // Image changed: extract new version from the tag
+                cluster.setFlinkVersion(extractVersionFromImage(cluster.getImage()));
             }
-            // Image changed: normalizeRuntimeFields already extracted the new version from the tag
         } else if (!sameValue(existing.getAddress(), cluster.getAddress())) {
             cluster.setStatus("UNREACHABLE");
             cluster.setFlinkVersion(null);

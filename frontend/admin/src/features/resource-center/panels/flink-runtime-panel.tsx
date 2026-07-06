@@ -19,6 +19,7 @@ import { ResourcePanelSkeleton } from '@/features/resource-center/components/res
 import {
   connectionStatusLabel,
   emptyFlinkRuntimeForm,
+  extractVersionFromImageTag,
   formFromFlinkRuntime,
   normalizeFlinkRuntimeForm,
 } from '@/features/resource-center/lib/resource-center-forms';
@@ -389,6 +390,7 @@ function FlinkRuntimeContent({
   );
 }
 
+
 function FlinkRuntimeFormModal({
   disabled,
   form,
@@ -473,7 +475,17 @@ function FlinkRuntimeFormModal({
           <>
             <Field label="Namespace" value={form.namespaceName ?? ''} onChange={(event) => onFormChange({ ...form, namespaceName: event.target.value })} placeholder="default" />
             <Field label="ServiceAccount" value={form.serviceAccount ?? ''} onChange={(event) => onFormChange({ ...form, serviceAccount: event.target.value })} placeholder="flink" />
-            <Field label="镜像" value={form.image ?? ''} onChange={(event) => onFormChange({ ...form, image: event.target.value })} placeholder="flink:2.2.1" />
+            <div>
+              <Field label="镜像" value={form.image ?? ''} onChange={(event) => onFormChange({ ...form, image: event.target.value })} placeholder="flink:2.2.1" />
+              {(() => {
+                const ver = extractVersionFromImageTag(form.image);
+                return (
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Flink 版本：<span className={ver ? 'font-medium text-slate-700' : 'italic'}>{ver ?? '无法从 tag 识别，将默认 2.2.1'}</span>
+                  </p>
+                );
+              })()}
+            </div>
             <SelectField
               label="拉取策略"
               value={form.imagePullPolicy ?? 'IfNotPresent'}

@@ -105,22 +105,34 @@ export function connectionStatusLabel(status?: string) {
   return status || '未知';
 }
 
+export function extractVersionFromImageTag(image: string | undefined): string | null {
+  if (!image?.trim()) return null;
+  const colonIndex = image.lastIndexOf(':');
+  if (colonIndex === -1 || colonIndex >= image.length - 1) return null;
+  const tag = image.substring(colonIndex + 1);
+  const match = /^(\d+\.\d+(?:\.\d+)?)/.exec(tag);
+  return match ? match[1] : null;
+}
+
 export function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: FlinkRuntimeResponse): FlinkRuntimeRequest {
   const clusterType = form.clusterType === 'kubernetes' ? 'kubernetes' : 'standalone';
   const deploymentMode = clusterType === 'kubernetes'
     ? form.deploymentMode || 'application'
     : 'session';
   const defaultParallelism = Number(form.defaultParallelism);
+  const isK8sApp = clusterType === 'kubernetes' && deploymentMode === 'application';
   const base: FlinkRuntimeRequest = {
-    address: clusterType === 'kubernetes' && deploymentMode === 'application' ? undefined : form.address?.trim() || undefined,
+    address: isK8sApp ? undefined : form.address?.trim() || undefined,
     checkpointDir: form.checkpointDir?.trim() || undefined,
     clusterName: form.clusterName.trim(),
     clusterType,
     defaultParallelism: Number.isFinite(defaultParallelism) && defaultParallelism > 0 ? defaultParallelism : undefined,
     deploymentMode,
     description: form.description?.trim() || undefined,
-    flinkVersion: existing?.flinkVersion,
-    gatewayAddress: clusterType === 'kubernetes' && deploymentMode === 'application' ? undefined : form.gatewayAddress?.trim() || undefined,
+    flinkVersion: isK8sApp
+      ? (extractVersionFromImageTag(form.image) || '2.2.1')
+      : existing?.flinkVersion,
+    gatewayAddress: isK8sApp ? undefined : form.gatewayAddress?.trim() || undefined,
     savepointDir: form.savepointDir?.trim() || undefined,
     status: existing?.status || 'UNREACHABLE',
   };
