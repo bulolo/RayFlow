@@ -1,6 +1,6 @@
 'use client';
 
-import { Camera, Check, Copy, FileCode2, HelpCircle, Play, Plus, Save, Square, Trash2 } from 'lucide-react';
+import { BookOpen, Camera, Check, Copy, FileCode2, HelpCircle, Play, Plus, Save, Square, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type FlinkJobResponse,
@@ -20,6 +20,7 @@ interface JarConfigPanelProps {
   cancelDisabled: boolean;
   clusterName?: string;
   draft: FlinkJobRequest;
+  docUrl?: string;
   onCancel: () => void;
   onChange: (value: FlinkJobRequest) => void;
   onRun: () => void;
@@ -181,6 +182,7 @@ export function JarConfigPanel({
   cancelDisabled,
   clusterName,
   draft,
+  docUrl,
   onCancel,
   onChange,
   onRun,
@@ -214,6 +216,23 @@ export function JarConfigPanel({
               {statusMeta.label}
             </span>
           ) : null}
+          {docUrl ? (
+            <Tooltip content="查看作业文档">
+              <button
+                type="button"
+                onClick={() => window.open(docUrl, '_blank')}
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-primary/20 bg-primary/5 text-primary transition hover:bg-primary/10"
+              >
+                <BookOpen className="h-3 w-3" />
+              </button>
+            </Tooltip>
+          ) : (
+            <Tooltip content="暂无作业文档链接，可在右侧配置关联">
+              <span className="flex h-5 w-5 shrink-0 cursor-not-allowed items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400">
+                <BookOpen className="h-3 w-3" />
+              </span>
+            </Tooltip>
+          )}
         </div>
       </div>
 
@@ -811,6 +830,7 @@ export function SettingsPanel({
           </div>
         ) : null}
         <Field label="描述" value={draft.description ?? ''} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+        <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={(draft as any).docUrl ?? ''} onChange={(event) => onChange({ ...draft, docUrl: event.target.value })} />
       </div>
     </div>
   );

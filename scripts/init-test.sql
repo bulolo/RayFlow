@@ -638,6 +638,7 @@ $$,
   "pipeline.operator-chaining": "true"
 }
 $$,
+  doc_url = 'https://flink.apache.org/',
   parallelism = 2,
   savepoint_path = NULL,
   description = '最小 Flink SQL 测试任务：datagen source 写入 blackhole sink',
@@ -659,6 +660,7 @@ INSERT INTO rf_flink_job (
   flink_config,
   parallelism,
   description,
+  doc_url,
   tenant_id
 )
 SELECT
@@ -704,6 +706,7 @@ $$,
 $$,
   2,
   '最小 Flink SQL 测试任务：datagen source 写入 blackhole sink',
+  'https://flink.apache.org/',
   :default_tenant_id
 WHERE NOT EXISTS (
     SELECT 1

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Camera, Check, CheckSquare, ChevronDown, Loader2, Pencil, Play, Square, Trash2, X } from 'lucide-react';
+import { BookOpen, Camera, Check, CheckSquare, ChevronDown, Loader2, Pencil, Play, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
   useListNotificationChannels,
@@ -305,16 +305,31 @@ export function JobOpsView({
                       </td>
                     ) : null}
                     <td className="max-w-[260px] px-5 py-3">
-                      <Tooltip content={job.jobName || '未命名作业'}>
-                        <button
-                          type="button"
-                          onClick={() => onEdit(job)}
-                          className="block max-w-full truncate text-left text-sm font-bold text-slate-900 hover:text-primary"
-                          aria-label={job.jobName || '未命名作业'}
-                        >
-                          {job.jobName || '未命名作业'}
-                        </button>
-                      </Tooltip>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Tooltip content={job.jobName || '未命名作业'}>
+                          <button
+                            type="button"
+                            onClick={() => onEdit(job)}
+                            className="block truncate text-left text-sm font-bold text-slate-900 hover:text-primary flex-1 min-w-0"
+                            aria-label={job.jobName || '未命名作业'}
+                          >
+                            {job.jobName || '未命名作业'}
+                          </button>
+                        </Tooltip>
+                        {(job as any).docUrl ? (
+                          <Tooltip content="查看文档">
+                            <a
+                              href={(job as any).docUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-primary/20 bg-primary/5 text-primary transition hover:bg-primary/10"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <BookOpen className="h-3 w-3" />
+                            </a>
+                          </Tooltip>
+                        ) : null}
+                      </div>
                       {job.description ? (
                         <Tooltip content={job.description}>
                           <div className="mt-0.5 truncate text-xs font-medium text-slate-400">{job.description}</div>

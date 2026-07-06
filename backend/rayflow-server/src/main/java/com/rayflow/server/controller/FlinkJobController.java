@@ -134,6 +134,7 @@ public class FlinkJobController {
         job.setFlinkConfig(request.getFlinkConfig());
         job.setParallelism(request.getParallelism());
         job.setDescription(request.getDescription());
+        job.setDocUrl(request.getDocUrl());
         job.setSavepointPath(request.getSavepointPath());
         job.setApplicationImage(request.getApplicationImage());
         job.setJarUri(request.getJarUri());

@@ -7,7 +7,7 @@ import { sql } from '@codemirror/lang-sql';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView, keymap } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
-import { FileCheck2, FileCode2, Play, Save, Search, Square, Wand2 } from 'lucide-react';
+import { BookOpen, FileCheck2, FileCode2, Play, Save, Search, Square, Wand2 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
 import type { SqlSchemaMap } from '@/features/development/lib/job-forms';
 import { buildSqlDiagnostics, type SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
@@ -72,6 +72,7 @@ interface SqlEditorProps {
   validationDiagnostic?: SqlValidationDiagnostic | null;
   status?: string;
   unresolvedPlaceholders?: string[];
+  docUrl?: string;
 }
 
 interface SqlCodeEditorProps {
@@ -108,6 +109,7 @@ export function SqlEditor({
   validationDiagnostic,
   status,
   unresolvedPlaceholders = [],
+  docUrl,
 }: SqlEditorProps) {
   const statusMeta = getJobStatusMeta(status);
   const lineCount = useMemo(() => Math.max(content.split('\n').length, 1), [content]);
@@ -249,6 +251,23 @@ export function SqlEditor({
                 {statusMeta.label}
               </span>
             ) : null}
+            {docUrl ? (
+              <Tooltip content="查看作业文档">
+                <button
+                  type="button"
+                  onClick={() => window.open(docUrl, '_blank')}
+                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-primary/20 bg-primary/5 text-primary transition hover:bg-primary/10"
+                >
+                  <BookOpen className="h-3 w-3" />
+                </button>
+              </Tooltip>
+            ) : (
+              <Tooltip content="暂无作业文档链接，可在右侧配置关联">
+                <span className="flex h-5 w-5 shrink-0 cursor-not-allowed items-center justify-center rounded border border-slate-200 bg-slate-50 text-slate-400">
+                  <BookOpen className="h-3 w-3" />
+                </span>
+              </Tooltip>
+            )}
           </div>
         </div>
       </div>

@@ -30,6 +30,7 @@ public class FlinkJobResponse {
     private String jarUri;
     private String dependencyRefs;
     private String description;
+    private String docUrl;
     private Long alertChannelId;
     private String alertRule;
     private LocalDateTime createdAt;
@@ -57,6 +58,7 @@ public class FlinkJobResponse {
                 .jarUri(job.getJarUri())
                 .dependencyRefs(job.getDependencyRefs())
                 .description(job.getDescription())
+                .docUrl(job.getDocUrl())
                 .alertChannelId(job.getAlertChannelId())
                 .alertRule(job.getAlertRule())
                 .createdAt(job.getCreatedAt())

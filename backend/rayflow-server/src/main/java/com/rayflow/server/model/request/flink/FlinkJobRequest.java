@@ -48,6 +48,9 @@ public class FlinkJobRequest {
 
     private String description;
 
+    @Size(max = 1024, message = "文档链接不能超过 1024 字符")
+    private String docUrl;
+
     private String savepointPath;
 
     @Size(max = 256, message = "作业镜像不能超过 256 字符")
