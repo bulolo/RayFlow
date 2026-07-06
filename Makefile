@@ -131,7 +131,7 @@ dev-init:
 		echo 'RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME=admin@rayflow.cn' >> backend/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_TIMEZONE=' backend/.env; then \
-		echo 'RAYFLOW_TIMEZONE=UTC' >> backend/.env; \
+		echo 'RAYFLOW_TIMEZONE=Asia/Shanghai' >> backend/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=' backend/.env; then \
 		echo 'RAYFLOW_SUPER_ADMIN_PASSWORD=admin123' >> backend/.env; \
@@ -200,6 +200,18 @@ prod-init:
 		echo 'JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' >> deploy/.env; \
 		sed -i.bak "s|^JWT_SECRET=.*|JWT_SECRET=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
 	fi
+	@if grep -q '^RAYFLOW_SECRET_ENCRYPTION_KEY=change-this-to-a-random-secret-encryption-key' deploy/.env; then \
+		sed -i.bak "s|^RAYFLOW_SECRET_ENCRYPTION_KEY=.*|RAYFLOW_SECRET_ENCRYPTION_KEY=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
+	elif ! grep -q '^RAYFLOW_SECRET_ENCRYPTION_KEY=' deploy/.env; then \
+		echo 'RAYFLOW_SECRET_ENCRYPTION_KEY=change-this-to-a-random-secret-encryption-key' >> deploy/.env; \
+		sed -i.bak "s|^RAYFLOW_SECRET_ENCRYPTION_KEY=.*|RAYFLOW_SECRET_ENCRYPTION_KEY=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
+	fi
+	@if grep -q '^RAYFLOW_PREVIEW_CALLBACK_TOKEN=change-this-to-a-random-preview-callback-token' deploy/.env; then \
+		sed -i.bak "s|^RAYFLOW_PREVIEW_CALLBACK_TOKEN=.*|RAYFLOW_PREVIEW_CALLBACK_TOKEN=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
+	elif ! grep -q '^RAYFLOW_PREVIEW_CALLBACK_TOKEN=' deploy/.env; then \
+		echo 'RAYFLOW_PREVIEW_CALLBACK_TOKEN=change-this-to-a-random-preview-callback-token' >> deploy/.env; \
+		sed -i.bak "s|^RAYFLOW_PREVIEW_CALLBACK_TOKEN=.*|RAYFLOW_PREVIEW_CALLBACK_TOKEN=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
+	fi
 	@if grep -q '^DB_PASSWORD=rayflow123' deploy/.env; then \
 		sed -i.bak "s|^DB_PASSWORD=.*|DB_PASSWORD=$$(openssl rand -hex 16)|" deploy/.env && rm -f deploy/.env.bak; \
 	fi
@@ -210,7 +222,7 @@ prod-init:
 		echo 'RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME=admin@rayflow.cn' >> deploy/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_TIMEZONE=' deploy/.env; then \
-		echo 'RAYFLOW_TIMEZONE=UTC' >> deploy/.env; \
+		echo 'RAYFLOW_TIMEZONE=Asia/Shanghai' >> deploy/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=' deploy/.env; then \
 		echo 'RAYFLOW_SUPER_ADMIN_PASSWORD=change-me-before-start' >> deploy/.env; \

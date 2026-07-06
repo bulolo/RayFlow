@@ -1,27 +1,31 @@
 # 环境变量
 
-RayFlow 开发环境主要由 Docker Compose 注入服务连接配置。系统内部时间、数据库和 API 序列化默认使用 UTC；用户界面展示时区由系统设置统一控制。
+RayFlow 开发环境主要由 Docker Compose 注入服务连接配置。系统内部时间、数据库和 API 序列化默认使用 UTC；`RAYFLOW_TIMEZONE` 用作业务默认时区，主要影响调度工作流默认时区和测试数据初始化。
 
 ## 后端
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `DB_HOST` | `postgres` | PostgreSQL 主机名。 |
-| `DB_PORT` | `5432` | PostgreSQL 容器内端口。 |
+| `DB_HOST` | `localhost` | 本地后端直连 PostgreSQL 主机名；Docker Compose 后端容器内会覆盖为 `postgres`。 |
+| `DB_PORT` | `5433` | 本地后端直连 dev PostgreSQL 端口；Docker Compose 后端容器内会覆盖为 `5432`。 |
 | `DB_NAME` | `rayflow` | 数据库名称。 |
 | `DB_USER` | `rayflow` | 数据库用户名。 |
 | `DB_PASSWORD` | `rayflow123` | 数据库密码。 |
 | `REDIS_HOST` | `redis` | Redis 主机名。 |
 | `REDIS_PORT` | `6379` | Redis 端口。 |
 | `SPRING_PROFILES_ACTIVE` | `dev` | Spring Boot Profile。 |
-| `RAYFLOW_TIMEZONE` | `UTC` | 系统默认展示时区配置，持久化时间仍按 UTC 处理。 |
+| `RAYFLOW_VERSION` | `0.0.4` | 后端版本号，健康检查与 OpenAPI 展示使用。 |
+| `RAYFLOW_TIMEZONE` | `Asia/Shanghai` | 业务默认时区，仅用于调度工作流默认时区和测试数据初始化；不影响数据库、JDBC、JVM 默认时区和 JSON 序列化，这些仍固定为 UTC。 |
 | `JWT_SECRET` | 无 | JWT 签名密钥，生产必须显式配置。 |
+| `RAYFLOW_SECRET_ENCRYPTION_KEY` | 无 | 敏感配置加密密钥，生产必须显式配置并与 JWT 密钥分离。 |
 | `RAYFLOW_SUPER_ADMIN_USERNAME` | 空 | 平台超级管理员用户名。 |
 | `RAYFLOW_SUPER_ADMIN_PASSWORD` | 空 | 平台超级管理员密码。 |
 | `RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME` | 空 | default 租户管理员用户名。 |
 | `RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD` | 空 | default 租户管理员密码。 |
 | `RAYFLOW_PREVIEW_CALLBACK_BASE_URL` | 开发环境默认 `http://backend:3000` | SQL 查询预览结果回传地址，要求 Flink 运行时侧可访问。 |
 | `RAYFLOW_PREVIEW_CALLBACK_TOKEN` | `rayflow-preview-token` | 查询预览内部回传鉴权 Token。 |
+| `RAYFLOW_PREVIEW_WAIT_TIMEOUT_MS` | `60000` | SQL 查询预览等待首批结果的超时时间。 |
+| `RAYFLOW_SCHEDULER_INSTANCE_ID` | `local` | 调度执行实例标识。 |
 
 ## Artifact S3
 
@@ -33,7 +37,9 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 | `RAYFLOW_ARTIFACT_S3_ACCESS_KEY` | `rustfsadmin` | S3 Access Key。 |
 | `RAYFLOW_ARTIFACT_S3_SECRET_KEY` | `rustfsadmin` | S3 Secret Key。 |
 | `RAYFLOW_ARTIFACT_S3_BUCKET` | `rayflow-artifacts` | JAR 资源 Bucket。 |
+| `RAYFLOW_LAKE_S3_BUCKET` | `rayflow-lake` | 流湖测试数据 Bucket。 |
 | `RAYFLOW_ARTIFACT_S3_REGION` | `us-east-1` | S3 Region。 |
+| `RAYFLOW_ARTIFACT_S3_PATH_STYLE` | `true` | 是否使用 path-style S3 访问方式。 |
 
 ## Flink
 
@@ -43,12 +49,20 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 | `FLINK_LIB_DIR` | `./deploy/docker/flink/custom-lib` | 内置 Flink 扩展 JAR 目录。Compose 会挂载到容器 `/opt/rayflow/flink-lib`，启动时复制 `*.jar` 到 `/opt/flink/lib`。 |
 | `FLINK_REST_PORT` | `8081` | 生产 Compose 暴露 Flink REST 端口。 |
 | `FLINK_SQL_GATEWAY_PORT` | `8083` | 生产 Compose 暴露 SQL Gateway 端口。 |
+| `FLINK_REST_CONNECT_TIMEOUT_MS` | `3000` | 后端访问 Flink REST API 的连接超时。 |
+| `FLINK_REST_READ_TIMEOUT_MS` | `10000` | 后端访问 Flink REST API 的读取超时。 |
 | `FLINK_SQL_RUNNER_JAR` | 空 | 可选，显式指定 RayFlow SQL Runner JAR 路径。一般开发环境无需配置。 |
 | `RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME` | `内置` | 系统启动时内置的 Flink 运行时名称。 |
 | `RAYFLOW_BUILTIN_FLINK_REST_URL` | `http://flink-jobmanager:8081` | 后端访问内置 Flink REST API 的地址。 |
 | `RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL` | `http://flink-sql-gateway:8083` | 后端访问内置 SQL Gateway 的地址。 |
 | `RAYFLOW_BUILTIN_FLINK_VERSION` | `2.2.1` | 内置 Flink 运行时版本。 |
 | `RAYFLOW_BUILTIN_FLINK_IMAGE` | `flink:2.2.1` | 内置 Flink 运行时镜像。 |
+
+## Kubernetes
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `RAYFLOW_KUBECONFIG_DIR` | `${HOME}/.kube` | 挂载给后端容器的 kubeconfig 目录。 |
 
 ## 模型提供商
 
