@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Service
@@ -33,6 +34,8 @@ public class FlinkSqlPreviewService {
     private static final int DEFAULT_PREVIEW_LIMIT = 50;
     private static final int MAX_PREVIEW_LIMIT = 200;
     private static final String PREVIEW_CLUSTER_NAME = "内置";
+
+    private final ConcurrentHashMap<String, String> uploadedJarCache = new ConcurrentHashMap<>();
 
     private final FlinkClusterService flinkClusterService;
     private final VariableService variableService;
@@ -145,36 +148,65 @@ public class FlinkSqlPreviewService {
         String jobId = null;
         try {
             File runnerJar = sqlRunnerJarResolver.resolve();
-            String jarId = restClient.uploadJar(runnerJar);
-            String sqlBase64 = Base64.getUrlEncoder()
-                    .withoutPadding()
-                    .encodeToString(request.getSql().getBytes(StandardCharsets.UTF_8));
-            String jobNameBase64 = Base64.getUrlEncoder()
-                    .withoutPadding()
-                    .encodeToString(normalizePreviewJobName(request.getJobName()).getBytes(StandardCharsets.UTF_8));
+            String clusterKey = cluster.getAddress();
+            String jarId = uploadedJarCache.get(clusterKey);
+            boolean firstTrySuccess = false;
 
-            String programArgs = "--sql-base64 " + sqlBase64
-                    + " --job-name-base64 " + jobNameBase64
-                    + " --parallelism " + 1
-                    + " --preview true"
-                    + " --preview-id " + previewId
-                    + " --preview-limit " + targetLimit
-                    + " --preview-callback-url " + buildCallbackUrl(previewId)
-                    + " --preview-callback-token " + previewCallbackToken;
+            if (jarId != null) {
+                try {
+                    jobId = runJarWithArgs(restClient, jarId, request, previewId, targetLimit);
+                    firstTrySuccess = true;
+                } catch (Exception e) {
+                    log.warn("Failed to run cached jar {} on cluster {}, invalidating cache and retrying. Error: {}", 
+                            jarId, clusterKey, e.getMessage());
+                    uploadedJarCache.remove(clusterKey);
+                }
+            }
 
-            jobId = restClient.runJar(
-                    jarId,
-                    "com.rayflow.flink.sqlrunner.RayFlowSqlRunner",
-                    programArgs,
-                    1,
-                    null
-            );
+            if (!firstTrySuccess) {
+                jarId = restClient.uploadJar(runnerJar);
+                uploadedJarCache.put(clusterKey, jarId);
+                jobId = runJarWithArgs(restClient, jarId, request, previewId, targetLimit);
+            }
+
             return waitPreviewResult(previewId, jobId, restClient);
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "查询预览提交失败: " + e.getMessage());
         }
+    }
+
+    private String runJarWithArgs(
+            FlinkRestClient restClient,
+            String jarId,
+            FlinkSqlPreviewRequest request,
+            String previewId,
+            int targetLimit
+    ) {
+        String sqlBase64 = Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(request.getSql().getBytes(StandardCharsets.UTF_8));
+        String jobNameBase64 = Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(normalizePreviewJobName(request.getJobName()).getBytes(StandardCharsets.UTF_8));
+
+        String programArgs = "--sql-base64 " + sqlBase64
+                + " --job-name-base64 " + jobNameBase64
+                + " --parallelism " + 1
+                + " --preview true"
+                + " --preview-id " + previewId
+                + " --preview-limit " + targetLimit
+                + " --preview-callback-url " + buildCallbackUrl(previewId)
+                + " --preview-callback-token " + previewCallbackToken;
+
+        return restClient.runJar(
+                jarId,
+                "com.rayflow.flink.sqlrunner.RayFlowSqlRunner",
+                programArgs,
+                1,
+                null
+        );
     }
 
     @SuppressWarnings("unchecked")
