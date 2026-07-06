@@ -23,6 +23,7 @@ STATIC_COMPOSE := docker compose --env-file deploy/.env -f deploy/docker-compose
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 TEST_SQL ?= scripts/init-test.sql
 MAVEN ?= mvn
+BACKEND_JAVA_HOME ?= $(shell /usr/libexec/java_home -v 17 2>/dev/null || true)
 
 # ------------------------------------------------------------------------------
 # 帮助信息
@@ -349,6 +350,10 @@ prod-static-logs: check-prod-env
 # 本地构建
 # ------------------------------------------------------------------------------
 build-backend:
+	@if [ -n "$(BACKEND_JAVA_HOME)" ]; then \
+		export JAVA_HOME="$(BACKEND_JAVA_HOME)"; \
+		export PATH="$$JAVA_HOME/bin:$$PATH"; \
+	fi; \
 	cd backend && $(MAVEN) clean package -DskipTests
 
 build-admin:
@@ -393,6 +398,10 @@ check-docs:
 check-backend:
 	@echo "[Backend] Compiling backend..."
 	@if command -v "$(MAVEN)" >/dev/null 2>&1; then \
+		if [ -n "$(BACKEND_JAVA_HOME)" ]; then \
+			export JAVA_HOME="$(BACKEND_JAVA_HOME)"; \
+			export PATH="$$JAVA_HOME/bin:$$PATH"; \
+		fi; \
 		cd backend && $(MAVEN) -q -DskipTests compile; \
 	elif command -v docker >/dev/null 2>&1; then \
 		echo "[WARN] 未找到本机 Maven，改用 dev backend 容器执行编译"; \
@@ -419,7 +428,15 @@ check-all:
 # 本地运行
 # ------------------------------------------------------------------------------
 run-backend:
+	@if [ -n "$(BACKEND_JAVA_HOME)" ]; then \
+		export JAVA_HOME="$(BACKEND_JAVA_HOME)"; \
+		export PATH="$$JAVA_HOME/bin:$$PATH"; \
+	fi; \
 	cd backend && $(MAVEN) -pl rayflow-flink-sql-runner -am package -DskipTests
+	@if [ -n "$(BACKEND_JAVA_HOME)" ]; then \
+		export JAVA_HOME="$(BACKEND_JAVA_HOME)"; \
+		export PATH="$$JAVA_HOME/bin:$$PATH"; \
+	fi; \
 	cd backend && set -a && . ./.env && set +a && $(MAVEN) -pl rayflow-server -am spring-boot:run
 
 run-admin:
