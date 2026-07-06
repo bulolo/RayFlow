@@ -133,7 +133,17 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         cluster.setClusterScope(existing.getClusterScope());
         normalizeRuntimeFields(cluster);
         validateRuntimeFields(cluster);
-        if (!sameValue(existing.getAddress(), cluster.getAddress())) {
+        boolean isK8sApp = "kubernetes".equalsIgnoreCase(cluster.getClusterType())
+                && "application".equalsIgnoreCase(cluster.getDeploymentMode());
+        if (isK8sApp) {
+            // K8s Application: no REST address to probe; track image changes instead
+            cluster.setStatus(existing.getStatus());
+            if (sameValue(existing.getImage(), cluster.getImage())) {
+                // Image unchanged: keep existing version
+                cluster.setFlinkVersion(existing.getFlinkVersion());
+            }
+            // Image changed: normalizeRuntimeFields already extracted the new version from the tag
+        } else if (!sameValue(existing.getAddress(), cluster.getAddress())) {
             cluster.setStatus("UNREACHABLE");
             cluster.setFlinkVersion(null);
         } else {
@@ -207,9 +217,9 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         if ("kubernetes".equalsIgnoreCase(cluster.getClusterType()) && "application".equalsIgnoreCase(cluster.getDeploymentMode())) {
             String flinkVersion = cluster.getFlinkVersion();
             if (flinkVersion == null || flinkVersion.isBlank()) {
-                normalizeRuntimeFields(cluster);
+                flinkVersion = extractVersionFromImage(cluster.getImage());
+                cluster.setFlinkVersion(flinkVersion);
                 updateById(cluster);
-                flinkVersion = cluster.getFlinkVersion();
             }
             if (!isSupportedFlinkVersion(flinkVersion)) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "RayFlow 当前仅支持 Flink 2.x 运行时，当前运行时版本: " + (flinkVersion == null ? "未知" : flinkVersion));
@@ -277,19 +287,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                 cluster.setGatewayAddress(null);
                 cluster.setGatewayStatus("NOT_CONFIGURED");
                 if (cluster.getFlinkVersion() == null || cluster.getFlinkVersion().isBlank()) {
-                    String extractedVersion = null;
-                    if (cluster.getImage() != null && !cluster.getImage().isBlank()) {
-                        String image = cluster.getImage().trim();
-                        int colonIndex = image.lastIndexOf(':');
-                        if (colonIndex != -1 && colonIndex < image.length() - 1) {
-                            String tag = image.substring(colonIndex + 1);
-                            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("^\\d+\\.\\d+(\\.\\d+)?").matcher(tag);
-                            if (matcher.find()) {
-                                extractedVersion = matcher.group();
-                            }
-                        }
-                    }
-                    cluster.setFlinkVersion(extractedVersion != null ? extractedVersion : "2.2.1");
+                    cluster.setFlinkVersion(extractVersionFromImage(cluster.getImage()));
                 }
             }
         } else {
@@ -304,6 +302,25 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         if (cluster.getImagePullPolicy() == null || cluster.getImagePullPolicy().isBlank()) {
             cluster.setImagePullPolicy("IfNotPresent");
         }
+    }
+
+    /**
+     * 从镜像名称的 tag 段提取版本号（如 flink:2.2.1 → "2.2.1"）。
+     * 若无法提取则返回默认值 "2.2.1"。
+     */
+    private static String extractVersionFromImage(String image) {
+        if (image != null && !image.isBlank()) {
+            String trimmed = image.trim();
+            int colonIndex = trimmed.lastIndexOf(':');
+            if (colonIndex != -1 && colonIndex < trimmed.length() - 1) {
+                String tag = trimmed.substring(colonIndex + 1);
+                java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("^\\d+\\.\\d+(\\.\\d+)?").matcher(tag);
+                if (matcher.find()) {
+                    return matcher.group();
+                }
+            }
+        }
+        return "2.2.1";
     }
 
     private static void validateRuntimeFields(FlinkCluster cluster) {
