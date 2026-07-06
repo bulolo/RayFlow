@@ -59,6 +59,25 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
         return maskCatalogSecrets(getRequiredStorage(id));
     }
 
+    public PaimonCatalog getRequiredRuntimeCatalog(Long id) {
+        return getRequiredStorage(id);
+    }
+
+    public Map<String, String> readRuntimeOptions(PaimonCatalog catalog) {
+        return readOptions(catalog);
+    }
+
+    public S3RuntimeConfig readS3RuntimeConfig(PaimonCatalog catalog) {
+        Map<String, String> options = readOptions(catalog);
+        String endpoint = firstText(options, "s3.endpoint", "fs.s3a.endpoint");
+        String accessKey = firstText(options, "s3.access-key", "fs.s3a.access.key", "fs.s3a.access-key");
+        String secretKey = firstText(options, "s3.secret-key", "fs.s3a.secret.key", "fs.s3a.secret-key");
+        if (endpoint == null || accessKey == null || secretKey == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon Catalog 缺少 S3 endpoint/access-key/secret-key 配置");
+        }
+        return new S3RuntimeConfig(endpoint, accessKey, secretKey);
+    }
+
     private PaimonCatalog getRequiredStorage(Long id) {
         PaimonCatalog catalog = lambdaQuery()
                 .eq(PaimonCatalog::getId, id)
@@ -149,21 +168,15 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
 
     private boolean checkS3Warehouse(PaimonCatalog catalog) {
         try {
-            Map<String, String> options = readOptions(catalog);
-            String endpoint = firstText(options, "s3.endpoint", "fs.s3a.endpoint");
-            String accessKey = firstText(options, "s3.access-key", "fs.s3a.access.key", "fs.s3a.access-key");
-            String secretKey = firstText(options, "s3.secret-key", "fs.s3a.secret.key", "fs.s3a.secret-key");
-            if (endpoint == null || accessKey == null || secretKey == null) {
-                return false;
-            }
+            S3RuntimeConfig config = readS3RuntimeConfig(catalog);
             URI warehouseUri = URI.create(catalog.getWarehouse());
             String bucket = warehouseUri.getHost();
             if (bucket == null || bucket.isBlank()) {
                 return false;
             }
             MinioClient client = MinioClient.builder()
-                    .endpoint(endpoint)
-                    .credentials(accessKey, secretKey)
+                    .endpoint(config.endpoint())
+                    .credentials(config.accessKey(), config.secretKey())
                     .build();
             return client.bucketExists(BucketExistsArgs.builder().bucket(bucket).build());
         } catch (IOException | IllegalArgumentException e) {
@@ -255,4 +268,6 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
     private static List<String> secretOptionKeys() {
         return List.of("s3.secret-key", "fs.s3a.secret.key", "fs.s3a.secret-key");
     }
+
+    public record S3RuntimeConfig(String endpoint, String accessKey, String secretKey) {}
 }

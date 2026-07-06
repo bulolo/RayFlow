@@ -6,8 +6,17 @@ import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.resource.PaimonCatalogRequest;
 import com.rayflow.server.model.response.resource.PaimonCatalogDetailResponse;
 import com.rayflow.server.model.response.resource.PaimonCatalogResponse;
+import com.rayflow.server.model.response.resource.PaimonDatabaseResponse;
+import com.rayflow.server.model.response.resource.PaimonTableDefinitionResponse;
+import com.rayflow.server.model.response.resource.PaimonTableFileContentResponse;
+import com.rayflow.server.model.response.resource.PaimonTableFilesResponse;
+import com.rayflow.server.model.response.resource.PaimonTablePreviewResponse;
+import com.rayflow.server.model.response.resource.PaimonTableResponse;
+import com.rayflow.server.model.response.resource.PaimonTableSchemaResponse;
+import com.rayflow.server.model.response.resource.PaimonTableSnapshotsResponse;
 import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.model.vo.PageResponse;
+import com.rayflow.server.service.PaimonCatalogBrowserService;
 import com.rayflow.server.service.PaimonCatalogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,6 +32,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /**
  * Paimon 管理
  */
@@ -33,6 +44,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class PaimonController {
 
     private final PaimonCatalogService paimonCatalogService;
+    private final PaimonCatalogBrowserService paimonCatalogBrowserService;
 
     @Operation(summary = "获取 Catalog 列表", operationId = "listPaimonCatalogs")
     @GetMapping
@@ -73,6 +85,83 @@ public class PaimonController {
     @PostMapping("/{id}:check")
     public R<Boolean> check(@PathVariable Long id) {
         return R.ok(paimonCatalogService.checkCatalog(id));
+    }
+
+    @Operation(summary = "浏览 Paimon Database 列表", operationId = "listPaimonDatabases")
+    @GetMapping("/{id}/databases")
+    public R<List<PaimonDatabaseResponse>> listDatabases(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "false") boolean refresh) {
+        return R.ok(paimonCatalogBrowserService.listDatabases(id, refresh));
+    }
+
+    @Operation(summary = "浏览 Paimon Table 列表", operationId = "listPaimonTables")
+    @GetMapping("/{id}/databases/{databaseName}/tables")
+    public R<List<PaimonTableResponse>> listTables(
+            @PathVariable Long id,
+            @PathVariable String databaseName,
+            @RequestParam(defaultValue = "false") boolean refresh) {
+        return R.ok(paimonCatalogBrowserService.listTables(id, databaseName, refresh));
+    }
+
+    @Operation(summary = "浏览 Paimon Table Schema", operationId = "getPaimonTableSchema")
+    @GetMapping("/{id}/databases/{databaseName}/tables/{tableName}/schema")
+    public R<PaimonTableSchemaResponse> getTableSchema(
+            @PathVariable Long id,
+            @PathVariable String databaseName,
+            @PathVariable String tableName,
+            @RequestParam(defaultValue = "false") boolean refresh) {
+        return R.ok(paimonCatalogBrowserService.getTableSchema(id, databaseName, tableName, refresh));
+    }
+
+    @Operation(summary = "浏览 Paimon Table 定义", operationId = "getPaimonTableDefinition")
+    @GetMapping("/{id}/databases/{databaseName}/tables/{tableName}/definition")
+    public R<PaimonTableDefinitionResponse> getTableDefinition(
+            @PathVariable Long id,
+            @PathVariable String databaseName,
+            @PathVariable String tableName,
+            @RequestParam(defaultValue = "false") boolean refresh) {
+        return R.ok(paimonCatalogBrowserService.getTableDefinition(id, databaseName, tableName, refresh));
+    }
+
+    @Operation(summary = "浏览 Paimon Table 文件目录", operationId = "listPaimonTableFiles")
+    @GetMapping("/{id}/databases/{databaseName}/tables/{tableName}/files")
+    public R<PaimonTableFilesResponse> listTableFiles(
+            @PathVariable Long id,
+            @PathVariable String databaseName,
+            @PathVariable String tableName,
+            @RequestParam(required = false) String path,
+            @RequestParam(defaultValue = "false") boolean refresh) {
+        return R.ok(paimonCatalogBrowserService.listTableFiles(id, databaseName, tableName, path, refresh));
+    }
+
+    @Operation(summary = "预览 Paimon Table 文件内容", operationId = "getPaimonTableFileContent")
+    @GetMapping("/{id}/databases/{databaseName}/tables/{tableName}/files/content")
+    public R<PaimonTableFileContentResponse> getTableFileContent(
+            @PathVariable Long id,
+            @PathVariable String databaseName,
+            @PathVariable String tableName,
+            @RequestParam String path) {
+        return R.ok(paimonCatalogBrowserService.getTableFileContent(id, databaseName, tableName, path));
+    }
+
+    @Operation(summary = "浏览 Paimon Table Snapshot 列表", operationId = "listPaimonTableSnapshots")
+    @GetMapping("/{id}/databases/{databaseName}/tables/{tableName}/snapshots")
+    public R<PaimonTableSnapshotsResponse> listTableSnapshots(
+            @PathVariable Long id,
+            @PathVariable String databaseName,
+            @PathVariable String tableName) {
+        return R.ok(paimonCatalogBrowserService.listTableSnapshots(id, databaseName, tableName));
+    }
+
+    @Operation(summary = "预览 Paimon Table 数据", operationId = "previewPaimonTable")
+    @GetMapping("/{id}/databases/{databaseName}/tables/{tableName}/preview")
+    public R<PaimonTablePreviewResponse> previewTable(
+            @PathVariable Long id,
+            @PathVariable String databaseName,
+            @PathVariable String tableName,
+            @RequestParam(defaultValue = "100") Integer limit) {
+        return R.ok(paimonCatalogBrowserService.previewTable(id, databaseName, tableName, limit));
     }
 
     @Operation(summary = "删除 Catalog", operationId = "deletePaimonCatalog")

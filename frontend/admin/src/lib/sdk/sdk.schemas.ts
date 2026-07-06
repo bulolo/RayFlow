@@ -834,6 +834,102 @@ export interface PaimonCatalogDetailResponse {
   updatedAt?: string;
 }
 
+export interface PaimonDatabaseResponse {
+  databaseName?: string;
+}
+
+export interface PaimonTableResponse {
+  databaseName?: string;
+  tableName?: string;
+}
+
+export type PaimonTableSnapshotsResponseRowsItem = {[key: string]: { [key: string]: unknown }};
+
+export interface PaimonTableSnapshotsResponse {
+  databaseName?: string;
+  tableName?: string;
+  columns?: string[];
+  rows?: PaimonTableSnapshotsResponseRowsItem[];
+  message?: string;
+}
+
+export interface Column {
+  name?: string;
+  type?: string;
+  nullable?: string;
+  key?: string;
+  extras?: string;
+  watermark?: string;
+}
+
+export interface PaimonTableSchemaResponse {
+  databaseName?: string;
+  tableName?: string;
+  columns?: Column[];
+}
+
+export type PaimonTablePreviewResponseDataItem = {[key: string]: { [key: string]: unknown }};
+
+export interface PaimonTablePreviewResponse {
+  databaseName?: string;
+  tableName?: string;
+  columns?: Column[];
+  data?: PaimonTablePreviewResponseDataItem[];
+  truncated?: boolean;
+}
+
+export interface Entry {
+  name?: string;
+  path?: string;
+  type?: string;
+  size?: number;
+  lastModified?: string;
+}
+
+export interface PaimonTableFilesResponse {
+  databaseName?: string;
+  tableName?: string;
+  tablePath?: string;
+  currentPath?: string;
+  parentPath?: string;
+  entries?: Entry[];
+}
+
+export type PaimonTableFileContentResponseRowsItem = {[key: string]: { [key: string]: unknown }};
+
+export interface PaimonTableFileContentResponse {
+  databaseName?: string;
+  tableName?: string;
+  tablePath?: string;
+  path?: string;
+  name?: string;
+  contentType?: string;
+  size?: number;
+  truncated?: boolean;
+  viewable?: boolean;
+  content?: string;
+  columns?: string[];
+  rows?: PaimonTableFileContentResponseRowsItem[];
+  message?: string;
+}
+
+export type PaimonTableDefinitionResponseOptions = {[key: string]: string};
+
+export interface PaimonTableDefinitionResponse {
+  databaseName?: string;
+  tableName?: string;
+  qualifiedName?: string;
+  schemaId?: number;
+  schemaVersion?: number;
+  comment?: string;
+  partitionKeys?: string[];
+  primaryKeys?: string[];
+  bucketKeys?: string[];
+  numBuckets?: number;
+  options?: PaimonTableDefinitionResponseOptions;
+  createTableSql?: string;
+}
+
 export interface PageResponseNotificationChannelResponse {
   list?: NotificationChannelResponse[];
   pagination?: Pagination;
@@ -1450,6 +1546,67 @@ export type ListSchedulerNodeExecutions500 = { [key: string]: unknown };
 export type ListSchedulerExecutionLogs400 = { [key: string]: unknown };
 
 export type ListSchedulerExecutionLogs500 = { [key: string]: unknown };
+
+export type ListPaimonDatabasesParams = {
+refresh?: boolean;
+};
+
+export type ListPaimonDatabases400 = { [key: string]: unknown };
+
+export type ListPaimonDatabases500 = { [key: string]: unknown };
+
+export type ListPaimonTablesParams = {
+refresh?: boolean;
+};
+
+export type ListPaimonTables400 = { [key: string]: unknown };
+
+export type ListPaimonTables500 = { [key: string]: unknown };
+
+export type ListPaimonTableSnapshots400 = { [key: string]: unknown };
+
+export type ListPaimonTableSnapshots500 = { [key: string]: unknown };
+
+export type GetPaimonTableSchemaParams = {
+refresh?: boolean;
+};
+
+export type GetPaimonTableSchema400 = { [key: string]: unknown };
+
+export type GetPaimonTableSchema500 = { [key: string]: unknown };
+
+export type PreviewPaimonTableParams = {
+limit?: number;
+};
+
+export type PreviewPaimonTable400 = { [key: string]: unknown };
+
+export type PreviewPaimonTable500 = { [key: string]: unknown };
+
+export type ListPaimonTableFilesParams = {
+path?: string;
+refresh?: boolean;
+};
+
+export type ListPaimonTableFiles400 = { [key: string]: unknown };
+
+export type ListPaimonTableFiles500 = { [key: string]: unknown };
+
+export type GetPaimonTableFileContentParams = {
+path: string;
+};
+
+export type GetPaimonTableFileContent400 = { [key: string]: unknown };
+
+export type GetPaimonTableFileContent500 = { [key: string]: unknown };
+
+export type GetPaimonTableDefinitionParams = {
+refresh?: boolean;
+};
+
+export type GetPaimonTableDefinition400 = { [key: string]: unknown };
+
+export type GetPaimonTableDefinition500 = { [key: string]: unknown };
 
 export type GetHealth400 = { [key: string]: unknown };
 

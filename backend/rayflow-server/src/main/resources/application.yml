@@ -102,6 +102,10 @@ rayflow:
     callback-base-url: ${RAYFLOW_PREVIEW_CALLBACK_BASE_URL:}
     callback-token: ${RAYFLOW_PREVIEW_CALLBACK_TOKEN:}
     wait-timeout-ms: ${RAYFLOW_PREVIEW_WAIT_TIMEOUT_MS:60000}
+  paimon:
+    browser:
+      cache-ttl-ms: ${RAYFLOW_PAIMON_BROWSER_CACHE_TTL_MS:10800000}
+      operation-timeout-ms: ${RAYFLOW_PAIMON_BROWSER_OPERATION_TIMEOUT_MS:30000}
   artifact:
     s3:
       endpoint: ${RAYFLOW_ARTIFACT_S3_ENDPOINT:http://localhost:9010}
