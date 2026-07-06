@@ -7,6 +7,7 @@ import {
   type FlinkJobRequest,
   type FlinkJobExecutionResponse,
   useGetFlinkCheckpoints,
+  useGetSystemDefaults,
   useListFlinkJobVersions,
   useListFlinkJobExecutions,
   useListFlinkJarResources,
@@ -203,7 +204,7 @@ function executionOverviewMeta(row: FlinkJobExecutionResponse | null) {
     return {
       icon: Loader2,
       title: '执行中',
-      description: '作业仍在运行或等待提交，运行历史会继续刷新。',
+      description: '作业仍在运行或等待提交，执行记录会继续刷新。',
       className: 'border-amber-200 bg-amber-50 text-amber-700',
       iconClassName: 'animate-spin text-amber-600',
     };
@@ -354,6 +355,11 @@ export function VersionsPanel({
   publishPending: boolean;
 }) {
   const [remark, setRemark] = useState('');
+  const systemDefaults = useGetSystemDefaults({
+    query: {
+      refetchOnWindowFocus: false,
+    },
+  });
   const versions = useListFlinkJobVersions(job?.id ?? 0, {
     query: {
       enabled: Boolean(job?.id),
@@ -361,6 +367,7 @@ export function VersionsPanel({
     },
   });
   const rows = versions.data ?? [];
+  const versionRetention = systemDefaults.data?.jobVersionRetention ?? 5;
 
   function handlePublish() {
     onPublish(remark);
@@ -391,7 +398,9 @@ export function VersionsPanel({
           onChange={(event) => setRemark(event.target.value)}
           disabled={!job?.id || publishPending}
         />
-        <div className="text-[11px] font-semibold text-muted-foreground">发布会记录当前已保存的作业定义快照。</div>
+        <div className="text-[11px] font-semibold text-muted-foreground">
+          发布会记录当前已保存的作业定义快照；仅保留最近 {versionRetention} 个发布版本，版本号会持续递增。
+        </div>
       </div>
       {!job?.id ? (
         <div className="mt-4 rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-5 text-center text-xs font-semibold text-muted-foreground">
@@ -658,7 +667,7 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
   return (
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
       <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-2">
-        <div className="text-xs font-bold text-muted-foreground">运行历史</div>
+        <div className="text-xs font-bold text-muted-foreground">执行记录</div>
         <Button
           type="button"
           size="sm"
@@ -674,7 +683,7 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
       </div>
       {!job?.id ? (
         <div className="mt-4 rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-5 text-center text-xs font-semibold text-muted-foreground">
-          请选择一个作业查看运行历史。
+          请选择一个作业查看执行记录。
         </div>
       ) : executions.isLoading ? (
         <div className="mt-4 space-y-2">
@@ -697,18 +706,18 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
                     <span className="block text-muted-foreground">开始于 {formatDateTime(row.startTime)}</span>
                   </span>
                 </div>
-                <div className="grid grid-cols-1 gap-2 border-t border-border/70 px-4 py-3 text-muted-foreground sm:grid-cols-3">
-                  <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2">
+                <div className="grid grid-cols-1 gap-2 border-t border-border/70 px-4 py-3 text-muted-foreground sm:grid-cols-2">
+                  <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2 sm:col-span-2">
                     <div className="text-[10px] font-bold uppercase text-muted-foreground">Flink Job ID</div>
-                    <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700" title={row.flinkJobId || '-'}>
+                    <div className="mt-1 break-all font-mono text-[11px] font-semibold leading-5 text-slate-700" title={row.flinkJobId || '-'}>
                       {row.flinkJobId || '-'}
                     </div>
                   </div>
-                  <div className="rounded-md bg-zinc-50 px-3 py-2">
+                  <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2">
                     <div className="text-[10px] font-bold uppercase text-muted-foreground">结束时间</div>
-                    <div className="mt-1 font-semibold text-slate-700">{formatDateTime(row.endTime)}</div>
+                    <div className="mt-1 whitespace-nowrap font-semibold text-slate-700">{formatDateTime(row.endTime)}</div>
                   </div>
-                  <div className="rounded-md bg-zinc-50 px-3 py-2">
+                  <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2">
                     <div className="text-[10px] font-bold uppercase text-muted-foreground">耗时</div>
                     <div className="mt-1 font-semibold text-slate-700">{formatExecutionDuration(row.duration)}</div>
                   </div>
@@ -737,11 +746,12 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
         </div>
       ) : (
         <div className="mt-4 rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-5 text-center text-xs font-semibold text-muted-foreground">
-          暂无运行历史。运行草稿或运行发布版本后会在这里记录每一次执行。
+          暂无执行记录。运行草稿或运行发布版本后会在这里记录每一次执行。
         </div>
       )}
       <ExecutionLogModal
         key={logRowId ?? 'closed'}
+        job={job}
         onClose={() => setLogRowId(null)}
         open={Boolean(logRow)}
         row={logRow}
@@ -751,18 +761,20 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
 }
 
 function ExecutionLogModal({
+  job,
   onClose,
   open,
   row,
 }: {
+  job: FlinkJobResponse | null;
   onClose: () => void;
   open: boolean;
   row: FlinkJobExecutionResponse | null;
 }) {
   const statusMeta = getJobStatusMeta(row?.status);
-  const [activeTab, setActiveTab] = useState<ExecutionLogTab>(row?.errorLog ? 'flink' : 'overview');
+  const [activeTab, setActiveTab] = useState<ExecutionLogTab>('flink');
   const flinkLog = row?.errorLog?.trim() || '';
-  const rayFlowInfo = buildRayFlowExecutionInfo(row);
+  const rayFlowInfo = buildRayFlowExecutionInfo(row, job);
   const overviewMeta = executionOverviewMeta(row);
   const OverviewIcon = overviewMeta.icon;
 

@@ -243,6 +243,96 @@
         }
       }
     },
+    "/api/system/defaults": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "获取系统默认设置",
+        "operationId": "getSystemDefaults",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemDefaultsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "System"
+        ],
+        "summary": "更新系统默认设置",
+        "operationId": "updateSystemDefaults",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemDefaultsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemDefaultsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/starrocks/connections/{id}": {
       "get": {
         "tags": [
@@ -6477,6 +6567,62 @@
           }
         }
       },
+      "SystemDefaultsRequest": {
+        "type": "object",
+        "properties": {
+          "defaultParallelism": {
+            "maximum": 1024,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "savepointRetention": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobVersionRetention": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobExecutionRetention": {
+            "maximum": 5000,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "failureAlertEnabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SystemDefaultsResponse": {
+        "type": "object",
+        "properties": {
+          "defaultParallelism": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "savepointRetention": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobVersionRetention": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobExecutionRetention": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failureAlertEnabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "StarRocksConnectionRequest": {
         "required": [
           "connectionName",
@@ -8994,6 +9140,9 @@
             "type": "string"
           },
           "status": {
+            "type": "string"
+          },
+          "submitPayload": {
             "type": "string"
           },
           "errorLog": {

@@ -27,6 +27,7 @@ public class FlinkSavepointService {
     private final FlinkJobService flinkJobService;
     private final FlinkClusterService flinkClusterService;
     private final FlinkSavepointMapper flinkSavepointMapper;
+    private final SystemDefaultsService systemDefaultsService;
 
     @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
     private int connectTimeoutMs;
@@ -58,18 +59,40 @@ public class FlinkSavepointService {
             job.setSavepointPath(savepoint.getLocation());
             flinkJobService.updateById(job);
         }
+        pruneByJob(job.getId(), job.getTenantId(), systemDefaultsService.savepointRetention(job.getTenantId()));
         return FlinkSavepointResponse.from(savepoint.getId(), job.getFlinkJobId(), targetDirectory, cancelJob, response);
     }
 
     public List<FlinkSavepointRecordResponse> listByJob(Long jobId) {
         FlinkJob job = flinkJobService.getRequired(jobId);
+        int retention = systemDefaultsService.savepointRetention(job.getTenantId());
         return flinkSavepointMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkSavepoint>lambdaQuery()
                         .eq(FlinkSavepoint::getJobId, job.getId())
                         .eq(FlinkSavepoint::getTenantId, job.getTenantId())
-                        .orderByDesc(FlinkSavepoint::getId))
+                        .orderByDesc(FlinkSavepoint::getId)
+                        .last("LIMIT " + retention))
                 .stream()
                 .map(FlinkSavepointRecordResponse::from)
                 .toList();
+    }
+
+    private void pruneByJob(Long jobId, Long tenantId, int retention) {
+        List<Long> retainedIds = flinkSavepointMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkSavepoint>lambdaQuery()
+                        .select(FlinkSavepoint::getId)
+                        .eq(FlinkSavepoint::getJobId, jobId)
+                        .eq(FlinkSavepoint::getTenantId, tenantId)
+                        .orderByDesc(FlinkSavepoint::getId)
+                        .last("LIMIT " + Math.max(1, retention)))
+                .stream()
+                .map(FlinkSavepoint::getId)
+                .toList();
+        var query = com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkSavepoint>lambdaQuery()
+                .eq(FlinkSavepoint::getJobId, jobId)
+                .eq(FlinkSavepoint::getTenantId, tenantId);
+        if (!retainedIds.isEmpty()) {
+            query.notIn(FlinkSavepoint::getId, retainedIds);
+        }
+        flinkSavepointMapper.delete(query);
     }
 
     public FlinkCheckpointResponse getCheckpoints(Long jobId) {

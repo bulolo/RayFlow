@@ -237,6 +237,7 @@ export function useDevelopmentJobActions({
         data: { remark: normalizedRemark || undefined },
       });
       await queryClient.invalidateQueries({ queryKey: getListFlinkJobVersionsQueryKey(selectedJob.id) });
+      await queryClient.refetchQueries({ exact: true, queryKey: getListFlinkJobVersionsQueryKey(selectedJob.id) });
       await jobsRefetch();
       toast.success(`作业「${draft.jobName || selectedJob.jobName || selectedJob.id}」已发布 ${version.versionName ?? ''}`.trim());
     } catch (error) {
@@ -265,6 +266,7 @@ export function useDevelopmentJobActions({
     try {
       const version = await publishJob.mutateAsync({ id: job.id, data: undefined });
       await queryClient.invalidateQueries({ queryKey: getListFlinkJobVersionsQueryKey(job.id) });
+      await queryClient.refetchQueries({ exact: true, queryKey: getListFlinkJobVersionsQueryKey(job.id) });
       await jobsRefetch();
       toast.success(`作业「${job.jobName ?? job.id}」已发布 ${version.versionName ?? ''}`.trim());
     } catch (error) {

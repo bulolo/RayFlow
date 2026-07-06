@@ -25,6 +25,16 @@ public class Tenant {
 
     private String description;
 
+    private Integer defaultParallelism;
+
+    private Integer savepointRetention;
+
+    private Integer jobVersionRetention;
+
+    private Integer jobExecutionRetention;
+
+    private Boolean failureAlertEnabled;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 

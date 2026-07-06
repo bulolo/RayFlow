@@ -156,7 +156,7 @@ export function RightPanelTabs({
     { key: 'command', label: '命令', icon: TerminalSquare },
     { key: 'versions', label: '版本', icon: Tags },
     { key: 'savepoints', label: '快照', icon: Camera },
-    { key: 'history', label: '历史', icon: History },
+    { key: 'history', label: '执行', icon: History },
     { key: 'info', label: '信息', icon: Info },
   ];
 

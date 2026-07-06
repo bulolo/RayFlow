@@ -22,6 +22,7 @@ public class FlinkJobExecution {
     private String versionName;
     private String flinkJobId;
     private String status;
+    private String submitPayload;
     private String errorLog;
     private LocalDateTime startTime;
     private LocalDateTime endTime;

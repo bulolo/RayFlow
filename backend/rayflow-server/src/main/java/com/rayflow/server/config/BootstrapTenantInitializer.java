@@ -8,6 +8,7 @@ import com.rayflow.server.model.enums.TenantRole;
 import com.rayflow.server.service.TenantService;
 import com.rayflow.server.service.TenantUserService;
 import com.rayflow.server.service.UserService;
+import com.rayflow.server.service.SystemDefaultsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,6 +44,7 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
             tenant.setTenantSlug("default");
             tenant.setStatus("ACTIVE");
             tenant.setDescription("系统初始化默认组织");
+            applyInitialDefaults(tenant);
             tenantService.save(tenant);
             log.info("Bootstrap default tenant created");
         }
@@ -81,6 +83,14 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
             return TenantRole.ADMIN;
         }
         return TenantRole.MEMBER;
+    }
+
+    private static void applyInitialDefaults(Tenant tenant) {
+        tenant.setDefaultParallelism(SystemDefaultsService.DEFAULT_PARALLELISM);
+        tenant.setSavepointRetention(SystemDefaultsService.DEFAULT_SAVEPOINT_RETENTION);
+        tenant.setJobVersionRetention(SystemDefaultsService.DEFAULT_JOB_VERSION_RETENTION);
+        tenant.setJobExecutionRetention(SystemDefaultsService.DEFAULT_JOB_EXECUTION_RETENTION);
+        tenant.setFailureAlertEnabled(SystemDefaultsService.DEFAULT_FAILURE_ALERT_ENABLED);
     }
 
     private static boolean isPlatformSuperAdmin(User user) {

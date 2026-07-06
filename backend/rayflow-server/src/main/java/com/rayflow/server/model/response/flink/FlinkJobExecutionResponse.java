@@ -16,6 +16,7 @@ public class FlinkJobExecutionResponse {
     private String versionName;
     private String flinkJobId;
     private String status;
+    private String submitPayload;
     private String errorLog;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
@@ -32,6 +33,7 @@ public class FlinkJobExecutionResponse {
                 .versionName(execution.getVersionName())
                 .flinkJobId(execution.getFlinkJobId())
                 .status(execution.getStatus())
+                .submitPayload(execution.getSubmitPayload())
                 .errorLog(execution.getErrorLog())
                 .startTime(execution.getStartTime())
                 .endTime(execution.getEndTime())

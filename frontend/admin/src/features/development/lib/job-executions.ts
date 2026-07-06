@@ -31,13 +31,36 @@ export function executionStageLabel(row?: FlinkJobExecutionResponse | null) {
   return row.status || '-';
 }
 
+function normalizeText(value?: string | null) {
+  return value?.trim() || '-';
+}
+
+function buildFlinkSubmitParameters(job?: ExtendedFlinkJob | null) {
+  if (!job) return ['[Flink] jobContext=-'];
+  return [
+    `[Flink] submitType=${normalizeText(job.submitType)}`,
+    `[Flink] executionMode=${normalizeText(job.executionMode)}`,
+    `[Flink] runtimeMode=${normalizeText(job.runtimeMode)}`,
+    `[Flink] clusterId=${job.clusterId ?? '-'}`,
+    `[Flink] parallelism=${job.parallelism ?? '-'}`,
+    `[Flink] savepointPath=${normalizeText(job.savepointPath)}`,
+    `[Flink] args=${normalizeText(job.args)}`,
+    `[Flink] flinkConfig=${normalizeText(job.flinkConfig)}`,
+    `[Flink] jarUri=${normalizeText(job.jarUri)}`,
+    `[Flink] mainClass=${normalizeText(job.mainClass)}`,
+    `[Flink] dependencyRefs=${normalizeText(job.dependencyRefs)}`,
+    `[Flink] applicationImage=${normalizeText(job.applicationImage)}`,
+  ];
+}
+
 export function buildRayFlowExecutionInfo(row?: FlinkJobExecutionResponse | null, job?: ExtendedFlinkJob | null) {
   if (!row) return '';
-  return [
+  const lines = [
     `[RayFlow] execution=${row.id ?? '-'}`,
     `[RayFlow] jobId=${row.jobId ?? job?.id ?? '-'}`,
     `[RayFlow] jobName=${job?.jobName || '-'}`,
     `[RayFlow] jobType=${job?.jobType || '-'}`,
+    `[RayFlow] publishStatus=${job?.publishStatus || '-'}`,
     `[RayFlow] stage=${executionStageLabel(row)}`,
     `[RayFlow] status=${row.status ?? '-'}`,
     `[RayFlow] version=${row.versionName ?? '草稿'}`,
@@ -48,7 +71,15 @@ export function buildRayFlowExecutionInfo(row?: FlinkJobExecutionResponse | null
     `[RayFlow] duration=${formatExecutionDuration(row.duration)}`,
     `[RayFlow] createdAt=${formatExecutionTime(row.createdAt)}`,
     `[RayFlow] updatedAt=${formatExecutionTime(row.updatedAt)}`,
-  ].join('\n');
+    '',
+    '==== Flink 提交参数 ====',
+  ];
+  if (row.submitPayload?.trim()) {
+    lines.push(row.submitPayload.trim());
+  } else {
+    lines.push(...buildFlinkSubmitParameters(job));
+  }
+  return lines.join('\n');
 }
 
 export function buildExecutionOutputText(row?: FlinkJobExecutionResponse | null, job?: ExtendedFlinkJob | null) {
@@ -69,6 +100,12 @@ export function buildFallbackExecutionOutputText(errorMessage: string, job?: Ext
     `[RayFlow] jobId=${job?.id ?? '-'}`,
     `[RayFlow] jobName=${job?.jobName || '-'}`,
     `[RayFlow] jobType=${job?.jobType || '-'}`,
+    `[RayFlow] runtimeMode=${job?.runtimeMode || '-'}`,
+    `[RayFlow] submitType=${job?.submitType || '-'}`,
+    `[RayFlow] executionMode=${job?.executionMode || '-'}`,
+    `[RayFlow] clusterId=${job?.clusterId ?? '-'}`,
+    `[RayFlow] parallelism=${job?.parallelism ?? '-'}`,
+    `[RayFlow] publishStatus=${job?.publishStatus || '-'}`,
     '[RayFlow] stage=提交阶段失败',
     '[RayFlow] status=FAILED',
     '[RayFlow] version=草稿',
@@ -77,6 +114,9 @@ export function buildFallbackExecutionOutputText(errorMessage: string, job?: Ext
     `[RayFlow] startTime=${formatExecutionTime(new Date().toISOString())}`,
     '[RayFlow] endTime=-',
     '[RayFlow] duration=-',
+    '',
+    '==== Flink 提交参数 ====',
+    ...buildFlinkSubmitParameters(job),
     '',
     '==== Flink 错误 ====',
     errorMessage,

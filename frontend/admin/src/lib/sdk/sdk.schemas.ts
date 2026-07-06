@@ -49,6 +49,38 @@ export interface UserUpdateRequest {
   status?: number;
 }
 
+export interface SystemDefaultsRequest {
+  /**
+     * @minimum 1
+     * @maximum 1024
+     */
+  defaultParallelism?: number;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  savepointRetention?: number;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  jobVersionRetention?: number;
+  /**
+     * @minimum 1
+     * @maximum 5000
+     */
+  jobExecutionRetention?: number;
+  failureAlertEnabled?: boolean;
+}
+
+export interface SystemDefaultsResponse {
+  defaultParallelism?: number;
+  savepointRetention?: number;
+  jobVersionRetention?: number;
+  jobExecutionRetention?: number;
+  failureAlertEnabled?: boolean;
+}
+
 export interface StarRocksConnectionRequest {
   /**
      * @minLength 0
@@ -1128,6 +1160,7 @@ export interface FlinkJobExecutionResponse {
   versionName?: string;
   flinkJobId?: string;
   status?: string;
+  submitPayload?: string;
   errorLog?: string;
   startTime?: string;
   endTime?: string;
@@ -1181,6 +1214,14 @@ export type DeleteUser200 = { [key: string]: unknown };
 export type DeleteUser400 = { [key: string]: unknown };
 
 export type DeleteUser500 = { [key: string]: unknown };
+
+export type GetSystemDefaults400 = { [key: string]: unknown };
+
+export type GetSystemDefaults500 = { [key: string]: unknown };
+
+export type UpdateSystemDefaults400 = { [key: string]: unknown };
+
+export type UpdateSystemDefaults500 = { [key: string]: unknown };
 
 export type GetStarRocksConnection400 = { [key: string]: unknown };
 

@@ -36,7 +36,7 @@ function rightPanelTitle(tab: RightPanelTab) {
   if (tab === 'command') return '提交命令';
   if (tab === 'versions') return '历史版本';
   if (tab === 'savepoints') return '保存点';
-  if (tab === 'history') return '运行历史';
+  if (tab === 'history') return '执行记录';
   return '作业信息';
 }
 

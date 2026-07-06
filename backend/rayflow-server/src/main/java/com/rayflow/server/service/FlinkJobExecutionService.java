@@ -39,6 +39,14 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
         this.updateById(execution);
     }
 
+    public void attachSubmitPayload(FlinkJobExecution execution, String submitPayload) {
+        if (execution == null || !StringUtils.hasText(submitPayload)) {
+            return;
+        }
+        execution.setSubmitPayload(submitPayload);
+        this.updateById(execution);
+    }
+
     public void markFailed(FlinkJobExecution execution, String errorLog) {
         if (execution == null) {
             return;
@@ -76,11 +84,25 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
         syncStatus(executionId, "CANCELED", null);
     }
 
-    public List<FlinkJobExecution> listByJob(Long jobId, Long tenantId) {
+    public List<FlinkJobExecution> listByJob(Long jobId, Long tenantId, int limit) {
         return this.list(new LambdaQueryWrapper<FlinkJobExecution>()
                 .eq(FlinkJobExecution::getJobId, jobId)
                 .eq(FlinkJobExecution::getTenantId, tenantId)
-                .orderByDesc(FlinkJobExecution::getId));
+                .orderByDesc(FlinkJobExecution::getId)
+                .last("LIMIT " + Math.max(1, limit)));
+    }
+
+    public void pruneByJob(Long jobId, Long tenantId, int retention) {
+        List<Long> retainedIds = listByJob(jobId, tenantId, retention).stream()
+                .map(FlinkJobExecution::getId)
+                .toList();
+        LambdaQueryWrapper<FlinkJobExecution> query = new LambdaQueryWrapper<FlinkJobExecution>()
+                .eq(FlinkJobExecution::getJobId, jobId)
+                .eq(FlinkJobExecution::getTenantId, tenantId);
+        if (!retainedIds.isEmpty()) {
+            query.notIn(FlinkJobExecution::getId, retainedIds);
+        }
+        this.remove(query);
     }
 
     private void finish(FlinkJobExecution execution) {
