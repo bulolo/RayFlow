@@ -102,6 +102,7 @@ export function connectionStatusLabel(status?: string) {
   if (status === 'ACTIVE' || status === 'RUNNING') return '健康';
   if (status === 'INACTIVE' || status === 'STOPPED') return '停用';
   if (status === 'UNREACHABLE') return '不可用';
+  if (status === 'UNTESTED') return '未测试';
   return status || '未知';
 }
 
