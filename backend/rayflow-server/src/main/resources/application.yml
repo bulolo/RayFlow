@@ -94,8 +94,8 @@ rayflow:
       name: ${RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME:内置}
       address: ${RAYFLOW_BUILTIN_FLINK_REST_URL:http://flink-jobmanager:8081}
       gateway-address: ${RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL:http://flink-sql-gateway:8083}
-      version: ${RAYFLOW_BUILTIN_FLINK_VERSION:2.3.0}
-      image: ${RAYFLOW_BUILTIN_FLINK_IMAGE:flink:2.3.0}
+      version: ${RAYFLOW_BUILTIN_FLINK_VERSION:2.2.1}
+      image: ${RAYFLOW_BUILTIN_FLINK_IMAGE:flink:2.2.1}
   scheduler:
     instance-id: ${RAYFLOW_SCHEDULER_INSTANCE_ID:${HOSTNAME:local}}
   preview:

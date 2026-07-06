@@ -96,6 +96,62 @@ WHERE NOT EXISTS (
       AND v.tenant_id = :default_tenant_id
   );
 
+UPDATE rf_variable
+SET
+  variable_value = $paimon_catalog$
+CREATE CATALOG paimon WITH (
+  'type' = 'paimon',
+  'warehouse' = 's3://lakedata/paimon',
+  's3.endpoint' = 'http://192.168.103.113:9010',
+  's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
+  's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
+  's3.path.style.access' = 'true',
+  's3.region' = 'us-east-1',
+  'fs.s3a.connection.timeout' = '600',
+  'fs.s3a.connection.maximum' = '800'
+);
+
+USE CATALOG paimon;
+$paimon_catalog$,
+  description = 'Paimon Catalog 默认变量：用于 Flink SQL 作业内快速引入测试 Paimon Catalog',
+  tenant_id = :default_tenant_id,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE variable_name = 'paimon-catalog'
+  AND tenant_id = :default_tenant_id;
+
+INSERT INTO rf_variable (
+  variable_name,
+  variable_value,
+  description,
+  tenant_id
+)
+SELECT
+  'paimon-catalog',
+  $paimon_catalog$
+CREATE CATALOG paimon WITH (
+  'type' = 'paimon',
+  'warehouse' = 's3://lakedata/paimon',
+  's3.endpoint' = 'http://192.168.103.113:9010',
+  's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
+  's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
+  's3.path.style.access' = 'true',
+  's3.region' = 'us-east-1',
+  'fs.s3a.connection.timeout' = '600',
+  'fs.s3a.connection.maximum' = '800'
+);
+
+USE CATALOG paimon;
+$paimon_catalog$,
+  'Paimon Catalog 默认变量：用于 Flink SQL 作业内快速引入测试 Paimon Catalog',
+  :default_tenant_id
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM rf_variable v
+    WHERE v.variable_name = 'paimon-catalog'
+      AND v.tenant_id = :default_tenant_id
+  );
+
 -- ------------------------------------------------------------------------------
 -- Paimon Catalog
 -- ------------------------------------------------------------------------------
@@ -297,7 +353,7 @@ SET
   address = 'http://192.168.103.232:8081',
   gateway_address = NULL,
   status = 'RUNNING',
-  flink_version = '2.3.0',
+  flink_version = '2.2.1',
   description = '测试 Flink Runtime',
   gateway_status = 'NOT_CONFIGURED',
   cluster_scope = 'TENANT',
@@ -325,7 +381,7 @@ SELECT
   'http://192.168.103.232:8081',
   NULL,
   'RUNNING',
-  '2.3.0',
+  '2.2.1',
   '测试 Flink Runtime',
   'NOT_CONFIGURED',
   'TENANT',
@@ -337,6 +393,13 @@ WHERE NOT EXISTS (
       AND c.tenant_id = :default_tenant_id
   );
 
+SELECT id AS flink_dev_cluster_id
+FROM rf_flink_cluster
+WHERE cluster_name = 'flink-dev'
+  AND tenant_id = :default_tenant_id
+LIMIT 1
+\gset
+
 UPDATE rf_flink_cluster
 SET
   cluster_type = 'kubernetes',
@@ -344,10 +407,10 @@ SET
   address = NULL,
   gateway_address = NULL,
   status = 'UNREACHABLE',
-  flink_version = '2.3.0',
+  flink_version = '2.2.1',
   namespace_name = 'flink-dev',
   service_account = 'flink-dev',
-  image = 'flink:2.3.0',
+  image = 'flink:2.2.1',
   image_pull_policy = 'IfNotPresent',
   service_exposure_type = 'NODE_PORT',
   kube_config_ref = NULL,
@@ -431,10 +494,10 @@ SELECT
   NULL,
   NULL,
   'UNREACHABLE',
-  '2.3.0',
+  '2.2.1',
   'flink-dev',
   'flink-dev',
-  'flink:2.3.0',
+  'flink:2.2.1',
   'IfNotPresent',
   'NODE_PORT',
   NULL,
@@ -771,6 +834,135 @@ WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_job j
     WHERE j.job_name = 'flink-sql-select-preview-demo'
+      AND j.tenant_id = :default_tenant_id
+  );
+
+-- Demo: Paimon 批任务最小示例
+UPDATE rf_flink_job
+SET
+  cluster_id = :flink_dev_cluster_id,
+  job_type = 'SQL',
+  runtime_mode = 'BATCH',
+  job_group = 'demo',
+  submit_type = 'REST',
+  execution_mode = 'standalone',
+  status = 'CREATED',
+  content = $$
+-- Paimon 批任务最小示例：datagen 有界数据写入 Paimon 主键表。
+-- 运行前请确认 flink-dev 的 Flink lib 已包含 paimon-flink-2.2-1.4.2.jar 及 S3/Hadoop 依赖。
+SET 'execution.runtime-mode' = 'batch';
+
+${paimon-catalog}
+
+CREATE DATABASE IF NOT EXISTS rayflow_demo;
+
+USE rayflow_demo;
+
+CREATE TABLE IF NOT EXISTS paimon_batch_word_count (
+  word STRING PRIMARY KEY NOT ENFORCED,
+  cnt BIGINT
+);
+
+CREATE TEMPORARY TABLE word_source (
+  word STRING
+) WITH (
+  'connector' = 'datagen',
+  'number-of-rows' = '20',
+  'fields.word.length' = '1'
+);
+
+INSERT INTO paimon_batch_word_count
+SELECT
+  word,
+  COUNT(*) AS cnt
+FROM word_source
+GROUP BY word;
+$$,
+  args = '',
+  flink_config = $$
+{
+  "pipeline.name": "paimon-batch-word-count-demo",
+  "table.exec.resource.default-parallelism": "1"
+}
+$$,
+  parallelism = 1,
+  savepoint_path = NULL,
+  description = 'Paimon 批任务最小示例：使用 flink-dev 运行时，将 datagen 有界数据写入 Paimon word_count 表',
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE job_name = 'paimon-batch-word-count-demo'
+  AND tenant_id = :default_tenant_id;
+
+INSERT INTO rf_flink_job (
+  job_name,
+  job_group,
+  job_type,
+  runtime_mode,
+  execution_mode,
+  cluster_id,
+  submit_type,
+  status,
+  content,
+  args,
+  flink_config,
+  parallelism,
+  description,
+  tenant_id
+)
+SELECT
+  'paimon-batch-word-count-demo',
+  'demo',
+  'SQL',
+  'BATCH',
+  'standalone',
+  :flink_dev_cluster_id,
+  'REST',
+  'CREATED',
+  $$
+-- Paimon 批任务最小示例：datagen 有界数据写入 Paimon 主键表。
+-- 运行前请确认 flink-dev 的 Flink lib 已包含 paimon-flink-2.2-1.4.2.jar 及 S3/Hadoop 依赖。
+SET 'execution.runtime-mode' = 'batch';
+
+${paimon-catalog}
+
+CREATE DATABASE IF NOT EXISTS rayflow_demo;
+
+USE rayflow_demo;
+
+CREATE TABLE IF NOT EXISTS paimon_batch_word_count (
+  word STRING PRIMARY KEY NOT ENFORCED,
+  cnt BIGINT
+);
+
+CREATE TEMPORARY TABLE word_source (
+  word STRING
+) WITH (
+  'connector' = 'datagen',
+  'number-of-rows' = '20',
+  'fields.word.length' = '1'
+);
+
+INSERT INTO paimon_batch_word_count
+SELECT
+  word,
+  COUNT(*) AS cnt
+FROM word_source
+GROUP BY word;
+$$,
+  '',
+  $$
+{
+  "pipeline.name": "paimon-batch-word-count-demo",
+  "table.exec.resource.default-parallelism": "1"
+}
+$$,
+  1,
+  'Paimon 批任务最小示例：使用 flink-dev 运行时，将 datagen 有界数据写入 Paimon word_count 表',
+  :default_tenant_id
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_job j
+    WHERE j.job_name = 'paimon-batch-word-count-demo'
       AND j.tenant_id = :default_tenant_id
   );
 

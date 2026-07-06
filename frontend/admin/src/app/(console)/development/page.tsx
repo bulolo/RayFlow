@@ -6,7 +6,7 @@ const DEVELOPMENT_VIEW_MODE_KEY = 'rayflow_development_view_mode';
 
 export default async function DevelopmentPage() {
   const cookieStore = await cookies();
-  const initialViewMode: DevelopmentViewMode = cookieStore.get(DEVELOPMENT_VIEW_MODE_KEY)?.value === 'ops' ? 'ops' : 'develop';
+  const initialViewMode: DevelopmentViewMode = cookieStore.get(DEVELOPMENT_VIEW_MODE_KEY)?.value === 'develop' ? 'develop' : 'ops';
 
   return <DevelopmentPageClient initialViewMode={initialViewMode} />;
 }

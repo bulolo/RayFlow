@@ -21,7 +21,7 @@ make dev-up
 | postgres | `rayflow_postgres_dev` | PostgreSQL 16，宿主机端口 `5433`，数据库时区固定 UTC。 |
 | redis | `rayflow_redis_dev` | Redis 7，宿主机端口 `6379`。 |
 | rustfs | `rayflow_rustfs_dev` | S3 兼容对象存储，API `localhost:9010`，Console `localhost:9011`。 |
-| flink | `rayflow_flink_dev` | 内置 Flink 2.3.0，REST `localhost:8081`，SQL Gateway `localhost:8083`。 |
+| flink | `rayflow_flink_dev` | 内置 Flink 2.2.1，REST `localhost:8081`，SQL Gateway `localhost:8083`。 |
 
 ## RustFS / S3
 
@@ -41,7 +41,9 @@ secret key: rustfsadmin
 
 ## 内置 Flink
 
-开发环境内置 Flink 默认镜像为 `flink:2.3.0`，可通过 `FLINK_IMAGE` 覆盖。
+开发环境内置 Flink 默认镜像为 `flink:2.2.1`，可通过 `FLINK_IMAGE` 覆盖。
+
+需要额外挂到 Flink runtime classpath 的本地 JAR 放在 `deploy/docker/flink/custom-lib`。Compose 会把该目录挂载到容器 `/opt/rayflow/flink-lib`，并在启动 JobManager、TaskManager、SQL Gateway 前复制 `*.jar` 到 `/opt/flink/lib`。
 
 内置 Flink 会启动：
 

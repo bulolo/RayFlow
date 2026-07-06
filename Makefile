@@ -86,7 +86,7 @@ help:
 	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
 	@echo "  make init-test           初始化全部测试数据"
-	@echo "  make migrate-streampark-dim 迁移 StreamPark dim 标签作业到开发作业 (默认 dry-run)"
+	@echo "  make migrate-streampark-dim 迁移 StreamPark dim 标签作业到开发作业 (默认真实写入；DRY_RUN=1 预览)"
 	@echo "  make migration-new desc=add_xxx  按当前版本分支创建 Flyway migration 模板"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
@@ -173,10 +173,10 @@ dev-init:
 		echo 'RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL=http://flink-sql-gateway:8083' >> backend/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_VERSION=' backend/.env; then \
-		echo 'RAYFLOW_BUILTIN_FLINK_VERSION=2.3.0' >> backend/.env; \
+		echo 'RAYFLOW_BUILTIN_FLINK_VERSION=2.2.1' >> backend/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_IMAGE=' backend/.env; then \
-		echo 'RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.3.0' >> backend/.env; \
+		echo 'RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.2.1' >> backend/.env; \
 	fi
 
 check-prod-env:
@@ -227,10 +227,10 @@ prod-init:
 		echo 'RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL=http://flink-sql-gateway:8083' >> deploy/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_VERSION=' deploy/.env; then \
-		echo 'RAYFLOW_BUILTIN_FLINK_VERSION=2.3.0' >> deploy/.env; \
+		echo 'RAYFLOW_BUILTIN_FLINK_VERSION=2.2.1' >> deploy/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_IMAGE=' deploy/.env; then \
-		echo 'RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.3.0' >> deploy/.env; \
+		echo 'RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.2.1' >> deploy/.env; \
 	fi
 	@echo "✅ JWT_SECRET 和 DB_PASSWORD 已自动随机生成。"
 	@echo "⚠️  请在生产启动前修改 deploy/.env 中的内置管理员密码。"
@@ -455,7 +455,7 @@ init-test:
 	@echo "✅ [RayFlow] 全部测试数据已初始化"
 
 migrate-streampark-dim:
-	@SOURCE_TAG=dim python3 scripts/migrate_streampark_jobs.py
+	@SOURCE_TAG=dim DRY_RUN=$${DRY_RUN:-0} python3 scripts/migrate_streampark_jobs.py
 
 migration-new:
 	@./scripts/create_migration.sh "$(desc)"

@@ -3,7 +3,7 @@
 Migrate tagged StreamPark jobs into RayFlow development jobs.
 
 The script intentionally uses local mysql/psql CLIs instead of adding Python DB
-dependencies. It defaults to dry-run mode and never starts migrated jobs.
+dependencies. It writes changes by default; set DRY_RUN=1 to preview only.
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ def env(name: str, default: str | None = None) -> str:
 
 
 def is_dry_run() -> bool:
-    return os.getenv("DRY_RUN", "1").lower() not in {"0", "false", "no"}
+    return os.getenv("DRY_RUN", "0").lower() not in {"0", "false", "no"}
 
 
 def mysql_query(sql: str) -> list[dict[str, str]]:

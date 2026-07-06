@@ -17,7 +17,7 @@ function subscribeViewMode(onStoreChange: () => void) {
 }
 
 function getViewModeSnapshot(): DevelopmentViewMode {
-  return window.localStorage.getItem(DEVELOPMENT_VIEW_MODE_KEY) === 'ops' ? 'ops' : 'develop';
+  return window.localStorage.getItem(DEVELOPMENT_VIEW_MODE_KEY) === 'develop' ? 'develop' : 'ops';
 }
 
 function subscribeViewModeReady(onStoreChange: () => void) {

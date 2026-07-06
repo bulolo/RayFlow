@@ -60,7 +60,7 @@ RayFlow 是一个面向流处理与流式数据湖的统一开发与任务管理
   - 作业运行后可从 Flink Job ID 直接跳转到对应运行时的 Flink Web UI。
   - Flink UI 地址来自资源中心配置的 Flink 运行时 REST 地址，生产环境应确保该地址对浏览器可访问。
 - **自适应 Flink 2.x 新路由**：
-  - 智能对接 Flink 2.3.0 最新路由规范。处于运行态（`RUNNING`）的作业自动路由至 `/#/job/running/` 详情；处于完成态（`FINISHED` 等）的作业自动路由至 `/#/job/completed/` 详情。
+  - 智能对接 Flink 2.2.1 路由规范。处于运行态（`RUNNING`）的作业自动路由至 `/#/job/running/` 详情；处于完成态（`FINISHED` 等）的作业自动路由至 `/#/job/completed/` 详情。
 - **🌊 Fluss & Paimon 湖仓集成**：
   - Fluss Topic 集中式管控，支持快速查看 Topic 列表、创建时间、Schema 元数据信息以及流数据分区情况。
   - 支持 Paimon 冰川数据湖 Catalog 统一挂载，通过树形节点探索数据湖分区、物理 Schema 及表元数据，打通流计算与流式数据湖的查看壁绘。

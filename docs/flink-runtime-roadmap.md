@@ -7,7 +7,7 @@ RayFlow 当前优先解决批任务提交到内置或外部 Standalone Flink 运
 本规划采用“先轻量闭环，再扩展运行时”的策略：
 
 - 当前只面向 Flink 2.x。
-- 内置 Flink 默认使用 2.3.0。
+- 内置 Flink 默认使用 2.2.1。
 - 当前批任务优先走 Standalone Session 运行时。
 - 后续流任务优先通过 Flink Kubernetes Operator 的 Application Deployment 接入。
 - 暂不引入 StreamPark 式本地 `FLINK_HOME` 多版本管理。
@@ -17,7 +17,7 @@ RayFlow 当前优先解决批任务提交到内置或外部 Standalone Flink 运
 ### 已完成
 
 - 统一抽象为 Flink Runtime，不再把运行目标只理解为 REST 地址。
-- 内置 Flink 2.3.0 运行时初始化。
+- 内置 Flink 2.2.1 运行时初始化。
 - 外部 Standalone Session 运行时接入、版本探测、状态检测。
 - Kubernetes Application Runtime 配置录入，包括 namespace、serviceAccount、镜像、镜像拉取策略、服务对外类型、Kube Config、Pod Template、checkpoint/savepoint 路径。
 - Kube Config 和 Pod Template 使用 YAML 编辑器维护，Kube Config 留空时使用后端容器内 `/root/.kube/config`。
@@ -115,7 +115,7 @@ kubernetes-session
 
 目标：
 
-- 内置 Flink 2.3.0 可直接运行。
+- 内置 Flink 2.2.1 可直接运行。
 - 外部 Standalone Flink 2.x 运行时可接入。
 - 批任务可以通过 REST 或 SQL Gateway 提交。
 - 作业状态、Cancel、Savepoint、日志/运行记录形成闭环。
@@ -137,7 +137,7 @@ RayFlow -> 上传 RayFlow SQL Runner -> /jars/:jarid/run
 - 运行时探测到非 Flink 2.x 时应标记不可用。
 - 作业提交前必须确认目标运行时是 Flink 2.x。
 - SQL Runner 使用 Java 17 构建。
-- 内置 Docker Flink 镜像默认 2.3.0，并允许通过 `FLINK_IMAGE` 覆盖。
+- 内置 Docker Flink 镜像默认 2.2.1，并允许通过 `FLINK_IMAGE` 覆盖。
 
 ## 后续阶段：K8s Application 流任务
 
@@ -372,7 +372,7 @@ K8s Application 提交尚未启用
 目标：
 
 - Flink 2.x Standalone 运行时接入。
-- 内置 Flink 2.3.0。
+- 内置 Flink 2.2.1。
 - REST / SQL Gateway 提交。
 - Cancel / Savepoint / 状态同步。
 - 资源中心展示版本、状态、Gateway 状态。

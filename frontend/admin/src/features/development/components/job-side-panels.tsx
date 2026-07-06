@@ -678,7 +678,7 @@ export function SettingsPanel({
             label="作业镜像"
             value={draft.applicationImage ?? ''}
             onChange={(event) => onChange({ ...draft, applicationImage: event.target.value })}
-            placeholder="registry.example.com/rayflow/flink-job:2.3.0"
+            placeholder="registry.example.com/rayflow/flink-job:2.2.1"
           />
         ) : null}
         {draft.jobType === 'JAR' ? (

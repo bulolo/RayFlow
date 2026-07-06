@@ -39,8 +39,8 @@ services:
       - RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME=内置
       - RAYFLOW_BUILTIN_FLINK_REST_URL=http://flink-jobmanager:8081
       - RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL=http://flink-sql-gateway:8083
-      - RAYFLOW_BUILTIN_FLINK_VERSION=2.3.0
-      - RAYFLOW_BUILTIN_FLINK_IMAGE=${FLINK_IMAGE:-flink:2.3.0}
+      - RAYFLOW_BUILTIN_FLINK_VERSION=2.2.1
+      - RAYFLOW_BUILTIN_FLINK_IMAGE=${FLINK_IMAGE:-flink:2.2.1}
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://localhost:3000/api/health >/dev/null || exit 1"]
       interval: 10s
@@ -180,13 +180,16 @@ services:
 
   # Flink all-in-one: JobManager + TaskManager + SQL Gateway
   flink:
-    image: ${FLINK_IMAGE:-flink:2.3.0}
+    image: ${FLINK_IMAGE:-flink:2.2.1}
     container_name: rayflow_flink_dev
     ports:
       - "8081:8081"
       - "8083:8083"
+    volumes:
+      - ${FLINK_LIB_DIR:-./deploy/docker/flink/custom-lib}:/opt/rayflow/flink-lib:ro
     command: >
       bash -c "
+        for jar in /opt/rayflow/flink-lib/*.jar; do [ -e \"$$jar\" ] && cp \"$$jar\" /opt/flink/lib/; done &&
         mkdir -p /opt/flink/plugins/s3-fs-hadoop &&
         cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/ 2>/dev/null || true &&
         /opt/flink/bin/jobmanager.sh start-foreground &

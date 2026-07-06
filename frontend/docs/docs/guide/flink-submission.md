@@ -1,6 +1,6 @@
 # Flink 作业提交
 
-RayFlow 当前面向 Flink 2.x 设计，默认内置 Flink 2.3.0 + Java 17。平台不要求在 RayFlow 后端配置 `FLINK_HOME`，作业提交通过已经运行的 Flink Runtime 完成。
+RayFlow 当前面向 Flink 2.x 设计，默认内置 Flink 2.2.1 + Java 17。平台不要求在 RayFlow 后端配置 `FLINK_HOME`，作业提交通过已经运行的 Flink Runtime 完成。
 
 ## 当前支持范围
 

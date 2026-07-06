@@ -11,13 +11,45 @@ trap 'rm -f "$TMP_VERSIONS"' EXIT
 has_forbidden_ddl() {
   local file="$1"
   local pattern='^[[:space:]]*(CREATE|ALTER|DROP)[[:space:]]+(TABLE|INDEX)|^[[:space:]]*ALTER[[:space:]]+TABLE[[:space:]]+.*[[:space:]]+(ADD|DROP)[[:space:]]+COLUMN'
+  local content
 
   if command -v rg >/dev/null 2>&1; then
-    rg -n -i "$pattern" "$file" >/dev/null
+    content="$(strip_dollar_quoted_blocks "$file")"
+    rg -n -i "$pattern" - <<< "$content" >/dev/null
     return $?
   fi
 
-  grep -Eni "$pattern" "$file" >/dev/null
+  content="$(strip_dollar_quoted_blocks "$file")"
+  grep -Eni "$pattern" <<< "$content" >/dev/null
+}
+
+strip_dollar_quoted_blocks() {
+  local file="$1"
+
+  awk '
+    {
+      line = $0
+      while (line != "") {
+        if (in_quote) {
+          end_pos = index(line, end_token)
+          if (end_pos > 0) {
+            line = substr(line, end_pos + length(end_token))
+            in_quote = 0
+          } else {
+            line = ""
+          }
+        } else if (match(line, /\$[A-Za-z_][A-Za-z0-9_]*\$|\$\$/)) {
+          print substr(line, 1, RSTART - 1)
+          end_token = substr(line, RSTART, RLENGTH)
+          line = substr(line, RSTART + RLENGTH)
+          in_quote = 1
+        } else {
+          print line
+          line = ""
+        }
+      }
+    }
+  ' "$file"
 }
 
 echo "[Migration] Checking database migration rules..."

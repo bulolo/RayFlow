@@ -39,15 +39,16 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `FLINK_IMAGE` | `flink:2.3.0` | 开发环境内置 Flink 镜像。 |
+| `FLINK_IMAGE` | `flink:2.2.1` | 开发环境内置 Flink 镜像。 |
+| `FLINK_LIB_DIR` | `./deploy/docker/flink/custom-lib` | 内置 Flink 扩展 JAR 目录。Compose 会挂载到容器 `/opt/rayflow/flink-lib`，启动时复制 `*.jar` 到 `/opt/flink/lib`。 |
 | `FLINK_REST_PORT` | `8081` | 生产 Compose 暴露 Flink REST 端口。 |
 | `FLINK_SQL_GATEWAY_PORT` | `8083` | 生产 Compose 暴露 SQL Gateway 端口。 |
 | `FLINK_SQL_RUNNER_JAR` | 空 | 可选，显式指定 RayFlow SQL Runner JAR 路径。一般开发环境无需配置。 |
 | `RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME` | `内置` | 系统启动时内置的 Flink 运行时名称。 |
 | `RAYFLOW_BUILTIN_FLINK_REST_URL` | `http://flink-jobmanager:8081` | 后端访问内置 Flink REST API 的地址。 |
 | `RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL` | `http://flink-sql-gateway:8083` | 后端访问内置 SQL Gateway 的地址。 |
-| `RAYFLOW_BUILTIN_FLINK_VERSION` | `2.3.0` | 内置 Flink 运行时版本。 |
-| `RAYFLOW_BUILTIN_FLINK_IMAGE` | `flink:2.3.0` | 内置 Flink 运行时镜像。 |
+| `RAYFLOW_BUILTIN_FLINK_VERSION` | `2.2.1` | 内置 Flink 运行时版本。 |
+| `RAYFLOW_BUILTIN_FLINK_IMAGE` | `flink:2.2.1` | 内置 Flink 运行时镜像。 |
 
 ## 模型提供商
 
