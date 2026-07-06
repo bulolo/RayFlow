@@ -119,11 +119,6 @@ dev-init:
 	else \
 		echo "💡 backend/.env 已存在，跳过拷贝。"; \
 	fi
-	@if [ ! -f "frontend/admin/.env" ]; then \
-		cp frontend/admin/.env.example frontend/admin/.env; \
-		echo "✅ Admin 环境配置文件已生成: frontend/admin/.env"; \
-	else \
-		echo "💡 frontend/admin/.env 已存在，跳过拷贝。"; \
 	fi
 	@if grep -q '^DB_HOST=localhost' backend/.env; then \
 		sed -i.bak 's|^DB_HOST=.*|DB_HOST=postgres|' backend/.env && rm -f backend/.env.bak; \
@@ -203,18 +198,6 @@ dev-init:
 	fi
 	@if ! grep -q '^KUBECONFIG=' backend/.env; then \
 		echo 'KUBECONFIG=/root/.kube/config' >> backend/.env; \
-	fi
-	@if ! grep -q '^CI=' frontend/admin/.env; then \
-		echo 'CI=true' >> frontend/admin/.env; \
-	fi
-	@if ! grep -q '^NEXT_PUBLIC_API_BASE_URL=' frontend/admin/.env; then \
-		echo 'NEXT_PUBLIC_API_BASE_URL=' >> frontend/admin/.env; \
-	fi
-	@if ! grep -q '^NEXT_PUBLIC_APP_VERSION=' frontend/admin/.env; then \
-		echo 'NEXT_PUBLIC_APP_VERSION=0.0.4' >> frontend/admin/.env; \
-	fi
-	@if ! grep -q '^RAYFLOW_API_PROXY_TARGET=' frontend/admin/.env; then \
-		echo 'RAYFLOW_API_PROXY_TARGET=http://backend:3000' >> frontend/admin/.env; \
 	fi
 
 check-prod-env:
@@ -332,12 +315,15 @@ prod-init:
 # ------------------------------------------------------------------------------
 dev-up: check-dev-env
 	@echo "🐳 [DEV] 正在启动 RayFlow 开发环境..."
-	@echo "    - 统一入口: http://localhost:8080"
-	@echo "    - API(直连): http://localhost:3000"
-	@echo "    - Admin(容器内): admin:8001"
-	@echo "    - Docs: http://localhost:8003"
-	@echo "    - Website: 默认不启动，可选通过 docker compose --profile website up 启动"
-	@echo "    - Postgres: localhost:5433"
+	@echo "    - 统一控制台 (Nginx): http://localhost:8080"
+	@echo "    - 后端 API (Spring):  http://localhost:3000"
+	@echo "    - Flink 控制台 (REST): http://localhost:8081"
+	@echo "    - Flink SQL Gateway:  http://localhost:8083"
+	@echo "    - 对象存储 API (S3):   http://localhost:9010 (控制台: http://localhost:9011)"
+	@echo "    - 文档站点 (Docs):     http://localhost:8003"
+	@echo "    - 官网门户 (Website):  http://localhost:8004 (需要使用: make dev-up-website 启动)"
+	@echo "    - 数据库 (Postgres):   localhost:5433"
+	@echo "    - 缓存数据库 (Redis):  localhost:6379"
 	$(DEV_COMPOSE) up --build
 
 dev-down:
