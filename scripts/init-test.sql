@@ -169,7 +169,7 @@ SET
     "fs.s3a.connection.timeout": "600",
     "fs.s3a.connection.maximum": "800"
   }',
-  status = 'ACTIVE',
+  status = 'UNTESTED',
   description = '测试 Paimon Catalog',
   tenant_id = :default_tenant_id,
   updated_at = CURRENT_TIMESTAMP,
@@ -200,7 +200,7 @@ SELECT
     "fs.s3a.connection.timeout": "600",
     "fs.s3a.connection.maximum": "800"
   }',
-  'ACTIVE',
+  'UNTESTED',
   '测试 Paimon Catalog',
   :default_tenant_id
 WHERE NOT EXISTS (
