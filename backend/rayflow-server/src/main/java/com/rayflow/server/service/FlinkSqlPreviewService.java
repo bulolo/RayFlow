@@ -135,9 +135,6 @@ public class FlinkSqlPreviewService {
                     "查询预览当前仅支持 SELECT / WITH / VALUES / TABLE，或单条 INSERT INTO ... SELECT ..."
             );
         }
-        if (previewCallbackBaseUrl == null || previewCallbackBaseUrl.isBlank()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未配置 rayflow.preview.callback-base-url，无法执行查询预览");
-        }
 
         FlinkRestClient restClient = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs);
         if (!restClient.isHealthy()) {
@@ -294,6 +291,9 @@ public class FlinkSqlPreviewService {
 
     private String buildCallbackUrl(String previewId) {
         String base = previewCallbackBaseUrl;
+        if (base == null || base.isBlank()) {
+            base = "http://backend:3000";
+        }
         while (base.endsWith("/")) {
             base = base.substring(0, base.length() - 1);
         }

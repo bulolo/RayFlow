@@ -13,8 +13,6 @@ services:
       - ${RAYFLOW_KUBECONFIG_DIR:-${HOME}/.kube}:/root/.kube:ro
     env_file:
       - backend/.env
-    environment:
-      - RAYFLOW_PREVIEW_CALLBACK_BASE_URL=http://backend:3000
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://localhost:3000/api/health >/dev/null || exit 1"]
       interval: 10s
