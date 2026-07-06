@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
 import { Settings2 } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { settingsTabs, type SettingsTabKey } from './config';
 import {
   AlertChannels,
@@ -12,8 +12,25 @@ import {
   Users,
 } from './components';
 
+const DEFAULT_TAB: SettingsTabKey = 'defaults';
+const TAB_PARAM = 'tab';
+const settingsTabKeys = new Set<SettingsTabKey>(settingsTabs.map((tab) => tab.key));
+
+function toSettingsTab(value: string | null): SettingsTabKey {
+  return value && settingsTabKeys.has(value as SettingsTabKey) ? (value as SettingsTabKey) : DEFAULT_TAB;
+}
+
 export function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<SettingsTabKey>('defaults');
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeTab = toSettingsTab(searchParams.get(TAB_PARAM));
+
+  function setActiveTab(tab: SettingsTabKey) {
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.set(TAB_PARAM, tab);
+    router.replace(`${pathname}?${nextParams.toString()}`, { scroll: false });
+  }
 
   return (
     <main className="flex h-[calc(100vh-4rem)] min-h-0 flex-col overflow-hidden px-6 py-6 lg:px-8 animate-in fade-in-50 duration-200">

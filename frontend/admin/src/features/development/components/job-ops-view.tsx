@@ -1,7 +1,7 @@
 'use client';
 
-import { useMemo } from 'react';
-import { Camera, CheckSquare, Loader2, Pencil, Play, Square, Trash2, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Camera, Check, CheckSquare, ChevronDown, Loader2, Pencil, Play, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
   useListNotificationChannels,
@@ -12,6 +12,11 @@ import { Badge, Button, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
 import { normalizeGroupPath } from '@/features/development/lib/job-groups';
 import type { ExtendedFlinkJob } from '@/types/extended';
+
+export type OpsColumnFilterOption = {
+  key: string;
+  label: string;
+};
 
 function jobStatusLabel(status?: string) {
   const labels: Record<string, string> = {
@@ -60,6 +65,63 @@ function submitTypeLabel(type?: string) {
   return type ? labels[type] ?? '其他' : '未配置';
 }
 
+function ColumnFilterHeader({
+  activeValue,
+  label,
+  onChange,
+  options,
+}: {
+  activeValue: string;
+  label: string;
+  onChange: (value: string) => void;
+  options: OpsColumnFilterOption[];
+}) {
+  const [open, setOpen] = useState(false);
+  const activeOption = options.find((option) => option.key === activeValue);
+  const filtered = activeValue !== 'all';
+
+  return (
+    <div className="relative inline-flex">
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-semibold transition ${
+          filtered ? 'bg-primary/8 text-primary' : 'text-slate-500 hover:bg-white hover:text-slate-800'
+        }`}
+        aria-expanded={open}
+        aria-label={`${label}筛选，当前${activeOption?.label ?? '全部'}`}
+      >
+        <span>{label}</span>
+        {filtered ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px]">{activeOption?.label}</span> : null}
+        <ChevronDown className={`h-3.5 w-3.5 transition ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open ? (
+        <div className="absolute left-0 top-8 z-30 w-36 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg">
+          {options.map((option) => {
+            const active = option.key === activeValue;
+            return (
+              <button
+                key={option.key}
+                type="button"
+                onClick={() => {
+                  onChange(option.key);
+                  setOpen(false);
+                }}
+                className={`flex h-8 w-full items-center justify-between rounded-md px-2 text-xs font-semibold transition ${
+                  active ? 'bg-primary/8 text-primary' : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <span>{option.label}</span>
+                {active ? <Check className="h-3.5 w-3.5" /> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function JobOpsView({
   clusterNameById,
   clusterAddressById,
@@ -78,6 +140,7 @@ export function JobOpsView({
   onPageSizeChange,
   onRun,
   onSavepoint,
+  onStatusFilterChange,
   page,
   pageCount,
   pageSize,
@@ -87,7 +150,12 @@ export function JobOpsView({
   selectedJobs,
   onSelectedJobIdsChange,
   onSelectionModeChange,
+  onTypeFilterChange,
+  statusFilterOptions,
+  statusFilterValue,
   totalJobs,
+  typeFilterOptions,
+  typeFilterValue,
 }: {
   clusterNameById: Map<number | undefined, string | undefined>;
   clusterAddressById: Map<number | undefined, string | undefined>;
@@ -106,6 +174,7 @@ export function JobOpsView({
   onPageSizeChange: (size: number) => void;
   onRun: (job: FlinkJobResponse) => void;
   onSavepoint: (job: FlinkJobResponse) => void;
+  onStatusFilterChange: (value: string) => void;
   page: number;
   pageCount: number;
   pageSize: number;
@@ -115,7 +184,12 @@ export function JobOpsView({
   selectedJobs: ExtendedFlinkJob[];
   onSelectedJobIdsChange: (ids: number[]) => void;
   onSelectionModeChange: (enabled: boolean) => void;
+  onTypeFilterChange: (value: string) => void;
+  statusFilterOptions: OpsColumnFilterOption[];
+  statusFilterValue: string;
   totalJobs: number;
+  typeFilterOptions: OpsColumnFilterOption[];
+  typeFilterValue: string;
 }) {
   const hasToken = useAuthTokenState();
   const channels = useListNotificationChannels({ is_pager: 0 }, { query: { enabled: hasToken } });
@@ -183,9 +257,23 @@ export function JobOpsView({
                 ) : null}
                 <th className="px-5 py-3 font-semibold">作业名称</th>
                 <th className="px-5 py-3 font-semibold">目录</th>
-                <th className="px-5 py-3 font-semibold">类型</th>
+                <th className="px-5 py-3 font-semibold">
+                  <ColumnFilterHeader
+                    activeValue={typeFilterValue}
+                    label="类型"
+                    onChange={onTypeFilterChange}
+                    options={typeFilterOptions}
+                  />
+                </th>
                 <th className="px-5 py-3 font-semibold">模式</th>
-                <th className="px-5 py-3 font-semibold">状态</th>
+                <th className="px-5 py-3 font-semibold">
+                  <ColumnFilterHeader
+                    activeValue={statusFilterValue}
+                    label="状态"
+                    onChange={onStatusFilterChange}
+                    options={statusFilterOptions}
+                  />
+                </th>
                 <th className="px-5 py-3 font-semibold">运行时</th>
                 <th className="px-5 py-3 font-semibold">并行度</th>
                 <th className="px-5 py-3 font-semibold">提交方式</th>
@@ -373,7 +461,7 @@ export function JobOpsView({
                 );
               })}
               {!jobs.length ? (
-                <TableEmpty colSpan={selectionMode ? 12 : 11} message="当前筛选暂无作业，可在左侧筛选中切回「全部」" />
+                <TableEmpty colSpan={selectionMode ? 12 : 11} message="当前筛选暂无作业，可调整表头筛选或搜索条件" />
               ) : null}
             </tbody>
           </table>

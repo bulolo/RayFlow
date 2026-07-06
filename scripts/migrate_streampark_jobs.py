@@ -29,6 +29,7 @@ DEFAULT_STREAMPARK_PORT = "3306"
 DEFAULT_STREAMPARK_USER = "root"
 DEFAULT_STREAMPARK_PASSWORD = "@dakewe2022"
 DEFAULT_STREAMPARK_DATABASE = "streampark"
+DEFAULT_TARGET_CLUSTER_NAME = "内置"
 
 
 @dataclass
@@ -295,13 +296,15 @@ def resolve_target_context() -> TargetContext:
             f"AND (tenant_id = {tenant_id} OR cluster_scope = 'PLATFORM') LIMIT 1"
         )
     else:
+        cluster_name = env("TARGET_CLUSTER_NAME", DEFAULT_TARGET_CLUSTER_NAME)
         cluster_rows = psql_query(
             "SELECT id FROM rf_flink_cluster "
-            f"WHERE deleted = 0 AND (tenant_id = {tenant_id} OR cluster_scope = 'PLATFORM') "
-            "ORDER BY CASE WHEN cluster_scope = 'PLATFORM' THEN 0 ELSE 1 END, id LIMIT 1"
+            f"WHERE deleted = 0 AND cluster_name = {sql_literal(cluster_name)} "
+            "AND cluster_scope = 'PLATFORM' "
+            "ORDER BY id LIMIT 1"
         )
     if not cluster_rows:
-        raise SystemExit("Target Flink cluster not found. Set TARGET_CLUSTER_ID explicitly.")
+        raise SystemExit("Target built-in Flink runtime not found. Set TARGET_CLUSTER_ID or TARGET_CLUSTER_NAME explicitly.")
     cluster_id = int(cluster_rows[0]["id"])
 
     user_rows = psql_query(
@@ -358,6 +361,9 @@ def build_upsert_sql(
 ) -> str:
     submit_type = env("TARGET_SUBMIT_TYPE", "SQL_GATEWAY")
     execution_mode = env("TARGET_EXECUTION_MODE", "standalone")
+    runtime_mode = env("TARGET_RUNTIME_MODE", "BATCH").upper()
+    if runtime_mode not in {"BATCH", "STREAMING"}:
+        raise SystemExit("TARGET_RUNTIME_MODE must be BATCH or STREAMING")
     job_group = target_job_group()
     now = datetime.now().isoformat(timespec="seconds")
 
@@ -394,6 +400,7 @@ def build_upsert_sql(
             "job_type": "SQL",
             "submit_type": submit_type,
             "execution_mode": execution_mode,
+            "runtime_mode": runtime_mode,
             "cluster_id": context.cluster_id,
             "status": "CREATED",
             "content": job.decoded_sql,
@@ -424,6 +431,7 @@ def build_upsert_sql(
                 f"job_type = {sql_literal(common['job_type'])}",
                 f"submit_type = {sql_literal(common['submit_type'])}",
                 f"execution_mode = {sql_literal(common['execution_mode'])}",
+                f"runtime_mode = {sql_literal(common['runtime_mode'])}",
                 f"cluster_id = {sql_literal(common['cluster_id'])}",
                 f"content = {sql_literal(common['content'])}",
                 f"main_class = {sql_literal(common['main_class'])}",
@@ -446,6 +454,7 @@ def build_upsert_sql(
                 "job_type",
                 "submit_type",
                 "execution_mode",
+                "runtime_mode",
                 "cluster_id",
                 "status",
                 "content",
@@ -475,11 +484,11 @@ def write_report(report: dict[str, Any]) -> None:
 
 
 def target_job_group() -> str:
-    return env("TARGET_JOB_GROUP", "dim")
+    return env("TARGET_JOB_GROUP", "batch")
 
 
 def main() -> int:
-    tag = env("SOURCE_TAG", "dim")
+    tag = env("SOURCE_TAG", "batch")
     on_conflict = env("ON_CONFLICT", "update").lower()
     if on_conflict not in {"skip", "update"}:
         raise SystemExit("ON_CONFLICT must be skip or update")

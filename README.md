@@ -221,7 +221,7 @@ make dev-up
 ```
  
 > [!WARNING]
-> **关于 `make dev-init`**: 它只会在 `backend/.env` 不存在时从模板生成配置，不会覆盖已有文件。如果您之前配置过，后续启动请直接使用 `make dev-up`。
+> **关于 `make dev-init`**: 它只会在 `backend/.env` 和 `frontend/admin/.env` 不存在时从模板生成配置，不会覆盖已有文件。Compose 应用服务统一通过 `env_file` 读取配置；如果您之前配置过，后续启动请直接使用 `make dev-up`。
 
 服务启动完毕后，可在本地浏览器访问以下入口：
 * 🎯 **Admin 控制台**: http://localhost:8080 (通过 Nginx 映射，超级管理员: `superadmin@rayflow.cn` / `admin123`，default 租户管理员: `admin@rayflow.cn` / `admin123`)

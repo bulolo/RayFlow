@@ -840,7 +840,7 @@ WHERE NOT EXISTS (
 -- Demo: Paimon 批任务最小示例
 UPDATE rf_flink_job
 SET
-  cluster_id = :flink_dev_cluster_id,
+  cluster_id = :platform_cluster_id,
   job_type = 'SQL',
   runtime_mode = 'BATCH',
   job_group = 'demo',
@@ -849,7 +849,7 @@ SET
   status = 'CREATED',
   content = $$
 -- Paimon 批任务最小示例：datagen 有界数据写入 Paimon 主键表。
--- 运行前请确认 flink-dev 的 Flink lib 已包含 paimon-flink-2.2-1.4.2.jar 及 S3/Hadoop 依赖。
+-- 运行前请确认内置 Flink 的 lib 已包含 paimon-flink-2.2-1.4.2.jar 及 S3/Hadoop 依赖。
 SET 'execution.runtime-mode' = 'batch';
 
 ${paimon-catalog}
@@ -887,7 +887,7 @@ $$,
 $$,
   parallelism = 1,
   savepoint_path = NULL,
-  description = 'Paimon 批任务最小示例：使用 flink-dev 运行时，将 datagen 有界数据写入 Paimon word_count 表',
+  description = 'Paimon 批任务最小示例：使用内置运行时，将 datagen 有界数据写入 Paimon word_count 表',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'paimon-batch-word-count-demo'
@@ -915,12 +915,12 @@ SELECT
   'SQL',
   'BATCH',
   'standalone',
-  :flink_dev_cluster_id,
+  :platform_cluster_id,
   'REST',
   'CREATED',
   $$
 -- Paimon 批任务最小示例：datagen 有界数据写入 Paimon 主键表。
--- 运行前请确认 flink-dev 的 Flink lib 已包含 paimon-flink-2.2-1.4.2.jar 及 S3/Hadoop 依赖。
+-- 运行前请确认内置 Flink 的 lib 已包含 paimon-flink-2.2-1.4.2.jar 及 S3/Hadoop 依赖。
 SET 'execution.runtime-mode' = 'batch';
 
 ${paimon-catalog}
@@ -957,7 +957,7 @@ $$,
 }
 $$,
   1,
-  'Paimon 批任务最小示例：使用 flink-dev 运行时，将 datagen 有界数据写入 Paimon word_count 表',
+  'Paimon 批任务最小示例：使用内置运行时，将 datagen 有界数据写入 Paimon word_count 表',
   :default_tenant_id
 WHERE NOT EXISTS (
     SELECT 1

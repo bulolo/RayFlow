@@ -12,7 +12,7 @@
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-all \
-	gen-swagger gen-sdk init-test migrate-streampark-dim migration-new migration-verify sync-ce publish-ce-github set-version
+	gen-swagger gen-sdk init-test migrate-streampark-batch migration-new migration-verify sync-ce publish-ce-github set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -87,7 +87,7 @@ help:
 	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
 	@echo "  make init-test           初始化全部测试数据"
-	@echo "  make migrate-streampark-dim 迁移 StreamPark dim 标签作业到开发作业 (默认真实写入；DRY_RUN=1 预览)"
+	@echo "  make migrate-streampark-batch 迁移 StreamPark batch 标签作业到开发作业 (默认真实写入；DRY_RUN=1 预览)"
 	@echo "  make migration-new desc=add_xxx  按当前版本分支创建 Flyway migration 模板"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
@@ -119,6 +119,28 @@ dev-init:
 	else \
 		echo "💡 backend/.env 已存在，跳过拷贝。"; \
 	fi
+	@if [ ! -f "frontend/admin/.env" ]; then \
+		cp frontend/admin/.env.example frontend/admin/.env; \
+		echo "✅ Admin 环境配置文件已生成: frontend/admin/.env"; \
+	else \
+		echo "💡 frontend/admin/.env 已存在，跳过拷贝。"; \
+	fi
+	@if grep -q '^DB_HOST=localhost' backend/.env; then \
+		sed -i.bak 's|^DB_HOST=.*|DB_HOST=postgres|' backend/.env && rm -f backend/.env.bak; \
+	elif ! grep -q '^DB_HOST=' backend/.env; then \
+		echo 'DB_HOST=postgres' >> backend/.env; \
+	fi
+	@if grep -q '^DB_PORT=5433' backend/.env; then \
+		sed -i.bak 's|^DB_PORT=.*|DB_PORT=5432|' backend/.env && rm -f backend/.env.bak; \
+	elif ! grep -q '^DB_PORT=' backend/.env; then \
+		echo 'DB_PORT=5432' >> backend/.env; \
+	fi
+	@if grep -q '^REDIS_HOST=localhost' backend/.env; then \
+		sed -i.bak 's|^REDIS_HOST=.*|REDIS_HOST=redis|' backend/.env && rm -f backend/.env.bak; \
+	elif ! grep -q '^REDIS_HOST=' backend/.env; then \
+		echo 'REDIS_HOST=redis' >> backend/.env; \
+	fi
+	@sed -E -i.bak '/^(CI|NEXT_PUBLIC_API_BASE_URL|NEXT_PUBLIC_APP_VERSION|RAYFLOW_API_PROXY_TARGET)=/d' backend/.env && rm -f backend/.env.bak
 	@if ! grep -q '^JWT_SECRET=' backend/.env; then \
 		echo 'JWT_SECRET=rayflow-dev-jwt-secret-at-least-32-bytes' >> backend/.env; \
 	elif grep -q '^JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' backend/.env; then \
@@ -179,6 +201,21 @@ dev-init:
 	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_IMAGE=' backend/.env; then \
 		echo 'RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.2.1' >> backend/.env; \
 	fi
+	@if ! grep -q '^KUBECONFIG=' backend/.env; then \
+		echo 'KUBECONFIG=/root/.kube/config' >> backend/.env; \
+	fi
+	@if ! grep -q '^CI=' frontend/admin/.env; then \
+		echo 'CI=true' >> frontend/admin/.env; \
+	fi
+	@if ! grep -q '^NEXT_PUBLIC_API_BASE_URL=' frontend/admin/.env; then \
+		echo 'NEXT_PUBLIC_API_BASE_URL=' >> frontend/admin/.env; \
+	fi
+	@if ! grep -q '^NEXT_PUBLIC_APP_VERSION=' frontend/admin/.env; then \
+		echo 'NEXT_PUBLIC_APP_VERSION=0.0.4' >> frontend/admin/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_API_PROXY_TARGET=' frontend/admin/.env; then \
+		echo 'RAYFLOW_API_PROXY_TARGET=http://backend:3000' >> frontend/admin/.env; \
+	fi
 
 check-prod-env:
 	@if [ ! -f "deploy/.env" ]; then \
@@ -194,6 +231,33 @@ prod-init:
 	else \
 		echo "💡 deploy/.env 已存在，跳过拷贝。"; \
 	fi
+	@if [ ! -f "deploy/.env.admin.local" ]; then \
+		cp frontend/admin/.env.example deploy/.env.admin.local; \
+		echo "✅ Admin 生产环境配置文件已生成: deploy/.env.admin.local"; \
+	else \
+		echo "💡 deploy/.env.admin.local 已存在，跳过拷贝。"; \
+	fi
+	@if grep -q '^SPRING_PROFILES_ACTIVE=' deploy/.env; then \
+		sed -i.bak 's|^SPRING_PROFILES_ACTIVE=.*|SPRING_PROFILES_ACTIVE=prod|' deploy/.env && rm -f deploy/.env.bak; \
+	else \
+		echo 'SPRING_PROFILES_ACTIVE=prod' >> deploy/.env; \
+	fi
+	@if grep -q '^DB_HOST=' deploy/.env; then \
+		sed -i.bak 's|^DB_HOST=.*|DB_HOST=postgres|' deploy/.env && rm -f deploy/.env.bak; \
+	else \
+		echo 'DB_HOST=postgres' >> deploy/.env; \
+	fi
+	@if grep -q '^DB_PORT=' deploy/.env; then \
+		sed -i.bak 's|^DB_PORT=.*|DB_PORT=5432|' deploy/.env && rm -f deploy/.env.bak; \
+	else \
+		echo 'DB_PORT=5432' >> deploy/.env; \
+	fi
+	@if grep -q '^REDIS_HOST=' deploy/.env; then \
+		sed -i.bak 's|^REDIS_HOST=.*|REDIS_HOST=redis|' deploy/.env && rm -f deploy/.env.bak; \
+	else \
+		echo 'REDIS_HOST=redis' >> deploy/.env; \
+	fi
+	@sed -E -i.bak '/^(CI|NEXT_PUBLIC_API_BASE_URL|NEXT_PUBLIC_APP_VERSION|RAYFLOW_API_PROXY_TARGET)=/d' deploy/.env && rm -f deploy/.env.bak
 	@if grep -q '^JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' deploy/.env; then \
 		sed -i.bak "s|^JWT_SECRET=.*|JWT_SECRET=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
 	elif ! grep -q '^JWT_SECRET=' deploy/.env; then \
@@ -244,6 +308,21 @@ prod-init:
 	fi
 	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_IMAGE=' deploy/.env; then \
 		echo 'RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.2.1' >> deploy/.env; \
+	fi
+	@if ! grep -q '^KUBECONFIG=' deploy/.env; then \
+		echo 'KUBECONFIG=/root/.kube/config' >> deploy/.env; \
+	fi
+	@if ! grep -q '^CI=' deploy/.env.admin.local; then \
+		echo 'CI=true' >> deploy/.env.admin.local; \
+	fi
+	@if ! grep -q '^NEXT_PUBLIC_API_BASE_URL=' deploy/.env.admin.local; then \
+		echo 'NEXT_PUBLIC_API_BASE_URL=' >> deploy/.env.admin.local; \
+	fi
+	@if ! grep -q '^NEXT_PUBLIC_APP_VERSION=' deploy/.env.admin.local; then \
+		echo 'NEXT_PUBLIC_APP_VERSION=0.0.4' >> deploy/.env.admin.local; \
+	fi
+	@if ! grep -q '^RAYFLOW_API_PROXY_TARGET=' deploy/.env.admin.local; then \
+		echo 'RAYFLOW_API_PROXY_TARGET=http://backend:3000' >> deploy/.env.admin.local; \
 	fi
 	@echo "✅ JWT_SECRET 和 DB_PASSWORD 已自动随机生成。"
 	@echo "⚠️  请在生产启动前修改 deploy/.env 中的内置管理员密码。"
@@ -449,7 +528,12 @@ run-backend:
 		export JAVA_HOME="$(BACKEND_JAVA_HOME)"; \
 		export PATH="$$JAVA_HOME/bin:$$PATH"; \
 	fi; \
-	cd backend && set -a && . ./.env && set +a && $(MAVEN) -pl rayflow-server -am spring-boot:run
+	cd backend && set -a && . ./.env && set +a && \
+		DB_HOST=$${LOCAL_DB_HOST:-localhost} \
+		DB_PORT=$${LOCAL_DB_PORT:-5433} \
+		REDIS_HOST=$${LOCAL_REDIS_HOST:-localhost} \
+		RAYFLOW_PREVIEW_CALLBACK_BASE_URL=$${LOCAL_PREVIEW_CALLBACK_BASE_URL:-http://localhost:3000} \
+		$(MAVEN) -pl rayflow-server -am spring-boot:run
 
 run-admin:
 	cd frontend/admin && pnpm dev
@@ -483,8 +567,8 @@ init-test:
 	$(DEV_COMPOSE) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -U rayflow -d rayflow' < "$(TEST_SQL)"
 	@echo "✅ [RayFlow] 全部测试数据已初始化"
 
-migrate-streampark-dim:
-	@SOURCE_TAG=dim DRY_RUN=$${DRY_RUN:-0} python3 scripts/migrate_streampark_jobs.py
+migrate-streampark-batch:
+	@SOURCE_TAG=batch TARGET_JOB_GROUP=$${TARGET_JOB_GROUP:-batch} TARGET_CLUSTER_NAME=$${TARGET_CLUSTER_NAME:-内置} DRY_RUN=$${DRY_RUN:-0} python3 scripts/migrate_streampark_jobs.py
 
 migration-new:
 	@./scripts/create_migration.sh "$(desc)"

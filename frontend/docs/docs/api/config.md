@@ -1,13 +1,13 @@
 # 环境变量
 
-RayFlow 开发环境主要由 Docker Compose 注入服务连接配置。系统内部时间、数据库和 API 序列化默认使用 UTC；`RAYFLOW_TIMEZONE` 用作业务默认时区，主要影响调度工作流默认时区和测试数据初始化。
+RayFlow 应用服务通过 `.env` 文件注入环境变量，Docker Compose 中的 RayFlow Backend/Admin 使用 `env_file` 读取配置。后端配置放在 `backend/.env`，Admin 配置放在 `frontend/admin/.env`；生产环境对应 `deploy/.env` 和 `deploy/.env.admin.local`。系统内部时间、数据库和 API 序列化默认使用 UTC；`RAYFLOW_TIMEZONE` 用作业务默认时区，主要影响调度工作流默认时区和测试数据初始化。
 
 ## 后端
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `DB_HOST` | `localhost` | 本地后端直连 PostgreSQL 主机名；Docker Compose 后端容器内会覆盖为 `postgres`。 |
-| `DB_PORT` | `5433` | 本地后端直连 dev PostgreSQL 端口；Docker Compose 后端容器内会覆盖为 `5432`。 |
+| `DB_HOST` | `postgres` | Compose 内部 PostgreSQL 主机名。执行 `make run-backend` 本地直跑后端时会自动覆盖为 `localhost`。 |
+| `DB_PORT` | `5432` | Compose 内部 PostgreSQL 端口。执行 `make run-backend` 本地直跑后端时会自动覆盖为 `5433`。 |
 | `DB_NAME` | `rayflow` | 数据库名称。 |
 | `DB_USER` | `rayflow` | 数据库用户名。 |
 | `DB_PASSWORD` | `rayflow123` | 数据库密码。 |
@@ -63,6 +63,7 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `RAYFLOW_KUBECONFIG_DIR` | `${HOME}/.kube` | 挂载给后端容器的 kubeconfig 目录。 |
+| `KUBECONFIG` | `/root/.kube/config` | 后端容器内读取的 kubeconfig 文件路径。 |
 
 ## 模型提供商
 
@@ -76,6 +77,7 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
+| `CI` | `true` | Admin 容器安装和构建时使用的 CI 标识。 |
 | `NEXT_PUBLIC_API_BASE_URL` | 空 | Admin 请求 API 的基础路径。为空时走同源反向代理，包括 `/api/health`。 |
 | `NEXT_PUBLIC_APP_VERSION` | `package.json` 中的 `version` | Admin 顶部展示的前端版本号。 |
 | `RAYFLOW_API_PROXY_TARGET` | `http://127.0.0.1:3000` | 仅 Next 服务端使用的同源代理目标。Docker Compose 环境应设为 `http://backend:3000`。 |

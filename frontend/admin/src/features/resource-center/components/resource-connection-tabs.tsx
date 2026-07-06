@@ -3,7 +3,7 @@ import { Database, Network, Package, Server, Waypoints } from 'lucide-react';
 import type { ConnectionTab } from '@/features/resource-center/lib/resource-center-forms';
 import { cn } from '@/lib/utils';
 
-const resourceTabs: Array<{ icon: typeof Database; key: ConnectionTab; label: string }> = [
+export const resourceTabs: Array<{ icon: typeof Database; key: ConnectionTab; label: string }> = [
   { key: 'paimon', label: 'Paimon', icon: Database },
   { key: 'fluss', label: 'Fluss 集群', icon: Network },
   { key: 'starrocks', label: 'StarRocks', icon: Server },

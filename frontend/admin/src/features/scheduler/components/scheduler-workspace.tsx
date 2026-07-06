@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Calendar, Clock, History, RefreshCw, Save, Terminal, X } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui';
@@ -55,6 +56,9 @@ function isTerminalExecutionStatus(status?: string) {
   return status === 'SUCCESS' || status === 'FAILED' || status === 'CANCELED';
 }
 
+const MODE_PARAM = 'mode';
+const WORKFLOW_ID_PARAM = 'workflowId';
+
 function formatExecutionLogs(workflow: Workflow, logs: SchedulerExecutionLogResponse[]) {
   if (logs.length === 0) {
     return [
@@ -71,6 +75,9 @@ function formatExecutionLogs(workflow: Workflow, logs: SchedulerExecutionLogResp
 }
 
 export function SchedulerWorkspace() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const channelsQuery = useListNotificationChannels();
   const channelsList = channelsQuery.data?.list ?? [];
@@ -96,6 +103,8 @@ export function SchedulerWorkspace() {
   const pollTokenRef = useRef(0);
   const selectedExecutionIdRef = useRef<number | null>(null);
   const executionLogsOpenRef = useRef(false);
+  const loadingDesignerWorkflowIdRef = useRef<number | null>(null);
+  const loadedDesignerWorkflowIdRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
@@ -103,7 +112,7 @@ export function SchedulerWorkspace() {
     };
   }, []);
 
-  const showToast = (message: string) => toast(message);
+  const showToast = useCallback((message: string) => toast(message), []);
 
   function setSelectedLogExecutionId(executionId: number | null) {
     selectedExecutionIdRef.current = executionId;
@@ -132,7 +141,6 @@ export function SchedulerWorkspace() {
     isRunning,
     nodeConfigModalOpen,
     nodeToConfig,
-    openWorkflowDesigner,
     setConnectingFromId,
     setRunConsoleOpen,
     setRunLogs,
@@ -202,6 +210,84 @@ export function SchedulerWorkspace() {
     setSelectedWorkflow,
     showToast,
   });
+
+  const replaceSchedulerUrl = useCallback((nextViewMode: 'workflows' | 'designer', workflowId?: number) => {
+    const nextParams = new URLSearchParams(searchParams.toString());
+    if (nextViewMode === 'designer' && workflowId) {
+      nextParams.set(MODE_PARAM, 'designer');
+      nextParams.set(WORKFLOW_ID_PARAM, String(workflowId));
+    } else {
+      nextParams.delete(MODE_PARAM);
+      nextParams.delete(WORKFLOW_ID_PARAM);
+    }
+    const nextQuery = nextParams.toString();
+    router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
+  }, [pathname, router, searchParams]);
+
+  const openWorkflowDesignerById = useCallback(async (workflowId: number, initialWorkflow?: Workflow, syncUrl = true) => {
+    if (workflowId <= 0) return;
+
+    loadingDesignerWorkflowIdRef.current = workflowId;
+    if (syncUrl) replaceSchedulerUrl('designer', workflowId);
+    if (initialWorkflow) setSelectedWorkflow(initialWorkflow);
+    setViewMode('designer');
+    setDesignerNodes([]);
+    setDesignerEdges([]);
+
+    try {
+      const definition = await getSchedulerWorkflowDefinition(workflowId);
+      if (loadingDesignerWorkflowIdRef.current !== workflowId) return;
+      setDesignerNodes((definition.nodes ?? []).map(toNode));
+      setDesignerEdges((definition.edges ?? []).map(toEdge));
+      const nextWorkflow = toWorkflowFromDefinition(definition);
+      if (nextWorkflow) setSelectedWorkflow(nextWorkflow);
+      loadedDesignerWorkflowIdRef.current = workflowId;
+    } catch {
+      if (loadingDesignerWorkflowIdRef.current !== workflowId) return;
+      showToast('加载工作流编排失败');
+      replaceSchedulerUrl('workflows');
+      setSelectedWorkflow(null);
+      setViewMode('workflows');
+      setDesignerNodes([]);
+      setDesignerEdges([]);
+    } finally {
+      if (loadingDesignerWorkflowIdRef.current === workflowId) {
+        loadingDesignerWorkflowIdRef.current = null;
+      }
+    }
+  }, [replaceSchedulerUrl, setDesignerEdges, setDesignerNodes, showToast]);
+
+  const modeFromUrl = searchParams.get(MODE_PARAM);
+  const workflowIdFromUrl = Number(searchParams.get(WORKFLOW_ID_PARAM));
+
+  useEffect(() => {
+    const hasDesignerUrl = modeFromUrl === 'designer' && Number.isInteger(workflowIdFromUrl) && workflowIdFromUrl > 0;
+    if (!hasDesignerUrl) {
+      loadingDesignerWorkflowIdRef.current = null;
+      if (viewMode === 'designer') {
+        loadedDesignerWorkflowIdRef.current = null;
+        setSelectedWorkflow(null);
+        setDesignerNodes([]);
+        setDesignerEdges([]);
+        setViewMode('workflows');
+      }
+      return;
+    }
+
+    if (
+      viewMode === 'designer'
+      && selectedWorkflow?.id === workflowIdFromUrl
+      && loadedDesignerWorkflowIdRef.current === workflowIdFromUrl
+    ) {
+      return;
+    }
+
+    if (loadingDesignerWorkflowIdRef.current === workflowIdFromUrl) {
+      return;
+    }
+
+    void openWorkflowDesignerById(workflowIdFromUrl, undefined, false);
+  }, [modeFromUrl, openWorkflowDesignerById, selectedWorkflow?.id, setDesignerEdges, setDesignerNodes, viewMode, workflowIdFromUrl]);
 
   async function saveCurrentDefinition(workflow = selectedWorkflow): Promise<Workflow | null> {
     if (!workflow) return null;
@@ -427,7 +513,13 @@ export function SchedulerWorkspace() {
             <div className="flex flex-wrap items-center justify-end gap-2">
               <Button
                 onClick={() => {
+                  replaceSchedulerUrl('workflows');
+                  loadingDesignerWorkflowIdRef.current = null;
+                  loadedDesignerWorkflowIdRef.current = null;
                   setViewMode('workflows');
+                  setSelectedWorkflow(null);
+                  setDesignerNodes([]);
+                  setDesignerEdges([]);
                   setConnectingFromId(null);
                   setIsRunning(false);
                   setRunConsoleOpen(false);
@@ -532,20 +624,7 @@ export function SchedulerWorkspace() {
           onCreate={handleOpenCreateModal}
           onDelete={handleRequestDelete}
           onDesignerOpen={(workflow) => {
-            void (async () => {
-              setSelectedWorkflow(workflow);
-              openWorkflowDesigner();
-              setViewMode('designer');
-              try {
-                const definition = await getSchedulerWorkflowDefinition(workflow.id);
-                setDesignerNodes((definition.nodes ?? []).map(toNode));
-                setDesignerEdges((definition.edges ?? []).map(toEdge));
-                const nextWorkflow = toWorkflowFromDefinition(definition);
-                if (nextWorkflow) setSelectedWorkflow(nextWorkflow);
-              } catch {
-                showToast('加载工作流编排失败');
-              }
-            })();
+            void openWorkflowDesignerById(workflow.id, workflow);
           }}
           onLogsOpen={(workflow) => {
             void openWorkflowExecutionLogs(workflow);

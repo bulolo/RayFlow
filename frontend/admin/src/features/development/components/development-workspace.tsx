@@ -103,13 +103,10 @@ export function DevelopmentWorkspace({
   const [draft, setDraft] = useState<FlinkJobRequest>(emptyJobForm());
   const [jobSearch, setJobSearch] = useState('');
   const {
-    handleOpsClearFilters,
     handleOpsFilterChange,
-    handleOpsFilterToggle,
     handleOpsSearchChange,
     handleOpsSelectionModeChange,
     handleOpsTypeFilterChange,
-    opsFilterOpen,
     opsKeyword,
     opsPage,
     opsPageSize,
@@ -117,7 +114,6 @@ export function DevelopmentWorkspace({
     opsStatusFilter,
     opsTypeFilter,
     selectedOpsJobIds,
-    setOpsFilterOpen,
     setOpsPage,
     setOpsPageSize,
     setOpsSelectionMode,
@@ -496,29 +492,15 @@ export function DevelopmentWorkspace({
                 setSidebarCollapsed(false);
               }
             }}
-            onOpsClearFilters={handleOpsClearFilters}
-            onOpsFilterChange={handleOpsFilterChange}
             onOpsSelectionModeChange={handleOpsSelectionModeChange}
             onModeChange={(mode) => {
-              setOpsFilterOpen(false);
               setOpsSelectionMode(false);
               setSelectedOpsJobIds([]);
               onViewModeChange(mode);
             }}
-            onOpsFilterToggle={handleOpsFilterToggle}
-            onOpsSearchChange={handleOpsSearchChange}
-            onOpsTypeFilterChange={handleOpsTypeFilterChange}
             onRefresh={() => void handleRefreshJobs()}
             onToggle={toggleSidebar}
-            opsFilterOpen={opsFilterOpen}
-            opsFilterActive={opsStatusFilter !== 'all' || opsTypeFilter !== 'all' || Boolean(opsKeyword.trim())}
-            opsFilterLabel={opsStatusFilterLabel(opsStatusFilter)}
-            opsFilterOptions={opsFilterOptions}
-            opsFilterValue={opsStatusFilter}
-            opsSearch={opsKeyword}
             opsSelectionMode={opsSelectionMode}
-            opsTypeFilterOptions={opsTypeFilterOptions}
-            opsTypeFilterValue={opsTypeFilter}
             refreshing={viewMode === 'ops' ? opsInitialLoading || opsRefreshing : developInitialLoading || developRefreshing}
             viewMode={viewMode}
           />
@@ -641,6 +623,8 @@ export function DevelopmentWorkspace({
             setOpsPageSize(nextSize);
           }}
           onOpsSavepoint={openJobSavepoint}
+          onOpsStatusFilterChange={handleOpsFilterChange}
+          onOpsTypeFilterChange={handleOpsTypeFilterChange}
           onPreview={() => handlePreview(previewHeight)}
           onPreviewResizeStart={startVerticalResize}
           onRun={handleRun}
@@ -660,7 +644,11 @@ export function DevelopmentWorkspace({
           opsPageCount={opsPageCount}
           opsPageSize={opsPageSize}
           opsSelectionMode={opsSelectionMode}
+          opsStatusFilterOptions={opsFilterOptions}
+          opsStatusFilterValue={opsStatusFilter}
           opsTotal={opsTotal}
+          opsTypeFilterOptions={opsTypeFilterOptions}
+          opsTypeFilterValue={opsTypeFilter}
           previewData={previewData}
           previewHeight={previewHeight}
           previewLoading={previewLoading}

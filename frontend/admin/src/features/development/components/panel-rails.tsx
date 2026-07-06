@@ -9,8 +9,6 @@ import {
   Info,
   ListChecks,
   RefreshCw,
-  Filter,
-  Search,
   Settings2,
   TerminalSquare,
 } from 'lucide-react';
@@ -19,34 +17,15 @@ import { Tooltip } from '@/components/ui';
 export type RightPanelTab = 'config' | 'alerts' | 'command' | 'versions' | 'savepoints' | 'info';
 export type LeftPanelTab = 'jobs' | 'variables';
 export type DevelopmentViewMode = 'develop' | 'ops';
-export type OpsFilterOption = {
-  count?: number;
-  key: string;
-  label: string;
-};
-
 type LeftPanelTabsProps = {
   activeTab: LeftPanelTab;
   collapsed: boolean;
   onChange: (tab: LeftPanelTab) => void;
-  onOpsClearFilters: () => void;
-  onOpsFilterChange: (key: string) => void;
   onOpsSelectionModeChange: (enabled: boolean) => void;
   onModeChange: (mode: DevelopmentViewMode) => void;
-  onOpsFilterToggle: () => void;
-  onOpsSearchChange: (value: string) => void;
-  onOpsTypeFilterChange: (key: string) => void;
   onRefresh: () => void;
   onToggle: () => void;
-  opsFilterOpen: boolean;
-  opsFilterActive: boolean;
-  opsFilterLabel: string;
-  opsFilterOptions: OpsFilterOption[];
-  opsFilterValue: string;
-  opsSearch: string;
   opsSelectionMode: boolean;
-  opsTypeFilterOptions: OpsFilterOption[];
-  opsTypeFilterValue: string;
   refreshing: boolean;
   viewMode: DevelopmentViewMode;
 };
@@ -62,24 +41,11 @@ export function LeftPanelTabs({
   activeTab,
   collapsed,
   onChange,
-  onOpsClearFilters,
-  onOpsFilterChange,
   onOpsSelectionModeChange,
   onModeChange,
-  onOpsFilterToggle,
-  onOpsSearchChange,
-  onOpsTypeFilterChange,
   onRefresh,
   onToggle,
-  opsFilterOpen,
-  opsFilterActive,
-  opsFilterLabel,
-  opsFilterOptions,
-  opsFilterValue,
-  opsSearch,
   opsSelectionMode,
-  opsTypeFilterOptions,
-  opsTypeFilterValue,
   refreshing,
   viewMode,
 }: LeftPanelTabsProps) {
@@ -171,79 +137,6 @@ export function LeftPanelTabs({
                 <CheckSquare className="h-4 w-4" />
               </button>
             </Tooltip>
-            <Tooltip side="right" content={`筛选：${opsFilterLabel}`}>
-              <button
-                type="button"
-                onClick={onOpsFilterToggle}
-                className={`flex h-11 w-11 items-center justify-center rounded-lg transition ${
-                  opsFilterActive ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-zinc-100 hover:text-foreground'
-                }`}
-                aria-label={`筛选：${opsFilterLabel}`}
-              >
-                <Filter className="h-4 w-4" />
-              </button>
-            </Tooltip>
-            {opsFilterOpen && (
-              <div className="absolute left-14 top-[112px] z-30 w-64 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
-                <div className="mb-2 flex items-center justify-between px-1">
-                  <div className="text-xs font-bold text-slate-600">筛选</div>
-                  <button
-                    type="button"
-                    onClick={onOpsClearFilters}
-                    className="text-xs font-semibold text-slate-400 hover:text-primary"
-                  >
-                    重置
-                  </button>
-                </div>
-                <div className="mb-2 flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2">
-                  <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                  <input
-                    value={opsSearch}
-                    onChange={(event) => onOpsSearchChange(event.target.value)}
-                    placeholder="搜索作业、目录、Job ID"
-                    className="min-w-0 flex-1 bg-transparent text-xs font-medium text-slate-700 outline-none placeholder:text-slate-400"
-                  />
-                </div>
-                <div className="px-1 py-1 text-[11px] font-bold text-slate-400">状态</div>
-                {opsFilterOptions.map((option) => {
-                  const active = opsFilterValue === option.key;
-                  return (
-                    <button
-                      key={option.key}
-                      type="button"
-                      onClick={() => onOpsFilterChange(option.key)}
-                      className={`flex h-8 w-full items-center justify-between rounded-md px-2 text-xs font-semibold transition ${
-                        active ? 'bg-primary/8 text-primary' : 'text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span>{option.label}</span>
-                      {typeof option.count === 'number' ? (
-                        <span className={active ? 'text-primary' : 'text-slate-400'}>{option.count}</span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-                <div className="mt-2 px-1 py-1 text-[11px] font-bold text-slate-400">类型</div>
-                {opsTypeFilterOptions.map((option) => {
-                  const active = opsTypeFilterValue === option.key;
-                  return (
-                    <button
-                      key={option.key}
-                      type="button"
-                      onClick={() => onOpsTypeFilterChange(option.key)}
-                      className={`flex h-8 w-full items-center justify-between rounded-md px-2 text-xs font-semibold transition ${
-                        active ? 'bg-primary/8 text-primary' : 'text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span>{option.label}</span>
-                      {typeof option.count === 'number' ? (
-                        <span className={active ? 'text-primary' : 'text-slate-400'}>{option.count}</span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </>
         )}
       </div>

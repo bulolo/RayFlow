@@ -11,7 +11,7 @@ import {
   SqlEditor,
 } from '@/features/development/components/job-editor-panels';
 import type { SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
-import { JobOpsView } from '@/features/development/components/job-ops-view';
+import { JobOpsView, type OpsColumnFilterOption } from '@/features/development/components/job-ops-view';
 import type { RightPanelTab } from '@/features/development/components/panel-rails';
 import type { ExtendedFlinkJob } from '@/types/extended';
 
@@ -48,6 +48,8 @@ interface DevelopmentMainContentProps {
   onOpsPageChange: (page: number) => void;
   onOpsPageSizeChange: (size: number) => void;
   onOpsSavepoint: (job: FlinkJobResponse) => void;
+  onOpsStatusFilterChange: (value: string) => void;
+  onOpsTypeFilterChange: (value: string) => void;
   onPreview: () => void;
   onPreviewResizeStart: (event: React.MouseEvent) => void;
   onRun: () => void;
@@ -67,7 +69,11 @@ interface DevelopmentMainContentProps {
   opsPageCount: number;
   opsPageSize: number;
   opsSelectionMode: boolean;
+  opsStatusFilterOptions: OpsColumnFilterOption[];
+  opsStatusFilterValue: string;
   opsTotal: number;
+  opsTypeFilterOptions: OpsColumnFilterOption[];
+  opsTypeFilterValue: string;
   previewData: PreviewData | null;
   previewHeight: number;
   previewLoading: boolean;
@@ -120,6 +126,8 @@ export function DevelopmentMainContent({
   onOpsPageChange,
   onOpsPageSizeChange,
   onOpsSavepoint,
+  onOpsStatusFilterChange,
+  onOpsTypeFilterChange,
   onPreview,
   onPreviewResizeStart,
   onRun,
@@ -139,7 +147,11 @@ export function DevelopmentMainContent({
   opsPageCount,
   opsPageSize,
   opsSelectionMode,
+  opsStatusFilterOptions,
+  opsStatusFilterValue,
   opsTotal,
+  opsTypeFilterOptions,
+  opsTypeFilterValue,
   previewData,
   previewHeight,
   previewLoading,
@@ -269,6 +281,8 @@ export function DevelopmentMainContent({
           onBatchRun={onOpsBatchRun}
           onBatchSavepoint={onOpsBatchSavepoint}
           onKeywordChange={onKeywordChange}
+          onStatusFilterChange={onOpsStatusFilterChange}
+          onTypeFilterChange={onOpsTypeFilterChange}
           onRun={onRunJob}
           onSavepoint={onOpsSavepoint}
           onPageChange={onOpsPageChange}
@@ -282,7 +296,11 @@ export function DevelopmentMainContent({
           selectedJobs={selectedOpsJobs}
           onSelectedJobIdsChange={onSelectedOpsJobIdsChange}
           onSelectionModeChange={onSelectionModeChange}
+          statusFilterOptions={opsStatusFilterOptions}
+          statusFilterValue={opsStatusFilterValue}
           totalJobs={opsTotal}
+          typeFilterOptions={opsTypeFilterOptions}
+          typeFilterValue={opsTypeFilterValue}
         />
       ) : !hasJobs ? (
         <section className="flex min-h-0 flex-1 items-center justify-center bg-zinc-50/60 p-8">

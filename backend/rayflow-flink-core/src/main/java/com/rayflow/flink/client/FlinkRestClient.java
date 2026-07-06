@@ -228,7 +228,6 @@ public class FlinkRestClient {
             body.put("entryClass", entryClass);
         }
         if (programArgs != null && !programArgs.isBlank()) {
-            body.put("programArgs", programArgs);
             body.put("programArgsList", splitProgramArgs(programArgs));
         }
         if (parallelism != null) {

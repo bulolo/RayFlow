@@ -1,17 +1,36 @@
 'use client';
 
-import { useState } from 'react';
 import { DatabaseZap } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ConnectionTab } from '@/features/resource-center/lib/resource-center-forms';
-import { ResourceConnectionTabs } from '@/features/resource-center/components/resource-connection-tabs';
+import { ResourceConnectionTabs, resourceTabs } from '@/features/resource-center/components/resource-connection-tabs';
 import { FlinkJarResourcesPanel } from '@/features/resource-center/panels/flink-jar-resources-panel';
 import { FlinkRuntimePanel } from '@/features/resource-center/panels/flink-runtime-panel';
 import { FlussConnectionsPanel } from '@/features/resource-center/panels/fluss-connections-panel';
 import { PaimonConnectionsPanel } from '@/features/resource-center/panels/paimon-connections-panel';
 import { StarRocksConnectionsPanel } from '@/features/resource-center/panels/starrocks-connections-panel';
 
+const DEFAULT_TAB: ConnectionTab = 'paimon';
+const TAB_PARAM = 'tab';
+const connectionTabKeys = new Set<ConnectionTab>(resourceTabs.map((tab) => tab.key));
+
+function toConnectionTab(value: string | null): ConnectionTab {
+  return value && connectionTabKeys.has(value as ConnectionTab) ? (value as ConnectionTab) : DEFAULT_TAB;
+}
+
 export function ResourceCenterPage() {
-  const [activeConnectionTab, setActiveConnectionTab] = useState<ConnectionTab>('paimon');
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeConnectionTab = toConnectionTab(searchParams.get(TAB_PARAM));
+
+  function setActiveConnectionTab(tab: ConnectionTab) {
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.set(TAB_PARAM, tab);
+
+    const nextQuery = nextParams.toString();
+    router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
+  }
 
   return (
     <main className="flex h-[calc(100vh-4rem)] min-h-0 flex-col overflow-hidden px-6 py-6 lg:px-8 animate-in fade-in-50 duration-200">

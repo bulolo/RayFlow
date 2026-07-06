@@ -7,17 +7,12 @@ export type OpsTypeFilter = 'all' | 'SQL' | 'JAR' | 'PYTHON';
 
 export function useDevelopmentOpsState() {
   const [opsStatusFilter, setOpsStatusFilter] = useState<OpsStatusFilter>('all');
-  const [opsFilterOpen, setOpsFilterOpen] = useState(false);
   const [opsSelectionMode, setOpsSelectionMode] = useState(false);
   const [opsKeyword, setOpsKeyword] = useState('');
   const [opsTypeFilter, setOpsTypeFilter] = useState<OpsTypeFilter>('all');
   const [opsPage, setOpsPage] = useState(1);
   const [opsPageSize, setOpsPageSize] = useState(10);
   const [selectedOpsJobIds, setSelectedOpsJobIds] = useState<number[]>([]);
-
-  function handleOpsFilterToggle() {
-    setOpsFilterOpen((current) => !current);
-  }
 
   function handleOpsSelectionModeChange(enabled: boolean) {
     setOpsSelectionMode(enabled);
@@ -42,22 +37,11 @@ export function useDevelopmentOpsState() {
     setSelectedOpsJobIds([]);
   }
 
-  function handleOpsClearFilters() {
-    setOpsKeyword('');
-    setOpsStatusFilter('all');
-    setOpsTypeFilter('all');
-    setOpsPage(1);
-    setSelectedOpsJobIds([]);
-  }
-
   return {
-    handleOpsClearFilters,
     handleOpsFilterChange,
-    handleOpsFilterToggle,
     handleOpsSearchChange,
     handleOpsSelectionModeChange,
     handleOpsTypeFilterChange,
-    opsFilterOpen,
     opsKeyword,
     opsPage,
     opsPageSize,
@@ -65,7 +49,6 @@ export function useDevelopmentOpsState() {
     opsStatusFilter,
     opsTypeFilter,
     selectedOpsJobIds,
-    setOpsFilterOpen,
     setOpsPage,
     setOpsPageSize,
     setOpsSelectionMode,
