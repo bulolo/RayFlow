@@ -37,7 +37,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
     @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
     private int connectTimeoutMs;
 
-    @Value("${rayflow.flink.rest-read-timeout-ms:10000}")
+    @Value("${rayflow.flink.rest-read-timeout-ms:120000}")
     private int readTimeoutMs;
 
     @Override
@@ -166,7 +166,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
 
     private String recoverSubmittedJobId(FlinkRestClient restClient, String jobName, Set<String> existingJobIds, Exception error) {
         try {
-            String recoveredJobId = restClient.waitForNewJobIdByName(jobName, existingJobIds, 10000);
+            String recoveredJobId = restClient.waitForNewJobIdByName(jobName, existingJobIds, Math.max(readTimeoutMs, 30000));
             if (recoveredJobId != null && !recoveredJobId.isBlank()) {
                 log.warn(
                         "Recovered SQL job after submit callback error. jobName={}, flinkJobId={}, reason={}",

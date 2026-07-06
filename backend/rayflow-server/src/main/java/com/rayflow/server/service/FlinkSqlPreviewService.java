@@ -46,7 +46,7 @@ public class FlinkSqlPreviewService {
     @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
     private int connectTimeoutMs;
 
-    @Value("${rayflow.flink.rest-read-timeout-ms:10000}")
+    @Value("${rayflow.flink.rest-read-timeout-ms:120000}")
     private int readTimeoutMs;
 
     @Value("${rayflow.preview.callback-base-url:}")

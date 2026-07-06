@@ -101,13 +101,13 @@ SET
   variable_value = $paimon_catalog$
 CREATE CATALOG paimon WITH (
   'type' = 'paimon',
-  'warehouse' = 's3://lakedata/paimon',
-  's3.endpoint' = 'http://192.168.103.113:9010',
-  's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
-  's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
+  'warehouse' = 's3://rayflow-lake/paimon',
+  's3.endpoint' = 'http://rustfs:9000',
+  's3.access-key' = 'rustfsadmin',
+  's3.secret-key' = 'rustfsadmin',
   's3.path.style.access' = 'true',
   's3.region' = 'us-east-1',
-  'fs.s3a.connection.timeout' = '600',
+  'fs.s3a.connection.timeout' = '30000',
   'fs.s3a.connection.maximum' = '800'
 );
 
@@ -131,13 +131,13 @@ SELECT
   $paimon_catalog$
 CREATE CATALOG paimon WITH (
   'type' = 'paimon',
-  'warehouse' = 's3://lakedata/paimon',
-  's3.endpoint' = 'http://192.168.103.113:9010',
-  's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
-  's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
+  'warehouse' = 's3://rayflow-lake/paimon',
+  's3.endpoint' = 'http://rustfs:9000',
+  's3.access-key' = 'rustfsadmin',
+  's3.secret-key' = 'rustfsadmin',
   's3.path.style.access' = 'true',
   's3.region' = 'us-east-1',
-  'fs.s3a.connection.timeout' = '600',
+  'fs.s3a.connection.timeout' = '30000',
   'fs.s3a.connection.maximum' = '800'
 );
 
@@ -157,16 +157,16 @@ WHERE NOT EXISTS (
 -- ------------------------------------------------------------------------------
 UPDATE rf_paimon_catalog
 SET
-  warehouse = 's3://lakedata/paimon',
+  warehouse = 's3://rayflow-lake/paimon',
   metastore_type = 'filesystem',
   options = '{
     "type": "paimon",
-    "s3.endpoint": "http://192.168.103.113:9010",
-    "s3.access-key": "yTaSTipLTvJY86qkJGEO",
-    "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
+    "s3.endpoint": "http://rustfs:9000",
+    "s3.access-key": "rustfsadmin",
+    "s3.secret-key": "rustfsadmin",
     "s3.path.style.access": "true",
     "s3.region": "us-east-1",
-    "fs.s3a.connection.timeout": "600",
+    "fs.s3a.connection.timeout": "30000",
     "fs.s3a.connection.maximum": "800"
   }',
   status = 'UNTESTED',
@@ -188,16 +188,16 @@ INSERT INTO rf_paimon_catalog (
 )
 SELECT
   'paimon',
-  's3://lakedata/paimon',
+  's3://rayflow-lake/paimon',
   'filesystem',
   '{
     "type": "paimon",
-    "s3.endpoint": "http://192.168.103.113:9010",
-    "s3.access-key": "yTaSTipLTvJY86qkJGEO",
-    "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
+    "s3.endpoint": "http://rustfs:9000",
+    "s3.access-key": "rustfsadmin",
+    "s3.secret-key": "rustfsadmin",
     "s3.path.style.access": "true",
     "s3.region": "us-east-1",
-    "fs.s3a.connection.timeout": "600",
+    "fs.s3a.connection.timeout": "30000",
     "fs.s3a.connection.maximum": "800"
   }',
   'UNTESTED',

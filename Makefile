@@ -119,7 +119,6 @@ dev-init:
 	else \
 		echo "💡 backend/.env 已存在，跳过拷贝。"; \
 	fi
-	fi
 	@if grep -q '^DB_HOST=localhost' backend/.env; then \
 		sed -i.bak 's|^DB_HOST=.*|DB_HOST=postgres|' backend/.env && rm -f backend/.env.bak; \
 	elif ! grep -q '^DB_HOST=' backend/.env; then \
@@ -195,6 +194,9 @@ dev-init:
 	fi
 	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_IMAGE=' backend/.env; then \
 		echo 'RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.2.1' >> backend/.env; \
+	fi
+	@if ! grep -q '^FLINK_REST_READ_TIMEOUT_MS=' backend/.env; then \
+		echo 'FLINK_REST_READ_TIMEOUT_MS=120000' >> backend/.env; \
 	fi
 	@if ! grep -q '^KUBECONFIG=' backend/.env; then \
 		echo 'KUBECONFIG=/root/.kube/config' >> backend/.env; \
