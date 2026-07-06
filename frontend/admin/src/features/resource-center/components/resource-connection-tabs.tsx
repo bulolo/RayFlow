@@ -22,7 +22,7 @@ export function ResourceConnectionTabs({
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden border border-border/50 bg-white px-6 py-5 lg:px-8">
-      <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-border-subtle pt-1 pb-3">
+      <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-border-subtle pt-1 px-1 pb-3">
         {resourceTabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.key;
