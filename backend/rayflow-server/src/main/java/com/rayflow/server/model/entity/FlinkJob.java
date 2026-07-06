@@ -49,6 +49,9 @@ public class FlinkJob {
     /** 作业状态: CREATED / RUNNING / FINISHED / FAILED / CANCELED / SUSPENDED */
     private String status;
 
+    /** 发布状态: UNPUBLISHED / OUTDATED / PUBLISHED */
+    private String publishStatus;
+
     /** JAR 路径或 SQL 内容 */
     private String content;
 
@@ -84,6 +87,9 @@ public class FlinkJob {
 
     /** 租户 ID */
     private Long tenantId;
+
+    /** 当前运行执行记录 ID */
+    private Long currentExecutionId;
 
     /** 创建人 */
     private Long createdBy;

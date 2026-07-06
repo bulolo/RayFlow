@@ -3,7 +3,14 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { getListFlinkSavepointsQueryKey, type FlinkJobResponse, type FlinkJobRequest } from '@/shared/api/generated';
+import {
+  getListFlinkJobVersionsQueryKey,
+  getListFlinkSavepointsQueryKey,
+  type FlinkJobResponse,
+  type FlinkJobRequest,
+  type FlinkJobVersionRequest,
+  type FlinkJobVersionResponse,
+} from '@/shared/api/generated';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { defaultSql, emptyJobForm } from '@/features/development/lib/job-forms';
 import { getErrorMessage } from '@/lib/error-message';
@@ -26,6 +33,15 @@ type StartJobMutation = {
   mutateAsync: (input: { id: number }) => Promise<FlinkJobResponse>;
 };
 
+type DebugJobMutation = {
+  mutateAsync: (input: { id: number }) => Promise<FlinkJobResponse>;
+};
+
+type PublishJobMutation = {
+  isPending: boolean;
+  mutateAsync: (input: { data?: FlinkJobVersionRequest; id: number }) => Promise<FlinkJobVersionResponse>;
+};
+
 type DeleteJobMutation = {
   isPending: boolean;
   mutateAsync: (input: { id: number }) => Promise<unknown>;
@@ -42,7 +58,7 @@ type TriggerSavepointMutation = {
   }) => Promise<unknown>;
 };
 
-type OperatingJobAction = 'run' | 'cancel' | 'savepoint' | 'delete' | boolean;
+type OperatingJobAction = 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | boolean;
 
 type DeleteJobOptions = {
   notify?: boolean;
@@ -62,6 +78,8 @@ interface UseDevelopmentJobActionsOptions {
   setSelectedJobId: (value: number | null) => void;
   setSelectedOpsJobIds: Dispatch<SetStateAction<number[]>>;
   startJob: StartJobMutation;
+  debugJob: DebugJobMutation;
+  publishJob: PublishJobMutation;
   createJob: CreateJobMutation;
   triggerSavepoint: TriggerSavepointMutation;
   updateJob: UpdateJobMutation & { isPending: boolean };
@@ -107,6 +125,8 @@ export function useDevelopmentJobActions({
   setSelectedJobId,
   setSelectedOpsJobIds,
   startJob,
+  debugJob,
+  publishJob,
   createJob,
   triggerSavepoint,
   updateJob,
@@ -187,16 +207,40 @@ export function useDevelopmentJobActions({
   }
 
   async function handleRun() {
-    if (!selectedJob?.id) return;
+    if (!selectedJob?.id) return { errorMessage: '请先选择作业', job: null };
+    const saved = await handleSave();
+    if (!saved) return { errorMessage: '保存作业失败', job: null };
+    try {
+      const runningJob = await debugJob.mutateAsync({ id: selectedJob.id });
+      await jobsRefetch();
+      toast.success(`作业「${draft.jobName}」已运行草稿`);
+      return { errorMessage: null, job: runningJob };
+    } catch (error) {
+      const errorMessage = getErrorMessage(error, '运行草稿失败');
+      await jobsRefetch();
+      toast.error(errorMessage);
+      return { errorMessage, job: null };
+    }
+  }
+
+  async function handlePublish(remark?: string) {
+    if (!selectedJob?.id) {
+      toast.error('请先选择作业');
+      return;
+    }
     const saved = await handleSave();
     if (!saved) return;
     try {
-      await startJob.mutateAsync({ id: selectedJob.id });
+      const normalizedRemark = typeof remark === 'string' ? remark.trim() : '';
+      const version = await publishJob.mutateAsync({
+        id: selectedJob.id,
+        data: { remark: normalizedRemark || undefined },
+      });
+      await queryClient.invalidateQueries({ queryKey: getListFlinkJobVersionsQueryKey(selectedJob.id) });
       await jobsRefetch();
-      toast.success(`作业「${draft.jobName}」已提交到 Flink`);
+      toast.success(`作业「${draft.jobName || selectedJob.jobName || selectedJob.id}」已发布 ${version.versionName ?? ''}`.trim());
     } catch (error) {
-      await jobsRefetch();
-      toast.error(getErrorMessage(error, '启动作业失败'));
+      toast.error(getErrorMessage(error, '发布作业版本失败'));
     }
   }
 
@@ -206,25 +250,40 @@ export function useDevelopmentJobActions({
     try {
       await startJob.mutateAsync({ id: job.id });
       await jobsRefetch();
-      toast.success(`作业「${job.jobName ?? job.id}」已提交到 Flink`);
+      toast.success(`作业「${job.jobName ?? job.id}」已运行发布版本`);
     } catch (error) {
       await jobsRefetch();
-      toast.error(getErrorMessage(error, '启动作业失败'));
+      toast.error(getErrorMessage(error, '运行发布版本失败'));
+    } finally {
+      clearOperatingFlag(setOperatingJobIds, [job.id]);
+    }
+  }
+
+  async function handlePublishJob(job: FlinkJobResponse) {
+    if (!job.id) return;
+    withOperatingFlag(setOperatingJobIds, [job.id], 'publish');
+    try {
+      const version = await publishJob.mutateAsync({ id: job.id, data: undefined });
+      await queryClient.invalidateQueries({ queryKey: getListFlinkJobVersionsQueryKey(job.id) });
+      await jobsRefetch();
+      toast.success(`作业「${job.jobName ?? job.id}」已发布 ${version.versionName ?? ''}`.trim());
+    } catch (error) {
+      toast.error(getErrorMessage(error, '发布作业版本失败'));
     } finally {
       clearOperatingFlag(setOperatingJobIds, [job.id]);
     }
   }
 
   async function handleBatchRunJobs(rows: ExtendedFlinkJob[]) {
-    const runnable = rows.filter((job) => job.id && job.status !== 'RUNNING');
+    const runnable = rows.filter((job) => job.id && job.status !== 'RUNNING' && job.publishStatus === 'PUBLISHED');
     if (!runnable.length) return;
     try {
       await Promise.all(runnable.map((job) => startJob.mutateAsync({ id: job.id! })));
       setSelectedOpsJobIds([]);
       await jobsRefetch();
-      toast.success(`已启动 ${runnable.length} 个作业`);
+      toast.success(`已运行 ${runnable.length} 个发布版本`);
     } catch (error) {
-      toast.error(getErrorMessage(error, '批量启动失败'));
+      toast.error(getErrorMessage(error, '批量运行发布版本失败'));
     }
   }
 
@@ -378,6 +437,8 @@ export function useDevelopmentJobActions({
     handleEditJob,
     handleRun,
     handleRunJob,
+    handlePublish,
+    handlePublishJob,
     handleSave,
     handleTriggerSavepoint,
     newJob,
@@ -394,6 +455,7 @@ export function useDevelopmentJobActions({
     setSavepointTarget,
     closeSavepointDialog,
     submitPending: createJob.isPending,
+    publishPending: publishJob.isPending,
     triggerSavepointPending: triggerSavepoint.isPending,
     updatePending: updateJob.isPending,
   };

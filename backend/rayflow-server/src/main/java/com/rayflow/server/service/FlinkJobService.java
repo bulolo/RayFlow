@@ -1,14 +1,23 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.flink.client.FlinkErrorParser;
 import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.mapper.FlinkJobVersionMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.FlinkJobExecution;
+import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.response.flink.FlinkJobResponse;
+import com.rayflow.server.model.response.flink.FlinkJobVersionResponse;
 import com.rayflow.server.service.submit.RestFlinkJobSubmitter;
 import com.rayflow.server.service.submit.SqlGatewayFlinkJobSubmitter;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +27,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * Flink 作业服务
@@ -33,6 +41,9 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     private final RestFlinkJobSubmitter restFlinkJobSubmitter;
     private final SqlGatewayFlinkJobSubmitter sqlGatewayFlinkJobSubmitter;
     private final VariableService variableService;
+    private final FlinkJobExecutionService flinkJobExecutionService;
+    private final FlinkJobVersionMapper flinkJobVersionMapper;
+    private final ObjectMapper objectMapper;
 
     @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
     private int connectTimeoutMs;
@@ -131,10 +142,11 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         }
         try {
             FlinkRestClient restClient = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs);
-            Map<String, Object> detail = restClient.getJobDetail(job.getFlinkJobId());
-            if (detail != null && detail.containsKey("state")) {
-                String flinkState = String.valueOf(detail.get("state"));
+            String flinkState = restClient.getJobState(job.getFlinkJobId());
+            if (StringUtils.hasText(flinkState)) {
                 String mappedState = mapFlinkStatus(flinkState);
+                String errorLog = "FAILED".equals(mappedState) ? restClient.getJobExceptionLog(job.getFlinkJobId()) : null;
+                flinkJobExecutionService.syncStatus(job.getCurrentExecutionId(), mappedState, errorLog);
                 if (!mappedState.equals(job.getStatus())) {
                     job.setStatus(mappedState);
                     this.updateById(job);
@@ -154,6 +166,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         job.setTenantId(tenantAccessService.requireCurrentTenantId());
         job.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         job.setStatus("CREATED");
+        job.setPublishStatus("UNPUBLISHED");
         this.save(job);
         log.info("Flink job created: id={}, name={}, type={}", job.getId(), job.getJobName(), job.getJobType());
         return job;
@@ -161,15 +174,36 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
 
     public FlinkJob startJob(Long id) {
         FlinkJob job = getRequired(id);
-        return startJob(job, tenantAccessService.requireCurrentTenantId());
+        if (!"PUBLISHED".equals(job.getPublishStatus())) {
+            String message = "UNPUBLISHED".equals(job.getPublishStatus())
+                    ? "作业还没有发布版本，请先发布后再运行"
+                    : "当前作业存在未发布改动，请先发布最新版本后再运行";
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
+        }
+        FlinkJobVersion version = latestVersionRequired(job.getId(), job.getTenantId());
+        assertLatestVersionMatchesJob(job, version);
+        return startJob(job, tenantAccessService.requireCurrentTenantId(), version);
     }
 
     public FlinkJob startJobForTenant(Long id, Long tenantId) {
         FlinkJob job = getRequiredForTenant(id, tenantId);
-        return startJob(job, tenantId);
+        if (!"PUBLISHED".equals(job.getPublishStatus())) {
+            String message = "UNPUBLISHED".equals(job.getPublishStatus())
+                    ? "作业还没有发布版本，请先发布后再运行"
+                    : "当前作业存在未发布改动，请先发布最新版本后再运行";
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
+        }
+        FlinkJobVersion version = latestVersionRequired(job.getId(), tenantId);
+        assertLatestVersionMatchesJob(job, version);
+        return startJob(job, tenantId, version);
     }
 
-    private FlinkJob startJob(FlinkJob job, Long tenantId) {
+    public FlinkJob debugJob(Long id) {
+        FlinkJob job = getRequired(id);
+        return startJob(job, tenantAccessService.requireCurrentTenantId(), null);
+    }
+
+    private FlinkJob startJob(FlinkJob job, Long tenantId, FlinkJobVersion version) {
         if ("RUNNING".equals(job.getStatus())) {
             job = syncJobStatusForTenant(job, tenantId);
         }
@@ -184,7 +218,16 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 依赖资源当前仅支持 SQL 作业自动加载");
         }
         flinkClusterService.ensureSupportedFlink2Cluster(cluster);
-        FlinkJob runtimeJob = copyJobForRuntime(job);
+        FlinkJob runtimeJob = version == null ? copyJobForRuntime(job) : copyJobForRuntime(readSnapshot(version, job));
+        FlinkJobExecution execution = flinkJobExecutionService.createSubmitting(
+                job.getId(),
+                version == null ? null : version.getId(),
+                version == null ? null : version.getVersionName(),
+                tenantId,
+                job.getCreatedBy()
+        );
+        job.setCurrentExecutionId(execution.getId());
+        this.updateById(job);
 
         try {
             String flinkJobId;
@@ -195,15 +238,18 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             }
             job.setFlinkJobId(flinkJobId);
             job.setStatus("RUNNING");
+            flinkJobExecutionService.markRunning(execution, flinkJobId);
         } catch (BusinessException e) {
             job.setStatus("FAILED");
+            flinkJobExecutionService.markFailed(execution, FlinkErrorParser.formatFull(e));
             this.updateById(job);
             throw e;
         } catch (Exception e) {
             log.error("Failed to start job: {}", e.getMessage());
             job.setStatus("FAILED");
+            flinkJobExecutionService.markFailed(execution, FlinkErrorParser.formatFull(e));
             this.updateById(job);
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "启动作业失败: " + e.getMessage());
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "启动作业失败: " + FlinkErrorParser.parse(e));
         }
 
         this.updateById(job);
@@ -225,7 +271,9 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         runtime.setAlertChannelId(source.getAlertChannelId());
         runtime.setAlertRule(source.getAlertRule());
         runtime.setFlinkJobId(source.getFlinkJobId());
+        runtime.setCurrentExecutionId(source.getCurrentExecutionId());
         runtime.setStatus(source.getStatus());
+        runtime.setPublishStatus(source.getPublishStatus());
         runtime.setContent("SQL".equalsIgnoreCase(source.getJobType())
                 ? applySqlRuntimeMode(variableService.renderSql(source.getContent(), source.getTenantId()), runtime.getRuntimeMode())
                 : source.getContent());
@@ -300,6 +348,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         }
         
         job.setStatus("CANCELED");
+        flinkJobExecutionService.syncCanceled(job.getCurrentExecutionId());
         this.updateById(job);
         log.info("Job canceled: id={}, flinkJobId={}", job.getId(), job.getFlinkJobId());
     }
@@ -312,6 +361,9 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         if ("RUNNING".equals(job.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业正在运行中，请先取消后再删除");
         }
+        flinkJobVersionMapper.delete(new LambdaQueryWrapper<FlinkJobVersion>()
+                .eq(FlinkJobVersion::getJobId, job.getId())
+                .eq(FlinkJobVersion::getTenantId, job.getTenantId()));
         removeById(id);
     }
 
@@ -327,8 +379,151 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         nextJob.setTenantId(existing.getTenantId());
         nextJob.setCreatedBy(existing.getCreatedBy());
         nextJob.setFlinkJobId(existing.getFlinkJobId());
+        nextJob.setCurrentExecutionId(existing.getCurrentExecutionId());
         nextJob.setStatus(existing.getStatus());
+        nextJob.setPublishStatus(resolvePublishStatusAfterUpdate(existing, nextJob));
         updateById(nextJob);
+    }
+
+    public FlinkJobVersionResponse publishVersion(Long jobId, String remark) {
+        FlinkJob job = getRequired(jobId);
+        Integer nextVersionNo = nextVersionNo(job.getId(), job.getTenantId());
+        FlinkJobVersion version = new FlinkJobVersion();
+        version.setJobId(job.getId());
+        version.setVersionNo(nextVersionNo);
+        version.setVersionName("V" + nextVersionNo);
+        version.setSnapshotJson(writeSnapshot(FlinkJobResponse.from(job)));
+        version.setRemark(StringUtils.hasText(remark) ? remark.trim() : "发布作业版本 " + version.getVersionName());
+        version.setTenantId(job.getTenantId());
+        version.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
+        flinkJobVersionMapper.insert(version);
+        job.setPublishStatus("PUBLISHED");
+        updateById(job);
+        return FlinkJobVersionResponse.from(version);
+    }
+
+    public List<FlinkJobVersionResponse> listVersions(Long jobId) {
+        FlinkJob job = getRequired(jobId);
+        return flinkJobVersionMapper.selectList(new LambdaQueryWrapper<FlinkJobVersion>()
+                        .eq(FlinkJobVersion::getJobId, job.getId())
+                        .eq(FlinkJobVersion::getTenantId, job.getTenantId())
+                        .orderByDesc(FlinkJobVersion::getVersionNo))
+                .stream()
+                .map(FlinkJobVersionResponse::from)
+                .toList();
+    }
+
+    private Integer nextVersionNo(Long jobId, Long tenantId) {
+        FlinkJobVersion latest = flinkJobVersionMapper.selectOne(new LambdaQueryWrapper<FlinkJobVersion>()
+                .eq(FlinkJobVersion::getJobId, jobId)
+                .eq(FlinkJobVersion::getTenantId, tenantId)
+                .orderByDesc(FlinkJobVersion::getVersionNo)
+                .last("LIMIT 1"));
+        return latest == null ? 1 : latest.getVersionNo() + 1;
+    }
+
+    private String writeSnapshot(FlinkJobResponse job) {
+        try {
+            return objectMapper.writeValueAsString(job);
+        } catch (JsonProcessingException e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业版本快照序列化失败");
+        }
+    }
+
+    private FlinkJobVersion latestVersionRequired(Long jobId, Long tenantId) {
+        FlinkJobVersion version = latestVersion(jobId, tenantId);
+        if (version == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业还没有发布版本，请先发布后再运行");
+        }
+        return version;
+    }
+
+    private FlinkJobVersion latestVersion(Long jobId, Long tenantId) {
+        return flinkJobVersionMapper.selectOne(new LambdaQueryWrapper<FlinkJobVersion>()
+                .eq(FlinkJobVersion::getJobId, jobId)
+                .eq(FlinkJobVersion::getTenantId, tenantId)
+                .orderByDesc(FlinkJobVersion::getVersionNo)
+                .last("LIMIT 1"));
+    }
+
+    private String resolvePublishStatusAfterUpdate(FlinkJob existing, FlinkJob nextJob) {
+        FlinkJobVersion latest = latestVersion(existing.getId(), existing.getTenantId());
+        if (latest == null) {
+            return "UNPUBLISHED";
+        }
+        return samePublishDefinition(nextJob, readSnapshot(latest, existing)) ? "PUBLISHED" : "OUTDATED";
+    }
+
+    private FlinkJob readSnapshot(FlinkJobVersion version, FlinkJob currentJob) {
+        try {
+            FlinkJobResponse snapshot = objectMapper.readValue(version.getSnapshotJson(), FlinkJobResponse.class);
+            FlinkJob job = new FlinkJob();
+            job.setId(currentJob.getId());
+            job.setJobName(snapshot.getJobName());
+            job.setJobGroup(snapshot.getJobGroup());
+            job.setJobType(snapshot.getJobType());
+            job.setRuntimeMode(snapshot.getRuntimeMode());
+            job.setSubmitType(snapshot.getSubmitType());
+            job.setExecutionMode(snapshot.getExecutionMode());
+            job.setClusterId(snapshot.getClusterId());
+            job.setAlertChannelId(snapshot.getAlertChannelId());
+            job.setAlertRule(snapshot.getAlertRule());
+            job.setFlinkJobId(currentJob.getFlinkJobId());
+            job.setCurrentExecutionId(currentJob.getCurrentExecutionId());
+            job.setStatus(currentJob.getStatus());
+            job.setPublishStatus(currentJob.getPublishStatus());
+            job.setContent(snapshot.getContent());
+            job.setMainClass(snapshot.getMainClass());
+            job.setArgs(snapshot.getArgs());
+            job.setFlinkConfig(snapshot.getFlinkConfig());
+            job.setParallelism(snapshot.getParallelism());
+            job.setSavepointPath(snapshot.getSavepointPath());
+            job.setApplicationImage(snapshot.getApplicationImage());
+            job.setJarUri(snapshot.getJarUri());
+            job.setDependencyRefs(snapshot.getDependencyRefs());
+            job.setDescription(snapshot.getDescription());
+            job.setDocUrl(snapshot.getDocUrl());
+            job.setTenantId(currentJob.getTenantId());
+            job.setCreatedBy(currentJob.getCreatedBy());
+            job.setCreatedAt(currentJob.getCreatedAt());
+            job.setUpdatedAt(currentJob.getUpdatedAt());
+            job.setDeleted(currentJob.getDeleted());
+            return job;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业版本快照解析失败");
+        }
+    }
+
+    private void assertLatestVersionMatchesJob(FlinkJob job, FlinkJobVersion version) {
+        FlinkJob snapshot = readSnapshot(version, job);
+        if (!samePublishDefinition(job, snapshot)) {
+            job.setPublishStatus("OUTDATED");
+            updateById(job);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前作业存在未发布改动，请先发布最新版本后再运行");
+        }
+    }
+
+    private static boolean samePublishDefinition(FlinkJob current, FlinkJob snapshot) {
+        return java.util.Objects.equals(current.getJobName(), snapshot.getJobName())
+                && java.util.Objects.equals(current.getJobGroup(), snapshot.getJobGroup())
+                && java.util.Objects.equals(current.getJobType(), snapshot.getJobType())
+                && java.util.Objects.equals(current.getRuntimeMode(), snapshot.getRuntimeMode())
+                && java.util.Objects.equals(current.getSubmitType(), snapshot.getSubmitType())
+                && java.util.Objects.equals(current.getExecutionMode(), snapshot.getExecutionMode())
+                && java.util.Objects.equals(current.getClusterId(), snapshot.getClusterId())
+                && java.util.Objects.equals(current.getAlertChannelId(), snapshot.getAlertChannelId())
+                && java.util.Objects.equals(current.getAlertRule(), snapshot.getAlertRule())
+                && java.util.Objects.equals(current.getContent(), snapshot.getContent())
+                && java.util.Objects.equals(current.getMainClass(), snapshot.getMainClass())
+                && java.util.Objects.equals(current.getArgs(), snapshot.getArgs())
+                && java.util.Objects.equals(current.getFlinkConfig(), snapshot.getFlinkConfig())
+                && java.util.Objects.equals(current.getParallelism(), snapshot.getParallelism())
+                && java.util.Objects.equals(current.getSavepointPath(), snapshot.getSavepointPath())
+                && java.util.Objects.equals(current.getApplicationImage(), snapshot.getApplicationImage())
+                && java.util.Objects.equals(current.getJarUri(), snapshot.getJarUri())
+                && java.util.Objects.equals(current.getDependencyRefs(), snapshot.getDependencyRefs())
+                && java.util.Objects.equals(current.getDescription(), snapshot.getDescription())
+                && java.util.Objects.equals(current.getDocUrl(), snapshot.getDocUrl());
     }
 
     /**
@@ -355,4 +550,57 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 return "CREATED";
         }
     }
+
+    public List<FlinkJobExecution> listExecutions(Long jobId) {
+        FlinkJob job = getRequired(jobId);
+        if (StringUtils.hasText(job.getFlinkJobId()) && job.getClusterId() != null) {
+            syncJobStatus(job);
+        }
+        List<FlinkJobExecution> executions = flinkJobExecutionService.listByJob(job.getId(), job.getTenantId());
+        return syncActiveExecutions(job, executions);
+    }
+
+    private List<FlinkJobExecution> syncActiveExecutions(FlinkJob job, List<FlinkJobExecution> executions) {
+        if (executions == null || executions.isEmpty() || job.getClusterId() == null) {
+            return executions;
+        }
+        FlinkCluster cluster;
+        try {
+            cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), job.getTenantId());
+        } catch (Exception e) {
+            log.warn("Failed to resolve Flink cluster for job executions sync, jobId={}: {}", job.getId(), e.getMessage());
+            return executions;
+        }
+        FlinkRestClient restClient = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs);
+        boolean changed = false;
+        for (FlinkJobExecution execution : executions) {
+            if (!isActiveExecutionStatus(execution.getStatus()) || !StringUtils.hasText(execution.getFlinkJobId())) {
+                continue;
+            }
+            try {
+                String flinkState = restClient.getJobState(execution.getFlinkJobId());
+                if (!StringUtils.hasText(flinkState)) {
+                    continue;
+                }
+                String mappedState = mapFlinkStatus(flinkState);
+                if (mappedState.equalsIgnoreCase(execution.getStatus())) {
+                    continue;
+                }
+                String errorLog = "FAILED".equals(mappedState) ? restClient.getJobExceptionLog(execution.getFlinkJobId()) : null;
+                flinkJobExecutionService.syncStatus(execution.getId(), mappedState, errorLog);
+                changed = true;
+            } catch (Exception e) {
+                log.warn("Failed to sync Flink execution status, executionId={}, flinkJobId={}: {}",
+                        execution.getId(), execution.getFlinkJobId(), e.getMessage());
+            }
+        }
+        return changed ? flinkJobExecutionService.listByJob(job.getId(), job.getTenantId()) : executions;
+    }
+
+    private static boolean isActiveExecutionStatus(String status) {
+        return "CREATED".equalsIgnoreCase(status)
+                || "SUBMITTING".equalsIgnoreCase(status)
+                || "RUNNING".equalsIgnoreCase(status);
+    }
+
 }

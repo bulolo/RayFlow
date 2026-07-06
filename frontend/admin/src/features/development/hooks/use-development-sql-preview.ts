@@ -62,7 +62,7 @@ export function useDevelopmentSqlPreview({
         data: res?.data ?? [],
       });
     } catch (error) {
-      toast.error(getErrorMessage(error, 'SQL 查询执行失败'));
+      toast.error(getErrorMessage(error, 'SQL 调试预览失败'));
     } finally {
       setPreviewLoading(false);
     }

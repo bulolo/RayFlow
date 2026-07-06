@@ -1363,6 +1363,90 @@ WHERE NOT EXISTS (
       AND j.tenant_id = :default_tenant_id
   );
 
+DELETE FROM rf_flink_job_version v
+USING rf_flink_job j
+WHERE v.job_id = j.id
+  AND j.tenant_id = :default_tenant_id
+  AND j.job_name IN (
+    'flink-sql-datagen-demo',
+    'flink-sql-select-preview-demo',
+    'ods-user-log-sync',
+    'dwd-click-event-cleanup',
+    'dws-user-behavior-hourly'
+  );
+
+UPDATE rf_flink_job
+SET publish_status = 'PUBLISHED'
+WHERE tenant_id = :default_tenant_id
+  AND job_name IN (
+    'flink-sql-datagen-demo',
+    'flink-sql-select-preview-demo',
+    'ods-user-log-sync',
+    'dwd-click-event-cleanup',
+    'dws-user-behavior-hourly'
+  );
+
+INSERT INTO rf_flink_job_version (
+  job_id,
+  version_no,
+  version_name,
+  snapshot_json,
+  remark,
+  tenant_id,
+  created_by
+)
+SELECT
+  j.id,
+  1,
+  'V1',
+  jsonb_build_object(
+    'id', j.id,
+    'jobName', j.job_name,
+    'jobGroup', j.job_group,
+    'jobType', j.job_type,
+    'runtimeMode', j.runtime_mode,
+    'submitType', j.submit_type,
+    'executionMode', j.execution_mode,
+    'clusterId', j.cluster_id,
+    'currentExecutionId', j.current_execution_id,
+    'flinkJobId', j.flink_job_id,
+    'status', j.status,
+    'publishStatus', j.publish_status,
+    'content', j.content,
+    'mainClass', j.main_class,
+    'args', j.args,
+    'flinkConfig', j.flink_config,
+    'parallelism', j.parallelism,
+    'savepointPath', j.savepoint_path,
+    'applicationImage', j.application_image,
+    'jarUri', j.jar_uri,
+    'dependencyRefs', j.dependency_refs,
+    'description', j.description,
+    'docUrl', j.doc_url,
+    'alertChannelId', j.alert_channel_id,
+    'alertRule', j.alert_rule,
+    'createdAt', j.created_at,
+    'updatedAt', j.updated_at
+  )::text,
+  '初始化测试发布版本 V1',
+  j.tenant_id,
+  (
+    SELECT u.id
+    FROM rf_user u
+    WHERE u.username = 'superadmin@rayflow.cn'
+      AND u.deleted = 0
+    LIMIT 1
+  )
+FROM rf_flink_job j
+WHERE j.tenant_id = :default_tenant_id
+  AND j.job_name IN (
+    'flink-sql-datagen-demo',
+    'flink-sql-select-preview-demo',
+    'ods-user-log-sync',
+    'dwd-click-event-cleanup',
+    'dws-user-behavior-hourly'
+  );
+
 -- ==============================================================================
 -- 调度编排 Demo: scheduler-demo 三节点批处理工作流
 -- ==============================================================================

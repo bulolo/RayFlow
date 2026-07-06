@@ -1,6 +1,7 @@
 package com.rayflow.server.service.submit;
 
 import com.rayflow.flink.client.FlinkRestClient;
+import com.rayflow.flink.client.FlinkErrorParser;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.FlinkCluster;
@@ -54,7 +55,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
                 return restClient.runJar(jarId, job.getMainClass(), job.getArgs(), job.getParallelism(), job.getSavepointPath(), List.of(), parseFlinkConfiguration(job));
             } catch (Exception e) {
                 log.error("Failed to upload/run JAR job on Flink cluster: {}", e.getMessage());
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 物理提交 JAR 失败: " + e.getMessage());
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 物理提交 JAR 失败: " + FlinkErrorParser.parse(e), e);
             } finally {
                 jarFileRef.cleanup();
             }
@@ -92,7 +93,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
                 return recoveredJobId;
             }
             log.error("Failed to submit SQL job on Flink cluster: {}", e.getMessage());
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行作业提交失败: " + e.getMessage());
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行作业提交失败: " + FlinkErrorParser.parse(e), e);
         }
     }
 

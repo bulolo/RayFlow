@@ -97,6 +97,109 @@ public class FlinkRestClient {
     }
 
     /**
+     * 获取作业状态，详情接口不可用时回退到 /jobs/overview
+     */
+    @SuppressWarnings("unchecked")
+    public String getJobState(String jobId) {
+        if (jobId == null || jobId.isBlank()) {
+            return null;
+        }
+        try {
+            Map<String, Object> detail = getJobDetail(jobId);
+            String state = readString(detail == null ? null : detail.get("state"));
+            if (state != null && !state.isBlank()) {
+                return state;
+            }
+        } catch (Exception e) {
+            log.debug("Flink REST: GET /jobs/{} failed, fallback to /jobs/overview: {}", jobId, e.getMessage());
+        }
+        Map<String, Object> overview = getJobsOverview();
+        Object rawJobs = overview == null ? null : overview.get("jobs");
+        if (rawJobs instanceof List<?> jobs) {
+            for (Object item : jobs) {
+                if (!(item instanceof Map<?, ?> map)) {
+                    continue;
+                }
+                if (!Objects.equals(readString(map.get("jid")), jobId)) {
+                    continue;
+                }
+                return readString(map.get("state"));
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 获取作业异常日志
+     * GET /jobs/:jobId/exceptions
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getJobExceptions(String jobId) {
+        String url = baseUrl + "/jobs/" + jobId + "/exceptions";
+        log.debug("Flink REST: GET {}", url);
+        try {
+            return restTemplate.getForObject(url, Map.class);
+        } catch (Exception e) {
+            log.warn("Failed to get Flink job exceptions from {}: {}", url, e.getMessage());
+            return Map.of();
+        }
+    }
+
+    /**
+     * 获取作业完整异常日志
+     */
+    public String getJobExceptionLog(String jobId) {
+        Map<String, Object> exceptions = getJobExceptions(jobId);
+        if (exceptions == null || exceptions.isEmpty()) {
+            return null;
+        }
+        StringBuilder result = new StringBuilder();
+
+        Object root = exceptions.get("root-exception");
+        if (root instanceof String value && !value.isBlank()) {
+            return value.trim();
+        }
+
+        Object all = exceptions.get("all-exceptions");
+        if (all instanceof List<?> rows) {
+            int index = 1;
+            for (Object row : rows) {
+                String text = formatExceptionRow(row);
+                if (text.isBlank()) {
+                    continue;
+                }
+                if (!(row instanceof Map<?, ?> map)) {
+                    result.append("[").append(index++).append("] ").append(text).append("\n\n");
+                    continue;
+                }
+                result.append("[").append(index++).append("]\n").append(text).append("\n\n");
+            }
+        }
+
+        String log = result.toString().trim();
+        return log.isBlank() ? null : log;
+    }
+
+    private static String formatExceptionRow(Object row) {
+        if (!(row instanceof Map<?, ?> map)) {
+            return row == null ? "" : String.valueOf(row).trim();
+        }
+        StringBuilder result = new StringBuilder();
+        Object exception = map.get("exception");
+        if (exception instanceof String value && !value.isBlank()) {
+            result.append(value.trim());
+        }
+        Object stackTrace = map.get("stack-trace");
+        if (stackTrace instanceof String value && !value.isBlank()) {
+            if (!result.isEmpty()) {
+                result.append('\n');
+            }
+            result.append(value.trim());
+        }
+        return result.toString();
+    }
+
+    /**
      * 取消作业
      * PATCH /jobs/:jobId
      */

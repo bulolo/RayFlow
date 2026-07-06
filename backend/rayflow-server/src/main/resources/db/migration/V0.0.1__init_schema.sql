@@ -87,8 +87,10 @@ CREATE TABLE IF NOT EXISTS rf_flink_job (
     submit_type           VARCHAR(32)  NOT NULL DEFAULT 'REST',
     execution_mode        VARCHAR(64)  NOT NULL DEFAULT 'standalone',
     cluster_id            BIGINT       REFERENCES rf_flink_cluster(id),
+    current_execution_id  BIGINT,
     flink_job_id          VARCHAR(64),
     status                VARCHAR(32)  NOT NULL DEFAULT 'CREATED',
+    publish_status        VARCHAR(32)  NOT NULL DEFAULT 'UNPUBLISHED',
     content               TEXT,
     main_class            VARCHAR(512),
     args                  TEXT,
@@ -101,12 +103,53 @@ CREATE TABLE IF NOT EXISTS rf_flink_job (
     alert_channel_id      BIGINT       REFERENCES rf_notification_channel(id),
     alert_rule            VARCHAR(128) NOT NULL DEFAULT 'FAILED',
     description           TEXT,
+    doc_url               VARCHAR(1024),
     tenant_id             BIGINT       NOT NULL REFERENCES rf_tenant(id),
     created_by            BIGINT,
     created_at            TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at            TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted               INT          NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS rf_flink_job_execution (
+    id              BIGSERIAL PRIMARY KEY,
+    job_id          BIGINT       NOT NULL REFERENCES rf_flink_job(id) ON DELETE CASCADE,
+    version_id      BIGINT,
+    version_name    VARCHAR(32),
+    flink_job_id    VARCHAR(128),
+    status          VARCHAR(64)  NOT NULL DEFAULT 'CREATED',
+    error_log       TEXT,
+    start_time      TIMESTAMP,
+    end_time        TIMESTAMP,
+    duration        BIGINT,
+    tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_by      BIGINT,
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted         INT          NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_flink_job_execution_job
+    ON rf_flink_job_execution(job_id, created_at DESC)
+    WHERE deleted = 0;
+
+CREATE TABLE IF NOT EXISTS rf_flink_job_version (
+    id              BIGSERIAL PRIMARY KEY,
+    job_id          BIGINT       NOT NULL REFERENCES rf_flink_job(id) ON DELETE CASCADE,
+    version_no      INT          NOT NULL,
+    version_name    VARCHAR(32)  NOT NULL,
+    snapshot_json   TEXT         NOT NULL,
+    remark          TEXT,
+    tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_by      BIGINT,
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted         INT          NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_flink_job_version_job
+    ON rf_flink_job_version(job_id, version_no DESC)
+    WHERE deleted = 0;
 
 CREATE TABLE IF NOT EXISTS rf_flink_savepoint (
     id                  BIGSERIAL PRIMARY KEY,
@@ -387,5 +430,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_node_key ON rf_scheduler_workflow
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_edge ON rf_scheduler_workflow_edge(workflow_id, from_node_key, to_node_key) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_variable ON rf_scheduler_workflow_variable(workflow_id, variable_key) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_version ON rf_scheduler_workflow_version(workflow_id, version_no) WHERE deleted = 0;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_job_version ON rf_flink_job_version(job_id, version_no) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_model_provider_tenant ON rf_model_provider_config(tenant_id) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_jar_resource_name_version ON rf_flink_jar_resource(tenant_id, resource_name, resource_version) WHERE deleted = 0;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type FlinkJobRequest,
   useCancelFlinkJob,
@@ -9,6 +9,8 @@ import {
   useExecuteFlinkSqlPreview,
   useListFlinkRuntimes,
   useListFlinkJobs,
+  usePublishFlinkJob,
+  useDebugFlinkJob,
   useStartFlinkJob,
   useTriggerFlinkSavepoint,
   useUpdateFlinkJob,
@@ -41,6 +43,7 @@ import {
   useDevelopmentJobGroups,
   useDevelopmentLayoutState,
   useDevelopmentOpsState,
+  useDevelopmentDraftOutput,
   type OpsStatusFilter,
   type OpsTypeFilter,
   useDevelopmentSqlPreview,
@@ -101,6 +104,8 @@ export function DevelopmentWorkspace({
   const [selectedJobId, setSelectedJobId] = useState<number | null>(null);
   const [leftPanelTab, setLeftPanelTab] = useState<LeftPanelTab>('jobs');
   const [draft, setDraft] = useState<FlinkJobRequest>(emptyJobForm());
+  const [previewTab, setPreviewTab] = useState<'result' | 'output'>('result');
+  const previousSelectedJobIdRef = useRef<number | null | undefined>(undefined);
   const [jobSearch, setJobSearch] = useState('');
   const {
     handleOpsFilterChange,
@@ -144,6 +149,8 @@ export function DevelopmentWorkspace({
   const deleteJob = useDeleteFlinkJob();
   const cancelJob = useCancelFlinkJob();
   const startJob = useStartFlinkJob();
+  const debugJob = useDebugFlinkJob();
+  const publishJob = usePublishFlinkJob();
   const triggerSavepoint = useTriggerFlinkSavepoint();
   const previewSql = useExecuteFlinkSqlPreview();
   const validateSql = useValidateFlinkSql();
@@ -202,6 +209,15 @@ export function DevelopmentWorkspace({
     [currentJobs],
   );
   const selectedJob = currentJobs.find((job) => job.id === selectedJobId) ?? currentJobs[0] ?? null;
+  const {
+    outputLoading: previewOutputLoading,
+    outputText: previewOutputText,
+    reset: resetDraftOutput,
+    runWithOutput,
+  } = useDevelopmentDraftOutput({
+    enabled: hasToken,
+    selectedJob,
+  });
   const filteredJobs = currentJobs.filter((job) => {
     const keyword = jobSearch.trim().toLowerCase();
     if (!keyword) return true;
@@ -245,6 +261,8 @@ export function DevelopmentWorkspace({
     handleEditJob,
     handleRun,
     handleRunJob,
+    handlePublish,
+    handlePublishJob,
     handleSave,
     handleTriggerSavepoint,
     newJob,
@@ -260,6 +278,7 @@ export function DevelopmentWorkspace({
     setSavepointCancel,
     setSavepointTarget,
     submitPending,
+    publishPending,
     triggerSavepointPending,
     updatePending,
   } = useDevelopmentJobActions({
@@ -281,6 +300,8 @@ export function DevelopmentWorkspace({
     setSelectedJobId,
     setSelectedOpsJobIds,
     startJob,
+    debugJob,
+    publishJob,
     createJob,
     triggerSavepoint,
     updateJob,
@@ -388,11 +409,17 @@ export function DevelopmentWorkspace({
 
   // The editor draft intentionally tracks the active row and resets preview state when selection changes.
   useEffect(() => {
+    const nextSelectedJobId = selectedJob?.id ?? null;
+    const selectedJobChanged = previousSelectedJobIdRef.current !== undefined && previousSelectedJobIdRef.current !== nextSelectedJobId;
+    previousSelectedJobIdRef.current = nextSelectedJobId;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setDraft(formFromJob(selectedJob, firstClusterId));
     setPreviewData(null);
+    if (selectedJobChanged) {
+      resetDraftOutput();
+    }
     setSqlValidationDiagnostic(null);
-  }, [firstClusterId, selectedJob, setPreviewData]);
+  }, [firstClusterId, resetDraftOutput, selectedJob, setPreviewData]);
 
   // This keeps local optimistic group overrides aligned with the latest server snapshot.
   useEffect(() => {
@@ -622,13 +649,22 @@ export function DevelopmentWorkspace({
             setOpsPage(1);
             setOpsPageSize(nextSize);
           }}
+          onOpsPublish={handlePublishJob}
           onOpsSavepoint={openJobSavepoint}
           onOpsStatusFilterChange={handleOpsFilterChange}
           onOpsTypeFilterChange={handleOpsTypeFilterChange}
-          onPreview={() => handlePreview(previewHeight)}
+          onPreview={() => {
+            setPreviewTab('result');
+            void handlePreview(previewHeight);
+          }}
           onPreviewResizeStart={startVerticalResize}
-          onRun={handleRun}
+          onRun={async () => {
+            setPreviewTab('output');
+            if (previewHeight < 140) setPreviewHeight(224);
+            await runWithOutput(handleRun);
+          }}
           onRunJob={handleRunJob}
+          onPublish={handlePublish}
           onSave={handleSave}
           onValidateSql={handleValidateSql}
           onSelectedOpsJobIdsChange={setSelectedOpsJobIds}
@@ -637,6 +673,7 @@ export function DevelopmentWorkspace({
           onToggleSettings={toggleSettingsPanel}
           onTriggerSavepoint={() => selectedJob && openJobSavepoint(selectedJob)}
           operatingJobIds={operatingJobIds}
+          publishPending={publishPending}
           opsJobs={opsRows}
           opsKeyword={opsKeyword}
           opsLoading={opsInitialLoading || opsRefreshing}
@@ -652,6 +689,9 @@ export function DevelopmentWorkspace({
           previewData={previewData}
           previewHeight={previewHeight}
           previewLoading={previewLoading}
+          previewOutputLoading={previewOutputLoading}
+          previewOutputText={previewOutputText}
+          previewTab={previewTab}
           rightPanelTab={rightPanelTab}
           saveDisabled={!selectedJob || saving}
           saving={saving}
@@ -659,6 +699,7 @@ export function DevelopmentWorkspace({
           selectedJobId={selectedJob?.id}
           selectedOpsJobIds={selectedOpsJobIds}
           selectedOpsJobs={selectedOpsJobs}
+          setPreviewTab={setPreviewTab}
           setRightPanelTab={setRightPanelTab}
           settingsCollapsed={settingsCollapsed}
           settingsWidth={settingsWidth}

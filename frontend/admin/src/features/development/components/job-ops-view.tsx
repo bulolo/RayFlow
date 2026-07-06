@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { BookOpen, Camera, Check, CheckSquare, ChevronDown, Loader2, Pencil, Play, Square, Trash2, X } from 'lucide-react';
+import { BookOpen, Camera, Check, CheckSquare, ChevronDown, Loader2, Pencil, Play, Rocket, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
   useListNotificationChannels,
@@ -63,6 +63,40 @@ function submitTypeLabel(type?: string) {
     RUNNER: 'Runner',
   };
   return type ? labels[type] ?? '其他' : '未配置';
+}
+
+function publishStatusLabel(status?: string) {
+  const labels: Record<string, string> = {
+    UNPUBLISHED: '未发布',
+    OUTDATED: '有未发布改动',
+    PUBLISHED: '已发布',
+  };
+  return status ? labels[status] ?? '未知' : '未发布';
+}
+
+function publishStatusTone(status?: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
+  if (status === 'PUBLISHED') return 'success';
+  if (status === 'OUTDATED') return 'warning';
+  if (status === 'UNPUBLISHED') return 'neutral';
+  return 'neutral';
+}
+
+function actionButtonClass(enabled: boolean, tone: 'blue' | 'green' | 'red' | 'slate' | 'violet') {
+  if (!enabled) {
+    return 'h-7 w-7 border border-slate-200 bg-slate-50 p-0 text-slate-300';
+  }
+  const styles = {
+    blue: 'border border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100 hover:text-blue-700',
+    green: 'border border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700',
+    red: 'border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 hover:text-rose-700',
+    slate: 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+    violet: 'border border-violet-200 bg-violet-50 text-violet-600 hover:bg-violet-100 hover:text-violet-700',
+  } as const;
+  return `h-7 w-7 p-0 ${styles[tone]}`;
+}
+
+function actionTooltip(base: string, enabled: boolean, reason: string) {
+  return enabled ? base : `${base}不可用：${reason}`;
 }
 
 function ColumnFilterHeader({
@@ -138,6 +172,7 @@ export function JobOpsView({
   onKeywordChange,
   onPageChange,
   onPageSizeChange,
+  onPublish,
   onRun,
   onSavepoint,
   onStatusFilterChange,
@@ -162,7 +197,7 @@ export function JobOpsView({
   jobs: ExtendedFlinkJob[];
   keyword: string;
   loading: boolean;
-  operatingJobIds: Record<number, 'run' | 'cancel' | 'savepoint' | 'delete' | boolean>;
+  operatingJobIds: Record<number, 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | boolean>;
   onBatchCancel: (jobs: ExtendedFlinkJob[]) => void;
   onBatchRun: (jobs: ExtendedFlinkJob[]) => void;
   onBatchSavepoint: (jobs: ExtendedFlinkJob[]) => void;
@@ -172,6 +207,7 @@ export function JobOpsView({
   onKeywordChange: (value: string) => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
+  onPublish: (job: FlinkJobResponse) => void;
   onRun: (job: FlinkJobResponse) => void;
   onSavepoint: (job: FlinkJobResponse) => void;
   onStatusFilterChange: (value: string) => void;
@@ -205,7 +241,7 @@ export function JobOpsView({
   const selectableIds = jobs.map((job) => job.id).filter((id): id is number => Boolean(id));
   const allCurrentPageSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedJobIds.includes(id));
   const selectedRunningJobs = selectedJobs.filter((job) => job.status === 'RUNNING');
-  const selectedRunnableJobs = selectedJobs.filter((job) => job.status !== 'RUNNING');
+  const selectedRunnableJobs = selectedJobs.filter((job) => job.status !== 'RUNNING' && job.publishStatus === 'PUBLISHED');
 
   function toggleAllCurrentPage(checked: boolean) {
     if (checked) {
@@ -228,7 +264,7 @@ export function JobOpsView({
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4">
         <div>
           <div className="text-sm font-bold text-slate-900">作业运维列表</div>
-          <div className="text-xs font-medium text-slate-400">面向巡检、启动停止、保存点和快速编辑</div>
+          <div className="text-xs font-medium text-slate-400">面向巡检、发布、运行发布版本、保存点和快速编辑</div>
         </div>
       </div>
       <div className={`min-h-0 flex-1 overflow-auto p-4 ${selectionMode ? 'pb-24' : ''}`}>
@@ -277,6 +313,7 @@ export function JobOpsView({
                 <th className="px-5 py-3 font-semibold">运行时</th>
                 <th className="px-5 py-3 font-semibold">并行度</th>
                 <th className="px-5 py-3 font-semibold">提交方式</th>
+                <th className="px-5 py-3 font-semibold">发布</th>
                 <th className="px-5 py-3 font-semibold">告警</th>
                 <th className="px-5 py-3 font-semibold">Flink Job ID</th>
                 <th className="px-5 py-3 text-right font-semibold">操作</th>
@@ -289,6 +326,13 @@ export function JobOpsView({
                 const isSelected = jobId === selectedJobId;
                 const isOperating = jobId ? Boolean(operatingJobIds[jobId]) : false;
                 const currentOperation = jobId ? operatingJobIds[jobId] : undefined;
+                const canPublish = !loading && !isRunningJob && !isOperating;
+                const canRun = !loading && !isRunningJob && !isOperating && job.publishStatus === 'PUBLISHED';
+                const canStop = !loading && isRunningJob && !isOperating;
+                const canSavepoint = !loading && isRunningJob && !isOperating;
+                const canEdit = !isOperating;
+                const canDelete = !loading && !isRunningJob && !isOperating;
+                const runDisabledReason = isRunningJob ? '作业正在运行' : job.publishStatus !== 'PUBLISHED' ? '请先发布版本' : '当前正在处理其他操作';
                 return (
                   <tr key={jobId ?? job.jobName} className={isSelected ? 'bg-primary/5' : 'transition-colors hover:bg-slate-50/50'}>
                     {selectionMode ? (
@@ -351,6 +395,9 @@ export function JobOpsView({
                     </td>
                     <td className="px-5 py-3 text-xs font-semibold text-slate-500">{job.parallelism ?? 1}</td>
                     <td className="px-5 py-3 text-xs font-semibold text-slate-500">{submitTypeLabel(job.submitType)}</td>
+                    <td className="px-5 py-3">
+                      <Badge tone={publishStatusTone(job.publishStatus)}>{publishStatusLabel(job.publishStatus)}</Badge>
+                    </td>
                     <td className="max-w-[150px] px-5 py-3 text-xs">
                       {job.alertChannelId ? (
                         <div className="truncate font-semibold text-slate-600">
@@ -394,13 +441,29 @@ export function JobOpsView({
                     })()}
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-1.5">
-                        <Tooltip content="启动">
+                        <Tooltip content={actionTooltip('发布当前保存定义', canPublish, isRunningJob ? '作业正在运行' : '当前正在处理其他操作')}>
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 w-7 p-0"
-                            disabled={loading || isRunningJob || isOperating}
-                            aria-label="启动"
+                            className={actionButtonClass(canPublish, 'violet')}
+                            disabled={!canPublish}
+                            aria-label="发布"
+                            onClick={() => onPublish(job)}
+                          >
+                            {currentOperation === 'publish' ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Rocket className="h-3.5 w-3.5" />
+                            )}
+                          </Button>
+                        </Tooltip>
+                        <Tooltip content={actionTooltip('运行发布版本', canRun, runDisabledReason)}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className={actionButtonClass(canRun, 'green')}
+                            disabled={!canRun}
+                            aria-label="运行发布版本"
                             onClick={() => onRun(job)}
                           >
                             {currentOperation === 'run' ? (
@@ -410,12 +473,12 @@ export function JobOpsView({
                             )}
                           </Button>
                         </Tooltip>
-                        <Tooltip content="停止">
+                        <Tooltip content={actionTooltip('停止', canStop, isRunningJob ? '当前正在处理其他操作' : '作业未运行')}>
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 w-7 p-0"
-                            disabled={loading || !isRunningJob || isOperating}
+                            className={actionButtonClass(canStop, 'red')}
+                            disabled={!canStop}
                             aria-label="停止"
                             onClick={() => onCancel(job)}
                           >
@@ -426,12 +489,12 @@ export function JobOpsView({
                             )}
                           </Button>
                         </Tooltip>
-                        <Tooltip content="保存点">
+                        <Tooltip content={actionTooltip('保存点', canSavepoint, isRunningJob ? '当前正在处理其他操作' : '作业未运行')}>
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 w-7 p-0"
-                            disabled={loading || !isRunningJob || isOperating}
+                            className={actionButtonClass(canSavepoint, 'blue')}
+                            disabled={!canSavepoint}
                             aria-label="保存点"
                             onClick={() => onSavepoint(job)}
                           >
@@ -442,24 +505,24 @@ export function JobOpsView({
                             )}
                           </Button>
                         </Tooltip>
-                        <Tooltip content="编辑">
+                        <Tooltip content={actionTooltip('编辑', canEdit, '当前正在处理其他操作')}>
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 w-7 p-0"
-                            disabled={isOperating}
+                            className={actionButtonClass(canEdit, 'slate')}
+                            disabled={!canEdit}
                             aria-label="编辑"
                             onClick={() => onEdit(job)}
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
                         </Tooltip>
-                        <Tooltip content="删除">
+                        <Tooltip content={actionTooltip('删除', canDelete, isRunningJob ? '作业正在运行' : '当前正在处理其他操作')}>
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
-                            disabled={loading || isRunningJob || isOperating}
+                            className={actionButtonClass(canDelete, 'red')}
+                            disabled={!canDelete}
                             aria-label="删除"
                             onClick={() => onDelete(job)}
                           >
@@ -476,7 +539,7 @@ export function JobOpsView({
                 );
               })}
               {!jobs.length ? (
-                <TableEmpty colSpan={selectionMode ? 12 : 11} message="当前筛选暂无作业，可调整表头筛选或搜索条件" />
+                <TableEmpty colSpan={selectionMode ? 13 : 12} message="当前筛选暂无作业，可调整表头筛选或搜索条件" />
               ) : null}
             </tbody>
           </table>
@@ -518,12 +581,12 @@ export function JobOpsView({
               onClick={() => onBatchRun(selectedJobs)}
             >
               <Play className="h-3.5 w-3.5" />
-              启动
+              运行发布版本
             </Button>
             <Button
               size="sm"
               variant="ghost"
-              className="h-8 px-2.5 text-slate-600"
+              className="h-8 px-2.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700 disabled:text-slate-300"
               disabled={loading || !selectedRunningJobs.length}
               onClick={() => onBatchCancel(selectedJobs)}
             >

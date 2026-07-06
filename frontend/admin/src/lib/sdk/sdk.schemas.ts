@@ -689,8 +689,10 @@ export interface FlinkJobResponse {
   submitType?: string;
   executionMode?: string;
   clusterId?: number;
+  currentExecutionId?: number;
   flinkJobId?: string;
   status?: string;
+  publishStatus?: string;
   content?: string;
   mainClass?: string;
   args?: string;
@@ -721,6 +723,19 @@ export interface FlinkSavepointResponse {
   flinkJobId?: string;
   targetDirectory?: string;
   cancelJob?: boolean;
+}
+
+export interface FlinkJobVersionRequest {
+  remark?: string;
+}
+
+export interface FlinkJobVersionResponse {
+  id?: number;
+  jobId?: number;
+  versionNo?: number;
+  versionName?: string;
+  remark?: string;
+  createdAt?: string;
 }
 
 export interface FlinkJarResourceResponse {
@@ -1102,6 +1117,21 @@ export interface FlinkSavepointRecordResponse {
   cancelJob?: boolean;
   status?: string;
   triggerMessage?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface FlinkJobExecutionResponse {
+  id?: number;
+  jobId?: number;
+  versionId?: number;
+  versionName?: string;
+  flinkJobId?: string;
+  status?: string;
+  errorLog?: string;
+  startTime?: string;
+  endTime?: string;
+  duration?: number;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -1555,6 +1585,14 @@ export type StartFlinkJob400 = { [key: string]: unknown };
 
 export type StartFlinkJob500 = { [key: string]: unknown };
 
+export type PublishFlinkJob400 = { [key: string]: unknown };
+
+export type PublishFlinkJob500 = { [key: string]: unknown };
+
+export type DebugFlinkJob400 = { [key: string]: unknown };
+
+export type DebugFlinkJob500 = { [key: string]: unknown };
+
 export type CancelFlinkJob200 = { [key: string]: unknown };
 
 export type CancelFlinkJob400 = { [key: string]: unknown };
@@ -1750,9 +1788,17 @@ export type GetHealth400 = { [key: string]: unknown };
 
 export type GetHealth500 = { [key: string]: unknown };
 
+export type ListFlinkJobVersions400 = { [key: string]: unknown };
+
+export type ListFlinkJobVersions500 = { [key: string]: unknown };
+
 export type ListFlinkSavepoints400 = { [key: string]: unknown };
 
 export type ListFlinkSavepoints500 = { [key: string]: unknown };
+
+export type ListFlinkJobExecutions400 = { [key: string]: unknown };
+
+export type ListFlinkJobExecutions500 = { [key: string]: unknown };
 
 export type GetFlinkCheckpoints400 = { [key: string]: unknown };
 

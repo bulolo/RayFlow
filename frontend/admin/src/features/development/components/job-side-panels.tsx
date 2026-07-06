@@ -1,17 +1,27 @@
 'use client';
 
-import { BookOpen, Camera, Check, Copy, FileCode2, HelpCircle, Play, Plus, Save, Square, Trash2 } from 'lucide-react';
+import { BookOpen, Bug, Camera, Check, CheckCircle2, CircleAlert, Copy, FileCode2, HelpCircle, Loader2, Maximize2, Plus, RefreshCw, Rocket, Save, Square, Terminal, Trash2, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type FlinkJobResponse,
   type FlinkJobRequest,
+  type FlinkJobExecutionResponse,
   useGetFlinkCheckpoints,
+  useListFlinkJobVersions,
+  useListFlinkJobExecutions,
   useListFlinkJarResources,
   useListFlinkSavepoints,
   useListNotificationChannels,
 } from '@/shared/api/generated';
-import { Button, Field, SelectField, Tooltip } from '@/components/ui';
+import { Button, Field, Modal, SelectField, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
+import {
+  buildRayFlowExecutionInfo,
+  executionStageLabel,
+  formatExecutionDuration,
+  formatExecutionTime,
+  isActiveExecutionStatus,
+} from '@/features/development/lib/job-executions';
 import { EditorToolButton, getJobStatusMeta, InfoRow, Badge } from '@/features/development/components/job-editor-shared';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 import { statusTone } from '@/shared/ui/status-tone';
@@ -23,8 +33,10 @@ interface JarConfigPanelProps {
   docUrl?: string;
   onCancel: () => void;
   onChange: (value: FlinkJobRequest) => void;
+  onPublish: () => void;
   onRun: () => void;
   onSave: () => void;
+  publishDisabled: boolean;
   runDisabled: boolean;
   saveDisabled: boolean;
   status?: string;
@@ -168,6 +180,45 @@ function formatEpochMillis(value: unknown) {
   return date.toLocaleString();
 }
 
+function executionOverviewMeta(row: FlinkJobExecutionResponse | null) {
+  if (row?.status === 'FINISHED') {
+    return {
+      icon: CheckCircle2,
+      title: '执行成功',
+      description: '作业已正常结束。',
+      className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+      iconClassName: 'text-emerald-600',
+    };
+  }
+  if (row?.status === 'FAILED' || row?.status === 'ERROR') {
+    return {
+      icon: XCircle,
+      title: row.flinkJobId ? 'Flink 运行失败' : '提交失败',
+      description: row.flinkJobId ? '作业已提交到 Flink，但运行过程中失败。' : '作业未成功提交到 Flink，因此没有 Flink Job ID。',
+      className: 'border-rose-200 bg-rose-50 text-rose-700',
+      iconClassName: 'text-rose-600',
+    };
+  }
+  if (isActiveExecutionStatus(row?.status)) {
+    return {
+      icon: Loader2,
+      title: '执行中',
+      description: '作业仍在运行或等待提交，运行历史会继续刷新。',
+      className: 'border-amber-200 bg-amber-50 text-amber-700',
+      iconClassName: 'animate-spin text-amber-600',
+    };
+  }
+  return {
+    icon: Terminal,
+    title: executionStageLabel(row),
+    description: '当前执行状态可在 RayFlow 信息中查看。',
+    className: 'border-slate-200 bg-slate-50 text-slate-700',
+    iconClassName: 'text-slate-500',
+  };
+}
+
+type ExecutionLogTab = 'overview' | 'flink' | 'rayflow';
+
 function readText(source: Record<string, unknown> | undefined, key: string) {
   const value = source?.[key];
   return value === undefined || value === null || value === '' ? '-' : String(value);
@@ -185,8 +236,10 @@ export function JarConfigPanel({
   docUrl,
   onCancel,
   onChange,
+  onPublish,
   onRun,
   onSave,
+  publishDisabled,
   runDisabled,
   saveDisabled,
   status,
@@ -246,6 +299,14 @@ export function JarConfigPanel({
           >
             <Save className="h-4 w-4" />
           </EditorToolButton>
+          <EditorToolButton
+            onClick={onPublish}
+            disabled={publishDisabled}
+            className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 transition-all hover:bg-violet-50 hover:text-violet-700 disabled:opacity-30"
+            tooltip="发布最新版本"
+          >
+            <Rocket className="h-4 w-4" />
+          </EditorToolButton>
         </div>
         <div className="flex items-center gap-2">
           {status === 'RUNNING' ? (
@@ -262,9 +323,9 @@ export function JarConfigPanel({
               onClick={onRun}
               disabled={runDisabled}
               className="flex h-7 w-7 items-center justify-center p-0 text-emerald-500 transition-all hover:bg-emerald-50 hover:text-emerald-600 disabled:opacity-30"
-              tooltip="运行作业"
+              tooltip="运行草稿"
             >
-              <Play className="h-4 w-4 fill-current" />
+              <Bug className="h-4 w-4" />
             </EditorToolButton>
           )}
         </div>
@@ -281,17 +342,97 @@ export function JarConfigPanel({
   );
 }
 
-export function VersionsPanel({ draft, job }: { draft: FlinkJobRequest; job: FlinkJobResponse | null }) {
+export function VersionsPanel({
+  draft,
+  job,
+  onPublish,
+  publishPending,
+}: {
+  draft: FlinkJobRequest;
+  job: FlinkJobResponse | null;
+  onPublish: (remark?: string) => void;
+  publishPending: boolean;
+}) {
+  const [remark, setRemark] = useState('');
+  const versions = useListFlinkJobVersions(job?.id ?? 0, {
+    query: {
+      enabled: Boolean(job?.id),
+      refetchOnMount: 'always',
+    },
+  });
+  const rows = versions.data ?? [];
+
+  function handlePublish() {
+    onPublish(remark);
+    setRemark('');
+  }
+
   return (
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
-      <div className="border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">历史版本</div>
-      <div className="mt-3 rounded-lg border border-dashed border-border bg-zinc-50 p-3 text-[11px] font-semibold leading-relaxed text-muted-foreground">
-        当前后端还没有独立的版本记录表。这里展示当前草稿快照，后续接入后可展示每次发布版本。
+      <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-2">
+        <div className="text-xs font-bold text-muted-foreground">历史版本</div>
+        <Button
+          type="button"
+          size="sm"
+          className="h-7 px-2 text-xs"
+          onClick={() => void handlePublish()}
+          disabled={!job?.id || publishPending}
+        >
+          {publishPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+          发布
+        </Button>
       </div>
-      <div className="mt-4 space-y-1 text-xs font-medium text-muted-foreground">
+      <div className="mt-4 space-y-2">
+        <label className="block text-xs font-bold text-muted-foreground">发布备注</label>
+        <textarea
+          className="min-h-20 w-full resize-none rounded-lg border border-border bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
+          placeholder="描述本次发布内容，例如：调整运行模式、更新 SQL 逻辑、变更依赖 JAR"
+          value={remark}
+          onChange={(event) => setRemark(event.target.value)}
+          disabled={!job?.id || publishPending}
+        />
+        <div className="text-[11px] font-semibold text-muted-foreground">发布会记录当前已保存的作业定义快照。</div>
+      </div>
+      {!job?.id ? (
+        <div className="mt-4 rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-5 text-center text-xs font-semibold text-muted-foreground">
+          请先选择并保存作业，再发布历史版本。
+        </div>
+      ) : versions.isLoading ? (
+        <div className="mt-4 space-y-2">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="h-16 animate-pulse rounded-lg border border-border bg-slate-50" />
+          ))}
+        </div>
+      ) : rows.length ? (
+        <div className="mt-4 max-h-[calc(100vh-16rem)] space-y-2 overflow-y-auto pr-1">
+          {rows.map((version) => (
+            <div key={version.id ?? version.versionNo} className="rounded-lg border border-border bg-white px-4 py-3 text-xs shadow-sm">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Badge tone="info">{version.versionName ?? `V${version.versionNo ?? '-'}`}</Badge>
+                    <span className="font-bold text-slate-800">版本 #{version.versionNo ?? '-'}</span>
+                  </div>
+                  <div className="mt-2 break-words font-medium leading-5 text-muted-foreground">
+                    {version.remark || '无发布备注'}
+                  </div>
+                </div>
+                <div className="shrink-0 text-right text-[11px] font-semibold text-muted-foreground">
+                  {formatDateTime(version.createdAt)}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-4 rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-5 text-center text-xs font-semibold text-muted-foreground">
+          暂无历史版本。点击发布后会记录当前作业定义快照。
+        </div>
+      )}
+      <div className="mt-4 space-y-1 border-t border-border-subtle pt-3 text-xs font-medium text-muted-foreground">
         <InfoRow label="当前作业" value={draft.jobName || job?.jobName || '-'} />
         <InfoRow label="作业类型" value={draft.jobType || job?.jobType || '-'} />
-        <InfoRow label="更新时间" value={job?.updatedAt || '-'} />
+        <InfoRow label="更新时间" value={formatDateTime(job?.updatedAt)} />
       </div>
     </div>
   );
@@ -473,6 +614,267 @@ export function SavepointsPanel({
         )}
       </div>
     </div>
+  );
+}
+
+export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
+  const hasToken = useAuthTokenState();
+  const [logRowId, setLogRowId] = useState<number | null>(null);
+  const [syncingVisible, setSyncingVisible] = useState(false);
+  const mountedRef = useRef(false);
+  const executions = useListFlinkJobExecutions(job?.id ?? 0, {
+    query: {
+      enabled: hasToken && Boolean(job?.id),
+      refetchInterval: (query) => {
+        const data = query.state.data as Array<{ status?: string }> | undefined;
+        return job?.status === 'RUNNING' || data?.some((row) => isActiveExecutionStatus(row.status)) ? 3000 : false;
+      },
+      refetchOnMount: 'always',
+    },
+  });
+  const rows = executions.data ?? [];
+  const logRow = rows.find((row) => row.id === logRowId) ?? null;
+  const showSyncing = executions.isFetching || syncingVisible;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (executions.isFetching) {
+      window.setTimeout(() => {
+        if (mountedRef.current) setSyncingVisible(true);
+      }, 0);
+      return;
+    }
+    if (!syncingVisible) return;
+    const timer = window.setTimeout(() => setSyncingVisible(false), 650);
+    return () => window.clearTimeout(timer);
+  }, [executions.isFetching, syncingVisible]);
+
+  return (
+    <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
+      <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-2">
+        <div className="text-xs font-bold text-muted-foreground">运行历史</div>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-7 px-2 text-xs"
+          onClick={() => void executions.refetch()}
+          disabled={!job?.id}
+          aria-busy={showSyncing}
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${showSyncing ? 'animate-spin [animation-duration:1.8s]' : ''}`} />
+          {showSyncing ? '同步中' : '刷新'}
+        </Button>
+      </div>
+      {!job?.id ? (
+        <div className="mt-4 rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-5 text-center text-xs font-semibold text-muted-foreground">
+          请选择一个作业查看运行历史。
+        </div>
+      ) : executions.isLoading ? (
+        <div className="mt-4 space-y-2">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="h-20 animate-pulse rounded-lg border border-border bg-slate-50" />
+          ))}
+        </div>
+      ) : rows.length ? (
+        <div className="mt-4 max-h-[calc(100vh-10rem)] space-y-3 overflow-y-auto pr-1">
+          {rows.map((row) => {
+            const statusMeta = getJobStatusMeta(row.status);
+            return (
+              <div key={row.id ?? `${row.flinkJobId}-${row.startTime}`} className="overflow-hidden rounded-lg border border-border bg-white text-xs shadow-sm">
+                <div className="flex w-full items-start justify-between gap-3 bg-slate-50/80 px-4 py-3 text-left">
+                  <span className="min-w-0 space-y-1">
+                    <span className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="font-bold text-slate-800">执行 #{row.id ?? '-'}</span>
+                      <Badge tone={statusTone(row.status)}>{statusMeta?.label || row.status || '未知'}</Badge>
+                    </span>
+                    <span className="block text-muted-foreground">开始于 {formatDateTime(row.startTime)}</span>
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-2 border-t border-border/70 px-4 py-3 text-muted-foreground sm:grid-cols-3">
+                  <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase text-muted-foreground">Flink Job ID</div>
+                    <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700" title={row.flinkJobId || '-'}>
+                      {row.flinkJobId || '-'}
+                    </div>
+                  </div>
+                  <div className="rounded-md bg-zinc-50 px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase text-muted-foreground">结束时间</div>
+                    <div className="mt-1 font-semibold text-slate-700">{formatDateTime(row.endTime)}</div>
+                  </div>
+                  <div className="rounded-md bg-zinc-50 px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase text-muted-foreground">耗时</div>
+                    <div className="mt-1 font-semibold text-slate-700">{formatExecutionDuration(row.duration)}</div>
+                  </div>
+                </div>
+                <div className="border-t border-border/70 px-4 py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-bold text-muted-foreground">执行日志</div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => setLogRowId(row.id ?? null)}
+                        disabled={!row.id}
+                      >
+                        <Maximize2 className="h-3.5 w-3.5" />
+                        查看日志
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="mt-4 rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-5 text-center text-xs font-semibold text-muted-foreground">
+          暂无运行历史。运行草稿或运行发布版本后会在这里记录每一次执行。
+        </div>
+      )}
+      <ExecutionLogModal
+        key={logRowId ?? 'closed'}
+        onClose={() => setLogRowId(null)}
+        open={Boolean(logRow)}
+        row={logRow}
+      />
+    </div>
+  );
+}
+
+function ExecutionLogModal({
+  onClose,
+  open,
+  row,
+}: {
+  onClose: () => void;
+  open: boolean;
+  row: FlinkJobExecutionResponse | null;
+}) {
+  const statusMeta = getJobStatusMeta(row?.status);
+  const [activeTab, setActiveTab] = useState<ExecutionLogTab>(row?.errorLog ? 'flink' : 'overview');
+  const flinkLog = row?.errorLog?.trim() || '';
+  const rayFlowInfo = buildRayFlowExecutionInfo(row);
+  const overviewMeta = executionOverviewMeta(row);
+  const OverviewIcon = overviewMeta.icon;
+
+  const tabs: Array<{ key: ExecutionLogTab; label: string }> = [
+    { key: 'overview', label: '概览' },
+    { key: 'flink', label: 'Flink 错误' },
+    { key: 'rayflow', label: 'RayFlow 信息' },
+  ];
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+      title={row?.id ? `执行日志 #${row.id}` : '执行日志'}
+      titleExtra={<Badge tone={statusTone(row?.status)}>{statusMeta?.label || row?.status || '未知'}</Badge>}
+      showSubmit={false}
+      cancelLabel="关闭"
+      className="h-[86vh] max-w-6xl"
+      bodyClassName="overflow-hidden p-0"
+    >
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="grid shrink-0 grid-cols-1 gap-2 border-b border-border-subtle bg-slate-50/80 p-4 text-xs sm:grid-cols-4">
+          <div className="rounded-md bg-white px-3 py-2">
+            <div className="text-[10px] font-bold uppercase text-muted-foreground">开始时间</div>
+            <div className="mt-1 font-semibold text-slate-700">{formatExecutionTime(row?.startTime)}</div>
+          </div>
+          <div className="rounded-md bg-white px-3 py-2">
+            <div className="text-[10px] font-bold uppercase text-muted-foreground">结束时间</div>
+            <div className="mt-1 font-semibold text-slate-700">{formatExecutionTime(row?.endTime)}</div>
+          </div>
+          <div className="rounded-md bg-white px-3 py-2">
+            <div className="text-[10px] font-bold uppercase text-muted-foreground">耗时</div>
+            <div className="mt-1 font-semibold text-slate-700">{formatExecutionDuration(row?.duration)}</div>
+          </div>
+          <div className="min-w-0 rounded-md bg-white px-3 py-2">
+            <div className="text-[10px] font-bold uppercase text-muted-foreground">Flink Job ID</div>
+            <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700" title={row?.flinkJobId || '-'}>
+              {row?.flinkJobId || '-'}
+            </div>
+          </div>
+        </div>
+        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle bg-white px-4">
+          <div className="flex items-center gap-1 rounded-md bg-slate-100 p-1">
+            {tabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                className={`h-7 rounded px-3 text-xs font-bold transition-colors ${activeTab === tab.key ? 'bg-white text-slate-900 shadow-sm' : 'text-muted-foreground hover:text-slate-900'}`}
+                onClick={() => setActiveTab(tab.key)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {activeTab === 'overview' ? (
+          <div className="min-h-0 flex-1 overflow-auto bg-white p-5">
+            <div className={`mb-4 flex items-start gap-3 rounded-lg border p-4 ${overviewMeta.className}`}>
+              <OverviewIcon className={`mt-0.5 h-6 w-6 shrink-0 ${overviewMeta.iconClassName}`} />
+              <div className="min-w-0">
+                <div className="text-base font-bold">{overviewMeta.title}</div>
+                <div className="mt-1 text-sm font-medium leading-6 opacity-80">{overviewMeta.description}</div>
+              </div>
+            </div>
+            <div className="grid gap-3 text-sm md:grid-cols-2">
+              <div className="rounded-lg border border-border bg-slate-50 p-4">
+                <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
+                  <OverviewIcon className={`h-4 w-4 ${overviewMeta.iconClassName}`} />
+                  执行阶段
+                </div>
+                <div className="mt-2 text-base font-bold text-slate-900">{executionStageLabel(row)}</div>
+                <div className="mt-2 text-sm font-medium leading-6 text-muted-foreground">
+                  当前执行的生命周期阶段，用来区分提交失败、Flink 运行失败、成功完成和执行中。
+                </div>
+              </div>
+              <div className="rounded-lg border border-border bg-slate-50 p-4">
+                <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
+                  {flinkLog ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <CircleAlert className="h-4 w-4 text-amber-600" />}
+                  日志可用性
+                </div>
+                <div className="mt-2 text-base font-bold text-slate-900">{flinkLog ? '已采集 Flink 错误日志' : '暂无 Flink 错误日志'}</div>
+                <div className="mt-2 text-sm font-medium leading-6 text-muted-foreground">
+                  {flinkLog ? '可在「Flink 错误」tab 查看完整错误堆栈。' : '当前执行没有错误日志，或 Flink Runtime 未返回异常信息。'}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : activeTab === 'flink' ? (
+          <div className="flex min-h-0 flex-1 flex-col bg-slate-950">
+            <div className="flex h-10 shrink-0 items-center gap-2 border-b border-slate-800 px-4 text-xs font-bold text-zinc-400">
+              <Terminal className="h-3.5 w-3.5 text-amber-500" />
+              Flink 错误日志
+            </div>
+            <pre className="min-h-0 flex-1 overflow-auto p-5 font-mono text-[12px] leading-5 text-slate-100">
+              {flinkLog || '暂无 Flink 错误日志。'}
+            </pre>
+          </div>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col bg-slate-950">
+            <div className="flex h-10 shrink-0 items-center gap-2 border-b border-slate-800 px-4 text-xs font-bold text-zinc-400">
+              <Terminal className="h-3.5 w-3.5 text-amber-500" />
+              RayFlow 执行信息
+            </div>
+            <pre className="min-h-0 flex-1 overflow-auto p-5 font-mono text-[12px] leading-5 text-slate-100">
+              {rayFlowInfo}
+            </pre>
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 }
 

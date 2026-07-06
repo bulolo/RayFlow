@@ -7,7 +7,7 @@ import { sql } from '@codemirror/lang-sql';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView, keymap } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
-import { BookOpen, FileCheck2, FileCode2, Play, Save, Search, Square, Wand2 } from 'lucide-react';
+import { BookOpen, Bug, FileCheck2, FileCode2, Rocket, Save, Search, Square, Wand2 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
 import type { SqlSchemaMap } from '@/features/development/lib/job-forms';
 import { buildSqlDiagnostics, type SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
@@ -58,11 +58,13 @@ interface SqlEditorProps {
   onCancel: () => void;
   onChange: (content: string) => void;
   onFormat: () => void;
+  onPublish: () => void;
   onQuery: () => void;
   onRun: () => void;
   onSave: () => void;
   onValidate: () => void;
   placeholders?: string[];
+  publishDisabled: boolean;
   queryDisabled: boolean;
   runDisabled: boolean;
   saveDisabled: boolean;
@@ -95,11 +97,13 @@ export function SqlEditor({
   onCancel,
   onChange,
   onFormat,
+  onPublish,
   onQuery,
   onRun,
   onSave,
   onValidate,
   placeholders = [],
+  publishDisabled,
   queryDisabled,
   runDisabled,
   saveDisabled,
@@ -283,6 +287,14 @@ export function SqlEditor({
             <Save className="h-4 w-4" />
           </EditorToolButton>
           <EditorToolButton
+            onClick={onPublish}
+            disabled={publishDisabled}
+            className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 transition-all hover:bg-violet-50 hover:text-violet-700 disabled:opacity-30"
+            tooltip="发布最新版本"
+          >
+            <Rocket className="h-4 w-4" />
+          </EditorToolButton>
+          <EditorToolButton
             onClick={onFormat}
             className="flex h-7 w-7 items-center justify-center p-0 text-slate-500 transition-all hover:bg-slate-100 hover:text-slate-900"
             tooltip="格式化 SQL"
@@ -302,7 +314,7 @@ export function SqlEditor({
             onClick={onQuery}
             disabled={queryDisabled}
             className="flex h-7 w-7 items-center justify-center p-0 text-blue-500 transition-all hover:bg-blue-50 hover:text-blue-600 disabled:opacity-30"
-            tooltip="查询预览 (Ctrl+Enter)"
+            tooltip="调试预览 (Ctrl+Enter)"
           >
             <Search className="h-4 w-4" />
           </EditorToolButton>
@@ -320,9 +332,9 @@ export function SqlEditor({
               onClick={onRun}
               disabled={runDisabled}
               className="flex h-7 w-7 items-center justify-center p-0 text-emerald-500 transition-all hover:bg-emerald-50 hover:text-emerald-600 disabled:opacity-30"
-              tooltip="运行作业"
+            tooltip="运行草稿"
             >
-              <Play className="h-4 w-4 fill-current" />
+              <Bug className="h-4 w-4" />
             </EditorToolButton>
           )}
         </div>

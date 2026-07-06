@@ -1,6 +1,7 @@
 package com.rayflow.server.service.submit;
 
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
+import com.rayflow.flink.client.FlinkErrorParser;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.FlinkCluster;
@@ -97,7 +98,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
             throw e;
         } catch (Exception e) {
             log.error("Failed to submit job via Flink SQL Gateway: {}", e.getMessage());
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink Gateway 提交失败: " + e.getMessage());
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink Gateway 提交失败: " + FlinkErrorParser.parse(e), e);
         } finally {
             client.closeSession(sessionHandle);
         }

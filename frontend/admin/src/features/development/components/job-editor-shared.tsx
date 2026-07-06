@@ -21,7 +21,7 @@ export function EditorToolButton({
   return (
     <Tooltip content={tooltip}>
       <Button
-        onClick={onClick}
+        onClick={() => onClick()}
         disabled={disabled}
         variant="ghost"
         size="sm"

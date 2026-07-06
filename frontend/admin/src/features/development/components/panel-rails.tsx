@@ -4,17 +4,18 @@ import {
   Code2,
   Camera,
   CheckSquare,
-  Clock3,
   FileCode2,
+  History,
   Info,
   ListChecks,
   RefreshCw,
   Settings2,
+  Tags,
   TerminalSquare,
 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
 
-export type RightPanelTab = 'config' | 'alerts' | 'command' | 'versions' | 'savepoints' | 'info';
+export type RightPanelTab = 'config' | 'alerts' | 'command' | 'versions' | 'savepoints' | 'history' | 'info';
 export type LeftPanelTab = 'jobs' | 'variables';
 export type DevelopmentViewMode = 'develop' | 'ops';
 type LeftPanelTabsProps = {
@@ -153,8 +154,9 @@ export function RightPanelTabs({
     { key: 'config', label: '配置', icon: Settings2 },
     { key: 'alerts', label: '告警', icon: Bell },
     { key: 'command', label: '命令', icon: TerminalSquare },
-    { key: 'versions', label: '版本', icon: Clock3 },
+    { key: 'versions', label: '版本', icon: Tags },
     { key: 'savepoints', label: '快照', icon: Camera },
+    { key: 'history', label: '历史', icon: History },
     { key: 'info', label: '信息', icon: Info },
   ];
 

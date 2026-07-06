@@ -1,13 +1,17 @@
 package com.rayflow.server.model.response.flink;
 
 import com.rayflow.server.model.entity.FlinkJob;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class FlinkJobResponse {
 
     private Long id;
@@ -18,8 +22,10 @@ public class FlinkJobResponse {
     private String submitType;
     private String executionMode;
     private Long clusterId;
+    private Long currentExecutionId;
     private String flinkJobId;
     private String status;
+    private String publishStatus;
     private String content;
     private String mainClass;
     private String args;
@@ -46,8 +52,10 @@ public class FlinkJobResponse {
                 .submitType(job.getSubmitType())
                 .executionMode(job.getExecutionMode())
                 .clusterId(job.getClusterId())
+                .currentExecutionId(job.getCurrentExecutionId())
                 .flinkJobId(job.getFlinkJobId())
                 .status(job.getStatus())
+                .publishStatus(job.getPublishStatus())
                 .content(job.getContent())
                 .mainClass(job.getMainClass())
                 .args(job.getArgs())

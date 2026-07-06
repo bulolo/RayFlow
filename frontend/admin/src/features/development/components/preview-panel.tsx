@@ -1,12 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Tooltip } from '@/components/ui';
 import type { PreviewData } from '@/features/development/components/job-editor-types';
 
 export function PreviewPanel({
   data,
   loading,
+  outputLoading,
+  outputText,
+  activeTab,
+  onActiveTabChange,
+  showResultTab = true,
   onClear,
   onResizeStart,
   onCollapse,
@@ -15,13 +20,31 @@ export function PreviewPanel({
 }: {
   data: PreviewData | null;
   loading: boolean;
+  outputLoading: boolean;
+  outputText?: string;
+  activeTab: 'result' | 'output';
+  onActiveTabChange: (tab: 'result' | 'output') => void;
+  showResultTab?: boolean;
   onClear: () => void;
   onResizeStart: (event: React.MouseEvent) => void;
   onCollapse: () => void;
   onExpand: () => void;
   isCollapsed: boolean;
 }) {
-  const [activeTab, setActiveTab] = useState<'result' | 'output'>('result');
+  const outputRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showResultTab && activeTab === 'result') {
+      onActiveTabChange('output');
+    }
+  }, [activeTab, onActiveTabChange, showResultTab]);
+
+  useEffect(() => {
+    if (activeTab !== 'output' || isCollapsed) return;
+    const node = outputRef.current;
+    if (!node) return;
+    node.scrollTop = node.scrollHeight;
+  }, [activeTab, isCollapsed, outputLoading, outputText]);
 
   function handleTabClick(tab: 'result' | 'output') {
     if (activeTab === tab) {
@@ -31,18 +54,18 @@ export function PreviewPanel({
         onCollapse();
       }
     } else {
-      setActiveTab(tab);
+      onActiveTabChange(tab);
       if (isCollapsed) onExpand();
     }
   }
 
   return (
     <div className="flex h-full min-h-0 flex-col border-t border-border bg-white font-mono text-xs text-foreground">
-      <Tooltip content="拖动调整查询结果高度">
+      <Tooltip content="拖动调整调试预览高度">
         <div
           role="separator"
           aria-orientation="horizontal"
-          aria-label="拖动调整查询结果高度"
+          aria-label="拖动调整调试预览高度"
           onMouseDown={onResizeStart}
           className="h-1 shrink-0 cursor-row-resize bg-zinc-100 transition hover:bg-primary/20"
         />
@@ -53,11 +76,12 @@ export function PreviewPanel({
             <button
               type="button"
               onClick={() => handleTabClick('result')}
+              disabled={!showResultTab}
               className={`-mb-[5px] border-b-2 px-3 py-1 text-xs font-semibold transition-colors ${
-                activeTab === 'result' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
+                activeTab === 'result' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground disabled:text-slate-300'
               }`}
             >
-              查询结果
+              调试预览
             </button>
             <button
               type="button"
@@ -95,10 +119,16 @@ export function PreviewPanel({
               清空
             </button>
           ) : null}
+          {activeTab === 'output' && outputLoading && !isCollapsed ? (
+            <span className="inline-flex items-center gap-1.5 text-[10px] text-muted-foreground">
+              <span className="h-3 w-3 animate-spin rounded-full border-2 border-zinc-200 border-t-primary" />
+              同步中
+            </span>
+          ) : null}
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-2" style={{ display: isCollapsed ? 'none' : 'block' }}>
-        {loading ? (
+        {activeTab === 'result' && loading ? (
           <div className="flex h-full items-center justify-center gap-2 text-muted-foreground">
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-200 border-t-primary" />
             正在抓取数据...
@@ -146,9 +176,14 @@ export function PreviewPanel({
             </div>
           )
         ) : (
-          <div className="h-full w-full overflow-auto rounded bg-zinc-950 p-3 font-mono text-[11px] leading-relaxed text-zinc-300 selection:bg-primary/30">
-            {data?.message ? (
-              <pre className="whitespace-pre-wrap break-all">{data.message}</pre>
+          <div ref={outputRef} className="h-full w-full overflow-auto rounded bg-zinc-950 p-3 font-mono text-[11px] leading-relaxed text-zinc-300 selection:bg-primary/30">
+            {outputLoading && !outputText ? (
+              <div className="flex h-full items-center justify-center gap-2 text-zinc-500">
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-700 border-t-primary" />
+                正在同步运行日志...
+              </div>
+            ) : outputText ? (
+              <pre className="whitespace-pre-wrap break-all">{outputText}</pre>
             ) : (
               <div className="flex h-full items-center justify-center italic text-zinc-500">暂无输出日志</div>
             )}

@@ -4,6 +4,7 @@ import type { FlinkRuntimeResponse, FlinkJobResponse, FlinkJobRequest } from '@/
 import {
   AlertSettingsPanel,
   CommandPreviewPanel,
+  HistoryPanel,
   JobInfoPanel,
   SavepointsPanel,
   SettingsPanel,
@@ -18,6 +19,7 @@ interface DevelopmentSettingsSidebarProps {
   groupOptions: string[];
   isRunning: boolean;
   onChangeDraft: (value: FlinkJobRequest) => void;
+  onPublish: (remark?: string) => void;
   onTriggerSavepoint: () => void;
   onToggle: () => void;
   rightPanelTab: RightPanelTab;
@@ -25,6 +27,7 @@ interface DevelopmentSettingsSidebarProps {
   setRightPanelTab: (tab: RightPanelTab) => void;
   settingsCollapsed: boolean;
   settingsWidth: number;
+  publishPending: boolean;
 }
 
 function rightPanelTitle(tab: RightPanelTab) {
@@ -33,6 +36,7 @@ function rightPanelTitle(tab: RightPanelTab) {
   if (tab === 'command') return '提交命令';
   if (tab === 'versions') return '历史版本';
   if (tab === 'savepoints') return '保存点';
+  if (tab === 'history') return '运行历史';
   return '作业信息';
 }
 
@@ -43,6 +47,7 @@ export function DevelopmentSettingsSidebar({
   groupOptions,
   isRunning,
   onChangeDraft,
+  onPublish,
   onToggle,
   onTriggerSavepoint,
   rightPanelTab,
@@ -50,6 +55,7 @@ export function DevelopmentSettingsSidebar({
   setRightPanelTab,
   settingsCollapsed,
   settingsWidth,
+  publishPending,
 }: DevelopmentSettingsSidebarProps) {
   return (
     <aside
@@ -67,7 +73,7 @@ export function DevelopmentSettingsSidebar({
             ) : null}
             {rightPanelTab === 'alerts' ? <AlertSettingsPanel draft={draft} onChange={onChangeDraft} /> : null}
             {rightPanelTab === 'command' ? <CommandPreviewPanel draft={draft} /> : null}
-            {rightPanelTab === 'versions' ? <VersionsPanel job={selectedJob} draft={draft} /> : null}
+            {rightPanelTab === 'versions' ? <VersionsPanel job={selectedJob} draft={draft} onPublish={onPublish} publishPending={publishPending} /> : null}
             {rightPanelTab === 'savepoints' ? (
               <SavepointsPanel
                 draft={draft}
@@ -78,6 +84,7 @@ export function DevelopmentSettingsSidebar({
                 clusterAddress={clusterAddress}
               />
             ) : null}
+            {rightPanelTab === 'history' ? <HistoryPanel job={selectedJob} /> : null}
             {rightPanelTab === 'info' ? <JobInfoPanel job={selectedJob} clusterAddress={clusterAddress} /> : null}
           </div>
         </div>

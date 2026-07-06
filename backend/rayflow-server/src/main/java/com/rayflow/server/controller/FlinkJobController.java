@@ -4,9 +4,12 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.flink.FlinkJobRequest;
+import com.rayflow.server.model.request.flink.FlinkJobVersionRequest;
 import com.rayflow.server.model.request.flink.SavepointRequest;
 import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
+import com.rayflow.server.model.response.flink.FlinkJobExecutionResponse;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
+import com.rayflow.server.model.response.flink.FlinkJobVersionResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointRecordResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointResponse;
 import com.rayflow.server.model.entity.FlinkJob;
@@ -74,6 +77,32 @@ public class FlinkJobController {
     @PostMapping("/jobs/{id}:start")
     public R<FlinkJobResponse> start(@PathVariable Long id) {
         return R.ok(FlinkJobResponse.from(flinkJobService.startJob(id)));
+    }
+
+    @Operation(summary = "调试作业草稿", operationId = "debugFlinkJob")
+    @PostMapping("/jobs/{id}:debug")
+    public R<FlinkJobResponse> debug(@PathVariable Long id) {
+        return R.ok(FlinkJobResponse.from(flinkJobService.debugJob(id)));
+    }
+
+    @Operation(summary = "发布作业版本", operationId = "publishFlinkJob")
+    @PostMapping("/jobs/{id}:publish")
+    public R<FlinkJobVersionResponse> publish(@PathVariable Long id, @RequestBody(required = false) FlinkJobVersionRequest request) {
+        return R.ok(flinkJobService.publishVersion(id, request == null ? null : request.getRemark()));
+    }
+
+    @Operation(summary = "查询作业版本列表", operationId = "listFlinkJobVersions")
+    @GetMapping("/jobs/{id}/versions")
+    public R<List<FlinkJobVersionResponse>> listVersions(@PathVariable Long id) {
+        return R.ok(flinkJobService.listVersions(id));
+    }
+
+    @Operation(summary = "查询作业执行历史", operationId = "listFlinkJobExecutions")
+    @GetMapping("/jobs/{id}/executions")
+    public R<List<FlinkJobExecutionResponse>> listExecutions(@PathVariable Long id) {
+        return R.ok(flinkJobService.listExecutions(id).stream()
+                .map(FlinkJobExecutionResponse::from)
+                .toList());
     }
 
     @Operation(summary = "更新作业", operationId = "updateFlinkJob")

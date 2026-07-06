@@ -47,11 +47,13 @@ interface DevelopmentMainContentProps {
   onOpsBatchSavepoint: (jobs: ExtendedFlinkJob[]) => void;
   onOpsPageChange: (page: number) => void;
   onOpsPageSizeChange: (size: number) => void;
+  onOpsPublish: (job: FlinkJobResponse) => void;
   onOpsSavepoint: (job: FlinkJobResponse) => void;
   onOpsStatusFilterChange: (value: string) => void;
   onOpsTypeFilterChange: (value: string) => void;
   onPreview: () => void;
   onPreviewResizeStart: (event: React.MouseEvent) => void;
+  onPublish: () => void;
   onRun: () => void;
   onRunJob: (job: FlinkJobResponse) => void;
   onSave: () => void;
@@ -61,7 +63,7 @@ interface DevelopmentMainContentProps {
   onSettingsResizeStart: (event: React.MouseEvent) => void;
   onToggleSettings: () => void;
   onTriggerSavepoint: () => void;
-  operatingJobIds: Record<number, 'run' | 'cancel' | 'savepoint' | 'delete' | boolean>;
+  operatingJobIds: Record<number, 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | boolean>;
   opsJobs: ExtendedFlinkJob[];
   opsKeyword: string;
   opsLoading: boolean;
@@ -77,6 +79,10 @@ interface DevelopmentMainContentProps {
   previewData: PreviewData | null;
   previewHeight: number;
   previewLoading: boolean;
+  previewOutputLoading: boolean;
+  previewOutputText?: string;
+  previewTab: 'result' | 'output';
+  publishPending: boolean;
   rightPanelTab: RightPanelTab;
   saveDisabled: boolean;
   saving: boolean;
@@ -84,6 +90,7 @@ interface DevelopmentMainContentProps {
   selectedJobId?: number;
   selectedOpsJobIds: number[];
   selectedOpsJobs: ExtendedFlinkJob[];
+  setPreviewTab: (tab: 'result' | 'output') => void;
   setRightPanelTab: (tab: RightPanelTab) => void;
   settingsCollapsed: boolean;
   settingsWidth: number;
@@ -125,11 +132,13 @@ export function DevelopmentMainContent({
   onOpsBatchSavepoint,
   onOpsPageChange,
   onOpsPageSizeChange,
+  onOpsPublish,
   onOpsSavepoint,
   onOpsStatusFilterChange,
   onOpsTypeFilterChange,
   onPreview,
   onPreviewResizeStart,
+  onPublish,
   onRun,
   onRunJob,
   onSave,
@@ -155,6 +164,10 @@ export function DevelopmentMainContent({
   previewData,
   previewHeight,
   previewLoading,
+  previewOutputLoading,
+  previewOutputText,
+  previewTab,
+  publishPending,
   rightPanelTab,
   saveDisabled,
   saving,
@@ -162,6 +175,7 @@ export function DevelopmentMainContent({
   selectedJobId,
   selectedOpsJobIds,
   selectedOpsJobs,
+  setPreviewTab,
   setRightPanelTab,
   settingsCollapsed,
   settingsWidth,
@@ -173,6 +187,8 @@ export function DevelopmentMainContent({
   sqlValidationDiagnostic,
   viewMode,
 }: DevelopmentMainContentProps) {
+  const showBottomPanel = previewHeight >= 36 && (isSql || previewTab === 'output');
+
   if (initialLoading) {
     return (
       <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-zinc-50/60">
@@ -284,6 +300,7 @@ export function DevelopmentMainContent({
           onStatusFilterChange={onOpsStatusFilterChange}
           onTypeFilterChange={onOpsTypeFilterChange}
           onRun={onRunJob}
+          onPublish={onOpsPublish}
           onSavepoint={onOpsSavepoint}
           onPageChange={onOpsPageChange}
           onPageSizeChange={onOpsPageSizeChange}
@@ -329,7 +346,7 @@ export function DevelopmentMainContent({
         >
           <section
             className="grid min-h-0 min-w-0 bg-white"
-            style={{ gridTemplateRows: isSql && previewHeight >= 36 ? `minmax(0, 1fr) ${previewHeight}px` : 'minmax(0, 1fr)' }}
+            style={{ gridTemplateRows: showBottomPanel ? `minmax(0, 1fr) ${previewHeight}px` : 'minmax(0, 1fr)' }}
           >
             <div className="min-h-0 min-w-0">
               {isSql ? (
@@ -341,11 +358,13 @@ export function DevelopmentMainContent({
                   onChange={(content: string) => onChangeDraft({ ...draft, content })}
                   onFormat={onFormatSql}
                   onQuery={onPreview}
+                  onPublish={onPublish}
                   onRun={onRun}
                   onSave={onSave}
                   onValidate={onValidateSql}
                   onCancel={onCancel}
                   queryDisabled={!selectedJob || previewLoading}
+                  publishDisabled={!selectedJob || saving || publishPending}
                   runDisabled={!selectedJob || saving}
                   saveDisabled={!selectedJob || saveDisabled}
                   validateDisabled={!selectedJob || validatingSql}
@@ -362,9 +381,11 @@ export function DevelopmentMainContent({
                   draft={draft}
                   onChange={onChangeDraft}
                   onSave={onSave}
+                  onPublish={onPublish}
                   onRun={onRun}
                   onCancel={onCancel}
                   runDisabled={!selectedJob || saving}
+                  publishDisabled={!selectedJob || saving || publishPending}
                   saveDisabled={!selectedJob || saveDisabled}
                   cancelDisabled={cancelDisabled}
                   clusterName={draft.clusterId ? clusterNameById.get(draft.clusterId) : undefined}
@@ -373,10 +394,15 @@ export function DevelopmentMainContent({
                 />
               )}
             </div>
-            {isSql && previewHeight >= 36 ? (
+            {showBottomPanel ? (
               <PreviewPanel
                 data={previewData}
                 loading={previewLoading}
+                outputLoading={previewOutputLoading}
+                outputText={previewOutputText}
+                activeTab={previewTab}
+                onActiveTabChange={setPreviewTab}
+                showResultTab={isSql}
                 onClear={onClearPreview}
                 onResizeStart={onPreviewResizeStart}
                 onCollapse={onCollapsePreview}
@@ -405,8 +431,10 @@ export function DevelopmentMainContent({
             groupOptions={groupOptions}
             isRunning={isRunning}
             onChangeDraft={onChangeDraft}
+            onPublish={onPublish}
             onToggle={onToggleSettings}
             onTriggerSavepoint={onTriggerSavepoint}
+            publishPending={publishPending || saving}
             rightPanelTab={rightPanelTab}
             selectedJob={selectedJob}
             setRightPanelTab={setRightPanelTab}

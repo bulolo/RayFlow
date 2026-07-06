@@ -35,6 +35,7 @@ public class FlinkJobStatusWatcher {
 
     private final FlinkJobMapper flinkJobMapper;
     private final FlinkClusterService flinkClusterService;
+    private final FlinkJobExecutionService flinkJobExecutionService;
     private final NotificationChannelService notificationChannelService;
 
     @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
@@ -53,9 +54,11 @@ public class FlinkJobStatusWatcher {
 
     public FlinkJobStatusWatcher(FlinkJobMapper flinkJobMapper,
                                  FlinkClusterService flinkClusterService,
+                                 FlinkJobExecutionService flinkJobExecutionService,
                                  NotificationChannelService notificationChannelService) {
         this.flinkJobMapper = flinkJobMapper;
         this.flinkClusterService = flinkClusterService;
+        this.flinkJobExecutionService = flinkJobExecutionService;
         this.notificationChannelService = notificationChannelService;
     }
 
@@ -119,13 +122,14 @@ public class FlinkJobStatusWatcher {
         }
 
         FlinkRestClient restClient = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs);
-        Map<String, Object> detail = restClient.getJobDetail(job.getFlinkJobId());
-        if (detail == null || !detail.containsKey("state")) {
+        String flinkState = restClient.getJobState(job.getFlinkJobId());
+        if (flinkState == null || flinkState.isBlank()) {
             return;
         }
 
-        String flinkState = String.valueOf(detail.get("state"));
         String mappedState = mapFlinkStatus(flinkState);
+        String errorLog = "FAILED".equals(mappedState) ? restClient.getJobExceptionLog(job.getFlinkJobId()) : null;
+        flinkJobExecutionService.syncStatus(job.getCurrentExecutionId(), mappedState, errorLog);
 
         if (!mappedState.equals(job.getStatus())) {
             String previousStatus = job.getStatus();
@@ -205,13 +209,6 @@ public class FlinkJobStatusWatcher {
 
     public void invalidateAllClusterCache() {
         clusterCache.clear();
-    }
-
-    private static boolean isTerminalStatus(String status) {
-        return "FINISHED".equals(status)
-                || "FAILED".equals(status)
-                || "CANCELED".equals(status)
-                || "SUSPENDED".equals(status);
     }
 
     /**

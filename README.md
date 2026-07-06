@@ -4,7 +4,7 @@
  
 **企业级 Flink SQL/JAR 流批一体数据资产开发运维平台**
  
-RayFlow 是一个面向流处理与流式数据湖的统一开发与任务管理平台，提供 Apache Flink 作业全生命周期编排、Apache Fluss 极速实时流通道以及 Apache Paimon 冰川数据湖的集中式管理入口，全面释放流湖仓一体化数据潜能。
+RayFlow 是一个面向流处理与流式数据湖的统一开发与任务管理平台，提供 Apache Flink 作业全生命周期编排、Apache Fluss 极速实时流通道以及 Apache Paimon 数据湖的集中式管理入口，全面释放流湖仓一体化数据潜能。
  
 [![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3+-6DB33F?logo=spring-boot)](https://spring.io/)
 [![Next.js](https://img.shields.io/badge/Next.js-16.1+-000000?logo=next.js)](https://nextjs.org/)
@@ -47,7 +47,7 @@ RayFlow 是一个面向流处理与流式数据湖的统一开发与任务管理
 ### 2026-07-01 🌟 初始版本发布 (v0.0.1)
 - **💻 流计算开发设计器**：
   - 基于 Flink SQL 的语法编辑器，支持实时语法提示与高亮，支持一键 SQL 格式化。
-  - 纯图标（Icon-only）精致交互工具栏，浅色高对比，集成保存、格式化、查询预览（`Eye` 图标）、运行等核心指令。
+  - 纯图标（Icon-only）精致交互工具栏，浅色高对比，集成保存、格式化、调试预览（`Eye` 图标）、运行草稿、发布等核心指令。
   - 代码编辑器（CodeMirror）左侧行号与背景进行亮色强力定制，视觉层级高清晰。
 - **⚙️ 极简面板折叠与双向对齐交互**：
   - 统一了左侧栏（目录树/变量）、右侧栏（配置面板）和底部栏（结果/输出）的折叠收纳与展开逻辑：点击已高亮的 Tab 一键折叠收缩；点击未激活 Tab 切换并自动重拉展开。
@@ -63,7 +63,7 @@ RayFlow 是一个面向流处理与流式数据湖的统一开发与任务管理
   - 智能对接 Flink 2.2.1 路由规范。处于运行态（`RUNNING`）的作业自动路由至 `/#/job/running/` 详情；处于完成态（`FINISHED` 等）的作业自动路由至 `/#/job/completed/` 详情。
 - **🌊 Fluss & Paimon 湖仓集成**：
   - Fluss Topic 集中式管控，支持快速查看 Topic 列表、创建时间、Schema 元数据信息以及流数据分区情况。
-  - 支持 Paimon 冰川数据湖 Catalog 统一挂载，通过树形节点探索数据湖分区、物理 Schema 及表元数据，打通流计算与流式数据湖的查看壁绘。
+  - 支持 Paimon 数据湖 Catalog 统一挂载，通过树形节点探索数据湖分区、物理 Schema 及表元数据，打通流计算与流式数据湖的查看壁绘。
 
 ---
  
@@ -99,7 +99,7 @@ RayFlow 是一个面向流处理与流式数据湖的统一开发与任务管理
     </td>
     <td width="50%">
       <img src="./frontend/docs/docs/public/screenshots/4.png" alt="Paimon Catalog 数据湖探索">
-      <p align="center"><b>Paimon Catalog 数据湖探索</b><br>冰川湖仓 Catalog 层级节点树与物理元数据深度探索</p>
+      <p align="center"><b>Paimon Catalog 数据湖探索</b><br>湖仓 Catalog 层级节点树与物理元数据深度探索</p>
     </td>
   </tr>
 </table>
@@ -120,7 +120,7 @@ RayFlow 是一个面向流处理与流式数据湖的统一开发与任务管理
 
 ### 🎯 开发设计器 (SQL/JAR 开发)
 - **📝 SQL 可视化编排**: 基于 Flink SQL 的语法编辑器，支持实时语法提示与高亮，支持一键 SQL 格式化。
-- **📊 独立工具栏**: 纯图标（Icon-only）精致交互按钮，浅色高对比，集成保存、格式化、查询预览（`Eye`图标）、运行等核心指令。
+- **📊 独立工具栏**: 纯图标（Icon-only）精致交互按钮，浅色高对比，集成保存、格式化、调试预览（`Eye`图标）、运行草稿、发布等核心指令。
 - **🔒 变量管理**: 侧边栏独立的变量管理面板，使用 `${var_name}` 机制实现 SQL 占位与热加载替换，防范硬编码风险。
 - **📦 JAR 依赖选择**: SQL 作业可选择资源中心 JAR 依赖；JAR 作业可选择资源中心 S3 JAR 作为主程序包。
 - **🗂️ 层级目录结构**: 支持拖拽排序及层级维护，目录树与运维列表状态全自动实时刷新同步。
@@ -132,7 +132,7 @@ RayFlow 是一个面向流处理与流式数据湖的统一开发与任务管理
 
 ### 🌊 湖仓一体管理 (Lakehouse)
 - **🌊 Fluss 流通道**: Fluss Topic 物理分区、Schema 结构、数据表结构的一键挂载与速览。
-- **❄️ Paimon 冰川湖**: Paimon Catalog 层级节点可视化，提供流湖数据离线沉降与批流一体探索的统一数据入口。
+- **❄️ Paimon 湖**: Paimon Catalog 层级节点可视化，提供流湖数据离线沉降与批流一体探索的统一数据入口。
 
 ---
  
