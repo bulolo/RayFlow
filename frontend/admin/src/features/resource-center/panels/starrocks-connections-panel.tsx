@@ -19,8 +19,7 @@ import {
   usePreviewStarRocksObject,
   useUpdateStarRocksConnection,
 } from '@/shared/api/generated';
-import { Button, ConfirmModal, Field, Modal, Tooltip } from '@/components/ui';
-import { SqlCodeEditor } from '@/features/development/components/sql-editor';
+import { Button, ConfirmModal, Field, Modal, Tooltip, SqlCodeEditor } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {

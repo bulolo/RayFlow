@@ -2,7 +2,7 @@
 
 import { Info, Lock, RotateCcw } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Button } from '@/components/ui';
+import { Button, SectionHeader } from '@/components/ui';
 import {
   buildPermissionDefaults,
   PERMISSION_GROUPS,
@@ -10,7 +10,6 @@ import {
   type PermissionCap,
   type PermissionRole,
 } from '@/features/settings/config';
-import { SectionHeader } from '@/features/settings/components/sections';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 

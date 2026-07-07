@@ -13,9 +13,8 @@ import {
   useUpdateUser,
 } from '@/shared/api/generated';
 import { useTenantStore } from '@/stores/tenant-store';
-import { Badge, Button, ConfirmModal, Field, SelectField } from '@/components/ui';
+import { Badge, Button, ConfirmModal, Field, SelectField, SectionCard, SectionHeader } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
-import { SectionCard, SectionHeader } from '@/features/settings/components/sections';
 
 export function Users() {
   const selectedOrg = useTenantStore((state) => state.selectedOrg);

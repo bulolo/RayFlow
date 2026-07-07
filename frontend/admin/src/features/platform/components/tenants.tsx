@@ -12,9 +12,8 @@ import {
 } from '@/shared/api/generated';
 import { isPlatformSuperAdmin } from '@/shared/auth/roles';
 import { useAuthStore } from '@/stores/auth-store';
-import { Badge, Button, Card as UiCard, ConfirmModal, Field, SelectField, Textarea } from '@/components/ui';
+import { Badge, Button, Card as UiCard, ConfirmModal, Field, SelectField, Textarea, SectionCard, SectionHeader } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
-import { SectionCard, SectionHeader } from '@/features/settings/components';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 
 type TenantForm = Omit<Required<TenantRequest>, 'status' | 'description'> & {

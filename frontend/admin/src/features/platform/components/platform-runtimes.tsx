@@ -5,8 +5,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { Activity } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataTable } from '@/components/data-display/data-table';
-import { Button, Badge } from '@/components/ui';
-import { SectionCard, SectionHeader } from '@/features/settings/components';
+import { Button, Badge, SectionCard, SectionHeader } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
 import {
   type FlinkRuntimeResponse,

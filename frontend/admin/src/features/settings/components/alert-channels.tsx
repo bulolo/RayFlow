@@ -3,9 +3,8 @@
 import { useState } from 'react';
 import { ArrowLeft, Bell, Loader2, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Badge, Button, ConfirmModal, Toggle } from '@/components/ui';
+import { Badge, Button, ConfirmModal, Toggle, SectionCard, SectionHeader } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
-import { SectionCard, SectionHeader } from '@/features/settings/components/sections';
 import {
   type NotificationChannelRequest,
   type NotificationChannelResponse,

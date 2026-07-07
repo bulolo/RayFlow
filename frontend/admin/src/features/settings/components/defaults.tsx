@@ -3,8 +3,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Button, Toggle } from '@/components/ui';
-import { SectionCard, SectionHeader, SectionRow } from '@/features/settings/components/sections';
+import { Button, Toggle, SectionCard, SectionHeader, SectionRow } from '@/components/ui';
 import {
   getGetSystemDefaultsQueryKey,
   type SystemDefaultsRequest,

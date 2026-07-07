@@ -23,7 +23,7 @@ import {
   formFromFlinkRuntime,
   normalizeFlinkRuntimeForm,
 } from '@/features/resource-center/lib/resource-center-forms';
-import { useRuntimeSettings } from '@/features/settings/hooks';
+import { useRuntimeSettings } from '../hooks/use-runtime-settings';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';

@@ -3,8 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2, Save, Send } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button, Field, Textarea, Toggle } from '@/components/ui';
-import { SectionCard, SectionHeader } from '@/features/settings/components/sections';
+import { Button, Field, Textarea, Toggle, SectionCard, SectionHeader } from '@/components/ui';
 import {
   getGetModelProviderConfigQueryKey,
   type ModelProviderConfigRequest,
