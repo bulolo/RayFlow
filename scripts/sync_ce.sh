@@ -113,16 +113,19 @@ log_success "代码覆盖完成。"
 # ------------------------------------------------------------------------------
 section_title "Step 2: 彻底清除开源版本 (CE) 专属私有脚本"
 
-# 专属文件 (不需要推送到 GitHub)
 PURGE_FILES=(
     "scripts/sync_ce.sh"
     "scripts/publish_ce_github.sh"
     "scripts/migrate_streampark_jobs.py"
     "scripts/init-test.sql"
+    "frontend/website"
 )
 
 for file in "${PURGE_FILES[@]}"; do
-    if [[ -f "$file" ]]; then
+    if [[ -d "$file" ]]; then
+        rm -rf "$file"
+        log_info "  - [🗑️ 删除私有目录] $file"
+    elif [[ -f "$file" ]]; then
         rm -f "$file"
         log_info "  - [🗑️ 删除私有脚本] $file"
     fi
