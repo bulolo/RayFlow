@@ -99,23 +99,6 @@ services:
       - ./frontend/docs:/app
       - /app/node_modules
 
-  # Website Portal (Next.js)
-  website:
-    profiles:
-      - website
-    build:
-      context: ./frontend/website
-      dockerfile: Dockerfile.dev
-    container_name: rayflow_website_dev
-    command: sh -c "pnpm config set registry https://registry.npmmirror.com && pnpm install && pnpm dev -- -H 0.0.0.0"
-    restart: unless-stopped
-    ports:
-      - "8004:8004"
-    volumes:
-      - ./frontend/website:/app
-      - /app/node_modules
-      - /app/.next
-
   # PostgreSQL
   postgres:
     image: postgres:16-alpine
