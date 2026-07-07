@@ -23,7 +23,7 @@ fi
 echo "================================================"
 # 使用 🐟 呼应 RayFlow 品牌特色
 echo "  🐟 RayFlow 开源仓库同步工具"
-echo "  origin/main (Codeup) → github/main (GitHub)"
+echo "  origin/${SRC_BRANCH} (Codeup) → ${GITHUB_REMOTE}/${GITHUB_BRANCH} (GitHub)"
 echo "================================================"
 
 # ---- 前置检查 ----
@@ -54,7 +54,7 @@ echo "[2/3] 变更摘要统计..."
 echo ""
 
 SRC_COMMIT=$(git rev-parse "origin/${SRC_BRANCH}")
-echo "   origin/main (Codeup) 最新提交: $(git log -1 --format='%h %s' origin/${SRC_BRANCH})"
+echo "   origin/${SRC_BRANCH} (Codeup) 最新提交: $(git log -1 --format='%h %s' origin/${SRC_BRANCH})"
 
 if git rev-parse --verify "${GITHUB_REMOTE}/${GITHUB_BRANCH}" >/dev/null 2>&1; then
     GITHUB_COMMIT=$(git rev-parse "${GITHUB_REMOTE}/${GITHUB_BRANCH}")
@@ -82,7 +82,7 @@ if [ "$DRY_RUN" = "true" ]; then
     echo "[DRY RUN] 预览完毕，跳过推送操作。"
     echo "   实际推送指令: git push $GITHUB_REMOTE origin/${SRC_BRANCH}:refs/heads/${GITHUB_BRANCH}"
 else
-    echo "正在将 Codeup origin/main 推送到 GitHub ${GITHUB_REMOTE}/${GITHUB_BRANCH}..."
+    echo "正在将 Codeup origin/${SRC_BRANCH} 推送到 GitHub ${GITHUB_REMOTE}/${GITHUB_BRANCH}..."
     echo ""
     read -p "❓ 确认同步推送此版本到 GitHub？(y/N): " CONFIRM
     if [ "$CONFIRM" = "y" ] || [ "$CONFIRM" = "Y" ]; then
