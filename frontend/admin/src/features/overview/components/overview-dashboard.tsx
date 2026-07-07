@@ -118,9 +118,9 @@ export function OverviewDashboard() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {loadError ? (
-        <Card className="flex items-center justify-between gap-4 border-amber-200 bg-amber-50 px-4 py-3">
+        <Card className="flex items-center justify-between gap-4 border-amber-200 bg-amber-50 px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
             <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
             <div className="min-w-0">
@@ -137,14 +137,14 @@ export function OverviewDashboard() {
         </Card>
       ) : null}
 
-      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <MetricCard icon={Activity} label="作业总数" value={currentJobs.length} sub="当前纳管 Flink 作业" />
         <MetricCard icon={Play} label="运行中" value={runningJobs.length} sub="正在运行时执行" tone="success" />
         <MetricCard icon={AlertTriangle} label="异常作业" value={failedJobs.length} sub="需要优先处理" tone={failedJobs.length ? 'danger' : 'neutral'} />
         <MetricCard icon={ShieldCheck} label="SQL Gateway" value={`${reachableGateways.length}/${clusterRows.length}`} sub="可用于 SQL 提交与预览" tone="success" />
       </section>
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card className="overflow-hidden">
           <SectionTitle
             action={(
@@ -168,7 +168,7 @@ export function OverviewDashboard() {
           </div>
         </Card>
 
-        <div className="space-y-3">
+        <div className="space-y-4">
           <Card className="overflow-hidden">
             <SectionTitle
               action={<Badge tone={healthyClusters.length === clusterRows.length && clusterRows.length ? 'success' : 'warning'}>{healthyClusters.length}/{clusterRows.length}</Badge>}
@@ -185,7 +185,7 @@ export function OverviewDashboard() {
             </div>
           </Card>
 
-          <Card className="p-4">
+          <Card className="p-5 bg-white">
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-sm font-bold text-foreground">运行分布</div>
@@ -193,7 +193,7 @@ export function OverviewDashboard() {
               </div>
               <Badge tone="neutral">{currentJobs.length} 个作业</Badge>
             </div>
-            <div className="mt-3 space-y-2.5">
+            <div className="mt-4 space-y-3">
               <StatusLine label="运行中" value={runningJobs.length} total={currentJobs.length} tone="bg-emerald-500" />
               <StatusLine label="异常" value={failedJobs.length} total={currentJobs.length} tone="bg-rose-500" />
               <StatusLine label="已创建" value={createdJobs.length} total={currentJobs.length} tone="bg-amber-500" />
@@ -216,7 +216,7 @@ function SectionTitle({
   title: string;
 }) {
   return (
-    <div className="flex min-h-12 items-center justify-between gap-4 border-b border-border-subtle px-4 py-2.5">
+    <div className="flex min-h-14 items-center justify-between gap-4 border-b border-border-subtle px-5 py-3">
       <div className="min-w-0">
         <div className="text-sm font-bold text-foreground">{title}</div>
         {description ? <div className="mt-0.5 truncate text-xs text-muted-foreground">{description}</div> : null}
@@ -248,12 +248,12 @@ function MetricCard({
   };
 
   return (
-    <Card className="p-3.5">
+    <Card className="p-4 bg-white">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-xs font-semibold text-muted-foreground">{label}</div>
           <div className="mt-1 text-2xl font-bold tracking-tight text-foreground">{value}</div>
-          <div className="mt-1 truncate text-[11px] font-medium text-muted-foreground">{sub}</div>
+          <div className="mt-1.5 truncate text-[11px] font-medium text-muted-foreground">{sub}</div>
         </div>
         <div className={`shrink-0 rounded-lg border p-2 ${styles[tone]}`}>
           <Icon className="h-4 w-4" />
@@ -267,21 +267,23 @@ function JobRow({ job }: { job: FlinkJobResponse }) {
   const isRunning = job.status === 'RUNNING';
 
   return (
-    <Link href="/development" className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-slate-50">
+    <Link href="/development" className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-slate-50">
       <div className="flex min-w-0 items-center gap-3">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-primary/10 bg-primary/5 text-primary">
           {isRunning ? <Activity className="h-4 w-4" /> : <Clock3 className="h-4 w-4" />}
         </div>
         <div className="min-w-0">
           <div className="truncate text-sm font-bold text-foreground">{job.jobName || '未命名作业'}</div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-muted-foreground">
+          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
             <span>{jobTypeLabel(job.jobType)}</span>
+            <span className="text-slate-300 select-none">·</span>
             <span>并行度 {job.parallelism ?? 1}</span>
+            <span className="text-slate-300 select-none">·</span>
             <span>{submitTypeLabel(job.submitType)}</span>
           </div>
         </div>
       </div>
-      <Badge tone={statusTone(job.status)}>{jobStatusLabel(job.status)}</Badge>
+      <Badge tone={statusTone(job.status)} className="font-semibold">{jobStatusLabel(job.status)}</Badge>
     </Link>
   );
 }
@@ -295,7 +297,7 @@ function RuntimeRow({ runtime }: { runtime: FlinkRuntimeResponse }) {
         : 'neutral';
 
   return (
-    <div className="px-4 py-3">
+    <div className="px-5 py-3.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -308,10 +310,10 @@ function RuntimeRow({ runtime }: { runtime: FlinkRuntimeResponse }) {
           </div>
           <div className="mt-1 truncate text-xs font-medium text-muted-foreground">{runtime.address || runtime.clusterType || '暂无地址'}</div>
         </div>
-        <Badge tone={statusTone(runtime.status)}>{runtimeStatusLabel(runtime.status)}</Badge>
+        <Badge tone={statusTone(runtime.status)} className="font-semibold">{runtimeStatusLabel(runtime.status)}</Badge>
       </div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-2">
-        <Badge tone={gatewayTone}>{gatewayStatusLabel(runtime.gatewayStatus)}</Badge>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Badge tone={gatewayTone} className="font-semibold">{gatewayStatusLabel(runtime.gatewayStatus)}</Badge>
         {runtime.flinkVersion ? <span className="text-xs font-semibold text-muted-foreground">Flink {runtime.flinkVersion}</span> : null}
       </div>
     </div>
@@ -335,7 +337,9 @@ function StatusLine({
     <div>
       <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-muted-foreground">
         <span>{label}</span>
-        <span>{value}</span>
+        <span className="font-semibold text-slate-700">
+          {value} <span className="text-[10px] text-muted-foreground font-normal">({percent}%)</span>
+        </span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-slate-100">
         <div className={`h-full rounded-full ${tone}`} style={{ width: `${percent}%` }} />
@@ -354,7 +358,7 @@ function EmptyState({
   title: string;
 }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-5">
+    <div className="flex items-center gap-3 px-5 py-6">
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
         <Icon className="h-4 w-4" />
       </div>
@@ -368,24 +372,24 @@ function EmptyState({
 
 function OverviewLoading() {
   return (
-    <div className="space-y-3">
-      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="space-y-4">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {overviewMetricSkeletons.map((_, index) => (
-          <Card key={index} className="p-3.5">
+          <Card key={index} className="p-4 bg-white">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="h-3 w-20 animate-pulse rounded bg-slate-100" />
                 <div className="mt-3 h-8 w-14 animate-pulse rounded bg-slate-200" />
-                <div className="mt-3 h-3 w-32 max-w-full animate-pulse rounded bg-slate-100" />
+                <div className="mt-3.5 h-3 w-32 max-w-full animate-pulse rounded bg-slate-100" />
               </div>
               <div className="h-9 w-9 shrink-0 animate-pulse rounded-lg border border-slate-100 bg-slate-50" />
             </div>
           </Card>
         ))}
       </section>
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card className="overflow-hidden">
-          <div className="flex min-h-12 items-center justify-between gap-4 border-b border-border-subtle px-4 py-2.5">
+          <div className="flex min-h-14 items-center justify-between gap-4 border-b border-border-subtle px-5 py-3">
             <div className="min-w-0">
               <div className="h-4 w-20 animate-pulse rounded bg-slate-200" />
               <div className="mt-2 h-3 w-36 animate-pulse rounded bg-slate-100" />
@@ -394,7 +398,7 @@ function OverviewLoading() {
           </div>
           <div className="divide-y divide-border-subtle">
             {overviewJobSkeletons.map((_, index) => (
-              <div key={index} className="flex items-center justify-between gap-4 px-4 py-3">
+              <div key={index} className="flex items-center justify-between gap-4 px-5 py-3.5">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <div className="h-8 w-8 shrink-0 animate-pulse rounded-lg bg-slate-100" />
                   <div className="min-w-0 flex-1">
@@ -412,9 +416,9 @@ function OverviewLoading() {
           </div>
         </Card>
 
-        <div className="space-y-3">
+        <div className="space-y-4">
           <Card className="overflow-hidden">
-            <div className="flex min-h-12 items-center justify-between gap-4 border-b border-border-subtle px-4 py-2.5">
+            <div className="flex min-h-14 items-center justify-between gap-4 border-b border-border-subtle px-5 py-3">
               <div className="min-w-0">
                 <div className="h-4 w-20 animate-pulse rounded bg-slate-200" />
                 <div className="mt-2 h-3 w-32 animate-pulse rounded bg-slate-100" />
@@ -423,7 +427,7 @@ function OverviewLoading() {
             </div>
             <div className="divide-y divide-border-subtle">
               {overviewRuntimeSkeletons.map((_, index) => (
-                <div key={index} className="px-4 py-3">
+                <div key={index} className="px-5 py-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="h-4 animate-pulse rounded bg-slate-200" style={{ width: `${index % 2 === 0 ? 64 : 48}%` }} />
@@ -431,7 +435,7 @@ function OverviewLoading() {
                     </div>
                     <div className="h-6 w-14 shrink-0 animate-pulse rounded-full bg-slate-100" />
                   </div>
-                  <div className="mt-2 flex gap-2">
+                  <div className="mt-2.5 flex gap-2">
                     <div className="h-6 w-20 animate-pulse rounded-full bg-slate-100" />
                     <div className="h-3 w-16 self-center animate-pulse rounded bg-slate-100" />
                   </div>
@@ -440,7 +444,7 @@ function OverviewLoading() {
             </div>
           </Card>
 
-          <Card className="p-4">
+          <Card className="p-5 bg-white">
             <div className="flex items-center justify-between">
               <div>
                 <div className="h-4 w-20 animate-pulse rounded bg-slate-200" />
@@ -448,7 +452,7 @@ function OverviewLoading() {
               </div>
               <div className="h-6 w-16 animate-pulse rounded-full bg-slate-100" />
             </div>
-            <div className="mt-3 space-y-2.5">
+            <div className="mt-4 space-y-3">
               {overviewStatusSkeletons.map((_, index) => (
                 <div key={index}>
                   <div className="mb-1.5 flex items-center justify-between">
