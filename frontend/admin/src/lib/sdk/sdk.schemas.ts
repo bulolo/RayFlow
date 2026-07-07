@@ -508,7 +508,7 @@ export interface FlinkRuntimeRequest {
   image?: string;
   /** @pattern IfNotPresent|Always|Never */
   imagePullPolicy?: string;
-  /** @pattern CLUSTER_IP|NODE_PORT|LOAD_BALANCER|INGRESS */
+  /** @pattern CLUSTER_IP|NODE_PORT|LOAD_BALANCER */
   serviceExposureType?: string;
   kubeConfigRef?: string;
   podTemplate?: string;
@@ -1969,4 +1969,3 @@ export type GetFlinkCheckpoints500 = { [key: string]: unknown };
 export type GetCurrentUser400 = { [key: string]: unknown };
 
 export type GetCurrentUser500 = { [key: string]: unknown };
-

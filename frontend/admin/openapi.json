@@ -7641,7 +7641,7 @@
             "type": "string"
           },
           "serviceExposureType": {
-            "pattern": "CLUSTER_IP|NODE_PORT|LOAD_BALANCER|INGRESS",
+            "pattern": "CLUSTER_IP|NODE_PORT|LOAD_BALANCER",
             "type": "string"
           },
           "kubeConfigRef": {

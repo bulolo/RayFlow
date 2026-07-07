@@ -2,6 +2,7 @@ package com.rayflow.server.service;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.service.submit.SqlRunnerJarResolver;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,7 @@ public class FlinkJobImagePublisher {
     private final ImageRegistryConfigService imageRegistryConfigService;
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
     private final ImageBuildWorkerClient workerClient;
+    private final FlinkClusterService flinkClusterService;
 
     @Value("${rayflow.flink.builtin-runtime.image:flink:2.2.1}")
     private String defaultFlinkImage;
@@ -88,7 +90,7 @@ public class FlinkJobImagePublisher {
                 job.getContent(),
                 job.getJobName(),
                 versionNo,
-                defaultFlinkImage,
+                resolveFlinkBaseImage(job),
                 runnerJarBase64,
                 insecure,
                 buildProxy
@@ -110,5 +112,15 @@ public class FlinkJobImagePublisher {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                     "读取 SQL Runner JAR 失败: " + e.getMessage(), e);
         }
+    }
+
+    private String resolveFlinkBaseImage(FlinkJob job) {
+        if (job.getClusterId() != null) {
+            FlinkCluster cluster = flinkClusterService.getById(job.getClusterId());
+            if (cluster != null && StringUtils.hasText(cluster.getImage())) {
+                return cluster.getImage().trim();
+            }
+        }
+        return defaultFlinkImage;
     }
 }

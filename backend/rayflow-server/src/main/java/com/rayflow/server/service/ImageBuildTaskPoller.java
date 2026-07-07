@@ -2,7 +2,6 @@ package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rayflow.server.mapper.FlinkJobVersionMapper;
-import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobVersion;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -82,14 +81,8 @@ public class ImageBuildTaskPoller {
         version.setImagePublishLog(truncateLog(status.getLog()));
         flinkJobVersionMapper.updateById(version);
 
-        // On success, also update the job's applicationImage so it's ready for submission
         if ("SUCCEEDED".equals(workerStatus) && StringUtils.hasText(status.getImageUri())) {
-            FlinkJob job = flinkJobService.getById(version.getJobId());
-            if (job != null && !status.getImageUri().equals(job.getApplicationImage())) {
-                job.setApplicationImage(status.getImageUri());
-                flinkJobService.updateById(job);
-                log.info("[build-poller] updated job applicationImage: jobId={} image={}", job.getId(), status.getImageUri());
-            }
+            flinkJobService.markVersionImagePublished(version, status.getImageUri(), status.getImageDigest(), truncateLog(status.getLog()));
         }
 
         log.info("[build-poller] taskId={} finished with status={} versionId={} imageUri={}",
