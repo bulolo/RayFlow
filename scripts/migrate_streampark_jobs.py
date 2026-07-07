@@ -12,6 +12,7 @@ import base64
 import csv
 import json
 import os
+import re
 import subprocess
 import sys
 import zlib
@@ -277,6 +278,19 @@ def read_source_variables(variable_names: list[str]) -> list[SourceVariable]:
     return variables
 
 
+def extract_variable_names(jobs: list[SourceJob]) -> list[str]:
+    names: set[str] = set()
+    for job in jobs:
+        names.update(match.strip() for match in re.findall(r"\$\{([^}]+)}", job.decoded_sql) if match.strip())
+    extra_names = [
+        name.strip()
+        for name in os.getenv("SOURCE_VARIABLE_NAMES", "").split(",")
+        if name.strip()
+    ]
+    names.update(extra_names)
+    return sorted(names)
+
+
 def resolve_target_context() -> TargetContext:
     tenant_slug = env("TARGET_TENANT_SLUG", "default")
     tenant_rows = psql_query(
@@ -482,9 +496,11 @@ def main() -> int:
     if on_conflict not in {"skip", "update"}:
         raise SystemExit("ON_CONFLICT must be skip or update")
 
-    source_variable_names = ["paimon-catalog"]
     jobs = read_source_jobs(tag)
+    source_variable_names = extract_variable_names(jobs)
     variables = read_source_variables(source_variable_names)
+    found_variable_names = {variable.variable_name for variable in variables}
+    missing_variable_names = [name for name in source_variable_names if name not in found_variable_names]
     context = resolve_target_context()
     existing = existing_jobs(context, [job.job_name for job in jobs])
     existing_variable_rows = existing_variables(context, [variable.variable_name for variable in variables])
@@ -512,6 +528,7 @@ def main() -> int:
         "variables": {
             "source_names": source_variable_names,
             "source_count": len(variables),
+            "missing_source_names": missing_variable_names,
             "to_insert": len(variables_to_insert),
             "to_update": 0 if on_conflict == "skip" else len(variables_to_update),
             "to_skip": len(variables_to_update) if on_conflict == "skip" else 0,

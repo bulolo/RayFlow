@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Columns3, Database, DatabaseZap, Eye, FileText, Play, RefreshCw, Search, Table2 } from 'lucide-react';
 import {
   type StarRocksConnectionRequest,
@@ -707,76 +707,88 @@ function StarRocksObjectOperationsPanel({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        <OperationCard
-          title="刷新物化视图"
-          description={isMaterializedView ? '按物化视图默认策略触发一次刷新。' : '仅物化视图支持。'}
-          actionLabel="刷新"
-          disabled={disabled || !isMaterializedView}
-          onAction={() => executeSafe(`REFRESH MATERIALIZED VIEW ${qualifiedName};`, '物化视图刷新已提交')}
-        />
-        <OperationCard
-          title="强制刷新"
-          description={isMaterializedView ? '追加 FORCE，强制触发物化视图刷新。' : '仅物化视图支持。'}
-          actionLabel="强制刷新"
-          disabled={disabled || !isMaterializedView}
-          onAction={() => executeSafe(`REFRESH MATERIALIZED VIEW ${qualifiedName} FORCE;`, '物化视图强制刷新已提交')}
-        />
-        <OperationCard
-          title="全量刷新"
-          description={isMaterializedView ? '全量刷新模板，适合需要重算全部数据的场景。' : '仅物化视图支持。'}
-          actionLabel="全量刷新"
-          disabled={disabled || !isMaterializedView}
-          onAction={() => executeSafe(`REFRESH MATERIALIZED VIEW ${qualifiedName} COMPLETE;`, '物化视图全量刷新已提交')}
-        />
-        <OperationCard
-          title="按分区刷新"
-          description="填写分区起止范围后直接执行。"
-          actionLabel="执行分区刷新"
-          disabled={disabled || !isMaterializedView || !partitionStart.trim() || !partitionEnd.trim()}
-          onAction={() => executeSafe(
-            `REFRESH MATERIALIZED VIEW ${qualifiedName} PARTITION START("${partitionStart.trim()}") END("${partitionEnd.trim()}");`,
-            '物化视图分区刷新已提交',
-          )}
-        />
-        <OperationCard
-          title="清空表"
-          description={isView || isMaterializedView ? '视图/物化视图不支持清空。' : '危险操作：清空表数据。'}
-          actionLabel="准备清空"
-          tone="danger"
-          disabled={disabled || isView || isMaterializedView}
-          onAction={() => setPendingDanger({ label: '确认清空表', sql: `TRUNCATE TABLE ${qualifiedName};`, successMessage: '表数据已清空' })}
-        />
-        <OperationCard
-          title="删除对象"
-          description="危险操作：删除当前表、视图或物化视图。"
-          actionLabel="准备删除"
-          tone="danger"
-          disabled={disabled}
-          onAction={() => setPendingDanger({ label: '确认删除对象', sql: dropSql, successMessage: '对象已删除' })}
-        />
-      </div>
-
-      {isMaterializedView ? (
-        <div className="rounded-lg border border-border-subtle bg-slate-50 p-4">
-          <div className="text-sm font-bold text-slate-900">分区刷新参数</div>
-          <div className="mt-1 text-xs font-semibold text-slate-500">用于“按分区刷新”，格式按 StarRocks 分区定义填写，例如日期分区可填 2026-01-01 到 2026-01-02。</div>
-          <div className="mt-3 grid gap-3 md:grid-cols-2">
-            <Field
-              label="START"
-              value={partitionStart}
-              onChange={(event) => setPartitionStart(event.target.value)}
-              placeholder="2026-01-01"
+      <OperationSection
+        description={isMaterializedView ? '物化视图刷新相关维护操作集中在这里。' : '当前对象不是物化视图，刷新维护不可用。'}
+        title="刷新维护"
+      >
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="grid gap-3 md:grid-cols-3">
+            <OperationCard
+              title="全量刷新"
+              description={isMaterializedView ? '重算物化视图全量数据。' : '仅物化视图支持。'}
+              actionLabel="全量刷新"
+              disabled={disabled || !isMaterializedView}
+              onAction={() => executeSafe(`REFRESH MATERIALIZED VIEW ${qualifiedName} COMPLETE;`, '物化视图全量刷新已提交')}
             />
-            <Field
-              label="END"
-              value={partitionEnd}
-              onChange={(event) => setPartitionEnd(event.target.value)}
-              placeholder="2026-01-02"
+            <OperationCard
+              title="强制刷新"
+              description={isMaterializedView ? '忽略常规判断，强制触发刷新。' : '仅物化视图支持。'}
+              actionLabel="强制刷新"
+              disabled={disabled || !isMaterializedView}
+              onAction={() => executeSafe(`REFRESH MATERIALIZED VIEW ${qualifiedName} FORCE;`, '物化视图强制刷新已提交')}
+            />
+            <OperationCard
+              title="取消刷新"
+              description={isMaterializedView ? '取消当前物化视图刷新任务。' : '仅物化视图支持。'}
+              actionLabel="取消刷新"
+              disabled={disabled || !isMaterializedView}
+              onAction={() => executeSafe(`CANCEL REFRESH MATERIALIZED VIEW ${qualifiedName};`, '物化视图刷新已取消')}
             />
           </div>
+          <div className="rounded-lg border border-border-subtle bg-slate-50 p-4">
+            <div className="text-sm font-bold text-slate-900">按分区刷新</div>
+            <div className="mt-1 text-xs font-semibold text-slate-500">填写分区起止范围后直接执行。格式按 StarRocks 分区定义填写，例如日期分区可填 2026-01-01 到 2026-01-02。</div>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <Field
+                label="START"
+                value={partitionStart}
+                onChange={(event) => setPartitionStart(event.target.value)}
+                placeholder="2026-01-01"
+              />
+              <Field
+                label="END"
+                value={partitionEnd}
+                onChange={(event) => setPartitionEnd(event.target.value)}
+                placeholder="2026-01-02"
+              />
+            </div>
+            <div className="mt-3 flex justify-end">
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={disabled || !isMaterializedView || !partitionStart.trim() || !partitionEnd.trim()}
+                onClick={() => executeSafe(
+                  `REFRESH MATERIALIZED VIEW ${qualifiedName} PARTITION START("${partitionStart.trim()}") END("${partitionEnd.trim()}");`,
+                  '物化视图分区刷新已提交',
+                )}
+              >
+                执行分区刷新
+              </Button>
+            </div>
+          </div>
         </div>
-      ) : null}
+      </OperationSection>
+
+      <OperationSection description="这些操作会改变或删除当前对象，请确认影响范围后再执行。" title="危险操作">
+        <div className="grid gap-3 md:grid-cols-2">
+          <OperationCard
+            title="清空表"
+            description={isView || isMaterializedView ? '视图/物化视图不支持清空。' : '清空当前表全部数据。'}
+            actionLabel="准备清空"
+            tone="danger"
+            disabled={disabled || isView || isMaterializedView}
+            onAction={() => setPendingDanger({ label: '确认清空表', sql: `TRUNCATE TABLE ${qualifiedName};`, successMessage: '表数据已清空' })}
+          />
+          <OperationCard
+            title="删除对象"
+            description="删除当前表、视图或物化视图。"
+            actionLabel="准备删除"
+            tone="danger"
+            disabled={disabled}
+            onAction={() => setPendingDanger({ label: '确认删除对象', sql: dropSql, successMessage: '对象已删除' })}
+          />
+        </div>
+      </OperationSection>
 
       {pendingDanger ? (
         <div className="rounded-lg border border-rose-200 bg-rose-50 p-4">
@@ -792,6 +804,26 @@ function StarRocksObjectOperationsPanel({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function OperationSection({
+  children,
+  description,
+  title,
+}: {
+  children: ReactNode;
+  description: string;
+  title: string;
+}) {
+  return (
+    <section className="rounded-xl border border-border-subtle bg-white p-4 shadow-sm">
+      <div className="mb-4 border-b border-border-subtle pb-3">
+        <div className="text-sm font-bold text-slate-900">{title}</div>
+        <div className="mt-1 text-xs font-semibold text-slate-500">{description}</div>
+      </div>
+      {children}
+    </section>
   );
 }
 

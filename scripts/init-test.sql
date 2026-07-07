@@ -98,6 +98,38 @@ WHERE NOT EXISTS (
 
 UPDATE rf_variable
 SET
+  variable_name = 'rayflow-paimon-catalog',
+  updated_at = CURRENT_TIMESTAMP
+WHERE variable_name = 'paimon-catalog'
+  AND description = 'Paimon Catalog 默认变量：用于 Flink SQL 作业内快速引入测试 Paimon Catalog'
+  AND tenant_id = :default_tenant_id
+  AND deleted = 0
+  AND NOT EXISTS (
+    SELECT 1
+    FROM rf_variable v
+    WHERE v.variable_name = 'rayflow-paimon-catalog'
+      AND v.tenant_id = :default_tenant_id
+      AND v.deleted = 0
+  );
+
+UPDATE rf_variable
+SET
+  deleted = 1,
+  updated_at = CURRENT_TIMESTAMP
+WHERE variable_name = 'paimon-catalog'
+  AND description = 'Paimon Catalog 默认变量：用于 Flink SQL 作业内快速引入测试 Paimon Catalog'
+  AND tenant_id = :default_tenant_id
+  AND deleted = 0
+  AND EXISTS (
+    SELECT 1
+    FROM rf_variable v
+    WHERE v.variable_name = 'rayflow-paimon-catalog'
+      AND v.tenant_id = :default_tenant_id
+      AND v.deleted = 0
+  );
+
+UPDATE rf_variable
+SET
   variable_value = $paimon_catalog$
 CREATE CATALOG paimon WITH (
   'type' = 'paimon',
@@ -117,7 +149,7 @@ $paimon_catalog$,
   tenant_id = :default_tenant_id,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
-WHERE variable_name = 'paimon-catalog'
+WHERE variable_name = 'rayflow-paimon-catalog'
   AND tenant_id = :default_tenant_id;
 
 INSERT INTO rf_variable (
@@ -127,7 +159,7 @@ INSERT INTO rf_variable (
   tenant_id
 )
 SELECT
-  'paimon-catalog',
+  'rayflow-paimon-catalog',
   $paimon_catalog$
 CREATE CATALOG paimon WITH (
   'type' = 'paimon',
@@ -148,7 +180,7 @@ $paimon_catalog$,
 WHERE NOT EXISTS (
     SELECT 1
     FROM rf_variable v
-    WHERE v.variable_name = 'paimon-catalog'
+    WHERE v.variable_name = 'rayflow-paimon-catalog'
       AND v.tenant_id = :default_tenant_id
   );
 
@@ -855,7 +887,7 @@ SET
 -- 运行前请确认内置 Flink 的 lib 已包含 paimon-flink-2.2-1.4.2.jar 及 S3/Hadoop 依赖。
 SET 'execution.runtime-mode' = 'batch';
 
-${paimon-catalog}
+${rayflow-paimon-catalog}
 
 CREATE DATABASE IF NOT EXISTS rayflow_demo;
 
@@ -926,7 +958,7 @@ SELECT
 -- 运行前请确认内置 Flink 的 lib 已包含 paimon-flink-2.2-1.4.2.jar 及 S3/Hadoop 依赖。
 SET 'execution.runtime-mode' = 'batch';
 
-${paimon-catalog}
+${rayflow-paimon-catalog}
 
 CREATE DATABASE IF NOT EXISTS rayflow_demo;
 
