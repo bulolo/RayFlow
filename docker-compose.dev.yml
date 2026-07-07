@@ -62,10 +62,10 @@ services:
 
   # Docs Site (VitePress)
   docs:
-    image: node:22-alpine
+    build:
+      context: ./frontend/docs
+      dockerfile: Dockerfile.dev
     container_name: rayflow_docs_dev
-    working_dir: /app
-    command: sh -c "corepack enable && pnpm install && pnpm docs:dev --host 0.0.0.0 --port 8003"
     restart: unless-stopped
     ports:
       - "8003:8003"
@@ -159,8 +159,10 @@ services:
       - "8083:8083"
     volumes:
       - ${FLINK_LIB_DIR:-./deploy/docker/flink/custom-lib}:/opt/rayflow/flink-lib:ro
-    command: >
-      bash -c "
+    command:
+      - "bash"
+      - "-c"
+      - |
         find /opt/rayflow/flink-lib -type f -name '*.jar' -exec cp {} /opt/flink/lib/ \; &&
         mkdir -p /opt/flink/plugins/s3-fs-hadoop &&
         cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/ 2>/dev/null || true &&
@@ -168,7 +170,6 @@ services:
         /opt/flink/bin/taskmanager.sh start-foreground &
         /opt/flink/bin/sql-gateway.sh start-foreground &
         wait -n
-      "
     environment:
       - |
         FLINK_PROPERTIES=
