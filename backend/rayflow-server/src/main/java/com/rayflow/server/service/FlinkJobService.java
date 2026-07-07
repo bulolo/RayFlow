@@ -215,7 +215,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
         }
         FlinkJobVersion version = latestVersionRequired(job.getId(), job.getTenantId());
-        assertLatestVersionMatchesJob(job, version);
         return startJob(job, tenantAccessService.requireCurrentTenantId(), version);
     }
 
@@ -228,7 +227,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
         }
         FlinkJobVersion version = latestVersionRequired(job.getId(), tenantId);
-        assertLatestVersionMatchesJob(job, version);
         return startJob(job, tenantId, version);
     }
 
@@ -679,15 +677,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             return job;
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业版本快照解析失败");
-        }
-    }
-
-    private void assertLatestVersionMatchesJob(FlinkJob job, FlinkJobVersion version) {
-        FlinkJob snapshot = readSnapshot(version, job);
-        if (!samePublishDefinition(job, snapshot)) {
-            job.setPublishStatus("OUTDATED");
-            updateById(job);
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前作业存在未发布改动，请先发布最新版本后再运行");
         }
     }
 
