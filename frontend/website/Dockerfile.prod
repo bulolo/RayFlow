@@ -7,7 +7,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ARG NEXT_PUBLIC_DOCS_URL=http://localhost:8003
 ENV NEXT_PUBLIC_DOCS_URL=$NEXT_PUBLIC_DOCS_URL
 
-RUN corepack enable
+ARG PNPM_VERSION=10.25.0
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+RUN npm install -g pnpm@${PNPM_VERSION} --registry=${NPM_REGISTRY} \
+  && pnpm config set registry ${NPM_REGISTRY}
 
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile

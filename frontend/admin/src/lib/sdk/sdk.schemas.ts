@@ -927,6 +927,63 @@ export interface SchedulerExecutionLogResponse {
   createdAt?: string;
 }
 
+export interface SystemInfoConnectionStatus {
+  backend?: string;
+  connection?: string;
+  ping?: boolean;
+  message?: string;
+}
+
+export interface SystemInfoMigrationSummary {
+  enabled?: boolean;
+  currentVersion?: string;
+  currentDescription?: string;
+  success?: boolean;
+}
+
+export interface SystemInfoResourceTypeCount {
+  type?: string;
+  count?: number;
+}
+
+export interface SystemInfoResourceSummary {
+  tenants?: number;
+  users?: number;
+  flinkJobs?: number;
+  schedulerWorkflows?: number;
+  paimonCatalogs?: number;
+  starRocksConnections?: number;
+  flussClusters?: number;
+  lakeResources?: SystemInfoResourceTypeCount[];
+}
+
+export interface SystemInfoSummary {
+  app?: string;
+  version?: string;
+  environment?: string;
+  timezone?: string;
+  javaVersion?: string;
+}
+
+export interface SystemInfoRuntimeSummary {
+  total?: number;
+  platform?: number;
+  tenant?: number;
+  running?: number;
+  unreachable?: number;
+  gatewayRunning?: number;
+  builtinFlinkVersion?: string;
+}
+
+export interface SystemInfoResponse {
+  system?: SystemInfoSummary;
+  database?: SystemInfoConnectionStatus;
+  cache?: SystemInfoConnectionStatus;
+  migration?: SystemInfoMigrationSummary;
+  runtimes?: SystemInfoRuntimeSummary;
+  resources?: SystemInfoResourceSummary;
+}
+
 export interface PaimonCatalogResponse {
   id?: number;
   catalogName?: string;
@@ -1763,6 +1820,10 @@ export type ListSchedulerNodeExecutions500 = { [key: string]: unknown };
 export type ListSchedulerExecutionLogs400 = { [key: string]: unknown };
 
 export type ListSchedulerExecutionLogs500 = { [key: string]: unknown };
+
+export type GetPlatformSystemInfo400 = { [key: string]: unknown };
+
+export type GetPlatformSystemInfo500 = { [key: string]: unknown };
 
 export type ListPaimonDatabasesParams = {
 refresh?: boolean;
