@@ -65,6 +65,42 @@ WHERE NOT EXISTS (
 );
 
 -- ------------------------------------------------------------------------------
+-- 镜像仓库
+-- ------------------------------------------------------------------------------
+
+UPDATE rf_image_registry_config
+SET
+  registry_url = 'http://192.168.103.162:8088',
+  namespace_name = 'rayflow',
+  username = 'share',
+  password = 'Share2026',
+  enabled = 1,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE tenant_id = :default_tenant_id;
+
+INSERT INTO rf_image_registry_config (
+  registry_url,
+  namespace_name,
+  username,
+  password,
+  enabled,
+  tenant_id
+)
+SELECT
+  'http://192.168.103.162:8088',
+  'rayflow',
+  'share',
+  'Share2026',
+  1,
+  :default_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_image_registry_config
+  WHERE tenant_id = :default_tenant_id
+);
+
+-- ------------------------------------------------------------------------------
 -- 变量
 -- ------------------------------------------------------------------------------
 
@@ -585,6 +621,13 @@ WHERE NOT EXISTS (
       AND c.tenant_id = :default_tenant_id
   );
 
+SELECT id AS flink_k8s_application_cluster_id
+FROM rf_flink_cluster
+WHERE cluster_name = 'flink-k8s-application-dev'
+  AND tenant_id = :default_tenant_id
+LIMIT 1
+\gset
+
 -- ------------------------------------------------------------------------------
 -- Flink JAR 资源
 -- ------------------------------------------------------------------------------
@@ -634,7 +677,7 @@ SET
   cluster_id = :platform_cluster_id,
   job_type = 'SQL',
   runtime_mode = 'STREAMING',
-  job_group = 'demo',
+  job_group = 'demo/streaming',
   execution_mode = 'standalone',
   status = 'CREATED',
   content = $$
@@ -674,6 +717,7 @@ $$,
   parallelism = 2,
   savepoint_path = NULL,
   description = '最小 Flink SQL 测试任务：datagen source 写入 blackhole sink',
+  job_tags = 'demo,streaming,datagen',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'flink-sql-datagen-demo'
@@ -692,12 +736,13 @@ INSERT INTO rf_flink_job (
   flink_config,
   parallelism,
   description,
+  job_tags,
   doc_url,
   tenant_id
 )
 SELECT
   'flink-sql-datagen-demo',
-  'demo',
+  'demo/streaming',
   'SQL',
   'STREAMING',
   'standalone',
@@ -738,6 +783,7 @@ $$,
 $$,
   2,
   '最小 Flink SQL 测试任务：datagen source 写入 blackhole sink',
+  'demo,streaming,datagen',
   'https://flink.apache.org/',
   :default_tenant_id
 WHERE NOT EXISTS (
@@ -753,7 +799,7 @@ SET
   cluster_id = :platform_cluster_id,
   job_type = 'SQL',
   runtime_mode = 'STREAMING',
-  job_group = 'demo',
+  job_group = 'demo/streaming',
   submit_type = 'REST',
   execution_mode = 'standalone',
   status = 'CREATED',
@@ -796,6 +842,7 @@ $$,
   parallelism = 1,
   savepoint_path = NULL,
   description = 'Flink SQL 查询 Demo：datagen 数据源实时 select 结果展示',
+  job_tags = 'demo,streaming,preview',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'flink-sql-select-preview-demo'
@@ -815,11 +862,12 @@ INSERT INTO rf_flink_job (
   flink_config,
   parallelism,
   description,
+  job_tags,
   tenant_id
 )
 SELECT
   'flink-sql-select-preview-demo',
-  'demo',
+  'demo/streaming',
   'SQL',
   'STREAMING',
   'standalone',
@@ -864,11 +912,138 @@ $$,
 $$,
   1,
   'Flink SQL 查询 Demo：datagen 数据源实时 select 结果展示',
+  'demo,streaming,preview',
   :default_tenant_id
 WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_job j
     WHERE j.job_name = 'flink-sql-select-preview-demo'
+      AND j.tenant_id = :default_tenant_id
+  );
+
+-- Demo: K8s Application SQL 镜像发布示例
+UPDATE rf_flink_job
+SET
+  cluster_id = :flink_k8s_application_cluster_id,
+  job_type = 'SQL',
+  runtime_mode = 'STREAMING',
+  job_group = 'demo/k8s',
+  submit_type = 'K8S_APPLICATION',
+  execution_mode = 'k8s-application',
+  application_image = NULL,
+  jar_uri = NULL,
+  main_class = 'com.rayflow.flink.sqlrunner.RayFlowSqlRunner',
+  args = '',
+  status = 'CREATED',
+  publish_status = 'UNPUBLISHED',
+  content = $$
+CREATE TEMPORARY TABLE k8s_demo_source (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '1',
+  'fields.id.kind' = 'sequence',
+  'fields.id.start' = '1',
+  'fields.id.end' = '1000000',
+  'fields.name.length' = '8'
+);
+
+CREATE TEMPORARY TABLE k8s_demo_sink (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO k8s_demo_sink
+SELECT id, name
+FROM k8s_demo_source;
+$$,
+  flink_config = $$
+{
+  "pipeline.name": "flink-k8s-sql-datagen-demo",
+  "execution.checkpointing.interval": "30s"
+}
+$$,
+  parallelism = 1,
+  savepoint_path = NULL,
+  description = 'K8s Application SQL 镜像发布示例：发布版本时构建并推送作业镜像，运行阶段后续对接 FlinkDeployment',
+  job_tags = 'demo,k8s,streaming,image',
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE job_name = 'flink-k8s-sql-datagen-demo'
+  AND tenant_id = :default_tenant_id;
+
+INSERT INTO rf_flink_job (
+  job_name,
+  job_group,
+  job_type,
+  runtime_mode,
+  execution_mode,
+  cluster_id,
+  submit_type,
+  main_class,
+  status,
+  publish_status,
+  content,
+  args,
+  flink_config,
+  parallelism,
+  description,
+  job_tags,
+  tenant_id
+)
+SELECT
+  'flink-k8s-sql-datagen-demo',
+  'demo/k8s',
+  'SQL',
+  'STREAMING',
+  'k8s-application',
+  :flink_k8s_application_cluster_id,
+  'K8S_APPLICATION',
+  'com.rayflow.flink.sqlrunner.RayFlowSqlRunner',
+  'CREATED',
+  'UNPUBLISHED',
+  $$
+CREATE TEMPORARY TABLE k8s_demo_source (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '1',
+  'fields.id.kind' = 'sequence',
+  'fields.id.start' = '1',
+  'fields.id.end' = '1000000',
+  'fields.name.length' = '8'
+);
+
+CREATE TEMPORARY TABLE k8s_demo_sink (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO k8s_demo_sink
+SELECT id, name
+FROM k8s_demo_source;
+$$,
+  '',
+  $$
+{
+  "pipeline.name": "flink-k8s-sql-datagen-demo",
+  "execution.checkpointing.interval": "30s"
+}
+$$,
+  1,
+  'K8s Application SQL 镜像发布示例：发布版本时构建并推送作业镜像，运行阶段后续对接 FlinkDeployment',
+  'demo,k8s,streaming,image',
+  :default_tenant_id
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_job j
+    WHERE j.job_name = 'flink-k8s-sql-datagen-demo'
       AND j.tenant_id = :default_tenant_id
   );
 
@@ -878,7 +1053,7 @@ SET
   cluster_id = :platform_cluster_id,
   job_type = 'SQL',
   runtime_mode = 'BATCH',
-  job_group = 'demo',
+  job_group = 'demo/paimon',
   submit_type = 'REST',
   execution_mode = 'standalone',
   status = 'CREATED',
@@ -923,6 +1098,7 @@ $$,
   parallelism = 1,
   savepoint_path = NULL,
   description = 'Paimon 批任务最小示例：使用内置运行时，将 datagen 有界数据写入 Paimon word_count 表',
+  job_tags = 'demo,batch,paimon',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'paimon-batch-word-count-demo'
@@ -942,11 +1118,12 @@ INSERT INTO rf_flink_job (
   flink_config,
   parallelism,
   description,
+  job_tags,
   tenant_id
 )
 SELECT
   'paimon-batch-word-count-demo',
-  'demo',
+  'demo/paimon',
   'SQL',
   'BATCH',
   'standalone',
@@ -993,6 +1170,7 @@ $$,
 $$,
   1,
   'Paimon 批任务最小示例：使用内置运行时，将 datagen 有界数据写入 Paimon word_count 表',
+  'demo,batch,paimon',
   :default_tenant_id
 WHERE NOT EXISTS (
     SELECT 1
@@ -1009,7 +1187,7 @@ SET
   cluster_id = :platform_cluster_id,
   job_type = 'SQL',
   runtime_mode = 'BATCH',
-  job_group = 'scheduler-demo',
+  job_group = 'demo/batch/scheduler',
   execution_mode = 'standalone',
   status = 'CREATED',
   content = $$
@@ -1058,6 +1236,7 @@ $$,
   parallelism = 2,
   savepoint_path = NULL,
   description = '批任务 - 编排链源头：ods-user-log-sync - 批采集日志并同步 ODS，约 6 秒完成',
+  job_tags = 'demo,batch,scheduler,ods',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'ods-user-log-sync'
@@ -1076,11 +1255,12 @@ INSERT INTO rf_flink_job (
   flink_config,
   parallelism,
   description,
+  job_tags,
   tenant_id
 )
 SELECT
   'ods-user-log-sync',
-  'scheduler-demo',
+  'demo/batch/scheduler',
   'SQL',
   'BATCH',
   'standalone',
@@ -1131,6 +1311,7 @@ $$,
 $$,
   2,
   '批任务 - 编排链源头：ods-user-log-sync - 批采集日志并同步 ODS，约 6 秒完成',
+  'demo,batch,scheduler,ods',
   :default_tenant_id
 WHERE NOT EXISTS (
     SELECT 1
@@ -1147,7 +1328,7 @@ SET
   cluster_id = :platform_cluster_id,
   job_type = 'SQL',
   runtime_mode = 'BATCH',
-  job_group = 'scheduler-demo',
+  job_group = 'demo/batch/scheduler',
   execution_mode = 'standalone',
   status = 'CREATED',
   content = $$
@@ -1194,6 +1375,7 @@ $$,
   parallelism = 2,
   savepoint_path = NULL,
   description = '批任务 - 编排链中游：dwd-click-event-cleanup - 批清洗 ODS 日志明细，约 12 秒完成',
+  job_tags = 'demo,batch,scheduler,dwd',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'dwd-click-event-cleanup'
@@ -1212,11 +1394,12 @@ INSERT INTO rf_flink_job (
   flink_config,
   parallelism,
   description,
+  job_tags,
   tenant_id
 )
 SELECT
   'dwd-click-event-cleanup',
-  'scheduler-demo',
+  'demo/batch/scheduler',
   'SQL',
   'BATCH',
   'standalone',
@@ -1265,6 +1448,7 @@ $$,
 $$,
   2,
   '批任务 - 编排链中游：dwd-click-event-cleanup - 批清洗 ODS 日志明细，约 12 秒完成',
+  'demo,batch,scheduler,dwd',
   :default_tenant_id
 WHERE NOT EXISTS (
     SELECT 1
@@ -1281,7 +1465,7 @@ SET
   cluster_id = :platform_cluster_id,
   job_type = 'SQL',
   runtime_mode = 'BATCH',
-  job_group = 'scheduler-demo',
+  job_group = 'demo/batch/scheduler',
   execution_mode = 'standalone',
   status = 'CREATED',
   content = $$
@@ -1322,6 +1506,7 @@ $$,
   parallelism = 2,
   savepoint_path = NULL,
   description = '批任务 - 编排链终端：dws-user-behavior-hourly - 批聚合用户点击指标，约 18 秒完成',
+  job_tags = 'demo,batch,scheduler,dws',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE job_name = 'dws-user-behavior-hourly'
@@ -1340,11 +1525,12 @@ INSERT INTO rf_flink_job (
   flink_config,
   parallelism,
   description,
+  job_tags,
   tenant_id
 )
 SELECT
   'dws-user-behavior-hourly',
-  'scheduler-demo',
+  'demo/batch/scheduler',
   'SQL',
   'BATCH',
   'standalone',
@@ -1387,6 +1573,7 @@ $$,
 $$,
   2,
   '批任务 - 编排链终端：dws-user-behavior-hourly - 批聚合用户点击指标，约 18 秒完成',
+  'demo,batch,scheduler,dws',
   :default_tenant_id
 WHERE NOT EXISTS (
     SELECT 1
@@ -1402,6 +1589,7 @@ WHERE v.job_id = j.id
   AND j.job_name IN (
     'flink-sql-datagen-demo',
     'flink-sql-select-preview-demo',
+    'paimon-batch-word-count-demo',
     'ods-user-log-sync',
     'dwd-click-event-cleanup',
     'dws-user-behavior-hourly'
@@ -1413,6 +1601,7 @@ WHERE tenant_id = :default_tenant_id
   AND job_name IN (
     'flink-sql-datagen-demo',
     'flink-sql-select-preview-demo',
+    'paimon-batch-word-count-demo',
     'ods-user-log-sync',
     'dwd-click-event-cleanup',
     'dws-user-behavior-hourly'
@@ -1454,6 +1643,7 @@ SELECT
     'jarUri', j.jar_uri,
     'dependencyRefs', j.dependency_refs,
     'description', j.description,
+    'jobTags', j.job_tags,
     'docUrl', j.doc_url,
     'alertChannelId', j.alert_channel_id,
     'alertRule', j.alert_rule,
@@ -1474,6 +1664,7 @@ WHERE j.tenant_id = :default_tenant_id
   AND j.job_name IN (
     'flink-sql-datagen-demo',
     'flink-sql-select-preview-demo',
+    'paimon-batch-word-count-demo',
     'ods-user-log-sync',
     'dwd-click-event-cleanup',
     'dws-user-behavior-hourly'
@@ -1532,7 +1723,7 @@ BEGIN
   SELECT id INTO v_ods_job_id
   FROM rf_flink_job
   WHERE tenant_id = v_tenant_id
-    AND job_group = 'scheduler-demo'
+    AND job_group = 'demo/batch/scheduler'
     AND job_name = 'ods-user-log-sync'
     AND deleted = 0
   LIMIT 1;
@@ -1540,7 +1731,7 @@ BEGIN
   SELECT id INTO v_dwd_job_id
   FROM rf_flink_job
   WHERE tenant_id = v_tenant_id
-    AND job_group = 'scheduler-demo'
+    AND job_group = 'demo/batch/scheduler'
     AND job_name = 'dwd-click-event-cleanup'
     AND deleted = 0
   LIMIT 1;
@@ -1548,7 +1739,7 @@ BEGIN
   SELECT id INTO v_dws_job_id
   FROM rf_flink_job
   WHERE tenant_id = v_tenant_id
-    AND job_group = 'scheduler-demo'
+    AND job_group = 'demo/batch/scheduler'
     AND job_name = 'dws-user-behavior-hourly'
     AND deleted = 0
   LIMIT 1;
@@ -1558,7 +1749,7 @@ BEGIN
   END IF;
 
   IF v_ods_job_id IS NULL OR v_dwd_job_id IS NULL OR v_dws_job_id IS NULL THEN
-    RAISE EXCEPTION 'scheduler-demo 三个 Flink 作业不完整，无法初始化调度工作流';
+    RAISE EXCEPTION 'demo/batch/scheduler 三个 Flink 作业不完整，无法初始化调度工作流';
   END IF;
 
   SELECT id INTO v_workflow_id
@@ -1594,7 +1785,7 @@ BEGIN
   )
   VALUES (
     'scheduler-demo-user-behavior-pipeline',
-    '测试环境调度编排 Demo：按 ODS -> DWD -> DWS 顺序编排 scheduler-demo 下的三个 Flink 批作业，整体约 36 秒，方便验证异步运行和取消。',
+    '测试环境调度编排 Demo：按 ODS -> DWD -> DWS 顺序编排 demo/batch/scheduler 下的三个 Flink 批作业，整体约 36 秒，方便验证异步运行和取消。',
     NULL,
     '手动触发 / 每日批处理',
     current_setting('rayflow.timezone', true),
@@ -1664,7 +1855,7 @@ BEGIN
       'workflow', jsonb_build_object(
         'id', v_workflow_id,
         'workflowName', 'scheduler-demo-user-behavior-pipeline',
-        'description', '测试环境调度编排 Demo：按 ODS -> DWD -> DWS 顺序编排 scheduler-demo 下的三个 Flink 批作业，整体约 36 秒，方便验证异步运行和取消。',
+        'description', '测试环境调度编排 Demo：按 ODS -> DWD -> DWS 顺序编排 demo/batch/scheduler 下的三个 Flink 批作业，整体约 36 秒，方便验证异步运行和取消。',
         'cron', NULL,
         'period', '手动触发 / 每日批处理',
         'timezone', current_setting('rayflow.timezone', true),

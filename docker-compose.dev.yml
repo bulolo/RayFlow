@@ -11,6 +11,7 @@ services:
       - ./backend:/app
       - m2:/root/.m2
       - ${RAYFLOW_KUBECONFIG_DIR:-${HOME}/.kube}:/root/.kube:ro
+      - /var/run/docker.sock:/var/run/docker.sock
     env_file:
       - backend/.env
     healthcheck:

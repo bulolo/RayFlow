@@ -425,6 +425,17 @@ export function VersionsPanel({
                   <div className="mt-2 break-words font-medium leading-5 text-muted-foreground">
                     {version.remark || '无发布备注'}
                   </div>
+                  {version.imageUri ? (
+                    <div className="mt-2 rounded-lg border border-emerald-100 bg-emerald-50/60 px-3 py-2">
+                      <div className="flex items-center gap-2 text-[11px] font-bold text-emerald-700">
+                        <Badge tone="success">{version.imagePublishStatus || 'IMAGE'}</Badge>
+                        <span>镜像已发布</span>
+                      </div>
+                      <div className="mt-1 break-all font-mono text-[11px] leading-5 text-emerald-800">
+                        {version.imageDigest || version.imageUri}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
                 <div className="shrink-0 text-right text-[11px] font-semibold text-muted-foreground">
                   {formatDateTime(version.createdAt)}
@@ -1244,6 +1255,7 @@ export function SettingsPanel({
           </div>
         ) : null}
         <Field label="描述" value={draft.description ?? ''} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+        <Field label="标签" placeholder="例如：demo,batch,paimon" value={draft.jobTags ?? ''} onChange={(event) => onChange({ ...draft, jobTags: event.target.value })} />
         <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={draft.docUrl ?? ''} onChange={(event) => onChange({ ...draft, docUrl: event.target.value })} />
       </div>
     </div>

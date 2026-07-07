@@ -7,6 +7,7 @@ export * from './flink-runtime-management';
 export * from './flink-sql-debugging';
 export * from './fluss-cluster-management';
 export * from './fluss-management';
+export * from './image-registry-management';
 export * from './model-provider-management';
 export * from './notification-channel-management';
 export * from './paimon-management';

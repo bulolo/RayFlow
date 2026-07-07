@@ -22,6 +22,10 @@ public class FlinkJobVersion {
     private String versionName;
     private String snapshotJson;
     private String remark;
+    private String imageUri;
+    private String imageDigest;
+    private String imagePublishStatus;
+    private String imagePublishLog;
     private Long tenantId;
     private Long createdBy;
 

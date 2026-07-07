@@ -199,6 +199,44 @@ RayFlow 需要管理的 K8s Application 信息：
 - restart policy。
 - flinkConfiguration。
 
+### 长期方向：作业镜像优先
+
+K8s Application 不应长期依赖平台侧 `FLINK_HOME`、手动挂载 PVC 中的 runner jar，或在 RayFlow 后端临时拼装 `flink run-application` 命令。
+
+长期模型应是：
+
+```text
+RayFlow -> 构建/选择作业镜像 -> 推送镜像仓库 -> Kubernetes Operator -> FlinkDeployment
+```
+
+SQL Application 第一阶段优先使用作业族镜像，而不是每个 SQL 都单独构建一张镜像：
+
+- `rayflow-flink-sql-runner`：只包含 Flink + RayFlow SQL Runner。
+- `rayflow-flink-sql-paimon`：包含 SQL Runner + Paimon/S3/Hadoop 依赖。
+- `rayflow-flink-sql-cdc`：包含 SQL Runner + CDC/Kafka/MySQL/SQLServer 依赖。
+
+作业提交时，Operator 侧 `jarURI` 优先指向镜像内本地路径，例如：
+
+```text
+local:///opt/rayflow/usrlib/rayflow-flink-sql-runner.jar
+```
+
+配置中心应提供镜像仓库配置，用于后续打包推送闭环：
+
+- registry 地址。
+- namespace / project。
+- 用户名。
+- 密码或 token。
+
+凭证边界：
+
+- 镜像仓库用户名、密码、token 不应直接落到作业配置里。
+- 这些凭证只服务于 RayFlow 打包作业镜像后的 push 行为。
+- Kubernetes 拉取镜像凭证属于 K8s Runtime / `imagePullSecret` 配置，不放在镜像仓库连接配置里。
+- 作业只记录最终镜像地址、镜像 digest、构建版本和运行配置快照。
+
+这条路线比 PVC 挂载 runner jar 更稳定：镜像是可版本化、可审计、可回滚的交付物，也更接近 StreamPark / Flink Operator 在生产环境里的使用方式。
+
 ## 数据模型准备
 
 ### Flink Runtime / Cluster
@@ -321,7 +359,9 @@ status
 K8s Application 阶段应优先支持：
 
 - 构建或选择包含依赖的 Flink 作业镜像。
-- 通过对象存储 URI 结合 Operator 支持能力加载 JAR。
+- 配置中心管理用于打包推送的镜像仓库连接。
+- Operator 使用镜像内 `local://` JAR 启动 SQL Runner。
+- 通过对象存储 URI 作为补充能力加载额外 JAR，不作为首选 SQL Application 路径。
 
 ## 提交器规划
 
@@ -428,6 +468,9 @@ K8s Application 提交尚未启用
 
 - 新增 `K8S_APPLICATION` submit type。
 - 通过 Flink Kubernetes Operator 创建 `FlinkDeployment`。
+- SQL 作业优先使用作业族镜像和镜像内 SQL Runner。
+- 配置中心支持镜像仓库连接配置，用于后续作业镜像推送。
+- 后续补齐作业镜像构建、推送、digest 固化和发布记录。
 - 支持 Application 作业状态同步。
 - 支持 savepoint upgrade。
 - 支持 cancel/suspend。
