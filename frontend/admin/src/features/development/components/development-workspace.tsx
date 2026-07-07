@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type FlinkJobRequest,
   useCancelFlinkJob,
@@ -94,14 +94,19 @@ function opsTypeFilterLabel(filter: OpsTypeFilter) {
 }
 
 export function DevelopmentWorkspace({
+  selectedJobId: controlledSelectedJobId,
+  onSelectedJobChange,
   viewMode,
   onViewModeChange,
 }: {
+  onSelectedJobChange?: (jobId: number | null) => void;
   onViewModeChange: (mode: DevelopmentViewMode) => void;
+  selectedJobId?: number | null;
   viewMode: DevelopmentViewMode;
 }) {
   const hasToken = useAuthTokenState();
-  const [selectedJobId, setSelectedJobId] = useState<number | null>(null);
+  const [uncontrolledSelectedJobId, setUncontrolledSelectedJobId] = useState<number | null>(null);
+  const selectedJobId = controlledSelectedJobId !== undefined ? controlledSelectedJobId : uncontrolledSelectedJobId;
   const [leftPanelTab, setLeftPanelTab] = useState<LeftPanelTab>('jobs');
   const [draft, setDraft] = useState<FlinkJobRequest>(emptyJobForm());
   const [previewTab, setPreviewTab] = useState<'result' | 'output'>('result');
@@ -127,6 +132,13 @@ export function DevelopmentWorkspace({
   const [jobGroupOverrides, setJobGroupOverrides] = useState<Record<number, string>>({});
   const [confirmDialog, setConfirmDialog] = useState<DevelopmentConfirmDialogState | null>(null);
   const [sqlValidationDiagnostic, setSqlValidationDiagnostic] = useState<SqlValidationDiagnostic | null>(null);
+
+  const setSelectedJobId = useCallback((jobId: number | null) => {
+    if (controlledSelectedJobId === undefined) {
+      setUncontrolledSelectedJobId(jobId);
+    }
+    onSelectedJobChange?.(jobId);
+  }, [controlledSelectedJobId, onSelectedJobChange]);
 
   const clusters = useListFlinkRuntimes(undefined, { query: { enabled: hasToken } });
   const jobs = useListFlinkJobs({ is_pager: 0, page: 1, size: 100 }, { query: { enabled: hasToken } });

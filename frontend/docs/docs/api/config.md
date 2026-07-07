@@ -45,18 +45,35 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
+| `FLINK_VERSION` | `2.2.1` | `make setup-flink-paimon` 使用的 Flink 精确版本。交互式输入 `2.2` 时会解析为该版本线最新 patch。 |
+| `PAIMON_VERSION` | `1.4.2` | `make setup-flink-paimon` 下载的 Paimon 版本。 |
+| `PAIMON_FLINK_MINOR` | `2.2` | Paimon Flink 适配包版本线，例如 `paimon-flink-2.2`。一般由 Flink 版本自动推断。 |
+| `FLINK_CDC_VERSION` | `3.5.0` | Flink CDC Connector 版本。 |
+| `FLINK_KAFKA_CONNECTOR_VERSION` | `5.0.0-2.2` | Flink Kafka SQL Connector 版本。Kafka 这里指 Flink connector 版本，不是 Kafka broker 版本。 |
+| `MYSQL_DRIVER_VERSION` | `8.0.27` | MySQL JDBC 驱动版本。 |
+| `FLINK_HADOOP_SHADED_VERSION` | `2.8.3-10.0` | Flink shaded Hadoop filesystem 依赖版本。 |
 | `FLINK_IMAGE` | `flink:2.2.1` | 开发环境内置 Flink 镜像。 |
 | `FLINK_LIB_DIR` | `./deploy/docker/flink/custom-lib` | 内置 Flink 扩展 JAR 目录。Compose 会挂载到容器 `/opt/rayflow/flink-lib`，启动时复制 `*.jar` 到 `/opt/flink/lib`。 |
 | `FLINK_REST_PORT` | `8081` | 生产 Compose 暴露 Flink REST 端口。 |
 | `FLINK_SQL_GATEWAY_PORT` | `8083` | 生产 Compose 暴露 SQL Gateway 端口。 |
 | `FLINK_REST_CONNECT_TIMEOUT_MS` | `3000` | 后端访问 Flink REST API 的连接超时。 |
-| `FLINK_REST_READ_TIMEOUT_MS` | `10000` | 后端访问 Flink REST API 的读取超时。 |
+| `FLINK_REST_READ_TIMEOUT_MS` | `120000` | 后端访问 Flink REST API 的读取超时。 |
+| `FLINK_REST_SUBMIT_READ_TIMEOUT_MS` | `300000` | 后端提交 Flink 作业时的读取超时，避免批任务启动较慢时过早中断。 |
 | `FLINK_SQL_RUNNER_JAR` | 空 | 可选，显式指定 RayFlow SQL Runner JAR 路径。一般开发环境无需配置。 |
 | `RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME` | `内置` | 系统启动时内置的 Flink 运行时名称。 |
 | `RAYFLOW_BUILTIN_FLINK_REST_URL` | `http://flink-jobmanager:8081` | 后端访问内置 Flink REST API 的地址。 |
 | `RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL` | `http://flink-sql-gateway:8083` | 后端访问内置 SQL Gateway 的地址。 |
 | `RAYFLOW_BUILTIN_FLINK_VERSION` | `2.2.1` | 内置 Flink 运行时版本。 |
 | `RAYFLOW_BUILTIN_FLINK_IMAGE` | `flink:2.2.1` | 内置 Flink 运行时镜像。 |
+
+## Paimon 浏览
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `RAYFLOW_PAIMON_BROWSER_CACHE_TTL_MS` | `10800000` | Paimon 元数据浏览缓存时长，默认 3 小时。缓存覆盖 Database、Table、Schema、表定义和文件目录。 |
+| `RAYFLOW_PAIMON_BROWSER_OPERATION_TIMEOUT_MS` | `30000` | Paimon Java API 浏览操作超时。 |
+
+手动刷新会带 `refresh=true` 绕过缓存。空 Database/Table 结果不会写入缓存，避免第一次打开空结果被缓存导致后续看不到数据。
 
 ## Kubernetes
 

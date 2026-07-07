@@ -161,7 +161,7 @@ services:
       - ${FLINK_LIB_DIR:-./deploy/docker/flink/custom-lib}:/opt/rayflow/flink-lib:ro
     command: >
       bash -c "
-        for jar in /opt/rayflow/flink-lib/*.jar; do [ -e \"$$jar\" ] && cp \"$$jar\" /opt/flink/lib/; done &&
+        find /opt/rayflow/flink-lib -type f -name '*.jar' -exec cp {} /opt/flink/lib/ \; &&
         mkdir -p /opt/flink/plugins/s3-fs-hadoop &&
         cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/ 2>/dev/null || true &&
         /opt/flink/bin/jobmanager.sh start-foreground &

@@ -13,6 +13,8 @@ target/
 !.mvn/wrapper/maven-wrapper.properties
 !deploy/docker/flink/custom-lib/
 !deploy/docker/flink/custom-lib/*.jar
+!deploy/docker/flink/custom-lib/**/
+!deploy/docker/flink/custom-lib/**/*.jar
 
 # --- IDE ---
 .idea/

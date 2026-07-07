@@ -4,7 +4,7 @@ import pkg from '../package.json' with { type: 'json' }
 export default defineConfig({
   srcDir: 'docs',
   title: 'RayFlow 文档',
-  description: 'Flink / Fluss / Paimon 实时流湖仓任务发布编排平台文档',
+  description: 'RayFlow 企业级 Flink 流批一体开发运维、资源管理与任务调度平台文档',
   lang: 'zh-CN',
   head: [['link', { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }]],
 
@@ -13,9 +13,10 @@ export default defineConfig({
 
     nav: [
       { text: '首页', link: '/' },
-      { text: '使用指南', link: '/guide/introduction', activeMatch: '/guide/' },
-      { text: '部署', link: '/deployment/docker', activeMatch: '/deployment/' },
+      { text: '产品指南', link: '/guide/introduction', activeMatch: '/guide/' },
+      { text: '部署运维', link: '/deployment/docker', activeMatch: '/deployment/' },
       { text: 'API', link: '/api/rest', activeMatch: '/api/' },
+      { text: '更新日志', link: '/about/changelog' },
       {
         text: `v${pkg.version}`,
         link: 'https://github.com/bulolo/RayFlow'
@@ -25,21 +26,21 @@ export default defineConfig({
     sidebar: {
       '/guide/': [
         {
-          text: '入门',
+          text: '产品入门',
           items: [
-            { text: '项目简介', link: '/guide/introduction' },
+            { text: '产品简介', link: '/guide/introduction' },
             { text: '快速开始', link: '/guide/quick-start' },
+            { text: '系统架构', link: '/guide/architecture' },
           ],
         },
         {
-          text: '核心能力',
+          text: '使用指南',
           items: [
-            { text: '系统架构', link: '/guide/architecture' },
-            { text: '控制台使用', link: '/guide/admin-console' },
-            { text: '流湖组件集成', link: '/guide/integrations' },
-            { text: 'Flink 任务提交', link: '/guide/flink-submission' },
-            { text: '任务编排', link: '/guide/scheduler' },
+            { text: '控制台总览', link: '/guide/admin-console' },
+            { text: '开发运维', link: '/guide/flink-submission' },
             { text: '资源中心', link: '/guide/resource-center' },
+            { text: '任务调度', link: '/guide/scheduler' },
+            { text: '技术栈集成', link: '/guide/integrations' },
           ],
         },
       ],
@@ -55,10 +56,19 @@ export default defineConfig({
 
       '/api/': [
         {
-          text: 'API 参考',
+          text: '开发参考',
           items: [
             { text: 'REST API', link: '/api/rest' },
             { text: '环境变量', link: '/api/config' },
+          ],
+        },
+      ],
+
+      '/about/': [
+        {
+          text: '项目',
+          items: [
+            { text: '更新日志', link: '/about/changelog' },
           ],
         },
       ],

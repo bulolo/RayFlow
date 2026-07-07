@@ -9,6 +9,7 @@
 	check-dev-env dev-init dev-up dev-down dev-build dev-rebuild dev-restart dev-restart-backend dev-logs dev-logs-backend dev-clean dev-purge \
 	check-prod-env prod-init prod-up prod-up-build prod-down prod-rebuild prod-restart prod-logs prod-clean \
 	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
+	setup-flink-paimon verify-flink-libs verify-flink-paimon-matrix \
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-all \
@@ -24,6 +25,18 @@ OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 TEST_SQL ?= scripts/init-test.sql
 MAVEN ?= mvn
 BACKEND_JAVA_HOME ?= $(shell /usr/libexec/java_home -v 17 2>/dev/null || true)
+FLINK_VERSION ?= 2.2
+PAIMON_VERSION ?= 1.4.2
+PAIMON_FLINK_MINOR ?= 2.2
+FLINK_CDC_VERSION ?= 3.5.0
+FLINK_KAFKA_CONNECTOR_VERSION ?= 5.0.0-2.2
+MYSQL_DRIVER_VERSION ?= 8.0.27
+FLINK_HADOOP_SHADED_VERSION ?= 2.8.3-10.0
+FLINK_LIB_DIR ?= deploy/docker/flink/custom-lib
+FORCE ?= 0
+CLEAN_STALE ?= 1
+SETUP_FLINK_PAIMON_INTERACTIVE ?= auto
+SETUP_FLINK_PAIMON_HAS_VERSION_ARG := $(filter command line,$(origin FLINK_VERSION) $(origin PAIMON_VERSION) $(origin PAIMON_FLINK_MINOR) $(origin FLINK_CDC_VERSION) $(origin FLINK_KAFKA_CONNECTOR_VERSION) $(origin MYSQL_DRIVER_VERSION) $(origin FLINK_HADOOP_SHADED_VERSION))
 
 # ------------------------------------------------------------------------------
 # 帮助信息
@@ -36,6 +49,9 @@ help:
 	@echo " 🛠️  [环境配置]"
 	@echo "  make dev-init            初始化开发环境配置 (复制 .env.example)"
 	@echo "  make prod-init           初始化生产环境配置"
+	@echo "  make setup-flink-paimon  下载并校验内置 Flink/Paimon 运行依赖"
+	@echo "  make verify-flink-libs   校验 deploy/docker/flink/custom-lib 下的 JAR"
+	@echo "  make verify-flink-paimon-matrix 校验 Flink 2.x + Paimon 1.x 可用矩阵"
 	@echo ""
 	@echo " 🛠️  [开发运行]"
 	@echo "  make dev-up              启动全栈开发环境 (Docker Compose)"
@@ -148,6 +164,30 @@ dev-init:
 	fi
 	@if ! grep -q '^RAYFLOW_TIMEZONE=' backend/.env; then \
 		echo 'RAYFLOW_TIMEZONE=Asia/Shanghai' >> backend/.env; \
+	fi
+	@if ! grep -q '^FLINK_VERSION=' backend/.env; then \
+		echo 'FLINK_VERSION=2.2.1' >> backend/.env; \
+	fi
+	@if ! grep -q '^PAIMON_VERSION=' backend/.env; then \
+		echo 'PAIMON_VERSION=1.4.2' >> backend/.env; \
+	fi
+	@if ! grep -q '^PAIMON_FLINK_MINOR=' backend/.env; then \
+		echo 'PAIMON_FLINK_MINOR=2.2' >> backend/.env; \
+	fi
+	@if ! grep -q '^FLINK_CDC_VERSION=' backend/.env; then \
+		echo 'FLINK_CDC_VERSION=3.5.0' >> backend/.env; \
+	fi
+	@if ! grep -q '^FLINK_KAFKA_CONNECTOR_VERSION=' backend/.env; then \
+		echo 'FLINK_KAFKA_CONNECTOR_VERSION=5.0.0-2.2' >> backend/.env; \
+	fi
+	@if ! grep -q '^MYSQL_DRIVER_VERSION=' backend/.env; then \
+		echo 'MYSQL_DRIVER_VERSION=8.0.27' >> backend/.env; \
+	fi
+	@if ! grep -q '^FLINK_HADOOP_SHADED_VERSION=' backend/.env; then \
+		echo 'FLINK_HADOOP_SHADED_VERSION=2.8.3-10.0' >> backend/.env; \
+	fi
+	@if ! grep -q '^FLINK_LIB_DIR=' backend/.env; then \
+		echo 'FLINK_LIB_DIR=./deploy/docker/flink/custom-lib' >> backend/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=' backend/.env; then \
 		echo 'RAYFLOW_SUPER_ADMIN_PASSWORD=admin123' >> backend/.env; \
@@ -294,6 +334,30 @@ prod-init:
 	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_IMAGE=' deploy/.env; then \
 		echo 'RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.2.1' >> deploy/.env; \
 	fi
+	@if ! grep -q '^FLINK_VERSION=' deploy/.env; then \
+		echo 'FLINK_VERSION=2.2.1' >> deploy/.env; \
+	fi
+	@if ! grep -q '^PAIMON_VERSION=' deploy/.env; then \
+		echo 'PAIMON_VERSION=1.4.2' >> deploy/.env; \
+	fi
+	@if ! grep -q '^PAIMON_FLINK_MINOR=' deploy/.env; then \
+		echo 'PAIMON_FLINK_MINOR=2.2' >> deploy/.env; \
+	fi
+	@if ! grep -q '^FLINK_CDC_VERSION=' deploy/.env; then \
+		echo 'FLINK_CDC_VERSION=3.5.0' >> deploy/.env; \
+	fi
+	@if ! grep -q '^FLINK_KAFKA_CONNECTOR_VERSION=' deploy/.env; then \
+		echo 'FLINK_KAFKA_CONNECTOR_VERSION=5.0.0-2.2' >> deploy/.env; \
+	fi
+	@if ! grep -q '^MYSQL_DRIVER_VERSION=' deploy/.env; then \
+		echo 'MYSQL_DRIVER_VERSION=8.0.27' >> deploy/.env; \
+	fi
+	@if ! grep -q '^FLINK_HADOOP_SHADED_VERSION=' deploy/.env; then \
+		echo 'FLINK_HADOOP_SHADED_VERSION=2.8.3-10.0' >> deploy/.env; \
+	fi
+	@if ! grep -q '^FLINK_LIB_DIR=' deploy/.env; then \
+		echo 'FLINK_LIB_DIR=./deploy/docker/flink/custom-lib' >> deploy/.env; \
+	fi
 	@if ! grep -q '^KUBECONFIG=' deploy/.env; then \
 		echo 'KUBECONFIG=/root/.kube/config' >> deploy/.env; \
 	fi
@@ -315,6 +379,15 @@ prod-init:
 # ------------------------------------------------------------------------------
 # 开发环境 (Docker Compose)
 # ------------------------------------------------------------------------------
+setup-flink-paimon:
+	@SETUP_FLINK_PAIMON_INTERACTIVE="$(if $(SETUP_FLINK_PAIMON_HAS_VERSION_ARG),0,$(SETUP_FLINK_PAIMON_INTERACTIVE))" FORCE="$(FORCE)" CLEAN_STALE="$(CLEAN_STALE)" $(if $(filter command line,$(origin FLINK_VERSION)),FLINK_VERSION="$(FLINK_VERSION)",) $(if $(filter command line,$(origin PAIMON_VERSION)),PAIMON_VERSION="$(PAIMON_VERSION)",) $(if $(filter command line,$(origin PAIMON_FLINK_MINOR)),PAIMON_FLINK_MINOR="$(PAIMON_FLINK_MINOR)",) $(if $(filter command line,$(origin FLINK_CDC_VERSION)),FLINK_CDC_VERSION="$(FLINK_CDC_VERSION)",) $(if $(filter command line,$(origin FLINK_KAFKA_CONNECTOR_VERSION)),FLINK_KAFKA_CONNECTOR_VERSION="$(FLINK_KAFKA_CONNECTOR_VERSION)",) $(if $(filter command line,$(origin MYSQL_DRIVER_VERSION)),MYSQL_DRIVER_VERSION="$(MYSQL_DRIVER_VERSION)",) $(if $(filter command line,$(origin FLINK_HADOOP_SHADED_VERSION)),FLINK_HADOOP_SHADED_VERSION="$(FLINK_HADOOP_SHADED_VERSION)",) $(if $(filter command line,$(origin FLINK_LIB_DIR)),FLINK_LIB_DIR="$(FLINK_LIB_DIR)",) bash scripts/setup_flink_paimon_libs.sh
+
+verify-flink-libs:
+	@WRITE_ENV=0 FORCE=0 CLEAN_STALE=0 FLINK_VERSION="$(FLINK_VERSION)" PAIMON_VERSION="$(PAIMON_VERSION)" PAIMON_FLINK_MINOR="$(PAIMON_FLINK_MINOR)" FLINK_CDC_VERSION="$(FLINK_CDC_VERSION)" FLINK_KAFKA_CONNECTOR_VERSION="$(FLINK_KAFKA_CONNECTOR_VERSION)" MYSQL_DRIVER_VERSION="$(MYSQL_DRIVER_VERSION)" FLINK_HADOOP_SHADED_VERSION="$(FLINK_HADOOP_SHADED_VERSION)" FLINK_LIB_DIR="$(FLINK_LIB_DIR)" bash scripts/setup_flink_paimon_libs.sh
+
+verify-flink-paimon-matrix:
+	@bash scripts/verify_flink_paimon_matrix.sh
+
 dev-up: check-dev-env
 	@echo "🐳 [DEV] 正在启动 RayFlow 开发环境..."
 	@echo "    - 统一控制台 (Nginx): http://localhost:8080"

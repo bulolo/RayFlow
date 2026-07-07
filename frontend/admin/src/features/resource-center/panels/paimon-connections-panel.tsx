@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, Columns3, Database, Eye, File, FileText, Folder, FolderTree, History, RefreshCw, Search, Table2 } from 'lucide-react';
 import {
   type PaimonCatalogResponse,
@@ -365,6 +365,30 @@ function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogResponse }) 
     },
   });
 
+  useEffect(() => {
+    if (refreshVersion === 0) return;
+    void databases.refetch();
+    if (resolvedDatabase) void tables.refetch();
+    if (resolvedDatabase && resolvedTable && activeDetail === 'definition') void definition.refetch();
+    if (resolvedDatabase && resolvedTable && activeDetail === 'schema') void schema.refetch();
+    if (resolvedDatabase && resolvedTable && activeDetail === 'snapshots') void snapshots.refetch();
+    if (resolvedDatabase && resolvedTable && activeDetail === 'files') void files.refetch();
+    if (resolvedDatabase && resolvedTable && activeDetail === 'preview') void preview.refetch();
+    // React Query refetch functions are intentionally omitted so refreshVersion
+    // is the only manual refresh trigger after refresh=true is in the query key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshVersion]);
+
+  useEffect(() => {
+    if (!catalogId || refreshVersion > 0 || databases.isLoading || databases.isFetching || databases.error || databaseRows.length > 0) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setRefreshVersion((version) => version + 1);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [catalogId, databaseRows.length, databases.error, databases.isFetching, databases.isLoading, refreshVersion]);
+
   if (!catalog) {
     return (
       <div className="border border-border-subtle bg-white p-8 text-center text-sm font-medium text-muted-foreground xl:col-span-2">
@@ -396,13 +420,6 @@ function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogResponse }) 
 
   function refreshBrowser() {
     setRefreshVersion((version) => version + 1);
-    void databases.refetch();
-    if (resolvedDatabase) void tables.refetch();
-    if (resolvedDatabase && resolvedTable && activeDetail === 'definition') void definition.refetch();
-    if (resolvedDatabase && resolvedTable && activeDetail === 'schema') void schema.refetch();
-    if (resolvedDatabase && resolvedTable && activeDetail === 'snapshots') void snapshots.refetch();
-    if (resolvedDatabase && resolvedTable && activeDetail === 'files') void files.refetch();
-    if (resolvedDatabase && resolvedTable && activeDetail === 'preview') void preview.refetch();
   }
 
   return (

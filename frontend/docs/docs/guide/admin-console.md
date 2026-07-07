@@ -1,46 +1,79 @@
-# 控制台使用
+# 控制台总览
 
-Admin 控制台面向平台管理员和实时开发人员，提供 RayFlow 的主要操作入口。
+Admin 控制台是 RayFlow 的主要操作入口。日常使用建议按以下路径理解：
 
-## 概览
+1. **总览**：查看平台状态与常用入口。
+2. **开发运维**：开发、提交和运维 Flink SQL/JAR 作业。
+3. **任务调度**：把开发运维内的 Flink 作业编排成 DAG 工作流。
+4. **资源中心**：管理 Flink、Paimon、StarRocks、Fluss 和 JAR 资源。
+5. **配置中心**：维护变量、用户、通知渠道、模型提供商和默认参数。
+6. **平台管理**：超级管理员维护组织和内置运行时。
 
-概览页用于快速查看核心资源状态，包括 Flink 作业、集群、Fluss Topic、Paimon Catalog 和租户资源。
+## 登录
 
-## Flink 作业
+开发环境默认账号：
 
-作业页用于管理 Flink 任务：
+| 角色 | 账号 | 密码 |
+| --- | --- | --- |
+| 超级管理员 | `superadmin@rayflow.cn` | `admin123` |
+| 默认租户管理员 | `admin@rayflow.cn` | `admin123` |
 
-- 查看作业列表、状态、并行度和运行时。
-- 创建 SQL 或 JAR 类型作业记录。
-- SQL 作业可选择 REST SQL Runner 或 SQL Gateway 提交方式。
-- SQL 作业可绑定资源中心中的 JAR 依赖资源。
-- JAR 作业通过资源中心/S3 JAR URI 选择主程序包。
-- 对运行中的作业发起取消操作。
-- 创建 Savepoint 请求并记录快照路径。
+> 生产环境必须通过 `.env` 显式配置初始管理员账号和强密码。
 
-## 任务编排 (Scheduler)
+## 总览页
 
-任务编排支持基于有向无环图（DAG）的多任务工作流设计、运行监控和审计：
+总览页用于快速确认平台是否可用，并跳转到常用模块。
 
-- **工作流设计**：在画布中可视化编辑多任务节点依赖，配置执行顺序、拓扑结构。
-- **运行控制与状态机**：支持手动触发运行、重跑、异常自动重试和并行度注入。
-- **运行日志审计**：提供“运行日志”审计看板，详细记录每次编排的运行时状态变化与控制台日志输出。
+![控制台总览](/screenshots/8.png)
 
-## 资源中心 (Resource Center)
+你可以重点关注：
 
-资源中心用于统一管理、隔离和存储外部组件连接与 Flink JAR 资源：
+- Flink 作业状态和最近操作。
+- 资源中心连接状态。
+- 任务调度执行情况。
+- 当前组织、版本和平台管理入口。
 
-- **Paimon Catalog**：登记 Paimon Catalog、Warehouse 与 S3 访问参数。
-- **Fluss 集群**：集中维护 Fluss 集群连接信息，并在选中集群后管理 Topic。
-- **StarRocks 连接**：集中维护 StarRocks 数据库的数据源连接凭据。
-- **Flink 运行时**：登记 Standalone Flink 运行时，检测 REST 与 SQL Gateway 连接。
-- **Flink JAR 资源**：上传或登记 S3 JAR，用于 JAR 作业主包和 SQL 作业依赖。
+## 开发运维入口
 
-## 配置中心 (Settings)
+开发运维有两个视图：
 
-配置中心用于维护平台级配置：
+| 视图 | 地址 | 用途 |
+| --- | --- | --- |
+| 开发视图 | `/development?view=develop` | 编写 SQL/JAR 作业、维护变量、校验、格式化和提交。 |
+| 运维视图 | `/development?view=ops` | 查看作业运行状态、Flink Job ID、启动/取消和筛选。 |
 
-- **变量**：定义 `${var_name}` 变量，在 Flink SQL 预览或提交运行时由后端统一解析和替换。
-- **通知渠道**：配置 Webhook 等告警渠道。
-- **系统时区**：统一控制前端展示时区，后端持久化仍按 UTC。
-- **模型提供商**：配置 OpenAI 兼容接口 Base URL、API Key 和模型名。
+开发视图支持直达具体作业：
+
+```text
+/development?view=develop&jobId=123
+```
+
+## 资源中心入口
+
+资源中心每个 Tab 都有可直达地址：
+
+| 资源 | 地址 |
+| --- | --- |
+| Paimon | `/resource-center?tab=paimon` |
+| StarRocks | `/resource-center?tab=starrocks` |
+| Fluss | `/resource-center?tab=fluss` |
+| Flink 运行时 | `/resource-center?tab=flink` |
+| Flink JAR | `/resource-center?tab=flink-jars` |
+
+## 配置中心入口
+
+配置中心用于维护租户内配置。每个 Tab 也支持 URL 直达，刷新页面不会回到默认 Tab。
+
+常见配置包括：
+
+- 用户管理。
+- 变量管理。
+- 通知渠道。
+- 模型提供商。
+- 默认参数。
+
+## 超级管理员与租户管理员
+
+超级管理员不是某个租户内的普通用户，它可以跨租户进入平台管理和组织管理。租户管理员只管理当前组织内的用户、资源和配置。
+
+平台创建组织时必须指定一个初始租户管理员，避免出现没有租户管理员的组织。

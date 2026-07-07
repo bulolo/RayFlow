@@ -816,8 +816,16 @@ public class PaimonCatalogBrowserService {
             return (T) existing.value();
         }
         T value = supplier.get();
+        if (isEmptyCacheValue(value)) {
+            cache.remove(key);
+            return value;
+        }
         cache.put(key, new CacheEntry<>(value, now + Math.max(cacheTtlMs, 1000)));
         return value;
+    }
+
+    private boolean isEmptyCacheValue(Object value) {
+        return value instanceof java.util.Collection<?> collection && collection.isEmpty();
     }
 
     private QueryResult executeCatalogPreviewQuery(Long catalogId, String sql, int maxRows) {
