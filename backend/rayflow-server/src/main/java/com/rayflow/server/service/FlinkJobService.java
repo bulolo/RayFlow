@@ -440,30 +440,34 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         updateById(nextJob);
     }
 
-    @Transactional
     public FlinkJobVersionResponse publishVersion(Long jobId, String remark) {
         FlinkJob job = getRequired(jobId);
         Integer nextVersionNo = nextVersionNo(job.getId(), job.getTenantId());
-        FlinkJobImagePublisher.PublishResult imagePublishResult = flinkJobImagePublisher.publish(job, nextVersionNo);
-        if (StringUtils.hasText(imagePublishResult.imageUri())) {
-            job.setApplicationImage(imagePublishResult.imageUri());
+
+        // 异步提交镜像构建给 worker 容器（非阻塞，立即返回 taskId）
+        String buildTaskId = flinkJobImagePublisher.submitBuild(job, nextVersionNo);
+
+        // 对 K8s SQL 作业，预设 jar/class/args，等镜像构建完成后 applicationImage 由 poller 回填
+        boolean isK8sBuild = buildTaskId != null;
+        if (isK8sBuild) {
             job.setJarUri(FlinkJobImagePublisher.SQL_RUNNER_JAR_URI);
             job.setMainClass("com.rayflow.flink.sqlrunner.RayFlowSqlRunner");
             job.setArgs(buildK8sSqlRunnerArgs(job));
         }
+
         FlinkJobVersion version = new FlinkJobVersion();
         version.setJobId(job.getId());
         version.setVersionNo(nextVersionNo);
         version.setVersionName("V" + nextVersionNo);
         version.setSnapshotJson(writeSnapshot(FlinkJobResponse.from(job)));
-        version.setRemark(StringUtils.hasText(remark) ? remark.trim() : "发布作业版本 " + version.getVersionName());
-        version.setImageUri(imagePublishResult.imageUri());
-        version.setImageDigest(imagePublishResult.imageDigest());
-        version.setImagePublishStatus(imagePublishResult.status());
-        version.setImagePublishLog(imagePublishResult.log());
+        version.setRemark(StringUtils.hasText(remark) ? remark.trim() : "发布作业版本 V" + nextVersionNo);
+        // 镜像构建中：status=BUILDING；非 K8s 作业无需构建时为 null
+        version.setImagePublishStatus(isK8sBuild ? "BUILDING" : null);
+        version.setImageBuildTaskId(buildTaskId);
         version.setTenantId(job.getTenantId());
         version.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         flinkJobVersionMapper.insert(version);
+
         job.setPublishStatus("PUBLISHED");
         updateById(job);
         pruneJobVersions(job.getId(), job.getTenantId(), systemDefaultsService.jobVersionRetention(job.getTenantId()));

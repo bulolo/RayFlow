@@ -19,6 +19,7 @@ public class FlinkJobVersionResponse {
     private String imageDigest;
     private String imagePublishStatus;
     private String imagePublishLog;
+    private String imageBuildTaskId;
     private LocalDateTime createdAt;
 
     public static FlinkJobVersionResponse from(FlinkJobVersion version) {
@@ -32,6 +33,7 @@ public class FlinkJobVersionResponse {
                 .imageDigest(version.getImageDigest())
                 .imagePublishStatus(version.getImagePublishStatus())
                 .imagePublishLog(version.getImagePublishLog())
+                .imageBuildTaskId(version.getImageBuildTaskId())
                 .createdAt(version.getCreatedAt())
                 .build();
     }
