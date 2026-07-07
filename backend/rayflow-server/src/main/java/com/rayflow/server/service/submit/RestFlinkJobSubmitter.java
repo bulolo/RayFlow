@@ -40,12 +40,16 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
     @Value("${rayflow.flink.rest-read-timeout-ms:120000}")
     private int readTimeoutMs;
 
+    @Value("${rayflow.flink.rest-submit-read-timeout-ms:300000}")
+    private int submitReadTimeoutMs;
+
     @Override
     public String submit(FlinkJob job, FlinkCluster cluster) {
-        FlinkRestClient restClient = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs);
-        if (!restClient.isHealthy()) {
+        FlinkRestClient probeClient = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs);
+        if (!probeClient.isHealthy()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行时连接失败，请检查运行时地址或状态: " + cluster.getAddress());
         }
+        FlinkRestClient restClient = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, submitReadTimeoutMs);
 
         if ("JAR".equalsIgnoreCase(job.getJobType())) {
             JarFileRef jarFileRef = resolveJobJar(job);
@@ -166,7 +170,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
 
     private String recoverSubmittedJobId(FlinkRestClient restClient, String jobName, Set<String> existingJobIds, Exception error) {
         try {
-            String recoveredJobId = restClient.waitForNewJobIdByName(jobName, existingJobIds, Math.max(readTimeoutMs, 30000));
+            String recoveredJobId = restClient.waitForNewJobIdByName(jobName, existingJobIds, Math.max(submitReadTimeoutMs, 30000));
             if (recoveredJobId != null && !recoveredJobId.isBlank()) {
                 log.warn(
                         "Recovered SQL job after submit callback error. jobName={}, flinkJobId={}, reason={}",

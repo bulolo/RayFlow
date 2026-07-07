@@ -232,6 +232,8 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 job.getCreatedBy()
         );
         job.setCurrentExecutionId(execution.getId());
+        job.setFlinkJobId("");
+        job.setStatus("SUBMITTING");
         this.updateById(job);
         flinkJobExecutionService.pruneByJob(job.getId(), tenantId, systemDefaultsService.jobExecutionRetention(tenantId));
         flinkJobExecutionService.attachSubmitPayload(execution, buildSubmitPayload(runtimeJob, cluster, version));
