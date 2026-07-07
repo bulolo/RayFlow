@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Activity, BookOpen, Camera, Check, CheckSquare, ChevronDown, Layers3, Loader2, Pencil, Play, Rocket, Search, Square, Trash2, X } from 'lucide-react';
+import { Activity, BookOpen, Camera, Check, CheckSquare, ChevronDown, ExternalLink, Layers3, Loader2, Pencil, Play, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
   useListNotificationChannels,
@@ -39,6 +39,10 @@ function jobStatusTone(status?: string): 'success' | 'warning' | 'danger' | 'inf
   if (status === 'FAILED' || status === 'ERROR') return 'danger';
   if (status === 'CANCELED' || status === 'CANCELLED' || status === 'STOPPED') return 'neutral';
   return 'neutral';
+}
+
+function isActiveJobStatus(status?: string) {
+  return status === 'SUBMITTING' || status === 'RUNNING';
 }
 
 function jobTypeLabel(type?: string) {
@@ -382,7 +386,7 @@ export function JobOpsView({
                     options={statusFilterOptions}
                   />
                 </th>
-                <th className="px-5 py-3 font-semibold">Flink Job ID</th>
+                <th className="px-5 py-3 font-semibold">Flink UI</th>
                 <th className="px-5 py-3 text-right font-semibold">操作</th>
               </tr>
             </thead>
@@ -484,26 +488,28 @@ export function JobOpsView({
                     </td>
                     {(() => {
                       const address = job.clusterId ? clusterAddressById.get(job.clusterId) : undefined;
-                      if (job.flinkJobId && address) {
+                      const showCurrentFlinkJobId = isActiveJobStatus(job.status) && Boolean(job.flinkJobId);
+                      if (showCurrentFlinkJobId && job.flinkJobId && address) {
                         return (
-                          <td className="max-w-[190px] px-5 py-3 font-mono text-xs">
-                            <Tooltip content={job.flinkJobId}>
+                          <td className="px-5 py-3">
+                            <Tooltip content={`打开 Flink UI · ${job.flinkJobId}`}>
                               <a
                                 href={getFlinkUiUrl(address, job)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="block truncate font-semibold text-primary hover:underline"
+                                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 text-xs font-bold text-primary transition hover:bg-primary/10"
                               >
-                                {job.flinkJobId}
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                打开
                               </a>
                             </Tooltip>
                           </td>
                         );
                       }
                       return (
-                        <td className="max-w-[190px] px-5 py-3 font-mono text-xs text-slate-500">
-                          <Tooltip content={job.flinkJobId || '-'}>
-                            <div className="truncate">{job.flinkJobId || '-'}</div>
+                        <td className="px-5 py-3 text-xs text-slate-400">
+                          <Tooltip content={job.flinkJobId && !showCurrentFlinkJobId ? '作业已结束，历史 Flink Job ID 请查看执行记录' : '当前没有运行中的 Flink Job'}>
+                            <div className="inline-flex h-8 items-center rounded-md border border-slate-200 bg-slate-50 px-2.5 font-semibold">-</div>
                           </Tooltip>
                         </td>
                       );
