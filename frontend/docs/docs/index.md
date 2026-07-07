@@ -46,22 +46,22 @@ features:
 
 <div class="tech-stack-grid">
   <a class="tech-stack-card" href="https://flink.apache.org/" target="_blank">
-    <img src="/tech-logos/flink.png" alt="Apache Flink">
+    <img class="no-zoom" src="/tech-logos/flink.png" alt="Apache Flink">
     <strong>Apache Flink</strong>
     <span>流批一体计算运行时，承载 SQL/JAR 作业提交、状态同步和 Flink UI 跳转。</span>
   </a>
   <a class="tech-stack-card" href="https://paimon.apache.org/" target="_blank">
-    <img src="/tech-logos/paimon-icon.svg" alt="Apache Paimon">
+    <img class="no-zoom" src="/tech-logos/paimon-icon.svg" alt="Apache Paimon">
     <strong>Apache Paimon</strong>
     <span>湖仓表存储，支持 Catalog、库表、Schema、快照、Manifest 和文件浏览。</span>
   </a>
   <a class="tech-stack-card" href="https://www.starrocks.io/" target="_blank">
-    <img src="/tech-logos/starrocks-icon.svg" alt="StarRocks">
+    <img class="no-zoom" src="/tech-logos/starrocks-icon.svg" alt="StarRocks">
     <strong>StarRocks</strong>
     <span>实时分析库，提供库表浏览、分区、预览、SQL 命令和物化视图操作。</span>
   </a>
   <a class="tech-stack-card" href="https://fluss.apache.org/" target="_blank">
-    <img src="/tech-logos/fluss-icon.svg" alt="Apache Fluss">
+    <img class="no-zoom" src="/tech-logos/fluss-icon.svg" alt="Apache Fluss">
     <strong>Apache Fluss</strong>
     <span>湖流一体实时数据通道方向，提供集群登记与 Topic 管理入口。</span>
   </a>
@@ -70,46 +70,78 @@ features:
 ## 产品预览
 
 <div class="screenshot-grid">
-  <a href="/screenshots/8.png" target="_blank">
-    <img src="/screenshots/8.png" alt="控制台总览">
-    <strong>控制台总览</strong>
-    <span>汇总作业、资源、调度与近期操作。</span>
-  </a>
-  <a href="/screenshots/3.png" target="_blank">
-    <img src="/screenshots/3.png" alt="资源中心">
-    <strong>资源中心</strong>
-    <span>集中管理 Flink、Paimon、StarRocks、Fluss 和 JAR 资源。</span>
-  </a>
-  <a href="/screenshots/1.png" target="_blank">
-    <img src="/screenshots/1.png" alt="开发作业编辑器">
-    <strong>开发作业编辑器</strong>
-    <span>Flink SQL/JAR 作业研发、变量、校验和提交。</span>
-  </a>
-  <a href="/screenshots/2.png" target="_blank">
-    <img src="/screenshots/2.png" alt="开发运维视图">
-    <strong>开发运维视图</strong>
-    <span>作业状态、Flink Job ID、运行操作和运维筛选。</span>
-  </a>
-  <a href="/screenshots/5.png" target="_blank">
-    <img src="/screenshots/5.png" alt="任务调度">
-    <strong>任务调度</strong>
-    <span>基于 DAG 编排开发运维内的 Flink 作业。</span>
-  </a>
-  <a href="/screenshots/4.png" target="_blank">
-    <img src="/screenshots/4.png" alt="Paimon 湖仓浏览">
-    <strong>Paimon 湖仓浏览</strong>
-    <span>浏览库表、表定义、快照、manifest 和文件。</span>
-  </a>
-  <a href="/screenshots/6.png" target="_blank">
-    <img src="/screenshots/6.png" alt="StarRocks 管理">
-    <strong>StarRocks 管理</strong>
-    <span>库表浏览、SQL 命令、数据预览、分区和物化视图操作。</span>
-  </a>
-  <a href="/screenshots/7.png" target="_blank">
-    <img src="/screenshots/7.png" alt="配置中心">
-    <strong>配置中心</strong>
-    <span>组织、用户、租户和平台配置的统一管理入口。</span>
-  </a>
+  <figure>
+    <div class="img-wrapper">
+      <img src="/screenshots/8.png" alt="控制台总览">
+    </div>
+    <figcaption>
+      <strong>控制台总览</strong>
+      <span>汇总作业、资源、调度与近期操作。</span>
+    </figcaption>
+  </figure>
+  <figure>
+    <div class="img-wrapper">
+      <img src="/screenshots/3.png" alt="资源中心">
+    </div>
+    <figcaption>
+      <strong>资源中心</strong>
+      <span>集中管理 Flink、Paimon、StarRocks、Fluss 和 JAR 资源。</span>
+    </figcaption>
+  </figure>
+  <figure>
+    <div class="img-wrapper">
+      <img src="/screenshots/1.png" alt="开发作业编辑器">
+    </div>
+    <figcaption>
+      <strong>开发作业编辑器</strong>
+      <span>Flink SQL/JAR 作业研发、变量、校验和提交。</span>
+    </figcaption>
+  </figure>
+  <figure>
+    <div class="img-wrapper">
+      <img src="/screenshots/2.png" alt="开发运维视图">
+    </div>
+    <figcaption>
+      <strong>开发运维视图</strong>
+      <span>作业状态、Flink Job ID、运行操作和运维筛选。</span>
+    </figcaption>
+  </figure>
+  <figure>
+    <div class="img-wrapper">
+      <img src="/screenshots/5.png" alt="任务调度">
+    </div>
+    <figcaption>
+      <strong>任务调度</strong>
+      <span>基于 DAG 编排开发运维内的 Flink 作业。</span>
+    </figcaption>
+  </figure>
+  <figure>
+    <div class="img-wrapper">
+      <img src="/screenshots/4.png" alt="Paimon 湖仓浏览">
+    </div>
+    <figcaption>
+      <strong>Paimon 湖仓浏览</strong>
+      <span>浏览库表、表定义、快照、manifest 和文件。</span>
+    </figcaption>
+  </figure>
+  <figure>
+    <div class="img-wrapper">
+      <img src="/screenshots/6.png" alt="StarRocks 管理">
+    </div>
+    <figcaption>
+      <strong>StarRocks 管理</strong>
+      <span>库表浏览、SQL 命令、数据预览、分区和物化视图操作。</span>
+    </figcaption>
+  </figure>
+  <figure>
+    <div class="img-wrapper">
+      <img src="/screenshots/7.png" alt="配置中心">
+    </div>
+    <figcaption>
+      <strong>配置中心</strong>
+      <span>组织、用户、租户和平台配置的统一管理入口。</span>
+    </figcaption>
+  </figure>
 </div>
 
 ## 建议阅读路径
@@ -184,22 +216,62 @@ features:
   gap: 1.25rem;
 }
 
-.screenshot-grid a {
+.screenshot-grid figure {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.6rem;
+  margin: 0;
   padding: 0.75rem;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 14px;
+  border-radius: 18px;
   background: var(--vp-c-bg-soft);
   color: var(--vp-c-text-1);
-  text-decoration: none !important;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+}
+
+.screenshot-grid .img-wrapper {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg);
+}
+
+.screenshot-grid .img-wrapper::after {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.65rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #fff;
+  content: "点击放大";
+  font-size: 0.72rem;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.screenshot-grid figure:hover .img-wrapper::after {
+  opacity: 1;
 }
 
 .screenshot-grid img {
   width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: top center;
   border-radius: 10px;
-  border: 1px solid var(--vp-c-divider);
+  transition: transform 0.24s ease;
+}
+
+.screenshot-grid figure:hover img {
+  transform: scale(1.02);
+}
+
+.screenshot-grid figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .screenshot-grid strong {
