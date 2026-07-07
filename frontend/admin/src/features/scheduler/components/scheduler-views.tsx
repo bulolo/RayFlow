@@ -79,7 +79,7 @@ export function WorkflowListView({
     <div className="space-y-6">
       <TableToolbar
         action={(
-          <Button onClick={onCreate} variant="primary" size="sm">
+          <Button onClick={onCreate} variant="primary" className="h-9 px-4 text-xs font-bold shadow-sm">
             <Plus className="h-3.5 w-3.5" />
             新建工作流
           </Button>
