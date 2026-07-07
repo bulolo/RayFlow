@@ -3,7 +3,7 @@
 import { RefreshCw, Terminal } from 'lucide-react';
 import { Button, Modal, Badge } from '@/components/ui';
 import type { Workflow } from '@/features/scheduler/types';
-import { formatBackendUtcDateTime, formatBackendUtcDuration } from '@/features/scheduler/utils';
+import { formatBackendUtcDateTime, formatBackendUtcDuration } from '@/lib/date';
 import type {
   SchedulerExecutionLogResponse,
   SchedulerExecutionResponse,

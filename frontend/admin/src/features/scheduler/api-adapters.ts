@@ -9,7 +9,7 @@ import type {
   SchedulerWorkflowResponse,
 } from '@/shared/api/generated';
 import type { VersionSnapshot, Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
-import { formatBackendUtcDateTime } from '@/features/scheduler/utils';
+import { formatBackendUtcDateTime } from '@/lib/date';
 
 export type AtomicSchedulerJob = {
   id: number;

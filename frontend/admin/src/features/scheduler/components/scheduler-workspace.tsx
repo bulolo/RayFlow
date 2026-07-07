@@ -36,7 +36,7 @@ import {
   useSchedulerWorkflowState,
 } from '@/features/scheduler/hooks';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
-import { formatBackendUtcDateTime, formatBackendUtcDuration } from '@/features/scheduler/utils';
+import { formatBackendUtcDateTime, formatBackendUtcDuration } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error-message';
 import type {
   SchedulerExecutionLogResponse,
