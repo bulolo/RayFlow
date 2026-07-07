@@ -9,6 +9,7 @@ import {
   ChevronRight,
   DatabaseZap,
   Gauge,
+  Github,
   LogOut,
   Network,
   PlayCircle,
@@ -31,6 +32,8 @@ const navItems = [
   { label: '资源中心', path: '/resource-center', icon: DatabaseZap },
   { label: '配置中心', path: '/config-center', icon: Building2 },
 ];
+
+const GITHUB_REPOSITORY_URL = 'https://github.com/bulolo/RayFlow';
 
 export function Header() {
   const [orgOpen, setOrgOpen] = useState(false);
@@ -144,6 +147,17 @@ export function Header() {
           <div className="hidden h-9 items-center rounded-lg border border-border-subtle bg-white px-3 text-xs font-bold text-slate-600 shadow-sm md:flex">
             v{APP_VERSION}
           </div>
+          <Tooltip content="GitHub 开源仓库" side="bottom">
+            <a
+              href={GITHUB_REPOSITORY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="打开 GitHub 开源仓库"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-white text-slate-500 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900"
+            >
+              <Github className="h-4 w-4" />
+            </a>
+          </Tooltip>
           {isPlatformSuperAdmin(user) ? (
             <Button
               onClick={() => setPlatformOpen(true)}
