@@ -33,7 +33,7 @@ export function ResourceCenterPage() {
   }
 
   return (
-    <main className="flex h-[calc(100vh-4rem)] min-h-0 flex-col overflow-hidden px-6 py-6 lg:px-8 animate-in fade-in-50 duration-200">
+    <main className="flex h-[calc(100vh-4rem)] min-h-0 flex-col overflow-hidden px-6 py-5 lg:px-8 animate-in fade-in-50 duration-200">
       <div className="mb-4 shrink-0 flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-center md:justify-between">
         <div>
           <div className="flex items-center gap-2">

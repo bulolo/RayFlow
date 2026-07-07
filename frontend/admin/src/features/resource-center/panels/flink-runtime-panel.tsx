@@ -286,7 +286,7 @@ function FlinkRuntimeContent({
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
               placeholder="搜索 Flink 运行时"
-              className="h-9 w-full rounded-lg border border-border-subtle bg-white pl-9 pr-3 text-sm font-medium outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+              className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </div>
         </div>

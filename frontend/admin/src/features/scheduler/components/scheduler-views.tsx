@@ -313,7 +313,7 @@ export function WorkflowDesignerView({
               value={jobKeyword}
               onChange={(event) => setJobKeyword(event.target.value)}
               placeholder="搜索作业"
-              className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-xs font-medium outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+              className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-xs font-medium placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </div>
           <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto pr-1 select-none">
