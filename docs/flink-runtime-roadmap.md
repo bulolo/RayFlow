@@ -516,6 +516,147 @@ if submitType == K8S_APPLICATION:
 - 自动重启策略。
 - K8s 事件和 Flink Job 状态统一展示。
 
+## 未来方向：Flink Runtime Profile
+
+### 背景
+
+RayFlow 当前不做 StreamPark 式多版本 Flink 管理，但后续如果要同时支持 Flink `2.1.x`、`2.2.x`、`2.3.x`，不能只把运行时版本校验从 `2.2` 放宽到 `2.x`。
+
+原因是 Flink minor line 会影响：
+
+- SQL Runner 编译版本。
+- Paimon Flink adapter，例如 `paimon-flink-2.2`。
+- Kafka、CDC、JDBC 等 connector 版本。
+- 内置 Flink 镜像。
+- K8s Application 作业镜像。
+- 作业 JAR 和 SQL 作业依赖兼容性。
+
+如果这些内容混用，会出现 `ClassNotFoundException`、`NoSuchMethodError`、`CatalogFactory` 不存在、planner 行为差异等问题。
+
+### Profile 定义
+
+Flink Runtime Profile 是一条完整的 Flink 版本线配置，不是单个 Flink 集群。
+
+示例：
+
+```text
+profile: flink-2.2
+flinkVersion: 2.2.1
+flinkMinor: 2.2
+flinkImage: flink:2.2.1
+sqlRunnerArtifact: rayflow-flink-sql-runner-2.2.jar
+paimonAdapter: paimon-flink-2.2
+kafkaConnector: flink-sql-connector-kafka-5.0.0-2.2.jar
+managedLibPath: s3://rayflow-artifacts/flink-profiles/2.2/
+status: SUPPORTED
+```
+
+Profile 应该包含：
+
+- Flink 精确版本和 minor line。
+- SQL Runner artifact。
+- Paimon、Kafka、CDC、JDBC、filesystem、S3 等托管依赖清单。
+- 默认 Flink 镜像。
+- K8s Application 基础镜像或构建模板。
+- Java 版本要求。
+- 兼容状态：`SUPPORTED`、`EXPERIMENTAL`、`DEPRECATED`。
+
+### Runtime 与 Profile 的关系
+
+Flink Runtime 仍然代表一个实际运行目标，例如 Standalone Session 或 K8s Operator Application。
+
+Runtime 需要绑定一个 Profile：
+
+```text
+Flink Runtime
+  id: 1
+  name: standalone-dev
+  type: standalone-session
+  address: http://flink-jobmanager:8081
+  detectedVersion: 2.2.1
+  profileId: flink-2.2
+```
+
+检测运行时时：
+
+- 探测 Flink 真实版本。
+- 根据 `detectedVersion` 匹配 Profile。
+- 如果没有 Profile，标记为不支持。
+- 如果版本和已绑定 Profile 不一致，标记为配置异常。
+
+### 作业与 Profile 的关系
+
+作业发布版本必须固定目标 Profile，而不是只引用一个可变运行时。
+
+建议发布快照记录：
+
+```text
+jobVersion.targetRuntimeId
+jobVersion.targetProfileId
+jobVersion.flinkMinor
+jobVersion.sqlRunnerArtifact
+jobVersion.dependencySnapshot
+```
+
+这样可以避免：
+
+- 作业发布时是 Flink 2.2，运行时后来被改成 2.3。
+- 依赖资源被替换后，历史版本无法复现。
+- 一个 SQL Runner 被错误提交到不同 minor line。
+
+### 提交流程
+
+Standalone REST SQL 作业：
+
+```text
+jobVersion -> targetProfile -> sqlRunnerArtifact
+jobVersion -> dependencySnapshot -> classpaths
+RayFlow -> Flink REST /jars/upload -> /jars/:jarid/run
+```
+
+SQL Gateway 作业：
+
+```text
+jobVersion -> targetProfile -> compatible dependencySnapshot
+RayFlow -> SQL Gateway session -> ADD JAR -> DDL/SET -> INSERT
+```
+
+K8s Operator Application：
+
+```text
+jobVersion -> targetProfile -> base image / sql runner / dependencies
+RayFlow -> build application image -> FlinkDeployment
+```
+
+### 与 StreamPark 的差异
+
+StreamPark 通过多套 `FLINK_HOME` 管理不同 Flink 发行包，并使用对应版本的 Flink client、lib、conf、bin 完成提交。
+
+RayFlow 不优先走 `FLINK_HOME` 路线。RayFlow 更适合用 Profile 管理：
+
+- REST / SQL Gateway / Operator 提交所需 artifact。
+- S3 上的托管 JAR 依赖。
+- K8s 镜像构建模板。
+- 运行时探测和兼容性校验。
+
+这能避免要求 RayFlow 后端容器安装多套 Flink 发行目录。
+
+### 当前阶段策略
+
+当前不落地多 Profile。
+
+短期策略：
+
+```text
+RayFlow 当前发布版本只绑定一个 Flink minor line。
+默认 Profile: flink-2.2
+默认 Flink: 2.2.1
+```
+
+如果未来要支持 Flink `2.3.x`，优先作为 RayFlow 新版本升级，而不是在同一个发布镜像里同时维护多条 minor line。
+
+当确实出现多版本运行时需求时，再引入 Profile 表、Profile UI、多版本 SQL Runner 构建和托管依赖隔离。
+
 ## 当前不做的事情
 
 - 不支持 Flink 1.20。
