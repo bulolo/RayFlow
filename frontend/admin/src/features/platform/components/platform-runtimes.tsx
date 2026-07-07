@@ -5,7 +5,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { Activity } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataTable } from '@/components/data-display/data-table';
-import { Button } from '@/components/ui';
+import { Button, Badge } from '@/components/ui';
 import { SectionCard, SectionHeader } from '@/features/settings/components';
 import { getErrorMessage } from '@/lib/error-message';
 import {
@@ -14,11 +14,11 @@ import {
   useListFlinkRuntimes,
 } from '@/shared/api/generated';
 
-function statusDot(status?: string) {
-  if (status === 'RUNNING') return 'bg-emerald-500';
-  if (status === 'UNREACHABLE') return 'bg-rose-500';
-  if (status === 'STOPPED') return 'bg-amber-500';
-  return 'bg-zinc-300';
+function statusTone(status?: string): 'success' | 'danger' | 'warning' | 'neutral' {
+  if (status === 'RUNNING') return 'success';
+  if (status === 'UNREACHABLE') return 'danger';
+  if (status === 'STOPPED') return 'warning';
+  return 'neutral';
 }
 
 function statusLabel(status?: string) {
@@ -79,18 +79,18 @@ export function PlatformRuntimes() {
         accessorKey: 'status',
         header: '状态',
         cell: ({ row }) => (
-          <span className="inline-flex items-center" title={statusLabel(row.original.status)}>
-            <span className={`h-2.5 w-2.5 rounded-full ${statusDot(row.original.status)}`} />
-          </span>
+          <Badge tone={statusTone(row.original.status)} className="font-semibold">
+            {statusLabel(row.original.status)}
+          </Badge>
         ),
       },
       {
         accessorKey: 'gatewayStatus',
         header: 'SQL Gateway',
         cell: ({ row }) => (
-          <span className="inline-flex items-center" title={statusLabel(row.original.gatewayStatus)}>
-            <span className={`h-2.5 w-2.5 rounded-full ${statusDot(row.original.gatewayStatus === 'RUNNING' ? 'RUNNING' : row.original.gatewayStatus === 'UNREACHABLE' ? 'UNREACHABLE' : undefined)}`} />
-          </span>
+          <Badge tone={statusTone(row.original.gatewayStatus)} className="font-semibold">
+            {statusLabel(row.original.gatewayStatus)}
+          </Badge>
         ),
       },
       { accessorKey: 'flinkVersion', header: 'Flink 版本' },

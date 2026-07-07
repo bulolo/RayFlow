@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { AlertCircle, Clock, GitBranch, Link2, Play, Plus, Search, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
-import { Button } from '@/components/ui';
+import { Button, Badge } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import type { Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
@@ -24,20 +24,12 @@ function schedulerStatusLabel(status?: string) {
   return status ? labels[status] ?? status : '-';
 }
 
-function executionStatusBadgeClass(status: Workflow['latestExecutionStatus']) {
-  if (status === 'SUCCESS') return 'border-emerald-200 bg-emerald-50 text-emerald-700';
-  if (status === 'RUNNING' || status === 'RETRYING' || status === 'PENDING') return 'border-amber-200 bg-amber-50 text-amber-700';
-  if (status === 'FAILED') return 'border-rose-200 bg-rose-50 text-rose-700';
-  if (status === 'CANCELED') return 'border-zinc-200 bg-zinc-50 text-zinc-600';
-  return 'border-border bg-zinc-50 text-muted-foreground';
-}
-
-function executionStatusDotClass(status: Workflow['latestExecutionStatus']) {
-  if (status === 'SUCCESS') return 'bg-emerald-500';
-  if (status === 'RUNNING' || status === 'RETRYING' || status === 'PENDING') return 'bg-amber-500 animate-pulse';
-  if (status === 'FAILED') return 'bg-rose-500';
-  if (status === 'CANCELED') return 'bg-zinc-500';
-  return 'bg-muted-foreground/50';
+function executionStatusTone(status?: string): 'success' | 'warning' | 'danger' | 'neutral' | 'info' {
+  if (status === 'SUCCESS') return 'success';
+  if (status === 'RUNNING' || status === 'RETRYING' || status === 'PENDING') return 'warning';
+  if (status === 'FAILED') return 'danger';
+  if (status === 'CANCELED') return 'neutral';
+  return 'neutral';
 }
 
 export function WorkflowListView({
@@ -163,25 +155,24 @@ export function WorkflowListView({
                   <td className="px-5 py-3">
                     <button
                       onClick={() => onToggleStatus(workflow)}
-                      className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs font-semibold transition-colors ${workflow.status === 'ACTIVE'
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100/60'
-                        : 'border-border bg-zinc-50 text-muted-foreground hover:bg-zinc-100/60'
-                      }`}
+                      className="transition hover:opacity-80 focus:outline-none flex"
                       title="点击切换启用/暂停"
                     >
-                      <span className={`h-1.5 w-1.5 rounded-full ${workflow.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-muted-foreground/50'}`} />
-                      {workflow.status === 'ACTIVE' ? '已启用' : '已暂停'}
+                      <Badge tone={workflow.status === 'ACTIVE' ? 'success' : 'neutral'} className="font-semibold">
+                        {workflow.status === 'ACTIVE' ? '已启用' : '已暂停'}
+                      </Badge>
                     </button>
                   </td>
                   <td className="px-5 py-3">
                     <button
                       type="button"
                       onClick={() => onLogsOpen(workflow)}
-                      className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs font-semibold transition-colors hover:brightness-95 ${executionStatusBadgeClass(executionStatus)}`}
+                      className="transition hover:opacity-80 focus:outline-none flex"
                       title="查看执行记录和日志"
                     >
-                      <span className={`h-1.5 w-1.5 rounded-full ${executionStatusDotClass(executionStatus)}`} />
-                      {executionStatus === 'UNKNOWN' ? '未运行' : schedulerStatusLabel(executionStatus)}
+                      <Badge tone={executionStatusTone(executionStatus)} className="font-semibold">
+                        {executionStatus === 'UNKNOWN' ? '未运行' : schedulerStatusLabel(executionStatus)}
+                      </Badge>
                     </button>
                   </td>
                   <td className="px-5 py-3 text-xs font-semibold text-slate-500">{workflow.nodeCount} 个</td>
