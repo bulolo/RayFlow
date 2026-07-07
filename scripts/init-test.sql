@@ -32,10 +32,10 @@ LIMIT 1
 UPDATE rf_model_provider_config
 SET
   provider = 'openai_compatible',
-  base_url = 'https://ai-gateway.dakewe.cn/v1',
-  api_key = 'sk-jsB3VEmrnneMsb3OVhf9m6UMuC54xzT33ysQy6lSlZvMlUDL',
-  default_model = 'Dakewe-Chat',
-  models = 'Dakewe-Chat',
+  base_url = 'http://localhost:8000/v1',
+  api_key = 'sk-placeholder-api-key-for-dev',
+  default_model = 'gpt-4o',
+  models = 'gpt-4o',
   enabled = 1,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
@@ -52,10 +52,10 @@ INSERT INTO rf_model_provider_config (
 )
 SELECT
   'openai_compatible',
-  'https://ai-gateway.dakewe.cn/v1',
-  'sk-jsB3VEmrnneMsb3OVhf9m6UMuC54xzT33ysQy6lSlZvMlUDL',
-  'Dakewe-Chat',
-  'Dakewe-Chat',
+  'http://localhost:8000/v1',
+  'sk-placeholder-api-key-for-dev',
+  'gpt-4o',
+  'gpt-4o',
   1,
   :default_tenant_id
 WHERE NOT EXISTS (
@@ -134,9 +134,9 @@ SET
 CREATE CATALOG paimon WITH (
   'type' = 'paimon',
   'warehouse' = 's3://lakedata/paimon',
-  's3.endpoint' = 'http://192.168.103.113:9010',
-  's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
-  's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
+  's3.endpoint' = 'http://127.0.0.1:9000',
+  's3.access-key' = 'mock-s3-access-key',
+  's3.secret-key' = 'mock-s3-secret-key',
   's3.path.style.access' = 'true',
   's3.region' = 'us-east-1',
   'fs.s3a.connection.timeout' = '600',
@@ -164,9 +164,9 @@ SELECT
 CREATE CATALOG paimon WITH (
   'type' = 'paimon',
   'warehouse' = 's3://lakedata/paimon',
-  's3.endpoint' = 'http://192.168.103.113:9010',
-  's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
-  's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
+  's3.endpoint' = 'http://127.0.0.1:9000',
+  's3.access-key' = 'mock-s3-access-key',
+  's3.secret-key' = 'mock-s3-secret-key',
   's3.path.style.access' = 'true',
   's3.region' = 'us-east-1',
   'fs.s3a.connection.timeout' = '600',
@@ -193,9 +193,9 @@ SET
   metastore_type = 'filesystem',
   options = '{
     "type": "paimon",
-    "s3.endpoint": "http://192.168.103.113:9010",
-    "s3.access-key": "yTaSTipLTvJY86qkJGEO",
-    "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
+    "s3.endpoint": "http://127.0.0.1:9000",
+    "s3.access-key": "mock-s3-access-key",
+    "s3.secret-key": "mock-s3-secret-key",
     "s3.path.style.access": "true",
     "s3.region": "us-east-1",
     "fs.s3a.connection.timeout": "600",
@@ -224,9 +224,9 @@ SELECT
   'filesystem',
   '{
     "type": "paimon",
-    "s3.endpoint": "http://192.168.103.113:9010",
-    "s3.access-key": "yTaSTipLTvJY86qkJGEO",
-    "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
+    "s3.endpoint": "http://127.0.0.1:9000",
+    "s3.access-key": "mock-s3-access-key",
+    "s3.secret-key": "mock-s3-secret-key",
     "s3.path.style.access": "true",
     "s3.region": "us-east-1",
     "fs.s3a.connection.timeout": "600",
@@ -247,10 +247,10 @@ WHERE NOT EXISTS (
 -- ------------------------------------------------------------------------------
 UPDATE rf_starrocks_connection
 SET
-  fe_address = '192.168.103.201',
+  fe_address = '127.0.0.1',
   query_port = 9030,
   username = 'root',
-  password = '@dakewe2022',
+  password = 'mock-starrocks-password',
   default_database = 'scm',
   status = 'UNTESTED',
   description = '测试 StarRocks 连接',
@@ -273,10 +273,10 @@ INSERT INTO rf_starrocks_connection (
 )
 SELECT
   'starrocks',
-  '192.168.103.201',
+  '127.0.0.1',
   9030,
   'root',
-  '@dakewe2022',
+  'mock-starrocks-password',
   'scm',
   'UNTESTED',
   '测试 StarRocks 连接',

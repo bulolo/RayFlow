@@ -117,6 +117,8 @@ section_title "Step 2: 彻底清除开源版本 (CE) 专属私有脚本"
 PURGE_FILES=(
     "scripts/sync_ce.sh"
     "scripts/publish_ce_github.sh"
+    "scripts/migrate_streampark_jobs.py"
+    "scripts/init-test.sql"
 )
 
 for file in "${PURGE_FILES[@]}"; do
