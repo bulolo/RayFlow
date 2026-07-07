@@ -428,7 +428,7 @@ SET
   tenant_id = :default_tenant_id,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
-WHERE cluster_name = 'flink-dev'
+WHERE cluster_name = 'standalone-dev'
   AND tenant_id = :default_tenant_id;
 
 INSERT INTO rf_flink_cluster (
@@ -444,7 +444,7 @@ INSERT INTO rf_flink_cluster (
   tenant_id
 )
 SELECT
-  'flink-dev',
+  'standalone-dev',
   'standalone',
   'http://192.168.103.232:8081',
   NULL,
@@ -457,13 +457,13 @@ SELECT
 WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_cluster c
-    WHERE c.cluster_name = 'flink-dev'
+    WHERE c.cluster_name = 'standalone-dev'
       AND c.tenant_id = :default_tenant_id
   );
 
 SELECT id AS flink_dev_cluster_id
 FROM rf_flink_cluster
-WHERE cluster_name = 'flink-dev'
+WHERE cluster_name = 'standalone-dev'
   AND tenant_id = :default_tenant_id
 LIMIT 1
 \gset
@@ -521,15 +521,15 @@ spec:
     - name: image-registry-secret
 $pod_template$,
   default_parallelism = 1,
-  checkpoint_dir = 's3://rayflow-artifacts/checkpoints/flink-k8s-application-dev',
-  savepoint_dir = 's3://rayflow-artifacts/savepoints/flink-k8s-application-dev',
+  checkpoint_dir = 's3://rayflow-artifacts/checkpoints/k8s-app-dev',
+  savepoint_dir = 's3://rayflow-artifacts/savepoints/k8s-app-dev',
   description = '测试 Kubernetes Application Flink Runtime，Kube Config 留空时使用容器 /root/.kube/config',
   gateway_status = 'NOT_CONFIGURED',
   cluster_scope = 'TENANT',
   tenant_id = :default_tenant_id,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
-WHERE cluster_name = 'flink-k8s-application-dev'
+WHERE cluster_name = 'k8s-app-dev'
   AND tenant_id = :default_tenant_id;
 
 INSERT INTO rf_flink_cluster (
@@ -556,7 +556,7 @@ INSERT INTO rf_flink_cluster (
   tenant_id
 )
 SELECT
-  'flink-k8s-application-dev',
+  'k8s-app-dev',
   'kubernetes',
   'application',
   NULL,
@@ -608,8 +608,8 @@ spec:
     - name: image-registry-secret
 $pod_template$,
   1,
-  's3://rayflow-artifacts/checkpoints/flink-k8s-application-dev',
-  's3://rayflow-artifacts/savepoints/flink-k8s-application-dev',
+  's3://rayflow-artifacts/checkpoints/k8s-app-dev',
+  's3://rayflow-artifacts/savepoints/k8s-app-dev',
   '测试 Kubernetes Application Flink Runtime，Kube Config 留空时使用容器 /root/.kube/config',
   'NOT_CONFIGURED',
   'TENANT',
@@ -617,13 +617,13 @@ $pod_template$,
 WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_cluster c
-    WHERE c.cluster_name = 'flink-k8s-application-dev'
+    WHERE c.cluster_name = 'k8s-app-dev'
       AND c.tenant_id = :default_tenant_id
   );
 
 SELECT id AS flink_k8s_application_cluster_id
 FROM rf_flink_cluster
-WHERE cluster_name = 'flink-k8s-application-dev'
+WHERE cluster_name = 'k8s-app-dev'
   AND tenant_id = :default_tenant_id
 LIMIT 1
 \gset

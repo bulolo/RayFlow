@@ -385,7 +385,7 @@ export function VersionsPanel({
           onClick={() => void handlePublish()}
           disabled={!job?.id || publishPending}
         >
-          {publishPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+          {publishPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
           发布
         </Button>
       </div>
