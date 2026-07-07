@@ -182,10 +182,16 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 errorLog = "FAILED".equals(mappedState) ? restClient.getJobExceptionLog(job.getFlinkJobId()) : null;
             }
             flinkJobExecutionService.syncStatus(job.getCurrentExecutionId(), mappedState, errorLog);
-            if (!mappedState.equals(job.getStatus())) {
+            boolean statusChanged = !mappedState.equals(job.getStatus());
+            boolean clearCurrentFlinkJobId = shouldClearCurrentFlinkJobId(mappedState, job.getFlinkJobId());
+            if (statusChanged || clearCurrentFlinkJobId) {
+                String currentFlinkJobId = job.getFlinkJobId();
                 job.setStatus(mappedState);
+                if (clearCurrentFlinkJobId) {
+                    job.setFlinkJobId(null);
+                }
                 this.updateById(job);
-                log.info("Job status synced: id={}, flinkJobId={}, newStatus={}", job.getId(), job.getFlinkJobId(), mappedState);
+                log.info("Job status synced: id={}, flinkJobId={}, newStatus={}", job.getId(), currentFlinkJobId, mappedState);
             }
         } catch (Exception e) {
             log.warn("Failed to sync Flink job status for job ID={}: {}", job.getId(), e.getMessage());
@@ -260,7 +266,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 job.getCreatedBy()
         );
         job.setCurrentExecutionId(execution.getId());
-        job.setFlinkJobId("");
+        job.setFlinkJobId(null);
         job.setStatus("SUBMITTING");
         this.updateById(job);
         flinkJobExecutionService.pruneByJob(job.getId(), tenantId, systemDefaultsService.jobExecutionRetention(tenantId));
@@ -280,12 +286,14 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             flinkJobExecutionService.markRunning(execution, flinkJobId);
         } catch (BusinessException e) {
             job.setStatus("FAILED");
+            job.setFlinkJobId(null);
             flinkJobExecutionService.markFailed(execution, FlinkErrorParser.formatFull(e));
             this.updateById(job);
             throw e;
         } catch (Exception e) {
             log.error("Failed to start job: {}", e.getMessage());
             job.setStatus("FAILED");
+            job.setFlinkJobId(null);
             flinkJobExecutionService.markFailed(execution, FlinkErrorParser.formatFull(e));
             this.updateById(job);
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "启动作业失败: " + FlinkErrorParser.parse(e));
@@ -450,10 +458,12 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "远程 Flink 任务停止失败: " + e.getMessage());
         }
         
+        String canceledFlinkJobId = job.getFlinkJobId();
         job.setStatus("CANCELED");
+        job.setFlinkJobId(null);
         flinkJobExecutionService.syncCanceled(job.getCurrentExecutionId());
         this.updateById(job);
-        log.info("Job canceled: id={}, flinkJobId={}", job.getId(), job.getFlinkJobId());
+        log.info("Job canceled: id={}, flinkJobId={}", job.getId(), canceledFlinkJobId);
     }
 
     public void deleteJob(Long id) {
@@ -782,6 +792,17 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                     continue;
                 }
                 flinkJobExecutionService.syncStatus(execution.getId(), mappedState, errorLog);
+                if (execution.getId().equals(job.getCurrentExecutionId())) {
+                    boolean statusChanged = !mappedState.equals(job.getStatus());
+                    boolean clearCurrentFlinkJobId = shouldClearCurrentFlinkJobId(mappedState, job.getFlinkJobId());
+                    if (statusChanged || clearCurrentFlinkJobId) {
+                        job.setStatus(mappedState);
+                        if (clearCurrentFlinkJobId) {
+                            job.setFlinkJobId(null);
+                        }
+                        this.updateById(job);
+                    }
+                }
                 changed = true;
             } catch (Exception e) {
                 log.warn("Failed to sync Flink execution status, executionId={}, flinkJobId={}: {}",
@@ -795,6 +816,20 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         return "CREATED".equalsIgnoreCase(status)
                 || "SUBMITTING".equalsIgnoreCase(status)
                 || "RUNNING".equalsIgnoreCase(status);
+    }
+
+    private static boolean shouldClearCurrentFlinkJobId(String status, String flinkJobId) {
+        return StringUtils.hasText(flinkJobId) && isTerminalJobStatus(status);
+    }
+
+    private static boolean isTerminalJobStatus(String status) {
+        return "FINISHED".equalsIgnoreCase(status)
+                || "FAILED".equalsIgnoreCase(status)
+                || "ERROR".equalsIgnoreCase(status)
+                || "CANCELED".equalsIgnoreCase(status)
+                || "CANCELLED".equalsIgnoreCase(status)
+                || "STOPPED".equalsIgnoreCase(status)
+                || "SUSPENDED".equalsIgnoreCase(status);
     }
 
     private static boolean isK8sApplicationJob(FlinkJob job) {
