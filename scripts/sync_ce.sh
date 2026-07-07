@@ -119,6 +119,7 @@ PURGE_FILES=(
     "scripts/migrate_streampark_jobs.py"
     "scripts/init-test.sql"
     "frontend/website"
+    "deploy/docker/flink/custom-lib/rayflow"
 )
 
 for file in "${PURGE_FILES[@]}"; do
