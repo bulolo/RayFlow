@@ -159,7 +159,36 @@ fi
 section_title "Step 4: 提交并推送到 Codeup 开源缓冲分支"
 
 git add -A
-COMMIT_MSG="chore: release community edition (CE) sync from $SOURCE_BRANCH"
+
+PREV_SOURCE_HEAD=$(git log -1 --pretty=format:"%B" | awk '
+    /^Source-Head:/ {
+        getline
+        if (match($0, /[0-9a-f]{7,40}/)) {
+            print substr($0, RSTART, RLENGTH)
+        }
+        exit
+    }
+')
+PREV_SYNC_TIME=$(git show -s --format=%cI HEAD 2>/dev/null || true)
+SOURCE_HEAD_LINE="$(git log -1 --pretty=format:'%h %s' "$SOURCE_BRANCH")"
+
+if [[ -n "$PREV_SOURCE_HEAD" ]] && git cat-file -e "$PREV_SOURCE_HEAD^{commit}" 2>/dev/null; then
+    CHANGES=$(git log "$PREV_SOURCE_HEAD..$SOURCE_BRANCH" --pretty=format:"- %h %s")
+elif [[ -n "$PREV_SYNC_TIME" ]]; then
+    CHANGES=$(git log "$SOURCE_BRANCH" --since="$PREV_SYNC_TIME" --pretty=format:"- %h %s")
+else
+    CHANGES=$(git log -1 --pretty=format:"- %h %s" "$SOURCE_BRANCH")
+fi
+
+[[ -z "$CHANGES" ]] && CHANGES=$(git log -1 --pretty=format:"- %h %s" "$SOURCE_BRANCH")
+
+COMMIT_MSG="chore: release community edition (CE) sync from $SOURCE_BRANCH
+
+Source-Head:
+$SOURCE_HEAD_LINE
+
+Upstream:
+$CHANGES"
 
 if git diff-index --quiet HEAD --; then
     log_info "没有发现任何与上一次 CE 分支的实质变更差异，跳过提交。"

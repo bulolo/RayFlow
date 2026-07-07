@@ -20,6 +20,46 @@ if [ "${1:-}" = "--dry-run" ]; then
     echo "[DRY RUN] 预览模式，不会物理推送。"
 fi
 
+print_commit_log() {
+    local from_ref="$1"
+    local to_ref="$2"
+
+    if git merge-base --is-ancestor "$from_ref" "$to_ref" 2>/dev/null; then
+        local count
+        count=$(git rev-list --count "${from_ref}..${to_ref}")
+        echo "   准备同步的提交记录 (${count}):"
+        git log --date=format:'%Y-%m-%d %H:%M:%S' --pretty=format:'   - %h %ad %an %s' "${from_ref}..${to_ref}"
+        echo ""
+    else
+        echo "   准备同步的提交记录:"
+        echo "   (无法按线性范围计算，可能分支历史不同；请先人工核对差异)"
+    fi
+}
+
+print_upstream_changes() {
+    local from_ref="$1"
+    local to_ref="$2"
+    local printed=false
+    local log_range=("$to_ref")
+
+    if [ -n "$from_ref" ]; then
+        log_range=("${from_ref}..${to_ref}")
+    fi
+
+    while IFS= read -r commit; do
+        if git log -1 --pretty=format:'%B' "$commit" | grep -q '^Upstream:'; then
+            if [ "$printed" = "false" ]; then
+                echo "   CE 同步提交包含的上游变更:"
+                printed=true
+            fi
+            echo "   > $(git log -1 --pretty=format:'%h %s' "$commit")"
+            git log -1 --pretty=format:'%B' "$commit" \
+                | awk 'found { print "     " $0 } /^Upstream:/ { found=1 }'
+            echo ""
+        fi
+    done < <(git log --pretty=format:'%H' "${log_range[@]}" 2>/dev/null || true)
+}
+
 echo "================================================"
 # 使用 🐟 呼应 RayFlow 品牌特色
 echo "  🐟 RayFlow 开源仓库同步工具"
@@ -66,11 +106,18 @@ if git rev-parse --verify "${GITHUB_REMOTE}/${GITHUB_BRANCH}" >/dev/null 2>&1; t
         exit 0
     fi
 
-    echo "   准备同步推送的差异列表:"
+    print_commit_log "${GITHUB_REMOTE}/${GITHUB_BRANCH}" "origin/${SRC_BRANCH}"
+    print_upstream_changes "${GITHUB_REMOTE}/${GITHUB_BRANCH}" "origin/${SRC_BRANCH}"
+    echo ""
+    echo "   准备同步推送的文件差异统计:"
     git diff --stat "${GITHUB_REMOTE}/${GITHUB_BRANCH}..origin/${SRC_BRANCH}" 2>/dev/null || echo "   (无法自动计算差异，可能分支历史不同)"
 else
     echo "   github/main (GitHub): 暂不存在，将作为全新分支推入"
     echo ""
+    echo "   首次同步提交记录:"
+    git log --date=format:'%Y-%m-%d %H:%M:%S' --pretty=format:'   - %h %ad %an %s' "origin/${SRC_BRANCH}"
+    echo ""
+    print_upstream_changes "" "origin/${SRC_BRANCH}"
 fi
 
 echo ""
