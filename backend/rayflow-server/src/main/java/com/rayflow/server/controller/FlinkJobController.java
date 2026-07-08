@@ -156,7 +156,7 @@ public class FlinkJobController {
         job.setJobName(request.getJobName());
         job.setJobGroup(request.getJobGroup());
         job.setJobType(request.getJobType());
-        job.setRuntimeMode("SQL".equalsIgnoreCase(request.getJobType()) ? request.getRuntimeMode() : null);
+        job.setRuntimeMode(request.getRuntimeMode());
         job.setSubmitType(request.getSubmitType());
         job.setExecutionMode(request.getExecutionMode());
         job.setClusterId(request.getClusterId());

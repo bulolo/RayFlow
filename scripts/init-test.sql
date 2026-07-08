@@ -613,14 +613,21 @@ LIMIT 1
 -- ------------------------------------------------------------------------------
 UPDATE rf_flink_jar_resource
 SET
-  resource_version = '1.0.0',
+  deleted = 1,
+  updated_at = CURRENT_TIMESTAMP
+WHERE resource_name = 'rayflow-demo-connector'
+  AND tenant_id = :default_tenant_id;
+
+UPDATE rf_flink_jar_resource
+SET
+  resource_version = '1.4.2',
   compatible_flink_version = '2.x',
-  storage_uri = 's3://rayflow-artifacts/flink-jars/default/rayflow-demo-connector/1.0.0/rayflow-demo-connector-1.0.0.jar',
-  checksum = NULL,
+  storage_uri = 's3://rayflow-artifacts/flink-jars/default/paimon-flink-action/1.4.2/paimon-flink-action-1.4.2.jar',
+  checksum = 'c80d35e66e385043a275e1f8f6901f2f29296ba5d639fd5dbfee9a57b9210dc9',
   status = 'ACTIVE',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
-WHERE resource_name = 'rayflow-demo-connector'
+WHERE resource_name = 'paimon-flink-action'
   AND tenant_id = :default_tenant_id;
 
 INSERT INTO rf_flink_jar_resource (
@@ -633,17 +640,17 @@ INSERT INTO rf_flink_jar_resource (
   tenant_id
 )
 SELECT
-  'rayflow-demo-connector',
-  '1.0.0',
+  'paimon-flink-action',
+  '1.4.2',
   '2.x',
-  's3://rayflow-artifacts/flink-jars/default/rayflow-demo-connector/1.0.0/rayflow-demo-connector-1.0.0.jar',
-  NULL,
+  's3://rayflow-artifacts/flink-jars/default/paimon-flink-action/1.4.2/paimon-flink-action-1.4.2.jar',
+  'c80d35e66e385043a275e1f8f6901f2f29296ba5d639fd5dbfee9a57b9210dc9',
   'ACTIVE',
   :default_tenant_id
 WHERE NOT EXISTS (
   SELECT 1
   FROM rf_flink_jar_resource r
-  WHERE r.resource_name = 'rayflow-demo-connector'
+  WHERE r.resource_name = 'paimon-flink-action'
     AND r.tenant_id = :default_tenant_id
 );
 

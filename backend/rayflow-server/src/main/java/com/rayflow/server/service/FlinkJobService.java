@@ -511,7 +511,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
 
     private void normalizeJobDefinition(FlinkJob job) {
         if ("JAR".equalsIgnoreCase(job.getJobType())) {
-            job.setRuntimeMode(null);
+            normalizeRuntimeModeForDefinition(job);
             if ("K8S_APPLICATION".equalsIgnoreCase(job.getSubmitType()) || "k8s-application".equalsIgnoreCase(job.getExecutionMode())) {
                 job.setSubmitType("K8S_APPLICATION");
                 job.setExecutionMode("k8s-application");
@@ -521,7 +521,17 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             }
             return;
         }
+        normalizeRuntimeModeForDefinition(job);
+    }
+
+    private void normalizeRuntimeModeForDefinition(FlinkJob job) {
         if (!StringUtils.hasText(job.getRuntimeMode())) {
+            job.setRuntimeMode("STREAMING");
+            return;
+        }
+        if ("BATCH".equalsIgnoreCase(job.getRuntimeMode())) {
+            job.setRuntimeMode("BATCH");
+        } else {
             job.setRuntimeMode("STREAMING");
         }
     }

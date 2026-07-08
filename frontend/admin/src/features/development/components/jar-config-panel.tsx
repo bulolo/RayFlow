@@ -1,9 +1,13 @@
 'use client';
 
-import { BookOpen, Bug, FileCode2, Rocket, Save, Square } from 'lucide-react';
-import type { FlinkJobRequest } from '@/shared/api/generated';
-import { Tooltip } from '@/components/ui';
+import { ArrowRight, BookOpen, Bug, FileCode2, PackagePlus, Rocket, Save, Square } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useMemo } from 'react';
+import { type FlinkJobRequest, useListFlinkJarResources } from '@/shared/api/generated';
+import { Button, SelectField, Tooltip } from '@/components/ui';
 import { EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
+import { useAuthTokenState } from '@/hooks/use-auth-token-state';
+import { jobArgsPlaceholder } from '@/features/development/lib/job-command-preview';
 
 interface JarConfigPanelProps {
   cancelDisabled: boolean;
@@ -38,7 +42,29 @@ export function JarConfigPanel({
   saveDisabled,
   status,
 }: JarConfigPanelProps) {
+  const router = useRouter();
   const statusMeta = getJobStatusMeta(status);
+  const hasToken = useAuthTokenState();
+  const jarResources = useListFlinkJarResources(undefined, { query: { enabled: hasToken, refetchOnMount: 'always' } });
+  const activeJarResources = useMemo(
+    () => (jarResources.data?.list ?? []).filter((resource) => resource.status === 'ACTIVE' && resource.id),
+    [jarResources.data?.list],
+  );
+  const jarResourceOptions = useMemo(
+    () => [
+      { label: '手动填写 JAR URI', value: '' },
+      ...activeJarResources.map((resource) => ({
+        label: `${resource.resourceName ?? '-'}:${resource.resourceVersion ?? '1.0.0'}`,
+        value: resource.storageUri ?? '',
+      })).filter((option) => option.value),
+    ],
+    [activeJarResources],
+  );
+  const selectedJarResourceUri = useMemo(
+    () => jarResourceOptions.some((option) => option.value && option.value === draft.jarUri) ? draft.jarUri ?? '' : '',
+    [draft.jarUri, jarResourceOptions],
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-white">
       <div className="flex min-h-[48px] shrink-0 items-center justify-between border-b border-slate-100 bg-zinc-50/50 px-4 py-1.5">
@@ -124,16 +150,76 @@ export function JarConfigPanel({
           )}
         </div>
       </div>
-      <div className="flex-1 space-y-4 overflow-y-auto p-6">
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-bold text-muted-foreground">入口类 (Main Class，可选)</span>
-          <input
-            value={draft.mainClass ?? ''}
-            onChange={(event) => onChange({ ...draft, mainClass: event.target.value })}
-            placeholder="e.g. com.example.MyFlinkJob"
-            className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-50"
-          />
-        </label>
+      <div className="flex-1 overflow-y-auto bg-slate-50/40 p-6">
+        <div className="mx-auto max-w-4xl space-y-5">
+          <section className="rounded-2xl border border-border-subtle bg-white p-5 shadow-sm">
+            <div className="mb-4">
+              <div className="text-sm font-bold text-slate-900">JAR 作业定义</div>
+              <div className="mt-1 text-xs leading-5 text-muted-foreground">选择主程序 JAR，配置入口类和 Program Arguments。运行时、Flink 配置和依赖 JAR 在右侧配置面板维护。</div>
+            </div>
+            <div className="grid gap-4">
+              <SelectField
+                label="JAR 资源"
+                value={selectedJarResourceUri}
+                onValueChange={(value) => onChange({ ...draft, jarUri: value })}
+                options={jarResourceOptions}
+              />
+              {!jarResources.isLoading && activeJarResources.length === 0 ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 gap-3">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-200 bg-white text-amber-600">
+                        <PackagePlus className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-amber-900">资源中心暂无启用的 Flink JAR</div>
+                        <div className="mt-1 text-xs leading-5 text-amber-800/80">建议先上传或添加 JAR 资源，再回到作业定义中选择；也可以临时手动填写 S3 JAR URI。</div>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className="h-8 shrink-0 gap-1.5 border-amber-200 bg-white text-amber-800 hover:bg-amber-100"
+                      onClick={() => router.push('/resource-center?tab=flink-jars')}
+                    >
+                      去添加
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-bold text-muted-foreground">JAR URI</span>
+                <input
+                  value={draft.jarUri ?? ''}
+                  onChange={(event) => onChange({ ...draft, jarUri: event.target.value })}
+                  placeholder="s3://rayflow-artifacts/flink-jars/default/app/1.0.0/app-1.0.0.jar"
+                  className="h-9 w-full rounded-lg border border-border bg-white px-3 font-mono text-xs outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-50"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-bold text-muted-foreground">入口类 (Main Class)</span>
+                <input
+                  value={draft.mainClass ?? ''}
+                  onChange={(event) => onChange({ ...draft, mainClass: event.target.value })}
+                  placeholder="e.g. org.apache.paimon.flink.action.FlinkActions"
+                  className="h-9 w-full rounded-lg border border-border bg-white px-3 font-mono text-xs outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-50"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-bold text-muted-foreground">启动参数</span>
+                <textarea
+                  value={draft.args ?? ''}
+                  onChange={(event) => onChange({ ...draft, args: event.target.value })}
+                  placeholder={jobArgsPlaceholder(draft.jobType)}
+                  rows={12}
+                  className="min-h-64 w-full resize-y rounded-lg border border-border bg-white px-3 py-2.5 font-mono text-xs leading-5 outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-50"
+                />
+              </label>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   );

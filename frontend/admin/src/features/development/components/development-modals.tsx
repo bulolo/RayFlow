@@ -152,7 +152,7 @@ export function DevelopmentModals({
                 ...newJob,
                 executionMode: value === 'JAR' ? 'standalone' : newJob.executionMode,
                 jobType: value,
-                runtimeMode: value === 'SQL' ? (newJob.runtimeMode || 'STREAMING') : undefined,
+                runtimeMode: value === 'SQL' || value === 'JAR' ? (newJob.runtimeMode || 'STREAMING') : undefined,
                 submitType: value === 'JAR' ? 'REST' : newJob.submitType,
               });
             }}
@@ -161,7 +161,7 @@ export function DevelopmentModals({
               { label: 'JAR', value: 'JAR' },
             ]}
           />
-          {newJob.jobType === 'SQL' ? (
+          {newJob.jobType === 'SQL' || newJob.jobType === 'JAR' ? (
             <SelectField
               label="运行模式"
               value={newJob.runtimeMode ?? 'STREAMING'}

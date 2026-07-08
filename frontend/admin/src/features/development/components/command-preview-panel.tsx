@@ -58,7 +58,7 @@ export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
         <div className="rounded-lg border border-border bg-zinc-50 px-3 py-2 text-xs font-medium text-muted-foreground">
           <InfoRow label="提交形态" value={commandType} />
           <InfoRow label="作业类型" value={draft.jobType || '-'} />
-          <InfoRow label="运行模式" value={draft.jobType === 'SQL' ? runtimeModeLabel(draft.runtimeMode || 'STREAMING', 'long') : '-'} />
+          <InfoRow label="运行模式" value={draft.jobType === 'SQL' || draft.jobType === 'JAR' ? runtimeModeLabel(draft.runtimeMode || 'STREAMING', 'long') : '-'} />
           <InfoRow label="提交通道" value={submitTypeLabel(draft.submitType)} />
           <InfoRow label="依赖 JAR" value={dependencyUris.length ? `${dependencyUris.length} 个` : '无'} />
         </div>

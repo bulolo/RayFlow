@@ -502,7 +502,7 @@ def target_job_runtime(job: SourceJob, context: TargetContext, runtime_mode: str
         "job_type": job_type,
         "submit_type": submit_type if job_type == "SQL" or jar_uses_target_runtime else "REST",
         "execution_mode": execution_mode if job_type == "SQL" or jar_uses_target_runtime else "standalone",
-        "runtime_mode": runtime_mode if job_type == "SQL" else None,
+        "runtime_mode": runtime_mode,
         "cluster_id": context.cluster_id if job_type == "SQL" or jar_uses_target_runtime else context.jar_cluster_id,
     }
 
@@ -684,6 +684,7 @@ def build_job_report(
         "target_job_type": runtime["job_type"],
         "target_submit_type": runtime["submit_type"],
         "target_execution_mode": runtime["execution_mode"],
+        "target_runtime_mode": runtime["runtime_mode"],
         "target_cluster_id": runtime["cluster_id"],
         "decoded_sql_length": len(job.decoded_sql),
         "jar": job.jar,

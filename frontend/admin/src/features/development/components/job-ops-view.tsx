@@ -19,7 +19,7 @@ export type OpsColumnFilterOption = {
 };
 
 function RuntimeModeBadge({ jobType, mode }: { jobType?: string; mode?: string }) {
-  if (jobType !== 'SQL') {
+  if (jobType !== 'SQL' && jobType !== 'JAR') {
     return <span className="text-xs font-semibold text-slate-400">-</span>;
   }
   const isBatch = mode === 'BATCH';

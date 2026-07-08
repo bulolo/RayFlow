@@ -641,6 +641,7 @@ init-test:
 		echo "❌ [RayFlow] 未找到 SQL 文件: $(TEST_SQL)"; \
 		exit 1; \
 	fi
+	@bash scripts/init_test_artifacts.sh
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' backend/.env | tail -n 1); \
 	$(DEV_COMPOSE) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -U rayflow -d rayflow' < "$(TEST_SQL)"
 	@echo "✅ [RayFlow] 全部测试数据已初始化"

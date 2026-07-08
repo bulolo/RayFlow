@@ -15,7 +15,7 @@ import {
 } from '@/shared/api/generated';
 import { Button, Field, Modal, SelectField, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
-import { type FlinkConfigEntry, jobArgsPlaceholder, parseFlinkConfigEntries, stringifyFlinkConfigEntries } from '@/features/development/lib/job-command-preview';
+import { type FlinkConfigEntry, parseFlinkConfigEntries, stringifyFlinkConfigEntries } from '@/features/development/lib/job-command-preview';
 import {
   buildRayFlowExecutionInfo,
   executionStageLabel,
@@ -851,21 +851,6 @@ export function SettingsPanel({
     onChange({ ...draft, dependencyRefs: Array.from(nextIds).join(',') });
   }
 
-  const jarResourceOptions = useMemo(
-    () => [
-      { label: '手动填写 JAR URI', value: '' },
-      ...activeJarResources.map((resource) => ({
-        label: `${resource.resourceName ?? '-'}:${resource.resourceVersion ?? '1.0.0'}`,
-        value: resource.storageUri ?? '',
-      })).filter((option) => option.value),
-    ],
-    [activeJarResources],
-  );
-
-  const selectedJarResourceUri = useMemo(
-    () => jarResourceOptions.some((option) => option.value && option.value === draft.jarUri) ? draft.jarUri ?? '' : '',
-    [draft.jarUri, jarResourceOptions],
-  );
   const availableClusterList = useMemo(
     () => clusterList.filter((cluster) => isRuntimeAvailableForExecutionMode(cluster, draft.executionMode ?? 'standalone')),
     [clusterList, draft.executionMode],
@@ -916,7 +901,7 @@ export function SettingsPanel({
               content: value === 'JAR' ? '' : draft.content,
               executionMode: value === 'JAR' ? 'standalone' : draft.executionMode,
               jobType: value,
-              runtimeMode: value === 'SQL' ? (draft.runtimeMode || 'STREAMING') : undefined,
+              runtimeMode: value === 'SQL' || value === 'JAR' ? (draft.runtimeMode || 'STREAMING') : undefined,
               submitType: value === 'JAR' ? 'REST' : draft.submitType,
             });
           }}
@@ -925,11 +910,13 @@ export function SettingsPanel({
             { label: 'JAR', value: 'JAR' },
           ]}
         />
-        {draft.jobType === 'SQL' ? (
+        {draft.jobType === 'SQL' || draft.jobType === 'JAR' ? (
           <div>
             <FieldLabelWithHelp
               label="运行模式"
-              content="决定 SQL 作业按有限数据批处理执行，还是按无界数据流持续执行。RayFlow 提交时会自动生成 execution.runtime-mode SET，不需要在 SQL 里手写。"
+              content={draft.jobType === 'JAR'
+                ? '标识 JAR 作业按有限数据批处理执行，还是作为无界流任务持续运行；用于运维筛选、目录标记和调度认知。'
+                : '决定 SQL 作业按有限数据批处理执行，还是按无界数据流持续执行。RayFlow 提交时会自动生成 execution.runtime-mode SET，不需要在 SQL 里手写。'}
             />
             <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-slate-50 p-1">
               {[
@@ -1004,22 +991,6 @@ export function SettingsPanel({
           ]}
         />
         <Field label="并行度" type="number" value={String(draft.parallelism ?? 1)} onChange={(event) => onChange({ ...draft, parallelism: Number(event.target.value) || 1 })} />
-        {draft.jobType === 'JAR' ? (
-          <>
-            <SelectField
-              label="JAR 资源"
-              value={selectedJarResourceUri}
-              onValueChange={(value) => onChange({ ...draft, jarUri: value })}
-              options={jarResourceOptions}
-            />
-            <Field
-              label="JAR URI"
-              value={draft.jarUri ?? ''}
-              onChange={(event) => onChange({ ...draft, jarUri: event.target.value })}
-              placeholder="s3://rayflow-artifacts/flink-jars/default/app/1.0.0/app-1.0.0.jar"
-            />
-          </>
-        ) : null}
         {draft.executionMode === 'k8s-application' ? (
           <div>
             <FieldLabelWithHelp
@@ -1034,20 +1005,6 @@ export function SettingsPanel({
                 由镜像仓库配置、发布版本和 Worker 构建任务共同生成。
               </div>
             </div>
-          </div>
-        ) : null}
-        {draft.jobType === 'JAR' ? (
-          <div>
-            <FieldLabelWithHelp
-              label="启动参数"
-              content="提交 JAR 作业时传给 main 方法的 Program Arguments，例如输入路径、输出路径、业务日期等。"
-            />
-            <input
-              value={draft.args ?? ''}
-              onChange={(event) => onChange({ ...draft, args: event.target.value })}
-              placeholder={jobArgsPlaceholder(draft.jobType)}
-              className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-50"
-            />
           </div>
         ) : null}
         <div>
