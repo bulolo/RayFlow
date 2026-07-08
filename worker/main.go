@@ -135,6 +135,7 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 
 	imageRef := buildImageRef(req)
 	appendLog(fmt.Sprintf("[worker] starting build task=%s image=%s", req.TaskID, imageRef))
+	appendLog("[worker] build platform=linux/amd64")
 
 	workDir, err := os.MkdirTemp("", "rayflow-build-")
 	if err != nil {
@@ -169,6 +170,8 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 FROM ${FLINK_BASE_IMAGE}
 USER root
 RUN mkdir -p /opt/rayflow/usrlib /opt/rayflow/jobs
+RUN mkdir -p /opt/flink/plugins/s3-fs-hadoop \
+    && cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/
 COPY rayflow-flink-sql-runner.jar /opt/rayflow/usrlib/rayflow-flink-sql-runner.jar
 COPY job.sql /opt/rayflow/jobs/job.sql
 LABEL org.opencontainers.image.vendor="RayFlow"
@@ -252,6 +255,7 @@ LABEL com.rayflow.job.type="flink-sql"
 	buildArgs := []string{
 		"buildx", "build",
 		"--builder", builderName,
+		"--platform", "linux/amd64",
 		"--push",
 		"--metadata-file", metadataFile,
 		"--build-arg", "FLINK_BASE_IMAGE=" + flinkBase,
@@ -390,10 +394,23 @@ func extractDigest(metadataFile, imageRef string) string {
 }
 
 func truncateLog(s string, maxBytes int) string {
+	s = sanitizeLog(s)
 	if len(s) <= maxBytes {
 		return s
 	}
 	return s[len(s)-maxBytes:]
+}
+
+func sanitizeLog(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\r' || r == '\t' {
+			return r
+		}
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // ──────────────────────────────────────────────

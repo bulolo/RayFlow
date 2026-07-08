@@ -160,10 +160,10 @@ export function DevelopmentModals({
             />
           ) : null}
           <SelectField
-            label="运行时"
+            label="Flink 运行时"
             value={String(newJob.clusterId ?? '')}
             onValueChange={(value) => onNewJobChange({ ...newJob, clusterId: Number(value) || undefined })}
-            options={[{ label: '选择运行时', value: '' }, ...clusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') }))]}
+            options={[{ label: '选择 Flink 运行时', value: '' }, ...clusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') }))]}
           />
           <SelectField
             label="告警通知渠道"

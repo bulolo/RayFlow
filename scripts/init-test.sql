@@ -501,22 +501,12 @@ spec:
     - name: flink-main-container
       imagePullPolicy: IfNotPresent
       volumeMounts:
-        - mountPath: /opt/flink/lib/ext-lib
-          name: flink-customjar-pvc
         - mountPath: /tmp/points
           name: flink-points-pvc
-        - mountPath: /opt/flink/plugins
-          name: flink-plugins-pvc
   volumes:
-    - name: flink-customjar-pvc
-      persistentVolumeClaim:
-        claimName: flink-customjar-pvc
     - name: flink-points-pvc
       persistentVolumeClaim:
         claimName: flink-points-pvc
-    - name: flink-plugins-pvc
-      persistentVolumeClaim:
-        claimName: flink-plugins-pvc
   imagePullSecrets:
     - name: image-registry-secret
 $pod_template$,
@@ -588,22 +578,12 @@ spec:
     - name: flink-main-container
       imagePullPolicy: IfNotPresent
       volumeMounts:
-        - mountPath: /opt/flink/lib/ext-lib
-          name: flink-customjar-pvc
         - mountPath: /tmp/points
           name: flink-points-pvc
-        - mountPath: /opt/flink/plugins
-          name: flink-plugins-pvc
   volumes:
-    - name: flink-customjar-pvc
-      persistentVolumeClaim:
-        claimName: flink-customjar-pvc
     - name: flink-points-pvc
       persistentVolumeClaim:
         claimName: flink-points-pvc
-    - name: flink-plugins-pvc
-      persistentVolumeClaim:
-        claimName: flink-plugins-pvc
   imagePullSecrets:
     - name: image-registry-secret
 $pod_template$,

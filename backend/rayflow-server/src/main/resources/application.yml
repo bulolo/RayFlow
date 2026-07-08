@@ -113,10 +113,12 @@ rayflow:
   artifact:
     s3:
       endpoint: ${RAYFLOW_ARTIFACT_S3_ENDPOINT:http://localhost:9010}
+      k8s-endpoint: ${RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT:${RAYFLOW_ARTIFACT_S3_ENDPOINT:http://localhost:9010}}
       access-key: ${RAYFLOW_ARTIFACT_S3_ACCESS_KEY:rustfsadmin}
       secret-key: ${RAYFLOW_ARTIFACT_S3_SECRET_KEY:rustfsadmin}
       bucket: ${RAYFLOW_ARTIFACT_S3_BUCKET:rayflow-artifacts}
       region: ${RAYFLOW_ARTIFACT_S3_REGION:us-east-1}
+      path-style: ${RAYFLOW_ARTIFACT_S3_PATH_STYLE:true}
   # Worker 容器配置（镜像构建服务）
   worker:
     url: ${RAYFLOW_WORKER_URL:http://worker:8090}

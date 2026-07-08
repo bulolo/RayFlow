@@ -82,7 +82,7 @@ export function DefaultSettings() {
         <SectionRow label="执行记录保留数量" description="每个作业最多保留最近的运行草稿和运行发布版本记录。">
           <NumberInput value={current.jobExecutionRetention} onChange={(value) => setNumber('jobExecutionRetention', value)} disabled={loading || saving} />
         </SectionRow>
-        <SectionRow label="失败自动告警" description="作业失败或运行时不可达时自动发送告警。">
+        <SectionRow label="失败自动告警" description="作业失败或 Flink 运行时不可达时自动发送告警。">
           <Toggle checked={current.failureAlertEnabled} onChange={(checked) => setDraft((current) => ({ ...(current ?? toDefaults(defaults.data)), failureAlertEnabled: checked }))} disabled={loading || saving} />
         </SectionRow>
       </SectionCard>

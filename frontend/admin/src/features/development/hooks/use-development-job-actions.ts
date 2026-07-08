@@ -172,7 +172,7 @@ export function useDevelopmentJobActions({
       return;
     }
     if (!newJob.clusterId) {
-      toast.error('请选择运行时');
+      toast.error('请选择 Flink 运行时');
       return;
     }
     try {
@@ -208,6 +208,11 @@ export function useDevelopmentJobActions({
 
   async function handleRun() {
     if (!selectedJob?.id) return { errorMessage: '请先选择作业', job: null };
+    if (draft.submitType === 'K8S_APPLICATION' || draft.executionMode === 'k8s-application') {
+      const errorMessage = 'K8s Application 只能运行发布版本，请先发布并等待镜像构建完成';
+      toast.error(errorMessage);
+      return { errorMessage, job: null };
+    }
     const saved = await handleSave();
     if (!saved) return { errorMessage: '保存作业失败', job: null };
     try {
@@ -319,7 +324,7 @@ export function useDevelopmentJobActions({
           toast.success(`作业「${selectedJob.jobName}」已取消`);
           setConfirmDialog(null);
         } catch (error) {
-          toast.error(getErrorMessage(error, '停止作业失败，请确认 Flink Job ID 已配置且运行时在线'));
+          toast.error(getErrorMessage(error, '停止作业失败，请确认 Flink Job ID 已配置且 Flink 运行时在线'));
         }
       },
     });
@@ -339,7 +344,7 @@ export function useDevelopmentJobActions({
           toast.success(`作业「${job.jobName ?? job.id}」已取消`);
           setConfirmDialog(null);
         } catch (error) {
-          toast.error(getErrorMessage(error, '停止作业失败，请确认 Flink Job ID 已配置且运行时在线'));
+          toast.error(getErrorMessage(error, '停止作业失败，请确认 Flink Job ID 已配置且 Flink 运行时在线'));
         } finally {
           clearOperatingFlag(setOperatingJobIds, [job.id!]);
         }

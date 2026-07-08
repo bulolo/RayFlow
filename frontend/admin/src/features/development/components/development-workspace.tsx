@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { keepPreviousData } from '@tanstack/react-query';
 import {
   type FlinkJobRequest,
   useCancelFlinkJob,
@@ -124,6 +125,8 @@ export function DevelopmentWorkspace({
   const previousSelectedJobIdRef = useRef<number | null | undefined>(undefined);
   const [jobSearch, setJobSearch] = useState('');
   const {
+    debouncedOpsJobNameKeyword,
+    debouncedOpsTagKeyword,
     handleOpsFilterChange,
     handleOpsJobNameSearchChange,
     handleOpsRuntimeModeFilterChange,
@@ -162,13 +165,13 @@ export function DevelopmentWorkspace({
       is_pager: 1,
       page: opsPage,
       size: opsPageSize,
-      job_name: opsJobNameKeyword.trim() || undefined,
-      job_tags: opsTagKeyword.trim() || undefined,
+      job_name: debouncedOpsJobNameKeyword.trim() || undefined,
+      job_tags: debouncedOpsTagKeyword.trim() || undefined,
       status: opsStatusParam(opsStatusFilter),
       job_type: opsTypeFilter === 'all' ? undefined : opsTypeFilter,
       runtime_mode: opsRuntimeModeFilter === 'all' ? undefined : opsRuntimeModeFilter,
     },
-    { query: { enabled: hasToken && viewMode === 'ops' } },
+    { query: { enabled: hasToken && viewMode === 'ops', placeholderData: keepPreviousData } },
   );
   const refetchClusters = clusters.refetch;
   const refetchJobs = jobs.refetch;
@@ -429,7 +432,7 @@ export function DevelopmentWorkspace({
   const clustersInitialLoading = hasToken && !clusters.data && (clusters.isLoading || clusters.isFetching);
   const developInitialLoading = viewMode === 'develop' && (jobsInitialLoading || clustersInitialLoading);
   const developRefreshing = !developInitialLoading && (jobs.isFetching || clusters.isFetching);
-  const opsInitialLoading = viewMode === 'ops' && !opsJobs.data && (opsJobs.isLoading || opsJobs.isFetching);
+  const opsInitialLoading = viewMode === 'ops' && !opsJobs.data && (opsJobs.isLoading || opsJobs.isFetching) && !opsJobNameKeyword && !opsTagKeyword;
   const opsRefreshing = viewMode === 'ops' && !opsInitialLoading && opsJobs.isFetching;
   const {
     handlePreview,
@@ -502,7 +505,7 @@ export function DevelopmentWorkspace({
 
   async function handleValidateSql() {
     if (!draft.clusterId) {
-      toast.error('请先选择运行时');
+      toast.error('请先选择 Flink 运行时');
       return;
     }
     if (!draft.content?.trim()) {
@@ -688,6 +691,7 @@ export function DevelopmentWorkspace({
             setOpsPageSize(nextSize);
           }}
           onOpsPublish={handlePublishJob}
+          onOpsRefresh={() => void handleRefreshJobs()}
           onOpsSavepoint={openJobSavepoint}
           onOpsStatusFilterChange={handleOpsFilterChange}
           onOpsRuntimeModeFilterChange={handleOpsRuntimeModeFilterChange}

@@ -7,7 +7,7 @@ import { sql } from '@codemirror/lang-sql';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView, keymap } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
-import { BookOpen, Bug, FileCheck2, FileCode2, Rocket, Save, Search, Square, Wand2 } from 'lucide-react';
+import { BookOpen, Bug, FileCheck2, FileCode2, Play, Rocket, Save, Search, Square, Wand2 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
 import type { SqlSchemaMap } from '@/features/development/lib/job-forms';
 import { buildSqlDiagnostics, type SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
@@ -61,12 +61,16 @@ interface SqlEditorProps {
   onPublish: () => void;
   onQuery: () => void;
   onRun: () => void;
+  onRunPublished: () => void;
   onSave: () => void;
   onValidate: () => void;
   placeholders?: string[];
   publishDisabled: boolean;
   queryDisabled: boolean;
   runDisabled: boolean;
+  runTooltip?: string;
+  runPublishedTooltip?: string;
+  runPublishedDisabled: boolean;
   saveDisabled: boolean;
   sqlSchema?: SqlSchemaMap;
   validateDisabled: boolean;
@@ -89,12 +93,16 @@ export function SqlEditor({
   onPublish,
   onQuery,
   onRun,
+  onRunPublished,
   onSave,
   onValidate,
   placeholders = [],
   publishDisabled,
   queryDisabled,
   runDisabled,
+  runTooltip = '运行草稿',
+  runPublishedTooltip = '运行发布版本',
+  runPublishedDisabled,
   saveDisabled,
   sqlSchema = {},
   validateDisabled,
@@ -276,14 +284,6 @@ export function SqlEditor({
             <Save className="h-4 w-4" />
           </EditorToolButton>
           <EditorToolButton
-            onClick={onPublish}
-            disabled={publishDisabled}
-            className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 transition-all hover:bg-violet-50 hover:text-violet-700 disabled:opacity-30"
-            tooltip="发布最新版本"
-          >
-            <Rocket className="h-4 w-4" />
-          </EditorToolButton>
-          <EditorToolButton
             onClick={onFormat}
             className="flex h-7 w-7 items-center justify-center p-0 text-slate-500 transition-all hover:bg-slate-100 hover:text-slate-900"
             tooltip="格式化 SQL"
@@ -307,6 +307,15 @@ export function SqlEditor({
           >
             <Search className="h-4 w-4" />
           </EditorToolButton>
+          <div className="mx-1 h-3 w-px bg-slate-200" />
+          <EditorToolButton
+            onClick={onPublish}
+            disabled={publishDisabled}
+            className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 transition-all hover:bg-violet-50 hover:text-violet-700 disabled:opacity-30"
+            tooltip="发布最新版本"
+          >
+            <Rocket className="h-4 w-4" />
+          </EditorToolButton>
           {status === 'RUNNING' ? (
             <EditorToolButton
               onClick={onCancel}
@@ -317,14 +326,24 @@ export function SqlEditor({
               <Square className="h-4 w-4 fill-current" />
             </EditorToolButton>
           ) : (
+            <>
             <EditorToolButton
               onClick={onRun}
               disabled={runDisabled}
               className="flex h-7 w-7 items-center justify-center p-0 text-emerald-500 transition-all hover:bg-emerald-50 hover:text-emerald-600 disabled:opacity-30"
-            tooltip="运行草稿"
+              tooltip={runTooltip}
             >
               <Bug className="h-4 w-4" />
             </EditorToolButton>
+            <EditorToolButton
+              onClick={onRunPublished}
+              disabled={runPublishedDisabled}
+              className="flex h-7 w-7 items-center justify-center p-0 text-emerald-600 transition-all hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-30"
+              tooltip={runPublishedTooltip}
+            >
+              <Play className="h-4 w-4" />
+            </EditorToolButton>
+            </>
           )}
         </div>
         <div className="flex items-center gap-2">

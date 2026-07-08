@@ -275,7 +275,7 @@ function FlinkRuntimeContent({
         </div>
         <div className="grid gap-3 border-b border-border-subtle p-5 md:grid-cols-3">
           {[
-            ['运行时', String(runtimes.length)],
+            ['Flink 运行时', String(runtimes.length)],
             ['运行中', String(runtimes.filter((runtime) => runtime.status === 'RUNNING').length)],
             ['Gateway', String(runtimes.filter((runtime) => Boolean(runtime.gatewayAddress)).length)],
           ].map(([label, value]) => (
@@ -332,7 +332,7 @@ function FlinkRuntimeContent({
               })
             ) : (
               <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">
-                {runtimes.length === 0 ? '暂无 Flink 运行时，请添加真实运行时连接。' : '没有匹配的运行时'}
+                {runtimes.length === 0 ? '暂无 Flink 运行时，请添加真实运行时连接。' : '没有匹配的 Flink 运行时'}
               </div>
             )}
           </div>
@@ -570,7 +570,7 @@ function FlinkRuntimeFormModal({
           <Field label="Savepoint 路径" value={form.savepointDir ?? ''} onChange={(event) => onFormChange({ ...form, savepointDir: event.target.value })} placeholder="s3://rayflow-artifacts/savepoints" />
         </div>
         <div className="md:col-span-2">
-          <Field label="描述" value={form.description ?? ''} onChange={(event) => onFormChange({ ...form, description: event.target.value })} placeholder="运行时说明" />
+          <Field label="描述" value={form.description ?? ''} onChange={(event) => onFormChange({ ...form, description: event.target.value })} placeholder="Flink 运行时说明" />
         </div>
       </div>
     </Modal>

@@ -1,7 +1,12 @@
 'use client';
 
 import { Folder, FolderPlus, Plus } from 'lucide-react';
-import type { FlinkRuntimeResponse, FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
+import {
+  type FlinkRuntimeResponse,
+  type FlinkJobResponse,
+  type FlinkJobRequest,
+  useListFlinkJobVersions,
+} from '@/shared/api/generated';
 import { Button, Tooltip } from '@/components/ui';
 import { DevelopmentSettingsSidebar } from '@/features/development/components/development-settings-sidebar';
 import {
@@ -19,6 +24,18 @@ const editorSkeletonRows = Array.from({ length: 13 });
 const settingsSkeletonRows = Array.from({ length: 6 });
 const opsSkeletonColumns = Array.from({ length: 11 });
 const opsSkeletonRows = Array.from({ length: 8 });
+
+function latestPublishedVersionLabel(versions: Array<{ versionName?: string; versionNo?: number }> | undefined) {
+  const latest = [...(versions ?? [])]
+    .filter((version) => version.versionName || version.versionNo)
+    .sort((a, b) => (b.versionNo ?? 0) - (a.versionNo ?? 0))[0];
+  if (!latest) return null;
+  return latest.versionName ?? `V${latest.versionNo}`;
+}
+
+function isK8sApplicationJob(job: Pick<FlinkJobRequest, 'executionMode' | 'submitType'> | null | undefined) {
+  return job?.submitType === 'K8S_APPLICATION' || job?.executionMode === 'k8s-application';
+}
 
 interface DevelopmentMainContentProps {
   cancelDisabled: boolean;
@@ -50,6 +67,7 @@ interface DevelopmentMainContentProps {
   onOpsPageChange: (page: number) => void;
   onOpsPageSizeChange: (size: number) => void;
   onOpsPublish: (job: FlinkJobResponse) => void;
+  onOpsRefresh: () => void;
   onOpsRuntimeModeFilterChange: (value: string) => void;
   onOpsSavepoint: (job: FlinkJobResponse) => void;
   onOpsStatusFilterChange: (value: string) => void;
@@ -140,6 +158,7 @@ export function DevelopmentMainContent({
   onOpsPageChange,
   onOpsPageSizeChange,
   onOpsPublish,
+  onOpsRefresh,
   onOpsRuntimeModeFilterChange,
   onOpsSavepoint,
   onOpsStatusFilterChange,
@@ -199,6 +218,17 @@ export function DevelopmentMainContent({
   sqlValidationDiagnostic,
   viewMode,
 }: DevelopmentMainContentProps) {
+  const selectedJobVersions = useListFlinkJobVersions(selectedJob?.id ?? 0, {
+    query: {
+      enabled: Boolean(selectedJob?.id),
+      staleTime: 30_000,
+    },
+  });
+  const latestVersionLabel = latestPublishedVersionLabel(selectedJobVersions.data);
+  const runPublishedTooltip = latestVersionLabel ? `运行发布版本 ${latestVersionLabel}` : '运行发布版本';
+  const k8sApplicationDraft = isK8sApplicationJob(draft);
+  const runDraftTooltip = k8sApplicationDraft ? 'K8s Application 只能运行发布版本，请先发布并等待镜像构建完成' : '运行草稿';
+  const runDraftDisabled = !selectedJob || saving || k8sApplicationDraft;
   const showBottomPanel = previewHeight >= 36 && (isSql || previewTab === 'output');
 
   if (initialLoading) {
@@ -316,6 +346,7 @@ export function DevelopmentMainContent({
           onTagKeywordChange={onTagKeywordChange}
           onRun={onRunJob}
           onPublish={onOpsPublish}
+          onRefresh={onOpsRefresh}
           onSavepoint={onOpsSavepoint}
           onPageChange={onOpsPageChange}
           onPageSizeChange={onOpsPageSizeChange}
@@ -372,18 +403,29 @@ export function DevelopmentMainContent({
                   placeholders={sqlPlaceholders}
                   unresolvedPlaceholders={unresolvedSqlPlaceholders}
                   sqlSchema={sqlSchema}
-                  onChange={(content: string) => onChangeDraft({ ...draft, content })}
-                  onFormat={onFormatSql}
-                  onQuery={onPreview}
-                  onPublish={onPublish}
-                  onRun={onRun}
-                  onSave={onSave}
-                  onValidate={onValidateSql}
+	                  onChange={(content: string) => onChangeDraft({ ...draft, content })}
+	                  onFormat={onFormatSql}
+	                  onQuery={onPreview}
+	                  onPublish={() => {
+	                    setRightPanelTab('versions');
+	                    onPublish();
+	                  }}
+	                  onRun={onRun}
+	                  onRunPublished={() => {
+	                    if (!selectedJob) return;
+	                    setRightPanelTab('history');
+	                    onRunJob(selectedJob);
+	                  }}
+	                  onSave={onSave}
+	                  onValidate={onValidateSql}
                   onCancel={onCancel}
                   queryDisabled={!selectedJob || previewLoading}
                   publishDisabled={!selectedJob || saving || publishPending}
-                  runDisabled={!selectedJob || saving}
-                  saveDisabled={!selectedJob || saveDisabled}
+	                  runDisabled={runDraftDisabled}
+	                  runTooltip={runDraftTooltip}
+	                  runPublishedDisabled={!selectedJob || saving || selectedJob.status === 'RUNNING' || selectedJob.publishStatus !== 'PUBLISHED'}
+	                  runPublishedTooltip={runPublishedTooltip}
+	                  saveDisabled={!selectedJob || saveDisabled}
                   validateDisabled={!selectedJob || validatingSql}
                   validating={validatingSql}
                   validationDiagnostic={sqlValidationDiagnostic}
@@ -397,12 +439,23 @@ export function DevelopmentMainContent({
                 <JarConfigPanel
                   draft={draft}
                   onChange={onChangeDraft}
-                  onSave={onSave}
-                  onPublish={onPublish}
-                  onRun={onRun}
-                  onCancel={onCancel}
-                  runDisabled={!selectedJob || saving}
-                  publishDisabled={!selectedJob || saving || publishPending}
+	                  onSave={onSave}
+	                  onPublish={() => {
+	                    setRightPanelTab('versions');
+	                    onPublish();
+	                  }}
+	                  onRun={onRun}
+	                  onRunPublished={() => {
+	                    if (!selectedJob) return;
+	                    setRightPanelTab('history');
+	                    onRunJob(selectedJob);
+	                  }}
+	                  onCancel={onCancel}
+	                  runDisabled={runDraftDisabled}
+	                  runTooltip={runDraftTooltip}
+	                  runPublishedDisabled={!selectedJob || saving || selectedJob.status === 'RUNNING' || selectedJob.publishStatus !== 'PUBLISHED'}
+	                  runPublishedTooltip={runPublishedTooltip}
+	                  publishDisabled={!selectedJob || saving || publishPending}
                   saveDisabled={!selectedJob || saveDisabled}
                   cancelDisabled={cancelDisabled}
                   clusterName={draft.clusterId ? clusterNameById.get(draft.clusterId) : undefined}

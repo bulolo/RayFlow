@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export type OpsStatusFilter = 'all' | 'running' | 'abnormal' | 'created' | 'canceled' | 'finished';
 export type OpsTypeFilter = 'all' | 'SQL' | 'JAR' | 'PYTHON';
@@ -10,12 +10,32 @@ export function useDevelopmentOpsState() {
   const [opsStatusFilter, setOpsStatusFilter] = useState<OpsStatusFilter>('all');
   const [opsSelectionMode, setOpsSelectionMode] = useState(false);
   const [opsJobNameKeyword, setOpsJobNameKeyword] = useState('');
+  const [debouncedOpsJobNameKeyword, setDebouncedOpsJobNameKeyword] = useState('');
   const [opsTagKeyword, setOpsTagKeyword] = useState('');
+  const [debouncedOpsTagKeyword, setDebouncedOpsTagKeyword] = useState('');
   const [opsTypeFilter, setOpsTypeFilter] = useState<OpsTypeFilter>('all');
   const [opsRuntimeModeFilter, setOpsRuntimeModeFilter] = useState<OpsRuntimeModeFilter>('all');
   const [opsPage, setOpsPage] = useState(1);
   const [opsPageSize, setOpsPageSize] = useState(10);
   const [selectedOpsJobIds, setSelectedOpsJobIds] = useState<number[]>([]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedOpsJobNameKeyword(opsJobNameKeyword);
+      setOpsPage(1);
+      setSelectedOpsJobIds([]);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [opsJobNameKeyword]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedOpsTagKeyword(opsTagKeyword);
+      setOpsPage(1);
+      setSelectedOpsJobIds([]);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [opsTagKeyword]);
 
   function handleOpsSelectionModeChange(enabled: boolean) {
     setOpsSelectionMode(enabled);
@@ -42,17 +62,15 @@ export function useDevelopmentOpsState() {
 
   function handleOpsJobNameSearchChange(value: string) {
     setOpsJobNameKeyword(value);
-    setOpsPage(1);
-    setSelectedOpsJobIds([]);
   }
 
   function handleOpsTagSearchChange(value: string) {
     setOpsTagKeyword(value);
-    setOpsPage(1);
-    setSelectedOpsJobIds([]);
   }
 
   return {
+    debouncedOpsJobNameKeyword,
+    debouncedOpsTagKeyword,
     handleOpsFilterChange,
     handleOpsJobNameSearchChange,
     handleOpsRuntimeModeFilterChange,

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Activity, BookOpen, Camera, Check, CheckSquare, ChevronDown, ExternalLink, Layers3, Loader2, Pencil, Play, Rocket, Search, Square, Trash2, X } from 'lucide-react';
+import { Activity, BookOpen, Camera, Check, CheckSquare, ChevronDown, ExternalLink, Layers3, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
   useListNotificationChannels,
@@ -59,6 +59,7 @@ function submitTypeLabel(type?: string) {
     REST: 'REST',
     SQL_GATEWAY: 'SQL Gateway',
     RUNNER: 'Runner',
+    K8S_APPLICATION: 'K8s Operator',
   };
   return type ? labels[type] ?? '其他' : '未配置';
 }
@@ -134,11 +135,16 @@ function actionTooltip(base: string, enabled: boolean, reason: string) {
   return enabled ? base : `${base}不可用：${reason}`;
 }
 
-function publishActionTooltip(status: string | undefined, enabled: boolean, reason: string) {
+function publishesImageOnPublish(job: FlinkJobResponse) {
+  return job.jobType === 'SQL' && (job.submitType === 'K8S_APPLICATION' || job.executionMode === 'k8s-application');
+}
+
+function publishActionTooltip(job: FlinkJobResponse, enabled: boolean, reason: string) {
+  const action = publishesImageOnPublish(job) ? '发布当前保存定义并构建镜像' : '发布当前保存定义';
   if (!enabled) return `发布不可用：${reason}`;
-  if (status === 'OUTDATED') return '发布当前保存定义：存在未发布的新版本';
-  if (status === 'UNPUBLISHED') return '发布当前保存定义：当前作业还没有发布版本';
-  return '发布当前保存定义';
+  if (job.publishStatus === 'OUTDATED') return `${action}：存在未发布的新版本`;
+  if (job.publishStatus === 'UNPUBLISHED') return `${action}：当前作业还没有发布版本`;
+  return action;
 }
 
 function ColumnFilterHeader({
@@ -215,6 +221,7 @@ export function JobOpsView({
   onPageChange,
   onPageSizeChange,
   onPublish,
+  onRefresh,
   onRun,
   onRuntimeModeFilterChange,
   onSavepoint,
@@ -255,6 +262,7 @@ export function JobOpsView({
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
   onPublish: (job: FlinkJobResponse) => void;
+  onRefresh: () => void;
   onRun: (job: FlinkJobResponse) => void;
   onRuntimeModeFilterChange: (value: string) => void;
   onSavepoint: (job: FlinkJobResponse) => void;
@@ -318,6 +326,18 @@ export function JobOpsView({
           <div className="text-sm font-bold text-slate-900">作业运维列表</div>
           <div className="text-xs font-medium text-slate-400">面向巡检、发布、运行发布版本、保存点和快速编辑</div>
         </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-8 px-2.5 text-xs"
+          onClick={onRefresh}
+          disabled={loading}
+          aria-busy={loading}
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin [animation-duration:1.8s]' : ''}`} />
+          {loading ? '同步中' : '刷新'}
+        </Button>
       </div>
       <div className={`min-h-0 flex-1 overflow-auto p-4 ${selectionMode ? 'pb-24' : ''}`}>
         <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -374,9 +394,9 @@ export function JobOpsView({
                   />
                 </th>
                 <th className="px-5 py-3 font-semibold">标签</th>
-                <th className="px-5 py-3 font-semibold">运行时</th>
+                <th className="px-5 py-3 font-semibold">Flink 运行时</th>
                 <th className="px-5 py-3 font-semibold">并行度</th>
-                <th className="px-5 py-3 font-semibold">提交方式</th>
+                <th className="px-5 py-3 font-semibold">提交通道</th>
                 <th className="px-5 py-3 font-semibold">告警</th>
                 <th className="px-5 py-3 font-semibold">
                   <ColumnFilterHeader
@@ -460,9 +480,9 @@ export function JobOpsView({
                       <JobTags tags={job.jobTags} />
                     </td>
                     <td className="max-w-[180px] px-5 py-3 text-xs font-semibold text-slate-500">
-                      <Tooltip content={job.clusterId ? clusterNameById.get(job.clusterId) || `运行时 ${job.clusterId}` : '未绑定'}>
+                      <Tooltip content={job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>
                         <div className="truncate">
-                          {job.clusterId ? clusterNameById.get(job.clusterId) || `运行时 ${job.clusterId}` : '未绑定'}
+                          {job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}
                         </div>
                       </Tooltip>
                     </td>
@@ -516,7 +536,7 @@ export function JobOpsView({
                     })()}
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-1.5">
-                        <Tooltip content={publishActionTooltip(job.publishStatus, canPublish, isRunningJob ? '作业正在运行' : '当前正在处理其他操作')}>
+                        <Tooltip content={publishActionTooltip(job, canPublish, isRunningJob ? '作业正在运行' : '当前正在处理其他操作')}>
                           <Button
                             size="sm"
                             variant="ghost"

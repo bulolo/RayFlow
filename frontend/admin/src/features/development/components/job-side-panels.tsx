@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpen, Bug, Camera, Check, CheckCircle2, CircleAlert, Copy, FileCode2, HelpCircle, Loader2, Maximize2, Plus, RefreshCw, Rocket, Save, Square, Terminal, Trash2, XCircle } from 'lucide-react';
+import { BookOpen, Bug, Camera, Check, CheckCircle2, CircleAlert, Copy, FileCode2, HelpCircle, Loader2, Maximize2, Play, Plus, RefreshCw, Rocket, Save, Square, Terminal, Trash2, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type FlinkJobResponse,
@@ -36,9 +36,13 @@ interface JarConfigPanelProps {
   onChange: (value: FlinkJobRequest) => void;
   onPublish: () => void;
   onRun: () => void;
+  onRunPublished: () => void;
   onSave: () => void;
   publishDisabled: boolean;
   runDisabled: boolean;
+  runTooltip?: string;
+  runPublishedTooltip?: string;
+  runPublishedDisabled: boolean;
   saveDisabled: boolean;
   status?: string;
 }
@@ -47,6 +51,55 @@ type FlinkConfigEntry = {
   key: string;
   value: string;
 };
+
+function imagePublishStatusMeta(status?: string) {
+  if (status === 'BUILDING') {
+    return {
+      label: '镜像构建中',
+      description: 'Worker 正在构建镜像并推送到镜像仓库，完成后会自动回写镜像地址和构建日志。',
+      tone: 'warning' as const,
+      boxClassName: 'border-amber-200 bg-amber-50/70 text-amber-800',
+      textClassName: 'text-amber-700',
+    };
+  }
+  if (status === 'FAILED') {
+    return {
+      label: '镜像构建失败',
+      description: '镜像构建或推送失败，请查看构建日志定位原因。',
+      tone: 'danger' as const,
+      boxClassName: 'border-rose-200 bg-rose-50/70 text-rose-800',
+      textClassName: 'text-rose-700',
+    };
+  }
+  if (status === 'PUBLISHED') {
+    return {
+      label: '镜像已发布',
+      description: '镜像已构建并推送到镜像仓库。',
+      tone: 'success' as const,
+      boxClassName: 'border-emerald-100 bg-emerald-50/60 text-emerald-800',
+      textClassName: 'text-emerald-800',
+    };
+  }
+  return null;
+}
+
+function submitTypeLabel(type?: string) {
+  const labels: Record<string, string> = {
+    REST: 'REST API',
+    SQL_GATEWAY: 'SQL Gateway',
+    K8S_APPLICATION: 'K8s Operator',
+    RUNNER: 'Runner',
+  };
+  return type ? labels[type] ?? type : '-';
+}
+
+function executionModeLabel(mode?: string) {
+  const labels: Record<string, string> = {
+    standalone: 'Standalone',
+    'k8s-application': 'K8s Application',
+  };
+  return mode ? labels[mode] ?? mode : '-';
+}
 
 function parseFlinkConfigEntries(rawConfig?: string): { entries: FlinkConfigEntry[]; invalid: boolean } {
   if (!rawConfig?.trim()) return { entries: [], invalid: false };
@@ -239,9 +292,13 @@ export function JarConfigPanel({
   onChange,
   onPublish,
   onRun,
+  onRunPublished,
   onSave,
   publishDisabled,
   runDisabled,
+  runTooltip = '运行草稿',
+  runPublishedTooltip = '运行发布版本',
+  runPublishedDisabled,
   saveDisabled,
   status,
 }: JarConfigPanelProps) {
@@ -261,7 +318,7 @@ export function JarConfigPanel({
           </Tooltip>
           {clusterName ? (
             <span className="hidden shrink-0 rounded border border-border bg-zinc-50 px-2 py-0.5 text-[9px] font-bold text-muted-foreground md:inline-block">
-              运行时: {clusterName}
+              Flink 运行时: {clusterName}
             </span>
           ) : null}
           {statusMeta ? (
@@ -300,6 +357,8 @@ export function JarConfigPanel({
           >
             <Save className="h-4 w-4" />
           </EditorToolButton>
+        </div>
+        <div className="flex items-center gap-2">
           <EditorToolButton
             onClick={onPublish}
             disabled={publishDisabled}
@@ -308,8 +367,6 @@ export function JarConfigPanel({
           >
             <Rocket className="h-4 w-4" />
           </EditorToolButton>
-        </div>
-        <div className="flex items-center gap-2">
           {status === 'RUNNING' ? (
             <EditorToolButton
               onClick={onCancel}
@@ -320,14 +377,24 @@ export function JarConfigPanel({
               <Square className="h-4 w-4 fill-current" />
             </EditorToolButton>
           ) : (
+            <>
             <EditorToolButton
               onClick={onRun}
               disabled={runDisabled}
               className="flex h-7 w-7 items-center justify-center p-0 text-emerald-500 transition-all hover:bg-emerald-50 hover:text-emerald-600 disabled:opacity-30"
-              tooltip="运行草稿"
+              tooltip={runTooltip}
             >
               <Bug className="h-4 w-4" />
             </EditorToolButton>
+            <EditorToolButton
+              onClick={onRunPublished}
+              disabled={runPublishedDisabled}
+              className="flex h-7 w-7 items-center justify-center p-0 text-emerald-600 transition-all hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-30"
+              tooltip={runPublishedTooltip}
+            >
+              <Play className="h-4 w-4" />
+            </EditorToolButton>
+            </>
           )}
         </div>
       </div>
@@ -351,10 +418,18 @@ export function VersionsPanel({
 }: {
   draft: FlinkJobRequest;
   job: FlinkJobResponse | null;
-  onPublish: (remark?: string) => void;
+  onPublish: (remark?: string) => void | Promise<void>;
   publishPending: boolean;
 }) {
   const [remark, setRemark] = useState('');
+  const [imageLogDialog, setImageLogDialog] = useState<{
+    digest?: string;
+    imageUri?: string;
+    log: string;
+    status?: string;
+    versionName?: string;
+    versionNo?: number;
+  } | null>(null);
   const systemDefaults = useGetSystemDefaults({
     query: {
       refetchOnWindowFocus: false,
@@ -363,31 +438,55 @@ export function VersionsPanel({
   const versions = useListFlinkJobVersions(job?.id ?? 0, {
     query: {
       enabled: Boolean(job?.id),
+      refetchInterval: (query) => {
+        const data = query.state.data;
+        return Array.isArray(data) && data.some((row) => row.imagePublishStatus === 'BUILDING') ? 2000 : false;
+      },
       refetchOnMount: 'always',
     },
   });
   const rows = versions.data ?? [];
   const versionRetention = systemDefaults.data?.jobVersionRetention ?? 5;
+  const publishesImage = draft.jobType === 'SQL'
+    && (draft.submitType === 'K8S_APPLICATION' || draft.executionMode === 'k8s-application');
 
-  function handlePublish() {
-    onPublish(remark);
+  async function handlePublish() {
+    await onPublish(remark);
     setRemark('');
   }
 
   return (
+    <>
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
-      <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-2">
-        <div className="text-xs font-bold text-muted-foreground">历史版本</div>
-        <Button
-          type="button"
-          size="sm"
-          className="h-7 px-2 text-xs"
-          onClick={() => void handlePublish()}
-          disabled={!job?.id || publishPending}
-        >
-          {publishPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
-          发布
-        </Button>
+      <div className="flex items-start justify-between gap-3 border-b border-border-subtle pb-3">
+        <div>
+          <div className="text-xs font-bold text-muted-foreground">历史版本</div>
+          <div className="mt-1 text-[11px] font-medium text-slate-400">发布快照、镜像构建结果与版本日志集中在这里。</div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            onClick={() => void versions.refetch()}
+            disabled={!job?.id || versions.isFetching || publishPending}
+            aria-busy={versions.isFetching}
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${versions.isFetching ? 'animate-spin [animation-duration:1.8s]' : ''}`} />
+            {versions.isFetching ? '同步中' : '刷新'}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            onClick={() => void handlePublish()}
+            disabled={!job?.id || publishPending}
+          >
+            {publishPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
+            {publishPending ? (publishesImage ? '构建镜像中' : '发布中') : publishesImage ? '发布并构建镜像' : '发布'}
+          </Button>
+        </div>
       </div>
       <div className="mt-4 space-y-2">
         <label className="block text-xs font-bold text-muted-foreground">发布备注</label>
@@ -399,14 +498,32 @@ export function VersionsPanel({
           disabled={!job?.id || publishPending}
         />
         <div className="text-[11px] font-semibold text-muted-foreground">
-          发布会记录当前已保存的作业定义快照；仅保留最近 {versionRetention} 个发布版本，版本号会持续递增。
+          {publishesImage
+            ? '发布会记录当前已保存的作业定义快照，并构建 SQL 作业镜像推送到镜像仓库。'
+            : '发布会记录当前已保存的作业定义快照。'}
+          仅保留最近 {versionRetention} 个发布版本，版本号会持续递增。
         </div>
       </div>
       {!job?.id ? (
         <div className="mt-4 rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-5 text-center text-xs font-semibold text-muted-foreground">
           请先选择并保存作业，再发布历史版本。
         </div>
-      ) : versions.isLoading ? (
+      ) : (
+        <>
+        {publishPending ? (
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+            <div className="flex items-center gap-2 font-bold">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {publishesImage ? '正在构建镜像并推送到镜像仓库' : '正在发布作业版本'}
+            </div>
+            <div className="mt-1 leading-5 text-amber-700">
+              {publishesImage
+                ? '发布完成后会自动生成历史版本，并可在版本卡片中查看镜像地址、摘要和构建日志。'
+                : '发布完成后会自动刷新历史版本列表。'}
+            </div>
+          </div>
+        ) : null}
+        {versions.isLoading ? (
         <div className="mt-4 space-y-2">
           {Array.from({ length: 4 }).map((_, index) => (
             <div key={index} className="h-16 animate-pulse rounded-lg border border-border bg-slate-50" />
@@ -414,40 +531,70 @@ export function VersionsPanel({
         </div>
       ) : rows.length ? (
         <div className="mt-4 max-h-[calc(100vh-16rem)] space-y-2 overflow-y-auto pr-1">
-          {rows.map((version) => (
-            <div key={version.id ?? version.versionNo} className="rounded-lg border border-border bg-white px-4 py-3 text-xs shadow-sm">
-              <div className="flex items-start justify-between gap-3">
+          {rows.map((version) => {
+            const imageLogKey = String(version.id ?? version.versionNo ?? version.versionName);
+            const imageStatusMeta = imagePublishStatusMeta(version.imagePublishStatus);
+            return (
+            <div key={imageLogKey} className="rounded-xl border border-border bg-white px-4 py-3 text-xs shadow-sm transition hover:border-slate-300">
+              <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="info">{version.versionName ?? `V${version.versionNo ?? '-'}`}</Badge>
                     <span className="font-bold text-slate-800">版本 #{version.versionNo ?? '-'}</span>
                   </div>
-                  <div className="mt-2 break-words font-medium leading-5 text-muted-foreground">
+                  <div className="mt-2 break-words font-medium leading-5 text-slate-500">
                     {version.remark || '无发布备注'}
                   </div>
-                  {version.imageUri ? (
-                    <div className="mt-2 rounded-lg border border-emerald-100 bg-emerald-50/60 px-3 py-2">
-                      <div className="flex items-center gap-2 text-[11px] font-bold text-emerald-700">
-                        <Badge tone="success">{version.imagePublishStatus || 'IMAGE'}</Badge>
-                        <span>镜像已发布</span>
-                      </div>
-                      <div className="mt-1 break-all font-mono text-[11px] leading-5 text-emerald-800">
-                        {version.imageDigest || version.imageUri}
-                      </div>
+                </div>
+                <div className="shrink-0 space-y-2 text-right">
+                  <div className="text-[11px] font-semibold text-muted-foreground">{formatDateTime(version.createdAt)}</div>
+                  {version.imagePublishLog ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={() => setImageLogDialog({
+                        digest: version.imageDigest,
+                        imageUri: version.imageUri,
+                        log: version.imagePublishLog || '',
+                        status: version.imagePublishStatus,
+                        versionName: version.versionName,
+                        versionNo: version.versionNo,
+                      })}
+                    >
+                      查看构建日志
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+              {imageStatusMeta ? (
+                <div className={`mt-3 rounded-lg border px-3 py-2 ${imageStatusMeta.boxClassName}`}>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                    {version.imagePublishStatus === 'BUILDING' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                    <Badge tone={imageStatusMeta.tone}>{version.imagePublishStatus}</Badge>
+                    <span>{imageStatusMeta.label}</span>
+                  </div>
+                  <div className={`mt-1 text-[11px] font-semibold leading-5 ${imageStatusMeta.textClassName}`}>
+                    {imageStatusMeta.description}
+                  </div>
+                  {version.imageUri || version.imageDigest ? (
+                    <div className={`mt-1 break-all font-mono text-[11px] leading-5 ${imageStatusMeta.textClassName}`}>
+                      {version.imageDigest || version.imageUri}
                     </div>
                   ) : null}
                 </div>
-                <div className="shrink-0 text-right text-[11px] font-semibold text-muted-foreground">
-                  {formatDateTime(version.createdAt)}
-                </div>
-              </div>
+              ) : null}
             </div>
-          ))}
+          );
+          })}
         </div>
       ) : (
         <div className="mt-4 rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-5 text-center text-xs font-semibold text-muted-foreground">
           暂无历史版本。点击发布后会记录当前作业定义快照。
         </div>
+      )}
+      </>
       )}
       <div className="mt-4 space-y-1 border-t border-border-subtle pt-3 text-xs font-medium text-muted-foreground">
         <InfoRow label="当前作业" value={draft.jobName || job?.jobName || '-'} />
@@ -455,6 +602,29 @@ export function VersionsPanel({
         <InfoRow label="更新时间" value={formatDateTime(job?.updatedAt)} />
       </div>
     </div>
+    <Modal
+      open={Boolean(imageLogDialog)}
+      onOpenChange={(open) => {
+        if (!open) setImageLogDialog(null);
+      }}
+      title={imageLogDialog?.versionName || imageLogDialog?.versionNo ? `镜像构建日志 · ${imageLogDialog.versionName ?? `V${imageLogDialog.versionNo}`}` : '镜像构建日志'}
+      titleExtra={imageLogDialog?.status ? <Badge tone="success">{imageLogDialog.status}</Badge> : null}
+      showSubmit={false}
+      cancelLabel="关闭"
+      className="h-[82vh] max-w-5xl"
+      bodyClassName="overflow-hidden p-0"
+    >
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="shrink-0 space-y-2 border-b border-border-subtle bg-slate-50/80 p-4 text-xs">
+          <InfoRow label="镜像地址" value={imageLogDialog?.imageUri || '-'} />
+          <InfoRow label="镜像摘要" value={imageLogDialog?.digest || '-'} />
+        </div>
+        <pre className="min-h-0 flex-1 overflow-auto bg-slate-950 px-4 py-3 font-mono text-[11px] leading-5 text-slate-100">
+          {imageLogDialog?.log || '暂无构建日志'}
+        </pre>
+      </div>
+    </Modal>
+    </>
   );
 }
 
@@ -926,8 +1096,8 @@ export function JobInfoPanel({ job, clusterAddress }: { job: FlinkJobResponse | 
         <InfoRow label="Flink Job ID" value={flinkJobIdNode} />
         <InfoRow label="作业名称" value={job?.jobName || '-'} />
         <InfoRow label="作业类型" value={job?.jobType || '-'} />
-        <InfoRow label="提交方式" value={job?.submitType || '-'} />
-        <InfoRow label="执行模式" value={job?.executionMode || '-'} />
+        <InfoRow label="提交通道" value={submitTypeLabel(job?.submitType)} />
+        <InfoRow label="部署模式" value={executionModeLabel(job?.executionMode)} />
         <InfoRow label="创建时间" value={job?.createdAt || '-'} />
         <InfoRow label="更新时间" value={job?.updatedAt || '-'} />
       </div>
@@ -1068,17 +1238,17 @@ export function SettingsPanel({
           </div>
         ) : null}
         <SelectField
-          label="运行时"
+          label="Flink 运行时"
           value={String(draft.clusterId ?? '')}
           onValueChange={(value) => onChange({ ...draft, clusterId: Number(value) || undefined })}
           options={[
-            { label: '选择运行时', value: '' },
+            { label: '选择 Flink 运行时', value: '' },
             ...clusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') })),
           ]}
         />
         {draft.jobType === 'SQL' ? (
           <SelectField
-            label="提交方式"
+            label="提交通道"
             value={draft.submitType ?? 'REST'}
             onValueChange={(value) => onChange({
               ...draft,
@@ -1086,14 +1256,14 @@ export function SettingsPanel({
               executionMode: value === 'K8S_APPLICATION' ? 'k8s-application' : 'standalone',
             })}
             options={[
-              { label: 'REST API (RayFlow SQL Runner)', value: 'REST' },
+              { label: 'REST API', value: 'REST' },
               { label: 'SQL Gateway', value: 'SQL_GATEWAY' },
-              { label: 'K8s Application (Operator)', value: 'K8S_APPLICATION' },
+              { label: 'K8s Operator', value: 'K8S_APPLICATION' },
             ]}
           />
         ) : null}
         <SelectField
-          label="执行模式"
+          label="部署模式"
           value={draft.executionMode ?? 'standalone'}
           onValueChange={(value) => onChange({
             ...draft,
@@ -1104,7 +1274,7 @@ export function SettingsPanel({
           })}
           options={[
             { label: 'Standalone Session', value: 'standalone' },
-            { label: 'K8s Application (Operator)', value: 'k8s-application' },
+            { label: 'K8s Application', value: 'k8s-application' },
           ]}
         />
         <Field label="并行度" type="number" value={String(draft.parallelism ?? 1)} onChange={(event) => onChange({ ...draft, parallelism: Number(event.target.value) || 1 })} />
@@ -1410,7 +1580,7 @@ export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
           <InfoRow label="提交形态" value={commandType} />
           <InfoRow label="作业类型" value={draft.jobType || '-'} />
           <InfoRow label="运行模式" value={draft.jobType === 'SQL' ? ((draft.runtimeMode || 'STREAMING') === 'BATCH' ? '批处理' : '流处理') : '-'} />
-          <InfoRow label="提交方式" value={draft.submitType || '-'} />
+          <InfoRow label="提交通道" value={submitTypeLabel(draft.submitType)} />
           <InfoRow label="依赖 JAR" value={dependencyUris.length ? `${dependencyUris.length} 个` : '无'} />
         </div>
         {flinkConfigState.invalid ? (

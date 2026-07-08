@@ -43,17 +43,17 @@ export function PlatformRuntimes() {
       void clusters.refetch();
       if (result.clusterReachable) {
         if (result.gatewayStatus === 'RUNNING') {
-          toast.success(`平台运行时「${cluster.clusterName}」和 SQL Gateway 连接正常`);
+          toast.success(`平台 Flink 运行时「${cluster.clusterName}」和 SQL Gateway 连接正常`);
         } else if (result.gatewayStatus === 'UNREACHABLE') {
-          toast.warning(`平台运行时「${cluster.clusterName}」连接正常，但 SQL Gateway 不可用`);
+          toast.warning(`平台 Flink 运行时「${cluster.clusterName}」连接正常，但 SQL Gateway 不可用`);
         } else {
-          toast.success(`平台运行时「${cluster.clusterName}」连接正常，未配置 SQL Gateway`);
+          toast.success(`平台 Flink 运行时「${cluster.clusterName}」连接正常，未配置 SQL Gateway`);
         }
       } else {
-        toast.error(`平台运行时「${cluster.clusterName}」连接失败，请检查服务地址`);
+        toast.error(`平台 Flink 运行时「${cluster.clusterName}」连接失败，请检查服务地址`);
       }
     } catch (error) {
-      toast.error(getErrorMessage(error, '检查平台运行时失败'));
+      toast.error(getErrorMessage(error, '检查平台 Flink 运行时失败'));
     }
   }, [checkCluster, clusters]);
 
@@ -61,7 +61,7 @@ export function PlatformRuntimes() {
     () => [
       {
         accessorKey: 'clusterName',
-        header: '运行时名称',
+        header: 'Flink 运行时名称',
         cell: ({ row }) => <span className="font-semibold text-foreground">{row.original.clusterName || '-'}</span>,
       },
       { accessorKey: 'clusterType', header: '部署类型' },
@@ -118,12 +118,12 @@ export function PlatformRuntimes() {
   return (
     <div className="w-full space-y-6">
       <SectionHeader
-        title="内置运行时"
-        description="平台共享运行时在此统一查看和巡检，租户侧只读引用，不在这里做日常编辑。"
+        title="内置 Flink 运行时"
+        description="平台共享 Flink 运行时在此统一查看和巡检，租户侧只读引用，不在这里做日常编辑。"
       />
-      <SectionCard title="平台共享运行时">
+      <SectionCard title="平台共享 Flink 运行时">
         <div className="p-5">
-          <DataTable columns={columns} data={data} searchPlaceholder="搜索平台运行时" />
+          <DataTable columns={columns} data={data} searchPlaceholder="搜索平台 Flink 运行时" />
         </div>
       </SectionCard>
     </div>

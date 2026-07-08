@@ -33,7 +33,7 @@ export function useDevelopmentSqlPreview({
 
   async function handlePreview(previewHeight: number) {
     if (!draft.clusterId) {
-      toast.error('请先选择运行时');
+      toast.error('请先选择 Flink 运行时');
       return;
     }
     if (!draft.content?.trim()) {

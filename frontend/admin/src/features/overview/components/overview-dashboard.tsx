@@ -85,6 +85,7 @@ function submitTypeLabel(type?: string) {
     REST: 'REST 提交',
     SQL_GATEWAY: 'SQL Gateway',
     RUNNER: 'Runner 提交',
+    K8S_APPLICATION: 'K8s Operator',
   };
   return type ? labels[type] ?? '其他提交' : '未配置提交';
 }
@@ -139,7 +140,7 @@ export function OverviewDashboard() {
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <MetricCard icon={Activity} label="作业总数" value={currentJobs.length} sub="当前纳管 Flink 作业" />
-        <MetricCard icon={Play} label="运行中" value={runningJobs.length} sub="正在运行时执行" tone="success" />
+        <MetricCard icon={Play} label="运行中" value={runningJobs.length} sub="正在执行" tone="success" />
         <MetricCard icon={AlertTriangle} label="异常作业" value={failedJobs.length} sub="需要优先处理" tone={failedJobs.length ? 'danger' : 'neutral'} />
         <MetricCard icon={ShieldCheck} label="SQL Gateway" value={`${reachableGateways.length}/${clusterRows.length}`} sub="可用于 SQL 提交与预览" tone="success" />
       </section>
@@ -173,14 +174,14 @@ export function OverviewDashboard() {
             <SectionTitle
               action={<Badge tone={healthyClusters.length === clusterRows.length && clusterRows.length ? 'success' : 'warning'}>{healthyClusters.length}/{clusterRows.length}</Badge>}
               description="提交目标与网关可用性"
-              title="运行时状态"
+              title="Flink 运行时状态"
             />
             <div className="divide-y divide-border-subtle">
               {clusterRows.slice(0, 4).map((cluster) => (
                 <RuntimeRow key={cluster.id ?? cluster.clusterName} runtime={cluster} />
               ))}
               {!clusterRows.length ? (
-                <EmptyState icon={Server} title="暂无运行时配置" description="添加 Flink 运行时后，作业才能提交运行。" />
+                <EmptyState icon={Server} title="暂无 Flink 运行时配置" description="添加 Flink 运行时后，作业才能提交运行。" />
               ) : null}
             </div>
           </Card>
@@ -301,7 +302,7 @@ function RuntimeRow({ runtime }: { runtime: FlinkRuntimeResponse }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <div className="truncate text-sm font-bold text-foreground">{runtime.clusterName || '未命名运行时'}</div>
+            <div className="truncate text-sm font-bold text-foreground">{runtime.clusterName || '未命名 Flink 运行时'}</div>
             {runtime.clusterScope === 'PLATFORM' ? (
               <span className="inline-flex shrink-0 items-center rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
                 平台共享

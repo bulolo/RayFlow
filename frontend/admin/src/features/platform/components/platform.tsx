@@ -27,8 +27,8 @@ const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
   },
   {
     key: 'clusters',
-    label: '内置运行时',
-    description: '平台共享运行时查看与连通性巡检',
+    label: '内置 Flink 运行时',
+    description: '平台共享 Flink 运行时查看与连通性巡检',
     group: '资源',
     icon: Server,
   },

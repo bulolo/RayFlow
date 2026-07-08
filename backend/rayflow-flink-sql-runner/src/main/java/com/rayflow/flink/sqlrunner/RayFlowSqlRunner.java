@@ -1,10 +1,8 @@
 package com.rayflow.flink.sqlrunner;
 
-import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.table.api.EnvironmentSettings;
 import org.apache.flink.table.api.StatementSet;
-import org.apache.flink.table.api.Table;
 import org.apache.flink.table.api.TableResult;
 import org.apache.flink.table.api.bridge.java.StreamTableEnvironment;
 import org.apache.flink.table.catalog.ResolvedSchema;
@@ -162,27 +160,7 @@ public class RayFlowSqlRunner {
                 throw new IllegalArgumentException("Preview mode requires a query statement or one INSERT INTO ... SELECT ... statement");
             }
 
-            if (isResultQueryLike(querySql)) {
-                collectTableResult(tableEnv, querySql, previewLimit, previewType, callbackUrl, callbackToken);
-                return;
-            }
-
-            Table queryTable = tableEnv.sqlQuery(querySql).fetch(previewLimit + 1);
-            ResolvedSchema schema = queryTable.getResolvedSchema();
-            List<PreviewResultColumn> columns = new ArrayList<>();
-            List<String> columnNames = schema.getColumnNames();
-            List<?> columnTypes = schema.getColumnDataTypes();
-            for (int i = 0; i < columnNames.size(); i++) {
-                columns.add(new PreviewResultColumn(columnNames.get(i), String.valueOf(columnTypes.get(i))));
-            }
-
-            DataStream<Row> previewStream = tableEnv.toDataStream(queryTable);
-            previewStream
-                    .addSink(new PreviewCollectSink(callbackUrl, callbackToken, previewLimit, previewType, columns))
-                    .name("rayflow-preview-sink")
-                    .setParallelism(1);
-
-            env.execute(jobName == null || jobName.isBlank() ? "rayflow-sql-preview" : jobName);
+            collectTableResult(tableEnv, querySql, previewLimit, previewType, callbackUrl, callbackToken);
         } catch (Exception e) {
             try {
                 callbackClient.reportFailure(callbackUrl, callbackToken, e.getMessage());
