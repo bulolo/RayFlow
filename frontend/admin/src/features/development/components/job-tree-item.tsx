@@ -1,5 +1,6 @@
-import { FileCode2 } from 'lucide-react';
+import { Activity, FileCode2, Layers3 } from 'lucide-react';
 import type { ExtendedFlinkJob } from '@/types/extended';
+import { jobTypeLabel, runtimeModeLabel } from '@/features/development/lib/job-labels';
 
 type JobTreeItemProps = {
   active: boolean;
@@ -21,6 +22,11 @@ export function JobTreeItem({
   onSelect,
 }: JobTreeItemProps) {
   const statusMeta = getJobStatusMeta(job.status);
+  const runtimeMode = runtimeModeLabel(job.runtimeMode);
+  const RuntimeModeIcon = job.runtimeMode === 'BATCH' ? Layers3 : Activity;
+  const runtimeModeClass = job.runtimeMode === 'BATCH'
+    ? active ? 'border-white/35 bg-white/15 text-white' : 'border-amber-200 bg-amber-50 text-amber-700'
+    : active ? 'border-white/35 bg-white/15 text-white' : 'border-sky-200 bg-sky-50 text-sky-700';
 
   return (
     <button
@@ -40,8 +46,16 @@ export function JobTreeItem({
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center justify-between gap-2">
           <span className="block min-w-0 flex-1 truncate text-[12px] font-bold leading-5">{job.jobName || '-'}</span>
-          <span className={`inline-flex max-w-[4.5rem] shrink-0 items-center gap-1.5 truncate text-[10px] font-semibold ${active ? 'text-white/80' : 'text-muted-foreground'}`}>
-            <span className="truncate">{job.jobType}</span>
+          <span className={`inline-flex shrink-0 items-center gap-1.5 text-[10px] font-semibold ${active ? 'text-white/80' : 'text-muted-foreground'}`}>
+            <span className="truncate">{jobTypeLabel(job.jobType)}</span>
+            {runtimeMode !== '-' ? (
+              <span
+                className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${runtimeModeClass}`}
+                title={runtimeModeLabel(job.runtimeMode, 'long')}
+              >
+                <RuntimeModeIcon className="h-3 w-3" />
+              </span>
+            ) : null}
             <span
               className={`h-1.5 w-1.5 rounded-full ${active ? statusMeta.activeDotClass : statusMeta.dotClass}`}
               title={statusMeta.label}

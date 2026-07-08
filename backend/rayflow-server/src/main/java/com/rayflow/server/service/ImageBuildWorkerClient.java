@@ -54,11 +54,14 @@ public class ImageBuildWorkerClient {
             body.put("namespaceName", payload.namespaceName());
             body.put("username", payload.username());
             body.put("password", payload.password());
+            body.put("jobType", payload.jobType());
             body.put("sqlContent", payload.sqlContent());
             body.put("jobName", payload.jobName());
             body.put("versionNo", payload.versionNo());
             body.put("flinkBaseImage", payload.flinkBaseImage());
             body.put("runnerJarBase64", payload.runnerJarBase64());
+            body.put("mainJarBase64", payload.mainJarBase64());
+            body.put("dependencyJarsBase64", payload.dependencyJarsBase64());
             body.put("insecureRegistry", payload.insecureRegistry());
             body.put("buildProxy", StringUtils.hasText(payload.buildProxy()) ? payload.buildProxy() : "");
 
@@ -168,11 +171,14 @@ public class ImageBuildWorkerClient {
             String namespaceName,
             String username,
             String password,
+            String jobType,
             String sqlContent,
             String jobName,
             int versionNo,
             String flinkBaseImage,
             String runnerJarBase64,
+            String mainJarBase64,
+            Map<String, String> dependencyJarsBase64,
             boolean insecureRegistry,
             String buildProxy
     ) {}

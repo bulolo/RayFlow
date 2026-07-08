@@ -12,6 +12,11 @@ import type { DevelopmentConfirmDialogState } from '@/features/development/types
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 
+function isRuntimeAvailableForExecutionMode(cluster: FlinkRuntimeResponse, executionMode: string) {
+  const isK8sApplication = cluster.clusterType === 'kubernetes' && cluster.deploymentMode === 'application';
+  return executionMode === 'k8s-application' ? isK8sApplication : !isK8sApplication;
+}
+
 export function DevelopmentModals({
   batchSavepointJobs,
   cancelDeletePending,
@@ -110,6 +115,10 @@ export function DevelopmentModals({
     () => new Set((newJob.alertRule ?? 'FAILED').split(',').map((s) => s.trim()).filter(Boolean)),
     [newJob.alertRule]
   );
+  const availableClusterList = useMemo(
+    () => clusterList.filter((cluster) => isRuntimeAvailableForExecutionMode(cluster, newJob.executionMode ?? 'standalone')),
+    [clusterList, newJob.executionMode],
+  );
 
   function toggleAlertRule(rule: string) {
     const nextRules = new Set(alertRules);
@@ -138,11 +147,15 @@ export function DevelopmentModals({
           <SelectField
             label="作业类型"
             value={newJob.jobType}
-            onValueChange={(value) => onNewJobChange({
-              ...newJob,
-              jobType: value,
-              runtimeMode: value === 'SQL' ? (newJob.runtimeMode || 'STREAMING') : undefined,
-            })}
+            onValueChange={(value) => {
+              onNewJobChange({
+                ...newJob,
+                executionMode: value === 'JAR' ? 'standalone' : newJob.executionMode,
+                jobType: value,
+                runtimeMode: value === 'SQL' ? (newJob.runtimeMode || 'STREAMING') : undefined,
+                submitType: value === 'JAR' ? 'REST' : newJob.submitType,
+              });
+            }}
             options={[
               { label: 'SQL', value: 'SQL' },
               { label: 'JAR', value: 'JAR' },
@@ -160,10 +173,30 @@ export function DevelopmentModals({
             />
           ) : null}
           <SelectField
+            label="部署模式"
+            value={newJob.executionMode ?? 'standalone'}
+            onValueChange={(value) => {
+              const selectedCluster = clusterList.find((cluster) => cluster.id === newJob.clusterId);
+              const keepCluster = selectedCluster ? isRuntimeAvailableForExecutionMode(selectedCluster, value) : true;
+              onNewJobChange({
+                ...newJob,
+                clusterId: keepCluster ? newJob.clusterId : undefined,
+                executionMode: value,
+                submitType: value === 'k8s-application'
+                  ? 'K8S_APPLICATION'
+                  : newJob.submitType === 'K8S_APPLICATION' ? 'REST' : newJob.submitType,
+              });
+            }}
+            options={[
+              { label: 'Standalone Session', value: 'standalone' },
+              { label: 'K8s Application', value: 'k8s-application' },
+            ]}
+          />
+          <SelectField
             label="Flink 运行时"
             value={String(newJob.clusterId ?? '')}
             onValueChange={(value) => onNewJobChange({ ...newJob, clusterId: Number(value) || undefined })}
-            options={[{ label: '选择 Flink 运行时', value: '' }, ...clusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') }))]}
+            options={[{ label: '选择 Flink 运行时', value: '' }, ...availableClusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') }))]}
           />
           <SelectField
             label="告警通知渠道"

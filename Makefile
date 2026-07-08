@@ -14,7 +14,7 @@
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-all \
-	gen-swagger gen-sdk init init-test migrate-streampark-batch migration-new migration-verify sync-ce publish-ce-github set-version
+	gen-swagger gen-sdk init init-test migrate-streampark-jobs migration-new migration-verify sync-ce publish-ce-github set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -106,7 +106,7 @@ help:
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
 	@echo "  make init                初始化全部测试数据"
 	@echo "  make init-test           初始化全部测试数据"
-	@echo "  make migrate-streampark-batch 迁移 StreamPark batch 标签作业到开发作业 (默认真实写入；DRY_RUN=1 预览)"
+	@echo "  make migrate-streampark-jobs 迁移 StreamPark batch/stream 标签作业到开发作业 (默认真实写入；DRY_RUN=1 预览)"
 	@echo "  make migration-new desc=add_xxx  按当前版本分支创建 Flyway migration 模板"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
@@ -645,8 +645,27 @@ init-test:
 	$(DEV_COMPOSE) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -U rayflow -d rayflow' < "$(TEST_SQL)"
 	@echo "✅ [RayFlow] 全部测试数据已初始化"
 
-migrate-streampark-batch:
-	@SOURCE_TAG=batch TARGET_JOB_GROUP=$${TARGET_JOB_GROUP:-batch} TARGET_CLUSTER_NAME=$${TARGET_CLUSTER_NAME:-内置} DRY_RUN=$${DRY_RUN:-0} python3 scripts/migrate_streampark_jobs.py
+migrate-streampark-jobs:
+	@echo "[StreamPark] Migrating batch tagged jobs to RayFlow warehouse groups..."
+	@SOURCE_TAG=batch \
+		TARGET_JOB_GROUP_PREFIX=$${TARGET_BATCH_JOB_GROUP_PREFIX:-} \
+		TARGET_CLUSTER_NAME=$${TARGET_BATCH_CLUSTER_NAME:-内置} \
+		TARGET_RUNTIME_MODE=BATCH \
+		TARGET_SUBMIT_TYPE=$${TARGET_BATCH_SUBMIT_TYPE:-SQL_GATEWAY} \
+		TARGET_EXECUTION_MODE=$${TARGET_BATCH_EXECUTION_MODE:-standalone} \
+		REPORT_PATH=tmp/streampark-batch-migration-report.json \
+		DRY_RUN=$${DRY_RUN:-0} \
+		python3 scripts/migrate_streampark_jobs.py
+	@echo "[StreamPark] Migrating stream tagged jobs to RayFlow warehouse groups with k8s-app-dev runtime..."
+	@SOURCE_TAG=stream \
+		TARGET_JOB_GROUP_PREFIX=$${TARGET_STREAM_JOB_GROUP_PREFIX:-} \
+		TARGET_CLUSTER_NAME=$${TARGET_STREAM_CLUSTER_NAME:-k8s-app-dev} \
+		TARGET_RUNTIME_MODE=STREAMING \
+		TARGET_SUBMIT_TYPE=$${TARGET_STREAM_SUBMIT_TYPE:-K8S_APPLICATION} \
+		TARGET_EXECUTION_MODE=$${TARGET_STREAM_EXECUTION_MODE:-k8s-application} \
+		REPORT_PATH=tmp/streampark-stream-migration-report.json \
+		DRY_RUN=$${DRY_RUN:-0} \
+		python3 scripts/migrate_streampark_jobs.py
 
 migration-new:
 	@./scripts/create_migration.sh "$(desc)"

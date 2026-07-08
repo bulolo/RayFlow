@@ -90,7 +90,7 @@ function actionTooltip(base: string, enabled: boolean, reason: string) {
 }
 
 function publishesImageOnPublish(job: FlinkJobResponse) {
-  return job.jobType === 'SQL' && (job.submitType === 'K8S_APPLICATION' || job.executionMode === 'k8s-application');
+  return job.submitType === 'K8S_APPLICATION' || job.executionMode === 'k8s-application';
 }
 
 function publishActionTooltip(job: FlinkJobResponse, enabled: boolean, reason: string) {

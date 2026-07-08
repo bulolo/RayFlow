@@ -211,6 +211,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     public FlinkJob createJob(FlinkJob job) {
         FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
 
+        normalizeJobDefinition(job);
         job.setClusterId(cluster.getId());
         job.setTenantId(tenantAccessService.requireCurrentTenantId());
         job.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
@@ -258,9 +259,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业已在运行中，不能重复启动");
         }
         FlinkCluster cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), tenantId);
-        if (StringUtils.hasText(job.getDependencyRefs()) && !"SQL".equalsIgnoreCase(job.getJobType())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 依赖资源当前仅支持 SQL 作业自动加载");
-        }
         flinkClusterService.ensureSupportedFlink2Cluster(cluster);
         FlinkJob runtimeJob = version == null ? copyJobForRuntime(job) : copyJobForRuntime(readSnapshot(version, job));
         boolean k8sApplication = isK8sApplicationJob(runtimeJob) || isK8sApplicationCluster(cluster);
@@ -399,10 +397,12 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         runtimeJob.setSubmitType("K8S_APPLICATION");
         runtimeJob.setExecutionMode("k8s-application");
         runtimeJob.setApplicationImage(version.getImageUri());
-        if (!StringUtils.hasText(runtimeJob.getJarUri())) {
+        if ("JAR".equalsIgnoreCase(runtimeJob.getJobType())) {
+            runtimeJob.setJarUri(FlinkJobImagePublisher.JOB_JAR_URI);
+        } else if (!StringUtils.hasText(runtimeJob.getJarUri())) {
             runtimeJob.setJarUri(FlinkJobImagePublisher.SQL_RUNNER_JAR_URI);
         }
-        if (!StringUtils.hasText(runtimeJob.getMainClass())) {
+        if ("SQL".equalsIgnoreCase(runtimeJob.getJobType()) && !StringUtils.hasText(runtimeJob.getMainClass())) {
             runtimeJob.setMainClass("com.rayflow.flink.sqlrunner.RayFlowSqlRunner");
         }
         if ("SQL".equalsIgnoreCase(runtimeJob.getJobType())) {
@@ -503,8 +503,27 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         nextJob.setFlinkJobId(existing.getFlinkJobId());
         nextJob.setCurrentExecutionId(existing.getCurrentExecutionId());
         nextJob.setStatus(existing.getStatus());
+        nextJob.setApplicationImage(existing.getApplicationImage());
+        normalizeJobDefinition(nextJob);
         nextJob.setPublishStatus(resolvePublishStatusAfterUpdate(existing, nextJob));
         updateById(nextJob);
+    }
+
+    private void normalizeJobDefinition(FlinkJob job) {
+        if ("JAR".equalsIgnoreCase(job.getJobType())) {
+            job.setRuntimeMode(null);
+            if ("K8S_APPLICATION".equalsIgnoreCase(job.getSubmitType()) || "k8s-application".equalsIgnoreCase(job.getExecutionMode())) {
+                job.setSubmitType("K8S_APPLICATION");
+                job.setExecutionMode("k8s-application");
+            } else {
+                job.setSubmitType("REST");
+                job.setExecutionMode("standalone");
+            }
+            return;
+        }
+        if (!StringUtils.hasText(job.getRuntimeMode())) {
+            job.setRuntimeMode("STREAMING");
+        }
     }
 
     public FlinkJobVersionResponse publishVersion(Long jobId, String remark) {
@@ -514,9 +533,9 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         // 异步提交镜像构建给 worker 容器（非阻塞，立即返回 taskId）
         String buildTaskId = flinkJobImagePublisher.submitBuild(job, nextVersionNo);
 
-        // 对 K8s SQL 作业，预设 jar/class/args，等镜像构建完成后 applicationImage 由 poller 回填
+        // 对 K8s 作业，预设镜像内 JAR URI，等镜像构建完成后 applicationImage 由 poller 回填
         boolean isK8sBuild = buildTaskId != null;
-        if (isK8sBuild) {
+        if (isK8sBuild && "SQL".equalsIgnoreCase(job.getJobType())) {
             job.setJarUri(FlinkJobImagePublisher.SQL_RUNNER_JAR_URI);
             job.setMainClass("com.rayflow.flink.sqlrunner.RayFlowSqlRunner");
             job.setArgs(buildK8sSqlRunnerArgs(job));
@@ -567,9 +586,11 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
 
     private void applyK8sPublishedImage(FlinkJob job, String imageUri) {
         job.setApplicationImage(imageUri);
-        job.setJarUri(FlinkJobImagePublisher.SQL_RUNNER_JAR_URI);
-        job.setMainClass("com.rayflow.flink.sqlrunner.RayFlowSqlRunner");
-        job.setArgs(buildK8sSqlRunnerArgs(job));
+        if ("SQL".equalsIgnoreCase(job.getJobType())) {
+            job.setJarUri(FlinkJobImagePublisher.SQL_RUNNER_JAR_URI);
+            job.setMainClass("com.rayflow.flink.sqlrunner.RayFlowSqlRunner");
+            job.setArgs(buildK8sSqlRunnerArgs(job));
+        }
     }
 
     private String buildK8sSqlRunnerArgs(FlinkJob job) {

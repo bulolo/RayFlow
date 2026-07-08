@@ -20,19 +20,22 @@ import (
 // ──────────────────────────────────────────────
 
 type BuildRequest struct {
-	TaskID            string `json:"taskId"`
-	RegistryURL       string `json:"registryUrl"`
-	RegistryAuthority string `json:"registryAuthority"`
-	NamespaceName     string `json:"namespaceName"`
-	Username          string `json:"username"`
-	Password          string `json:"password"`
-	SQLContent        string `json:"sqlContent"`
-	JobName           string `json:"jobName"`
-	VersionNo         int    `json:"versionNo"`
-	FlinkBaseImage    string `json:"flinkBaseImage"`
-	RunnerJarBase64   string `json:"runnerJarBase64"`
-	InsecureRegistry  bool   `json:"insecureRegistry"`
-	BuildProxy        string `json:"buildProxy"`
+	TaskID            string            `json:"taskId"`
+	RegistryURL       string            `json:"registryUrl"`
+	RegistryAuthority string            `json:"registryAuthority"`
+	NamespaceName     string            `json:"namespaceName"`
+	Username          string            `json:"username"`
+	Password          string            `json:"password"`
+	JobType           string            `json:"jobType"`
+	SQLContent        string            `json:"sqlContent"`
+	JobName           string            `json:"jobName"`
+	VersionNo         int               `json:"versionNo"`
+	FlinkBaseImage    string            `json:"flinkBaseImage"`
+	RunnerJarBase64   string            `json:"runnerJarBase64"`
+	MainJarBase64     string            `json:"mainJarBase64"`
+	DependencyJars    map[string]string `json:"dependencyJarsBase64"`
+	InsecureRegistry  bool              `json:"insecureRegistry"`
+	BuildProxy        string            `json:"buildProxy"`
 }
 
 type TaskStatus struct {
@@ -85,8 +88,19 @@ func handleBuild(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
 		return
 	}
-	if req.TaskID == "" || req.RegistryAuthority == "" || req.SQLContent == "" || req.RunnerJarBase64 == "" {
+	if req.JobType == "" {
+		req.JobType = "SQL"
+	}
+	if req.TaskID == "" || req.RegistryAuthority == "" {
 		http.Error(w, "missing required fields", http.StatusBadRequest)
+		return
+	}
+	if strings.EqualFold(req.JobType, "SQL") && (req.SQLContent == "" || req.RunnerJarBase64 == "") {
+		http.Error(w, "missing sql build fields", http.StatusBadRequest)
+		return
+	}
+	if strings.EqualFold(req.JobType, "JAR") && req.MainJarBase64 == "" {
+		http.Error(w, "missing jar build fields", http.StatusBadRequest)
 		return
 	}
 	task := &TaskStatus{TaskID: req.TaskID, Status: "PENDING", StartedAt: time.Now().UTC().Format(time.RFC3339)}
@@ -144,21 +158,34 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 	}
 	defer os.RemoveAll(workDir)
 
-	// ── Decode and write runner JAR ───────────────────────────────────────
-	jarBytes, err := base64.StdEncoding.DecodeString(req.RunnerJarBase64)
-	if err != nil {
-		fail(task, &logBuf, "failed to decode runner jar: "+err.Error())
-		return
+	jobType := strings.ToUpper(strings.TrimSpace(req.JobType))
+	if jobType == "" {
+		jobType = "SQL"
 	}
-	if err := os.WriteFile(filepath.Join(workDir, "rayflow-flink-sql-runner.jar"), jarBytes, 0644); err != nil {
-		fail(task, &logBuf, "failed to write runner jar: "+err.Error())
-		return
-	}
+	dependencyNames := make([]string, 0, len(req.DependencyJars))
 
-	// ── Write job.sql ─────────────────────────────────────────────────────
-	if err := os.WriteFile(filepath.Join(workDir, "job.sql"), []byte(req.SQLContent), 0644); err != nil {
-		fail(task, &logBuf, "failed to write job.sql: "+err.Error())
-		return
+	if jobType == "JAR" {
+		if err := writeBase64File(filepath.Join(workDir, "job.jar"), req.MainJarBase64); err != nil {
+			fail(task, &logBuf, "failed to write job jar: "+err.Error())
+			return
+		}
+		for name, encoded := range req.DependencyJars {
+			safeName := safeJarName(name)
+			if err := writeBase64File(filepath.Join(workDir, safeName), encoded); err != nil {
+				fail(task, &logBuf, "failed to write dependency jar "+safeName+": "+err.Error())
+				return
+			}
+			dependencyNames = append(dependencyNames, safeName)
+		}
+	} else {
+		if err := writeBase64File(filepath.Join(workDir, "rayflow-flink-sql-runner.jar"), req.RunnerJarBase64); err != nil {
+			fail(task, &logBuf, "failed to write runner jar: "+err.Error())
+			return
+		}
+		if err := os.WriteFile(filepath.Join(workDir, "job.sql"), []byte(req.SQLContent), 0644); err != nil {
+			fail(task, &logBuf, "failed to write job.sql: "+err.Error())
+			return
+		}
 	}
 
 	// ── Write Dockerfile ──────────────────────────────────────────────────
@@ -166,21 +193,12 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 	if flinkBase == "" {
 		flinkBase = "flink:2.2.1"
 	}
-	dockerfile := fmt.Sprintf(`ARG FLINK_BASE_IMAGE=%s
-FROM ${FLINK_BASE_IMAGE}
-USER root
-RUN mkdir -p /opt/rayflow/usrlib /opt/rayflow/jobs
-RUN mkdir -p /opt/flink/plugins/s3-fs-hadoop \
-    && cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/
-COPY rayflow-flink-sql-runner.jar /opt/rayflow/usrlib/rayflow-flink-sql-runner.jar
-COPY job.sql /opt/rayflow/jobs/job.sql
-LABEL org.opencontainers.image.vendor="RayFlow"
-LABEL com.rayflow.job.type="flink-sql"
-`, flinkBase)
+	dockerfile := buildDockerfile(flinkBase, jobType, dependencyNames)
 	if err := os.WriteFile(filepath.Join(workDir, "Dockerfile"), []byte(dockerfile), 0644); err != nil {
 		fail(task, &logBuf, "failed to write Dockerfile: "+err.Error())
 		return
 	}
+	appendLog("[worker] build jobType=" + jobType)
 
 	// ── Write credentials to ~/.docker/config.json (no docker login needed)
 	// BuildKit reads auth directly from config.json, no daemon involvement.
@@ -332,6 +350,58 @@ func buildImageRef(req BuildRequest) string {
 	// 结果示例: 192.168.103.162:8088/rayflow/flink-k8s-sql-datagen-demo:v3
 	return fmt.Sprintf("%s/%s%s:v%d",
 		req.RegistryAuthority, ns, slugify(req.JobName), req.VersionNo)
+}
+
+func buildDockerfile(flinkBase, jobType string, dependencyNames []string) string {
+	var b strings.Builder
+	b.WriteString(fmt.Sprintf(`ARG FLINK_BASE_IMAGE=%s
+FROM ${FLINK_BASE_IMAGE}
+USER root
+RUN mkdir -p /opt/rayflow/usrlib /opt/rayflow/jobs
+RUN mkdir -p /opt/flink/plugins/s3-fs-hadoop \
+    && cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/
+`, flinkBase))
+	if jobType == "JAR" {
+		b.WriteString("COPY job.jar /opt/rayflow/usrlib/job.jar\n")
+		for _, name := range dependencyNames {
+			b.WriteString(fmt.Sprintf("COPY %s /opt/rayflow/usrlib/%s\n", name, name))
+		}
+		b.WriteString(`LABEL org.opencontainers.image.vendor="RayFlow"
+LABEL com.rayflow.job.type="flink-jar"
+`)
+		return b.String()
+	}
+	b.WriteString(`COPY rayflow-flink-sql-runner.jar /opt/rayflow/usrlib/rayflow-flink-sql-runner.jar
+COPY job.sql /opt/rayflow/jobs/job.sql
+LABEL org.opencontainers.image.vendor="RayFlow"
+LABEL com.rayflow.job.type="flink-sql"
+`)
+	return b.String()
+}
+
+func writeBase64File(path, encoded string) error {
+	bytes, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, bytes, 0644)
+}
+
+func safeJarName(name string) string {
+	base := filepath.Base(name)
+	base = strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-' {
+			return r
+		}
+		return '-'
+	}, base)
+	if !strings.HasSuffix(strings.ToLower(base), ".jar") {
+		base += ".jar"
+	}
+	if base == ".jar" {
+		return "dependency.jar"
+	}
+	return base
 }
 
 func slugify(name string) string {

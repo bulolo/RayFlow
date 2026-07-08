@@ -342,7 +342,7 @@ make init-test
 | `make check-all` | 全量检查 |
 | `make migration-new desc=add_xxx` | 创建当前版本分支的 Flyway migration |
 | `make migration-verify` | 校验数据库迁移规范 |
-| `make migrate-streampark-batch` | 从 StreamPark 迁移 batch 标签作业 |
+| `make migrate-streampark-jobs` | 从 StreamPark 迁移 batch/stream 标签作业 |
 | `make set-version v=0.0.4` | 统一修改项目版本号 |
 
 ---

@@ -169,7 +169,6 @@ public class FlinkJobController {
         job.setJobTags(request.getJobTags());
         job.setDocUrl(request.getDocUrl());
         job.setSavepointPath(request.getSavepointPath());
-        job.setApplicationImage(request.getApplicationImage());
         job.setJarUri(request.getJarUri());
         job.setDependencyRefs(request.getDependencyRefs());
         job.setAlertChannelId(request.getAlertChannelId());

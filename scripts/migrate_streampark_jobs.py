@@ -31,19 +31,32 @@ DEFAULT_STREAMPARK_USER = "root"
 DEFAULT_STREAMPARK_PASSWORD = "@dakewe2022"
 DEFAULT_STREAMPARK_DATABASE = "streampark"
 DEFAULT_TARGET_CLUSTER_NAME = "内置"
+WAREHOUSE_LAYERS = ("cdc", "ods", "dim", "dwd", "dws", "dwm", "ads")
+IGNORED_FLINK_CONFIG_KEYS = {
+    "kubernetes.service-account",
+}
 
 
 @dataclass
 class SourceJob:
     source_id: int
+    source_job_type: int | None
     job_name: str
     tags: str
     description: str | None
     parallelism: int | None
     streampark_version_id: int | None
-    sql_id: int
+    sql_id: int | None
     sql_version: int | None
     decoded_sql: str
+    jar: str
+    main_class: str
+    args: str
+    options: str
+    hot_params: str
+    dynamic_properties: str
+    app_dependency: str
+    sql_dependency: str
 
 
 @dataclass
@@ -58,6 +71,7 @@ class TargetContext:
     tenant_id: int
     tenant_slug: str
     cluster_id: int
+    jar_cluster_id: int
     created_by: int | None
 
 
@@ -188,6 +202,12 @@ def decode_streampark_sql(encoded: str) -> str:
     return zlib.decompress(raw).decode("utf-8")
 
 
+def decode_base64_text(encoded: str | None) -> str:
+    if not encoded or encoded == "NULL":
+        return ""
+    return base64.b64decode(encoded).decode("utf-8")
+
+
 def mysql_nullable(value: str | None) -> str | None:
     if value is None or value == "NULL":
         return None
@@ -195,20 +215,31 @@ def mysql_nullable(value: str | None) -> str | None:
 
 
 def read_source_jobs(tag: str) -> list[SourceJob]:
-    # target_type=2 is StreamPark SQL content. Pick one effective row per app.
+    # target_type=2 is StreamPark SQL content. Some StreamPark JAR/Paimon Action
+    # jobs have no effective SQL row; keep them as JAR metadata without migrating
+    # the actual JAR resource.
     sql = f"""
 SELECT
   a.id AS source_id,
+  a.job_type AS source_job_type,
   a.job_name,
   a.tags,
   a.description,
   COALESCE(NULLIF(a.total_task, 0), NULLIF(a.total_slot, 0), 1) AS parallelism,
   a.version_id AS streampark_version_id,
+  a.jar,
+  a.main_class,
   s.id AS sql_id,
   s.version AS sql_version,
-  s.sql AS encoded_sql
+  s.sql AS encoded_sql,
+  REPLACE(TO_BASE64(COALESCE(a.args, '')), '\\n', '') AS args_base64,
+  REPLACE(TO_BASE64(COALESCE(a.options, '')), '\\n', '') AS options_base64,
+  REPLACE(TO_BASE64(COALESCE(a.hot_params, '')), '\\n', '') AS hot_params_base64,
+  REPLACE(TO_BASE64(COALESCE(a.dynamic_properties, '')), '\\n', '') AS dynamic_properties_base64,
+  REPLACE(TO_BASE64(COALESCE(a.dependency, '')), '\\n', '') AS app_dependency_base64,
+  REPLACE(TO_BASE64(COALESCE(s.dependency, '')), '\\n', '') AS sql_dependency_base64
 FROM t_flink_app a
-JOIN t_flink_effective e
+LEFT JOIN t_flink_effective e
   ON e.id = (
     SELECT e2.id
     FROM t_flink_effective e2
@@ -216,20 +247,24 @@ JOIN t_flink_effective e
     ORDER BY e2.create_time DESC, e2.id DESC
     LIMIT 1
   )
-JOIN t_flink_sql s ON s.id = e.target_id
+LEFT JOIN t_flink_sql s ON s.id = e.target_id
 WHERE FIND_IN_SET({sql_literal(tag)}, a.tags) > 0
 ORDER BY a.id
 """
     rows = mysql_query(sql)
     jobs: list[SourceJob] = []
     for row in rows:
-        try:
-            decoded = decode_streampark_sql(row["encoded_sql"])
-        except Exception as exc:
-            raise RuntimeError(f"Failed to decode StreamPark SQL for app_id={row['source_id']}: {exc}") from exc
+        encoded_sql = mysql_nullable(row.get("encoded_sql"))
+        decoded = ""
+        if encoded_sql:
+            try:
+                decoded = decode_streampark_sql(encoded_sql)
+            except Exception as exc:
+                raise RuntimeError(f"Failed to decode StreamPark SQL for app_id={row['source_id']}: {exc}") from exc
         jobs.append(
             SourceJob(
                 source_id=int(row["source_id"]),
+                source_job_type=int(row["source_job_type"]) if mysql_nullable(row.get("source_job_type")) else None,
                 job_name=row["job_name"],
                 tags=mysql_nullable(row.get("tags")) or "",
                 description=mysql_nullable(row.get("description")),
@@ -237,9 +272,17 @@ ORDER BY a.id
                 streampark_version_id=int(row["streampark_version_id"])
                 if mysql_nullable(row.get("streampark_version_id"))
                 else None,
-                sql_id=int(row["sql_id"]),
+                sql_id=int(row["sql_id"]) if mysql_nullable(row.get("sql_id")) else None,
                 sql_version=int(row["sql_version"]) if mysql_nullable(row.get("sql_version")) else None,
                 decoded_sql=decoded,
+                jar=mysql_nullable(row.get("jar")) or "",
+                main_class=mysql_nullable(row.get("main_class")) or "",
+                args=decode_base64_text(row.get("args_base64")).strip(),
+                options=decode_base64_text(row.get("options_base64")).strip(),
+                hot_params=decode_base64_text(row.get("hot_params_base64")).strip(),
+                dynamic_properties=decode_base64_text(row.get("dynamic_properties_base64")).strip(),
+                app_dependency=decode_base64_text(row.get("app_dependency_base64")).strip(),
+                sql_dependency=decode_base64_text(row.get("sql_dependency_base64")).strip(),
             )
         )
     return jobs
@@ -281,7 +324,14 @@ def read_source_variables(variable_names: list[str]) -> list[SourceVariable]:
 def extract_variable_names(jobs: list[SourceJob]) -> list[str]:
     names: set[str] = set()
     for job in jobs:
-        names.update(match.strip() for match in re.findall(r"\$\{([^}]+)}", job.decoded_sql) if match.strip())
+        variable_sources = "\n".join([
+            job.decoded_sql,
+            job.args,
+            job.options,
+            job.hot_params,
+            job.dynamic_properties,
+        ])
+        names.update(match.strip() for match in re.findall(r"\$\{([^}]+)}", variable_sources) if match.strip())
     extra_names = [
         name.strip()
         for name in os.getenv("SOURCE_VARIABLE_NAMES", "").split(",")
@@ -301,25 +351,8 @@ def resolve_target_context() -> TargetContext:
         raise SystemExit(f"Target tenant not found: {tenant_slug}")
     tenant_id = int(tenant_rows[0]["id"])
 
-    cluster_id_raw = os.getenv("TARGET_CLUSTER_ID")
-    if cluster_id_raw:
-        cluster_id = int(cluster_id_raw)
-        cluster_rows = psql_query(
-            "SELECT id FROM rf_flink_cluster "
-            f"WHERE deleted = 0 AND id = {cluster_id} "
-            f"AND (tenant_id = {tenant_id} OR cluster_scope = 'PLATFORM') LIMIT 1"
-        )
-    else:
-        cluster_name = env("TARGET_CLUSTER_NAME", DEFAULT_TARGET_CLUSTER_NAME)
-        cluster_rows = psql_query(
-            "SELECT id FROM rf_flink_cluster "
-            f"WHERE deleted = 0 AND cluster_name = {sql_literal(cluster_name)} "
-            "AND cluster_scope = 'PLATFORM' "
-            "ORDER BY id LIMIT 1"
-        )
-    if not cluster_rows:
-        raise SystemExit("Target built-in Flink runtime not found. Set TARGET_CLUSTER_ID or TARGET_CLUSTER_NAME explicitly.")
-    cluster_id = int(cluster_rows[0]["id"])
+    cluster_id = resolve_cluster_id(tenant_id, "TARGET_CLUSTER_ID", "TARGET_CLUSTER_NAME", DEFAULT_TARGET_CLUSTER_NAME)
+    jar_cluster_id = resolve_cluster_id(tenant_id, "TARGET_JAR_CLUSTER_ID", "TARGET_JAR_CLUSTER_NAME", DEFAULT_TARGET_CLUSTER_NAME)
 
     user_rows = psql_query(
         "SELECT tu.user_id AS id FROM rf_tenant_user tu "
@@ -335,8 +368,31 @@ def resolve_target_context() -> TargetContext:
         tenant_id=tenant_id,
         tenant_slug=tenant_slug,
         cluster_id=cluster_id,
+        jar_cluster_id=jar_cluster_id,
         created_by=created_by,
     )
+
+
+def resolve_cluster_id(tenant_id: int, id_env: str, name_env: str, default_name: str) -> int:
+    cluster_id_raw = os.getenv(id_env)
+    if cluster_id_raw:
+        cluster_id = int(cluster_id_raw)
+        cluster_rows = psql_query(
+            "SELECT id FROM rf_flink_cluster "
+            f"WHERE deleted = 0 AND id = {cluster_id} "
+            f"AND (tenant_id = {tenant_id} OR cluster_scope = 'PLATFORM') LIMIT 1"
+        )
+    else:
+        cluster_name = env(name_env, default_name)
+        cluster_rows = psql_query(
+            "SELECT id FROM rf_flink_cluster "
+            f"WHERE deleted = 0 AND cluster_name = {sql_literal(cluster_name)} "
+            f"AND (tenant_id = {tenant_id} OR cluster_scope = 'PLATFORM') "
+            "ORDER BY id LIMIT 1"
+        )
+    if not cluster_rows:
+        raise SystemExit(f"Target Flink runtime not found. Set {id_env} or {name_env} explicitly.")
+    return int(cluster_rows[0]["id"])
 
 
 def existing_jobs(context: TargetContext, names: list[str]) -> dict[str, int]:
@@ -365,6 +421,92 @@ def build_description(job: SourceJob) -> str:
     return (job.description or "").strip()
 
 
+def build_job_tags(job: SourceJob, source_tag: str) -> str:
+    tags: list[str] = []
+    for tag in job.tags.split(","):
+        normalized = tag.strip()
+        if normalized and normalized not in tags:
+            tags.append(normalized)
+    if source_tag and source_tag not in tags:
+        tags.append(source_tag)
+    return ",".join(tags)
+
+
+def infer_warehouse_layer(job: SourceJob) -> str:
+    haystack = f"{job.job_name},{job.tags}".lower()
+    for layer in WAREHOUSE_LAYERS:
+        if re.search(rf"(^|[^a-z0-9]){re.escape(layer)}([^a-z0-9]|$)", haystack):
+            return layer
+    return env("TARGET_FALLBACK_LAYER", "other")
+
+
+def build_job_group(job: SourceJob) -> str:
+    explicit_group = os.getenv("TARGET_JOB_GROUP", "").strip()
+    if explicit_group:
+        return explicit_group
+    prefix = os.getenv("TARGET_JOB_GROUP_PREFIX", "").strip("/")
+    layer = infer_warehouse_layer(job)
+    return f"{prefix}/{layer}" if prefix else layer
+
+
+def parse_json_object(raw: str, source_name: str) -> dict[str, Any]:
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return {f"streampark.{source_name}": raw}
+    return parsed if isinstance(parsed, dict) else {f"streampark.{source_name}": parsed}
+
+
+def parse_dynamic_properties(raw: str) -> dict[str, str]:
+    config: dict[str, str] = {}
+    if not raw:
+        return config
+    unparsed: list[str] = []
+    for line in raw.splitlines():
+        item = line.strip()
+        if not item:
+            continue
+        if item.startswith("-D") and "=" in item:
+            key, value = item[2:].split("=", 1)
+            if key.strip():
+                config[key.strip()] = value.strip()
+            continue
+        unparsed.append(item)
+    if unparsed:
+        config["streampark.dynamic_properties"] = "\n".join(unparsed)
+    return config
+
+
+def build_flink_config(job: SourceJob) -> str:
+    config: dict[str, Any] = {}
+    config.update(parse_json_object(job.options, "options"))
+    config.update(parse_json_object(job.hot_params, "hot_params"))
+    config.update(parse_dynamic_properties(job.dynamic_properties))
+    for key in IGNORED_FLINK_CONFIG_KEYS:
+        config.pop(key, None)
+    if "pipeline.name" not in config:
+        config["pipeline.name"] = job.job_name
+    return json.dumps(config, ensure_ascii=False, indent=2, sort_keys=True)
+
+
+def target_job_type(job: SourceJob) -> str:
+    return "SQL" if job.decoded_sql.strip() else "JAR"
+
+
+def target_job_runtime(job: SourceJob, context: TargetContext, runtime_mode: str, submit_type: str, execution_mode: str) -> dict[str, Any]:
+    job_type = target_job_type(job)
+    jar_uses_target_runtime = job_type == "JAR" and runtime_mode == "STREAMING" and submit_type == "K8S_APPLICATION"
+    return {
+        "job_type": job_type,
+        "submit_type": submit_type if job_type == "SQL" or jar_uses_target_runtime else "REST",
+        "execution_mode": execution_mode if job_type == "SQL" or jar_uses_target_runtime else "standalone",
+        "runtime_mode": runtime_mode if job_type == "SQL" else None,
+        "cluster_id": context.cluster_id if job_type == "SQL" or jar_uses_target_runtime else context.jar_cluster_id,
+    }
+
+
 def build_upsert_sql(
     jobs: list[SourceJob],
     variables: list[SourceVariable],
@@ -372,13 +514,15 @@ def build_upsert_sql(
     existing: dict[str, int],
     existing_variable_rows: dict[str, int],
     on_conflict: str,
+    source_tag: str,
 ) -> str:
     submit_type = env("TARGET_SUBMIT_TYPE", "SQL_GATEWAY")
     execution_mode = env("TARGET_EXECUTION_MODE", "standalone")
     runtime_mode = env("TARGET_RUNTIME_MODE", "BATCH").upper()
     if runtime_mode not in {"BATCH", "STREAMING"}:
         raise SystemExit("TARGET_RUNTIME_MODE must be BATCH or STREAMING")
-    job_group = target_job_group()
+    default_main_class = "com.rayflow.flink.sqlrunner.RayFlowSqlRunner" if submit_type == "K8S_APPLICATION" else ""
+    main_class = os.getenv("TARGET_MAIN_CLASS", default_main_class).strip() or None
     now = datetime.now().isoformat(timespec="seconds")
 
     statements = ["BEGIN;"]
@@ -408,21 +552,27 @@ def build_upsert_sql(
             )
 
     for job in jobs:
+        job_group = build_job_group(job)
+        runtime = target_job_runtime(job, context, runtime_mode, submit_type, execution_mode)
+        job_type = runtime["job_type"]
+        job_main_class = job.main_class if job_type == "JAR" else main_class
         common = {
             "job_name": job.job_name,
             "job_group": job_group,
-            "job_type": "SQL",
-            "submit_type": submit_type,
-            "execution_mode": execution_mode,
-            "runtime_mode": runtime_mode,
-            "cluster_id": context.cluster_id,
+            "job_type": job_type,
+            "submit_type": runtime["submit_type"],
+            "execution_mode": runtime["execution_mode"],
+            "runtime_mode": runtime["runtime_mode"],
+            "cluster_id": runtime["cluster_id"],
             "status": "CREATED",
-            "content": job.decoded_sql,
-            "main_class": None,
-            "args": None,
+            "content": job.decoded_sql if job_type == "SQL" else "",
+            "main_class": job_main_class,
+            "args": job.args or None,
+            "flink_config": build_flink_config(job),
             "parallelism": job.parallelism or 1,
             "savepoint_path": None,
             "description": build_description(job),
+            "job_tags": build_job_tags(job, source_tag),
             "tenant_id": context.tenant_id,
             "created_by": context.created_by,
             "updated_at": now,
@@ -441,9 +591,11 @@ def build_upsert_sql(
                 f"content = {sql_literal(common['content'])}",
                 f"main_class = {sql_literal(common['main_class'])}",
                 f"args = {sql_literal(common['args'])}",
+                f"flink_config = {sql_literal(common['flink_config'])}",
                 f"parallelism = {sql_literal(common['parallelism'])}",
                 f"savepoint_path = {sql_literal(common['savepoint_path'])}",
                 f"description = {sql_literal(common['description'])}",
+                f"job_tags = {sql_literal(common['job_tags'])}",
                 f"updated_at = {sql_literal(now)}",
             ]
             statements.append(
@@ -464,9 +616,11 @@ def build_upsert_sql(
                 "content",
                 "main_class",
                 "args",
+                "flink_config",
                 "parallelism",
                 "savepoint_path",
                 "description",
+                "job_tags",
                 "tenant_id",
                 "created_by",
                 "created_at",
@@ -481,13 +635,67 @@ def build_upsert_sql(
     return "\n".join(statements)
 
 
+def report_path() -> Path:
+    report_path = Path(os.getenv("REPORT_PATH", str(REPORT_PATH)))
+    if not report_path.is_absolute():
+        report_path = ROOT_DIR / report_path
+    return report_path
+
+
 def write_report(report: dict[str, Any]) -> None:
-    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    path = report_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def target_job_group() -> str:
-    return env("TARGET_JOB_GROUP", "batch")
+def target_job_group_summary(jobs: list[SourceJob]) -> dict[str, int]:
+    groups: dict[str, int] = {}
+    for job in jobs:
+        group = build_job_group(job)
+        groups[group] = groups.get(group, 0) + 1
+    return dict(sorted(groups.items()))
+
+
+def target_job_type_summary(jobs: list[SourceJob]) -> dict[str, int]:
+    types: dict[str, int] = {}
+    for job in jobs:
+        job_type = target_job_type(job)
+        types[job_type] = types.get(job_type, 0) + 1
+    return dict(sorted(types.items()))
+
+
+def build_job_report(
+    job: SourceJob,
+    context: TargetContext,
+    runtime_mode: str,
+    submit_type: str,
+    execution_mode: str,
+    existing: dict[str, int],
+    to_insert: list[SourceJob],
+    on_conflict: str,
+) -> dict[str, Any]:
+    runtime = target_job_runtime(job, context, runtime_mode, submit_type, execution_mode)
+    return {
+        "source_id": job.source_id,
+        "job_name": job.job_name,
+        "tags": job.tags,
+        "sql_id": job.sql_id,
+        "sql_version": job.sql_version,
+        "target_job_type": runtime["job_type"],
+        "target_submit_type": runtime["submit_type"],
+        "target_execution_mode": runtime["execution_mode"],
+        "target_cluster_id": runtime["cluster_id"],
+        "decoded_sql_length": len(job.decoded_sql),
+        "jar": job.jar,
+        "main_class": job.main_class,
+        "args_present": bool(job.args),
+        "options_present": bool(job.options),
+        "hot_params_present": bool(job.hot_params),
+        "dynamic_properties_present": bool(job.dynamic_properties),
+        "target_job_group": build_job_group(job),
+        "action": "insert" if job in to_insert else ("skip" if on_conflict == "skip" else "update"),
+        "target_id": existing.get(job.job_name),
+    }
 
 
 def main() -> int:
@@ -509,6 +717,9 @@ def main() -> int:
     to_skip = to_update if on_conflict == "skip" else []
     variables_to_update = [variable for variable in variables if variable.variable_name in existing_variable_rows]
     variables_to_insert = [variable for variable in variables if variable.variable_name not in existing_variable_rows]
+    report_runtime_mode = env("TARGET_RUNTIME_MODE", "BATCH").upper()
+    report_submit_type = env("TARGET_SUBMIT_TYPE", "SQL_GATEWAY")
+    report_execution_mode = env("TARGET_EXECUTION_MODE", "standalone")
 
     report = {
         "dry_run": is_dry_run(),
@@ -518,8 +729,13 @@ def main() -> int:
             "tenant_slug": context.tenant_slug,
             "tenant_id": context.tenant_id,
             "cluster_id": context.cluster_id,
+            "jar_cluster_id": context.jar_cluster_id,
             "created_by": context.created_by,
-            "job_group": target_job_group(),
+            "runtime_mode": report_runtime_mode,
+            "submit_type": report_submit_type,
+            "execution_mode": report_execution_mode,
+            "job_groups": target_job_group_summary(jobs),
+            "job_types": target_job_type_summary(jobs),
         },
         "on_conflict": on_conflict,
         "to_insert": len(to_insert),
@@ -534,29 +750,29 @@ def main() -> int:
             "to_skip": len(variables_to_update) if on_conflict == "skip" else 0,
         },
         "jobs": [
-            {
-                "source_id": job.source_id,
-                "job_name": job.job_name,
-                "tags": job.tags,
-                "sql_id": job.sql_id,
-                "sql_version": job.sql_version,
-                "decoded_sql_length": len(job.decoded_sql),
-                "action": "insert" if job in to_insert else ("skip" if on_conflict == "skip" else "update"),
-                "target_id": existing.get(job.job_name),
-            }
+            build_job_report(
+                job,
+                context,
+                report_runtime_mode,
+                report_submit_type,
+                report_execution_mode,
+                existing,
+                to_insert,
+                on_conflict,
+            )
             for job in jobs
         ],
     }
     write_report(report)
 
     print(json.dumps({k: v for k, v in report.items() if k != "jobs"}, ensure_ascii=False, indent=2))
-    print(f"Report: {REPORT_PATH.relative_to(ROOT_DIR)}")
+    print(f"Report: {report_path().relative_to(ROOT_DIR)}")
 
     if is_dry_run():
         print("DRY_RUN=1, no changes written.")
         return 0
 
-    sql = build_upsert_sql(jobs, variables, context, existing, existing_variable_rows, on_conflict)
+    sql = build_upsert_sql(jobs, variables, context, existing, existing_variable_rows, on_conflict, tag)
     psql_execute(sql)
     print("Migration completed.")
     return 0

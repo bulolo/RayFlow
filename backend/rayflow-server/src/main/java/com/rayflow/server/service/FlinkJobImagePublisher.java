@@ -4,6 +4,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.service.submit.S3JarResolver;
 import com.rayflow.server.service.submit.SqlRunnerJarResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,8 +15,12 @@ import org.springframework.util.StringUtils;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -39,10 +44,13 @@ import java.util.UUID;
 public class FlinkJobImagePublisher {
 
     public static final String SQL_RUNNER_JAR_URI = "local:///opt/rayflow/usrlib/rayflow-flink-sql-runner.jar";
+    public static final String JOB_JAR_URI = "local:///opt/rayflow/usrlib/job.jar";
     public static final String SQL_FILE_PATH = "/opt/rayflow/jobs/job.sql";
 
     private final ImageRegistryConfigService imageRegistryConfigService;
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
+    private final S3JarResolver s3JarResolver;
+    private final FlinkJarResourceService flinkJarResourceService;
     private final ImageBuildWorkerClient workerClient;
     private final FlinkClusterService flinkClusterService;
 
@@ -53,7 +61,7 @@ public class FlinkJobImagePublisher {
     private String buildProxy;
 
     public boolean supports(FlinkJob job) {
-        return "SQL".equalsIgnoreCase(job.getJobType())
+        return ("SQL".equalsIgnoreCase(job.getJobType()) || "JAR".equalsIgnoreCase(job.getJobType()))
                 && ("K8S_APPLICATION".equalsIgnoreCase(job.getSubmitType())
                 || "k8s-application".equalsIgnoreCase(job.getExecutionMode()));
     }
@@ -67,14 +75,24 @@ public class FlinkJobImagePublisher {
         if (!supports(job)) {
             return null;
         }
-        if (!StringUtils.hasText(job.getContent())) {
+        if ("SQL".equalsIgnoreCase(job.getJobType()) && !StringUtils.hasText(job.getContent())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s SQL 作业内容不能为空，无法发布镜像");
+        }
+        if ("JAR".equalsIgnoreCase(job.getJobType()) && !StringUtils.hasText(job.getJarUri())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s JAR 作业必须先选择主 JAR 资源");
+        }
+        if ("JAR".equalsIgnoreCase(job.getJobType()) && !StringUtils.hasText(job.getMainClass())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s JAR 作业必须配置入口类 Main Class");
         }
 
         ImageRegistryConfigService.RegistryCredential registry =
                 imageRegistryConfigService.requireEnabledCredential(job.getTenantId());
 
-        String runnerJarBase64 = encodeRunnerJar();
+        String runnerJarBase64 = "SQL".equalsIgnoreCase(job.getJobType()) ? encodeFile(sqlRunnerJarResolver.resolve(), "读取 SQL Runner JAR 失败") : "";
+        String mainJarBase64 = "JAR".equalsIgnoreCase(job.getJobType()) ? encodeS3Jar(job.getJarUri()) : "";
+        Map<String, String> dependencyJarsBase64 = "JAR".equalsIgnoreCase(job.getJobType())
+                ? encodeDependencyJars(job)
+                : Map.of();
 
         boolean insecure = registry.registryUrl().toLowerCase(Locale.ROOT).startsWith("http://");
 
@@ -87,11 +105,14 @@ public class FlinkJobImagePublisher {
                 registry.namespaceName(),
                 registry.username(),
                 registry.password(),
+                job.getJobType(),
                 job.getContent(),
                 job.getJobName(),
                 versionNo,
                 resolveFlinkBaseImage(job),
                 runnerJarBase64,
+                mainJarBase64,
+                dependencyJarsBase64,
                 insecure,
                 buildProxy
         );
@@ -103,15 +124,36 @@ public class FlinkJobImagePublisher {
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private String encodeRunnerJar() {
-        File jarFile = sqlRunnerJarResolver.resolve();
+    private String encodeFile(File jarFile, String message) {
         try {
             byte[] bytes = Files.readAllBytes(jarFile.toPath());
             return Base64.getEncoder().encodeToString(bytes);
         } catch (IOException e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
-                    "读取 SQL Runner JAR 失败: " + e.getMessage(), e);
+                    message + ": " + e.getMessage(), e);
         }
+    }
+
+    private String encodeS3Jar(String jarUri) {
+        Path tempFile = s3JarResolver.downloadToTempFile(jarUri);
+        try {
+            return encodeFile(tempFile.toFile(), "读取 JAR 资源失败");
+        } finally {
+            try {
+                Files.deleteIfExists(tempFile);
+            } catch (IOException e) {
+                log.warn("Failed to delete temp jar file: {}", tempFile);
+            }
+        }
+    }
+
+    private Map<String, String> encodeDependencyJars(FlinkJob job) {
+        List<String> jarUris = flinkJarResourceService.resolveActiveStorageUrisForTenant(job.getDependencyRefs(), job.getTenantId());
+        Map<String, String> jars = new LinkedHashMap<>();
+        for (int i = 0; i < jarUris.size(); i++) {
+            jars.put("dependency-" + (i + 1) + ".jar", encodeS3Jar(jarUris.get(i)));
+        }
+        return jars;
     }
 
     private String resolveFlinkBaseImage(FlinkJob job) {

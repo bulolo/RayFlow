@@ -78,6 +78,14 @@ function FieldLabelWithHelp({ content, label }: { content: string; label: string
   );
 }
 
+function isRuntimeAvailableForExecutionMode(
+  cluster: { clusterType?: string; deploymentMode?: string },
+  executionMode: string,
+) {
+  const isK8sApplication = cluster.clusterType === 'kubernetes' && cluster.deploymentMode === 'application';
+  return executionMode === 'k8s-application' ? isK8sApplication : !isK8sApplication;
+}
+
 function formatDateTime(value?: string) {
   if (!value) return '-';
   const date = new Date(value);
@@ -178,8 +186,7 @@ export function VersionsPanel({
   });
   const rows = versions.data ?? [];
   const versionRetention = systemDefaults.data?.jobVersionRetention ?? 5;
-  const publishesImage = draft.jobType === 'SQL'
-    && (draft.submitType === 'K8S_APPLICATION' || draft.executionMode === 'k8s-application');
+  const publishesImage = draft.submitType === 'K8S_APPLICATION' || draft.executionMode === 'k8s-application';
 
   async function handlePublish() {
     await onPublish(remark);
@@ -814,7 +821,7 @@ export function SettingsPanel({
   groupOptions,
   onChange,
 }: {
-  clusterList: Array<{ id?: number; clusterName?: string; clusterScope?: string }>;
+  clusterList: Array<{ id?: number; clusterName?: string; clusterScope?: string; clusterType?: string; deploymentMode?: string }>;
   draft: FlinkJobRequest;
   groupOptions: string[];
   onChange: (value: FlinkJobRequest) => void;
@@ -859,6 +866,10 @@ export function SettingsPanel({
     () => jarResourceOptions.some((option) => option.value && option.value === draft.jarUri) ? draft.jarUri ?? '' : '',
     [draft.jarUri, jarResourceOptions],
   );
+  const availableClusterList = useMemo(
+    () => clusterList.filter((cluster) => isRuntimeAvailableForExecutionMode(cluster, draft.executionMode ?? 'standalone')),
+    [clusterList, draft.executionMode],
+  );
   const flinkConfigState = useMemo(() => parseFlinkConfigEntries(draft.flinkConfig), [draft.flinkConfig]);
 
   useEffect(() => {
@@ -898,16 +909,17 @@ export function SettingsPanel({
         <SelectField
           label="作业类型"
           value={draft.jobType ?? 'SQL'}
-          onValueChange={(value) => onChange({
-            ...draft,
-            args: value === 'SQL' ? '' : draft.args,
-            content: value === 'JAR' ? '' : draft.content,
-            dependencyRefs: value === 'SQL' ? draft.dependencyRefs : '',
-            executionMode: value === 'JAR' ? 'standalone' : draft.executionMode,
-            jobType: value,
-            runtimeMode: value === 'SQL' ? (draft.runtimeMode || 'STREAMING') : undefined,
-            submitType: value === 'JAR' ? 'REST' : draft.submitType,
-          })}
+          onValueChange={(value) => {
+            onChange({
+              ...draft,
+              args: value === 'SQL' ? '' : draft.args,
+              content: value === 'JAR' ? '' : draft.content,
+              executionMode: value === 'JAR' ? 'standalone' : draft.executionMode,
+              jobType: value,
+              runtimeMode: value === 'SQL' ? (draft.runtimeMode || 'STREAMING') : undefined,
+              submitType: value === 'JAR' ? 'REST' : draft.submitType,
+            });
+          }}
           options={[
             { label: 'SQL', value: 'SQL' },
             { label: 'JAR', value: 'JAR' },
@@ -940,24 +952,21 @@ export function SettingsPanel({
             </div>
           </div>
         ) : null}
-        <SelectField
-          label="Flink 运行时"
-          value={String(draft.clusterId ?? '')}
-          onValueChange={(value) => onChange({ ...draft, clusterId: Number(value) || undefined })}
-          options={[
-            { label: '选择 Flink 运行时', value: '' },
-            ...clusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') })),
-          ]}
-        />
         {draft.jobType === 'SQL' ? (
           <SelectField
             label="提交通道"
             value={draft.submitType ?? 'REST'}
-            onValueChange={(value) => onChange({
-              ...draft,
-              submitType: value,
-              executionMode: value === 'K8S_APPLICATION' ? 'k8s-application' : 'standalone',
-            })}
+            onValueChange={(value) => {
+              const executionMode = value === 'K8S_APPLICATION' ? 'k8s-application' : 'standalone';
+              const selectedCluster = clusterList.find((cluster) => cluster.id === draft.clusterId);
+              const keepCluster = selectedCluster ? isRuntimeAvailableForExecutionMode(selectedCluster, executionMode) : true;
+              onChange({
+                ...draft,
+                clusterId: keepCluster ? draft.clusterId : undefined,
+                submitType: value,
+                executionMode,
+              });
+            }}
             options={[
               { label: 'REST API', value: 'REST' },
               { label: 'SQL Gateway', value: 'SQL_GATEWAY' },
@@ -968,20 +977,34 @@ export function SettingsPanel({
         <SelectField
           label="部署模式"
           value={draft.executionMode ?? 'standalone'}
-          onValueChange={(value) => onChange({
-            ...draft,
-            executionMode: value,
-            submitType: value === 'k8s-application'
-              ? 'K8S_APPLICATION'
-              : draft.submitType === 'K8S_APPLICATION' ? 'REST' : draft.submitType,
-          })}
+          onValueChange={(value) => {
+            const selectedCluster = clusterList.find((cluster) => cluster.id === draft.clusterId);
+            const keepCluster = selectedCluster ? isRuntimeAvailableForExecutionMode(selectedCluster, value) : true;
+            onChange({
+              ...draft,
+              clusterId: keepCluster ? draft.clusterId : undefined,
+              executionMode: value,
+              submitType: value === 'k8s-application'
+                ? 'K8S_APPLICATION'
+                : draft.submitType === 'K8S_APPLICATION' ? 'REST' : draft.submitType,
+            });
+          }}
           options={[
             { label: 'Standalone Session', value: 'standalone' },
             { label: 'K8s Application', value: 'k8s-application' },
           ]}
         />
+        <SelectField
+          label="Flink 运行时"
+          value={String(draft.clusterId ?? '')}
+          onValueChange={(value) => onChange({ ...draft, clusterId: Number(value) || undefined })}
+          options={[
+            { label: '选择 Flink 运行时', value: '' },
+            ...availableClusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') })),
+          ]}
+        />
         <Field label="并行度" type="number" value={String(draft.parallelism ?? 1)} onChange={(event) => onChange({ ...draft, parallelism: Number(event.target.value) || 1 })} />
-        {draft.jobType === 'JAR' || draft.executionMode === 'k8s-application' ? (
+        {draft.jobType === 'JAR' ? (
           <>
             <SelectField
               label="JAR 资源"
@@ -998,12 +1021,20 @@ export function SettingsPanel({
           </>
         ) : null}
         {draft.executionMode === 'k8s-application' ? (
-          <Field
-            label="作业镜像"
-            value={draft.applicationImage ?? ''}
-            onChange={(event) => onChange({ ...draft, applicationImage: event.target.value })}
-            placeholder="registry.example.com/rayflow/flink-job:2.2.1"
-          />
+          <div>
+            <FieldLabelWithHelp
+              label="作业镜像"
+              content="作业镜像由发布版本时的镜像构建流程生成并回写，不支持在作业配置中手动填写。"
+            />
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+              <div className="break-all font-mono text-xs leading-5 text-slate-700">
+                {draft.applicationImage?.trim() || '发布版本并完成镜像构建后自动生成'}
+              </div>
+              <div className="mt-1 text-[11px] font-medium text-slate-400">
+                由镜像仓库配置、发布版本和 Worker 构建任务共同生成。
+              </div>
+            </div>
+          </div>
         ) : null}
         {draft.jobType === 'JAR' ? (
           <div>
@@ -1107,9 +1138,14 @@ export function SettingsPanel({
             )}
           </div>
         </div>
-        {draft.jobType === 'SQL' ? (
+        {draft.jobType === 'SQL' || draft.jobType === 'JAR' ? (
           <div>
-            <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">JAR 依赖资源</div>
+            <FieldLabelWithHelp
+              label="JAR 依赖资源"
+              content={draft.jobType === 'JAR'
+                ? '附加到 Flink run classpaths 的依赖 JAR。主程序 JAR 请在上方 JAR 资源中选择，不要放到依赖里。'
+                : 'SQL Gateway 会在会话中 ADD JAR；REST SQL Runner 会作为 classpath 提交。'}
+            />
             <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border bg-white p-2">
               {activeJarResources.length > 0 ? (
                 activeJarResources.map((resource) => {

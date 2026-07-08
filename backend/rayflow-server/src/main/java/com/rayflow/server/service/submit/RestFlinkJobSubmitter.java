@@ -56,7 +56,11 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
             try {
                 log.info("REST Submitter: Submitting real JAR job to Flink: id={}, name={}, file={}", job.getId(), job.getJobName(), jarFileRef.file().getAbsolutePath());
                 String jarId = restClient.uploadJar(jarFileRef.file());
-                return restClient.runJar(jarId, job.getMainClass(), job.getArgs(), job.getParallelism(), job.getSavepointPath(), List.of(), parseFlinkConfiguration(job));
+                List<String> classpaths = flinkJarResourceService.resolveActiveStorageUrisForTenant(job.getDependencyRefs(), job.getTenantId());
+                if (!classpaths.isEmpty()) {
+                    log.info("REST Submitter: adding JAR job dependency classpaths, jobId={}, count={}", job.getId(), classpaths.size());
+                }
+                return restClient.runJar(jarId, job.getMainClass(), job.getArgs(), job.getParallelism(), job.getSavepointPath(), classpaths, parseFlinkConfiguration(job));
             } catch (Exception e) {
                 log.error("Failed to upload/run JAR job on Flink cluster: {}", e.getMessage());
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 物理提交 JAR 失败: " + FlinkErrorParser.parse(e), e);
