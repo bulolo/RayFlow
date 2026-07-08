@@ -512,6 +512,22 @@ http://localhost:8081
 
 容器内部地址 `http://flink-jobmanager:8081` 只适合后端服务访问，不适合作为浏览器跳转地址。
 
+### K8s Application 日志出现 `nodes is forbidden`
+
+如果执行日志里出现：
+
+```text
+User "system:serviceaccount:data-center:flink-operator" cannot list resource "nodes"
+```
+
+说明 Flink Kubernetes Operator 的 ServiceAccount 缺少读取节点信息的最小权限。执行：
+
+```bash
+make fix-flink-operator-rbac
+```
+
+该命令只授予 `nodes` 的 `get/list/watch` 权限，不会授予 `cluster-admin`。
+
 ### `make check-backend` 使用了错误的 Java 版本
 
 后端需要 Java 17。macOS 可使用：

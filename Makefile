@@ -10,6 +10,7 @@
 	check-prod-env prod-init prod-up prod-up-build prod-down prod-rebuild prod-restart prod-logs prod-clean \
 	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
 	setup-flink-paimon verify-flink-libs verify-flink-paimon-matrix \
+	fix-flink-operator-rbac \
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-all \
@@ -52,6 +53,7 @@ help:
 	@echo "  make setup-flink-paimon  下载并校验内置 Flink/Paimon 运行依赖"
 	@echo "  make verify-flink-libs   校验 deploy/docker/flink/custom-lib 下的 JAR"
 	@echo "  make verify-flink-paimon-matrix 校验 Flink 2.x + Paimon 1.x 可用矩阵"
+	@echo "  make fix-flink-operator-rbac 修复 Flink Operator 读取 nodes 的最小 RBAC"
 	@echo ""
 	@echo " 🛠️  [开发运行]"
 	@echo "  make dev-up              启动全栈开发环境 (Docker Compose)"
@@ -388,6 +390,14 @@ verify-flink-libs:
 
 verify-flink-paimon-matrix:
 	@bash scripts/verify_flink_paimon_matrix.sh
+
+fix-flink-operator-rbac:
+	@echo "[K8s] Applying Flink Operator node-reader RBAC..."
+	kubectl apply -f deploy/kubernetes/flink-operator-node-rbac.yaml
+	@echo "[K8s] Verifying service account permissions..."
+	@kubectl auth can-i get nodes --as=system:serviceaccount:data-center:flink-operator
+	@kubectl auth can-i list nodes --as=system:serviceaccount:data-center:flink-operator
+	@kubectl auth can-i watch nodes --as=system:serviceaccount:data-center:flink-operator
 
 dev-up: check-dev-env
 	@echo "🐳 [DEV] 正在启动 RayFlow 开发环境..."
