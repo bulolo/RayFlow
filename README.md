@@ -4,7 +4,7 @@
 
 **企业级 Flink SQL/JAR 流批一体开发、资源管理与任务调度平台**
 
-RayFlow 面向 Flink 作业研发与运维场景，提供开发作业、运行时托管、资源中心、配置中心、Paimon/StarRocks 浏览、工作流编排和执行审计能力。项目内置 Docker 开发环境，默认集成 PostgreSQL、Redis、RustFS、Flink、Admin 控制台、Docs 文档站和 Nginx 网关。
+RayFlow 面向 Flink 作业研发与运维场景，提供开发作业、运行时托管、资源中心、配置中心、Paimon/StarRocks 浏览、工作流编排和执行审计能力。当前主线聚焦 Flink `2.x`，主闭环是 Standalone Session，同时已打通 K8s Operator Application 第一阶段提交流程。项目内置 Docker 开发环境，默认集成 PostgreSQL、Redis、RustFS、Flink、Admin 控制台、Docs 文档站和 Nginx 网关。
 
 [![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3.6-6DB33F?logo=spring-boot)](https://spring.io/)
 [![Java](https://img.shields.io/badge/Java-17-007396?logo=openjdk)](https://openjdk.org/)
@@ -67,6 +67,12 @@ RayFlow 不是单纯的 Flink SQL 编辑器，而是围绕“作业从开发到�
 - **任务调度**：用 DAG 工作流编排开发运维里的 Flink 作业，支持串行依赖、运行记录和执行日志。
 - **湖仓浏览**：Paimon 支持 catalog/database/table/schema/快照/manifest/index 文件浏览；StarRocks 支持库表浏览、预览、分区和常用操作。
 - **生产级工程规范**：Flyway 管理数据库迁移，OpenAPI 生成前端 SDK，Makefile 收口本地开发、检查、迁移和运行依赖。
+
+当前 Runtime 路线也有明确边界：
+
+- **Flink 2.x only**：当前默认围绕 Flink `2.2.1` 构建，不做 Flink `1.x` 兼容。
+- **远端 Runtime 模型**：提交目标是已有 Flink Runtime 或 Flink Kubernetes Operator，不采用 `FLINK_HOME` 管理多套本地发行包。
+- **K8s 路线清晰**：K8s Application 已完成第一阶段提交闭环，后续重点补治理能力，而不是回到平台侧 CLI 模式。
 
 ---
 
@@ -189,6 +195,7 @@ RayFlow 当前围绕 **Apache Flink + Apache Paimon + StarRocks + Apache Fluss**
 ### 资源中心
 
 - Flink 运行时：内置运行时默认指向 Docker Compose 中的 Flink REST 和 SQL Gateway。
+- Kubernetes Application：支持 Operator Runtime 配置、K8s 连通性检测、发布镜像后创建 `FlinkDeployment`。
 - Paimon Catalog：支持元数据缓存、手动刷新、schema、表定义、快照、manifest、index 和文件内容浏览。
 - StarRocks：支持连接测试、库表浏览、表数据预览、SQL 命令、分区查看和物化视图常用操作。
 - JAR 资源：支持上传到对象存储，作为 JAR 作业主包或 SQL 作业依赖。
