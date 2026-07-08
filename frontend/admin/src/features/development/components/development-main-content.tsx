@@ -225,10 +225,23 @@ export function DevelopmentMainContent({
     },
   });
   const latestVersionLabel = latestPublishedVersionLabel(selectedJobVersions.data);
-  const runPublishedTooltip = latestVersionLabel ? `运行发布版本 ${latestVersionLabel}` : '运行发布版本';
   const k8sApplicationDraft = isK8sApplicationJob(draft);
-  const runDraftTooltip = k8sApplicationDraft ? 'K8s Application 只能运行发布版本，请先发布并等待镜像构建完成' : '运行草稿';
-  const runDraftDisabled = !selectedJob || saving || k8sApplicationDraft;
+  const k8sApplicationRunnable = Boolean(selectedJob?.applicationImage);
+  const runDebugTooltip = k8sApplicationDraft
+    ? k8sApplicationRunnable
+      ? `运行调试 · 版本 ${latestVersionLabel ?? ''}`.trim()
+      : 'K8s Application 运行调试需要先发布版本并等待镜像构建完成'
+    : '保存并运行调试';
+  const runDebugDisabled = !selectedJob || saving || selectedJob.status === 'RUNNING' || (k8sApplicationDraft && !k8sApplicationRunnable);
+  const handleRunDebug = () => {
+    if (k8sApplicationDraft) {
+      if (!selectedJob) return;
+      setRightPanelTab('history');
+      onRunJob(selectedJob);
+      return;
+    }
+    onRun();
+  };
   const showBottomPanel = previewHeight >= 36 && (isSql || previewTab === 'output');
 
   if (initialLoading) {
@@ -403,29 +416,22 @@ export function DevelopmentMainContent({
                   placeholders={sqlPlaceholders}
                   unresolvedPlaceholders={unresolvedSqlPlaceholders}
                   sqlSchema={sqlSchema}
-	                  onChange={(content: string) => onChangeDraft({ ...draft, content })}
-	                  onFormat={onFormatSql}
-	                  onQuery={onPreview}
-	                  onPublish={() => {
-	                    setRightPanelTab('versions');
-	                    onPublish();
-	                  }}
-	                  onRun={onRun}
-	                  onRunPublished={() => {
-	                    if (!selectedJob) return;
-	                    setRightPanelTab('history');
-	                    onRunJob(selectedJob);
-	                  }}
-	                  onSave={onSave}
-	                  onValidate={onValidateSql}
+                  onChange={(content: string) => onChangeDraft({ ...draft, content })}
+                  onFormat={onFormatSql}
+                  onQuery={onPreview}
+                  onPublish={() => {
+                    setRightPanelTab('versions');
+                    onPublish();
+                  }}
+                  onRun={handleRunDebug}
+                  onSave={onSave}
+                  onValidate={onValidateSql}
                   onCancel={onCancel}
                   queryDisabled={!selectedJob || previewLoading}
                   publishDisabled={!selectedJob || saving || publishPending}
-	                  runDisabled={runDraftDisabled}
-	                  runTooltip={runDraftTooltip}
-	                  runPublishedDisabled={!selectedJob || saving || selectedJob.status === 'RUNNING' || selectedJob.publishStatus !== 'PUBLISHED'}
-	                  runPublishedTooltip={runPublishedTooltip}
-	                  saveDisabled={!selectedJob || saveDisabled}
+                  runDisabled={runDebugDisabled}
+                  runTooltip={runDebugTooltip}
+                  saveDisabled={!selectedJob || saveDisabled}
                   validateDisabled={!selectedJob || validatingSql}
                   validating={validatingSql}
                   validationDiagnostic={sqlValidationDiagnostic}
@@ -439,23 +445,16 @@ export function DevelopmentMainContent({
                 <JarConfigPanel
                   draft={draft}
                   onChange={onChangeDraft}
-	                  onSave={onSave}
-	                  onPublish={() => {
-	                    setRightPanelTab('versions');
-	                    onPublish();
-	                  }}
-	                  onRun={onRun}
-	                  onRunPublished={() => {
-	                    if (!selectedJob) return;
-	                    setRightPanelTab('history');
-	                    onRunJob(selectedJob);
-	                  }}
-	                  onCancel={onCancel}
-	                  runDisabled={runDraftDisabled}
-	                  runTooltip={runDraftTooltip}
-	                  runPublishedDisabled={!selectedJob || saving || selectedJob.status === 'RUNNING' || selectedJob.publishStatus !== 'PUBLISHED'}
-	                  runPublishedTooltip={runPublishedTooltip}
-	                  publishDisabled={!selectedJob || saving || publishPending}
+                  onSave={onSave}
+                  onPublish={() => {
+                    setRightPanelTab('versions');
+                    onPublish();
+                  }}
+                  onRun={handleRunDebug}
+                  onCancel={onCancel}
+                  runDisabled={runDebugDisabled}
+                  runTooltip={runDebugTooltip}
+                  publishDisabled={!selectedJob || saving || publishPending}
                   saveDisabled={!selectedJob || saveDisabled}
                   cancelDisabled={cancelDisabled}
                   clusterName={draft.clusterId ? clusterNameById.get(draft.clusterId) : undefined}

@@ -6,7 +6,7 @@ import { PlatformRuntimes } from './platform-runtimes';
 import { PlatformSystemInfo } from './platform-system-info';
 import { Tenants } from './tenants';
 import { useUIStore } from '@/stores/ui-store';
-import { SettingsShell, type SettingsTab } from '@/features/settings/components';
+import { SettingsShell, type SettingsTab } from '@/components/layout/settings-shell';
 
 type PlatformTabKey = 'system' | 'tenants' | 'clusters';
 

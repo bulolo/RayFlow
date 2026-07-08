@@ -1,7 +1,5 @@
 import type { WorkflowEdge } from '@/features/scheduler/types';
 
-
-
 export function wouldCauseCycle(fromId: string, toId: string, edges: WorkflowEdge[]): boolean {
   if (fromId === toId) return true;
   const visited = new Set<string>();

@@ -163,6 +163,15 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             return job;
         }
         try {
+            FlinkJob currentJob = this.getById(job.getId());
+            if (currentJob == null || isTerminalJobStatus(currentJob.getStatus())) {
+                return currentJob == null ? job : currentJob;
+            }
+            job = currentJob;
+            if (job.getFlinkJobId() == null || job.getFlinkJobId().isBlank()) {
+                return job;
+            }
+
             String mappedState;
             String errorLog = null;
             if (isK8sApplicationCluster(cluster)) {
@@ -190,7 +199,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 if (clearCurrentFlinkJobId) {
                     job.setFlinkJobId(null);
                 }
-                this.updateById(job);
+                updateJobRuntimeState(job, clearCurrentFlinkJobId);
                 log.info("Job status synced: id={}, flinkJobId={}, newStatus={}", job.getId(), currentFlinkJobId, mappedState);
             }
         } catch (Exception e) {
@@ -268,7 +277,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         job.setCurrentExecutionId(execution.getId());
         job.setFlinkJobId(null);
         job.setStatus("SUBMITTING");
-        this.updateById(job);
+        updateJobRuntimeState(job, true);
         flinkJobExecutionService.pruneByJob(job.getId(), tenantId, systemDefaultsService.jobExecutionRetention(tenantId));
         flinkJobExecutionService.attachSubmitPayload(execution, buildSubmitPayload(runtimeJob, cluster, version));
 
@@ -288,18 +297,18 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             job.setStatus("FAILED");
             job.setFlinkJobId(null);
             flinkJobExecutionService.markFailed(execution, FlinkErrorParser.formatFull(e));
-            this.updateById(job);
+            updateJobRuntimeState(job, true);
             throw e;
         } catch (Exception e) {
             log.error("Failed to start job: {}", e.getMessage());
             job.setStatus("FAILED");
             job.setFlinkJobId(null);
             flinkJobExecutionService.markFailed(execution, FlinkErrorParser.formatFull(e));
-            this.updateById(job);
+            updateJobRuntimeState(job, true);
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "启动作业失败: " + FlinkErrorParser.parse(e));
         }
 
-        this.updateById(job);
+        updateJobRuntimeState(job, false);
         log.info("Job started successfully: id={}, name={}, flinkJobId={}, status={}",
                 job.getId(), job.getJobName(), job.getFlinkJobId(), job.getStatus());
         return job;
@@ -462,7 +471,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         job.setStatus("CANCELED");
         job.setFlinkJobId(null);
         flinkJobExecutionService.syncCanceled(job.getCurrentExecutionId());
-        this.updateById(job);
+        updateJobRuntimeState(job, true);
         log.info("Job canceled: id={}, flinkJobId={}", job.getId(), canceledFlinkJobId);
     }
 
@@ -800,7 +809,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                         if (clearCurrentFlinkJobId) {
                             job.setFlinkJobId(null);
                         }
-                        this.updateById(job);
+                        updateJobRuntimeState(job, clearCurrentFlinkJobId);
                     }
                 }
                 changed = true;
@@ -820,6 +829,22 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
 
     private static boolean shouldClearCurrentFlinkJobId(String status, String flinkJobId) {
         return StringUtils.hasText(flinkJobId) && isTerminalJobStatus(status);
+    }
+
+    private void updateJobRuntimeState(FlinkJob job, boolean clearCurrentFlinkJobId) {
+        if (job == null || job.getId() == null) {
+            return;
+        }
+        if (!clearCurrentFlinkJobId) {
+            this.updateById(job);
+            return;
+        }
+        lambdaUpdate()
+                .eq(FlinkJob::getId, job.getId())
+                .set(FlinkJob::getStatus, job.getStatus())
+                .set(FlinkJob::getCurrentExecutionId, job.getCurrentExecutionId())
+                .set(FlinkJob::getFlinkJobId, null)
+                .update();
     }
 
     private static boolean isTerminalJobStatus(String status) {

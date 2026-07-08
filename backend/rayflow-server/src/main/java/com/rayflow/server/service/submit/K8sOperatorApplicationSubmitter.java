@@ -94,7 +94,7 @@ public class K8sOperatorApplicationSubmitter {
                     .withName(deploymentName)
                     .get();
             if (resource == null) {
-                return new OperatorStatus("FAILED", "FlinkDeployment 不存在: " + deploymentName);
+                return new OperatorStatus("CANCELED", "FlinkDeployment 已不存在，按人工取消处理: " + deploymentName);
             }
             String jobState = stringValue(resource.get("status", "jobStatus", "state"));
             String lifecycleState = stringValue(resource.get("status", "lifecycleState"));

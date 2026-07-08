@@ -1,0 +1,81 @@
+'use client';
+
+import { Check, Copy } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import type { FlinkJobRequest } from '@/shared/api/generated';
+import { useListFlinkJarResources } from '@/shared/api/generated';
+import { Button } from '@/components/ui';
+import {
+  buildFlinkRunCommand,
+  buildSqlGatewayCommand,
+  parseFlinkConfigObject,
+} from '@/features/development/lib/job-command-preview';
+import { runtimeModeLabel, submitTypeLabel } from '@/features/development/lib/job-labels';
+import { InfoRow } from '@/features/development/components/job-editor-shared';
+import { useAuthTokenState } from '@/hooks/use-auth-token-state';
+
+export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
+  const hasToken = useAuthTokenState();
+  const [copied, setCopied] = useState(false);
+  const jarResources = useListFlinkJarResources(undefined, { query: { enabled: hasToken, refetchOnMount: 'always' } });
+  const dependencyIds = useMemo(
+    () => new Set((draft.dependencyRefs ?? '').split(',').map((value) => Number(value.trim())).filter(Boolean)),
+    [draft.dependencyRefs],
+  );
+  const dependencyUris = useMemo(
+    () => (jarResources.data?.list ?? [])
+      .filter((resource) => resource.id && dependencyIds.has(resource.id) && resource.storageUri)
+      .map((resource) => resource.storageUri as string),
+    [dependencyIds, jarResources.data?.list],
+  );
+  const flinkConfigState = useMemo(() => parseFlinkConfigObject(draft.flinkConfig), [draft.flinkConfig]);
+  const command = useMemo(() => {
+    if (draft.jobType === 'SQL' && draft.submitType === 'SQL_GATEWAY') {
+      return buildSqlGatewayCommand(draft);
+    }
+    return buildFlinkRunCommand(draft, dependencyUris, flinkConfigState.config);
+  }, [dependencyUris, draft, flinkConfigState.config]);
+  const commandType = draft.jobType === 'SQL' && draft.submitType === 'SQL_GATEWAY'
+    ? 'SQL Gateway REST 提交'
+    : 'Flink CLI 提交';
+
+  async function copyCommand() {
+    await navigator.clipboard.writeText(command);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1200);
+  }
+
+  return (
+    <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
+      <div className="mb-3 flex items-center justify-between gap-3 border-b border-border-subtle pb-2">
+        <div className="text-xs font-bold text-muted-foreground">提交命令预览</div>
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => void copyCommand()}>
+          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? '已复制' : '复制'}
+        </Button>
+      </div>
+      <div className="space-y-3">
+        <div className="rounded-lg border border-border bg-zinc-50 px-3 py-2 text-xs font-medium text-muted-foreground">
+          <InfoRow label="提交形态" value={commandType} />
+          <InfoRow label="作业类型" value={draft.jobType || '-'} />
+          <InfoRow label="运行模式" value={draft.jobType === 'SQL' ? runtimeModeLabel(draft.runtimeMode || 'STREAMING', 'long') : '-'} />
+          <InfoRow label="提交通道" value={submitTypeLabel(draft.submitType)} />
+          <InfoRow label="依赖 JAR" value={dependencyUris.length ? `${dependencyUris.length} 个` : '无'} />
+        </div>
+        {flinkConfigState.invalid ? (
+          <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+            当前 Flink 配置不是合法 JSON 对象，命令预览已暂时忽略 `-D` 配置。
+          </div>
+        ) : null}
+        {draft.jobType === 'SQL' && draft.submitType === 'SQL_GATEWAY' ? (
+          <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-700">
+            SQL Gateway 不是 `flink run` 提交模型，最终会通过 Gateway 会话提交 SQL statement。
+          </div>
+        ) : null}
+        <pre className="max-h-[420px] overflow-auto rounded-lg border border-slate-900 bg-slate-950 p-3 text-[11px] font-semibold leading-5 text-slate-100">
+          <code>{command}</code>
+        </pre>
+      </div>
+    </div>
+  );
+}

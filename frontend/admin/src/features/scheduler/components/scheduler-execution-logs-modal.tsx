@@ -2,6 +2,7 @@
 
 import { RefreshCw, Terminal } from 'lucide-react';
 import { Button, Modal, Badge } from '@/components/ui';
+import { executionStatusTone, schedulerStatusLabel } from '@/features/scheduler/status';
 import type { Workflow } from '@/features/scheduler/types';
 import { formatBackendUtcDateTime, formatBackendUtcDuration } from '@/lib/date';
 import type {
@@ -9,27 +10,6 @@ import type {
   SchedulerExecutionResponse,
   SchedulerNodeExecutionResponse,
 } from '@/shared/api/generated';
-
-function statusLabel(status?: string) {
-  const labels: Record<string, string> = {
-    CANCELED: '已取消',
-    FAILED: '失败',
-    PENDING: '等待中',
-    RETRYING: '重试中',
-    RUNNING: '运行中',
-    SKIPPED: '已跳过',
-    SUCCESS: '成功',
-  };
-  return status ? labels[status] ?? status : '-';
-}
-
-function executionStatusTone(status?: string): 'success' | 'warning' | 'danger' | 'neutral' | 'info' {
-  if (status === 'SUCCESS') return 'success';
-  if (status === 'RUNNING' || status === 'RETRYING' || status === 'PENDING') return 'warning';
-  if (status === 'FAILED') return 'danger';
-  if (status === 'CANCELED') return 'neutral';
-  return 'neutral';
-}
 
 function logColorClass(log: SchedulerExecutionLogResponse) {
   if (log.level === 'ERROR') return 'text-rose-400 font-bold';
@@ -102,7 +82,7 @@ export function SchedulerExecutionLogsModal({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-bold text-slate-900">#{execution.id ?? '-'}</span>
                       <Badge tone={executionStatusTone(execution.status)} className="font-semibold">
-                        {statusLabel(execution.status)}
+                        {schedulerStatusLabel(execution.status)}
                       </Badge>
                     </div>
                     <div className="mt-2 grid grid-cols-2 gap-1 text-xs font-medium text-slate-500">
@@ -127,7 +107,7 @@ export function SchedulerExecutionLogsModal({
               <div className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="font-bold text-slate-900">执行实例 #{selectedExecution.id}</span>
                 <Badge tone={executionStatusTone(selectedExecution.status)} className="font-semibold">
-                  {statusLabel(selectedExecution.status)}
+                  {schedulerStatusLabel(selectedExecution.status)}
                 </Badge>
                 <span className="font-medium text-slate-500">开始：{formatBackendUtcDateTime(selectedExecution.startedAt)}</span>
                 <span className="font-medium text-slate-500">结束：{formatBackendUtcDateTime(selectedExecution.finishedAt)}</span>
@@ -151,7 +131,7 @@ export function SchedulerExecutionLogsModal({
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-xs font-bold text-slate-900" title={node.nodeKey}>{node.nodeKey ?? '-'}</span>
                         <Badge tone={executionStatusTone(node.status)} className="font-semibold">
-                          {statusLabel(node.status)}
+                          {schedulerStatusLabel(node.status)}
                         </Badge>
                       </div>
                       <div className="mt-2 text-xs font-medium text-slate-500">

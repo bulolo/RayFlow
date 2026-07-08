@@ -29,6 +29,7 @@ import {
   VariablesPanel,
 } from '@/features/development/components';
 import { emptyJobForm, extractSqlSchema, formFromJob, formatSql } from '@/features/development/lib/job-forms';
+import { jobTypeLabel, runtimeModeLabel } from '@/features/development/lib/job-labels';
 import type { SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
 import {
   extractSqlPlaceholders,
@@ -57,15 +58,6 @@ import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 import { getErrorMessage } from '@/lib/error-message';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { toast } from 'sonner';
-
-function jobTypeLabel(type?: string) {
-  const labels: Record<string, string> = {
-    SQL: 'SQL',
-    JAR: 'JAR',
-    PYTHON: 'Python',
-  };
-  return type ? labels[type] ?? '其他' : '未分类';
-}
 
 const opsStatusFilters: OpsStatusFilter[] = ['all', 'running', 'abnormal', 'created', 'canceled', 'finished'];
 const opsTypeFilters: OpsTypeFilter[] = ['all', 'SQL', 'JAR', 'PYTHON'];
@@ -97,12 +89,7 @@ function opsTypeFilterLabel(filter: OpsTypeFilter) {
 }
 
 function opsRuntimeModeFilterLabel(filter: OpsRuntimeModeFilter) {
-  const labels: Record<OpsRuntimeModeFilter, string> = {
-    all: '全部',
-    STREAMING: '流',
-    BATCH: '批',
-  };
-  return labels[filter];
+  return filter === 'all' ? '全部' : runtimeModeLabel(filter);
 }
 
 export function DevelopmentWorkspace({

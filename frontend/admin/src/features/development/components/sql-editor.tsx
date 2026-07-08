@@ -7,7 +7,7 @@ import { sql } from '@codemirror/lang-sql';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView, keymap } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
-import { BookOpen, Bug, FileCheck2, FileCode2, Play, Rocket, Save, Search, Square, Wand2 } from 'lucide-react';
+import { BookOpen, Bug, FileCheck2, FileCode2, Rocket, Save, Search, Square, Wand2 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
 import type { SqlSchemaMap } from '@/features/development/lib/job-forms';
 import { buildSqlDiagnostics, type SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
@@ -61,7 +61,6 @@ interface SqlEditorProps {
   onPublish: () => void;
   onQuery: () => void;
   onRun: () => void;
-  onRunPublished: () => void;
   onSave: () => void;
   onValidate: () => void;
   placeholders?: string[];
@@ -69,8 +68,6 @@ interface SqlEditorProps {
   queryDisabled: boolean;
   runDisabled: boolean;
   runTooltip?: string;
-  runPublishedTooltip?: string;
-  runPublishedDisabled: boolean;
   saveDisabled: boolean;
   sqlSchema?: SqlSchemaMap;
   validateDisabled: boolean;
@@ -93,16 +90,13 @@ export function SqlEditor({
   onPublish,
   onQuery,
   onRun,
-  onRunPublished,
   onSave,
   onValidate,
   placeholders = [],
   publishDisabled,
   queryDisabled,
   runDisabled,
-  runTooltip = '运行草稿',
-  runPublishedTooltip = '运行发布版本',
-  runPublishedDisabled,
+  runTooltip = '运行调试',
   saveDisabled,
   sqlSchema = {},
   validateDisabled,
@@ -326,7 +320,6 @@ export function SqlEditor({
               <Square className="h-4 w-4 fill-current" />
             </EditorToolButton>
           ) : (
-            <>
             <EditorToolButton
               onClick={onRun}
               disabled={runDisabled}
@@ -335,15 +328,6 @@ export function SqlEditor({
             >
               <Bug className="h-4 w-4" />
             </EditorToolButton>
-            <EditorToolButton
-              onClick={onRunPublished}
-              disabled={runPublishedDisabled}
-              className="flex h-7 w-7 items-center justify-center p-0 text-emerald-600 transition-all hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-30"
-              tooltip={runPublishedTooltip}
-            >
-              <Play className="h-4 w-4" />
-            </EditorToolButton>
-            </>
           )}
         </div>
         <div className="flex items-center gap-2">

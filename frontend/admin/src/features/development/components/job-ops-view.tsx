@@ -10,59 +10,13 @@ import { TableEmpty, TablePagination, TableShell } from '@/components/data-displ
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 import { Badge, Button, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
+import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel, runtimeModeLabel, submitTypeLabel } from '@/features/development/lib/job-labels';
 import type { ExtendedFlinkJob } from '@/types/extended';
 
 export type OpsColumnFilterOption = {
   key: string;
   label: string;
 };
-
-function jobStatusLabel(status?: string) {
-  const labels: Record<string, string> = {
-    CREATED: '已创建',
-    PENDING: '等待中',
-    RUNNING: '运行中',
-    FINISHED: '已完成',
-    FAILED: '失败',
-    ERROR: '异常',
-    CANCELED: '已取消',
-    CANCELLED: '已取消',
-    STOPPED: '已取消',
-  };
-  return status ? labels[status] ?? '未知状态' : '未知状态';
-}
-
-function jobStatusTone(status?: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
-  if (status === 'RUNNING') return 'success';
-  if (status === 'FINISHED') return 'info';
-  if (status === 'CREATED' || status === 'PENDING') return 'warning';
-  if (status === 'FAILED' || status === 'ERROR') return 'danger';
-  if (status === 'CANCELED' || status === 'CANCELLED' || status === 'STOPPED') return 'neutral';
-  return 'neutral';
-}
-
-function isActiveJobStatus(status?: string) {
-  return status === 'SUBMITTING' || status === 'RUNNING';
-}
-
-function jobTypeLabel(type?: string) {
-  const labels: Record<string, string> = {
-    SQL: 'SQL',
-    JAR: 'JAR',
-    PYTHON: 'Python',
-  };
-  return type ? labels[type] ?? '其他' : '未分类';
-}
-
-function submitTypeLabel(type?: string) {
-  const labels: Record<string, string> = {
-    REST: 'REST',
-    SQL_GATEWAY: 'SQL Gateway',
-    RUNNER: 'Runner',
-    K8S_APPLICATION: 'K8s Operator',
-  };
-  return type ? labels[type] ?? '其他' : '未配置';
-}
 
 function RuntimeModeBadge({ jobType, mode }: { jobType?: string; mode?: string }) {
   if (jobType !== 'SQL') {
@@ -80,7 +34,7 @@ function RuntimeModeBadge({ jobType, mode }: { jobType?: string; mode?: string }
       ].join(' ')}
     >
       <Icon className="h-3.5 w-3.5" />
-      {isBatch ? '批' : '流'}
+      {runtimeModeLabel(mode)}
     </span>
   );
 }
@@ -324,7 +278,7 @@ export function JobOpsView({
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4">
         <div>
           <div className="text-sm font-bold text-slate-900">作业运维列表</div>
-          <div className="text-xs font-medium text-slate-400">面向巡检、发布、运行发布版本、保存点和快速编辑</div>
+          <div className="text-xs font-medium text-slate-400">面向巡检、发布、运行版本、保存点和快速编辑</div>
         </div>
         <Button
           type="button"
@@ -555,13 +509,13 @@ export function JobOpsView({
                             )}
                           </Button>
                         </Tooltip>
-                        <Tooltip content={actionTooltip('运行发布版本', canRun, runDisabledReason)}>
+                        <Tooltip content={actionTooltip('运行版本', canRun, runDisabledReason)}>
                           <Button
                             size="sm"
                             variant="ghost"
                             className={actionButtonClass(canRun, 'green')}
                             disabled={!canRun}
-                            aria-label="运行发布版本"
+                            aria-label="运行版本"
                             onClick={() => onRun(job)}
                           >
                             {currentOperation === 'run' ? (
@@ -679,7 +633,7 @@ export function JobOpsView({
               onClick={() => onBatchRun(selectedJobs)}
             >
               <Play className="h-3.5 w-3.5" />
-              运行发布版本
+              运行版本
             </Button>
             <Button
               size="sm"

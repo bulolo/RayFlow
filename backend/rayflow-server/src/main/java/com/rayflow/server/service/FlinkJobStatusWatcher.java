@@ -1,6 +1,7 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
@@ -158,7 +159,14 @@ public class FlinkJobStatusWatcher {
             if (clearCurrentFlinkJobId) {
                 job.setFlinkJobId(null);
             }
-            flinkJobMapper.updateById(job);
+            if (clearCurrentFlinkJobId) {
+                flinkJobMapper.update(null, new LambdaUpdateWrapper<FlinkJob>()
+                        .eq(FlinkJob::getId, job.getId())
+                        .set(FlinkJob::getStatus, job.getStatus())
+                        .set(FlinkJob::getFlinkJobId, null));
+            } else {
+                flinkJobMapper.updateById(job);
+            }
             log.info("[FlinkJobStatusWatcher] job status changed: id={}, flinkJobId={}, {} -> {}",
                     job.getId(), currentFlinkJobId, previousStatus, mappedState);
 

@@ -6,31 +6,10 @@ import { AlertCircle, Clock, GitBranch, Link2, Play, Plus, Search, Sliders, Term
 import { Button, Badge } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
+import { executionStatusTone, schedulerStatusLabel } from '@/features/scheduler/status';
 import type { Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 
 const workflowSkeletonRows = Array.from({ length: 7 });
-
-function schedulerStatusLabel(status?: string) {
-  const labels: Record<string, string> = {
-    FAILED: '失败',
-    FINISHED: '已完成',
-    IDLE: '空闲',
-    PENDING: '等待中',
-    RUNNING: '运行中',
-    SKIPPED: '已跳过',
-    SUCCESS: '成功',
-    CANCELED: '已取消',
-  };
-  return status ? labels[status] ?? status : '-';
-}
-
-function executionStatusTone(status?: string): 'success' | 'warning' | 'danger' | 'neutral' | 'info' {
-  if (status === 'SUCCESS') return 'success';
-  if (status === 'RUNNING' || status === 'RETRYING' || status === 'PENDING') return 'warning';
-  if (status === 'FAILED') return 'danger';
-  if (status === 'CANCELED') return 'neutral';
-  return 'neutral';
-}
 
 export function WorkflowListView({
   channelsList,

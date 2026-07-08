@@ -23,6 +23,8 @@ import {
 } from '@/shared/api/generated';
 import { Button, ConfirmModal, Field, Modal, SelectField, Textarea, Tooltip } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
+import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
+import { ResourceDefinitionCard } from '@/features/resource-center/components/resource-definition-card';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {
   type PaimonCatalogFormState,
@@ -34,6 +36,7 @@ import {
   parseJsonObject,
   toPaimonForm,
 } from '@/features/resource-center/lib/resource-center-forms';
+import { formatBytes, formatDateTime } from '@/features/resource-center/lib/resource-format';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -639,13 +642,13 @@ function TableDefinitionPanel({ definition }: { definition?: PaimonTableDefiniti
   return (
     <div className="space-y-4">
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <DefinitionCard label="表名" value={definition.qualifiedName || `${definition.databaseName}.${definition.tableName}`} />
-        <DefinitionCard label="Schema" value={`ID ${definition.schemaId ?? '-'} / V${definition.schemaVersion ?? '-'}`} />
-        <DefinitionCard label="主键" value={(definition.primaryKeys ?? []).join(', ') || '-'} />
-        <DefinitionCard label="分区" value={(definition.partitionKeys ?? []).join(', ') || '-'} />
-        <DefinitionCard label="Bucket" value={definition.numBuckets == null ? '-' : String(definition.numBuckets)} />
-        <DefinitionCard label="Bucket Key" value={(definition.bucketKeys ?? []).join(', ') || '-'} />
-        <DefinitionCard label="注释" value={definition.comment || '-'} className="md:col-span-2" />
+        <ResourceDefinitionCard label="表名" value={definition.qualifiedName || `${definition.databaseName}.${definition.tableName}`} />
+        <ResourceDefinitionCard label="Schema" value={`ID ${definition.schemaId ?? '-'} / V${definition.schemaVersion ?? '-'}`} />
+        <ResourceDefinitionCard label="主键" value={(definition.primaryKeys ?? []).join(', ') || '-'} />
+        <ResourceDefinitionCard label="分区" value={(definition.partitionKeys ?? []).join(', ') || '-'} />
+        <ResourceDefinitionCard label="Bucket" value={definition.numBuckets == null ? '-' : String(definition.numBuckets)} />
+        <ResourceDefinitionCard label="Bucket Key" value={(definition.bucketKeys ?? []).join(', ') || '-'} />
+        <ResourceDefinitionCard label="注释" value={definition.comment || '-'} className="md:col-span-2" />
       </div>
 
       <div className="rounded-lg border border-border-subtle bg-slate-950 shadow-sm">
@@ -668,15 +671,6 @@ function TableDefinitionPanel({ definition }: { definition?: PaimonTableDefiniti
           <div className="rounded-lg border border-dashed border-slate-200 px-4 py-8 text-center text-sm font-medium text-slate-400">暂无 Options</div>
         )}
       </div>
-    </div>
-  );
-}
-
-function DefinitionCard({ className, label, value }: { className?: string; label: string; value: string }) {
-  return (
-    <div className={cn('min-w-0 rounded-lg border border-border-subtle bg-slate-50 px-3 py-2.5', className)}>
-      <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{label}</div>
-      <div className="mt-1 truncate text-xs font-bold text-slate-800" title={value}>{value}</div>
     </div>
   );
 }
@@ -801,76 +795,6 @@ function FileContentPreview({ content, loading }: { content?: PaimonTableFileCon
       )}
     </div>
   );
-}
-
-function SimpleTable({ columns, empty, rows }: { columns: string[]; empty: string; rows: Array<Array<string>> }) {
-  if (!rows.length) {
-    return <div className="rounded-lg border border-dashed border-slate-200 px-4 py-10 text-center text-sm font-medium text-slate-400">{empty}</div>;
-  }
-  return (
-    <div className="overflow-auto rounded-lg border border-border-subtle">
-      <table className="min-w-full text-left text-xs">
-        <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500">
-          <tr>{columns.map((column) => <th key={column} className="px-3 py-2 font-bold">{column}</th>)}</tr>
-        </thead>
-        <tbody className="divide-y divide-border-subtle bg-white">
-          {rows.map((row, index) => (
-            <tr key={index}>
-              {row.map((value, valueIndex) => <td key={valueIndex} className="max-w-[280px] truncate px-3 py-2 font-medium text-slate-700">{value}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function ObjectTable({ columns, rows }: { columns: string[]; rows: Array<Record<string, unknown>> }) {
-  const resolvedColumns = columns.length ? columns : Object.keys(rows[0] ?? {});
-  return (
-    <div className="overflow-auto rounded-lg border border-border-subtle">
-      <table className="min-w-full text-left text-xs">
-        <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500">
-          <tr>{resolvedColumns.map((column) => <th key={column} className="px-3 py-2 font-bold">{column}</th>)}</tr>
-        </thead>
-        <tbody className="divide-y divide-border-subtle bg-white">
-          {rows.map((row, index) => (
-            <tr key={index}>
-              {resolvedColumns.map((column) => (
-                <td key={column} className="max-w-[280px] truncate px-3 py-2 font-medium text-slate-700">
-                  {formatCell(row[column])}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function formatCell(value: unknown) {
-  if (value == null) return '-';
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value);
-  return JSON.stringify(value);
-}
-
-function formatBytes(value?: number | null) {
-  if (value == null) return '-';
-  if (value < 1024) return `${value} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
-  let size = value / 1024;
-  let index = 0;
-  while (size >= 1024 && index < units.length - 1) {
-    size /= 1024;
-    index++;
-  }
-  return `${size.toFixed(size >= 10 ? 1 : 2)} ${units[index]}`;
-}
-
-function formatDateTime(value?: string | null) {
-  if (!value) return '-';
-  return new Date(value).toLocaleString('zh-CN', { hour12: false });
 }
 
 function PaimonFormModal({

@@ -12,8 +12,8 @@ import { getErrorMessage } from '@/lib/error-message';
 
 export default function LoginPage() {
   const router = useRouter();
-  const [username, setUsername] = useState('superadmin@rayflow.cn');
-  const [password, setPassword] = useState('admin123');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const login = useLogin();
   const { setSession } = useAuthStore();
 

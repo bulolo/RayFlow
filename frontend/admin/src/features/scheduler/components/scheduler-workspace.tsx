@@ -35,6 +35,7 @@ import {
   useSchedulerVersionState,
   useSchedulerWorkflowState,
 } from '@/features/scheduler/hooks';
+import { isTerminalExecutionStatus } from '@/features/scheduler/status';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
 import { formatBackendUtcDateTime, formatBackendUtcDuration } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error-message';
@@ -50,10 +51,6 @@ function formatTime() {
 
 function delay(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
-function isTerminalExecutionStatus(status?: string) {
-  return status === 'SUCCESS' || status === 'FAILED' || status === 'CANCELED';
 }
 
 const MODE_PARAM = 'mode';

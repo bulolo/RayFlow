@@ -21,6 +21,7 @@ import {
 import { Badge, Button, Card } from '@/components/ui';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 import { getErrorMessage } from '@/lib/error-message';
+import { jobStatusLabel, jobTypeLabel, submitTypeLabel } from '@/features/development/lib/job-labels';
 import { statusTone } from '@/shared/ui/status-tone';
 
 type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
@@ -31,21 +32,6 @@ const overviewStatusSkeletons = Array.from({ length: 4 });
 
 function normalizeJobs(data: { list?: FlinkJobResponse[] } | undefined) {
   return data?.list ?? [];
-}
-
-function jobStatusLabel(status?: string) {
-  const labels: Record<string, string> = {
-    CREATED: '已创建',
-    PENDING: '等待中',
-    RUNNING: '运行中',
-    FINISHED: '已完成',
-    FAILED: '失败',
-    ERROR: '异常',
-    CANCELED: '已取消',
-    CANCELLED: '已取消',
-    STOPPED: '已取消',
-  };
-  return status ? labels[status] ?? '未知状态' : '未知状态';
 }
 
 function runtimeStatusLabel(status?: string) {
@@ -69,25 +55,6 @@ function gatewayStatusLabel(status?: string) {
     STOPPED: '网关已停止',
   };
   return status ? labels[status] ?? '网关状态未知' : '未配置网关';
-}
-
-function jobTypeLabel(type?: string) {
-  const labels: Record<string, string> = {
-    SQL: 'SQL 作业',
-    JAR: 'JAR 作业',
-    PYTHON: 'Python 作业',
-  };
-  return type ? labels[type] ?? '其他作业' : '未分类作业';
-}
-
-function submitTypeLabel(type?: string) {
-  const labels: Record<string, string> = {
-    REST: 'REST 提交',
-    SQL_GATEWAY: 'SQL Gateway',
-    RUNNER: 'Runner 提交',
-    K8S_APPLICATION: 'K8s Operator',
-  };
-  return type ? labels[type] ?? '其他提交' : '未配置提交';
 }
 
 export function OverviewDashboard() {
@@ -276,11 +243,11 @@ function JobRow({ job }: { job: FlinkJobResponse }) {
         <div className="min-w-0">
           <div className="truncate text-sm font-bold text-foreground">{job.jobName || '未命名作业'}</div>
           <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-            <span>{jobTypeLabel(job.jobType)}</span>
+            <span>{jobTypeLabel(job.jobType, 'long')}</span>
             <span className="text-slate-300 select-none">·</span>
             <span>并行度 {job.parallelism ?? 1}</span>
             <span className="text-slate-300 select-none">·</span>
-            <span>{submitTypeLabel(job.submitType)}</span>
+            <span>{submitTypeLabel(job.submitType, 'long')}</span>
           </div>
         </div>
       </div>

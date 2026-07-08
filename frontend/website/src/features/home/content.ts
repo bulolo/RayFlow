@@ -36,19 +36,19 @@ export const navLinks = [
 
 export const featureCards: FeatureCardContent[] = [
   {
-    icon: '⚡',
+    icon: 'Flink',
     title: 'Flink 作业一站式编排',
     description:
       '支持 SQL 与 JAR 作业向导式提交。对作业运行状态、多版本 Savepoint 物理快照生命周期进行自动化追溯与调度。',
   },
   {
-    icon: '🌊',
+    icon: 'Lake',
     title: '统一流湖仓一体入口',
     description:
       '极速接入 Apache Fluss 实时流通道以及 Apache Paimon 数据湖，打通流处理与冷存储协同链路。',
   },
   {
-    icon: '🚀',
+    icon: 'K8s',
     title: '多集群调度与物理隔离',
     description:
       '对接 Kubernetes、YARN 与 Local 混合资源集群，提供租户级隔离、统一编排与稳定交付能力。',
