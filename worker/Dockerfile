@@ -1,12 +1,17 @@
+# syntax=docker/dockerfile:1.7
 # ── Stage 1: Build the Go HTTP server ──────────────────────────────────────
-FROM golang:1.22-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.22-alpine AS builder
 
 WORKDIR /src
 COPY go.mod .
 COPY main.go .
 
 # Build a static binary (no CGO, works in Alpine/scratch)
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+ARG TARGETOS
+ARG TARGETARCH
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -ldflags="-s -w" -o /app/worker .
 
 # ── Stage 2: Runtime (Docker-in-Docker) ────────────────────────────────────
@@ -15,8 +20,7 @@ FROM docker:27-dind
 
 # Copy the compiled worker binary and entrypoint
 COPY --from=builder /app/worker /app/worker
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh /app/worker
+COPY --chmod=755 entrypoint.sh /entrypoint.sh
 
 # Worker HTTP port
 EXPOSE 8090

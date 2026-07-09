@@ -116,6 +116,7 @@ section_title "Step 2: 彻底清除开源版本 (CE) 专属私有脚本"
 PURGE_FILES=(
     "scripts/sync_ce.sh"
     "scripts/publish_ce_github.sh"
+    "scripts/publish_ee_images.sh"
     "scripts/migrate_streampark_jobs.py"
     "scripts/init-test.sql"
     "frontend/website"
@@ -145,7 +146,7 @@ if [[ -f "Makefile" ]]; then
     sedi '/# ee-only:start/,/# ee-only:end/d' Makefile
     
     # 清理 .PHONY 中的 ce targets 声明
-    sedi -E 's/[[:space:]]+(sync-ce|publish-ce-github)([[:space:]]|\\|\\\r)/\2/g' Makefile
+    sedi -E 's/[[:space:]]+(sync-ce|publish-ce-github|publish-ee-images)([[:space:]]|\\|\\\r)/\2/g' Makefile
     
     # 格式化 Makefile
     sedi -E '/^[[:space:]]+\\$/d' Makefile

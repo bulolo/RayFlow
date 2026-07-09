@@ -14,7 +14,7 @@
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-all \
-	gen-swagger gen-sdk init init-test migrate-streampark-jobs migration-new migration-verify sync-ce publish-ce-github set-version
+	gen-swagger gen-sdk init init-test migrate-streampark-jobs migration-new migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -120,6 +120,7 @@ help:
 	@echo " 🚀 [开源同步]"
 	@echo "  make sync-ce             将本地开发代码同步至开源 ce 分支"
 	@echo "  make publish-ce-github   同步 origin/ce 代码到 GitHub 官方库"
+	@echo "  make publish-ee-images   构建并推送 EE 镜像 (backend/admin/worker，可选 s=backend v=1.0.0)"
 	@echo ""
 # ee-only:end
 
@@ -520,4 +521,7 @@ sync-ce:
 
 publish-ce-github:
 	@bash scripts/publish_ce_github.sh
+
+publish-ee-images:
+	@VERSION="$${VERSION:-$(v)}" bash scripts/publish_ee_images.sh $(s)
 # ee-only:end

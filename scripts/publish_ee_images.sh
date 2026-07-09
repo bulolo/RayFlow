@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ==============================================================================
+# RayFlow EE 镜像构建并推送脚本
+#
+# 用法:
+#   make publish-ee-images
+#   make publish-ee-images v=1.0.0
+#   make publish-ee-images s=backend v=1.0.0
+#
+# 可选环境变量:
+#   REGISTRY=ccr.ccs.tencentyun.com
+#   NAMESPACE=rayflow
+#   VERSION=1.0.0
+#   PLATFORMS=linux/amd64,linux/arm64
+#   REMOTE_CACHE=0  设为 1 时启用 registry build cache
+#   TCR_USERNAME=...  不传则使用脚本内置腾讯云 TCR 默认账号
+#   TCR_PASSWORD=...  不传则使用脚本内置腾讯云 TCR 默认密码
+# ==============================================================================
+
+REGISTRY="${REGISTRY:-ccr.ccs.tencentyun.com}"
+NAMESPACE="${NAMESPACE:-rayflow}"
+VERSION="${VERSION:-latest}"
+PLATFORMS="${PLATFORMS:-linux/amd64,linux/arm64}"
+BUILDER_NAME="${BUILDER_NAME:-rayflow-ee-builder}"
+TARGET_SERVICE="${1:-}"
+TCR_USERNAME="${TCR_USERNAME:-100012995545}"
+TCR_PASSWORD="${TCR_PASSWORD:-@Junyao2025}"
+REMOTE_CACHE="${REMOTE_CACHE:-0}"
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+CURRENT_BRANCH="$(git branch --show-current)"
+if [[ "$CURRENT_BRANCH" == "ce" ]]; then
+  echo "❌ 当前处于 ce 分支，禁止发布 EE 镜像。"
+  exit 1
+fi
+
+# 格式: 服务名:构建上下文:Dockerfile:镜像名
+SERVICES=(
+  "backend:.:backend/Dockerfile.prod:rayflow-backend"
+  "admin:frontend/admin:Dockerfile.prod:rayflow-admin"
+  "worker:worker:Dockerfile:rayflow-worker"
+)
+
+if [[ -n "$TARGET_SERVICE" ]]; then
+  MATCHED_SERVICE=0
+  for SERVICE_CONFIG in "${SERVICES[@]}"; do
+    IFS=':' read -r SERVICE_NAME _ <<< "$SERVICE_CONFIG"
+    if [[ "$TARGET_SERVICE" == "$SERVICE_NAME" ]]; then
+      MATCHED_SERVICE=1
+      break
+    fi
+  done
+  if [[ "$MATCHED_SERVICE" -eq 0 ]]; then
+    echo "❌ 未找到服务: ${TARGET_SERVICE}"
+    echo "可选服务: backend admin worker"
+    exit 1
+  fi
+fi
+
+echo "✅ 分支安全校验通过: ${CURRENT_BRANCH:-unknown}"
+echo "🌐 镜像仓库: ${REGISTRY}/${NAMESPACE}"
+echo "🏷️  镜像版本: ${VERSION}"
+echo "🧱 目标架构: ${PLATFORMS}"
+
+export DOCKER_CLI_EXPERIMENTAL=enabled
+if ! docker buildx inspect "$BUILDER_NAME" >/dev/null 2>&1; then
+  echo "🔧 创建 buildx builder: ${BUILDER_NAME}"
+  docker buildx create --name "$BUILDER_NAME" --driver docker-container --use
+else
+  docker buildx use "$BUILDER_NAME"
+fi
+docker buildx inspect --bootstrap >/dev/null
+
+echo "🔑 登录镜像仓库: ${REGISTRY}"
+printf '%s' "$TCR_PASSWORD" | docker login "$REGISTRY" -u "$TCR_USERNAME" --password-stdin
+
+if [[ -n "$TARGET_SERVICE" ]]; then
+  echo "🎯 仅发布服务: ${TARGET_SERVICE}"
+fi
+
+for SERVICE_CONFIG in "${SERVICES[@]}"; do
+  IFS=':' read -r SERVICE_NAME CONTEXT_DIR DOCKERFILE IMAGE_NAME <<< "$SERVICE_CONFIG"
+
+  if [[ -n "$TARGET_SERVICE" && "$TARGET_SERVICE" != "$SERVICE_NAME" ]]; then
+    continue
+  fi
+
+  FULL_IMAGE_NAME="${REGISTRY}/${NAMESPACE}/${IMAGE_NAME}:${VERSION}"
+  BUILD_TAGS=("-t" "$FULL_IMAGE_NAME")
+  if [[ "$VERSION" != "latest" ]]; then
+    BUILD_TAGS+=("-t" "${REGISTRY}/${NAMESPACE}/${IMAGE_NAME}:latest")
+  fi
+  BUILD_CMD=(
+    docker buildx build
+    --platform "$PLATFORMS"
+    "${BUILD_TAGS[@]}"
+    -f "${CONTEXT_DIR}/${DOCKERFILE}"
+    "${CONTEXT_DIR}"
+    --provenance=false
+    --push
+  )
+  if [[ "$REMOTE_CACHE" == "1" ]]; then
+    CACHE_REF="${REGISTRY}/${NAMESPACE}/${IMAGE_NAME}:buildcache"
+    BUILD_CMD+=("--cache-from" "type=registry,ref=${CACHE_REF}" "--cache-to" "type=registry,ref=${CACHE_REF},mode=max")
+  fi
+
+  echo ""
+  echo "------------------------------------------"
+  echo "🔨 [${SERVICE_NAME}] 构建并推送镜像"
+  echo "📁 上下文: ${CONTEXT_DIR}"
+  echo "📄 Dockerfile: ${DOCKERFILE}"
+  echo "🌐 平台: ${PLATFORMS}"
+  echo "🏷️  标签: ${FULL_IMAGE_NAME}"
+  if [[ "$REMOTE_CACHE" == "1" ]]; then
+    echo "🧩 远端缓存: ${CACHE_REF}"
+  fi
+  echo "------------------------------------------"
+
+  "${BUILD_CMD[@]}" || {
+      echo "❌ [${SERVICE_NAME}] 构建或推送失败"
+      echo "   如果日志里是 403 Forbidden，请检查 TCR 命名空间 ${NAMESPACE} 下是否存在 ${IMAGE_NAME} 仓库，以及当前账号是否有 pull/push 权限。"
+      exit 1
+    }
+
+  echo "✅ [${SERVICE_NAME}] 推送成功"
+done
+
+echo ""
+echo "🎉 EE 镜像发布完成。"
