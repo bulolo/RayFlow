@@ -6,16 +6,16 @@ RayFlow 应用服务通过 `.env` 文件注入环境变量。开发环境后端�
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `DB_HOST` | `postgres` | Compose 内部 PostgreSQL 主机名。执行 `make run-backend` 本地直跑后端时会自动覆盖为 `localhost`。 |
-| `DB_PORT` | `5432` | Compose 内部 PostgreSQL 端口。执行 `make run-backend` 本地直跑后端时会自动覆盖为 `5433`。 |
-| `DB_NAME` | `rayflow` | 数据库名称。Compose 内置 PostgreSQL 和后端共用该值。 |
-| `DB_USER` | `rayflow` | 数据库用户名。Compose 内置 PostgreSQL 和后端共用该值。 |
-| `DB_PASSWORD` | `rayflow123` | 数据库密码。生产执行 `make prod-init` 时会自动生成随机值。 |
-| `REDIS_HOST` | `redis` | Redis 主机名。 |
-| `REDIS_PORT` | `6379` | Redis 端口。 |
+| `RAYFLOW_DB_HOST` | `postgres` | Compose 内部 PostgreSQL 主机名。执行 `make run-backend` 本地直跑后端时会自动覆盖为 `localhost`。 |
+| `RAYFLOW_DB_PORT` | `5432` | Compose 内部 PostgreSQL 端口。执行 `make run-backend` 本地直跑后端时会自动覆盖为 `5433`。 |
+| `RAYFLOW_DB_NAME` | `rayflow` | 数据库名称。Compose 内置 PostgreSQL 和后端共用该值。 |
+| `RAYFLOW_DB_USER` | `rayflow` | 数据库用户名。Compose 内置 PostgreSQL 和后端共用该值。 |
+| `RAYFLOW_DB_PASSWORD` | `rayflow123` | 数据库密码。生产执行 `make prod-init` 时会自动生成随机值。 |
+| `RAYFLOW_REDIS_HOST` | `redis` | Redis 主机名。 |
+| `RAYFLOW_REDIS_PORT` | `6379` | Redis 端口。 |
 | `SPRING_PROFILES_ACTIVE` | `dev` | Spring Boot Profile。 |
 | `RAYFLOW_TIMEZONE` | `Asia/Shanghai` | 业务默认时区，仅用于调度工作流默认时区和测试数据初始化；不影响数据库、JDBC、JVM 默认时区和 JSON 序列化，这些仍固定为 UTC。 |
-| `JWT_SECRET` | 无 | JWT 签名密钥。生产执行 `make prod-init` 时会自动生成随机值。 |
+| `RAYFLOW_JWT_SECRET` | 无 | JWT 签名密钥。生产执行 `make prod-init` 时会自动生成随机值。 |
 | `RAYFLOW_SECRET_ENCRYPTION_KEY` | 无 | 敏感配置加密密钥，必须与 JWT 密钥分离。生产执行 `make prod-init` 时会自动生成随机值。 |
 | `RAYFLOW_SUPER_ADMIN_USERNAME` | 空 | 平台超级管理员用户名。 |
 | `RAYFLOW_SUPER_ADMIN_PASSWORD` | `superadmin123` | 平台超级管理员密码。生产执行 `make prod-init` 时会自动生成随机值。 |
@@ -43,17 +43,17 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `FLINK_VERSION` | `2.2.1` | `make setup-flink-paimon` 使用的 Flink 精确版本。交互式输入 `2.2` 时会解析为该版本线最新 patch。 |
-| `PAIMON_VERSION` | `1.4.2` | `make setup-flink-paimon` 下载的 Paimon 版本。 |
-| `PAIMON_FLINK_MINOR` | `2.2` | Paimon Flink 适配包版本线，例如 `paimon-flink-2.2`。一般由 Flink 版本自动推断。 |
-| `FLINK_CDC_VERSION` | `3.5.0` | Flink CDC Connector 版本。 |
-| `FLINK_KAFKA_CONNECTOR_VERSION` | `5.0.0-2.2` | Flink Kafka SQL Connector 版本。Kafka 这里指 Flink connector 版本，不是 Kafka broker 版本。 |
-| `MYSQL_DRIVER_VERSION` | `8.0.27` | MySQL JDBC 驱动版本。 |
-| `FLINK_HADOOP_SHADED_VERSION` | `2.8.3-10.0` | Flink shaded Hadoop filesystem 依赖版本。 |
-| `FLINK_IMAGE` | `flink:2.2.1` | 开发环境内置 Flink 镜像。 |
-| `FLINK_LIB_DIR` | `./deploy/docker/flink/custom-lib` | 内置 Flink 扩展 JAR 目录。Compose 会挂载到容器 `/opt/rayflow/flink-lib`，启动时复制 `*.jar` 到 `/opt/flink/lib`。 |
-| `FLINK_REST_PORT` | `8081` | 生产 Compose 暴露 Flink REST 端口。 |
-| `FLINK_SQL_GATEWAY_PORT` | `8083` | 生产 Compose 暴露 SQL Gateway 端口。 |
+| `RAYFLOW_FLINK_VERSION` | `2.2.1` | `make setup-flink-paimon` 使用的 Flink 精确版本。交互式输入 `2.2` 时会解析为该版本线最新 patch。 |
+| `RAYFLOW_PAIMON_VERSION` | `1.4.2` | `make setup-flink-paimon` 下载的 Paimon 版本。 |
+| `RAYFLOW_PAIMON_FLINK_MINOR` | `2.2` | Paimon Flink 适配包版本线，例如 `paimon-flink-2.2`。一般由 Flink 版本自动推断。 |
+| `RAYFLOW_FLINK_CDC_VERSION` | `3.5.0` | Flink CDC Connector 版本。 |
+| `RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION` | `5.0.0-2.2` | Flink Kafka SQL Connector 版本。Kafka 这里指 Flink connector 版本，不是 Kafka broker 版本。 |
+| `RAYFLOW_MYSQL_DRIVER_VERSION` | `8.0.27` | MySQL JDBC 驱动版本。 |
+| `RAYFLOW_FLINK_HADOOP_SHADED_VERSION` | `2.8.3-10.0` | Flink shaded Hadoop filesystem 依赖版本。 |
+| `RAYFLOW_FLINK_IMAGE` | `flink:2.2.1` | 开发环境内置 Flink 镜像。 |
+| `RAYFLOW_FLINK_LIB_DIR` | `./deploy/docker/flink/custom-lib` | 内置 Flink 扩展 JAR 目录。Compose 会挂载到容器 `/opt/rayflow/flink-lib`，启动时复制 `*.jar` 到 `/opt/flink/lib`。 |
+| `RAYFLOW_FLINK_REST_PORT` | `8081` | 生产 Compose 暴露 Flink REST 端口。 |
+| `RAYFLOW_FLINK_SQL_GATEWAY_PORT` | `8083` | 生产 Compose 暴露 SQL Gateway 端口。 |
 | `RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME` | `内置` | 系统启动时内置的 Flink 运行时名称。 |
 | `RAYFLOW_BUILTIN_FLINK_REST_URL` | `http://flink-jobmanager:8081` | 后端访问内置 Flink REST API 的地址。 |
 | `RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL` | `http://flink-sql-gateway:8083` | 后端访问内置 SQL Gateway 的地址。 |

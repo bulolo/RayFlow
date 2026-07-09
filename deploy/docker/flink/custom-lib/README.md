@@ -32,12 +32,12 @@ The default profile targets Flink `2.2.1` and Paimon `1.4.2`. Override versions
 non-interactively when needed:
 
 ```bash
-make setup-flink-paimon FLINK_VERSION=2.2 PAIMON_VERSION=1.4.2
+make setup-flink-paimon RAYFLOW_FLINK_VERSION=2.2 RAYFLOW_PAIMON_VERSION=1.4.2
 ```
 
 Minor-line values such as `2.2` are resolved to the latest available patch version
 from Maven metadata, then written to `backend/.env` as an exact runtime version.
-`PAIMON_FLINK_MINOR` is derived automatically, for example `2.2.1` -> `2.2`.
+`RAYFLOW_PAIMON_FLINK_MINOR` is derived automatically, for example `2.2.1` -> `2.2`.
 Override it only when testing a non-standard Paimon/Flink adapter.
 
 The command downloads and validates Paimon, Paimon S3, Flink CDC connectors, Kafka SQL

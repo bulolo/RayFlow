@@ -27,7 +27,7 @@ public class SecretCipher {
 
     public SecretCipher(@Value("${rayflow.security.encryption-key:${rayflow.jwt.secret}}") String encryptionKey) {
         if (!StringUtils.hasText(encryptionKey)) {
-            throw new IllegalStateException("RAYFLOW_SECRET_ENCRYPTION_KEY or JWT_SECRET must be configured.");
+            throw new IllegalStateException("RAYFLOW_SECRET_ENCRYPTION_KEY or RAYFLOW_JWT_SECRET must be configured.");
         }
         this.keySpec = new SecretKeySpec(sha256(encryptionKey), "AES");
     }

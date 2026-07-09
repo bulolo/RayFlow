@@ -12,9 +12,9 @@ spring:
 
   # 数据库配置
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:rayflow}
-    username: ${DB_USER:rayflow}
-    password: ${DB_PASSWORD:rayflow123}
+    url: jdbc:postgresql://${RAYFLOW_DB_HOST:localhost}:${RAYFLOW_DB_PORT:5432}/${RAYFLOW_DB_NAME:rayflow}
+    username: ${RAYFLOW_DB_USER:rayflow}
+    password: ${RAYFLOW_DB_PASSWORD:rayflow123}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 20
@@ -25,8 +25,8 @@ spring:
   # Redis
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
+      host: ${RAYFLOW_REDIS_HOST:localhost}
+      port: ${RAYFLOW_REDIS_PORT:6379}
 
   # Jackson
   jackson:
@@ -72,10 +72,10 @@ logging:
 rayflow:
   timezone: ${RAYFLOW_TIMEZONE:UTC}
   jwt:
-    secret: ${JWT_SECRET}
+    secret: ${RAYFLOW_JWT_SECRET}
     expiration: 86400000  # 24 hours
   security:
-    encryption-key: ${RAYFLOW_SECRET_ENCRYPTION_KEY:${JWT_SECRET}}
+    encryption-key: ${RAYFLOW_SECRET_ENCRYPTION_KEY:${RAYFLOW_JWT_SECRET}}
   super-admin:
     username: ${RAYFLOW_SUPER_ADMIN_USERNAME:}
     password: ${RAYFLOW_SUPER_ADMIN_PASSWORD:}
@@ -86,10 +86,10 @@ rayflow:
   flink:
     default-parallelism: 1
     savepoint-dir: /tmp/rayflow/savepoints
-    rest-connect-timeout-ms: ${FLINK_REST_CONNECT_TIMEOUT_MS:3000}
-    rest-read-timeout-ms: ${FLINK_REST_READ_TIMEOUT_MS:120000}
-    rest-submit-read-timeout-ms: ${FLINK_REST_SUBMIT_READ_TIMEOUT_MS:300000}
-    sql-runner-jar: ${FLINK_SQL_RUNNER_JAR:}
+    rest-connect-timeout-ms: ${RAYFLOW_FLINK_REST_CONNECT_TIMEOUT_MS:3000}
+    rest-read-timeout-ms: ${RAYFLOW_FLINK_REST_READ_TIMEOUT_MS:120000}
+    rest-submit-read-timeout-ms: ${RAYFLOW_FLINK_REST_SUBMIT_READ_TIMEOUT_MS:300000}
+    sql-runner-jar: ${RAYFLOW_FLINK_SQL_RUNNER_JAR:}
     builtin-runtime:
       name: ${RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME:内置}
       address: ${RAYFLOW_BUILTIN_FLINK_REST_URL:http://flink-jobmanager:8081}

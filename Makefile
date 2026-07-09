@@ -26,21 +26,21 @@ OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 TEST_SQL ?= scripts/init-test.sql
 MAVEN ?= mvn
 BACKEND_JAVA_HOME ?= $(shell /usr/libexec/java_home -v 17 2>/dev/null || true)
-FLINK_VERSION ?= 2.2
-PAIMON_VERSION ?= 1.4.2
-PAIMON_FLINK_MINOR ?= 2.2
-FLINK_CDC_VERSION ?= 3.5.0
-FLINK_KAFKA_CONNECTOR_VERSION ?= 5.0.0-2.2
-MYSQL_DRIVER_VERSION ?= 8.0.27
-FLINK_HADOOP_SHADED_VERSION ?= 2.8.3-10.0
-FLINK_LIB_DIR ?= deploy/docker/flink/custom-lib
+RAYFLOW_FLINK_VERSION ?= 2.2
+RAYFLOW_PAIMON_VERSION ?= 1.4.2
+RAYFLOW_PAIMON_FLINK_MINOR ?= 2.2
+RAYFLOW_FLINK_CDC_VERSION ?= 3.5.0
+RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION ?= 5.0.0-2.2
+RAYFLOW_MYSQL_DRIVER_VERSION ?= 8.0.27
+RAYFLOW_FLINK_HADOOP_SHADED_VERSION ?= 2.8.3-10.0
+RAYFLOW_FLINK_LIB_DIR ?= deploy/docker/flink/custom-lib
 PREVIEW_CALLBACK_BASE_URL ?= http://host.docker.internal:3000
 AUTO_K8S_S3_ENDPOINT ?= 1
 FORCE ?= 0
 CLEAN_STALE ?= 1
 SETUP_FLINK_PAIMON_INTERACTIVE ?= auto
-SETUP_FLINK_PAIMON_HAS_VERSION_ARG := $(filter command line,$(origin FLINK_VERSION) $(origin PAIMON_VERSION) $(origin PAIMON_FLINK_MINOR) $(origin FLINK_CDC_VERSION) $(origin FLINK_KAFKA_CONNECTOR_VERSION) $(origin MYSQL_DRIVER_VERSION) $(origin FLINK_HADOOP_SHADED_VERSION))
-STALE_ENV_PATTERN := ^(CI|NEXT_PUBLIC_API_BASE_URL|RAYFLOW_API_PROXY_TARGET|RAYFLOW_PREVIEW_CALLBACK_BASE_URL|RAYFLOW_PREVIEW_CALLBACK_TOKEN|RAYFLOW_PREVIEW_WAIT_TIMEOUT_MS|FLINK_REST_CONNECT_TIMEOUT_MS|FLINK_REST_READ_TIMEOUT_MS|FLINK_REST_SUBMIT_READ_TIMEOUT_MS|FLINK_SQL_RUNNER_JAR|RAYFLOW_PAIMON_BROWSER_CACHE_TTL_MS|RAYFLOW_PAIMON_BROWSER_OPERATION_TIMEOUT_MS|RAYFLOW_SCHEDULER_INSTANCE_ID|KUBECONFIG|RAYFLOW_WORKER_URL)=
+SETUP_FLINK_PAIMON_HAS_VERSION_ARG := $(filter command line,$(origin RAYFLOW_FLINK_VERSION) $(origin RAYFLOW_PAIMON_VERSION) $(origin RAYFLOW_PAIMON_FLINK_MINOR) $(origin RAYFLOW_FLINK_CDC_VERSION) $(origin RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION) $(origin RAYFLOW_MYSQL_DRIVER_VERSION) $(origin RAYFLOW_FLINK_HADOOP_SHADED_VERSION))
+STALE_ENV_PATTERN := ^(CI|NEXT_PUBLIC_API_BASE_URL|RAYFLOW_API_PROXY_TARGET|RAYFLOW_PREVIEW_CALLBACK_BASE_URL|RAYFLOW_PREVIEW_CALLBACK_TOKEN|RAYFLOW_PAIMON_BROWSER_CACHE_TTL_MS|RAYFLOW_PAIMON_BROWSER_OPERATION_TIMEOUT_MS|RAYFLOW_SCHEDULER_INSTANCE_ID|KUBECONFIG|RAYFLOW_WORKER_URL|DB_HOST|DB_PORT|DB_NAME|DB_USER|DB_PASSWORD|REDIS_HOST|REDIS_PORT|JWT_SECRET|FLINK_VERSION|PAIMON_VERSION|PAIMON_FLINK_MINOR|FLINK_CDC_VERSION|FLINK_KAFKA_CONNECTOR_VERSION|MYSQL_DRIVER_VERSION|FLINK_HADOOP_SHADED_VERSION|FLINK_IMAGE|FLINK_LIB_DIR|FLINK_REST_PORT|FLINK_SQL_GATEWAY_PORT|FLINK_REST_BIND|FLINK_SQL_GATEWAY_BIND|FLINK_REST_CONNECT_TIMEOUT_MS|FLINK_REST_READ_TIMEOUT_MS|FLINK_REST_SUBMIT_READ_TIMEOUT_MS|FLINK_SQL_RUNNER_JAR|RAYFLOW_BUILTIN_RAYFLOW_FLINK_VERSION|RAYFLOW_BUILTIN_RAYFLOW_FLINK_IMAGE)=
 
 # ------------------------------------------------------------------------------
 # 帮助信息
@@ -142,26 +142,38 @@ dev-init:
 	else \
 		echo "💡 backend/.env 已存在，跳过拷贝。"; \
 	fi
-	@if grep -q '^DB_HOST=localhost' backend/.env; then \
-		sed -i.bak 's|^DB_HOST=.*|DB_HOST=postgres|' backend/.env && rm -f backend/.env.bak; \
-	elif ! grep -q '^DB_HOST=' backend/.env; then \
-		echo 'DB_HOST=postgres' >> backend/.env; \
+	@if grep -q '^RAYFLOW_DB_HOST=localhost' backend/.env; then \
+		sed -i.bak 's|^RAYFLOW_DB_HOST=.*|RAYFLOW_DB_HOST=postgres|' backend/.env && rm -f backend/.env.bak; \
+	elif ! grep -q '^RAYFLOW_DB_HOST=' backend/.env; then \
+		echo 'RAYFLOW_DB_HOST=postgres' >> backend/.env; \
 	fi
-	@if grep -q '^DB_PORT=5433' backend/.env; then \
-		sed -i.bak 's|^DB_PORT=.*|DB_PORT=5432|' backend/.env && rm -f backend/.env.bak; \
-	elif ! grep -q '^DB_PORT=' backend/.env; then \
-		echo 'DB_PORT=5432' >> backend/.env; \
+	@if grep -q '^RAYFLOW_DB_PORT=5433' backend/.env; then \
+		sed -i.bak 's|^RAYFLOW_DB_PORT=.*|RAYFLOW_DB_PORT=5432|' backend/.env && rm -f backend/.env.bak; \
+	elif ! grep -q '^RAYFLOW_DB_PORT=' backend/.env; then \
+		echo 'RAYFLOW_DB_PORT=5432' >> backend/.env; \
 	fi
-	@if grep -q '^REDIS_HOST=localhost' backend/.env; then \
-		sed -i.bak 's|^REDIS_HOST=.*|REDIS_HOST=redis|' backend/.env && rm -f backend/.env.bak; \
-	elif ! grep -q '^REDIS_HOST=' backend/.env; then \
-		echo 'REDIS_HOST=redis' >> backend/.env; \
+	@if ! grep -q '^RAYFLOW_DB_NAME=' backend/.env; then \
+		echo 'RAYFLOW_DB_NAME=rayflow' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_DB_USER=' backend/.env; then \
+		echo 'RAYFLOW_DB_USER=rayflow' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_DB_PASSWORD=' backend/.env; then \
+		echo 'RAYFLOW_DB_PASSWORD=rayflow123' >> backend/.env; \
+	fi
+	@if grep -q '^RAYFLOW_REDIS_HOST=localhost' backend/.env; then \
+		sed -i.bak 's|^RAYFLOW_REDIS_HOST=.*|RAYFLOW_REDIS_HOST=redis|' backend/.env && rm -f backend/.env.bak; \
+	elif ! grep -q '^RAYFLOW_REDIS_HOST=' backend/.env; then \
+		echo 'RAYFLOW_REDIS_HOST=redis' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_REDIS_PORT=' backend/.env; then \
+		echo 'RAYFLOW_REDIS_PORT=6379' >> backend/.env; \
 	fi
 	@sed -E -i.bak '/$(STALE_ENV_PATTERN)/d' backend/.env && rm -f backend/.env.bak
-	@if ! grep -q '^JWT_SECRET=' backend/.env; then \
-		echo 'JWT_SECRET=rayflow-dev-jwt-secret-at-least-32-bytes' >> backend/.env; \
-	elif grep -q '^JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' backend/.env; then \
-		sed -i.bak 's|^JWT_SECRET=.*|JWT_SECRET=rayflow-dev-jwt-secret-at-least-32-bytes|' backend/.env && rm -f backend/.env.bak; \
+	@if ! grep -q '^RAYFLOW_JWT_SECRET=' backend/.env; then \
+		echo 'RAYFLOW_JWT_SECRET=rayflow-dev-jwt-secret-at-least-32-bytes' >> backend/.env; \
+	elif grep -q '^RAYFLOW_JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' backend/.env; then \
+		sed -i.bak 's|^RAYFLOW_JWT_SECRET=.*|RAYFLOW_JWT_SECRET=rayflow-dev-jwt-secret-at-least-32-bytes|' backend/.env && rm -f backend/.env.bak; \
 	fi
 	@if ! grep -q '^RAYFLOW_SUPER_ADMIN_USERNAME=' backend/.env; then \
 		echo 'RAYFLOW_SUPER_ADMIN_USERNAME=superadmin@rayflow.cn' >> backend/.env; \
@@ -172,29 +184,38 @@ dev-init:
 	@if ! grep -q '^RAYFLOW_TIMEZONE=' backend/.env; then \
 		echo 'RAYFLOW_TIMEZONE=Asia/Shanghai' >> backend/.env; \
 	fi
-	@if ! grep -q '^FLINK_VERSION=' backend/.env; then \
-		echo 'FLINK_VERSION=2.2.1' >> backend/.env; \
+	@if ! grep -q '^RAYFLOW_FLINK_VERSION=' backend/.env; then \
+		echo 'RAYFLOW_FLINK_VERSION=2.2.1' >> backend/.env; \
 	fi
-	@if ! grep -q '^PAIMON_VERSION=' backend/.env; then \
-		echo 'PAIMON_VERSION=1.4.2' >> backend/.env; \
+	@if ! grep -q '^RAYFLOW_PAIMON_VERSION=' backend/.env; then \
+		echo 'RAYFLOW_PAIMON_VERSION=1.4.2' >> backend/.env; \
 	fi
-	@if ! grep -q '^PAIMON_FLINK_MINOR=' backend/.env; then \
-		echo 'PAIMON_FLINK_MINOR=2.2' >> backend/.env; \
+	@if ! grep -q '^RAYFLOW_PAIMON_FLINK_MINOR=' backend/.env; then \
+		echo 'RAYFLOW_PAIMON_FLINK_MINOR=2.2' >> backend/.env; \
 	fi
-	@if ! grep -q '^FLINK_CDC_VERSION=' backend/.env; then \
-		echo 'FLINK_CDC_VERSION=3.5.0' >> backend/.env; \
+	@if ! grep -q '^RAYFLOW_FLINK_CDC_VERSION=' backend/.env; then \
+		echo 'RAYFLOW_FLINK_CDC_VERSION=3.5.0' >> backend/.env; \
 	fi
-	@if ! grep -q '^FLINK_KAFKA_CONNECTOR_VERSION=' backend/.env; then \
-		echo 'FLINK_KAFKA_CONNECTOR_VERSION=5.0.0-2.2' >> backend/.env; \
+	@if ! grep -q '^RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION=' backend/.env; then \
+		echo 'RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION=5.0.0-2.2' >> backend/.env; \
 	fi
-	@if ! grep -q '^MYSQL_DRIVER_VERSION=' backend/.env; then \
-		echo 'MYSQL_DRIVER_VERSION=8.0.27' >> backend/.env; \
+	@if ! grep -q '^RAYFLOW_MYSQL_DRIVER_VERSION=' backend/.env; then \
+		echo 'RAYFLOW_MYSQL_DRIVER_VERSION=8.0.27' >> backend/.env; \
 	fi
-	@if ! grep -q '^FLINK_HADOOP_SHADED_VERSION=' backend/.env; then \
-		echo 'FLINK_HADOOP_SHADED_VERSION=2.8.3-10.0' >> backend/.env; \
+	@if ! grep -q '^RAYFLOW_FLINK_HADOOP_SHADED_VERSION=' backend/.env; then \
+		echo 'RAYFLOW_FLINK_HADOOP_SHADED_VERSION=2.8.3-10.0' >> backend/.env; \
 	fi
-	@if ! grep -q '^FLINK_LIB_DIR=' backend/.env; then \
-		echo 'FLINK_LIB_DIR=./deploy/docker/flink/custom-lib' >> backend/.env; \
+	@if ! grep -q '^RAYFLOW_FLINK_IMAGE=' backend/.env; then \
+		echo 'RAYFLOW_FLINK_IMAGE=flink:2.2.1' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_FLINK_LIB_DIR=' backend/.env; then \
+		echo 'RAYFLOW_FLINK_LIB_DIR=./deploy/docker/flink/custom-lib' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_FLINK_REST_PORT=' backend/.env; then \
+		echo 'RAYFLOW_FLINK_REST_PORT=8081' >> backend/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_FLINK_SQL_GATEWAY_PORT=' backend/.env; then \
+		echo 'RAYFLOW_FLINK_SQL_GATEWAY_PORT=8083' >> backend/.env; \
 	fi
 	@if grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=' backend/.env; then \
 		sed -i.bak 's|^RAYFLOW_SUPER_ADMIN_PASSWORD=.*|RAYFLOW_SUPER_ADMIN_PASSWORD=superadmin123|' backend/.env && rm -f backend/.env.bak; \
@@ -289,32 +310,41 @@ prod-init:
 	else \
 		echo 'SPRING_PROFILES_ACTIVE=prod' >> deploy/.env; \
 	fi
-	@if grep -q '^DB_HOST=' deploy/.env; then \
-		sed -i.bak 's|^DB_HOST=.*|DB_HOST=postgres|' deploy/.env && rm -f deploy/.env.bak; \
+	@if grep -q '^RAYFLOW_DB_HOST=' deploy/.env; then \
+		sed -i.bak 's|^RAYFLOW_DB_HOST=.*|RAYFLOW_DB_HOST=postgres|' deploy/.env && rm -f deploy/.env.bak; \
 	else \
-		echo 'DB_HOST=postgres' >> deploy/.env; \
+		echo 'RAYFLOW_DB_HOST=postgres' >> deploy/.env; \
 	fi
-	@if grep -q '^DB_PORT=' deploy/.env; then \
-		sed -i.bak 's|^DB_PORT=.*|DB_PORT=5432|' deploy/.env && rm -f deploy/.env.bak; \
+	@if grep -q '^RAYFLOW_DB_PORT=' deploy/.env; then \
+		sed -i.bak 's|^RAYFLOW_DB_PORT=.*|RAYFLOW_DB_PORT=5432|' deploy/.env && rm -f deploy/.env.bak; \
 	else \
-		echo 'DB_PORT=5432' >> deploy/.env; \
+		echo 'RAYFLOW_DB_PORT=5432' >> deploy/.env; \
 	fi
-	@if grep -q '^DB_PASSWORD=rayflow123' deploy/.env; then \
-		sed -i.bak "s|^DB_PASSWORD=.*|DB_PASSWORD=$$(openssl rand -hex 24)|" deploy/.env && rm -f deploy/.env.bak; \
-	elif ! grep -q '^DB_PASSWORD=' deploy/.env; then \
-		echo "DB_PASSWORD=$$(openssl rand -hex 24)" >> deploy/.env; \
+	@if ! grep -q '^RAYFLOW_DB_NAME=' deploy/.env; then \
+		echo 'RAYFLOW_DB_NAME=rayflow' >> deploy/.env; \
 	fi
-	@if grep -q '^REDIS_HOST=' deploy/.env; then \
-		sed -i.bak 's|^REDIS_HOST=.*|REDIS_HOST=redis|' deploy/.env && rm -f deploy/.env.bak; \
+	@if ! grep -q '^RAYFLOW_DB_USER=' deploy/.env; then \
+		echo 'RAYFLOW_DB_USER=rayflow' >> deploy/.env; \
+	fi
+	@if grep -q '^RAYFLOW_DB_PASSWORD=rayflow123' deploy/.env; then \
+		sed -i.bak "s|^RAYFLOW_DB_PASSWORD=.*|RAYFLOW_DB_PASSWORD=$$(openssl rand -hex 24)|" deploy/.env && rm -f deploy/.env.bak; \
+	elif ! grep -q '^RAYFLOW_DB_PASSWORD=' deploy/.env; then \
+		echo "RAYFLOW_DB_PASSWORD=$$(openssl rand -hex 24)" >> deploy/.env; \
+	fi
+	@if grep -q '^RAYFLOW_REDIS_HOST=' deploy/.env; then \
+		sed -i.bak 's|^RAYFLOW_REDIS_HOST=.*|RAYFLOW_REDIS_HOST=redis|' deploy/.env && rm -f deploy/.env.bak; \
 	else \
-		echo 'REDIS_HOST=redis' >> deploy/.env; \
+		echo 'RAYFLOW_REDIS_HOST=redis' >> deploy/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_REDIS_PORT=' deploy/.env; then \
+		echo 'RAYFLOW_REDIS_PORT=6379' >> deploy/.env; \
 	fi
 	@sed -E -i.bak '/$(STALE_ENV_PATTERN)/d' deploy/.env && rm -f deploy/.env.bak
-	@if grep -q '^JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' deploy/.env; then \
-		sed -i.bak "s|^JWT_SECRET=.*|JWT_SECRET=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
-	elif ! grep -q '^JWT_SECRET=' deploy/.env; then \
-		echo 'JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' >> deploy/.env; \
-		sed -i.bak "s|^JWT_SECRET=.*|JWT_SECRET=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
+	@if grep -q '^RAYFLOW_JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' deploy/.env; then \
+		sed -i.bak "s|^RAYFLOW_JWT_SECRET=.*|RAYFLOW_JWT_SECRET=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
+	elif ! grep -q '^RAYFLOW_JWT_SECRET=' deploy/.env; then \
+		echo 'RAYFLOW_JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' >> deploy/.env; \
+		sed -i.bak "s|^RAYFLOW_JWT_SECRET=.*|RAYFLOW_JWT_SECRET=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
 	fi
 	@if grep -q '^RAYFLOW_SECRET_ENCRYPTION_KEY=change-this-to-a-random-secret-encryption-key' deploy/.env; then \
 		sed -i.bak "s|^RAYFLOW_SECRET_ENCRYPTION_KEY=.*|RAYFLOW_SECRET_ENCRYPTION_KEY=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
@@ -378,53 +408,59 @@ prod-init:
 	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_VERSION=' deploy/.env; then \
 		echo 'RAYFLOW_BUILTIN_FLINK_VERSION=2.2.1' >> deploy/.env; \
 	fi
-	@if grep -q '^FLINK_IMAGE=' deploy/.env; then \
-		sed -i.bak 's|^FLINK_IMAGE=.*|FLINK_IMAGE=flink:2.2.1|' deploy/.env && rm -f deploy/.env.bak; \
+	@if grep -q '^RAYFLOW_FLINK_IMAGE=' deploy/.env; then \
+		sed -i.bak 's|^RAYFLOW_FLINK_IMAGE=.*|RAYFLOW_FLINK_IMAGE=flink:2.2.1|' deploy/.env && rm -f deploy/.env.bak; \
 	else \
-		echo 'FLINK_IMAGE=flink:2.2.1' >> deploy/.env; \
+		echo 'RAYFLOW_FLINK_IMAGE=flink:2.2.1' >> deploy/.env; \
 	fi
 	@if grep -q '^RAYFLOW_BUILTIN_FLINK_IMAGE=' deploy/.env; then \
 		sed -i.bak 's|^RAYFLOW_BUILTIN_FLINK_IMAGE=.*|RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.2.1|' deploy/.env && rm -f deploy/.env.bak; \
 	else \
 		echo 'RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.2.1' >> deploy/.env; \
 	fi
-	@if ! grep -q '^FLINK_VERSION=' deploy/.env; then \
-		echo 'FLINK_VERSION=2.2.1' >> deploy/.env; \
+	@if ! grep -q '^RAYFLOW_FLINK_VERSION=' deploy/.env; then \
+		echo 'RAYFLOW_FLINK_VERSION=2.2.1' >> deploy/.env; \
 	fi
-	@if ! grep -q '^PAIMON_VERSION=' deploy/.env; then \
-		echo 'PAIMON_VERSION=1.4.2' >> deploy/.env; \
+	@if ! grep -q '^RAYFLOW_PAIMON_VERSION=' deploy/.env; then \
+		echo 'RAYFLOW_PAIMON_VERSION=1.4.2' >> deploy/.env; \
 	fi
-	@if ! grep -q '^PAIMON_FLINK_MINOR=' deploy/.env; then \
-		echo 'PAIMON_FLINK_MINOR=2.2' >> deploy/.env; \
+	@if ! grep -q '^RAYFLOW_PAIMON_FLINK_MINOR=' deploy/.env; then \
+		echo 'RAYFLOW_PAIMON_FLINK_MINOR=2.2' >> deploy/.env; \
 	fi
-	@if ! grep -q '^FLINK_CDC_VERSION=' deploy/.env; then \
-		echo 'FLINK_CDC_VERSION=3.5.0' >> deploy/.env; \
+	@if ! grep -q '^RAYFLOW_FLINK_CDC_VERSION=' deploy/.env; then \
+		echo 'RAYFLOW_FLINK_CDC_VERSION=3.5.0' >> deploy/.env; \
 	fi
-	@if ! grep -q '^FLINK_KAFKA_CONNECTOR_VERSION=' deploy/.env; then \
-		echo 'FLINK_KAFKA_CONNECTOR_VERSION=5.0.0-2.2' >> deploy/.env; \
+	@if ! grep -q '^RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION=' deploy/.env; then \
+		echo 'RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION=5.0.0-2.2' >> deploy/.env; \
 	fi
-	@if ! grep -q '^MYSQL_DRIVER_VERSION=' deploy/.env; then \
-		echo 'MYSQL_DRIVER_VERSION=8.0.27' >> deploy/.env; \
+	@if ! grep -q '^RAYFLOW_MYSQL_DRIVER_VERSION=' deploy/.env; then \
+		echo 'RAYFLOW_MYSQL_DRIVER_VERSION=8.0.27' >> deploy/.env; \
 	fi
-	@if ! grep -q '^FLINK_HADOOP_SHADED_VERSION=' deploy/.env; then \
-		echo 'FLINK_HADOOP_SHADED_VERSION=2.8.3-10.0' >> deploy/.env; \
+	@if ! grep -q '^RAYFLOW_FLINK_HADOOP_SHADED_VERSION=' deploy/.env; then \
+		echo 'RAYFLOW_FLINK_HADOOP_SHADED_VERSION=2.8.3-10.0' >> deploy/.env; \
 	fi
-	@if grep -q '^FLINK_LIB_DIR=' deploy/.env; then \
-		sed -i.bak 's|^FLINK_LIB_DIR=.*|FLINK_LIB_DIR=./docker/flink/custom-lib|' deploy/.env && rm -f deploy/.env.bak; \
+	@if grep -q '^RAYFLOW_FLINK_LIB_DIR=' deploy/.env; then \
+		sed -i.bak 's|^RAYFLOW_FLINK_LIB_DIR=.*|RAYFLOW_FLINK_LIB_DIR=./docker/flink/custom-lib|' deploy/.env && rm -f deploy/.env.bak; \
 	else \
-		echo 'FLINK_LIB_DIR=./docker/flink/custom-lib' >> deploy/.env; \
+		echo 'RAYFLOW_FLINK_LIB_DIR=./docker/flink/custom-lib' >> deploy/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_FLINK_REST_PORT=' deploy/.env; then \
+		echo 'RAYFLOW_FLINK_REST_PORT=8081' >> deploy/.env; \
+	fi
+	@if ! grep -q '^RAYFLOW_FLINK_SQL_GATEWAY_PORT=' deploy/.env; then \
+		echo 'RAYFLOW_FLINK_SQL_GATEWAY_PORT=8083' >> deploy/.env; \
 	fi
 	@echo "✅ 生产环境密钥和 Flink 配置已校验。"
-	@echo "💡 如需公网暴露 Flink 或 RustFS 管理端口，请显式调整 deploy/.env 中的 *_BIND。"
+	@echo "💡 Flink/RustFS 端口默认只监听 127.0.0.1；如需外部访问，请在 deploy/.env 中设置对应 *_BIND=0.0.0.0 或内网 IP。"
 
 # ------------------------------------------------------------------------------
 # 开发环境 (Docker Compose)
 # ------------------------------------------------------------------------------
 setup-flink-paimon:
-	@SETUP_FLINK_PAIMON_INTERACTIVE="$(if $(SETUP_FLINK_PAIMON_HAS_VERSION_ARG),0,$(SETUP_FLINK_PAIMON_INTERACTIVE))" FORCE="$(FORCE)" CLEAN_STALE="$(CLEAN_STALE)" $(if $(filter command line,$(origin FLINK_VERSION)),FLINK_VERSION="$(FLINK_VERSION)",) $(if $(filter command line,$(origin PAIMON_VERSION)),PAIMON_VERSION="$(PAIMON_VERSION)",) $(if $(filter command line,$(origin PAIMON_FLINK_MINOR)),PAIMON_FLINK_MINOR="$(PAIMON_FLINK_MINOR)",) $(if $(filter command line,$(origin FLINK_CDC_VERSION)),FLINK_CDC_VERSION="$(FLINK_CDC_VERSION)",) $(if $(filter command line,$(origin FLINK_KAFKA_CONNECTOR_VERSION)),FLINK_KAFKA_CONNECTOR_VERSION="$(FLINK_KAFKA_CONNECTOR_VERSION)",) $(if $(filter command line,$(origin MYSQL_DRIVER_VERSION)),MYSQL_DRIVER_VERSION="$(MYSQL_DRIVER_VERSION)",) $(if $(filter command line,$(origin FLINK_HADOOP_SHADED_VERSION)),FLINK_HADOOP_SHADED_VERSION="$(FLINK_HADOOP_SHADED_VERSION)",) $(if $(filter command line,$(origin FLINK_LIB_DIR)),FLINK_LIB_DIR="$(FLINK_LIB_DIR)",) bash scripts/setup_flink_paimon_libs.sh
+	@SETUP_FLINK_PAIMON_INTERACTIVE="$(if $(SETUP_FLINK_PAIMON_HAS_VERSION_ARG),0,$(SETUP_FLINK_PAIMON_INTERACTIVE))" FORCE="$(FORCE)" CLEAN_STALE="$(CLEAN_STALE)" $(if $(filter command line,$(origin RAYFLOW_FLINK_VERSION)),RAYFLOW_FLINK_VERSION="$(RAYFLOW_FLINK_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_PAIMON_VERSION)),RAYFLOW_PAIMON_VERSION="$(RAYFLOW_PAIMON_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_PAIMON_FLINK_MINOR)),RAYFLOW_PAIMON_FLINK_MINOR="$(RAYFLOW_PAIMON_FLINK_MINOR)",) $(if $(filter command line,$(origin RAYFLOW_FLINK_CDC_VERSION)),RAYFLOW_FLINK_CDC_VERSION="$(RAYFLOW_FLINK_CDC_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION)),RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION="$(RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_MYSQL_DRIVER_VERSION)),RAYFLOW_MYSQL_DRIVER_VERSION="$(RAYFLOW_MYSQL_DRIVER_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_FLINK_HADOOP_SHADED_VERSION)),RAYFLOW_FLINK_HADOOP_SHADED_VERSION="$(RAYFLOW_FLINK_HADOOP_SHADED_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_FLINK_LIB_DIR)),RAYFLOW_FLINK_LIB_DIR="$(RAYFLOW_FLINK_LIB_DIR)",) bash scripts/setup_flink_paimon_libs.sh
 
 verify-flink-libs:
-	@WRITE_ENV=0 FORCE=0 CLEAN_STALE=0 FLINK_VERSION="$(FLINK_VERSION)" PAIMON_VERSION="$(PAIMON_VERSION)" PAIMON_FLINK_MINOR="$(PAIMON_FLINK_MINOR)" FLINK_CDC_VERSION="$(FLINK_CDC_VERSION)" FLINK_KAFKA_CONNECTOR_VERSION="$(FLINK_KAFKA_CONNECTOR_VERSION)" MYSQL_DRIVER_VERSION="$(MYSQL_DRIVER_VERSION)" FLINK_HADOOP_SHADED_VERSION="$(FLINK_HADOOP_SHADED_VERSION)" FLINK_LIB_DIR="$(FLINK_LIB_DIR)" bash scripts/setup_flink_paimon_libs.sh
+	@WRITE_ENV=0 FORCE=0 CLEAN_STALE=0 RAYFLOW_FLINK_VERSION="$(RAYFLOW_FLINK_VERSION)" RAYFLOW_PAIMON_VERSION="$(RAYFLOW_PAIMON_VERSION)" RAYFLOW_PAIMON_FLINK_MINOR="$(RAYFLOW_PAIMON_FLINK_MINOR)" RAYFLOW_FLINK_CDC_VERSION="$(RAYFLOW_FLINK_CDC_VERSION)" RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION="$(RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION)" RAYFLOW_MYSQL_DRIVER_VERSION="$(RAYFLOW_MYSQL_DRIVER_VERSION)" RAYFLOW_FLINK_HADOOP_SHADED_VERSION="$(RAYFLOW_FLINK_HADOOP_SHADED_VERSION)" RAYFLOW_FLINK_LIB_DIR="$(RAYFLOW_FLINK_LIB_DIR)" bash scripts/setup_flink_paimon_libs.sh
 
 verify-flink-paimon-matrix:
 	@bash scripts/verify_flink_paimon_matrix.sh
@@ -646,9 +682,10 @@ run-backend:
 		export PATH="$$JAVA_HOME/bin:$$PATH"; \
 	fi; \
 	cd backend && set -a && . ./.env && set +a && \
-		DB_HOST=$${LOCAL_DB_HOST:-localhost} \
-		DB_PORT=$${LOCAL_DB_PORT:-5433} \
-		REDIS_HOST=$${LOCAL_REDIS_HOST:-localhost} \
+		RAYFLOW_DB_HOST=$${LOCAL_RAYFLOW_DB_HOST:-localhost} \
+		RAYFLOW_DB_PORT=$${LOCAL_RAYFLOW_DB_PORT:-5433} \
+		RAYFLOW_REDIS_HOST=$${LOCAL_RAYFLOW_REDIS_HOST:-localhost} \
+		RAYFLOW_REDIS_PORT=$${LOCAL_RAYFLOW_REDIS_PORT:-6379} \
 		$(MAVEN) -pl rayflow-server -am spring-boot:run -Dspring-boot.run.arguments="--rayflow.preview.callback-base-url=$(PREVIEW_CALLBACK_BASE_URL)"
 
 run-admin:

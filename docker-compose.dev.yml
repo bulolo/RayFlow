@@ -103,16 +103,16 @@ services:
     image: postgres:16-alpine
     container_name: rayflow_postgres_dev
     environment:
-      POSTGRES_DB: ${DB_NAME:-rayflow}
-      POSTGRES_USER: ${DB_USER:-rayflow}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-rayflow123}
+      POSTGRES_DB: ${RAYFLOW_DB_NAME:-rayflow}
+      POSTGRES_USER: ${RAYFLOW_DB_USER:-rayflow}
+      POSTGRES_PASSWORD: ${RAYFLOW_DB_PASSWORD:-rayflow123}
     command: ["postgres", "-c", "timezone=UTC"]
     ports:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-rayflow} -d ${DB_NAME:-rayflow}"]
+      test: ["CMD-SHELL", "pg_isready -U ${RAYFLOW_DB_USER:-rayflow} -d ${RAYFLOW_DB_NAME:-rayflow}"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -161,13 +161,13 @@ services:
 
   # Flink all-in-one: JobManager + TaskManager + SQL Gateway
   flink:
-    image: flink:2.2.1
+    image: ${RAYFLOW_FLINK_IMAGE:-flink:2.2.1}
     container_name: rayflow_flink_dev
     ports:
       - "8081:8081"
       - "8083:8083"
     volumes:
-      - ${FLINK_LIB_DIR:-./deploy/docker/flink/custom-lib}:/opt/rayflow/flink-lib:ro
+      - ${RAYFLOW_FLINK_LIB_DIR:-./deploy/docker/flink/custom-lib}:/opt/rayflow/flink-lib:ro
     command:
       - "bash"
       - "-c"
