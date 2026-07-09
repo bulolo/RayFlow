@@ -42,6 +42,7 @@ public class FlinkSqlPreviewService {
     private final VariableService variableService;
     private final FlinkSqlPreviewResultStore previewResultStore;
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
+    private final PreviewCallbackTokenProvider previewCallbackTokenProvider;
 
     @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
     private int connectTimeoutMs;
@@ -51,9 +52,6 @@ public class FlinkSqlPreviewService {
 
     @Value("${rayflow.preview.callback-base-url:}")
     private String previewCallbackBaseUrl;
-
-    @Value("${rayflow.preview.callback-token:}")
-    private String previewCallbackToken;
 
     @Value("${rayflow.preview.wait-timeout-ms:60000}")
     private long previewWaitTimeoutMs;
@@ -429,7 +427,7 @@ public class FlinkSqlPreviewService {
                 + " --preview-id " + previewId
                 + " --preview-limit " + targetLimit
                 + " --preview-callback-url " + buildCallbackUrl(previewId)
-                + " --preview-callback-token " + previewCallbackToken;
+                + " --preview-callback-token " + previewCallbackTokenProvider.token();
 
         return restClient.runJar(
                 jarId,

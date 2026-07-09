@@ -99,8 +99,7 @@ rayflow:
   scheduler:
     instance-id: ${RAYFLOW_SCHEDULER_INSTANCE_ID:${HOSTNAME:local}}
   preview:
-    callback-base-url: ${RAYFLOW_PREVIEW_CALLBACK_BASE_URL:}
-    callback-token: ${RAYFLOW_PREVIEW_CALLBACK_TOKEN:}
+    callback-base-url:
     wait-timeout-ms: ${RAYFLOW_PREVIEW_WAIT_TIMEOUT_MS:60000}
   paimon:
     browser:
@@ -112,7 +111,7 @@ rayflow:
   artifact:
     s3:
       endpoint: ${RAYFLOW_ARTIFACT_S3_ENDPOINT:http://localhost:9010}
-      k8s-endpoint: ${RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT:${RAYFLOW_ARTIFACT_S3_ENDPOINT:http://localhost:9010}}
+      k8s-endpoint: ${RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT:}
       access-key: ${RAYFLOW_ARTIFACT_S3_ACCESS_KEY:rustfsadmin}
       secret-key: ${RAYFLOW_ARTIFACT_S3_SECRET_KEY:rustfsadmin}
       bucket: ${RAYFLOW_ARTIFACT_S3_BUCKET:rayflow-artifacts}

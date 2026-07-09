@@ -110,16 +110,7 @@ make dev-clean
 
 ## 生产部署要点
 
-生产环境必须显式配置：
-
-- `JWT_SECRET`
-- `RAYFLOW_SECRET_ENCRYPTION_KEY`
-- `DB_PASSWORD`
-- `RAYFLOW_SUPER_ADMIN_USERNAME`
-- `RAYFLOW_SUPER_ADMIN_PASSWORD`
-- `RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME`
-- `RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD`
-- S3 endpoint、access key、secret key、bucket
+执行 `make prod-init` 会生成 `deploy/.env`，并把模板中的 JWT、加密密钥、数据库密码、初始化管理员密码和内置 RustFS 凭证替换为随机生产值。初始化后可直接 `make prod-up` 启动；如需对接外部数据库或外部 S3/MinIO/RustFS，再修改 `deploy/.env` 中对应地址、账号和 Bucket。
 
 如果生产使用外部 S3/MinIO/RustFS，可以移除 Compose 内置 RustFS 服务，但 Bucket 需要提前创建。
 

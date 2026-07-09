@@ -103,16 +103,16 @@ services:
     image: postgres:16-alpine
     container_name: rayflow_postgres_dev
     environment:
-      POSTGRES_DB: rayflow
-      POSTGRES_USER: rayflow
-      POSTGRES_PASSWORD: rayflow123
+      POSTGRES_DB: ${DB_NAME:-rayflow}
+      POSTGRES_USER: ${DB_USER:-rayflow}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-rayflow123}
     command: ["postgres", "-c", "timezone=UTC"]
     ports:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U rayflow"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-rayflow} -d ${DB_NAME:-rayflow}"]
       interval: 5s
       timeout: 3s
       retries: 10
