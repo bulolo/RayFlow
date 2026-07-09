@@ -1,10 +1,10 @@
 package com.rayflow.server.controller;
 
 import com.rayflow.common.result.R;
+import com.rayflow.server.config.AppVersionProvider;
 import com.rayflow.server.model.response.system.HealthResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -13,14 +13,14 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Tag(name = "System")
 @RestController
+@lombok.RequiredArgsConstructor
 public class HealthController {
 
-    @Value("${rayflow.version:1.0.0}")
-    private String version;
+    private final AppVersionProvider appVersionProvider;
 
     @Operation(summary = "健康检查", operationId = "getHealth")
     @GetMapping("/api/health")
     public R<HealthResponse> health() {
-        return R.ok(new HealthResponse("UP", "RayFlow", version));
+        return R.ok(new HealthResponse("UP", "RayFlow", appVersionProvider.getVersion()));
     }
 }

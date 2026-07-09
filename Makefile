@@ -265,11 +265,6 @@ prod-init:
 	else \
 		echo 'SPRING_PROFILES_ACTIVE=prod' >> deploy/.env; \
 	fi
-	@if grep -q '^RAYFLOW_VERSION=' deploy/.env; then \
-		sed -i.bak 's|^RAYFLOW_VERSION=.*|RAYFLOW_VERSION=1.0.0|' deploy/.env && rm -f deploy/.env.bak; \
-	else \
-		echo 'RAYFLOW_VERSION=1.0.0' >> deploy/.env; \
-	fi
 	@if grep -q '^DB_HOST=' deploy/.env; then \
 		sed -i.bak 's|^DB_HOST=.*|DB_HOST=postgres|' deploy/.env && rm -f deploy/.env.bak; \
 	else \

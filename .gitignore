@@ -11,6 +11,7 @@ target/
 *.log
 .mvn/wrapper/maven-wrapper.jar
 !.mvn/wrapper/maven-wrapper.properties
+!backend/.mvn/wrapper/maven-wrapper.jar
 !deploy/docker/flink/custom-lib/
 !deploy/docker/flink/custom-lib/*.jar
 !deploy/docker/flink/custom-lib/**/

@@ -14,7 +14,6 @@ RayFlow 应用服务通过 `.env` 文件注入环境变量。开发环境后端�
 | `REDIS_HOST` | `redis` | Redis 主机名。 |
 | `REDIS_PORT` | `6379` | Redis 端口。 |
 | `SPRING_PROFILES_ACTIVE` | `dev` | Spring Boot Profile。 |
-| `RAYFLOW_VERSION` | `1.0.0` | 后端版本号，健康检查与 OpenAPI 展示使用。 |
 | `RAYFLOW_TIMEZONE` | `Asia/Shanghai` | 业务默认时区，仅用于调度工作流默认时区和测试数据初始化；不影响数据库、JDBC、JVM 默认时区和 JSON 序列化，这些仍固定为 UTC。 |
 | `JWT_SECRET` | 无 | JWT 签名密钥，生产必须显式配置。 |
 | `RAYFLOW_SECRET_ENCRYPTION_KEY` | 无 | 敏感配置加密密钥，生产必须显式配置并与 JWT 密钥分离。 |

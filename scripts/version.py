@@ -95,26 +95,7 @@ def set_version(version):
     ):
         print("✅ Updated: Makefile (help set-version example)")
 
-    # 4. 后端运行时版本配置，用于 /api/health 和 OpenAPI 文档展示
-    if update_file(
-        'backend/rayflow-server/src/main/resources/application.yml',
-        r'version: \$\{RAYFLOW_VERSION:[^}]+\}',
-        f'version: ${{RAYFLOW_VERSION:{v_num}}}',
-    ):
-        print("✅ Updated: application.yml (rayflow.version fallback)")
-
-    for java_path in [
-        'backend/rayflow-server/src/main/java/com/rayflow/server/controller/HealthController.java',
-        'backend/rayflow-server/src/main/java/com/rayflow/server/config/SwaggerConfig.java',
-    ]:
-        if update_file(
-            java_path,
-            r'\$\{rayflow\.version:[^}]+\}',
-            f'${{rayflow.version:{v_num}}}',
-        ):
-            print(f"✅ Updated: {java_path} (rayflow.version fallback)")
-
-    # 5. docker-compose.dev.yml 中的 App 版本环境变量变更
+    # 4. docker-compose.dev.yml 中的 App 版本环境变量变更
     if update_file(
         'docker-compose.dev.yml',
         r'- NEXT_PUBLIC_APP_VERSION=[A-Za-z0-9][A-Za-z0-9._-]*',
@@ -122,7 +103,7 @@ def set_version(version):
     ):
         print(f"✅ Updated: docker-compose.dev.yml (NEXT_PUBLIC_APP_VERSION → {v_num})")
 
-    # 6. 静态站点生产 Compose 的默认镜像 tag
+    # 5. 静态站点生产 Compose 的默认镜像 tag
     if update_file(
         'deploy/docker-compose.static.yml',
         r'DOCKER_IMAGE_TAG:-[^}]+',

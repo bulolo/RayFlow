@@ -1,6 +1,7 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.rayflow.server.config.AppVersionProvider;
 import com.rayflow.server.mapper.FlinkClusterMapper;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.mapper.FlussClusterMapper;
@@ -46,12 +47,10 @@ public class SystemInfoService {
     private final StarRocksConnectionMapper starRocksConnectionMapper;
     private final FlussClusterMapper flussClusterMapper;
     private final FlinkClusterMapper flinkClusterMapper;
+    private final AppVersionProvider appVersionProvider;
 
     @Value("${spring.application.name:rayflow-server}")
     private String appName;
-
-    @Value("${rayflow.version:0.0.5}")
-    private String version;
 
     @Value("${rayflow.timezone:UTC}")
     private String timezone;
@@ -82,7 +81,7 @@ public class SystemInfoService {
     private SystemInfoResponse.SystemSummary buildSystemSummary() {
         return SystemInfoResponse.SystemSummary.builder()
                 .app(appName)
-                .version(version)
+                .version(appVersionProvider.getVersion())
                 .environment(resolveEnvironment())
                 .timezone(timezone)
                 .javaVersion(System.getProperty("java.version"))
