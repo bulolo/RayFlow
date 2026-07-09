@@ -327,7 +327,7 @@ make dev-up
 
 | 角色 | 账号 | 密码 |
 | --- | --- | --- |
-| 超级管理员 | `superadmin@rayflow.cn` | `admin123` |
+| 超级管理员 | `superadmin@rayflow.cn` | `superadmin123` |
 | 默认租户管理员 | `admin@rayflow.cn` | `admin123` |
 
 Website 官网默认不随 `make dev-up` 启动，如需启动：

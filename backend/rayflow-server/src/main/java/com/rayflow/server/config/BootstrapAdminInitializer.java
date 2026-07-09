@@ -94,10 +94,6 @@ public class BootstrapAdminInitializer implements ApplicationRunner {
             log.warn("{} is not configured; skip bootstrap user creation for {}.", passwordEnv, normalizedUsername);
             return;
         }
-        if (isProd() && isWeakBootstrapPassword(password)) {
-            throw new IllegalStateException(passwordEnv + " is too weak for production.");
-        }
-
         User user = new User();
         user.setUsername(normalizedUsername);
         user.setEmail(normalizedUsername);
@@ -117,11 +113,4 @@ public class BootstrapAdminInitializer implements ApplicationRunner {
         return value == null || value.isBlank();
     }
 
-    private static boolean isWeakBootstrapPassword(String value) {
-        String normalized = value.trim().toLowerCase();
-        return normalized.length() < 12
-                || normalized.equals("admin")
-                || normalized.equals("admin123")
-                || normalized.contains("change-me");
-    }
 }

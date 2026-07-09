@@ -15,7 +15,7 @@ Admin 控制台是 RayFlow 的主要操作入口。日常使用建议按以下�
 
 | 角色 | 账号 | 密码 |
 | --- | --- | --- |
-| 超级管理员 | `superadmin@rayflow.cn` | `admin123` |
+| 超级管理员 | `superadmin@rayflow.cn` | `superadmin123` |
 | 默认租户管理员 | `admin@rayflow.cn` | `admin123` |
 
 > 生产环境必须通过 `.env` 显式配置初始管理员账号和强密码。

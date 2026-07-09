@@ -56,7 +56,7 @@ make init-test
 
 | 角色 | 账号 | 密码 |
 | --- | --- | --- |
-| 超级管理员 | `superadmin@rayflow.cn` | `admin123` |
+| 超级管理员 | `superadmin@rayflow.cn` | `superadmin123` |
 | 默认租户管理员 | `admin@rayflow.cn` | `admin123` |
 
 ## 准备 Flink/Paimon 运行依赖

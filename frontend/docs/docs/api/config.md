@@ -19,9 +19,9 @@ RayFlow 应用服务通过 `.env` 文件注入环境变量。开发环境后端�
 | `JWT_SECRET` | 无 | JWT 签名密钥，生产必须显式配置。 |
 | `RAYFLOW_SECRET_ENCRYPTION_KEY` | 无 | 敏感配置加密密钥，生产必须显式配置并与 JWT 密钥分离。 |
 | `RAYFLOW_SUPER_ADMIN_USERNAME` | 空 | 平台超级管理员用户名。 |
-| `RAYFLOW_SUPER_ADMIN_PASSWORD` | 空 | 平台超级管理员密码。 |
+| `RAYFLOW_SUPER_ADMIN_PASSWORD` | `superadmin123` | 平台超级管理员密码。 |
 | `RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME` | 空 | default 租户管理员用户名。 |
-| `RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD` | 空 | default 租户管理员密码。 |
+| `RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD` | `admin123` | default 租户管理员密码。 |
 | `RAYFLOW_PREVIEW_CALLBACK_BASE_URL` | 开发环境默认 `http://backend:3000` | SQL 查询预览结果回传地址，要求 Flink 运行时侧可访问。 |
 | `RAYFLOW_PREVIEW_CALLBACK_TOKEN` | `rayflow-preview-token` | 查询预览内部回传鉴权 Token。 |
 | `RAYFLOW_PREVIEW_WAIT_TIMEOUT_MS` | `60000` | SQL 查询预览等待首批结果的超时时间。 |

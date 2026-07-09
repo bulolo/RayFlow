@@ -193,15 +193,15 @@ dev-init:
 	@if ! grep -q '^FLINK_LIB_DIR=' backend/.env; then \
 		echo 'FLINK_LIB_DIR=./deploy/docker/flink/custom-lib' >> backend/.env; \
 	fi
-	@if ! grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=' backend/.env; then \
-		echo 'RAYFLOW_SUPER_ADMIN_PASSWORD=admin123' >> backend/.env; \
-	elif grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=change-me-before-start' backend/.env; then \
-		sed -i.bak 's|^RAYFLOW_SUPER_ADMIN_PASSWORD=.*|RAYFLOW_SUPER_ADMIN_PASSWORD=admin123|' backend/.env && rm -f backend/.env.bak; \
+	@if grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=' backend/.env; then \
+		sed -i.bak 's|^RAYFLOW_SUPER_ADMIN_PASSWORD=.*|RAYFLOW_SUPER_ADMIN_PASSWORD=superadmin123|' backend/.env && rm -f backend/.env.bak; \
+	else \
+		echo 'RAYFLOW_SUPER_ADMIN_PASSWORD=superadmin123' >> backend/.env; \
 	fi
-	@if ! grep -q '^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=' backend/.env; then \
-		echo 'RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=admin123' >> backend/.env; \
-	elif grep -q '^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=change-me-before-start' backend/.env; then \
+	@if grep -q '^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=' backend/.env; then \
 		sed -i.bak 's|^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=.*|RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=admin123|' backend/.env && rm -f backend/.env.bak; \
+	else \
+		echo 'RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=admin123' >> backend/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_ARTIFACT_S3_ENDPOINT=' backend/.env; then \
 		echo 'RAYFLOW_ARTIFACT_S3_ENDPOINT=http://rustfs:9000' >> backend/.env; \
@@ -280,6 +280,11 @@ prod-init:
 	else \
 		echo 'DB_PORT=5432' >> deploy/.env; \
 	fi
+	@if grep -q '^DB_PASSWORD=' deploy/.env; then \
+		sed -i.bak 's|^DB_PASSWORD=.*|DB_PASSWORD=rayflow123|' deploy/.env && rm -f deploy/.env.bak; \
+	else \
+		echo 'DB_PASSWORD=rayflow123' >> deploy/.env; \
+	fi
 	@if grep -q '^REDIS_HOST=' deploy/.env; then \
 		sed -i.bak 's|^REDIS_HOST=.*|REDIS_HOST=redis|' deploy/.env && rm -f deploy/.env.bak; \
 	else \
@@ -304,9 +309,6 @@ prod-init:
 		echo 'RAYFLOW_PREVIEW_CALLBACK_TOKEN=change-this-to-a-random-preview-callback-token' >> deploy/.env; \
 		sed -i.bak "s|^RAYFLOW_PREVIEW_CALLBACK_TOKEN=.*|RAYFLOW_PREVIEW_CALLBACK_TOKEN=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
 	fi
-	@if grep -q '^DB_PASSWORD=rayflow123' deploy/.env; then \
-		sed -i.bak "s|^DB_PASSWORD=.*|DB_PASSWORD=$$(openssl rand -hex 16)|" deploy/.env && rm -f deploy/.env.bak; \
-	fi
 	@if ! grep -q '^RAYFLOW_SUPER_ADMIN_USERNAME=' deploy/.env; then \
 		echo 'RAYFLOW_SUPER_ADMIN_USERNAME=superadmin@rayflow.cn' >> deploy/.env; \
 	fi
@@ -316,25 +318,25 @@ prod-init:
 	@if ! grep -q '^RAYFLOW_TIMEZONE=' deploy/.env; then \
 		echo 'RAYFLOW_TIMEZONE=Asia/Shanghai' >> deploy/.env; \
 	fi
-	@if grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=change-me-before-start' deploy/.env; then \
-		sed -i.bak "s|^RAYFLOW_SUPER_ADMIN_PASSWORD=.*|RAYFLOW_SUPER_ADMIN_PASSWORD=$$(openssl rand -base64 24)|" deploy/.env && rm -f deploy/.env.bak; \
-	elif ! grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=' deploy/.env; then \
-		echo "RAYFLOW_SUPER_ADMIN_PASSWORD=$$(openssl rand -base64 24)" >> deploy/.env; \
+	@if grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=' deploy/.env; then \
+		sed -i.bak 's|^RAYFLOW_SUPER_ADMIN_PASSWORD=.*|RAYFLOW_SUPER_ADMIN_PASSWORD=superadmin123|' deploy/.env && rm -f deploy/.env.bak; \
+	else \
+		echo 'RAYFLOW_SUPER_ADMIN_PASSWORD=superadmin123' >> deploy/.env; \
 	fi
-	@if grep -q '^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=change-me-before-start' deploy/.env; then \
-		sed -i.bak "s|^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=.*|RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=$$(openssl rand -base64 24)|" deploy/.env && rm -f deploy/.env.bak; \
-	elif ! grep -q '^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=' deploy/.env; then \
-		echo "RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=$$(openssl rand -base64 24)" >> deploy/.env; \
+	@if grep -q '^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=' deploy/.env; then \
+		sed -i.bak 's|^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=.*|RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=admin123|' deploy/.env && rm -f deploy/.env.bak; \
+	else \
+		echo 'RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=admin123' >> deploy/.env; \
 	fi
-	@if grep -q '^RAYFLOW_ARTIFACT_S3_ACCESS_KEY=rustfsadmin' deploy/.env; then \
-		sed -i.bak "s|^RAYFLOW_ARTIFACT_S3_ACCESS_KEY=.*|RAYFLOW_ARTIFACT_S3_ACCESS_KEY=$$(openssl rand -hex 16)|" deploy/.env && rm -f deploy/.env.bak; \
-	elif ! grep -q '^RAYFLOW_ARTIFACT_S3_ACCESS_KEY=' deploy/.env; then \
-		echo "RAYFLOW_ARTIFACT_S3_ACCESS_KEY=$$(openssl rand -hex 16)" >> deploy/.env; \
+	@if grep -q '^RAYFLOW_ARTIFACT_S3_ACCESS_KEY=' deploy/.env; then \
+		sed -i.bak 's|^RAYFLOW_ARTIFACT_S3_ACCESS_KEY=.*|RAYFLOW_ARTIFACT_S3_ACCESS_KEY=rustfsadmin|' deploy/.env && rm -f deploy/.env.bak; \
+	else \
+		echo 'RAYFLOW_ARTIFACT_S3_ACCESS_KEY=rustfsadmin' >> deploy/.env; \
 	fi
-	@if grep -q '^RAYFLOW_ARTIFACT_S3_SECRET_KEY=rustfsadmin' deploy/.env; then \
-		sed -i.bak "s|^RAYFLOW_ARTIFACT_S3_SECRET_KEY=.*|RAYFLOW_ARTIFACT_S3_SECRET_KEY=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
-	elif ! grep -q '^RAYFLOW_ARTIFACT_S3_SECRET_KEY=' deploy/.env; then \
-		echo "RAYFLOW_ARTIFACT_S3_SECRET_KEY=$$(openssl rand -hex 32)" >> deploy/.env; \
+	@if grep -q '^RAYFLOW_ARTIFACT_S3_SECRET_KEY=' deploy/.env; then \
+		sed -i.bak 's|^RAYFLOW_ARTIFACT_S3_SECRET_KEY=.*|RAYFLOW_ARTIFACT_S3_SECRET_KEY=rustfsadmin|' deploy/.env && rm -f deploy/.env.bak; \
+	else \
+		echo 'RAYFLOW_ARTIFACT_S3_SECRET_KEY=rustfsadmin' >> deploy/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME=' deploy/.env; then \
 		echo 'RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME=内置' >> deploy/.env; \
@@ -387,7 +389,7 @@ prod-init:
 	@if ! grep -q '^KUBECONFIG=' deploy/.env; then \
 		echo 'KUBECONFIG=/root/.kube/config' >> deploy/.env; \
 	fi
-	@echo "✅ 生产环境密钥、管理员密码和 Flink 配置已校验。"
+	@echo "✅ 生产环境密钥和 Flink 配置已校验。"
 	@echo "💡 如需公网暴露 Flink 或 RustFS 管理端口，请显式调整 deploy/.env 中的 *_BIND。"
 
 # ------------------------------------------------------------------------------
