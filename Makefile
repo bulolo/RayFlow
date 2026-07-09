@@ -38,6 +38,7 @@ FORCE ?= 0
 CLEAN_STALE ?= 1
 SETUP_FLINK_PAIMON_INTERACTIVE ?= auto
 SETUP_FLINK_PAIMON_HAS_VERSION_ARG := $(filter command line,$(origin FLINK_VERSION) $(origin PAIMON_VERSION) $(origin PAIMON_FLINK_MINOR) $(origin FLINK_CDC_VERSION) $(origin FLINK_KAFKA_CONNECTOR_VERSION) $(origin MYSQL_DRIVER_VERSION) $(origin FLINK_HADOOP_SHADED_VERSION))
+STALE_ENV_PATTERN := ^(CI|NEXT_PUBLIC_API_BASE_URL|RAYFLOW_API_PROXY_TARGET|RAYFLOW_PREVIEW_WAIT_TIMEOUT_MS|FLINK_REST_CONNECT_TIMEOUT_MS|FLINK_REST_READ_TIMEOUT_MS|FLINK_REST_SUBMIT_READ_TIMEOUT_MS|FLINK_SQL_RUNNER_JAR|RAYFLOW_PAIMON_BROWSER_CACHE_TTL_MS|RAYFLOW_PAIMON_BROWSER_OPERATION_TIMEOUT_MS|RAYFLOW_SCHEDULER_INSTANCE_ID|KUBECONFIG|RAYFLOW_WORKER_URL)=
 
 # ------------------------------------------------------------------------------
 # 帮助信息
@@ -154,7 +155,7 @@ dev-init:
 	elif ! grep -q '^REDIS_HOST=' backend/.env; then \
 		echo 'REDIS_HOST=redis' >> backend/.env; \
 	fi
-	@sed -E -i.bak '/^(CI|NEXT_PUBLIC_API_BASE_URL|RAYFLOW_API_PROXY_TARGET)=/d' backend/.env && rm -f backend/.env.bak
+	@sed -E -i.bak '/$(STALE_ENV_PATTERN)/d' backend/.env && rm -f backend/.env.bak
 	@if ! grep -q '^JWT_SECRET=' backend/.env; then \
 		echo 'JWT_SECRET=rayflow-dev-jwt-secret-at-least-32-bytes' >> backend/.env; \
 	elif grep -q '^JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' backend/.env; then \
@@ -239,12 +240,6 @@ dev-init:
 	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_IMAGE=' backend/.env; then \
 		echo 'RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.2.1' >> backend/.env; \
 	fi
-	@if ! grep -q '^FLINK_REST_READ_TIMEOUT_MS=' backend/.env; then \
-		echo 'FLINK_REST_READ_TIMEOUT_MS=120000' >> backend/.env; \
-	fi
-	@if ! grep -q '^KUBECONFIG=' backend/.env; then \
-		echo 'KUBECONFIG=/root/.kube/config' >> backend/.env; \
-	fi
 
 check-prod-env:
 	@if [ ! -f "deploy/.env" ]; then \
@@ -285,7 +280,7 @@ prod-init:
 	else \
 		echo 'REDIS_HOST=redis' >> deploy/.env; \
 	fi
-	@sed -E -i.bak '/^(CI|NEXT_PUBLIC_API_BASE_URL|RAYFLOW_API_PROXY_TARGET)=/d' deploy/.env && rm -f deploy/.env.bak
+	@sed -E -i.bak '/$(STALE_ENV_PATTERN)/d' deploy/.env && rm -f deploy/.env.bak
 	@if grep -q '^JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' deploy/.env; then \
 		sed -i.bak "s|^JWT_SECRET=.*|JWT_SECRET=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
 	elif ! grep -q '^JWT_SECRET=' deploy/.env; then \
@@ -380,9 +375,6 @@ prod-init:
 		sed -i.bak 's|^FLINK_LIB_DIR=.*|FLINK_LIB_DIR=./docker/flink/custom-lib|' deploy/.env && rm -f deploy/.env.bak; \
 	else \
 		echo 'FLINK_LIB_DIR=./docker/flink/custom-lib' >> deploy/.env; \
-	fi
-	@if ! grep -q '^KUBECONFIG=' deploy/.env; then \
-		echo 'KUBECONFIG=/root/.kube/config' >> deploy/.env; \
 	fi
 	@echo "✅ 生产环境密钥和 Flink 配置已校验。"
 	@echo "💡 如需公网暴露 Flink 或 RustFS 管理端口，请显式调整 deploy/.env 中的 *_BIND。"

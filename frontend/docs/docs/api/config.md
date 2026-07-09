@@ -23,8 +23,6 @@ RayFlow 应用服务通过 `.env` 文件注入环境变量。开发环境后端�
 | `RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD` | `admin123` | default 租户管理员密码。 |
 | `RAYFLOW_PREVIEW_CALLBACK_BASE_URL` | 开发环境默认 `http://backend:3000` | SQL 查询预览结果回传地址，要求 Flink 运行时侧可访问。 |
 | `RAYFLOW_PREVIEW_CALLBACK_TOKEN` | `rayflow-preview-token` | 查询预览内部回传鉴权 Token。 |
-| `RAYFLOW_PREVIEW_WAIT_TIMEOUT_MS` | `60000` | SQL 查询预览等待首批结果的超时时间。 |
-| `RAYFLOW_SCHEDULER_INSTANCE_ID` | `local` | 调度执行实例标识。 |
 
 ## Artifact S3
 
@@ -33,6 +31,7 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 | 变量 | 开发默认值 | 说明 |
 | --- | --- | --- |
 | `RAYFLOW_ARTIFACT_S3_ENDPOINT` | `http://rustfs:9000` | 后端访问 S3 的 Endpoint。 |
+| `RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT` | 开发环境需按宿主机地址配置 | K8s Application 作业访问 S3/RustFS 的 Endpoint，不能使用 Compose 内部服务名。 |
 | `RAYFLOW_ARTIFACT_S3_ACCESS_KEY` | `rustfsadmin` | S3 Access Key。 |
 | `RAYFLOW_ARTIFACT_S3_SECRET_KEY` | `rustfsadmin` | S3 Secret Key。 |
 | `RAYFLOW_ARTIFACT_S3_BUCKET` | `rayflow-artifacts` | JAR 资源 Bucket。 |
@@ -55,31 +54,17 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 | `FLINK_LIB_DIR` | `./deploy/docker/flink/custom-lib` | 内置 Flink 扩展 JAR 目录。Compose 会挂载到容器 `/opt/rayflow/flink-lib`，启动时复制 `*.jar` 到 `/opt/flink/lib`。 |
 | `FLINK_REST_PORT` | `8081` | 生产 Compose 暴露 Flink REST 端口。 |
 | `FLINK_SQL_GATEWAY_PORT` | `8083` | 生产 Compose 暴露 SQL Gateway 端口。 |
-| `FLINK_REST_CONNECT_TIMEOUT_MS` | `3000` | 后端访问 Flink REST API 的连接超时。 |
-| `FLINK_REST_READ_TIMEOUT_MS` | `120000` | 后端访问 Flink REST API 的读取超时。 |
-| `FLINK_REST_SUBMIT_READ_TIMEOUT_MS` | `300000` | 后端提交 Flink 作业时的读取超时，避免批任务启动较慢时过早中断。 |
-| `FLINK_SQL_RUNNER_JAR` | 空 | 可选，显式指定 RayFlow SQL Runner JAR 路径。一般开发环境无需配置。 |
 | `RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME` | `内置` | 系统启动时内置的 Flink 运行时名称。 |
 | `RAYFLOW_BUILTIN_FLINK_REST_URL` | `http://flink-jobmanager:8081` | 后端访问内置 Flink REST API 的地址。 |
 | `RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL` | `http://flink-sql-gateway:8083` | 后端访问内置 SQL Gateway 的地址。 |
 | `RAYFLOW_BUILTIN_FLINK_VERSION` | `2.2.1` | 内置 Flink 运行时版本。 |
 | `RAYFLOW_BUILTIN_FLINK_IMAGE` | `flink:2.2.1` | 内置 Flink 运行时镜像。 |
 
-## Paimon 浏览
-
-| 变量 | 默认值 | 说明 |
-| --- | --- | --- |
-| `RAYFLOW_PAIMON_BROWSER_CACHE_TTL_MS` | `10800000` | Paimon 元数据浏览缓存时长，默认 3 小时。缓存覆盖 Database、Table、Schema、表定义和文件目录。 |
-| `RAYFLOW_PAIMON_BROWSER_OPERATION_TIMEOUT_MS` | `30000` | Paimon Java API 浏览操作超时。 |
-
-手动刷新会带 `refresh=true` 绕过缓存。空 Database/Table 结果不会写入缓存，避免第一次打开空结果被缓存导致后续看不到数据。
-
 ## Kubernetes
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `RAYFLOW_KUBECONFIG_DIR` | `${HOME}/.kube` | 挂载给后端容器的 kubeconfig 目录。 |
-| `KUBECONFIG` | `/root/.kube/config` | 后端容器内读取的 kubeconfig 文件路径。 |
 
 ## 模型提供商
 
