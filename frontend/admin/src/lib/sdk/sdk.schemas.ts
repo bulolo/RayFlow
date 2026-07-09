@@ -761,7 +761,7 @@ export interface SchedulerVersionResponse {
 }
 
 export interface FlinkSqlValidateRequest {
-  clusterId: number;
+  clusterId?: number;
   sql: string;
 }
 
@@ -771,6 +771,18 @@ export interface FlinkSqlValidateResponse {
   line?: number;
   column?: number;
   statementCount?: number;
+  results?: FlinkSqlValidateResponseStatementResult[];
+}
+
+export interface FlinkSqlValidateResponseStatementResult {
+  index?: number;
+  type?: string;
+  sql?: string;
+  explain?: string;
+  error?: string;
+  parseTrue?: boolean;
+  explainTrue?: boolean;
+  explainTimeMs?: number;
 }
 
 export interface FlinkSqlPreviewRequest {

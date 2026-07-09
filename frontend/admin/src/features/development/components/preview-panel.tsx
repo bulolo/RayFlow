@@ -43,7 +43,16 @@ export function PreviewPanel({
     if (activeTab !== 'output' || isCollapsed) return;
     const node = outputRef.current;
     if (!node) return;
-    node.scrollTop = node.scrollHeight;
+    const scrollToBottom = () => {
+      node.scrollTop = node.scrollHeight;
+    };
+    scrollToBottom();
+    const frame = window.requestAnimationFrame(scrollToBottom);
+    const timer = window.setTimeout(scrollToBottom, 80);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [activeTab, isCollapsed, outputLoading, outputText]);
 
   function handleTabClick(tab: 'result' | 'output') {

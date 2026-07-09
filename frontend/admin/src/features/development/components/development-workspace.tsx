@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
 import {
+  type FlinkSqlValidateResponse,
   type FlinkJobRequest,
   useCancelFlinkJob,
   useCreateFlinkJob,
@@ -92,6 +93,35 @@ function opsRuntimeModeFilterLabel(filter: OpsRuntimeModeFilter) {
   return filter === 'all' ? '全部' : runtimeModeLabel(filter);
 }
 
+function formatSqlCheckOutput(result: FlinkSqlValidateResponse) {
+  const lines: string[] = [];
+  lines.push(`SQL 检查${result.valid ? '通过' : '失败'}`);
+  if (result.message) lines.push(result.message);
+  lines.push(`语句数: ${result.statementCount ?? result.results?.length ?? 0}`);
+  lines.push('');
+
+  for (const item of result.results ?? []) {
+    const parseOk = item.parseTrue ? '通过' : '失败';
+    const explainOk = item.explainTrue ? '通过' : '失败';
+    lines.push(`[#${item.index ?? '-'}] ${item.type ?? 'SQL'}  语法: ${parseOk}  逻辑: ${explainOk}  耗时: ${item.explainTimeMs ?? 0}ms`);
+    if (item.sql) {
+      lines.push('SQL:');
+      lines.push(item.sql);
+    }
+    if (item.explain) {
+      lines.push('Plan:');
+      lines.push(item.explain);
+    }
+    if (item.error) {
+      lines.push('Error:');
+      lines.push(item.error);
+    }
+    lines.push('');
+  }
+
+  return lines.join('\n').trim();
+}
+
 export function DevelopmentWorkspace({
   selectedJobId: controlledSelectedJobId,
   onSelectedJobChange,
@@ -111,6 +141,7 @@ export function DevelopmentWorkspace({
   const [previewTab, setPreviewTab] = useState<'result' | 'output'>('result');
   const previousSelectedJobIdRef = useRef<number | null | undefined>(undefined);
   const [jobSearch, setJobSearch] = useState('');
+  const [sqlCheckOutputText, setSqlCheckOutputText] = useState('');
   const {
     debouncedOpsJobNameKeyword,
     debouncedOpsTagKeyword,
@@ -446,6 +477,7 @@ export function DevelopmentWorkspace({
       resetDraftOutput();
     }
     setSqlValidationDiagnostic(null);
+    setSqlCheckOutputText('');
   }, [firstClusterId, resetDraftOutput, selectedJob, setPreviewData]);
 
   // This keeps local optimistic group overrides aligned with the latest server snapshot.
@@ -486,15 +518,12 @@ export function DevelopmentWorkspace({
   function handleDraftChange(nextDraft: FlinkJobRequest) {
     if (nextDraft.content !== draft.content) {
       setSqlValidationDiagnostic(null);
+      setSqlCheckOutputText('');
     }
     setDraft(nextDraft);
   }
 
   async function handleValidateSql() {
-    if (!draft.clusterId) {
-      toast.error('请先选择 Flink 运行时');
-      return;
-    }
     if (!draft.content?.trim()) {
       toast.error('请输入 SQL 内容');
       return;
@@ -506,19 +535,23 @@ export function DevelopmentWorkspace({
           sql: draft.content,
         },
       });
+      setSqlCheckOutputText(formatSqlCheckOutput(result));
+      setPreviewTab('output');
+      if (previewHeight < 180) setPreviewHeight(260);
       if (result.valid) {
         setSqlValidationDiagnostic(null);
-        toast.success(result.message || `SQL 校验通过，共 ${result.statementCount ?? 0} 条语句`);
+        toast.success(result.message || `SQL 检查通过，共 ${result.statementCount ?? 0} 条语句`);
         return;
       }
+      const firstError = result.results?.find((item) => !item.parseTrue || !item.explainTrue);
       setSqlValidationDiagnostic({
         line: result.line ?? 1,
         column: result.column ?? 1,
-        message: result.message || 'SQL 校验失败',
+        message: firstError?.error || result.message || 'SQL 检查失败',
       });
-      toast.error(result.message || 'SQL 校验失败');
+      toast.error(result.message || 'SQL 检查失败');
     } catch (error) {
-      toast.error(getErrorMessage(error, 'SQL 校验失败'));
+      toast.error(getErrorMessage(error, 'SQL 检查失败'));
     }
   }
 
@@ -684,11 +717,13 @@ export function DevelopmentWorkspace({
           onOpsRuntimeModeFilterChange={handleOpsRuntimeModeFilterChange}
           onOpsTypeFilterChange={handleOpsTypeFilterChange}
           onPreview={() => {
+            setSqlCheckOutputText('');
             setPreviewTab('result');
             void handlePreview(previewHeight);
           }}
           onPreviewResizeStart={startVerticalResize}
           onRun={async () => {
+            setSqlCheckOutputText('');
             setPreviewTab('output');
             if (previewHeight < 140) setPreviewHeight(224);
             await runWithOutput(handleRun);
@@ -722,8 +757,8 @@ export function DevelopmentWorkspace({
           previewData={previewData}
           previewHeight={previewHeight}
           previewLoading={previewLoading}
-          previewOutputLoading={previewOutputLoading}
-          previewOutputText={previewOutputText}
+          previewOutputLoading={validateSql.isPending || (!sqlCheckOutputText && previewOutputLoading)}
+          previewOutputText={sqlCheckOutputText || previewOutputText}
           previewTab={previewTab}
           rightPanelTab={rightPanelTab}
           saveDisabled={!selectedJob || saving}

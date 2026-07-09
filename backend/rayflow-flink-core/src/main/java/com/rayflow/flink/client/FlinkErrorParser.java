@@ -18,27 +18,11 @@ public class FlinkErrorParser {
             return "未知错误";
         }
 
-        String body = null;
-        Throwable current = e;
-        while (current != null) {
-            if (current instanceof HttpStatusCodeException) {
-                body = ((HttpStatusCodeException) current).getResponseBodyAsString();
-                break;
-            }
-            current = current.getCause();
-        }
-
+        String body = findFlinkErrorBody(e);
         if (body != null && !body.isBlank()) {
-            try {
-                JsonNode node = objectMapper.readTree(body);
-                if (node.has("errors")) {
-                    JsonNode errorsNode = node.get("errors");
-                    if (errorsNode.isArray() && errorsNode.size() > 0) {
-                        String stackTrace = errorsNode.get(0).asText();
-                        return extractRootCause(stackTrace);
-                    }
-                }
-            } catch (Exception ignored) {
+            String parsed = parseFlinkErrorBody(body);
+            if (parsed != null && !parsed.isBlank()) {
+                return parsed;
             }
         }
 
@@ -51,12 +35,9 @@ public class FlinkErrorParser {
                 if (jsonEnd > jsonStart) {
                     try {
                         String potentialJson = rawMessage.substring(jsonStart, jsonEnd + 1);
-                        JsonNode node = objectMapper.readTree(potentialJson);
-                        if (node.has("errors")) {
-                            JsonNode errorsNode = node.get("errors");
-                            if (errorsNode.isArray() && errorsNode.size() > 0) {
-                                return extractRootCause(errorsNode.get(0).asText());
-                            }
+                        String parsed = parseFlinkErrorBody(potentialJson);
+                        if (parsed != null && !parsed.isBlank()) {
+                            return parsed;
                         }
                     } catch (Exception ignored) {
                     }
@@ -142,6 +123,44 @@ public class FlinkErrorParser {
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    private static String parseFlinkErrorBody(String body) {
+        try {
+            JsonNode node = objectMapper.readTree(body);
+            if (!node.has("errors")) {
+                return null;
+            }
+            JsonNode errorsNode = node.get("errors");
+            if (!errorsNode.isArray() || errorsNode.isEmpty()) {
+                return null;
+            }
+            String fallback = null;
+            for (int i = errorsNode.size() - 1; i >= 0; i--) {
+                String rootCause = extractRootCause(errorsNode.get(i).asText());
+                if (rootCause == null || rootCause.isBlank()) {
+                    continue;
+                }
+                if (fallback == null) {
+                    fallback = rootCause;
+                }
+                if (!isGenericGatewayError(rootCause)) {
+                    return rootCause;
+                }
+            }
+            return fallback;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static boolean isGenericGatewayError(String message) {
+        String normalized = message == null ? "" : message.trim().toLowerCase();
+        return normalized.equals("internal server error.")
+                || normalized.equals("internal server error")
+                || normalized.equals("failed to fetchresults.")
+                || normalized.equals("failed to fetchresults")
+                || normalized.startsWith("failed to execute the operation");
     }
 
     private static String extractRootCause(String stackTrace) {

@@ -923,6 +923,144 @@ WHERE NOT EXISTS (
       AND j.tenant_id = :default_tenant_id
   );
 
+-- Demo: SQL 检查失败示例
+UPDATE rf_flink_job
+SET
+  cluster_id = :platform_cluster_id,
+  job_type = 'SQL',
+  runtime_mode = 'STREAMING',
+  job_group = 'demo/check',
+  submit_type = 'REST',
+  execution_mode = 'standalone',
+  status = 'CREATED',
+  content = $$
+-- SQL 检查失败示例
+-- 点击编辑器「检查」按钮，内置 Flink SQL Gateway 会在 EXPLAIN INSERT 阶段报错。
+-- 失败原因：INSERT SELECT 引用了 demo_check_source 中不存在的 missing_amount 字段。
+
+CREATE TEMPORARY TABLE demo_check_source (
+  order_id BIGINT,
+  user_id INT,
+  amount DOUBLE
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '1',
+  'fields.order_id.kind' = 'sequence',
+  'fields.order_id.start' = '1',
+  'fields.order_id.end' = '1000',
+  'fields.user_id.min' = '100',
+  'fields.user_id.max' = '999',
+  'fields.amount.min' = '1.0',
+  'fields.amount.max' = '100.0'
+);
+
+CREATE TEMPORARY TABLE demo_check_sink (
+  order_id BIGINT,
+  missing_amount DOUBLE
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO demo_check_sink
+SELECT
+  order_id,
+  missing_amount
+FROM demo_check_source;
+$$,
+  args = '',
+  flink_config = $$
+{
+  "pipeline.name": "rayflow-check-error-demo",
+  "table.exec.resource.default-parallelism": "1"
+}
+$$,
+  parallelism = 1,
+  savepoint_path = NULL,
+  description = 'SQL 检查失败示例：引用不存在字段，用于验证检查面板错误提示',
+  job_tags = 'demo,check,error',
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE job_name = 'flink-sql-check-error-demo'
+  AND tenant_id = :default_tenant_id;
+
+INSERT INTO rf_flink_job (
+  job_name,
+  job_group,
+  job_type,
+  runtime_mode,
+  execution_mode,
+  cluster_id,
+  submit_type,
+  status,
+  content,
+  args,
+  flink_config,
+  parallelism,
+  description,
+  job_tags,
+  tenant_id
+)
+SELECT
+  'flink-sql-check-error-demo',
+  'demo/check',
+  'SQL',
+  'STREAMING',
+  'standalone',
+  :platform_cluster_id,
+  'REST',
+  'CREATED',
+  $$
+-- SQL 检查失败示例
+-- 点击编辑器「检查」按钮，内置 Flink SQL Gateway 会在 EXPLAIN INSERT 阶段报错。
+-- 失败原因：INSERT SELECT 引用了 demo_check_source 中不存在的 missing_amount 字段。
+
+CREATE TEMPORARY TABLE demo_check_source (
+  order_id BIGINT,
+  user_id INT,
+  amount DOUBLE
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '1',
+  'fields.order_id.kind' = 'sequence',
+  'fields.order_id.start' = '1',
+  'fields.order_id.end' = '1000',
+  'fields.user_id.min' = '100',
+  'fields.user_id.max' = '999',
+  'fields.amount.min' = '1.0',
+  'fields.amount.max' = '100.0'
+);
+
+CREATE TEMPORARY TABLE demo_check_sink (
+  order_id BIGINT,
+  missing_amount DOUBLE
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO demo_check_sink
+SELECT
+  order_id,
+  missing_amount
+FROM demo_check_source;
+$$,
+  '',
+  $$
+{
+  "pipeline.name": "rayflow-check-error-demo",
+  "table.exec.resource.default-parallelism": "1"
+}
+$$,
+  1,
+  'SQL 检查失败示例：引用不存在字段，用于验证检查面板错误提示',
+  'demo,check,error',
+  :default_tenant_id
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_job j
+    WHERE j.job_name = 'flink-sql-check-error-demo'
+      AND j.tenant_id = :default_tenant_id
+  );
+
 -- Demo: K8s Application SQL 镜像发布示例
 UPDATE rf_flink_job
 SET
