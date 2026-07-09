@@ -106,10 +106,10 @@ def set_version(version):
     # 5. 静态站点生产 Compose 的默认镜像 tag
     if update_file(
         'deploy/docker-compose.static.yml',
-        r'DOCKER_IMAGE_TAG:-[^}]+',
-        f'DOCKER_IMAGE_TAG:-{v_num}',
+        r'RAYFLOW_STATIC_IMAGE_TAG:-[^}]+',
+        f'RAYFLOW_STATIC_IMAGE_TAG:-{v_num}',
     ):
-        print(f"✅ Updated: deploy/docker-compose.static.yml (DOCKER_IMAGE_TAG fallback → {v_num})")
+        print(f"✅ Updated: deploy/docker-compose.static.yml (RAYFLOW_STATIC_IMAGE_TAG fallback → {v_num})")
 
     print(f"\n🎉 Done. RayFlow version is now successfully set to {v_num}")
 

@@ -259,7 +259,7 @@ RayFlow 当前已经有一条可复用的 SQL 物理执行链路：
 | 文档计划落地 | 已完成 | 本文档 |
 | 后端实现 | 已完成 | 统一 preview runner、结果回传、fat jar 均已落地 |
 | 前端适配 | 已完成 | 预览类型、提示文案、截断提示已接入 |
-| 环境配置 | 已完成 | 已补 callback 配置与文档说明 |
+| 环境配置 | 已完成 | 已移除跨服务 callback 配置，预览结果走系统内置链路 |
 | SDK 同步 | 已完成 | 已执行 `make gen-sdk`，OpenAPI 与 SDK 已更新 |
 
 ## 下一步
@@ -268,5 +268,4 @@ RayFlow 当前已经有一条可复用的 SQL 物理执行链路：
    - `SELECT`
    - `WITH ... SELECT ...`
    - 单条 `INSERT INTO ... SELECT ...`
-2. 在外部 Flink 运行时场景下，补齐可达的 `RAYFLOW_PREVIEW_CALLBACK_BASE_URL`
-3. 后续如要继续对齐 Dinky，再扩展多 `INSERT` / `statement set` / 流式预览
+2. 后续如要继续对齐 Dinky，再扩展多 `INSERT` / `statement set` / 流式预览

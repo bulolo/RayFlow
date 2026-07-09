@@ -117,8 +117,8 @@ make dev-clean
 生产 Compose 默认只把 RustFS API、RustFS Console、Flink REST、Flink SQL Gateway 绑定到 `127.0.0.1`，避免这些管理端口直接暴露到外部网络。如果需要让其他机器或外部 K8s Pod 访问这些端口，在 `deploy/.env` 中设置对应监听地址：
 
 ```env
-RUSTFS_API_BIND=0.0.0.0
-RUSTFS_CONSOLE_BIND=0.0.0.0
+RAYFLOW_RUSTFS_API_BIND=0.0.0.0
+RAYFLOW_RUSTFS_CONSOLE_BIND=0.0.0.0
 RAYFLOW_FLINK_REST_BIND=0.0.0.0
 RAYFLOW_FLINK_SQL_GATEWAY_BIND=0.0.0.0
 ```

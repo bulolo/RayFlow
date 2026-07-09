@@ -96,7 +96,7 @@ make setup-flink-paimon
 Press Enter to accept defaults when prompted. For non-interactive settings:
 
 ```bash
-make setup-flink-paimon FLINK_VERSION=2.2 PAIMON_VERSION=1.4.2
+make setup-flink-paimon RAYFLOW_FLINK_VERSION=2.2 RAYFLOW_PAIMON_VERSION=1.4.2
 ```
 
 ### 4. Start Development Environment

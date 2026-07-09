@@ -6,11 +6,11 @@ services:
     build:
       context: ../frontend/docs
       dockerfile: Dockerfile.prod
-    image: ccr.ccs.tencentyun.com/rayflow/rayflow-docs:${DOCKER_IMAGE_TAG:-1.0.0}
+    image: ccr.ccs.tencentyun.com/rayflow/rayflow-docs:${RAYFLOW_STATIC_IMAGE_TAG:-1.0.0}
     container_name: rayflow_docs
     restart: unless-stopped
     ports:
-      - "${DOCS_PORT:-8003}:80"
+      - "${RAYFLOW_DOCS_PORT:-8003}:80"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost/"]
       interval: 30s
@@ -36,12 +36,12 @@ services:
       context: ../frontend/website
       dockerfile: Dockerfile.prod
       args:
-        - NEXT_PUBLIC_DOCS_URL=${NEXT_PUBLIC_DOCS_URL:-http://localhost:8003}
-    image: ccr.ccs.tencentyun.com/rayflow/rayflow-website:${DOCKER_IMAGE_TAG:-1.0.0}
+        - NEXT_PUBLIC_DOCS_URL=${RAYFLOW_WEBSITE_DOCS_URL:-http://localhost:8003}
+    image: ccr.ccs.tencentyun.com/rayflow/rayflow-website:${RAYFLOW_STATIC_IMAGE_TAG:-1.0.0}
     container_name: rayflow_website
     restart: unless-stopped
     ports:
-      - "${WEBSITE_PORT:-8004}:80"
+      - "${RAYFLOW_WEBSITE_PORT:-8004}:80"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost/"]
       interval: 30s

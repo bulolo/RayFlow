@@ -268,7 +268,7 @@ Flink Shaded Hadoop 版本 [2.8.3-10.0]:
 非交互指定版本线，脚本会解析到该线最新 patch，并将精确版本写入 `backend/.env`：
 
 ```bash
-make setup-flink-paimon FLINK_VERSION=2.1 PAIMON_VERSION=1.4.2
+make setup-flink-paimon RAYFLOW_FLINK_VERSION=2.1 RAYFLOW_PAIMON_VERSION=1.4.2
 ```
 
 例如当前 Maven 元数据中 `2.2 -> 2.2.1`、`2.1 -> 2.1.3`。脚本会自动推导 Paimon Flink 适配线，例如 `2.1.3 -> paimon-flink-2.1`，并按需清理旧版本托管依赖，避免 Flink 同时加载不兼容 jar。
@@ -525,7 +525,7 @@ https://repo1.maven.org/maven2
 
 ### Flink 启动后没有加载 custom-lib 里的 jar
 
-确认 `FLINK_LIB_DIR` 指向：
+确认 `RAYFLOW_FLINK_LIB_DIR` 指向：
 
 ```text
 ./deploy/docker/flink/custom-lib

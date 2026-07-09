@@ -36,6 +36,10 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 | `RAYFLOW_LAKE_S3_BUCKET` | `rayflow-lake` | 流湖测试数据 Bucket。 |
 | `RAYFLOW_ARTIFACT_S3_REGION` | `us-east-1` | S3 Region。 |
 | `RAYFLOW_ARTIFACT_S3_PATH_STYLE` | `true` | 是否使用 path-style S3 访问方式。 |
+| `RAYFLOW_RUSTFS_API_BIND` | `127.0.0.1` | 生产 Compose 内置 RustFS API 监听地址；需要外部访问时设为 `0.0.0.0` 或内网 IP。 |
+| `RAYFLOW_RUSTFS_API_PORT` | `9000` | 生产 Compose 内置 RustFS API 宿主机端口。 |
+| `RAYFLOW_RUSTFS_CONSOLE_BIND` | `127.0.0.1` | 生产 Compose 内置 RustFS Console 监听地址；需要外部访问时设为 `0.0.0.0` 或内网 IP。 |
+| `RAYFLOW_RUSTFS_CONSOLE_PORT` | `9001` | 生产 Compose 内置 RustFS Console 宿主机端口。 |
 
 `RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT` 的典型场景是“控制面在 Compose，计算作业在 K8s”：后端和 Compose 内置 Flink 可以通过 `http://rustfs:9000` 访问 RustFS，但 K8s Pod 不在 Compose 网络内，不能解析 `rustfs` 这个服务名。此时需要把 RustFS 通过 NodePort、LoadBalancer、Ingress 或宿主机可达地址暴露给 K8s，再把该地址填到 `RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT`。开发环境 `make dev-init` 会自动探测本机默认网卡 IP 并写入 `http://<本机IP>:9010`；如果切换网络导致 IP 变化，重新执行 `make dev-init` 即可刷新。生产环境不会自动写入该变量。如果 RayFlow、Flink 和 RustFS 都在同一个 Compose 内，或都在同一个 K8s 集群内且使用集群内 Service，就不需要配置该变量。
 
@@ -51,9 +55,11 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 | `RAYFLOW_MYSQL_DRIVER_VERSION` | `8.0.27` | MySQL JDBC 驱动版本。 |
 | `RAYFLOW_FLINK_HADOOP_SHADED_VERSION` | `2.8.3-10.0` | Flink shaded Hadoop filesystem 依赖版本。 |
 | `RAYFLOW_FLINK_IMAGE` | `flink:2.2.1` | 开发环境内置 Flink 镜像。 |
-| `RAYFLOW_FLINK_LIB_DIR` | `./deploy/docker/flink/custom-lib` | 内置 Flink 扩展 JAR 目录。Compose 会挂载到容器 `/opt/rayflow/flink-lib`，启动时复制 `*.jar` 到 `/opt/flink/lib`。 |
+| `RAYFLOW_FLINK_LIB_DIR` | Compose 默认值 | 内置 Flink 扩展 JAR 目录。开发默认 `./deploy/docker/flink/custom-lib`，生产默认 `./docker/flink/custom-lib`；一般不需要写入 `.env`。 |
 | `RAYFLOW_FLINK_REST_PORT` | `8081` | 生产 Compose 暴露 Flink REST 端口。 |
 | `RAYFLOW_FLINK_SQL_GATEWAY_PORT` | `8083` | 生产 Compose 暴露 SQL Gateway 端口。 |
+| `RAYFLOW_FLINK_REST_BIND` | `127.0.0.1` | 生产 Compose 暴露 Flink REST 的监听地址；需要外部访问时设为 `0.0.0.0` 或内网 IP。 |
+| `RAYFLOW_FLINK_SQL_GATEWAY_BIND` | `127.0.0.1` | 生产 Compose 暴露 SQL Gateway 的监听地址；需要外部访问时设为 `0.0.0.0` 或内网 IP。 |
 | `RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME` | `内置` | 系统启动时内置的 Flink 运行时名称。 |
 | `RAYFLOW_BUILTIN_FLINK_REST_URL` | `http://flink-jobmanager:8081` | 后端访问内置 Flink REST API 的地址。 |
 | `RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL` | `http://flink-sql-gateway:8083` | 后端访问内置 SQL Gateway 的地址。 |
@@ -75,6 +81,10 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 | `CI` | `true` | Admin 容器安装和构建时使用的 CI 标识。 |
 | `NEXT_PUBLIC_API_BASE_URL` | 空 | Admin 请求 API 的基础路径。为空时走同源反向代理，包括 `/api/health`。 |
 | `RAYFLOW_API_PROXY_TARGET` | `http://127.0.0.1:3000` | 仅 Next 服务端使用的同源代理目标。Docker Compose 环境应设为 `http://backend:3000`。 |
+| `RAYFLOW_STATIC_IMAGE_TAG` | `1.0.0` | 静态站点 Compose 使用的 Docs/Website 镜像标签。 |
+| `RAYFLOW_DOCS_PORT` | `8003` | 静态 Docs 站点宿主机端口。 |
+| `RAYFLOW_WEBSITE_PORT` | `8004` | 静态 Website 站点宿主机端口。 |
+| `RAYFLOW_WEBSITE_DOCS_URL` | `http://localhost:8003` | Website 构建时注入的 Docs 访问地址。 |
 
 ## SDK 生成
 
