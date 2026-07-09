@@ -30,6 +30,11 @@ public class FlinkClusterResponse {
     private String kubeConfigRef;
     private String podTemplate;
     private Integer defaultParallelism;
+    private String defaultJobManagerMemory;
+    private Double defaultJobManagerCpu;
+    private String defaultTaskManagerMemory;
+    private Double defaultTaskManagerCpu;
+    private Integer defaultTaskSlots;
     private String checkpointDir;
     private String savepointDir;
     private String clusterScope;
@@ -56,6 +61,11 @@ public class FlinkClusterResponse {
                 .kubeConfigRef(cluster.getKubeConfigRef())
                 .podTemplate(cluster.getPodTemplate())
                 .defaultParallelism(cluster.getDefaultParallelism())
+                .defaultJobManagerMemory(cluster.getDefaultJobManagerMemory())
+                .defaultJobManagerCpu(cluster.getDefaultJobManagerCpu())
+                .defaultTaskManagerMemory(cluster.getDefaultTaskManagerMemory())
+                .defaultTaskManagerCpu(cluster.getDefaultTaskManagerCpu())
+                .defaultTaskSlots(cluster.getDefaultTaskSlots())
                 .checkpointDir(cluster.getCheckpointDir())
                 .savepointDir(cluster.getSavepointDir())
                 .clusterScope(cluster.getClusterScope())

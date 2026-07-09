@@ -41,12 +41,16 @@ import type {
   FlinkJobResponse,
   FlinkJobVersionRequest,
   FlinkJobVersionResponse,
+  FlinkK8sDiagnosticsResponse,
   FlinkSavepointRecordResponse,
   FlinkSavepointResponse,
   GetFlinkCheckpoints400,
   GetFlinkCheckpoints500,
   GetFlinkJob400,
   GetFlinkJob500,
+  GetFlinkK8sDiagnostics400,
+  GetFlinkK8sDiagnostics500,
+  GetFlinkK8sDiagnosticsParams,
   ListFlinkJobExecutions400,
   ListFlinkJobExecutions500,
   ListFlinkJobVersions400,
@@ -59,6 +63,8 @@ import type {
   PageResponseFlinkJobResponse,
   PublishFlinkJob400,
   PublishFlinkJob500,
+  RetryFlinkJobVersionImageBuild400,
+  RetryFlinkJobVersionImageBuild500,
   SavepointRequest,
   StartFlinkJob400,
   StartFlinkJob500,
@@ -860,6 +866,78 @@ export const useCancelFlinkJob = <TError = CancelFlinkJob400 | CancelFlinkJob500
       > => {
       return useMutation(getCancelFlinkJobMutationOptions(options), queryClient);
     }
+    export const getRetryFlinkJobVersionImageBuildUrl = (id: number,
+    versionId: number,) => {
+
+
+
+
+  return `/api/flink/jobs/${id}/versions/${versionId}:retryImageBuild`
+}
+
+/**
+ * @summary 重试 K8s 作业版本镜像构建
+ */
+export const retryFlinkJobVersionImageBuild = async (id: number,
+    versionId: number, options?: RequestInit): Promise<FlinkJobVersionResponse> => {
+
+  return customFetch<FlinkJobVersionResponse>(getRetryFlinkJobVersionImageBuildUrl(id,versionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetryFlinkJobVersionImageBuildMutationOptions = <TError = RetryFlinkJobVersionImageBuild400 | RetryFlinkJobVersionImageBuild500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryFlinkJobVersionImageBuild>>, TError,{id: number;versionId: number}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof retryFlinkJobVersionImageBuild>>, TError,{id: number;versionId: number}, TContext> => {
+
+const mutationKey = ['retryFlinkJobVersionImageBuild'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryFlinkJobVersionImageBuild>>, {id: number;versionId: number}> = (props) => {
+          const {id,versionId} = props ?? {};
+
+          return  retryFlinkJobVersionImageBuild(id,versionId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryFlinkJobVersionImageBuildMutationResult = NonNullable<Awaited<ReturnType<typeof retryFlinkJobVersionImageBuild>>>
+
+    export type RetryFlinkJobVersionImageBuildMutationError = RetryFlinkJobVersionImageBuild400 | RetryFlinkJobVersionImageBuild500
+
+    /**
+ * @summary 重试 K8s 作业版本镜像构建
+ */
+export const useRetryFlinkJobVersionImageBuild = <TError = RetryFlinkJobVersionImageBuild400 | RetryFlinkJobVersionImageBuild500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryFlinkJobVersionImageBuild>>, TError,{id: number;versionId: number}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retryFlinkJobVersionImageBuild>>,
+        TError,
+        {id: number;versionId: number},
+        TContext
+      > => {
+      return useMutation(getRetryFlinkJobVersionImageBuildMutationOptions(options), queryClient);
+    }
     export const getListFlinkJobVersionsUrl = (id: number,) => {
 
 
@@ -1049,6 +1127,121 @@ export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFli
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListFlinkSavepointsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetFlinkK8sDiagnosticsUrl = (id: number,
+    params?: GetFlinkK8sDiagnosticsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/flink/jobs/${id}/k8s-diagnostics?${stringifiedParams}` : `/api/flink/jobs/${id}/k8s-diagnostics`
+}
+
+/**
+ * @summary 查询 K8s Application 诊断信息
+ */
+export const getFlinkK8sDiagnostics = async (id: number,
+    params?: GetFlinkK8sDiagnosticsParams, options?: RequestInit): Promise<FlinkK8sDiagnosticsResponse> => {
+
+  return customFetch<FlinkK8sDiagnosticsResponse>(getGetFlinkK8sDiagnosticsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFlinkK8sDiagnosticsQueryKey = (id: number,
+    params?: GetFlinkK8sDiagnosticsParams,) => {
+    return [
+    `/api/flink/jobs/${id}/k8s-diagnostics`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetFlinkK8sDiagnosticsQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics500>(id: number,
+    params?: GetFlinkK8sDiagnosticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFlinkK8sDiagnosticsQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>> = ({ signal }) => getFlinkK8sDiagnostics(id,params, { signal });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFlinkK8sDiagnosticsQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>>
+export type GetFlinkK8sDiagnosticsQueryError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics500
+
+
+export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics500>(
+ id: number,
+    params: undefined |  GetFlinkK8sDiagnosticsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>,
+          TError,
+          Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics500>(
+ id: number,
+    params?: GetFlinkK8sDiagnosticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>,
+          TError,
+          Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>
+        > , 'initialData'
+      >, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics500>(
+ id: number,
+    params?: GetFlinkK8sDiagnosticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError, TData>>, }
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 查询 K8s Application 诊断信息
+ */
+
+export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics500>(
+ id: number,
+    params?: GetFlinkK8sDiagnosticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFlinkK8sDiagnosticsQueryOptions(id,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

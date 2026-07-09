@@ -18,6 +18,7 @@ import com.rayflow.server.model.entity.FlinkJobExecution;
 import com.rayflow.server.model.entity.FlinkJobVersion;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
 import com.rayflow.server.model.response.flink.FlinkJobVersionResponse;
+import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import com.rayflow.server.service.submit.RestFlinkJobSubmitter;
 import com.rayflow.server.service.submit.SqlGatewayFlinkJobSubmitter;
@@ -137,6 +138,43 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
         return job;
+    }
+
+    public FlinkK8sDiagnosticsResponse getK8sDiagnostics(Long id, Long executionId) {
+        FlinkJob job = getRequired(id);
+        if (job.getClusterId() == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业未绑定 Flink 运行时");
+        }
+        FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
+        if (!isK8sApplicationCluster(cluster)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前作业不是 K8s Application 运行时");
+        }
+        String deploymentName = resolveK8sDeploymentName(job, executionId);
+        if (!StringUtils.hasText(deploymentName)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到可诊断的 FlinkDeployment 名称，请先运行 K8s Application 作业");
+        }
+        return k8sOperatorApplicationSubmitter.diagnose(cluster, deploymentName, job.getId());
+    }
+
+    private String resolveK8sDeploymentName(FlinkJob job, Long executionId) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        if (executionId != null) {
+            FlinkJobExecution execution = flinkJobExecutionService.getById(executionId);
+            if (execution == null
+                    || !job.getId().equals(execution.getJobId())
+                    || !tenantId.equals(execution.getTenantId())) {
+                throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到作业执行记录");
+            }
+            return execution.getFlinkJobId();
+        }
+        if (StringUtils.hasText(job.getFlinkJobId())) {
+            return job.getFlinkJobId();
+        }
+        return flinkJobExecutionService.listByJob(job.getId(), tenantId, 1).stream()
+                .map(FlinkJobExecution::getFlinkJobId)
+                .filter(StringUtils::hasText)
+                .findFirst()
+                .orElse(null);
     }
 
     /**
@@ -331,6 +369,11 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         payload.put("versionId", version == null ? null : version.getId());
         payload.put("versionName", version == null ? "草稿" : version.getVersionName());
         payload.put("parallelism", job.getParallelism());
+        payload.put("jobManagerMemory", job.getJobManagerMemory());
+        payload.put("jobManagerCpu", job.getJobManagerCpu());
+        payload.put("taskManagerMemory", job.getTaskManagerMemory());
+        payload.put("taskManagerCpu", job.getTaskManagerCpu());
+        payload.put("taskSlots", job.getTaskSlots());
         payload.put("savepointPath", job.getSavepointPath());
         payload.put("args", job.getArgs());
         payload.put("flinkConfig", job.getFlinkConfig());
@@ -370,6 +413,11 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         runtime.setArgs(source.getArgs());
         runtime.setFlinkConfig(source.getFlinkConfig());
         runtime.setParallelism(source.getParallelism());
+        runtime.setJobManagerMemory(source.getJobManagerMemory());
+        runtime.setJobManagerCpu(source.getJobManagerCpu());
+        runtime.setTaskManagerMemory(source.getTaskManagerMemory());
+        runtime.setTaskManagerCpu(source.getTaskManagerCpu());
+        runtime.setTaskSlots(source.getTaskSlots());
         runtime.setSavepointPath(source.getSavepointPath());
         runtime.setApplicationImage(source.getApplicationImage());
         runtime.setJarUri(source.getJarUri());
@@ -629,6 +677,32 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 .toList();
     }
 
+    public FlinkJobVersionResponse retryVersionImageBuild(Long jobId, Long versionId) {
+        FlinkJob job = getRequired(jobId);
+        FlinkJobVersion version = flinkJobVersionMapper.selectOne(new LambdaQueryWrapper<FlinkJobVersion>()
+                .eq(FlinkJobVersion::getId, versionId)
+                .eq(FlinkJobVersion::getJobId, job.getId())
+                .eq(FlinkJobVersion::getTenantId, job.getTenantId())
+                .last("LIMIT 1"));
+        if (version == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到作业版本");
+        }
+        if (!"FAILED".equalsIgnoreCase(version.getImagePublishStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "只有镜像构建失败的版本才能重试");
+        }
+        FlinkJob snapshot = readSnapshot(version, job);
+        String buildTaskId = flinkJobImagePublisher.submitBuild(snapshot, version.getVersionNo());
+        if (!StringUtils.hasText(buildTaskId)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前版本不是 K8s Application 镜像发布版本，无法重试构建");
+        }
+        version.setImagePublishStatus("BUILDING");
+        version.setImageBuildTaskId(buildTaskId);
+        version.setImageUri(null);
+        version.setImageDigest(null);
+        flinkJobVersionMapper.updateById(version);
+        return FlinkJobVersionResponse.from(version);
+    }
+
     private void pruneJobVersions(Long jobId, Long tenantId, int retention) {
         List<Long> retainedIds = flinkJobVersionMapper.selectList(new LambdaQueryWrapper<FlinkJobVersion>()
                         .select(FlinkJobVersion::getId)
@@ -712,6 +786,11 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             job.setArgs(snapshot.getArgs());
             job.setFlinkConfig(snapshot.getFlinkConfig());
             job.setParallelism(snapshot.getParallelism());
+            job.setJobManagerMemory(snapshot.getJobManagerMemory());
+            job.setJobManagerCpu(snapshot.getJobManagerCpu());
+            job.setTaskManagerMemory(snapshot.getTaskManagerMemory());
+            job.setTaskManagerCpu(snapshot.getTaskManagerCpu());
+            job.setTaskSlots(snapshot.getTaskSlots());
             job.setSavepointPath(snapshot.getSavepointPath());
             job.setApplicationImage(snapshot.getApplicationImage());
             job.setJarUri(snapshot.getJarUri());
@@ -745,6 +824,11 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 && java.util.Objects.equals(current.getArgs(), snapshot.getArgs())
                 && java.util.Objects.equals(current.getFlinkConfig(), snapshot.getFlinkConfig())
                 && java.util.Objects.equals(current.getParallelism(), snapshot.getParallelism())
+                && java.util.Objects.equals(current.getJobManagerMemory(), snapshot.getJobManagerMemory())
+                && java.util.Objects.equals(current.getJobManagerCpu(), snapshot.getJobManagerCpu())
+                && java.util.Objects.equals(current.getTaskManagerMemory(), snapshot.getTaskManagerMemory())
+                && java.util.Objects.equals(current.getTaskManagerCpu(), snapshot.getTaskManagerCpu())
+                && java.util.Objects.equals(current.getTaskSlots(), snapshot.getTaskSlots())
                 && java.util.Objects.equals(current.getSavepointPath(), snapshot.getSavepointPath())
                 && java.util.Objects.equals(current.getApplicationImage(), snapshot.getApplicationImage())
                 && java.util.Objects.equals(current.getJarUri(), snapshot.getJarUri())

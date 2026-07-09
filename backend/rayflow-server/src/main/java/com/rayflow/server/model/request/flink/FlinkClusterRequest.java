@@ -1,6 +1,8 @@
 package com.rayflow.server.model.request.flink;
 
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -62,6 +64,24 @@ public class FlinkClusterRequest {
     @Min(value = 1, message = "默认并行度不能小于 1")
     @Max(value = 1024, message = "默认并行度不能超过 1024")
     private Integer defaultParallelism;
+
+    @Size(max = 64, message = "JobManager 内存不能超过 64 字符")
+    private String defaultJobManagerMemory;
+
+    @DecimalMin(value = "0.001", message = "JobManager CPU 必须大于 0")
+    @DecimalMax(value = "1024", message = "JobManager CPU 不能超过 1024")
+    private Double defaultJobManagerCpu;
+
+    @Size(max = 64, message = "TaskManager 内存不能超过 64 字符")
+    private String defaultTaskManagerMemory;
+
+    @DecimalMin(value = "0.001", message = "TaskManager CPU 必须大于 0")
+    @DecimalMax(value = "1024", message = "TaskManager CPU 不能超过 1024")
+    private Double defaultTaskManagerCpu;
+
+    @Min(value = 1, message = "Task Slot 不能小于 1")
+    @Max(value = 1024, message = "Task Slot 不能超过 1024")
+    private Integer defaultTaskSlots;
 
     @Size(max = 512, message = "Checkpoint 路径不能超过 512 字符")
     private String checkpointDir;

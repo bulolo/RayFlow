@@ -6,8 +6,11 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.service.ImageRegistryConfigService;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
+import io.fabric8.kubernetes.api.model.ContainerStatus;
+import io.fabric8.kubernetes.api.model.Pod;
 import io.fabric8.kubernetes.api.model.Secret;
 import io.fabric8.kubernetes.api.model.SecretBuilder;
 import io.fabric8.kubernetes.client.Config;
@@ -31,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 @Slf4j
@@ -125,6 +129,67 @@ public class K8sOperatorApplicationSubmitter {
         }
     }
 
+    public FlinkK8sDiagnosticsResponse diagnose(FlinkCluster cluster, String deploymentName, Long jobId) {
+        if (!StringUtils.hasText(deploymentName)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "FlinkDeployment 名称为空，无法诊断");
+        }
+        String namespace = namespace(cluster);
+        try (KubernetesClient client = client(cluster)) {
+            GenericKubernetesResource resource = client.genericKubernetesResources(flinkDeploymentContext())
+                    .inNamespace(namespace)
+                    .withName(deploymentName)
+                    .get();
+            if (resource == null) {
+                return FlinkK8sDiagnosticsResponse.builder()
+                        .available(false)
+                        .namespaceName(namespace)
+                        .deploymentName(deploymentName)
+                        .message("FlinkDeployment 不存在，可能已被人工删除或取消")
+                        .pods(listRelatedPods(client, namespace, deploymentName, jobId))
+                        .events(listRelatedEvents(client, namespace, deploymentName, jobId, List.of()))
+                        .build();
+            }
+
+            List<FlinkK8sDiagnosticsResponse.PodStatus> pods = listRelatedPods(client, namespace, deploymentName, jobId);
+            return FlinkK8sDiagnosticsResponse.builder()
+                    .available(true)
+                    .namespaceName(namespace)
+                    .deploymentName(deploymentName)
+                    .operatorStatus(mapStatus(
+                            stringValue(resource.get("status", "jobStatus", "state")),
+                            stringValue(resource.get("status", "lifecycleState")),
+                            stringValue(resource.get("status", "jobManagerDeploymentStatus")),
+                            firstText(
+                                    stringValue(resource.get("status", "error")),
+                                    stringValue(resource.get("status", "jobStatus", "error")),
+                                    stringValue(resource.get("status", "reconciliationStatus", "error"))
+                            )
+                    ))
+                    .jobState(stringValue(resource.get("status", "jobStatus", "state")))
+                    .lifecycleState(stringValue(resource.get("status", "lifecycleState")))
+                    .jobManagerDeploymentStatus(stringValue(resource.get("status", "jobManagerDeploymentStatus")))
+                    .error(firstText(
+                            stringValue(resource.get("status", "error")),
+                            stringValue(resource.get("status", "jobStatus", "error")),
+                            stringValue(resource.get("status", "reconciliationStatus", "error"))
+                    ))
+                    .image(stringValue(resource.get("spec", "image")))
+                    .jarUri(stringValue(resource.get("spec", "job", "jarURI")))
+                    .entryClass(stringValue(resource.get("spec", "job", "entryClass")))
+                    .parallelism(intValue(resource.get("spec", "job", "parallelism")))
+                    .upgradeMode(stringValue(resource.get("spec", "job", "upgradeMode")))
+                    .pods(pods)
+                    .events(listRelatedEvents(client, namespace, deploymentName, jobId, pods))
+                    .jobManagerLog(readJobManagerLog(client, namespace, pods))
+                    .manifest(toYaml(resource))
+                    .build();
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "读取 K8s Application 诊断失败: " + e.getMessage(), e);
+        }
+    }
+
     private void validate(FlinkJob job, FlinkCluster cluster) {
         if (!"kubernetes".equalsIgnoreCase(cluster.getClusterType()) || !"application".equalsIgnoreCase(cluster.getDeploymentMode())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 作业必须选择 Kubernetes Application 运行时");
@@ -151,6 +216,8 @@ public class K8sOperatorApplicationSubmitter {
         putIfText(flinkConfiguration, "state.checkpoints.dir", cluster.getCheckpointDir());
         putIfText(flinkConfiguration, "state.savepoints.dir", cluster.getSavepointDir());
         putIfText(flinkConfiguration, "kubernetes.rest-service.exposed.type", serviceExposureType(cluster.getServiceExposureType()));
+        Integer taskSlots = firstPositive(job.getTaskSlots(), cluster.getDefaultTaskSlots(), 1);
+        flinkConfiguration.putIfAbsent("taskmanager.numberOfTaskSlots", String.valueOf(taskSlots));
         appendArtifactS3Configuration(flinkConfiguration);
 
         Map<String, Object> spec = new LinkedHashMap<>();
@@ -160,8 +227,14 @@ public class K8sOperatorApplicationSubmitter {
         spec.put("serviceAccount", StringUtils.hasText(cluster.getServiceAccount()) ? cluster.getServiceAccount().trim() : "default");
         spec.put("imagePullPolicy", StringUtils.hasText(cluster.getImagePullPolicy()) ? cluster.getImagePullPolicy().trim() : "IfNotPresent");
         spec.put("flinkConfiguration", flinkConfiguration);
-        spec.put("jobManager", Map.of("resource", defaultResource()));
-        spec.put("taskManager", Map.of("resource", defaultResource()));
+        spec.put("jobManager", Map.of("resource", resource(
+                firstText(job.getJobManagerMemory(), cluster.getDefaultJobManagerMemory(), "1024m"),
+                firstPositive(job.getJobManagerCpu(), cluster.getDefaultJobManagerCpu(), 1.0d)
+        )));
+        spec.put("taskManager", Map.of("resource", resource(
+                firstText(job.getTaskManagerMemory(), cluster.getDefaultTaskManagerMemory(), "1024m"),
+                firstPositive(job.getTaskManagerCpu(), cluster.getDefaultTaskManagerCpu(), 1.0d)
+        )));
         spec.put("job", buildJobSpec(job));
         if (StringUtils.hasText(cluster.getPodTemplate())) {
             spec.put("podTemplate", parseYamlLikeMap(cluster.getPodTemplate(), "Pod Template YAML 解析失败"));
@@ -360,6 +433,189 @@ public class K8sOperatorApplicationSubmitter {
                 .build();
     }
 
+    private ResourceDefinitionContext eventContext() {
+        return new ResourceDefinitionContext.Builder()
+                .withGroup("")
+                .withVersion("v1")
+                .withKind("Event")
+                .withPlural("events")
+                .withNamespaced(true)
+                .build();
+    }
+
+    private List<FlinkK8sDiagnosticsResponse.PodStatus> listRelatedPods(
+            KubernetesClient client,
+            String namespace,
+            String deploymentName,
+            Long jobId) {
+        try {
+            return client.pods()
+                    .inNamespace(namespace)
+                    .list()
+                    .getItems()
+                    .stream()
+                    .filter(pod -> isRelatedPod(pod, deploymentName, jobId))
+                    .map(this::toPodStatus)
+                    .toList();
+        } catch (Exception e) {
+            log.warn("Failed to list K8s pods for deployment={}: {}", deploymentName, e.getMessage());
+            return List.of();
+        }
+    }
+
+    private boolean isRelatedPod(Pod pod, String deploymentName, Long jobId) {
+        if (pod == null || pod.getMetadata() == null) {
+            return false;
+        }
+        String name = pod.getMetadata().getName();
+        if (StringUtils.hasText(name) && name.contains(deploymentName)) {
+            return true;
+        }
+        Map<String, String> labels = pod.getMetadata().getLabels();
+        if (labels == null || labels.isEmpty()) {
+            return false;
+        }
+        if (jobId != null && String.valueOf(jobId).equals(labels.get("rayflow.io/job-id"))) {
+            return true;
+        }
+        return labels.values().stream().filter(Objects::nonNull).anyMatch(value -> value.contains(deploymentName));
+    }
+
+    private FlinkK8sDiagnosticsResponse.PodStatus toPodStatus(Pod pod) {
+        List<ContainerStatus> containerStatuses = pod.getStatus() == null ? List.of() : pod.getStatus().getContainerStatuses();
+        boolean ready = containerStatuses != null && !containerStatuses.isEmpty()
+                && containerStatuses.stream().allMatch(status -> Boolean.TRUE.equals(status.getReady()));
+        int restartCount = containerStatuses == null ? 0 : containerStatuses.stream()
+                .map(ContainerStatus::getRestartCount)
+                .filter(Objects::nonNull)
+                .mapToInt(Integer::intValue)
+                .sum();
+        String reason = pod.getStatus() == null ? null : pod.getStatus().getReason();
+        String message = pod.getStatus() == null ? null : pod.getStatus().getMessage();
+        if (!StringUtils.hasText(reason) && containerStatuses != null) {
+            reason = containerStatuses.stream()
+                    .map(this::containerWaitingReason)
+                    .filter(StringUtils::hasText)
+                    .findFirst()
+                    .orElse(null);
+        }
+        if (!StringUtils.hasText(message) && containerStatuses != null) {
+            message = containerStatuses.stream()
+                    .map(this::containerWaitingMessage)
+                    .filter(StringUtils::hasText)
+                    .findFirst()
+                    .orElse(null);
+        }
+        return FlinkK8sDiagnosticsResponse.PodStatus.builder()
+                .name(pod.getMetadata().getName())
+                .phase(pod.getStatus() == null ? null : pod.getStatus().getPhase())
+                .ready(ready)
+                .restartCount(restartCount)
+                .reason(reason)
+                .message(message)
+                .nodeName(pod.getSpec() == null ? null : pod.getSpec().getNodeName())
+                .startTime(pod.getStatus() == null ? null : pod.getStatus().getStartTime())
+                .build();
+    }
+
+    private String containerWaitingReason(ContainerStatus status) {
+        return status != null
+                && status.getState() != null
+                && status.getState().getWaiting() != null
+                ? status.getState().getWaiting().getReason()
+                : null;
+    }
+
+    private String containerWaitingMessage(ContainerStatus status) {
+        return status != null
+                && status.getState() != null
+                && status.getState().getWaiting() != null
+                ? status.getState().getWaiting().getMessage()
+                : null;
+    }
+
+    private List<FlinkK8sDiagnosticsResponse.K8sEvent> listRelatedEvents(
+            KubernetesClient client,
+            String namespace,
+            String deploymentName,
+            Long jobId,
+            List<FlinkK8sDiagnosticsResponse.PodStatus> pods) {
+        try {
+            List<String> podNames = pods.stream()
+                    .map(FlinkK8sDiagnosticsResponse.PodStatus::getName)
+                    .filter(StringUtils::hasText)
+                    .toList();
+            return client.genericKubernetesResources(eventContext())
+                    .inNamespace(namespace)
+                    .list()
+                    .getItems()
+                    .stream()
+                    .filter(event -> isRelatedEvent(event, deploymentName, jobId, podNames))
+                    .map(this::toK8sEvent)
+                    .sorted((left, right) -> Objects.toString(right.getTimestamp(), "").compareTo(Objects.toString(left.getTimestamp(), "")))
+                    .limit(30)
+                    .toList();
+        } catch (Exception e) {
+            log.warn("Failed to list K8s events for deployment={}: {}", deploymentName, e.getMessage());
+            return List.of();
+        }
+    }
+
+    private boolean isRelatedEvent(GenericKubernetesResource event, String deploymentName, Long jobId, List<String> podNames) {
+        String involvedName = stringValue(event.get("involvedObject", "name"));
+        if (StringUtils.hasText(involvedName) && (involvedName.contains(deploymentName) || podNames.contains(involvedName))) {
+            return true;
+        }
+        String message = stringValue(event.get("message"));
+        if (StringUtils.hasText(message) && message.contains(deploymentName)) {
+            return true;
+        }
+        return jobId != null && StringUtils.hasText(message) && message.contains("rayflow.io/job-id=" + jobId);
+    }
+
+    private FlinkK8sDiagnosticsResponse.K8sEvent toK8sEvent(GenericKubernetesResource event) {
+        return FlinkK8sDiagnosticsResponse.K8sEvent.builder()
+                .type(stringValue(event.get("type")))
+                .reason(stringValue(event.get("reason")))
+                .message(stringValue(event.get("message")))
+                .involvedObjectKind(stringValue(event.get("involvedObject", "kind")))
+                .involvedObjectName(stringValue(event.get("involvedObject", "name")))
+                .timestamp(firstText(
+                        stringValue(event.get("lastTimestamp")),
+                        stringValue(event.get("eventTime")),
+                        stringValue(event.get("firstTimestamp")),
+                        event.getMetadata() == null ? null : event.getMetadata().getCreationTimestamp()
+                ))
+                .count(intValue(event.get("count")))
+                .build();
+    }
+
+    private String readJobManagerLog(KubernetesClient client, String namespace, List<FlinkK8sDiagnosticsResponse.PodStatus> pods) {
+        String podName = pods.stream()
+                .map(FlinkK8sDiagnosticsResponse.PodStatus::getName)
+                .filter(StringUtils::hasText)
+                .filter(name -> name.toLowerCase(Locale.ROOT).contains("jobmanager"))
+                .findFirst()
+                .orElse(null);
+        if (!StringUtils.hasText(podName)) {
+            return null;
+        }
+        try {
+            return client.pods().inNamespace(namespace).withName(podName).tailingLines(200).getLog();
+        } catch (Exception e) {
+            log.warn("Failed to read JobManager log: pod={}, error={}", podName, e.getMessage());
+            return "读取 JobManager 日志失败: " + e.getMessage();
+        }
+    }
+
+    private String toYaml(GenericKubernetesResource resource) {
+        try {
+            return Serialization.asYaml(resource);
+        } catch (Exception e) {
+            return resource == null ? null : resource.toString();
+        }
+    }
+
     private String namespace(FlinkCluster cluster) {
         return StringUtils.hasText(cluster.getNamespaceName()) ? cluster.getNamespaceName().trim() : "default";
     }
@@ -406,11 +662,29 @@ public class K8sOperatorApplicationSubmitter {
         };
     }
 
-    private static Map<String, Object> defaultResource() {
+    private static Map<String, Object> resource(String memory, Double cpu) {
         return Map.of(
-                "memory", "1024m",
-                "cpu", 1
+                "memory", memory,
+                "cpu", cpu
         );
+    }
+
+    private static Integer firstPositive(Integer... values) {
+        for (Integer value : values) {
+            if (value != null && value > 0) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private static Double firstPositive(Double... values) {
+        for (Double value : values) {
+            if (value != null && value > 0) {
+                return value;
+            }
+        }
+        return null;
     }
 
     private static String[] splitArgs(String args) {
@@ -460,6 +734,20 @@ public class K8sOperatorApplicationSubmitter {
 
     private static String stringValue(Object value) {
         return value == null ? null : String.valueOf(value);
+    }
+
+    private static Integer intValue(Object value) {
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (!StringUtils.hasText(stringValue(value))) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(String.valueOf(value));
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private static String firstText(String... values) {

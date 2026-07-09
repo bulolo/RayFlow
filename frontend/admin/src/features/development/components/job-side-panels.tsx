@@ -1,21 +1,26 @@
 'use client';
 
-import { Camera, CheckCircle2, CircleAlert, HelpCircle, Loader2, Maximize2, Plus, RefreshCw, Rocket, Terminal, Trash2, XCircle } from 'lucide-react';
+import { Boxes, Camera, CheckCircle2, CircleAlert, FileSearch, HelpCircle, Loader2, Maximize2, Plus, RefreshCw, Rocket, Terminal, Trash2, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import {
   type FlinkJobResponse,
   type FlinkJobRequest,
   type FlinkJobExecutionResponse,
+  type FlinkK8sDiagnosticsResponse,
   useGetFlinkCheckpoints,
+  useGetFlinkK8sDiagnostics,
   useGetSystemDefaults,
   useListFlinkJobVersions,
   useListFlinkJobExecutions,
   useListFlinkJarResources,
   useListFlinkSavepoints,
+  useRetryFlinkJobVersionImageBuild,
 } from '@/shared/api/generated';
 import { Button, Field, Modal, SelectField, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
 import { type FlinkConfigEntry, parseFlinkConfigEntries, stringifyFlinkConfigEntries } from '@/features/development/lib/job-command-preview';
+import { getErrorMessage } from '@/lib/error-message';
 import {
   buildRayFlowExecutionInfo,
   executionStageLabel,
@@ -138,6 +143,7 @@ function executionOverviewMeta(row: FlinkJobExecutionResponse | null) {
 }
 
 type ExecutionLogTab = 'overview' | 'flink' | 'rayflow';
+type K8sDiagnosticsTab = 'overview' | 'pods' | 'events' | 'logs' | 'manifest';
 
 function readText(source: Record<string, unknown> | undefined, key: string) {
   const value = source?.[key];
@@ -184,6 +190,7 @@ export function VersionsPanel({
       refetchOnMount: 'always',
     },
   });
+  const retryImageBuild = useRetryFlinkJobVersionImageBuild();
   const rows = versions.data ?? [];
   const versionRetention = systemDefaults.data?.jobVersionRetention ?? 5;
   const publishesImage = draft.submitType === 'K8S_APPLICATION' || draft.executionMode === 'k8s-application';
@@ -191,6 +198,17 @@ export function VersionsPanel({
   async function handlePublish() {
     await onPublish(remark);
     setRemark('');
+  }
+
+  async function handleRetryImageBuild(versionId?: number, versionName?: string) {
+    if (!job?.id || !versionId) return;
+    try {
+      await retryImageBuild.mutateAsync({ id: job.id, versionId });
+      toast.success(`已重新提交 ${versionName ?? `版本 #${versionId}`} 镜像构建`);
+      await versions.refetch();
+    } catch (error) {
+      toast.error(getErrorMessage(error, '重试镜像构建失败'));
+    }
   }
 
   return (
@@ -308,6 +326,19 @@ export function VersionsPanel({
                       })}
                     >
                       查看构建日志
+                    </Button>
+                  ) : null}
+                  {version.imagePublishStatus === 'FAILED' ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-[11px] text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                      onClick={() => void handleRetryImageBuild(version.id, version.versionName ?? undefined)}
+                      disabled={retryImageBuild.isPending || versions.isFetching}
+                    >
+                      {retryImageBuild.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                      重试构建
                     </Button>
                   ) : null}
                 </div>
@@ -554,6 +585,7 @@ export function SavepointsPanel({
 export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
   const hasToken = useAuthTokenState();
   const [logRowId, setLogRowId] = useState<number | null>(null);
+  const [diagnosticsRowId, setDiagnosticsRowId] = useState<number | null>(null);
   const [syncingVisible, setSyncingVisible] = useState(false);
   const mountedRef = useRef(false);
   const executions = useListFlinkJobExecutions(job?.id ?? 0, {
@@ -568,6 +600,8 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
   });
   const rows = executions.data ?? [];
   const logRow = rows.find((row) => row.id === logRowId) ?? null;
+  const diagnosticsRow = rows.find((row) => row.id === diagnosticsRowId) ?? null;
+  const isK8sApplicationJob = job?.executionMode === 'k8s-application' || job?.submitType === 'K8S_APPLICATION';
   const showSyncing = executions.isFetching || syncingVisible;
 
   useEffect(() => {
@@ -651,6 +685,19 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
                   <div className="flex items-center justify-between gap-2">
                     <div className="font-bold text-muted-foreground">执行日志</div>
                     <div className="flex items-center gap-2">
+                      {isK8sApplicationJob ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-xs"
+                          onClick={() => setDiagnosticsRowId(row.id ?? null)}
+                          disabled={!row.id}
+                        >
+                          <FileSearch className="h-3.5 w-3.5" />
+                          诊断
+                        </Button>
+                      ) : null}
                       <Button
                         type="button"
                         size="sm"
@@ -675,12 +722,248 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
         </div>
       )}
       <ExecutionLogModal
-        key={logRowId ?? 'closed'}
+        key={`log-${logRowId ?? 'closed'}`}
         job={job}
         onClose={() => setLogRowId(null)}
         open={Boolean(logRow)}
         row={logRow}
       />
+      <K8sDiagnosticsModal
+        key={`diagnostics-${diagnosticsRowId ?? 'closed'}`}
+        job={job}
+        onClose={() => setDiagnosticsRowId(null)}
+        open={Boolean(diagnosticsRow)}
+        row={diagnosticsRow}
+      />
+    </div>
+  );
+}
+
+function K8sDiagnosticsModal({
+  job,
+  onClose,
+  open,
+  row,
+}: {
+  job: FlinkJobResponse | null;
+  onClose: () => void;
+  open: boolean;
+  row: FlinkJobExecutionResponse | null;
+}) {
+  const [activeTab, setActiveTab] = useState<K8sDiagnosticsTab>('overview');
+  const diagnostics = useGetFlinkK8sDiagnostics(
+    job?.id ?? 0,
+    { execution_id: row?.id },
+    {
+      query: {
+        enabled: open && Boolean(job?.id && row?.id),
+        refetchOnMount: 'always',
+      },
+    },
+  );
+  const data = diagnostics.data;
+  const tabs: Array<{ key: K8sDiagnosticsTab; label: string }> = [
+    { key: 'overview', label: '概览' },
+    { key: 'pods', label: 'Pod' },
+    { key: 'events', label: '事件' },
+    { key: 'logs', label: '日志' },
+    { key: 'manifest', label: 'Manifest' },
+  ];
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+      title={row?.id ? `K8s 诊断 #${row.id}` : 'K8s 诊断'}
+      titleExtra={<Badge tone={statusTone(data?.operatorStatus || row?.status)}>{data?.operatorStatus || row?.status || '未知'}</Badge>}
+      showSubmit={false}
+      cancelLabel="关闭"
+      className="h-[88vh] max-w-6xl"
+      bodyClassName="overflow-hidden p-0"
+    >
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="grid shrink-0 grid-cols-1 gap-2 border-b border-border-subtle bg-slate-50/80 p-4 text-xs md:grid-cols-4">
+          <InfoCard label="Namespace" value={data?.namespaceName || '-'} />
+          <InfoCard label="FlinkDeployment" value={data?.deploymentName || row?.flinkJobId || '-'} mono />
+          <InfoCard label="Job State" value={data?.jobState || '-'} />
+          <InfoCard label="JM 状态" value={data?.jobManagerDeploymentStatus || '-'} />
+        </div>
+        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle bg-white px-4">
+          <div className="flex items-center gap-1 rounded-md bg-slate-100 p-1">
+            {tabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                className={`h-7 rounded px-3 text-xs font-bold transition-colors ${activeTab === tab.key ? 'bg-white text-slate-900 shadow-sm' : 'text-muted-foreground hover:text-slate-900'}`}
+                onClick={() => setActiveTab(tab.key)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            onClick={() => void diagnostics.refetch()}
+            disabled={diagnostics.isFetching}
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${diagnostics.isFetching ? 'animate-spin' : ''}`} />
+            刷新
+          </Button>
+        </div>
+        {diagnostics.isLoading ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center text-sm font-semibold text-muted-foreground">
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            正在加载 K8s 诊断...
+          </div>
+        ) : diagnostics.isError ? (
+          <div className="min-h-0 flex-1 overflow-auto p-5">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm font-semibold leading-6 text-rose-700">
+              K8s 诊断读取失败，请确认运行时 KubeConfig、Namespace 和权限配置是否正确。
+            </div>
+          </div>
+        ) : activeTab === 'overview' ? (
+          <K8sDiagnosticsOverview data={data} />
+        ) : activeTab === 'pods' ? (
+          <K8sPodsPanel data={data} />
+        ) : activeTab === 'events' ? (
+          <K8sEventsPanel data={data} />
+        ) : activeTab === 'logs' ? (
+          <CodePanel title="JobManager 最近日志" content={data?.jobManagerLog || '暂无 JobManager 日志。'} />
+        ) : (
+          <CodePanel title="FlinkDeployment Manifest" content={data?.manifest || '暂无 Manifest。'} />
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function InfoCard({ label, mono = false, value }: { label: string; mono?: boolean; value: string }) {
+  return (
+    <div className="min-w-0 rounded-md bg-white px-3 py-2">
+      <div className="text-[10px] font-bold uppercase text-muted-foreground">{label}</div>
+      <div className={`mt-1 truncate text-[11px] font-semibold text-slate-700 ${mono ? 'font-mono' : ''}`} title={value}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function K8sDiagnosticsOverview({ data }: { data?: FlinkK8sDiagnosticsResponse }) {
+  const podCount = data?.pods?.length ?? 0;
+  const eventCount = data?.events?.length ?? 0;
+  const hasError = Boolean(data?.error || data?.message || data?.pods?.some((pod) => pod.reason || pod.message));
+  return (
+    <div className="min-h-0 flex-1 overflow-auto bg-white p-5">
+      <div className={`mb-4 flex items-start gap-3 rounded-lg border p-4 ${hasError ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-100 bg-emerald-50 text-emerald-900'}`}>
+        <Boxes className={`mt-0.5 h-6 w-6 shrink-0 ${hasError ? 'text-amber-600' : 'text-emerald-600'}`} />
+        <div className="min-w-0">
+          <div className="text-base font-bold">{data?.available === false ? 'FlinkDeployment 不存在' : 'K8s Application 诊断摘要'}</div>
+          <div className="mt-1 text-sm font-medium leading-6 opacity-80">
+            {data?.error || data?.message || `已读取 ${podCount} 个相关 Pod、${eventCount} 条最近事件。`}
+          </div>
+        </div>
+      </div>
+      <div className="grid gap-3 text-sm md:grid-cols-2">
+        <InfoBlock label="Operator 状态" value={data?.operatorStatus || '-'} />
+        <InfoBlock label="Lifecycle" value={data?.lifecycleState || '-'} />
+        <InfoBlock label="镜像" value={data?.image || '-'} mono />
+        <InfoBlock label="JAR URI" value={data?.jarUri || '-'} mono />
+        <InfoBlock label="入口类" value={data?.entryClass || '-'} mono />
+        <InfoBlock label="并行度 / Upgrade" value={`${data?.parallelism ?? '-'} / ${data?.upgradeMode || '-'}`} />
+      </div>
+    </div>
+  );
+}
+
+function InfoBlock({ label, mono = false, value }: { label: string; mono?: boolean; value: string }) {
+  return (
+    <div className="min-w-0 rounded-lg border border-border bg-slate-50 p-4">
+      <div className="text-xs font-bold text-muted-foreground">{label}</div>
+      <div className={`mt-2 break-all text-sm font-semibold leading-6 text-slate-800 ${mono ? 'font-mono text-xs' : ''}`}>{value}</div>
+    </div>
+  );
+}
+
+function K8sPodsPanel({ data }: { data?: FlinkK8sDiagnosticsResponse }) {
+  const pods = data?.pods ?? [];
+  return (
+    <div className="min-h-0 flex-1 overflow-auto bg-white p-5">
+      {pods.length ? (
+        <div className="space-y-3">
+          {pods.map((pod) => (
+            <div key={pod.name} className="rounded-lg border border-border bg-slate-50 p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="break-all font-mono font-bold text-slate-800">{pod.name}</div>
+                <Badge tone={pod.ready ? 'success' : pod.phase === 'Failed' ? 'danger' : 'warning'}>{pod.ready ? 'READY' : pod.phase || 'UNKNOWN'}</Badge>
+              </div>
+              <div className="mt-3 grid gap-2 md:grid-cols-3">
+                <InfoCard label="节点" value={pod.nodeName || '-'} />
+                <InfoCard label="重启次数" value={String(pod.restartCount ?? 0)} />
+                <InfoCard label="启动时间" value={pod.startTime || '-'} />
+              </div>
+              {pod.reason || pod.message ? (
+                <div className="mt-3 rounded-md border border-amber-100 bg-amber-50 px-3 py-2 font-semibold leading-5 text-amber-800">
+                  {[pod.reason, pod.message].filter(Boolean).join('：')}
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <EmptyDiagnostics text="未找到相关 Pod。可能 FlinkDeployment 尚未调度，或 Operator 未给 Pod 打上可识别标签。" />
+      )}
+    </div>
+  );
+}
+
+function K8sEventsPanel({ data }: { data?: FlinkK8sDiagnosticsResponse }) {
+  const events = data?.events ?? [];
+  return (
+    <div className="min-h-0 flex-1 overflow-auto bg-white p-5">
+      {events.length ? (
+        <div className="space-y-3">
+          {events.map((event, index) => (
+            <div key={`${event.timestamp}-${event.reason}-${index}`} className="rounded-lg border border-border bg-slate-50 p-4 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={event.type === 'Warning' ? 'danger' : 'success'}>{event.type || 'Event'}</Badge>
+                <span className="font-bold text-slate-800">{event.reason || '-'}</span>
+                <span className="text-muted-foreground">{event.timestamp || '-'}</span>
+              </div>
+              <div className="mt-2 text-[11px] font-semibold text-muted-foreground">
+                {event.involvedObjectKind || '-'} / {event.involvedObjectName || '-'} · {event.count ?? 1} 次
+              </div>
+              <div className="mt-2 whitespace-pre-wrap break-words text-sm font-medium leading-6 text-slate-700">{event.message || '-'}</div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <EmptyDiagnostics text="未找到相关 Kubernetes Event。" />
+      )}
+    </div>
+  );
+}
+
+function CodePanel({ content, title }: { content: string; title: string }) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-slate-950">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-slate-800 px-4 text-xs font-bold text-zinc-400">
+        <Terminal className="h-3.5 w-3.5 text-amber-500" />
+        {title}
+      </div>
+      <pre className="min-h-0 flex-1 overflow-auto p-5 font-mono text-[12px] leading-5 text-slate-100">{content}</pre>
+    </div>
+  );
+}
+
+function EmptyDiagnostics({ text }: { text: string }) {
+  return (
+    <div className="rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-8 text-center text-xs font-semibold text-muted-foreground">
+      {text}
     </div>
   );
 }
@@ -992,17 +1275,34 @@ export function SettingsPanel({
         />
         <Field label="并行度" type="number" value={String(draft.parallelism ?? 1)} onChange={(event) => onChange({ ...draft, parallelism: Number(event.target.value) || 1 })} />
         {draft.executionMode === 'k8s-application' ? (
-          <div>
-            <FieldLabelWithHelp
-              label="作业镜像"
-              content="作业镜像由发布版本时的镜像构建流程生成并回写，不支持在作业配置中手动填写。"
-            />
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
-              <div className="break-all font-mono text-xs leading-5 text-slate-700">
-                {draft.applicationImage?.trim() || '发布版本并完成镜像构建后自动生成'}
+          <div className="space-y-3 rounded-xl border border-border-subtle bg-slate-50/70 p-3">
+            <div>
+              <FieldLabelWithHelp
+                label="作业镜像"
+                content="作业镜像由发布版本时的镜像构建流程生成并回写，不支持在作业配置中手动填写。"
+              />
+              <div className="rounded-lg border border-slate-200 bg-white px-3 py-2.5">
+                <div className="break-all font-mono text-xs leading-5 text-slate-700">
+                  {draft.applicationImage?.trim() || '发布版本并完成镜像构建后自动生成'}
+                </div>
+                <div className="mt-1 text-[11px] font-medium text-slate-400">
+                  由镜像仓库配置、发布版本和 Worker 构建任务共同生成。
+                </div>
               </div>
-              <div className="mt-1 text-[11px] font-medium text-slate-400">
-                由镜像仓库配置、发布版本和 Worker 构建任务共同生成。
+            </div>
+            <div>
+              <FieldLabelWithHelp
+                label="资源覆盖"
+                content="留空时继承 Flink 运行时的默认资源规格。发布版本会快照这些配置，保证运行使用发布时的规格。"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="JM 内存" value={draft.jobManagerMemory ?? ''} onChange={(event) => onChange({ ...draft, jobManagerMemory: event.target.value })} placeholder="继承运行时" />
+                <Field label="JM CPU" type="number" value={draft.jobManagerCpu ? String(draft.jobManagerCpu) : ''} onChange={(event) => onChange({ ...draft, jobManagerCpu: Number(event.target.value) || undefined })} placeholder="继承" />
+                <Field label="TM 内存" value={draft.taskManagerMemory ?? ''} onChange={(event) => onChange({ ...draft, taskManagerMemory: event.target.value })} placeholder="继承运行时" />
+                <Field label="TM CPU" type="number" value={draft.taskManagerCpu ? String(draft.taskManagerCpu) : ''} onChange={(event) => onChange({ ...draft, taskManagerCpu: Number(event.target.value) || undefined })} placeholder="继承" />
+                <div className="col-span-2">
+                  <Field label="TM Slots" type="number" value={draft.taskSlots ? String(draft.taskSlots) : ''} onChange={(event) => onChange({ ...draft, taskSlots: Number(event.target.value) || undefined })} placeholder="继承运行时" />
+                </div>
               </div>
             </div>
           </div>

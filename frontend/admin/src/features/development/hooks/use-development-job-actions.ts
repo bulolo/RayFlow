@@ -112,6 +112,12 @@ function clearOperatingFlag(
   });
 }
 
+function toWritableJobRequest(data: FlinkJobRequest): FlinkJobRequest {
+  const payload = { ...data };
+  delete payload.applicationImage;
+  return payload;
+}
+
 export function useDevelopmentJobActions({
   cancelJob,
   deleteJob,
@@ -176,7 +182,7 @@ export function useDevelopmentJobActions({
       return;
     }
     try {
-      const created = await createJob.mutateAsync({ data: newJob });
+      const created = await createJob.mutateAsync({ data: toWritableJobRequest(newJob) });
       await jobsRefetch();
       if (created.id) setSelectedJobId(created.id);
       setCreateOpen(false);
@@ -196,7 +202,7 @@ export function useDevelopmentJobActions({
       return false;
     }
     try {
-      await updateJob.mutateAsync({ id: selectedJob.id, data: draft });
+      await updateJob.mutateAsync({ id: selectedJob.id, data: toWritableJobRequest(draft) });
       await jobsRefetch();
       toast.success(`作业「${draft.jobName}」已保存`);
       return true;

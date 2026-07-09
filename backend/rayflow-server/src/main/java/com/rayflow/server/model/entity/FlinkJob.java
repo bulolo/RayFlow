@@ -70,6 +70,21 @@ public class FlinkJob {
     /** 并行度 */
     private Integer parallelism;
 
+    /** K8s Application JobManager 内存覆盖 */
+    private String jobManagerMemory;
+
+    /** K8s Application JobManager CPU 覆盖 */
+    private Double jobManagerCpu;
+
+    /** K8s Application TaskManager 内存覆盖 */
+    private String taskManagerMemory;
+
+    /** K8s Application TaskManager CPU 覆盖 */
+    private Double taskManagerCpu;
+
+    /** K8s Application TaskManager Slot 数覆盖 */
+    private Integer taskSlots;
+
     /** 最后 Savepoint 路径 */
     private String savepointPath;
 

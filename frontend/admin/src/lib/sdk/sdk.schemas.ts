@@ -519,6 +519,31 @@ export interface FlinkRuntimeRequest {
   defaultParallelism?: number;
   /**
      * @minLength 0
+     * @maxLength 64
+     */
+  defaultJobManagerMemory?: string;
+  /**
+     * @minimum 0.001
+     * @maximum 1024
+     */
+  defaultJobManagerCpu?: number;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  defaultTaskManagerMemory?: string;
+  /**
+     * @minimum 0.001
+     * @maximum 1024
+     */
+  defaultTaskManagerCpu?: number;
+  /**
+     * @minimum 1
+     * @maximum 1024
+     */
+  defaultTaskSlots?: number;
+  /**
+     * @minLength 0
      * @maxLength 512
      */
   checkpointDir?: string;
@@ -559,6 +584,31 @@ export interface FlinkJobRequest {
      * @maximum 1024
      */
   parallelism?: number;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  jobManagerMemory?: string;
+  /**
+     * @minimum 0.001
+     * @maximum 1024
+     */
+  jobManagerCpu?: number;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  taskManagerMemory?: string;
+  /**
+     * @minimum 0.001
+     * @maximum 1024
+     */
+  taskManagerCpu?: number;
+  /**
+     * @minimum 1
+     * @maximum 1024
+     */
+  taskSlots?: number;
   description?: string;
   /**
      * @minLength 0
@@ -770,6 +820,11 @@ export interface FlinkJobResponse {
   args?: string;
   flinkConfig?: string;
   parallelism?: number;
+  jobManagerMemory?: string;
+  jobManagerCpu?: number;
+  taskManagerMemory?: string;
+  taskManagerCpu?: number;
+  taskSlots?: number;
   savepointPath?: string;
   applicationImage?: string;
   jarUri?: string;
@@ -812,6 +867,7 @@ export interface FlinkJobVersionResponse {
   imageDigest?: string;
   imagePublishStatus?: string;
   imagePublishLog?: string;
+  imageBuildTaskId?: string;
   createdAt?: string;
 }
 
@@ -1223,6 +1279,11 @@ export interface FlinkRuntimeResponse {
   kubeConfigRef?: string;
   podTemplate?: string;
   defaultParallelism?: number;
+  defaultJobManagerMemory?: string;
+  defaultJobManagerCpu?: number;
+  defaultTaskManagerMemory?: string;
+  defaultTaskManagerCpu?: number;
+  defaultTaskSlots?: number;
   checkpointDir?: string;
   savepointDir?: string;
   clusterScope?: string;
@@ -1253,6 +1314,48 @@ export interface FlinkSavepointRecordResponse {
   triggerMessage?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface PodStatus {
+  name?: string;
+  phase?: string;
+  ready?: boolean;
+  restartCount?: number;
+  reason?: string;
+  message?: string;
+  nodeName?: string;
+  startTime?: string;
+}
+
+export interface K8sEvent {
+  type?: string;
+  reason?: string;
+  message?: string;
+  involvedObjectKind?: string;
+  involvedObjectName?: string;
+  timestamp?: string;
+  count?: number;
+}
+
+export interface FlinkK8sDiagnosticsResponse {
+  available?: boolean;
+  message?: string;
+  namespaceName?: string;
+  deploymentName?: string;
+  operatorStatus?: string;
+  jobState?: string;
+  lifecycleState?: string;
+  jobManagerDeploymentStatus?: string;
+  error?: string;
+  image?: string;
+  jarUri?: string;
+  entryClass?: string;
+  parallelism?: number;
+  upgradeMode?: string;
+  pods?: PodStatus[];
+  events?: K8sEvent[];
+  jobManagerLog?: string;
+  manifest?: string;
 }
 
 export interface FlinkJobExecutionResponse {
@@ -1757,6 +1860,10 @@ export type CancelFlinkJob400 = { [key: string]: unknown };
 
 export type CancelFlinkJob500 = { [key: string]: unknown };
 
+export type RetryFlinkJobVersionImageBuild400 = { [key: string]: unknown };
+
+export type RetryFlinkJobVersionImageBuild500 = { [key: string]: unknown };
+
 export type ListFlinkJarResourcesParams = {
 is_pager?: number;
 page?: number;
@@ -1957,6 +2064,14 @@ export type ListFlinkJobVersions500 = { [key: string]: unknown };
 export type ListFlinkSavepoints400 = { [key: string]: unknown };
 
 export type ListFlinkSavepoints500 = { [key: string]: unknown };
+
+export type GetFlinkK8sDiagnosticsParams = {
+execution_id?: number;
+};
+
+export type GetFlinkK8sDiagnostics400 = { [key: string]: unknown };
+
+export type GetFlinkK8sDiagnostics500 = { [key: string]: unknown };
 
 export type ListFlinkJobExecutions400 = { [key: string]: unknown };
 

@@ -31,6 +31,11 @@ public class FlinkJobResponse {
     private String args;
     private String flinkConfig;
     private Integer parallelism;
+    private String jobManagerMemory;
+    private Double jobManagerCpu;
+    private String taskManagerMemory;
+    private Double taskManagerCpu;
+    private Integer taskSlots;
     private String savepointPath;
     private String applicationImage;
     private String jarUri;
@@ -62,6 +67,11 @@ public class FlinkJobResponse {
                 .args(job.getArgs())
                 .flinkConfig(job.getFlinkConfig())
                 .parallelism(job.getParallelism())
+                .jobManagerMemory(job.getJobManagerMemory())
+                .jobManagerCpu(job.getJobManagerCpu())
+                .taskManagerMemory(job.getTaskManagerMemory())
+                .taskManagerCpu(job.getTaskManagerCpu())
+                .taskSlots(job.getTaskSlots())
                 .savepointPath(job.getSavepointPath())
                 .applicationImage(job.getApplicationImage())
                 .jarUri(job.getJarUri())

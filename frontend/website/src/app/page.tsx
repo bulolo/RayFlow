@@ -1,8 +1,7 @@
 'use client';
 
-import type { FormEvent, MouseEvent } from 'react';
+import type { ComponentType, FormEvent, MouseEvent } from 'react';
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
   Sparkles,
   Terminal as CliIcon,
@@ -13,7 +12,6 @@ import {
   Check,
   ExternalLink,
   ChevronRight,
-  Play,
   ArrowRight,
   Monitor,
   Settings,
@@ -22,10 +20,8 @@ import {
   Code,
   Github,
   Globe,
-  RefreshCw,
   X,
   BookOpen,
-  ArrowUpRight,
   Cpu
 } from 'lucide-react';
 
@@ -35,12 +31,12 @@ import {
   footerGroups,
   navLinks,
   pricingPlans,
-  type BentoFeature,
-  type PricingPlan,
 } from '@/features/home/content';
 
 // Lucide icon mapper
-const iconMap: Record<string, React.ComponentType<any>> = {
+type IconComponent = ComponentType<{ className?: string; size?: number }>;
+
+const iconMap: Record<string, IconComponent> = {
   Sparkles,
   Terminal: CliIcon,
   Database,
@@ -55,7 +51,7 @@ interface DashboardTab {
   label: string;
   screenshot: string;
   url: string;
-  icon: React.ComponentType<any>;
+  icon: IconComponent;
   caption: string;
   highlights: string[];
 }
@@ -400,8 +396,8 @@ export default function Home() {
                       {"  "}amount <span className="c-type">DOUBLE</span>,{"\n"}
                       {"  "}dt <span className="c-type">STRING</span>{"\n"}
                       ) <span className="c-kw">WITH</span> ({"\n"}
-                      {"  "}<span className="c-str">'connector'</span> = <span className="c-str">'paimon'</span>,{"\n"}
-                      {"  "}<span className="c-str">'path'</span> = <span className="c-str">'s3://trade/orders'</span>{"\n"}
+                      {"  "}<span className="c-str">&apos;connector&apos;</span> = <span className="c-str">&apos;paimon&apos;</span>,{"\n"}
+                      {"  "}<span className="c-str">&apos;path&apos;</span> = <span className="c-str">&apos;s3://trade/orders&apos;</span>{"\n"}
                       );{"\n"}{"\n"}
                       <span className="c-kw">INSERT INTO</span> paimon_orders{"\n"}
                       <span className="c-kw">SELECT</span> id, amount, dt <span className="c-kw">FROM</span> kafka_orders;
@@ -414,8 +410,8 @@ export default function Home() {
                       {"  "}level <span className="c-type">STRING</span>,{"\n"}
                       {"  "}msg <span className="c-type">STRING</span>{"\n"}
                       ) <span className="c-kw">WITH</span> ({"\n"}
-                      {"  "}<span className="c-str">'connector'</span> = <span className="c-str">'starrocks'</span>,{"\n"}
-                      {"  "}<span className="c-str">'jdbc-url'</span> = <span className="c-str">'jdbc:mysql://sr:9030'</span>{"\n"}
+                      {"  "}<span className="c-str">&apos;connector&apos;</span> = <span className="c-str">&apos;starrocks&apos;</span>,{"\n"}
+                      {"  "}<span className="c-str">&apos;jdbc-url&apos;</span> = <span className="c-str">&apos;jdbc:mysql://sr:9030&apos;</span>{"\n"}
                       );{"\n"}{"\n"}
                       <span className="c-kw">INSERT INTO</span> starrocks_logs{"\n"}
                       <span className="c-kw">SELECT</span> id, lvl, info <span className="c-kw">FROM</span> source_stream;
@@ -494,7 +490,7 @@ export default function Home() {
                         </div>
                         <div className="info-item">
                           <span>最新数据预览:</span>
-                          <span className="text-purple-highlight">1001, INFO, 'Flink startup'</span>
+                          <span className="text-purple-highlight">1001, INFO, &apos;Flink startup&apos;</span>
                         </div>
                       </div>
                     </div>

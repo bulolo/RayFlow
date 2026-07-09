@@ -40,13 +40,81 @@ RayFlow 的定位不是 StreamPark 式多版本发行包管理平台，而是面
   - 创建 `FlinkDeployment`
   - 基础状态同步
   - 删除 `FlinkDeployment` 作为 cancel
+  - 执行记录入口查询 K8s 诊断：Operator 状态、Pod、Event、JobManager 日志、Manifest
 
 ### 当前未完成
 
-- K8s Application 事件、诊断日志、savepoint upgrade、suspend/restart、统一状态视图。
+- K8s Application 诊断历史化、诊断告警化、savepoint upgrade、suspend/restart、统一状态视图。
 - 镜像治理：digest 展示、构建失败重试、发布前校验、构建日志治理。
 - Checkpoint / Savepoint 的历史化、诊断化、告警化。
 - 平台托管 runtime 级依赖自动分发到外部 runtime。
+
+## K8s Application 下一步治理拆解
+
+K8s Application 不能只停留在“能创建 `FlinkDeployment`”。下一阶段目标是让用户清楚知道：
+
+- 发布版本是否正在构建镜像、构建到了哪一步、失败原因是什么。
+- `FlinkDeployment` 是否创建成功，Operator 当前 reconciliation 状态是什么。
+- JobManager / TaskManager Pod 是否正常，失败时能看到 Kubernetes Event 和关键容器日志。
+- 取消、重启、挂起、Savepoint 升级分别是什么语义，最终状态如何回写执行记录。
+- 当前作业运行使用的是哪个发布版本、镜像 digest、Flink 版本线和资源规格。
+
+### P0：诊断闭环
+
+P0 目标是把“失败但看不到原因”的问题彻底消掉。
+
+- 后端增加 K8s Application 诊断查询能力：读取 `FlinkDeployment.status`、相关 Pod、Kubernetes Event、JobManager 最近日志。
+- 执行记录增加 K8s 诊断摘要：状态、最后一次 reconciliation error、关联 Pod 状态、镜像拉取错误、主类缺失、资源不足等。
+- 前端执行记录增加“诊断”入口：统一展示 Operator 状态、事件、日志和当前 Manifest 摘要。
+- 状态映射继续保持保守：Operator 明确失败、镜像拉取失败、Pod CrashLoop、主类异常才标记 `FAILED`；人工删除 `FlinkDeployment` 继续标记 `CANCELED`。
+
+### P1：发布与镜像治理
+
+P1 目标是把“发布版本”和“可运行镜像”绑定清楚。
+
+- 发布版本展示镜像构建状态：`PENDING` / `BUILDING` / `PUBLISHED` / `FAILED`。
+- 构建日志长期保留，失败可重试，不依赖用户反复刷新页面感知状态。
+- 发布版本记录镜像 digest，并在运行时优先展示 digest，避免同 tag 覆盖造成不可追溯。
+- 发布前校验镜像仓库配置、Worker 可用性、主 JAR 可读取性、K8s 运行时可用性。
+- K8s 运行调试只运行已发布且镜像构建完成的版本，界面文案继续使用“运行调试 · 版本”。
+
+### P2：资源规格与运行治理
+
+P2 目标是让 K8s Application 能在生产环境稳定运行，而不是固定默认值。
+
+- 作业级配置增加 JobManager / TaskManager CPU、内存、Task Slot、并行度的可视化配置。
+- Runtime 级配置保留默认资源模板，作业未配置时继承 Runtime 默认值。
+- 支持 Restart Strategy、Checkpoint、Savepoint 路径、升级模式的可视化配置。
+- 支持挂起 / 恢复 / 重启，分别映射到 `spec.job.state` 和 Operator 推荐的 upgrade 流程。
+- Savepoint upgrade 走显式动作，不把普通运行和状态迁移混在一起。
+
+### P3：运行时事件与运维视图
+
+P3 目标是让运维视图可以直接回答“现在这条 K8s 作业怎么了”。
+
+- 运维列表补充 K8s Application 状态摘要：发布版本、镜像状态、Operator 状态、Pod Ready 情况。
+- 作业详情增加 Manifest 预览和最近事件时间线。
+- Checkpoint / Savepoint 历史化，失败原因进入执行记录和告警。
+- 告警规则支持 K8s 专属事件：镜像拉取失败、Pod 重启、Operator reconciliation 失败、Checkpoint 连续失败。
+
+### P4：Profile 化
+
+P4 目标是把 Flink minor line、SQL Runner、镜像和依赖统一治理。
+
+- 引入 Runtime Profile：例如 `flink-2.2`、`flink-2.1`。
+- Runtime 绑定 Profile；发布版本绑定 Profile 快照。
+- SQL Runner 镜像、Paimon / Kafka / CDC 依赖、基础镜像全部挂在 Profile 下。
+- 发布前按 Profile 做兼容性校验，避免 Flink、Paimon、CDC 版本错配。
+
+## K8s Application 落地顺序
+
+建议按照以下顺序推进，避免先做高级操作但基础诊断仍然缺失：
+
+1. 先做诊断接口和执行记录诊断面板。
+2. 再完善发布版本镜像状态、构建日志、失败重试和 digest 展示。
+3. 再补 JobManager / TaskManager 资源规格、Runtime 默认模板和作业级覆盖。
+4. 再做 suspend / restart / savepoint upgrade。
+5. 最后引入 Runtime Profile，开始受控多版本治理。
 
 ## 核心方向
 

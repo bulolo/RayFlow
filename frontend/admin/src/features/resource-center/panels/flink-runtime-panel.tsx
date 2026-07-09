@@ -500,6 +500,21 @@ function FlinkRuntimeFormModal({
                 { label: 'Never', value: 'Never' },
               ]}
             />
+            <div className="md:col-span-2 rounded-xl border border-border-subtle bg-slate-50/70 p-3">
+              <div className="mb-3">
+                <div className="text-xs font-bold text-slate-800">默认资源规格</div>
+                <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+                  K8s Application 作业默认继承这里的规格；作业配置内可按需覆盖。
+                </p>
+              </div>
+              <div className="grid gap-3 md:grid-cols-5">
+                <Field label="JM 内存" value={form.defaultJobManagerMemory ?? ''} onChange={(event) => onFormChange({ ...form, defaultJobManagerMemory: event.target.value })} placeholder="1024m" />
+                <Field label="JM CPU" type="number" value={form.defaultJobManagerCpu ? String(form.defaultJobManagerCpu) : ''} onChange={(event) => onFormChange({ ...form, defaultJobManagerCpu: Number(event.target.value) || undefined })} placeholder="1" />
+                <Field label="TM 内存" value={form.defaultTaskManagerMemory ?? ''} onChange={(event) => onFormChange({ ...form, defaultTaskManagerMemory: event.target.value })} placeholder="1024m" />
+                <Field label="TM CPU" type="number" value={form.defaultTaskManagerCpu ? String(form.defaultTaskManagerCpu) : ''} onChange={(event) => onFormChange({ ...form, defaultTaskManagerCpu: Number(event.target.value) || undefined })} placeholder="1" />
+                <Field label="TM Slots" type="number" value={form.defaultTaskSlots ? String(form.defaultTaskSlots) : ''} onChange={(event) => onFormChange({ ...form, defaultTaskSlots: Number(event.target.value) || undefined })} placeholder="1" />
+              </div>
+            </div>
             <div className="md:col-span-2">
               <div className="mb-2 flex rounded-lg border border-border bg-slate-50 p-0.5">
                 {[

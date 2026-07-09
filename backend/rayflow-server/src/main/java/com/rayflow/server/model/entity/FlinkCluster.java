@@ -66,6 +66,21 @@ public class FlinkCluster {
     /** 默认并行度 */
     private Integer defaultParallelism;
 
+    /** 默认 JobManager 内存 */
+    private String defaultJobManagerMemory;
+
+    /** 默认 JobManager CPU */
+    private Double defaultJobManagerCpu;
+
+    /** 默认 TaskManager 内存 */
+    private String defaultTaskManagerMemory;
+
+    /** 默认 TaskManager CPU */
+    private Double defaultTaskManagerCpu;
+
+    /** 默认 TaskManager Slot 数 */
+    private Integer defaultTaskSlots;
+
     /** 默认 checkpoint 路径 */
     private String checkpointDir;
 

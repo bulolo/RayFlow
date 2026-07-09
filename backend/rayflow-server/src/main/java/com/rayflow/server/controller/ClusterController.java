@@ -98,6 +98,11 @@ public class ClusterController {
         cluster.setKubeConfigRef(request.getKubeConfigRef());
         cluster.setPodTemplate(request.getPodTemplate());
         cluster.setDefaultParallelism(request.getDefaultParallelism());
+        cluster.setDefaultJobManagerMemory(request.getDefaultJobManagerMemory());
+        cluster.setDefaultJobManagerCpu(request.getDefaultJobManagerCpu());
+        cluster.setDefaultTaskManagerMemory(request.getDefaultTaskManagerMemory());
+        cluster.setDefaultTaskManagerCpu(request.getDefaultTaskManagerCpu());
+        cluster.setDefaultTaskSlots(request.getDefaultTaskSlots());
         cluster.setCheckpointDir(request.getCheckpointDir());
         cluster.setSavepointDir(request.getSavepointDir());
         cluster.setDescription(request.getDescription());

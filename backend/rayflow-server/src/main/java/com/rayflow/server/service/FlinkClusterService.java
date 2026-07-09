@@ -288,6 +288,21 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             if (cluster.getFlinkVersion() == null || cluster.getFlinkVersion().isBlank()) {
                 cluster.setFlinkVersion(extractVersionFromImage(cluster.getImage()));
             }
+            if (cluster.getDefaultJobManagerMemory() == null || cluster.getDefaultJobManagerMemory().isBlank()) {
+                cluster.setDefaultJobManagerMemory("1024m");
+            }
+            if (cluster.getDefaultJobManagerCpu() == null || cluster.getDefaultJobManagerCpu() <= 0) {
+                cluster.setDefaultJobManagerCpu(1.0d);
+            }
+            if (cluster.getDefaultTaskManagerMemory() == null || cluster.getDefaultTaskManagerMemory().isBlank()) {
+                cluster.setDefaultTaskManagerMemory("1024m");
+            }
+            if (cluster.getDefaultTaskManagerCpu() == null || cluster.getDefaultTaskManagerCpu() <= 0) {
+                cluster.setDefaultTaskManagerCpu(1.0d);
+            }
+            if (cluster.getDefaultTaskSlots() == null || cluster.getDefaultTaskSlots() <= 0) {
+                cluster.setDefaultTaskSlots(1);
+            }
         } else {
             cluster.setClusterType("standalone");
             cluster.setDeploymentMode("session");
@@ -296,6 +311,11 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             cluster.setServiceExposureType(null);
             cluster.setKubeConfigRef(null);
             cluster.setPodTemplate(null);
+            cluster.setDefaultJobManagerMemory(null);
+            cluster.setDefaultJobManagerCpu(null);
+            cluster.setDefaultTaskManagerMemory(null);
+            cluster.setDefaultTaskManagerCpu(null);
+            cluster.setDefaultTaskSlots(null);
         }
         if (cluster.getImagePullPolicy() == null || cluster.getImagePullPolicy().isBlank()) {
             cluster.setImagePullPolicy("IfNotPresent");

@@ -10,6 +10,7 @@ import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
 import com.rayflow.server.model.response.flink.FlinkJobExecutionResponse;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
 import com.rayflow.server.model.response.flink.FlinkJobVersionResponse;
+import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointRecordResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointResponse;
 import com.rayflow.server.model.entity.FlinkJob;
@@ -100,12 +101,26 @@ public class FlinkJobController {
         return R.ok(flinkJobService.listVersions(id));
     }
 
+    @Operation(summary = "重试 K8s 作业版本镜像构建", operationId = "retryFlinkJobVersionImageBuild")
+    @PostMapping("/jobs/{id}/versions/{versionId}:retryImageBuild")
+    public R<FlinkJobVersionResponse> retryVersionImageBuild(@PathVariable Long id, @PathVariable Long versionId) {
+        return R.ok(flinkJobService.retryVersionImageBuild(id, versionId));
+    }
+
     @Operation(summary = "查询作业执行历史", operationId = "listFlinkJobExecutions")
     @GetMapping("/jobs/{id}/executions")
     public R<List<FlinkJobExecutionResponse>> listExecutions(@PathVariable Long id) {
         return R.ok(flinkJobService.listExecutions(id).stream()
                 .map(FlinkJobExecutionResponse::from)
                 .toList());
+    }
+
+    @Operation(summary = "查询 K8s Application 诊断信息", operationId = "getFlinkK8sDiagnostics")
+    @GetMapping("/jobs/{id}/k8s-diagnostics")
+    public R<FlinkK8sDiagnosticsResponse> getK8sDiagnostics(
+            @PathVariable Long id,
+            @RequestParam(name = "execution_id", required = false) Long executionId) {
+        return R.ok(flinkJobService.getK8sDiagnostics(id, executionId));
     }
 
     @Operation(summary = "更新作业", operationId = "updateFlinkJob")
@@ -165,6 +180,11 @@ public class FlinkJobController {
         job.setArgs(request.getArgs());
         job.setFlinkConfig(request.getFlinkConfig());
         job.setParallelism(request.getParallelism());
+        job.setJobManagerMemory(request.getJobManagerMemory());
+        job.setJobManagerCpu(request.getJobManagerCpu());
+        job.setTaskManagerMemory(request.getTaskManagerMemory());
+        job.setTaskManagerCpu(request.getTaskManagerCpu());
+        job.setTaskSlots(request.getTaskSlots());
         job.setDescription(request.getDescription());
         job.setJobTags(request.getJobTags());
         job.setDocUrl(request.getDocUrl());
