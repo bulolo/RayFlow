@@ -73,6 +73,11 @@ CREATE TABLE IF NOT EXISTS rf_flink_cluster (
     kube_config_ref     TEXT,
     pod_template         TEXT,
     default_parallelism INT,
+    default_job_manager_memory VARCHAR(64),
+    default_job_manager_cpu NUMERIC(10, 3),
+    default_task_manager_memory VARCHAR(64),
+    default_task_manager_cpu NUMERIC(10, 3),
+    default_task_slots INT,
     checkpoint_dir      VARCHAR(512),
     savepoint_dir       VARCHAR(512),
     cluster_scope       VARCHAR(32)  NOT NULL DEFAULT 'TENANT',
@@ -102,6 +107,11 @@ CREATE TABLE IF NOT EXISTS rf_flink_job (
     flink_config          TEXT,
     parallelism           INT          DEFAULT 1,
     savepoint_path        VARCHAR(512),
+    job_manager_memory    VARCHAR(64),
+    job_manager_cpu       NUMERIC(10, 3),
+    task_manager_memory   VARCHAR(64),
+    task_manager_cpu      NUMERIC(10, 3),
+    task_slots            INT,
     application_image     VARCHAR(256),
     jar_uri               VARCHAR(512),
     dependency_refs       TEXT,
@@ -109,6 +119,7 @@ CREATE TABLE IF NOT EXISTS rf_flink_job (
     alert_rule            VARCHAR(128) NOT NULL DEFAULT 'FAILED',
     description           TEXT,
     doc_url               VARCHAR(1024),
+    job_tags              VARCHAR(512),
     tenant_id             BIGINT       NOT NULL REFERENCES rf_tenant(id),
     created_by            BIGINT,
     created_at            TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -146,6 +157,11 @@ CREATE TABLE IF NOT EXISTS rf_flink_job_version (
     version_name    VARCHAR(32)  NOT NULL,
     snapshot_json   TEXT         NOT NULL,
     remark          TEXT,
+    image_uri       VARCHAR(512),
+    image_digest    VARCHAR(512),
+    image_publish_status VARCHAR(32),
+    image_publish_log TEXT,
+    image_build_task_id VARCHAR(128),
     tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
     created_by      BIGINT,
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -388,6 +404,19 @@ CREATE TABLE IF NOT EXISTS rf_model_provider_config (
     deleted             INT          NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS rf_image_registry_config (
+    id             BIGSERIAL PRIMARY KEY,
+    registry_url   VARCHAR(512) NOT NULL,
+    namespace_name VARCHAR(128),
+    username       VARCHAR(256),
+    password       VARCHAR(512),
+    enabled        INT          NOT NULL DEFAULT 0,
+    tenant_id      BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted        INT          NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS rf_flink_jar_resource (
     id                       BIGSERIAL PRIMARY KEY,
     resource_name            VARCHAR(128) NOT NULL,
@@ -429,7 +458,11 @@ CREATE INDEX IF NOT EXISTS idx_scheduler_execution_tenant ON rf_scheduler_execut
 CREATE INDEX IF NOT EXISTS idx_scheduler_execution_log_execution ON rf_scheduler_execution_log(execution_id, id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_execution_log_tenant ON rf_scheduler_execution_log(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_model_provider_tenant ON rf_model_provider_config(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_image_registry_tenant ON rf_image_registry_config(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_flink_jar_resource_tenant ON rf_flink_jar_resource(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_flink_job_version_build_task
+    ON rf_flink_job_version(image_build_task_id)
+    WHERE image_build_task_id IS NOT NULL AND deleted = 0;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_variable_tenant_name ON rf_variable(tenant_id, variable_name) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_node_key ON rf_scheduler_workflow_node(workflow_id, node_key) WHERE deleted = 0;
@@ -438,4 +471,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_variable ON rf_scheduler_workflow
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_version ON rf_scheduler_workflow_version(workflow_id, version_no) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_job_version ON rf_flink_job_version(job_id, version_no) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_model_provider_tenant ON rf_model_provider_config(tenant_id) WHERE deleted = 0;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_image_registry_tenant ON rf_image_registry_config(tenant_id) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_jar_resource_name_version ON rf_flink_jar_resource(tenant_id, resource_name, resource_version) WHERE deleted = 0;
+
+UPDATE rf_flink_cluster
+SET
+    default_job_manager_memory = COALESCE(default_job_manager_memory, '1024m'),
+    default_job_manager_cpu = COALESCE(default_job_manager_cpu, 1),
+    default_task_manager_memory = COALESCE(default_task_manager_memory, '1024m'),
+    default_task_manager_cpu = COALESCE(default_task_manager_cpu, 1),
+    default_task_slots = COALESCE(default_task_slots, 1)
+WHERE cluster_type = 'kubernetes'
+  AND deployment_mode = 'application'
+  AND deleted = 0;

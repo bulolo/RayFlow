@@ -283,7 +283,7 @@ REGISTRY_USERNAME=share REGISTRY_PASSWORD=Share2026 make mirror-flink-base-image
 
 ```bash
 SOURCE_IMAGE=flink:2.2.1 \
-TARGET_IMAGE=192.168.103.162:8088/rayflow/flink:2.2.1 \
+TARGET_IMAGE=registry.example.com/rayflow/flink:2.2.1 \
 REGISTRY_USERNAME=share \
 REGISTRY_PASSWORD=Share2026 \
 make mirror-flink-base-image
@@ -374,7 +374,7 @@ make init-test
 | `make migration-new desc=add_xxx` | 创建当前版本分支的 Flyway migration |
 | `make migration-verify` | 校验数据库迁移规范 |
 | `make migrate-streampark-jobs` | 从 StreamPark 迁移 batch/stream 标签作业 |
-| `make set-version v=0.0.4` | 统一修改项目版本号 |
+| `make set-version v=1.0.0` | 统一修改项目版本号 |
 
 ---
 

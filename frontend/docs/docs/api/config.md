@@ -14,7 +14,7 @@ RayFlow 应用服务通过 `.env` 文件注入环境变量，Docker Compose 中�
 | `REDIS_HOST` | `redis` | Redis 主机名。 |
 | `REDIS_PORT` | `6379` | Redis 端口。 |
 | `SPRING_PROFILES_ACTIVE` | `dev` | Spring Boot Profile。 |
-| `RAYFLOW_VERSION` | `0.0.4` | 后端版本号，健康检查与 OpenAPI 展示使用。 |
+| `RAYFLOW_VERSION` | `1.0.0` | 后端版本号，健康检查与 OpenAPI 展示使用。 |
 | `RAYFLOW_TIMEZONE` | `Asia/Shanghai` | 业务默认时区，仅用于调度工作流默认时区和测试数据初始化；不影响数据库、JDBC、JVM 默认时区和 JSON 序列化，这些仍固定为 UTC。 |
 | `JWT_SECRET` | 无 | JWT 签名密钥，生产必须显式配置。 |
 | `RAYFLOW_SECRET_ENCRYPTION_KEY` | 无 | 敏感配置加密密钥，生产必须显式配置并与 JWT 密钥分离。 |
@@ -96,7 +96,6 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 | --- | --- | --- |
 | `CI` | `true` | Admin 容器安装和构建时使用的 CI 标识。 |
 | `NEXT_PUBLIC_API_BASE_URL` | 空 | Admin 请求 API 的基础路径。为空时走同源反向代理，包括 `/api/health`。 |
-| `NEXT_PUBLIC_APP_VERSION` | `package.json` 中的 `version` | Admin 顶部展示的前端版本号。 |
 | `RAYFLOW_API_PROXY_TARGET` | `http://127.0.0.1:3000` | 仅 Next 服务端使用的同源代理目标。Docker Compose 环境应设为 `http://backend:3000`。 |
 
 ## SDK 生成

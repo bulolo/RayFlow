@@ -68,7 +68,6 @@ services:
     environment:
       - CI=true
       - NEXT_PUBLIC_API_BASE_URL=
-      - NEXT_PUBLIC_APP_VERSION=0.0.6
       - RAYFLOW_API_PROXY_TARGET=http://backend:3000
     depends_on:
       backend:
@@ -162,7 +161,7 @@ services:
 
   # Flink all-in-one: JobManager + TaskManager + SQL Gateway
   flink:
-    image: ${FLINK_IMAGE:-flink:2.2.1}
+    image: flink:2.2.1
     container_name: rayflow_flink_dev
     ports:
       - "8081:8081"

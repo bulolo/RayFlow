@@ -70,7 +70,7 @@ logging:
 
 # RayFlow 自定义配置
 rayflow:
-  version: ${RAYFLOW_VERSION:0.0.6}
+  version: ${RAYFLOW_VERSION:1.0.0}
   timezone: ${RAYFLOW_TIMEZONE:UTC}
   jwt:
     secret: ${JWT_SECRET}

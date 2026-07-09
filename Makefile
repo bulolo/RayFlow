@@ -112,7 +112,7 @@ help:
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
 	@echo " 🚀 [版本管理]"
-	@echo "  make set-version v=0.0.6 统一修改项目版本号"
+	@echo "  make set-version v=1.0.0 统一修改项目版本号"
 	@echo ""
 # ee-only:start
 	@echo " 🚀 [开源同步]"
@@ -154,7 +154,7 @@ dev-init:
 	elif ! grep -q '^REDIS_HOST=' backend/.env; then \
 		echo 'REDIS_HOST=redis' >> backend/.env; \
 	fi
-	@sed -E -i.bak '/^(CI|NEXT_PUBLIC_API_BASE_URL|NEXT_PUBLIC_APP_VERSION|RAYFLOW_API_PROXY_TARGET)=/d' backend/.env && rm -f backend/.env.bak
+	@sed -E -i.bak '/^(CI|NEXT_PUBLIC_API_BASE_URL|RAYFLOW_API_PROXY_TARGET)=/d' backend/.env && rm -f backend/.env.bak
 	@if ! grep -q '^JWT_SECRET=' backend/.env; then \
 		echo 'JWT_SECRET=rayflow-dev-jwt-secret-at-least-32-bytes' >> backend/.env; \
 	elif grep -q '^JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' backend/.env; then \
@@ -271,6 +271,11 @@ prod-init:
 	else \
 		echo 'SPRING_PROFILES_ACTIVE=prod' >> deploy/.env; \
 	fi
+	@if grep -q '^RAYFLOW_VERSION=' deploy/.env; then \
+		sed -i.bak 's|^RAYFLOW_VERSION=.*|RAYFLOW_VERSION=1.0.0|' deploy/.env && rm -f deploy/.env.bak; \
+	else \
+		echo 'RAYFLOW_VERSION=1.0.0' >> deploy/.env; \
+	fi
 	@if grep -q '^DB_HOST=' deploy/.env; then \
 		sed -i.bak 's|^DB_HOST=.*|DB_HOST=postgres|' deploy/.env && rm -f deploy/.env.bak; \
 	else \
@@ -286,7 +291,7 @@ prod-init:
 	else \
 		echo 'REDIS_HOST=redis' >> deploy/.env; \
 	fi
-	@sed -E -i.bak '/^(CI|NEXT_PUBLIC_API_BASE_URL|NEXT_PUBLIC_APP_VERSION|RAYFLOW_API_PROXY_TARGET)=/d' deploy/.env && rm -f deploy/.env.bak
+	@sed -E -i.bak '/^(CI|NEXT_PUBLIC_API_BASE_URL|RAYFLOW_API_PROXY_TARGET)=/d' deploy/.env && rm -f deploy/.env.bak
 	@if grep -q '^JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' deploy/.env; then \
 		sed -i.bak "s|^JWT_SECRET=.*|JWT_SECRET=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
 	elif ! grep -q '^JWT_SECRET=' deploy/.env; then \
@@ -317,11 +322,25 @@ prod-init:
 	@if ! grep -q '^RAYFLOW_TIMEZONE=' deploy/.env; then \
 		echo 'RAYFLOW_TIMEZONE=Asia/Shanghai' >> deploy/.env; \
 	fi
-	@if ! grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=' deploy/.env; then \
-		echo 'RAYFLOW_SUPER_ADMIN_PASSWORD=change-me-before-start' >> deploy/.env; \
+	@if grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=change-me-before-start' deploy/.env; then \
+		sed -i.bak "s|^RAYFLOW_SUPER_ADMIN_PASSWORD=.*|RAYFLOW_SUPER_ADMIN_PASSWORD=$$(openssl rand -base64 24)|" deploy/.env && rm -f deploy/.env.bak; \
+	elif ! grep -q '^RAYFLOW_SUPER_ADMIN_PASSWORD=' deploy/.env; then \
+		echo "RAYFLOW_SUPER_ADMIN_PASSWORD=$$(openssl rand -base64 24)" >> deploy/.env; \
 	fi
-	@if ! grep -q '^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=' deploy/.env; then \
-		echo 'RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=change-me-before-start' >> deploy/.env; \
+	@if grep -q '^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=change-me-before-start' deploy/.env; then \
+		sed -i.bak "s|^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=.*|RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=$$(openssl rand -base64 24)|" deploy/.env && rm -f deploy/.env.bak; \
+	elif ! grep -q '^RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=' deploy/.env; then \
+		echo "RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=$$(openssl rand -base64 24)" >> deploy/.env; \
+	fi
+	@if grep -q '^RAYFLOW_ARTIFACT_S3_ACCESS_KEY=rustfsadmin' deploy/.env; then \
+		sed -i.bak "s|^RAYFLOW_ARTIFACT_S3_ACCESS_KEY=.*|RAYFLOW_ARTIFACT_S3_ACCESS_KEY=$$(openssl rand -hex 16)|" deploy/.env && rm -f deploy/.env.bak; \
+	elif ! grep -q '^RAYFLOW_ARTIFACT_S3_ACCESS_KEY=' deploy/.env; then \
+		echo "RAYFLOW_ARTIFACT_S3_ACCESS_KEY=$$(openssl rand -hex 16)" >> deploy/.env; \
+	fi
+	@if grep -q '^RAYFLOW_ARTIFACT_S3_SECRET_KEY=rustfsadmin' deploy/.env; then \
+		sed -i.bak "s|^RAYFLOW_ARTIFACT_S3_SECRET_KEY=.*|RAYFLOW_ARTIFACT_S3_SECRET_KEY=$$(openssl rand -hex 32)|" deploy/.env && rm -f deploy/.env.bak; \
+	elif ! grep -q '^RAYFLOW_ARTIFACT_S3_SECRET_KEY=' deploy/.env; then \
+		echo "RAYFLOW_ARTIFACT_S3_SECRET_KEY=$$(openssl rand -hex 32)" >> deploy/.env; \
 	fi
 	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME=' deploy/.env; then \
 		echo 'RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME=内置' >> deploy/.env; \
@@ -335,7 +354,14 @@ prod-init:
 	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_VERSION=' deploy/.env; then \
 		echo 'RAYFLOW_BUILTIN_FLINK_VERSION=2.2.1' >> deploy/.env; \
 	fi
-	@if ! grep -q '^RAYFLOW_BUILTIN_FLINK_IMAGE=' deploy/.env; then \
+	@if grep -q '^FLINK_IMAGE=' deploy/.env; then \
+		sed -i.bak 's|^FLINK_IMAGE=.*|FLINK_IMAGE=flink:2.2.1|' deploy/.env && rm -f deploy/.env.bak; \
+	else \
+		echo 'FLINK_IMAGE=flink:2.2.1' >> deploy/.env; \
+	fi
+	@if grep -q '^RAYFLOW_BUILTIN_FLINK_IMAGE=' deploy/.env; then \
+		sed -i.bak 's|^RAYFLOW_BUILTIN_FLINK_IMAGE=.*|RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.2.1|' deploy/.env && rm -f deploy/.env.bak; \
+	else \
 		echo 'RAYFLOW_BUILTIN_FLINK_IMAGE=flink:2.2.1' >> deploy/.env; \
 	fi
 	@if ! grep -q '^FLINK_VERSION=' deploy/.env; then \
@@ -359,8 +385,10 @@ prod-init:
 	@if ! grep -q '^FLINK_HADOOP_SHADED_VERSION=' deploy/.env; then \
 		echo 'FLINK_HADOOP_SHADED_VERSION=2.8.3-10.0' >> deploy/.env; \
 	fi
-	@if ! grep -q '^FLINK_LIB_DIR=' deploy/.env; then \
-		echo 'FLINK_LIB_DIR=./deploy/docker/flink/custom-lib' >> deploy/.env; \
+	@if grep -q '^FLINK_LIB_DIR=' deploy/.env; then \
+		sed -i.bak 's|^FLINK_LIB_DIR=.*|FLINK_LIB_DIR=./docker/flink/custom-lib|' deploy/.env && rm -f deploy/.env.bak; \
+	else \
+		echo 'FLINK_LIB_DIR=./docker/flink/custom-lib' >> deploy/.env; \
 	fi
 	@if ! grep -q '^KUBECONFIG=' deploy/.env; then \
 		echo 'KUBECONFIG=/root/.kube/config' >> deploy/.env; \
@@ -371,14 +399,11 @@ prod-init:
 	@if ! grep -q '^NEXT_PUBLIC_API_BASE_URL=' deploy/.env.admin.local; then \
 		echo 'NEXT_PUBLIC_API_BASE_URL=' >> deploy/.env.admin.local; \
 	fi
-	@if ! grep -q '^NEXT_PUBLIC_APP_VERSION=' deploy/.env.admin.local; then \
-		echo 'NEXT_PUBLIC_APP_VERSION=0.0.4' >> deploy/.env.admin.local; \
-	fi
 	@if ! grep -q '^RAYFLOW_API_PROXY_TARGET=' deploy/.env.admin.local; then \
 		echo 'RAYFLOW_API_PROXY_TARGET=http://backend:3000' >> deploy/.env.admin.local; \
 	fi
-	@echo "✅ JWT_SECRET 和 DB_PASSWORD 已自动随机生成。"
-	@echo "⚠️  请在生产启动前修改 deploy/.env 中的内置管理员密码。"
+	@echo "✅ 生产环境密钥、管理员密码和 Flink 配置已校验。"
+	@echo "💡 如需公网暴露 Flink 或 RustFS 管理端口，请显式调整 deploy/.env 中的 *_BIND。"
 
 # ------------------------------------------------------------------------------
 # 开发环境 (Docker Compose)
