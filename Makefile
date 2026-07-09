@@ -35,6 +35,7 @@ MYSQL_DRIVER_VERSION ?= 8.0.27
 FLINK_HADOOP_SHADED_VERSION ?= 2.8.3-10.0
 FLINK_LIB_DIR ?= deploy/docker/flink/custom-lib
 PREVIEW_CALLBACK_BASE_URL ?= http://host.docker.internal:3000
+AUTO_K8S_S3_ENDPOINT ?= 1
 FORCE ?= 0
 CLEAN_STALE ?= 1
 SETUP_FLINK_PAIMON_INTERACTIVE ?= auto
@@ -207,6 +208,33 @@ dev-init:
 	fi
 	@if ! grep -q '^RAYFLOW_ARTIFACT_S3_ENDPOINT=' backend/.env; then \
 		echo 'RAYFLOW_ARTIFACT_S3_ENDPOINT=http://rustfs:9000' >> backend/.env; \
+	fi
+	@if [ "$(AUTO_K8S_S3_ENDPOINT)" = "1" ]; then \
+		LOCAL_IP=""; \
+		if command -v ip >/dev/null 2>&1; then \
+			LOCAL_IP=$$(ip route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($$i == "src") {print $$(i + 1); exit}}'); \
+		fi; \
+		if [ -z "$$LOCAL_IP" ] && command -v route >/dev/null 2>&1 && command -v ipconfig >/dev/null 2>&1; then \
+			IFACE=$$(route -n get default 2>/dev/null | awk '/interface:/{print $$2; exit}'); \
+			if [ -n "$$IFACE" ]; then \
+				LOCAL_IP=$$(ipconfig getifaddr "$$IFACE" 2>/dev/null || true); \
+			fi; \
+		fi; \
+		if [ -z "$$LOCAL_IP" ] && command -v hostname >/dev/null 2>&1; then \
+			LOCAL_IP=$$(hostname -I 2>/dev/null | awk '{print $$1}'); \
+		fi; \
+		if [ -n "$$LOCAL_IP" ]; then \
+			if grep -q '^RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=' backend/.env; then \
+				sed -i.bak "s|^RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=.*|RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9010|" backend/.env && rm -f backend/.env.bak; \
+			elif grep -q '^# RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=' backend/.env; then \
+				sed -i.bak "s|^# RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=.*|RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9010|" backend/.env && rm -f backend/.env.bak; \
+			else \
+				echo "RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9010" >> backend/.env; \
+			fi; \
+			echo "💡 已设置 K8s Pod 访问内置 RustFS 的开发地址: http://$$LOCAL_IP:9010"; \
+		else \
+			echo "⚠️  未能自动识别本机 IP，跳过 RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT。"; \
+		fi; \
 	fi
 	@if ! grep -q '^RAYFLOW_ARTIFACT_S3_ACCESS_KEY=' backend/.env; then \
 		echo 'RAYFLOW_ARTIFACT_S3_ACCESS_KEY=rustfsadmin' >> backend/.env; \
