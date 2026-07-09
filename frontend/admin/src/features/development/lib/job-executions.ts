@@ -1,6 +1,20 @@
 import type { FlinkJobExecutionResponse } from '@/shared/api/generated';
 import type { ExtendedFlinkJob } from '@/types/extended';
 
+export type ExecutionRuntimeSummary = {
+  applicationImage?: string;
+  clusterName?: string;
+  executionMode?: string;
+  jobManagerCpu?: number | string;
+  jobManagerMemory?: string;
+  parallelism?: number | string;
+  submitter?: string;
+  taskManagerCpu?: number | string;
+  taskManagerMemory?: string;
+  taskSlots?: number | string;
+  versionName?: string;
+};
+
 export function isActiveExecutionStatus(status?: string | null) {
   return ['CREATED', 'SUBMITTING', 'RUNNING'].includes(status ?? '');
 }
@@ -33,6 +47,35 @@ export function executionStageLabel(row?: FlinkJobExecutionResponse | null) {
 
 function normalizeText(value?: string | null) {
   return value?.trim() || '-';
+}
+
+export function parseExecutionRuntimeSummary(row?: FlinkJobExecutionResponse | null): ExecutionRuntimeSummary {
+  if (!row?.submitPayload?.trim()) {
+    return {
+      parallelism: undefined,
+      versionName: row?.versionName ?? undefined,
+    };
+  }
+  try {
+    const payload = JSON.parse(row.submitPayload) as Record<string, unknown>;
+    return {
+      applicationImage: typeof payload.applicationImage === 'string' ? payload.applicationImage : undefined,
+      clusterName: typeof payload.clusterName === 'string' ? payload.clusterName : undefined,
+      executionMode: typeof payload.executionMode === 'string' ? payload.executionMode : undefined,
+      jobManagerCpu: typeof payload.jobManagerCpu === 'number' || typeof payload.jobManagerCpu === 'string' ? payload.jobManagerCpu : undefined,
+      jobManagerMemory: typeof payload.jobManagerMemory === 'string' ? payload.jobManagerMemory : undefined,
+      parallelism: typeof payload.parallelism === 'number' || typeof payload.parallelism === 'string' ? payload.parallelism : undefined,
+      submitter: typeof payload.submitter === 'string' ? payload.submitter : undefined,
+      taskManagerCpu: typeof payload.taskManagerCpu === 'number' || typeof payload.taskManagerCpu === 'string' ? payload.taskManagerCpu : undefined,
+      taskManagerMemory: typeof payload.taskManagerMemory === 'string' ? payload.taskManagerMemory : undefined,
+      taskSlots: typeof payload.taskSlots === 'number' || typeof payload.taskSlots === 'string' ? payload.taskSlots : undefined,
+      versionName: typeof payload.versionName === 'string' ? payload.versionName : row.versionName ?? undefined,
+    };
+  } catch {
+    return {
+      versionName: row.versionName ?? undefined,
+    };
+  }
 }
 
 function buildFlinkSubmitParameters(job?: ExtendedFlinkJob | null) {

@@ -1352,6 +1352,11 @@ export interface FlinkK8sDiagnosticsResponse {
   entryClass?: string;
   parallelism?: number;
   upgradeMode?: string;
+  jobManagerMemory?: string;
+  jobManagerCpu?: string;
+  taskManagerMemory?: string;
+  taskManagerCpu?: string;
+  taskSlots?: string;
   pods?: PodStatus[];
   events?: K8sEvent[];
   jobManagerLog?: string;

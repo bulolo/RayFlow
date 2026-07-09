@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Activity, BookOpen, Camera, Check, CheckSquare, ChevronDown, ExternalLink, Layers3, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
+  useGetFlinkK8sDiagnostics,
   useListNotificationChannels,
 } from '@/shared/api/generated';
 import { TableEmpty, TablePagination, TableShell } from '@/components/data-display/table-shell';
@@ -91,6 +92,67 @@ function actionTooltip(base: string, enabled: boolean, reason: string) {
 
 function publishesImageOnPublish(job: FlinkJobResponse) {
   return job.submitType === 'K8S_APPLICATION' || job.executionMode === 'k8s-application';
+}
+
+function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
+  const hasToken = useAuthTokenState();
+  const enabled = hasToken && Boolean(job.id && job.flinkJobId) && publishesImageOnPublish(job);
+  const diagnostics = useGetFlinkK8sDiagnostics(
+    job.id ?? 0,
+    {},
+    {
+      query: {
+        enabled,
+        refetchInterval: isActiveJobStatus(job.status) ? 8000 : false,
+        retry: false,
+      },
+    },
+  );
+  if (!publishesImageOnPublish(job)) {
+    return <span className="text-xs font-semibold text-slate-400">-</span>;
+  }
+  if (!job.flinkJobId) {
+    return <span className="text-xs font-semibold text-slate-400">未运行</span>;
+  }
+  if (diagnostics.isLoading || diagnostics.isFetching) {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        同步
+      </span>
+    );
+  }
+  if (diagnostics.isError) {
+    return (
+      <Tooltip content="K8s 诊断读取失败，请检查运行时权限或执行记录。">
+        <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-bold text-amber-700">诊断失败</span>
+      </Tooltip>
+    );
+  }
+  const data = diagnostics.data;
+  const pods = data?.pods ?? [];
+  const readyPods = pods.filter((pod) => pod.ready).length;
+  const restarts = pods.reduce((sum, pod) => sum + (pod.restartCount ?? 0), 0);
+  const latestWarning = (data?.events ?? []).find((event) => event.type === 'Warning');
+  const status = data?.operatorStatus || data?.jobState || 'UNKNOWN';
+  return (
+    <Tooltip
+      tooltipClassName="w-80 whitespace-pre-line text-left leading-5"
+      content={[
+        `Operator: ${status}`,
+        `Pod: ${readyPods}/${pods.length}`,
+        `Restart: ${restarts}`,
+        latestWarning ? `最近事件: ${latestWarning.reason || '-'} ${latestWarning.message || ''}` : '最近事件: 暂无 Warning',
+      ].join('\n')}
+    >
+      <div className="inline-flex min-w-[132px] flex-col gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+        <span className="truncate text-[11px] font-bold text-slate-700">{status}</span>
+        <span className="text-[10px] font-semibold text-slate-400">
+          Pod {readyPods}/{pods.length} · Restart {restarts}
+        </span>
+      </div>
+    </Tooltip>
+  );
 }
 
 function publishActionTooltip(job: FlinkJobResponse, enabled: boolean, reason: string) {
@@ -351,6 +413,7 @@ export function JobOpsView({
                 <th className="px-5 py-3 font-semibold">Flink 运行时</th>
                 <th className="px-5 py-3 font-semibold">并行度</th>
                 <th className="px-5 py-3 font-semibold">提交通道</th>
+                <th className="px-5 py-3 font-semibold">K8s</th>
                 <th className="px-5 py-3 font-semibold">告警</th>
                 <th className="px-5 py-3 font-semibold">
                   <ColumnFilterHeader
@@ -442,6 +505,9 @@ export function JobOpsView({
                     </td>
                     <td className="px-5 py-3 text-xs font-semibold text-slate-500">{job.parallelism ?? 1}</td>
                     <td className="px-5 py-3 text-xs font-semibold text-slate-500">{submitTypeLabel(job.submitType)}</td>
+                    <td className="px-5 py-3">
+                      <K8sOpsSummary job={job} />
+                    </td>
                     <td className="max-w-[150px] px-5 py-3 text-xs">
                       {job.alertChannelId ? (
                         <div className="truncate font-semibold text-slate-600">

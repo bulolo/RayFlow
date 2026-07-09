@@ -27,6 +27,7 @@ import {
   formatExecutionDuration,
   formatExecutionTime,
   isActiveExecutionStatus,
+  parseExecutionRuntimeSummary,
 } from '@/features/development/lib/job-executions';
 import { getJobStatusMeta, InfoRow, Badge } from '@/features/development/components/job-editor-shared';
 import { useAuthTokenState } from '@/hooks/use-auth-token-state';
@@ -654,6 +655,7 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
         <div className="mt-4 max-h-[calc(100vh-10rem)] space-y-3 overflow-y-auto pr-1">
           {rows.map((row) => {
             const statusMeta = getJobStatusMeta(row.status);
+            const runtimeSummary = parseExecutionRuntimeSummary(row);
             return (
               <div key={row.id ?? `${row.flinkJobId}-${row.startTime}`} className="overflow-hidden rounded-lg border border-border bg-white text-xs shadow-sm">
                 <div className="flex w-full items-start justify-between gap-3 bg-slate-50/80 px-4 py-3 text-left">
@@ -680,6 +682,24 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
                     <div className="text-[10px] font-bold uppercase text-muted-foreground">耗时</div>
                     <div className="mt-1 font-semibold text-slate-700">{formatExecutionDuration(row.duration)}</div>
                   </div>
+                  <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase text-muted-foreground">版本 / 并行度</div>
+                    <div className="mt-1 truncate font-semibold text-slate-700">{runtimeSummary.versionName || row.versionName || '草稿'} / {runtimeSummary.parallelism ?? '-'}</div>
+                  </div>
+                  <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase text-muted-foreground">K8s 资源</div>
+                    <div className="mt-1 truncate font-semibold text-slate-700">
+                      JM {runtimeSummary.jobManagerMemory || '-'} / TM {runtimeSummary.taskManagerMemory || '-'} / Slots {runtimeSummary.taskSlots ?? '-'}
+                    </div>
+                  </div>
+                  {runtimeSummary.applicationImage ? (
+                    <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2 sm:col-span-2">
+                      <div className="text-[10px] font-bold uppercase text-muted-foreground">镜像</div>
+                      <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700" title={runtimeSummary.applicationImage}>
+                        {runtimeSummary.applicationImage}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
                 <div className="border-t border-border/70 px-4 py-3">
                   <div className="flex items-center justify-between gap-2">
@@ -875,6 +895,8 @@ function K8sDiagnosticsOverview({ data }: { data?: FlinkK8sDiagnosticsResponse }
         <InfoBlock label="JAR URI" value={data?.jarUri || '-'} mono />
         <InfoBlock label="入口类" value={data?.entryClass || '-'} mono />
         <InfoBlock label="并行度 / Upgrade" value={`${data?.parallelism ?? '-'} / ${data?.upgradeMode || '-'}`} />
+        <InfoBlock label="JobManager 资源" value={`${data?.jobManagerMemory || '-'} / ${data?.jobManagerCpu || '-'} CPU`} />
+        <InfoBlock label="TaskManager 资源" value={`${data?.taskManagerMemory || '-'} / ${data?.taskManagerCpu || '-'} CPU / Slots ${data?.taskSlots || '-'}`} />
       </div>
     </div>
   );
@@ -983,6 +1005,7 @@ function ExecutionLogModal({
   const [activeTab, setActiveTab] = useState<ExecutionLogTab>('flink');
   const flinkLog = row?.errorLog?.trim() || '';
   const rayFlowInfo = buildRayFlowExecutionInfo(row, job);
+  const runtimeSummary = parseExecutionRuntimeSummary(row);
   const overviewMeta = executionOverviewMeta(row);
   const OverviewIcon = overviewMeta.icon;
 
@@ -1023,6 +1046,18 @@ function ExecutionLogModal({
             <div className="text-[10px] font-bold uppercase text-muted-foreground">Flink Job ID</div>
             <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700" title={row?.flinkJobId || '-'}>
               {row?.flinkJobId || '-'}
+            </div>
+          </div>
+          <div className="min-w-0 rounded-md bg-white px-3 py-2 sm:col-span-2">
+            <div className="text-[10px] font-bold uppercase text-muted-foreground">运行配置</div>
+            <div className="mt-1 truncate text-[11px] font-semibold text-slate-700">
+              {runtimeSummary.versionName || row?.versionName || '草稿'} · 并行度 {runtimeSummary.parallelism ?? '-'} · JM {runtimeSummary.jobManagerMemory || '-'} · TM {runtimeSummary.taskManagerMemory || '-'} · Slots {runtimeSummary.taskSlots ?? '-'}
+            </div>
+          </div>
+          <div className="min-w-0 rounded-md bg-white px-3 py-2 sm:col-span-2">
+            <div className="text-[10px] font-bold uppercase text-muted-foreground">镜像</div>
+            <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700" title={runtimeSummary.applicationImage || '-'}>
+              {runtimeSummary.applicationImage || '-'}
             </div>
           </div>
         </div>

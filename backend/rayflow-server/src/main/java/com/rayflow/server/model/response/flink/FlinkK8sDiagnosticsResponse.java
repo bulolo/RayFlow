@@ -27,6 +27,11 @@ public class FlinkK8sDiagnosticsResponse {
     private String entryClass;
     private Integer parallelism;
     private String upgradeMode;
+    private String jobManagerMemory;
+    private String jobManagerCpu;
+    private String taskManagerMemory;
+    private String taskManagerCpu;
+    private String taskSlots;
     private List<PodStatus> pods;
     private List<K8sEvent> events;
     private String jobManagerLog;
