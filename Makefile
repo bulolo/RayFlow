@@ -260,12 +260,6 @@ prod-init:
 	else \
 		echo "💡 deploy/.env 已存在，跳过拷贝。"; \
 	fi
-	@if [ ! -f "deploy/.env.admin.local" ]; then \
-		cp frontend/admin/.env.example deploy/.env.admin.local; \
-		echo "✅ Admin 生产环境配置文件已生成: deploy/.env.admin.local"; \
-	else \
-		echo "💡 deploy/.env.admin.local 已存在，跳过拷贝。"; \
-	fi
 	@if grep -q '^SPRING_PROFILES_ACTIVE=' deploy/.env; then \
 		sed -i.bak 's|^SPRING_PROFILES_ACTIVE=.*|SPRING_PROFILES_ACTIVE=prod|' deploy/.env && rm -f deploy/.env.bak; \
 	else \
@@ -392,15 +386,6 @@ prod-init:
 	fi
 	@if ! grep -q '^KUBECONFIG=' deploy/.env; then \
 		echo 'KUBECONFIG=/root/.kube/config' >> deploy/.env; \
-	fi
-	@if ! grep -q '^CI=' deploy/.env.admin.local; then \
-		echo 'CI=true' >> deploy/.env.admin.local; \
-	fi
-	@if ! grep -q '^NEXT_PUBLIC_API_BASE_URL=' deploy/.env.admin.local; then \
-		echo 'NEXT_PUBLIC_API_BASE_URL=' >> deploy/.env.admin.local; \
-	fi
-	@if ! grep -q '^RAYFLOW_API_PROXY_TARGET=' deploy/.env.admin.local; then \
-		echo 'RAYFLOW_API_PROXY_TARGET=http://backend:3000' >> deploy/.env.admin.local; \
 	fi
 	@echo "✅ 生产环境密钥、管理员密码和 Flink 配置已校验。"
 	@echo "💡 如需公网暴露 Flink 或 RustFS 管理端口，请显式调整 deploy/.env 中的 *_BIND。"

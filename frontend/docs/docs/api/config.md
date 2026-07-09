@@ -1,6 +1,6 @@
 # 环境变量
 
-RayFlow 应用服务通过 `.env` 文件注入环境变量，Docker Compose 中的 RayFlow Backend/Admin 使用 `env_file` 读取配置。后端配置放在 `backend/.env`，Admin 配置放在 `frontend/admin/.env`；生产环境对应 `deploy/.env` 和 `deploy/.env.admin.local`。系统内部时间、数据库和 API 序列化默认使用 UTC；`RAYFLOW_TIMEZONE` 用作业务默认时区，主要影响调度工作流默认时区和测试数据初始化。
+RayFlow 应用服务通过 `.env` 文件注入环境变量。开发环境后端配置放在 `backend/.env`，Admin 配置放在 `frontend/admin/.env`；生产环境主要使用 `deploy/.env`，Admin 容器的必要环境变量由 `deploy/docker-compose.yml` 内联配置。系统内部时间、数据库和 API 序列化默认使用 UTC；`RAYFLOW_TIMEZONE` 用作业务默认时区，主要影响调度工作流默认时区和测试数据初始化。
 
 ## 后端
 

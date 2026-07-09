@@ -56,8 +56,9 @@ services:
       context: ../frontend/admin
       dockerfile: Dockerfile.prod
     container_name: rayflow_admin
-    env_file:
-      - .env.admin.local
+    environment:
+      CI: "true"
+      RAYFLOW_API_PROXY_TARGET: http://backend:3000
     restart: unless-stopped
     depends_on:
       backend:
