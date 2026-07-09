@@ -109,23 +109,31 @@ function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
     },
   );
   if (!publishesImageOnPublish(job)) {
-    return <span className="text-xs font-semibold text-slate-400">-</span>;
+    return <span className="text-xs font-semibold text-slate-300 select-none">-</span>;
   }
   if (!job.flinkJobId) {
-    return <span className="text-xs font-semibold text-slate-400">未运行</span>;
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-400 shadow-sm select-none">
+        <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
+        K8s 未运行
+      </span>
+    );
   }
   if (diagnostics.isLoading || diagnostics.isFetching) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        同步
+      <span className="inline-flex items-center gap-1.5 rounded-md border border-blue-100 bg-blue-50/20 px-2 py-1 text-[10px] font-bold text-blue-500 shadow-sm select-none">
+        <Loader2 className="h-3 w-3 animate-spin text-blue-500" />
+        K8s 同步中
       </span>
     );
   }
   if (diagnostics.isError) {
     return (
-      <Tooltip content="K8s 诊断读取失败，请检查运行时权限或执行记录。">
-        <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-bold text-amber-700">诊断失败</span>
+      <Tooltip content="K8s 诊断读取失败，请检查运行时权限或执行记录。" side="top">
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700 shadow-sm cursor-help select-none">
+          <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
+          K8s 诊断失败
+        </span>
       </Tooltip>
     );
   }
@@ -135,8 +143,74 @@ function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
   const restarts = pods.reduce((sum, pod) => sum + (pod.restartCount ?? 0), 0);
   const latestWarning = (data?.events ?? []).find((event) => event.type === 'Warning');
   const status = data?.operatorStatus || data?.jobState || 'UNKNOWN';
+
+  // Determine styling based on status and health
+  const normalized = status.toUpperCase();
+  let tone: 'success' | 'info' | 'warning' | 'danger' | 'neutral' = 'neutral';
+  let dotClass = 'bg-slate-400';
+
+  if (
+    normalized.includes('FAIL') ||
+    normalized.includes('ERROR') ||
+    normalized.includes('DEGRADED') ||
+    (pods.length > 0 && readyPods === 0)
+  ) {
+    tone = 'danger';
+    dotClass = 'bg-rose-500';
+  } else if (pods.length > 0 && readyPods < pods.length) {
+    tone = 'warning';
+    dotClass = 'bg-amber-500 animate-pulse';
+  } else if (
+    normalized.includes('DEPLOY') ||
+    normalized.includes('UPGRAD') ||
+    normalized.includes('RECONCILE') ||
+    normalized.includes('SUSPEND') ||
+    normalized.includes('PENDING')
+  ) {
+    tone = 'info';
+    dotClass = 'bg-blue-500 animate-pulse';
+  } else if (
+    normalized.includes('RUNN') ||
+    normalized.includes('STABL') ||
+    normalized.includes('READ') ||
+    normalized.includes('OK')
+  ) {
+    tone = 'success';
+    dotClass = 'bg-emerald-500';
+  }
+
+  const containerStyles = {
+    success: 'border-emerald-100 bg-emerald-50/30 text-emerald-700',
+    info: 'border-blue-100 bg-blue-50/30 text-blue-700',
+    warning: 'border-amber-100 bg-amber-50/30 text-amber-700',
+    danger: 'border-rose-100 bg-rose-50/30 text-rose-700',
+    neutral: 'border-slate-200 bg-slate-50 text-slate-700',
+  }[tone];
+
+  const textStyles = {
+    success: 'text-emerald-700',
+    info: 'text-blue-700',
+    warning: 'text-amber-700',
+    danger: 'text-rose-700',
+    neutral: 'text-slate-700',
+  }[tone];
+
+  const isPodWarning = pods.length > 0 && readyPods < pods.length;
+  const podClass = isPodWarning
+    ? readyPods === 0
+      ? 'text-rose-600 font-semibold'
+      : 'text-amber-600 font-semibold'
+    : 'text-slate-500';
+
+  const restartClass = restarts > 0
+    ? restarts > 5
+      ? 'text-rose-600 font-bold'
+      : 'text-amber-600 font-semibold'
+    : 'text-slate-400';
+
   return (
     <Tooltip
+      side="top"
       tooltipClassName="w-80 whitespace-pre-line text-left leading-5"
       content={[
         `Operator: ${status}`,
@@ -145,11 +219,25 @@ function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
         latestWarning ? `最近事件: ${latestWarning.reason || '-'} ${latestWarning.message || ''}` : '最近事件: 暂无 Warning',
       ].join('\n')}
     >
-      <div className="inline-flex min-w-[132px] flex-col gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
-        <span className="truncate text-[11px] font-bold text-slate-700">{status}</span>
-        <span className="text-[10px] font-semibold text-slate-400">
-          Pod {readyPods}/{pods.length} · Restart {restarts}
-        </span>
+      <div className={[
+        'inline-flex min-w-[136px] flex-col gap-1 rounded-lg border px-2.5 py-1.5 shadow-sm transition hover:shadow-md cursor-help',
+        containerStyles,
+      ].join(' ')}>
+        <div className="flex items-center gap-1.5">
+          <span className={['h-1.5 w-1.5 rounded-full shrink-0', dotClass].join(' ')} />
+          <span className={['truncate text-[10px] font-bold tracking-wide uppercase', textStyles].join(' ')}>
+            {status}
+          </span>
+        </div>
+        <div className="flex items-center gap-1 text-[10px] font-medium">
+          <span className={podClass}>Pod {readyPods}/{pods.length}</span>
+          <span className="text-slate-300">·</span>
+          {restarts > 0 ? (
+            <span className={restartClass}>Restart {restarts}</span>
+          ) : (
+            <span className="text-slate-400">Stable</span>
+          )}
+        </div>
       </div>
     </Tooltip>
   );
@@ -376,7 +464,7 @@ export function JobOpsView({
             />
           </label>
         </div>
-        <TableShell>
+        <TableShell className="min-h-[240px] flex flex-col justify-between">
           <table className="w-full min-w-[1000px] border-collapse text-left text-sm">
             <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
               <tr>
@@ -411,9 +499,9 @@ export function JobOpsView({
                 </th>
                 <th className="px-5 py-3 font-semibold">标签</th>
                 <th className="px-5 py-3 font-semibold">Flink 运行时</th>
+                <th className="px-5 py-3 font-semibold">K8s 状态</th>
                 <th className="px-5 py-3 font-semibold">并行度</th>
                 <th className="px-5 py-3 font-semibold">提交通道</th>
-                <th className="px-5 py-3 font-semibold">K8s</th>
                 <th className="px-5 py-3 font-semibold">告警</th>
                 <th className="px-5 py-3 font-semibold">
                   <ColumnFilterHeader
@@ -503,11 +591,11 @@ export function JobOpsView({
                         </div>
                       </Tooltip>
                     </td>
-                    <td className="px-5 py-3 text-xs font-semibold text-slate-500">{job.parallelism ?? 1}</td>
-                    <td className="px-5 py-3 text-xs font-semibold text-slate-500">{submitTypeLabel(job.submitType)}</td>
                     <td className="px-5 py-3">
                       <K8sOpsSummary job={job} />
                     </td>
+                    <td className="px-5 py-3 text-xs font-semibold text-slate-500">{job.parallelism ?? 1}</td>
+                    <td className="px-5 py-3 text-xs font-semibold text-slate-500">{submitTypeLabel(job.submitType)}</td>
                     <td className="max-w-[150px] px-5 py-3 text-xs">
                       {job.alertChannelId ? (
                         <div className="truncate font-semibold text-slate-600">

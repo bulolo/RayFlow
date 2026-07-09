@@ -78,11 +78,11 @@ RayFlow 不是单纯的 Flink SQL 编辑器，而是围绕“作业从开发到�
 
 ## 核心技术栈
 
-RayFlow 当前围绕 **Apache Flink + Apache Paimon + StarRocks + Apache Fluss** 构建数据开发与运维控制面。下面展示的是各项目官方 Logo 资源，便于快速识别平台技术底座。
+RayFlow 当前围绕 **Apache Flink + Apache Paimon + StarRocks + Apache Fluss + Kubernetes** 构建数据开发与运维控制面。下面展示的是各项目官方 Logo 资源，便于快速识别平台技术底座。
 
 <table>
   <tr>
-    <td align="center" width="25%" valign="top">
+    <td align="center" width="20%" valign="top">
       <a href="https://flink.apache.org/" target="_blank">
         <img src="./frontend/docs/docs/public/tech-logos/flink.png" alt="Apache Flink" height="72">
       </a>
@@ -90,7 +90,7 @@ RayFlow 当前围绕 **Apache Flink + Apache Paimon + StarRocks + Apache Fluss**
       <br><sub>默认 2.2.1</sub>
       <br><sub>SQL/JAR 流批一体计算、作业提交、状态同步与 Flink UI 跳转。</sub>
     </td>
-    <td align="center" width="25%" valign="top">
+    <td align="center" width="20%" valign="top">
       <a href="https://paimon.apache.org/" target="_blank">
         <img src="./frontend/docs/docs/public/tech-logos/paimon-icon.svg" alt="Apache Paimon" height="72">
       </a>
@@ -98,7 +98,7 @@ RayFlow 当前围绕 **Apache Flink + Apache Paimon + StarRocks + Apache Fluss**
       <br><sub>默认 1.4.2</sub>
       <br><sub>湖仓表存储、Catalog、库表、Schema、快照、manifest、index 与文件浏览。</sub>
     </td>
-    <td align="center" width="25%" valign="top">
+    <td align="center" width="20%" valign="top">
       <a href="https://www.starrocks.io/" target="_blank">
         <img src="./frontend/docs/docs/public/tech-logos/starrocks-icon.svg" alt="StarRocks" height="72">
       </a>
@@ -106,7 +106,7 @@ RayFlow 当前围绕 **Apache Flink + Apache Paimon + StarRocks + Apache Fluss**
       <br><sub>实时分析库</sub>
       <br><sub>库表浏览、Schema、分区、数据预览、SQL 命令与物化视图操作。</sub>
     </td>
-    <td align="center" width="25%" valign="top">
+    <td align="center" width="20%" valign="top">
       <a href="https://fluss.apache.org/" target="_blank">
         <img src="./frontend/docs/docs/public/tech-logos/fluss-icon.svg" alt="Apache Fluss" height="72">
       </a>
@@ -114,10 +114,18 @@ RayFlow 当前围绕 **Apache Flink + Apache Paimon + StarRocks + Apache Fluss**
       <br><sub>Incubating</sub>
       <br><sub>湖流一体实时数据管道方向，当前提供集群登记与 Topic 管理入口。</sub>
     </td>
+    <td align="center" width="20%" valign="top">
+      <a href="https://kubernetes.io/" target="_blank">
+        <img src="./frontend/docs/docs/public/tech-logos/kubernetes.svg" alt="Kubernetes" height="72">
+      </a>
+      <br><b>Kubernetes</b>
+      <br><sub>容器云原生编排</sub>
+      <br><sub>支持 K8s Application 编排、Pod 状态轮询、诊断事件与物理日志追踪。</sub>
+    </td>
   </tr>
 </table>
 
-> Logo 来源：Apache Flink 官方 Material 页面、Apache Paimon 官网、StarRocks 官网、Apache Fluss 官方 Logo 页面。
+> Logo 来源：Apache Flink 官方 Material 页面、Apache Paimon 官网、StarRocks 官网、Apache Fluss 官方 Logo 页面、Kubernetes 官方 Logo。
 
 ---
 
@@ -264,6 +272,22 @@ make setup-flink-paimon FLINK_VERSION=2.1 PAIMON_VERSION=1.4.2
 ```
 
 例如当前 Maven 元数据中 `2.2 -> 2.2.1`、`2.1 -> 2.1.3`。脚本会自动推导 Paimon Flink 适配线，例如 `2.1.3 -> paimon-flink-2.1`，并按需清理旧版本托管依赖，避免 Flink 同时加载不兼容 jar。
+
+如果 K8s Application 发布镜像时需要使用内网 Harbor 基础镜像，先把 Flink 基础镜像同步到 `RAYFLOW_BUILTIN_FLINK_IMAGE`。脚本默认拉取并推送 `linux/amd64`，避免在 Apple Silicon 本机误推 `arm64` 镜像导致 K8s Pod `exec format error`：
+
+```bash
+REGISTRY_USERNAME=share REGISTRY_PASSWORD=Share2026 make mirror-flink-base-image
+```
+
+也可以显式指定源和目标：
+
+```bash
+SOURCE_IMAGE=flink:2.2.1 \
+TARGET_IMAGE=192.168.103.162:8088/rayflow/flink:2.2.1 \
+REGISTRY_USERNAME=share \
+REGISTRY_PASSWORD=Share2026 \
+make mirror-flink-base-image
+```
 
 依赖目录：
 

@@ -21,6 +21,7 @@ import { Button, Field, Modal, SelectField, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
 import { type FlinkConfigEntry, parseFlinkConfigEntries, stringifyFlinkConfigEntries } from '@/features/development/lib/job-command-preview';
 import { getErrorMessage } from '@/lib/error-message';
+import { formatBackendUtcDateTime } from '@/lib/date';
 import {
   buildRayFlowExecutionInfo,
   executionStageLabel,
@@ -93,10 +94,7 @@ function isRuntimeAvailableForExecutionMode(
 }
 
 function formatDateTime(value?: string) {
-  if (!value) return '-';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString();
+  return formatBackendUtcDateTime(value);
 }
 
 function formatEpochMillis(value: unknown) {

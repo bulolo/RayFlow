@@ -9,7 +9,7 @@
 	check-dev-env dev-init dev-up dev-down dev-build dev-rebuild dev-restart dev-restart-backend dev-logs dev-logs-backend dev-clean dev-purge \
 	check-prod-env prod-init prod-up prod-up-build prod-down prod-rebuild prod-restart prod-logs prod-clean \
 	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
-	setup-flink-paimon verify-flink-libs verify-flink-paimon-matrix \
+	setup-flink-paimon verify-flink-libs verify-flink-paimon-matrix mirror-flink-base-image \
 	fix-flink-operator-rbac \
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
@@ -51,6 +51,7 @@ help:
 	@echo "  make dev-init            初始化开发环境配置 (复制 .env.example)"
 	@echo "  make prod-init           初始化生产环境配置"
 	@echo "  make setup-flink-paimon  下载并校验内置 Flink/Paimon 运行依赖"
+	@echo "  make mirror-flink-base-image 同步 Flink 基础镜像到内部镜像仓库"
 	@echo "  make verify-flink-libs   校验 deploy/docker/flink/custom-lib 下的 JAR"
 	@echo "  make verify-flink-paimon-matrix 校验 Flink 2.x + Paimon 1.x 可用矩阵"
 	@echo "  make fix-flink-operator-rbac 修复 Flink Operator 读取 nodes 的最小 RBAC"
@@ -390,6 +391,9 @@ verify-flink-libs:
 
 verify-flink-paimon-matrix:
 	@bash scripts/verify_flink_paimon_matrix.sh
+
+mirror-flink-base-image:
+	@bash scripts/mirror_flink_base_image.sh
 
 fix-flink-operator-rbac:
 	@echo "[K8s] Applying Flink Operator node-reader RBAC..."

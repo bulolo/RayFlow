@@ -136,13 +136,15 @@ interface TechEcoItem {
   logo: string;
   version: string;
   category: string;
+  description: string;
 }
 
 const techEcoItems: TechEcoItem[] = [
-  { name: 'Apache Flink', logo: '/tech-logos/flink.png', version: 'v2.2.1', category: '计算引擎' },
-  { name: 'Apache Paimon', logo: '/tech-logos/paimon-icon.svg', version: 'v1.4.2', category: '湖仓存储' },
-  { name: 'StarRocks', logo: '/tech-logos/starrocks-icon.svg', version: 'v3.x', category: '极速 OLAP' },
-  { name: 'Apache Fluss', logo: '/tech-logos/fluss-icon.svg', version: 'Incubating', category: '流存储通道' },
+  { name: 'Apache Flink', logo: '/tech-logos/flink.png', version: 'v2.2.1', category: '计算引擎', description: '流批一体核心计算引擎，支持 SQL/JAR 任务提交、物理 Savepoint 与 Flink UI 直连。' },
+  { name: 'Apache Paimon', logo: '/tech-logos/paimon-icon.svg', version: 'v1.4.2', category: '湖仓存储', description: '流式湖仓存储格式，支持 Catalog、表快照及数据文件免 SQL 可视化浏览与分析。' },
+  { name: 'StarRocks', logo: '/tech-logos/starrocks-icon.svg', version: 'v3.x', category: '极速 OLAP', description: '极速极简实时 OLAP 数仓，支持表 Schema、分区查询、即席分析及物化视图透视。' },
+  { name: 'Apache Fluss', logo: '/tech-logos/fluss-icon.svg', version: 'Incubating', category: '流存储通道', description: '流存储与事件管道底座，已实现集群连接绑定、元数据同步与 Topic 状态追踪。' },
+  { name: 'Kubernetes', logo: '/tech-logos/kubernetes.svg', version: 'v1.28+', category: '资源调度与编排', description: '云原生资源管理底座，深度对接 K8s Application 任务提交、诊断事件与日志轮询。' },
 ];
 
 export default function Home() {
@@ -699,7 +701,7 @@ export default function Home() {
                   <h3>{tech.name}</h3>
                   <span className="tech-version">{tech.version}</span>
                 </div>
-                <p>RayFlow 核心融合引擎之一。已实现计算状态追踪、表快照结构可视化及依赖快速装载。</p>
+                <p>{tech.description}</p>
               </div>
             </div>
           ))}

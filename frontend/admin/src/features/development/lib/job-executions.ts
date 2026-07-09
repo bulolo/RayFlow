@@ -1,4 +1,5 @@
 import type { FlinkJobExecutionResponse } from '@/shared/api/generated';
+import { formatBackendUtcDateTime } from '@/lib/date';
 import type { ExtendedFlinkJob } from '@/types/extended';
 
 export type ExecutionRuntimeSummary = {
@@ -20,9 +21,7 @@ export function isActiveExecutionStatus(status?: string | null) {
 }
 
 export function formatExecutionTime(value?: string) {
-  if (!value) return '-';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  return formatBackendUtcDateTime(value);
 }
 
 export function formatExecutionDuration(value?: number) {
