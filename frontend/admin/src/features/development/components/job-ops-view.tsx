@@ -83,29 +83,22 @@ function splitJobTags(tags?: string) {
 function JobTags({ tags, onSelect }: { tags?: string; onSelect: (tag: string) => void }) {
   const items = splitJobTags(tags);
   if (!items.length) {
-    return <span className="text-xs font-semibold text-slate-400">-</span>;
+    return null;
   }
-  const visible = items.slice(0, 3);
-  const hiddenCount = Math.max(0, items.length - visible.length);
   return (
     <Tooltip content={items.join(' / ')}>
-      <div className="flex min-w-0 items-center gap-1.5">
-        {visible.map((tag) => (
+      <div className="flex flex-wrap items-center gap-1.5">
+        {items.map((tag) => (
           <button
             key={tag}
             type="button"
             onClick={() => onSelect(tag)}
-            className="inline-flex max-w-[88px] truncate rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 transition hover:border-primary/30 hover:bg-primary/5 hover:text-primary"
+            className="inline-flex max-w-[120px] truncate rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 transition hover:border-primary/30 hover:bg-primary/5 hover:text-primary"
             aria-label={`按标签 ${tag} 筛选`}
           >
             {tag}
           </button>
         ))}
-        {hiddenCount ? (
-          <span className="inline-flex rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">
-            +{hiddenCount}
-          </span>
-        ) : null}
       </div>
     </Tooltip>
   );
@@ -526,7 +519,6 @@ export function JobOpsView({
                     options={typeFilterOptions}
                   />
                 </th>
-                <th className="px-5 py-3 font-semibold">标签</th>
                 <th className="px-5 py-3 font-semibold">Flink 运行时</th>
                 <th className="px-5 py-3 font-semibold">K8s 状态</th>
                 <th className="px-5 py-3 font-semibold">并行度</th>
@@ -609,11 +601,11 @@ export function JobOpsView({
                           <div className="mt-0.5 truncate text-xs font-medium text-slate-400">{job.description}</div>
                         </Tooltip>
                       ) : null}
+                      <div className="mt-1">
+                        <JobTags tags={job.jobTags} onSelect={onTagKeywordChange} />
+                      </div>
                     </td>
                     <td className="px-5 py-3 text-xs font-semibold text-slate-600">{jobTypeLabel(job.jobType)}</td>
-                    <td className="max-w-[220px] px-5 py-3">
-                      <JobTags tags={job.jobTags} onSelect={onTagKeywordChange} />
-                    </td>
                     <td className="max-w-[180px] px-5 py-3 text-xs font-semibold text-slate-500">
                       <Tooltip content={job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>
                         <div className="truncate">
