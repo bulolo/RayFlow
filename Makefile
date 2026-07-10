@@ -13,7 +13,7 @@
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-worker check-all \
-	gen-swagger gen-sdk init init-test migrate-streampark-jobs migration-new migration-verify sync-ce publish-ce-github publish-ee-images set-version
+	gen-swagger gen-sdk init init-test migrate-streampark-jobs migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -108,7 +108,6 @@ help:
 	@echo "  make init                初始化全部测试数据"
 	@echo "  make init-test           初始化全部测试数据"
 	@echo "  make migrate-streampark-jobs 迁移 StreamPark batch/stream 标签作业到开发作业 (默认真实写入；DRY_RUN=1 预览)"
-	@echo "  make migration-new desc=add_xxx  按当前版本分支创建 Flyway migration 模板"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
 	@echo " 🚀 [版本管理]"
@@ -506,9 +505,6 @@ migrate-streampark-jobs:
 		REPORT_PATH=tmp/streampark-stream-migration-report.json \
 		DRY_RUN=$${DRY_RUN:-0} \
 		python3 scripts/migrate_streampark_jobs.py
-
-migration-new:
-	@./scripts/create_migration.sh "$(desc)"
 
 migration-verify:
 	@./scripts/verify_migration_rules.sh
