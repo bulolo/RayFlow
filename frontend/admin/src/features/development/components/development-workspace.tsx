@@ -50,6 +50,7 @@ import {
   useDevelopmentDraftOutput,
   type OpsStatusFilter,
   type OpsTypeFilter,
+  type OpsModeFilter,
   useDevelopmentSqlPreview,
   useDevelopmentVariables,
   useJobAutoRefresh,
@@ -62,6 +63,14 @@ import { toast } from 'sonner';
 
 const opsStatusFilters: OpsStatusFilter[] = ['all', 'running', 'abnormal', 'created', 'canceled', 'finished'];
 const opsTypeFilters: OpsTypeFilter[] = ['all', 'SQL', 'JAR', 'PYTHON'];
+const opsModeFilters: OpsModeFilter[] = ['all', 'STREAMING', 'BATCH'];
+
+function opsModeFilterLabel(filter: OpsModeFilter) {
+  if (filter === 'all') return '全部';
+  if (filter === 'STREAMING') return '流处理';
+  if (filter === 'BATCH') return '批处理';
+  return filter;
+}
 
 function opsStatusFilterLabel(filter: OpsStatusFilter) {
   const labels: Record<OpsStatusFilter, string> = {
@@ -146,6 +155,7 @@ export function DevelopmentWorkspace({
     handleOpsSelectionModeChange,
     handleOpsSortChange,
     handleOpsTypeFilterChange,
+    handleOpsModeFilterChange,
     opsJobNameKeyword,
     opsPage,
     opsPageSize,
@@ -155,6 +165,7 @@ export function DevelopmentWorkspace({
     opsStatusFilter,
     opsTagKeyword,
     opsTypeFilter,
+    opsModeFilter,
     selectedOpsJobIds,
     setOpsPage,
     setOpsPageSize,
@@ -183,6 +194,7 @@ export function DevelopmentWorkspace({
       job_tags: debouncedOpsTagKeyword.trim() || undefined,
       status: opsStatusParam(opsStatusFilter),
       job_type: opsTypeFilter === 'all' ? undefined : opsTypeFilter,
+      runtime_mode: opsModeFilter === 'all' ? undefined : opsModeFilter,
       sort_by: opsSortField,
       sort_order: opsSortOrder,
     },
@@ -297,6 +309,14 @@ export function DevelopmentWorkspace({
       opsTypeFilters.map((filter) => ({
         key: filter,
         label: opsTypeFilterLabel(filter),
+      })),
+    [],
+  );
+  const opsModeFilterOptions = useMemo(
+    () =>
+      opsModeFilters.map((filter) => ({
+        key: filter,
+        label: opsModeFilterLabel(filter),
       })),
     [],
   );
@@ -699,6 +719,7 @@ export function DevelopmentWorkspace({
           onOpsSortChange={handleOpsSortChange}
           onOpsStatusFilterChange={handleOpsFilterChange}
           onOpsTypeFilterChange={handleOpsTypeFilterChange}
+          onOpsModeFilterChange={handleOpsModeFilterChange}
           onPreview={() => {
             setSqlCheckOutputText('');
             setPreviewTab('result');
@@ -737,6 +758,8 @@ export function DevelopmentWorkspace({
           opsTotal={opsTotal}
           opsTypeFilterOptions={opsTypeFilterOptions}
           opsTypeFilterValue={opsTypeFilter}
+          opsModeFilterOptions={opsModeFilterOptions}
+          opsModeFilterValue={opsModeFilter}
           previewData={previewData}
           previewHeight={previewHeight}
           previewLoading={previewLoading}

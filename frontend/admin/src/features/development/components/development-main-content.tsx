@@ -70,6 +70,7 @@ interface DevelopmentMainContentProps {
   onOpsSortChange: (field: OpsSortField) => void;
   onOpsStatusFilterChange: (value: string) => void;
   onOpsTypeFilterChange: (value: string) => void;
+  onOpsModeFilterChange: (value: string) => void;
   onTagKeywordChange: (value: string) => void;
   onPreview: () => void;
   onPreviewResizeStart: (event: React.MouseEvent) => void;
@@ -99,6 +100,8 @@ interface DevelopmentMainContentProps {
   opsTotal: number;
   opsTypeFilterOptions: OpsColumnFilterOption[];
   opsTypeFilterValue: string;
+  opsModeFilterOptions: OpsColumnFilterOption[];
+  opsModeFilterValue: string;
   previewData: PreviewData | null;
   previewHeight: number;
   previewLoading: boolean;
@@ -161,6 +164,7 @@ export function DevelopmentMainContent({
   onOpsSortChange,
   onOpsStatusFilterChange,
   onOpsTypeFilterChange,
+  onOpsModeFilterChange,
   onTagKeywordChange,
   onPreview,
   onPreviewResizeStart,
@@ -190,6 +194,8 @@ export function DevelopmentMainContent({
   opsTotal,
   opsTypeFilterOptions,
   opsTypeFilterValue,
+  opsModeFilterOptions,
+  opsModeFilterValue,
   previewData,
   previewHeight,
   previewLoading,
@@ -353,6 +359,7 @@ export function DevelopmentMainContent({
           onJobNameKeywordChange={onJobNameKeywordChange}
           onStatusFilterChange={onOpsStatusFilterChange}
           onTypeFilterChange={onOpsTypeFilterChange}
+          onModeFilterChange={onOpsModeFilterChange}
           onTagKeywordChange={onTagKeywordChange}
           onRun={onRunJob}
           onPublish={onOpsPublish}
@@ -377,6 +384,8 @@ export function DevelopmentMainContent({
           totalJobs={opsTotal}
           typeFilterOptions={opsTypeFilterOptions}
           typeFilterValue={opsTypeFilterValue}
+          modeFilterOptions={opsModeFilterOptions}
+          modeFilterValue={opsModeFilterValue}
         />
       ) : !hasJobs ? (
         <section className="flex min-h-0 flex-1 items-center justify-center bg-zinc-50/60 p-8">

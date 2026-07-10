@@ -371,12 +371,15 @@ export function JobOpsView({
   onSelectedJobIdsChange,
   onSelectionModeChange,
   onTypeFilterChange,
+  onModeFilterChange,
   statusFilterOptions,
   statusFilterValue,
   tagKeyword,
   totalJobs,
   typeFilterOptions,
   typeFilterValue,
+  modeFilterOptions,
+  modeFilterValue,
 }: {
   clusterNameById: Map<number | undefined, string | undefined>;
   clusterAddressById: Map<number | undefined, string | undefined>;
@@ -412,12 +415,15 @@ export function JobOpsView({
   onSelectedJobIdsChange: (ids: number[]) => void;
   onSelectionModeChange: (enabled: boolean) => void;
   onTypeFilterChange: (value: string) => void;
+  onModeFilterChange: (value: string) => void;
   statusFilterOptions: OpsColumnFilterOption[];
   statusFilterValue: string;
   tagKeyword: string;
   totalJobs: number;
   typeFilterOptions: OpsColumnFilterOption[];
   typeFilterValue: string;
+  modeFilterOptions: OpsColumnFilterOption[];
+  modeFilterValue: string;
 }) {
   const hasToken = useAuthStore((state) => state.authenticated);
   const channels = useListNotificationChannels({ is_pager: 0 }, { query: { enabled: hasToken } });
@@ -519,7 +525,14 @@ export function JobOpsView({
                     options={typeFilterOptions}
                   />
                 </th>
-                <th className="px-5 py-3 font-semibold">模式</th>
+                <th className="px-5 py-3 font-semibold">
+                  <ColumnFilterHeader
+                    activeValue={modeFilterValue}
+                    label="模式"
+                    onChange={onModeFilterChange}
+                    options={modeFilterOptions}
+                  />
+                </th>
                 <th className="px-5 py-3 font-semibold">Flink 运行时</th>
                 <th className="px-5 py-3 font-semibold">K8s 状态</th>
                 <th className="px-5 py-3 font-semibold">并行度</th>
@@ -572,7 +585,6 @@ export function JobOpsView({
                     ) : null}
                     <td className="max-w-[260px] px-5 py-3">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <RuntimeModeIcon jobType={job.jobType} mode={job.runtimeMode} />
                         <Tooltip content={job.jobName || '未命名作业'}>
                           <button
                             type="button"
@@ -607,7 +619,9 @@ export function JobOpsView({
                       </div>
                     </td>
                     <td className="px-5 py-3 text-xs font-semibold text-slate-600">{jobTypeLabel(job.jobType)}</td>
-                    <td className="px-5 py-3 text-xs font-semibold text-slate-600">{runtimeModeLabel(job.runtimeMode, 'long')}</td>
+                    <td className="px-5 py-3 text-xs font-semibold text-slate-600">
+                      <RuntimeModeIcon jobType={job.jobType} mode={job.runtimeMode} />
+                    </td>
                     <td className="max-w-[180px] px-5 py-3 text-xs font-semibold text-slate-500">
                       <Tooltip content={job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>
                         <div className="truncate">
@@ -775,7 +789,7 @@ export function JobOpsView({
                 );
               })}
               {!jobs.length ? (
-                <TableEmpty colSpan={selectionMode ? 12 : 11} message="当前筛选暂无作业，可调整表头筛选或搜索条件" />
+                <TableEmpty colSpan={selectionMode ? 13 : 12} message="当前筛选暂无作业，可调整表头筛选或搜索条件" />
               ) : null}
             </tbody>
           </table>
