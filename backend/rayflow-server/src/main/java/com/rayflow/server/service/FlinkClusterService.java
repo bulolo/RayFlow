@@ -12,6 +12,7 @@ import com.rayflow.server.model.response.flink.FlinkClusterResponse;
 import com.rayflow.server.security.SecretCipher;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import com.rayflow.server.model.response.flink.FlinkClusterCheckResponse;
+import com.rayflow.server.model.response.flink.FlinkClusterOverviewResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Flink 运行时服务
@@ -409,5 +411,41 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                                 .update();
                     }
                 });
+    }
+
+    public FlinkClusterOverviewResponse getClusterOverview(Long id) {
+        FlinkCluster cluster = getRequired(id);
+        if (cluster.getAddress() == null || cluster.getAddress().isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "运行时地址为空，无法获取监控指标");
+        }
+        try {
+            Map<String, Object> overview = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs).getOverview();
+            if (overview == null) {
+                throw new BusinessException(ResultCode.INTERNAL_ERROR.getCode(), "获取 Flink 概览失败");
+            }
+            return FlinkClusterOverviewResponse.builder()
+                    .taskmanagers(asInteger(overview.get("taskmanagers")))
+                    .slotsTotal(asInteger(overview.get("slots-total")))
+                    .slotsAvailable(asInteger(overview.get("slots-available")))
+                    .jobsRunning(asInteger(overview.get("jobs-running")))
+                    .jobsFinished(asInteger(overview.get("jobs-finished")))
+                    .jobsFailed(asInteger(overview.get("jobs-failed")))
+                    .build();
+        } catch (Exception e) {
+            log.warn("Failed to fetch Flink overview: id={}, error={}", id, e.getMessage());
+            throw new BusinessException(ResultCode.INTERNAL_ERROR.getCode(), "无法连接到 Flink 集群 REST API: " + e.getMessage());
+        }
+    }
+
+    private Integer asInteger(Object obj) {
+        if (obj == null) return 0;
+        if (obj instanceof Number) {
+            return ((Number) obj).intValue();
+        }
+        try {
+            return Integer.parseInt(obj.toString());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 }

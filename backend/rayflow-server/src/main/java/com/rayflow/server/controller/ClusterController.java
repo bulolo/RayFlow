@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.flink.FlinkClusterRequest;
 import com.rayflow.server.model.response.flink.FlinkClusterCheckResponse;
+import com.rayflow.server.model.response.flink.FlinkClusterOverviewResponse;
 import com.rayflow.server.model.response.flink.FlinkClusterResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.vo.PageResponse;
@@ -78,6 +79,12 @@ public class ClusterController {
     public R<FlinkClusterCheckResponse> check(@PathVariable Long id) {
         tenantAccessService.requireCurrentTenantAdmin();
         return R.ok(clusterService.checkCluster(id));
+    }
+
+    @Operation(summary = "获取运行时状态概览", operationId = "getFlinkRuntimeOverview")
+    @GetMapping("/{id}/overview")
+    public R<FlinkClusterOverviewResponse> getOverview(@PathVariable Long id) {
+        return R.ok(clusterService.getClusterOverview(id));
     }
 
     @Operation(summary = "删除运行时", operationId = "deleteFlinkRuntime")

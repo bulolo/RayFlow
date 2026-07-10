@@ -8,7 +8,7 @@ describe('getFlinkUiUrl', () => {
       executionMode: 'k8s-application',
       flinkJobId: 'orders-j4-e12',
       status: 'RUNNING',
-    })).toBe('/api/flink/jobs/4/ui/');
+    })).toBe('/api/flink/jobs/4/ui/#/application/running/orders-j4-e12/overview');
   });
 
   it('uses the RayFlow proxy for session runtimes too', () => {
@@ -17,7 +17,7 @@ describe('getFlinkUiUrl', () => {
       executionMode: 'standalone-session',
       flinkJobId: 'abc',
       status: 'RUNNING',
-    })).toBe('/api/flink/jobs/4/ui/');
+    })).toBe('/api/flink/jobs/4/ui/#/job/running/abc/overview');
   });
 
   it('keeps a direct fallback when no RayFlow job id is available', () => {

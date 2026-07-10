@@ -470,6 +470,56 @@ LIMIT 1
 
 UPDATE rf_flink_cluster
 SET
+  cluster_type = 'standalone',
+  deployment_mode = 'session',
+  address = 'http://192.168.103.151:8081',
+  gateway_address = 'http://192.168.103.151:8083',
+  status = 'RUNNING',
+  gateway_status = 'RUNNING',
+  flink_version = '2.2.1',
+  description = '测试 Flink Runtime project1-flink2.2.1',
+  cluster_scope = 'TENANT',
+  tenant_id = :default_tenant_id,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE cluster_name = 'project1-flink2.2.1'
+  AND tenant_id = :default_tenant_id;
+
+INSERT INTO rf_flink_cluster (
+  cluster_name,
+  cluster_type,
+  deployment_mode,
+  address,
+  gateway_address,
+  status,
+  gateway_status,
+  flink_version,
+  description,
+  cluster_scope,
+  tenant_id
+)
+SELECT
+  'project1-flink2.2.1',
+  'standalone',
+  'session',
+  'http://192.168.103.151:8081',
+  'http://192.168.103.151:8083',
+  'RUNNING',
+  'RUNNING',
+  '2.2.1',
+  '测试 Flink Runtime project1-flink2.2.1',
+  'TENANT',
+  :default_tenant_id
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_cluster c
+    WHERE c.cluster_name = 'project1-flink2.2.1'
+      AND c.tenant_id = :default_tenant_id
+  );
+
+
+UPDATE rf_flink_cluster
+SET
   cluster_type = 'kubernetes',
   deployment_mode = 'application',
   address = NULL,

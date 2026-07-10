@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { yaml } from '@codemirror/lang-yaml';
 import { EditorView } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
-import { Search, Waypoints } from 'lucide-react';
+import { ExternalLink, Search, Waypoints } from 'lucide-react';
 import {
   type FlinkRuntimeRequest,
   type FlinkRuntimeResponse,
@@ -12,6 +12,7 @@ import {
   useCreateFlinkRuntime,
   useDeleteFlinkRuntime,
   useUpdateFlinkRuntime,
+  useGetFlinkRuntimeOverview,
 } from '@/shared/api/generated';
 import { Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
@@ -197,14 +198,35 @@ function FlinkRuntimeContent({
     );
   }, [keyword, runtimes]);
   const selectedRuntime = filteredRuntimes.find((runtime) => runtime.id === selectedId) ?? filteredRuntimes[0];
+  const { data: overviewData } = useGetFlinkRuntimeOverview(
+    selectedRuntime?.id ?? 0,
+    {
+      query: {
+        enabled: Boolean(selectedRuntime?.id) && selectedRuntime?.status === 'RUNNING',
+        refetchInterval: 5000,
+      },
+    }
+  );
   const runtimeDetailItems = useMemo(() => {
     if (!selectedRuntime) return [];
-    const items: Array<[string, string]> = [
+    const items: Array<[string, React.ReactNode]> = [
       ['类型', selectedRuntime.clusterType ?? '-'],
       ['部署模式', runtimeDeploymentLabel(selectedRuntime)],
       [
         selectedRuntime.clusterType === 'kubernetes' ? '服务对外类型' : 'REST 地址',
-        runtimeAddressLabel(selectedRuntime),
+        selectedRuntime.clusterType === 'standalone' && selectedRuntime.address && selectedRuntime.status === 'RUNNING' ? (
+          <a
+            href={`/api/flink/runtimes/${selectedRuntime.id}/ui/`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-bold text-primary hover:underline"
+          >
+            {selectedRuntime.address}
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        ) : (
+          runtimeAddressLabel(selectedRuntime)
+        ),
       ],
       ['Flink 版本', selectedRuntime.flinkVersion ?? '-'],
       ['默认并行度', selectedRuntime.defaultParallelism ? String(selectedRuntime.defaultParallelism) : '-'],
@@ -363,9 +385,55 @@ function FlinkRuntimeContent({
             </div>
           ))}
         </div>
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          <Button size="sm" disabled={!canManage || !selectedRuntime || mutating} onClick={() => selectedRuntime && openEdit(selectedRuntime)}>编辑</Button>
-          <Button size="sm" variant="ghost" disabled={!canManage || !selectedRuntime || mutating} onClick={() => selectedRuntime && setPendingDeleteRuntime(selectedRuntime)}>删除</Button>
+        {selectedRuntime?.status === 'RUNNING' && overviewData && (
+          <div className="mt-6 border-t border-slate-100 pt-5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">实时运行指标</div>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <div className="relative overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 p-2.5 transition hover:shadow-sm">
+                <div className="text-[9px] font-medium text-slate-400 truncate">TaskManagers</div>
+                <div className="mt-1 text-sm font-bold text-slate-900">{overviewData.taskmanagers ?? 0}</div>
+              </div>
+              <div className="relative overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 p-2.5 transition hover:shadow-sm">
+                <div className="text-[9px] font-medium text-slate-400 truncate">Slots 总数</div>
+                <div className="mt-1 text-sm font-bold text-slate-900">{overviewData.slotsTotal ?? 0}</div>
+              </div>
+              <div className="relative overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 p-2.5 transition hover:shadow-sm">
+                <div className="text-[9px] font-medium text-slate-400 truncate">Slots 空闲</div>
+                <div className="mt-1 text-sm font-bold text-emerald-600">{overviewData.slotsAvailable ?? 0}</div>
+              </div>
+            </div>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              <div className="relative overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 p-2.5 transition hover:shadow-sm">
+                <div className="text-[9px] font-medium text-slate-400 truncate">运行中 Jobs</div>
+                <div className="mt-1 text-sm font-bold text-blue-600">{overviewData.jobsRunning ?? 0}</div>
+              </div>
+              <div className="relative overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 p-2.5 transition hover:shadow-sm">
+                <div className="text-[9px] font-medium text-slate-400 truncate">已完成</div>
+                <div className="mt-1 text-sm font-bold text-slate-700">{overviewData.jobsFinished ?? 0}</div>
+              </div>
+              <div className="relative overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 p-2.5 transition hover:shadow-sm">
+                <div className="text-[9px] font-medium text-slate-400 truncate">已失败</div>
+                <div className="mt-1 text-sm font-bold text-rose-600">{overviewData.jobsFailed ?? 0}</div>
+              </div>
+            </div>
+          </div>
+        )}
+        <div className="mt-5 space-y-2">
+          {selectedRuntime?.clusterType === 'standalone' && selectedRuntime?.status === 'RUNNING' && (
+            <a
+              href={`/api/flink/runtimes/${selectedRuntime.id}/ui/`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-primary/5 text-sm font-bold text-primary transition hover:bg-primary/10"
+            >
+              <ExternalLink className="h-4 w-4" />
+              打开 Flink UI (代理)
+            </a>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="sm" disabled={!canManage || !selectedRuntime || mutating} onClick={() => selectedRuntime && openEdit(selectedRuntime)}>编辑</Button>
+            <Button size="sm" variant="ghost" disabled={!canManage || !selectedRuntime || mutating} onClick={() => selectedRuntime && setPendingDeleteRuntime(selectedRuntime)}>删除</Button>
+          </div>
         </div>
       </div>
 

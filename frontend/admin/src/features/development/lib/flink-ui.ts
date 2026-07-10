@@ -7,14 +7,14 @@ export interface FlinkJobLinkInfo {
 
 export function getFlinkUiUrl(address: string, job: FlinkJobLinkInfo): string {
   const flinkJobId = job.flinkJobId || '';
-  const baseUrl = address.replace(/\/+$/, '');
-
   const isRunning = job.status === 'RUNNING';
   const subPath = isRunning ? 'running' : 'completed';
   const mode = (job.executionMode || '').toLowerCase();
 
-  if (job.id) {
-    return `/api/flink/jobs/${job.id}/ui/`;
+  const baseUrl = job.id ? `/api/flink/jobs/${job.id}/ui` : address.replace(/\/+$/, '');
+
+  if (!flinkJobId) {
+    return baseUrl + '/';
   }
 
   if (mode.includes('application') || mode.includes('app')) {

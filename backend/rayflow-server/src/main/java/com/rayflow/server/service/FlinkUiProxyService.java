@@ -83,6 +83,34 @@ public class FlinkUiProxyService {
         return proxyTo(cluster.getAddress().trim().replaceAll("/+$", ""), upstreamPath, query, proxyPrefix, request);
     }
 
+    public ResponseEntity<byte[]> proxyCluster(Long clusterId, HttpServletRequest request) {
+        FlinkCluster cluster = clusterService.getById(clusterId);
+        if (cluster == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        if (cluster.getTenantId() != null) {
+            tenantAccessService.requireTenantAccess(cluster.getTenantId());
+        }
+
+        String proxyPrefix = "/api/flink/runtimes/" + clusterId + "/ui";
+        String requestUri = request.getRequestURI();
+        String upstreamPath = requestUri.startsWith(proxyPrefix)
+                ? requestUri.substring(proxyPrefix.length())
+                : "/";
+        if (!StringUtils.hasText(upstreamPath)) {
+            upstreamPath = "/";
+        }
+        String query = request.getQueryString();
+
+        if (FlinkK8sMode.isApplication(cluster)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 模式没有常驻的 Flink UI，请在具体的 Flink 作业下查看");
+        }
+        if (!StringUtils.hasText(cluster.getAddress())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行时未配置 REST 地址");
+        }
+        return proxyTo(cluster.getAddress().trim().replaceAll("/+$", ""), upstreamPath, query, proxyPrefix, request);
+    }
+
     private ResponseEntity<byte[]> proxyTo(
             String upstreamBase,
             String upstreamPath,

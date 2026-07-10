@@ -1309,6 +1309,15 @@ export interface PageResponseFlinkRuntimeResponse {
   pagination?: Pagination;
 }
 
+export interface FlinkRuntimeOverviewResponse {
+  taskmanagers?: number;
+  slotsTotal?: number;
+  slotsAvailable?: number;
+  jobsRunning?: number;
+  jobsFinished?: number;
+  jobsFailed?: number;
+}
+
 export interface PageResponseFlinkJobResponse {
   list?: FlinkJobResponse[];
   pagination?: Pagination;
@@ -2083,6 +2092,10 @@ export type GetPaimonTableDefinition500 = { [key: string]: unknown };
 export type GetHealth400 = { [key: string]: unknown };
 
 export type GetHealth500 = { [key: string]: unknown };
+
+export type GetFlinkRuntimeOverview400 = { [key: string]: unknown };
+
+export type GetFlinkRuntimeOverview500 = { [key: string]: unknown };
 
 export type ListFlinkJobVersions400 = { [key: string]: unknown };
 
