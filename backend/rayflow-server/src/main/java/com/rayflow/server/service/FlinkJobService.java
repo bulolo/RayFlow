@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
@@ -30,9 +31,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.time.LocalDateTime;
 
 /**
@@ -1179,4 +1184,347 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 || "STOPPED".equalsIgnoreCase(status);
     }
 
+    @Value("${rayflow.streampark.host:192.168.103.113}")
+    private String streamparkHost;
+    @Value("${rayflow.streampark.port:3306}")
+    private String streamparkPort;
+    @Value("${rayflow.streampark.username:root}")
+    private String streamparkUsername;
+    @Value("${rayflow.streampark.password:@dakewe2022}")
+    private String streamparkPassword;
+    @Value("${rayflow.streampark.database:streampark}")
+    private String streamparkDatabase;
+
+    private java.sql.Connection getStreamParkConnection() throws java.sql.SQLException {
+        String url = String.format("jdbc:mysql://%s:%s/%s?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC",
+                streamparkHost, streamparkPort, streamparkDatabase);
+        return java.sql.DriverManager.getConnection(url, streamparkUsername, streamparkPassword);
+    }
+
+    @Transactional
+    public FlinkJob migrateFromStreamPark(String jobName, Long clusterId) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        Long userId = tenantAccessService.requireCurrentUser().getId();
+
+        SourceJob sourceJob = fetchStreamParkJob(jobName);
+        if (sourceJob == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "在 StreamPark 中未找到作业: " + jobName);
+        }
+
+        Long resolvedClusterId = clusterId;
+        if (resolvedClusterId == null) {
+            try {
+                resolvedClusterId = flinkClusterService.getRequiredGlobalByName("内置").getId();
+            } catch (Exception e) {
+                List<FlinkCluster> clusters = flinkClusterService.lambdaQuery()
+                        .eq(FlinkCluster::getTenantId, tenantId)
+                        .last("LIMIT 1")
+                        .list();
+                if (!clusters.isEmpty()) {
+                    resolvedClusterId = clusters.get(0).getId();
+                } else {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到可用的 Flink 运行时，请先配置 Flink 运行时");
+                }
+            }
+        }
+
+        FlinkJob existing = lambdaQuery()
+                .eq(FlinkJob::getJobName, jobName)
+                .eq(FlinkJob::getTenantId, tenantId)
+                .last("LIMIT 1")
+                .one();
+
+        FlinkJob job = existing != null ? existing : new FlinkJob();
+        job.setJobName(sourceJob.getJobName());
+        job.setJobGroup(buildJobGroup(sourceJob.getJobName(), sourceJob.getTags()));
+        job.setJobType(sourceJob.getDecodedSql().trim().isEmpty() ? "JAR" : "SQL");
+        job.setRuntimeMode("STREAMING");
+        job.setClusterId(resolvedClusterId);
+        job.setContent(sourceJob.getDecodedSql());
+
+        if ("SQL".equals(job.getJobType())) {
+            job.setSubmitType("SQL_GATEWAY");
+            job.setExecutionMode("standalone");
+        } else {
+            job.setSubmitType("REST");
+            job.setExecutionMode("standalone");
+        }
+
+        job.setMainClass(sourceJob.getDecodedSql().trim().isEmpty() ? sourceJob.getMainClass() : "com.rayflow.flink.sqlrunner.RayFlowSqlRunner");
+        job.setArgs(sourceJob.getArgs());
+        job.setFlinkConfig(buildFlinkConfig(sourceJob));
+        job.setParallelism(sourceJob.getParallelism() != null ? sourceJob.getParallelism() : 1);
+        job.setDescription(sourceJob.getDescription());
+        job.setJobTags(buildJobTags(sourceJob.getTags()));
+        job.setTenantId(tenantId);
+
+        if (existing == null) {
+            job.setStatus("CREATED");
+            job.setCreatedBy(userId);
+            save(job);
+        } else {
+            updateById(job);
+        }
+
+        migrateVariablesForJob(sourceJob, tenantId);
+
+        return job;
+    }
+
+    private SourceJob fetchStreamParkJob(String jobName) {
+        String sql = "SELECT " +
+                "  a.id AS source_id, " +
+                "  a.job_type AS source_job_type, " +
+                "  a.job_name, " +
+                "  a.tags, " +
+                "  a.description, " +
+                "  COALESCE(NULLIF(a.total_task, 0), NULLIF(a.total_slot, 0), 1) AS parallelism, " +
+                "  a.jar, " +
+                "  a.main_class, " +
+                "  s.sql AS encoded_sql, " +
+                "  a.args, " +
+                "  a.options, " +
+                "  a.hot_params, " +
+                "  a.dynamic_properties, " +
+                "  a.dependency " +
+                "FROM t_flink_app a " +
+                "LEFT JOIN t_flink_effective e " +
+                "  ON e.id = ( " +
+                "    SELECT e2.id " +
+                "    FROM t_flink_effective e2 " +
+                "    WHERE e2.app_id = a.id AND e2.target_type = 2 " +
+                "    ORDER BY e2.create_time DESC, e2.id DESC " +
+                "    LIMIT 1 " +
+                "  ) " +
+                "LEFT JOIN t_flink_sql s ON s.id = e.target_id " +
+                "WHERE a.job_name = ? LIMIT 1";
+
+        try (java.sql.Connection conn = getStreamParkConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, jobName);
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    SourceJob job = new SourceJob();
+                    job.setSourceId(rs.getInt("source_id"));
+                    job.setSourceJobType(rs.getObject("source_job_type") != null ? rs.getInt("source_job_type") : null);
+                    job.setJobName(rs.getString("job_name"));
+                    job.setTags(rs.getString("tags"));
+                    job.setDescription(rs.getString("description"));
+                    job.setParallelism(rs.getInt("parallelism"));
+                    job.setJar(rs.getString("jar"));
+                    job.setMainClass(rs.getString("main_class"));
+                    job.setSql(rs.getString("encoded_sql"));
+                    job.setDecodedSql(decodeStreamParkSql(job.getSql()));
+                    job.setArgs(rs.getString("args"));
+                    job.setOptions(rs.getString("options"));
+                    job.setHotParams(rs.getString("hot_params"));
+                    job.setDynamicProperties(rs.getString("dynamic_properties"));
+                    job.setDependency(rs.getString("dependency"));
+                    return job;
+                }
+            }
+        } catch (Exception e) {
+            log.error("Failed to fetch job from StreamPark", e);
+            throw new BusinessException(ResultCode.INTERNAL_ERROR.getCode(), "从 StreamPark 读取作业失败: " + e.getMessage());
+        }
+        return null;
+    }
+
+    private String buildJobGroup(String jobName, String tags) {
+        String[] warehouseLayers = {"cdc", "ods", "dim", "dwd", "dws", "dwm", "ads"};
+        String haystack = (jobName + "," + (tags != null ? tags : "")).toLowerCase();
+        for (String layer : warehouseLayers) {
+            java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("(^|[^a-z0-9])" + layer + "([^a-z0-9]|$)");
+            if (pattern.matcher(haystack).find()) {
+                return layer;
+            }
+        }
+        return "other";
+    }
+
+    private String buildJobTags(String tags) {
+        if (tags == null || tags.trim().isEmpty()) {
+            return "";
+        }
+        List<String> list = new ArrayList<>();
+        for (String t : tags.split(",")) {
+            String norm = t.trim();
+            if (!norm.isEmpty() && !list.contains(norm)) {
+                list.add(norm);
+            }
+        }
+        return String.join(",", list);
+    }
+
+    private String buildFlinkConfig(SourceJob job) {
+        Map<String, Object> config = new HashMap<>();
+        try {
+            if (job.getOptions() != null && !job.getOptions().trim().isEmpty()) {
+                config.putAll(objectMapper.readValue(job.getOptions(), new TypeReference<Map<String, Object>>() {}));
+            }
+        } catch (Exception e) {
+            config.put("streampark.options", job.getOptions());
+        }
+        try {
+            if (job.getHotParams() != null && !job.getHotParams().trim().isEmpty()) {
+                config.putAll(objectMapper.readValue(job.getHotParams(), new TypeReference<Map<String, Object>>() {}));
+            }
+        } catch (Exception e) {
+            config.put("streampark.hot_params", job.getHotParams());
+        }
+        if (job.getDynamicProperties() != null && !job.getDynamicProperties().trim().isEmpty()) {
+            for (String line : job.getDynamicProperties().split("\\r?\\n")) {
+                String item = line.trim();
+                if (item.isEmpty()) continue;
+                if (item.startsWith("-D") && item.contains("=")) {
+                    String[] parts = item.substring(2).split("=", 2);
+                    if (parts.length == 2 && !parts[0].trim().isEmpty()) {
+                        config.put(parts[0].trim(), parts[1].trim());
+                    }
+                } else {
+                    config.put("streampark.dynamic_properties", job.getDynamicProperties());
+                }
+            }
+        }
+        if (!config.containsKey("pipeline.name")) {
+            config.put("pipeline.name", job.getJobName());
+        }
+        try {
+            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(config);
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
+    private void migrateVariablesForJob(SourceJob job, Long tenantId) {
+        Set<String> names = new HashSet<>();
+        String variableSources = (job.getDecodedSql() != null ? job.getDecodedSql() : "") + "\n" +
+                (job.getArgs() != null ? job.getArgs() : "") + "\n" +
+                (job.getOptions() != null ? job.getOptions() : "") + "\n" +
+                (job.getHotParams() != null ? job.getHotParams() : "") + "\n" +
+                (job.getDynamicProperties() != null ? job.getDynamicProperties() : "");
+
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("\\$\\{([^}]+)}");
+        java.util.regex.Matcher matcher = pattern.matcher(variableSources);
+        while (matcher.find()) {
+            String name = matcher.group(1).trim();
+            if (!name.isEmpty()) {
+                names.add(name);
+            }
+        }
+
+        if (names.isEmpty()) {
+            return;
+        }
+
+        List<SourceVariable> variables = fetchStreamParkVariables(names);
+        if (variables.isEmpty()) {
+            return;
+        }
+
+        for (SourceVariable variable : variables) {
+            com.rayflow.server.model.entity.Variable existing = variableService.lambdaQuery()
+                    .eq(com.rayflow.server.model.entity.Variable::getVariableName, variable.getVariableName())
+                    .eq(com.rayflow.server.model.entity.Variable::getTenantId, tenantId)
+                    .last("LIMIT 1")
+                    .one();
+
+            if (existing == null) {
+                com.rayflow.server.model.entity.Variable v = new com.rayflow.server.model.entity.Variable();
+                v.setVariableName(variable.getVariableName());
+                v.setVariableValue(variable.getVariableValue());
+                v.setDescription(variable.getDescription());
+                v.setTenantId(tenantId);
+                variableService.save(v);
+            }
+        }
+    }
+
+    private List<SourceVariable> fetchStreamParkVariables(Set<String> names) {
+        List<SourceVariable> list = new ArrayList<>();
+        if (names == null || names.isEmpty()) {
+            return list;
+        }
+        StringBuilder placeholders = new StringBuilder();
+        for (int i = 0; i < names.size(); i++) {
+            placeholders.append("?").append(i == names.size() - 1 ? "" : ",");
+        }
+        String sql = "SELECT variable_code, variable_value, description " +
+                "FROM t_variable WHERE variable_code IN (" + placeholders + ") " +
+                "ORDER BY modify_time DESC, id DESC";
+
+        try (java.sql.Connection conn = getStreamParkConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(sql)) {
+            int idx = 1;
+            for (String name : names) {
+                ps.setString(idx++, name);
+            }
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                Set<String> seen = new HashSet<>();
+                while (rs.next()) {
+                    String code = rs.getString("variable_code");
+                    if (code == null || seen.contains(code)) continue;
+                    seen.add(code);
+                    SourceVariable v = new SourceVariable();
+                    v.setVariableName(code);
+                    v.setVariableValue(rs.getString("variable_value"));
+                    v.setDescription(rs.getString("description"));
+                    list.add(v);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to fetch variables from StreamPark", e);
+        }
+        return list;
+    }
+
+    private static String decodeStreamParkSql(String encoded) {
+        if (encoded == null || encoded.isEmpty()) {
+            return "";
+        }
+        try {
+            byte[] raw = java.util.Base64.getDecoder().decode(encoded);
+            java.util.zip.Inflater inflater = new java.util.zip.Inflater();
+            inflater.setInput(raw);
+            byte[] buffer = new byte[4096];
+            java.io.ByteArrayOutputStream outputStream = new java.io.ByteArrayOutputStream();
+            while (!inflater.finished()) {
+                int count = inflater.inflate(buffer);
+                if (count == 0 && inflater.needsInput()) {
+                    break;
+                }
+                outputStream.write(buffer, 0, count);
+            }
+            inflater.end();
+            return outputStream.toString("UTF-8");
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to decode StreamPark SQL: " + e.getMessage(), e);
+        }
+    }
+
+    @lombok.Data
+    private static class SourceJob {
+        private int sourceId;
+        private Integer sourceJobType;
+        private String jobName;
+        private String tags;
+        private String description;
+        private Integer parallelism;
+        private String jar;
+        private String mainClass;
+        private String sql;
+        private String decodedSql;
+        private String args;
+        private String options;
+        private String hotParams;
+        private String dynamicProperties;
+        private String dependency;
+    }
+
+    @lombok.Data
+    private static class SourceVariable {
+        private String variableName;
+        private String variableValue;
+        private String description;
+    }
 }

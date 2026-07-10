@@ -343,6 +343,7 @@ export function DevelopmentMainContent({
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
       {viewMode === 'ops' ? (
         <JobOpsView
+          clusterList={clusterList}
           clusterNameById={clusterNameById}
           clusterAddressById={clusterAddressById}
           jobs={opsJobs}

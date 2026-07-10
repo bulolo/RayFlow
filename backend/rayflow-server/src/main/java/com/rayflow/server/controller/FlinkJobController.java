@@ -6,6 +6,7 @@ import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.flink.FlinkJobRequest;
 import com.rayflow.server.model.request.flink.FlinkJobVersionRequest;
 import com.rayflow.server.model.request.flink.SavepointRequest;
+import com.rayflow.server.model.request.flink.StreamParkMigrateRequest;
 import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
 import com.rayflow.server.model.response.flink.FlinkJobExecutionResponse;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
@@ -79,6 +80,12 @@ public class FlinkJobController {
     @PostMapping("/jobs")
     public R<FlinkJobResponse> submit(@Valid @RequestBody FlinkJobRequest request) {
         return R.ok(FlinkJobResponse.from(flinkJobService.createJob(toEntity(request))));
+    }
+
+    @Operation(summary = "从 StreamPark 迁移/同步作业", operationId = "migrateStreamParkJob")
+    @PostMapping("/jobs/migrate-streampark")
+    public R<FlinkJobResponse> migrateStreamPark(@Valid @RequestBody StreamParkMigrateRequest request) {
+        return R.ok(FlinkJobResponse.from(flinkJobService.migrateFromStreamPark(request.getJobName(), request.getClusterId())));
     }
 
     @Operation(summary = "启动作业", operationId = "startFlinkJob")
