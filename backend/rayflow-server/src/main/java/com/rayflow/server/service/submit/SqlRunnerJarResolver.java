@@ -2,7 +2,8 @@ package com.rayflow.server.service.submit;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
-import org.springframework.beans.factory.annotation.Value;
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
@@ -10,12 +11,13 @@ import java.util.Comparator;
 import java.util.stream.Stream;
 
 @Component
+@RequiredArgsConstructor
 public class SqlRunnerJarResolver {
 
-    @Value("${rayflow.flink.sql-runner-jar:}")
-    private String sqlRunnerJarPath;
+    private final RayflowFlinkProperties flinkProperties;
 
     public File resolve() {
+        String sqlRunnerJarPath = flinkProperties.sqlRunnerJar();
         File configured = isBlank(sqlRunnerJarPath) ? null : new File(sqlRunnerJarPath.trim());
         if (configured != null && configured.exists() && configured.isFile()) {
             return configured;

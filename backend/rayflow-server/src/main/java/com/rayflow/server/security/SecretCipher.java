@@ -2,7 +2,8 @@ package com.rayflow.server.security;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
-import org.springframework.beans.factory.annotation.Value;
+import com.rayflow.server.config.properties.RayflowJwtProperties;
+import com.rayflow.server.config.properties.RayflowSecurityProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -25,7 +26,10 @@ public class SecretCipher {
     private final SecureRandom secureRandom = new SecureRandom();
     private final SecretKeySpec keySpec;
 
-    public SecretCipher(@Value("${rayflow.security.encryption-key:${rayflow.jwt.secret}}") String encryptionKey) {
+    public SecretCipher(RayflowSecurityProperties securityProperties, RayflowJwtProperties jwtProperties) {
+        String encryptionKey = StringUtils.hasText(securityProperties.encryptionKey())
+                ? securityProperties.encryptionKey()
+                : jwtProperties.secret();
         if (!StringUtils.hasText(encryptionKey)) {
             throw new IllegalStateException("RAYFLOW_SECRET_ENCRYPTION_KEY or RAYFLOW_JWT_SECRET must be configured.");
         }

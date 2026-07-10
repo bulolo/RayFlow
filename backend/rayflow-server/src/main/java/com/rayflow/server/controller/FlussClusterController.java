@@ -1,11 +1,12 @@
 package com.rayflow.server.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
+import com.rayflow.server.converter.ResourceConverter;
 import com.rayflow.server.model.request.resource.FlussClusterRequest;
 import com.rayflow.server.model.response.resource.FlussClusterResponse;
 import com.rayflow.server.model.entity.FlussCluster;
+import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.FlussClusterService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,15 +38,16 @@ public class FlussClusterController {
     @GetMapping
     public R<PageResponse<FlussClusterResponse>> list(
             @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        if (isPager != 1) {
-            return R.ok(PageResponse.of(flussClusterService.listCurrentTenantClusters(), FlussClusterResponse::from));
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size) {
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        if (!pagination.isPaged()) {
+            return R.ok(PageResponse.fromList(flussClusterService.listCurrentTenantClusters(), FlussClusterResponse::from));
         }
         IPage<FlussCluster> clusters = flussClusterService.pageCurrentTenantClusters(
-                new Page<>(Math.max(page, 1), Math.max(size, 1))
+                pagination.toPage()
         );
-        return R.ok(PageResponse.from(clusters, FlussClusterResponse::from));
+        return R.ok(PageResponse.fromPage(clusters, FlussClusterResponse::from));
     }
 
     @Operation(summary = "获取 Fluss 集群详情", operationId = "getFlussCluster")
@@ -57,14 +59,14 @@ public class FlussClusterController {
     @Operation(summary = "创建 Fluss 集群", operationId = "createFlussCluster")
     @PostMapping
     public R<Void> create(@Valid @RequestBody FlussClusterRequest request) {
-        flussClusterService.createCluster(toEntity(request));
+        flussClusterService.createCluster(ResourceConverter.toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "更新 Fluss 集群", operationId = "updateFlussCluster")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlussClusterRequest request) {
-        flussClusterService.updateCluster(id, toEntity(request));
+        flussClusterService.updateCluster(id, ResourceConverter.toEntity(request));
         return R.ok();
     }
 
@@ -81,13 +83,4 @@ public class FlussClusterController {
         return R.ok();
     }
 
-    private static FlussCluster toEntity(FlussClusterRequest request) {
-        FlussCluster cluster = new FlussCluster();
-        cluster.setClusterName(request.getClusterName());
-        cluster.setBootstrapServers(request.getBootstrapServers());
-        cluster.setDefaultDatabase(request.getDefaultDatabase());
-        cluster.setStatus(request.getStatus());
-        cluster.setDescription(request.getDescription());
-        return cluster;
-    }
 }

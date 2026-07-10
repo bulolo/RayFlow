@@ -3,13 +3,14 @@ package com.rayflow.server.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.rayflow.flink.client.FlinkRestClient;
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobExecution;
+import com.rayflow.server.model.enums.FlinkJobStatus;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -42,15 +43,7 @@ public class FlinkJobStatusWatcher {
     private final FlinkJobExecutionService flinkJobExecutionService;
     private final NotificationChannelService notificationChannelService;
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
-
-    @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
-    private int connectTimeoutMs;
-
-    @Value("${rayflow.flink.rest-read-timeout-ms:120000}")
-    private int readTimeoutMs;
-
-    @Value("${rayflow.flink.watcher.interval-seconds:5}")
-    private int watchIntervalSeconds;
+    private final RayflowFlinkProperties flinkProperties;
 
     private ScheduledExecutorService scheduler;
 
@@ -61,12 +54,14 @@ public class FlinkJobStatusWatcher {
                                  FlinkClusterService flinkClusterService,
                                  FlinkJobExecutionService flinkJobExecutionService,
                                  NotificationChannelService notificationChannelService,
-                                 K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter) {
+                                 K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter,
+                                 RayflowFlinkProperties flinkProperties) {
         this.flinkJobMapper = flinkJobMapper;
         this.flinkClusterService = flinkClusterService;
         this.flinkJobExecutionService = flinkJobExecutionService;
         this.notificationChannelService = notificationChannelService;
         this.k8sOperatorApplicationSubmitter = k8sOperatorApplicationSubmitter;
+        this.flinkProperties = flinkProperties;
     }
 
     @PostConstruct
@@ -76,6 +71,7 @@ public class FlinkJobStatusWatcher {
             t.setDaemon(true);
             return t;
         });
+        int watchIntervalSeconds = flinkProperties.watcher().intervalSeconds();
         scheduler.scheduleWithFixedDelay(this::doWatch, 10, watchIntervalSeconds, TimeUnit.SECONDS);
         log.info("[FlinkJobStatusWatcher] started, interval={}s", watchIntervalSeconds);
     }
@@ -95,7 +91,7 @@ public class FlinkJobStatusWatcher {
         try {
             List<FlinkJob> runningJobs = flinkJobMapper.selectList(
                     new LambdaQueryWrapper<FlinkJob>()
-                            .in(FlinkJob::getStatus, "RUNNING", "SUBMITTING")
+                            .in(FlinkJob::getStatus, FlinkJobStatus.RUNNING.value(), FlinkJobStatus.SUBMITTING.value())
                             .isNotNull(FlinkJob::getClusterId)
             );
 
@@ -133,7 +129,7 @@ public class FlinkJobStatusWatcher {
         boolean k8sApplication = FlinkK8sMode.isApplication(cluster);
         if (k8sApplication) {
             boolean recoveringSubmission = !StringUtils.hasText(job.getFlinkJobId())
-                    && "SUBMITTING".equalsIgnoreCase(job.getStatus());
+                    && FlinkJobStatus.SUBMITTING.is(job.getStatus());
             String deploymentName = recoveringSubmission
                     ? k8sOperatorApplicationSubmitter.deploymentNameFor(job)
                     : job.getFlinkJobId();
@@ -145,8 +141,8 @@ public class FlinkJobStatusWatcher {
             errorLog = status.errorLog();
             operatorStatusSnapshot = status.statusSnapshot();
             if (recoveringSubmission) {
-                if ("CANCELED".equals(mappedState)) {
-                    mappedState = "FAILED";
+                if (FlinkJobStatus.CANCELED.is(mappedState)) {
+                    mappedState = FlinkJobStatus.FAILED.value();
                     errorLog = "提交过程被中断，未找到预期的 FlinkDeployment: " + deploymentName;
                 } else {
                     job.setFlinkJobId(deploymentName);
@@ -162,13 +158,16 @@ public class FlinkJobStatusWatcher {
             if (cluster.getAddress() == null) {
                 return;
             }
-            FlinkRestClient restClient = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs);
+            FlinkRestClient restClient = new FlinkRestClient(
+                    cluster.getAddress(),
+                    flinkProperties.restConnectTimeoutMs(),
+                    flinkProperties.restReadTimeoutMs());
             String flinkState = restClient.getJobState(job.getFlinkJobId());
             if (flinkState == null || flinkState.isBlank()) {
                 return;
             }
             mappedState = mapFlinkStatus(flinkState);
-            errorLog = "FAILED".equals(mappedState) ? restClient.getJobExceptionLog(job.getFlinkJobId()) : null;
+            errorLog = FlinkJobStatus.FAILED.is(mappedState) ? restClient.getJobExceptionLog(job.getFlinkJobId()) : null;
         }
 
         if (k8sApplication) {
@@ -291,25 +290,7 @@ public class FlinkJobStatusWatcher {
      * Flink 作业运行状态映射函数（与 FlinkJobService 保持一致）
      */
     private static String mapFlinkStatus(String flinkStatus) {
-        if (flinkStatus == null) return "UNKNOWN";
-        switch (flinkStatus.toUpperCase()) {
-            case "RUNNING":
-            case "RESTARTING":
-            case "INITIALIZING":
-                return "RUNNING";
-            case "FINISHED":
-                return "FINISHED";
-            case "FAILED":
-            case "FAILING":
-                return "FAILED";
-            case "CANCELED":
-            case "CANCELLING":
-                return "CANCELED";
-            case "SUSPENDED":
-                return "SUSPENDED";
-            default:
-                return "CREATED";
-        }
+        return FlinkJobStatus.normalizeRuntimeState(flinkStatus);
     }
 
     private static boolean shouldClearCurrentFlinkJobId(String status, String flinkJobId) {
@@ -317,11 +298,6 @@ public class FlinkJobStatusWatcher {
     }
 
     private static boolean isTerminalJobStatus(String status) {
-        return "FINISHED".equalsIgnoreCase(status)
-                || "FAILED".equalsIgnoreCase(status)
-                || "ERROR".equalsIgnoreCase(status)
-                || "CANCELED".equalsIgnoreCase(status)
-                || "CANCELLED".equalsIgnoreCase(status)
-                || "STOPPED".equalsIgnoreCase(status);
+        return FlinkJobStatus.isTerminal(status);
     }
 }

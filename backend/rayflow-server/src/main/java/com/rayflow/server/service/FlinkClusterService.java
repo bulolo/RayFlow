@@ -5,9 +5,11 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.mapper.FlinkClusterMapper;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.response.flink.FlinkClusterResponse;
 import com.rayflow.server.security.SecretCipher;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
@@ -18,7 +20,6 @@ import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -41,12 +42,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     private final SecretCipher secretCipher;
     private final FlinkJobMapper flinkJobMapper;
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
-
-    @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
-    private int connectTimeoutMs;
-
-    @Value("${rayflow.flink.rest-read-timeout-ms:120000}")
-    private int readTimeoutMs;
+    private final RayflowFlinkProperties flinkProperties;
 
     public List<FlinkCluster> listCurrentTenantClusters() {
         return buildAccessibleClusterQuery()
@@ -159,7 +155,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                 cluster.setFlinkVersion(extractVersionFromImage(cluster.getImage()));
             }
         } else if (!sameValue(existing.getAddress(), cluster.getAddress())) {
-            cluster.setStatus("UNREACHABLE");
+            cluster.setStatus(ResourceStatus.UNREACHABLE.value());
             cluster.setFlinkVersion(null);
         } else {
             cluster.setStatus(existing.getStatus());
@@ -201,8 +197,8 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                 k8sHealthy = false;
                 log.warn("Kubernetes preflight failed: clusterId={}, error={}", cluster.getId(), e.getMessage());
             }
-            cluster.setStatus(k8sHealthy ? "RUNNING" : "UNREACHABLE");
-            cluster.setGatewayStatus("NOT_CONFIGURED");
+            cluster.setStatus(k8sHealthy ? ResourceStatus.RUNNING.value() : ResourceStatus.UNREACHABLE.value());
+            cluster.setGatewayStatus(ResourceStatus.NOT_CONFIGURED.value());
             updateById(cluster);
             return new FlinkClusterCheckResponse(k8sHealthy, cluster.getStatus(), cluster.getGatewayStatus(), cluster.getFlinkVersion());
         }
@@ -210,7 +206,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         boolean healthy;
         try {
             FlinkRestClient.ClusterProbeResult probeResult =
-                    new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs).probeCluster();
+                    new FlinkRestClient(cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs()).probeCluster();
             healthy = probeResult.isHealthy();
             cluster.setFlinkVersion(probeResult.getFlinkVersion());
             if (healthy && !isSupportedFlinkVersion(probeResult.getFlinkVersion())) {
@@ -228,7 +224,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             log.warn("Cluster check failed: id={}, address={}, error={}", id, cluster.getAddress(), e.getMessage());
         }
         String gatewayStatus = probeGatewayStatus(cluster);
-        String clusterStatus = healthy ? "RUNNING" : "UNREACHABLE";
+        String clusterStatus = healthy ? ResourceStatus.RUNNING.value() : ResourceStatus.UNREACHABLE.value();
         cluster.setGatewayStatus(gatewayStatus);
         cluster.setStatus(clusterStatus);
         updateById(cluster);
@@ -252,10 +248,10 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         if (flinkVersion == null || flinkVersion.isBlank()) {
             try {
                 FlinkRestClient.ClusterProbeResult probeResult =
-                        new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs).probeCluster();
+                        new FlinkRestClient(cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs()).probeCluster();
                 flinkVersion = probeResult.getFlinkVersion();
                 cluster.setFlinkVersion(flinkVersion);
-                cluster.setStatus(probeResult.isHealthy() ? "RUNNING" : "UNREACHABLE");
+                cluster.setStatus(probeResult.isHealthy() ? ResourceStatus.RUNNING.value() : ResourceStatus.UNREACHABLE.value());
                 updateById(cluster);
                 if (!probeResult.isHealthy()) {
                     throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行时连接失败，请先测试连接");
@@ -274,19 +270,21 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
 
     private String probeGatewayStatus(FlinkCluster cluster) {
         if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
-            return "NOT_CONFIGURED";
+            return ResourceStatus.NOT_CONFIGURED.value();
         }
         try {
-            boolean healthy = new FlinkSqlGatewayClient(cluster.getGatewayAddress(), connectTimeoutMs, readTimeoutMs).isHealthy();
-            return healthy ? "RUNNING" : "UNREACHABLE";
+            boolean healthy = new FlinkSqlGatewayClient(cluster.getGatewayAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs()).isHealthy();
+            return healthy ? ResourceStatus.RUNNING.value() : ResourceStatus.UNREACHABLE.value();
         } catch (Exception e) {
             log.warn("SQL Gateway check failed: id={}, address={}, error={}", cluster.getId(), cluster.getGatewayAddress(), e.getMessage());
-            return "UNREACHABLE";
+            return ResourceStatus.UNREACHABLE.value();
         }
     }
 
     private static String resolveGatewayStatus(String gatewayAddress) {
-        return gatewayAddress == null || gatewayAddress.isBlank() ? "NOT_CONFIGURED" : "UNREACHABLE";
+        return gatewayAddress == null || gatewayAddress.isBlank()
+                ? ResourceStatus.NOT_CONFIGURED.value()
+                : ResourceStatus.UNREACHABLE.value();
     }
 
     private static boolean isSupportedFlinkVersion(String flinkVersion) {
@@ -307,7 +305,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             }
             cluster.setAddress(null);
             cluster.setGatewayAddress(null);
-            cluster.setGatewayStatus("NOT_CONFIGURED");
+            cluster.setGatewayStatus(ResourceStatus.NOT_CONFIGURED.value());
             if (cluster.getFlinkVersion() == null || cluster.getFlinkVersion().isBlank()) {
                 cluster.setFlinkVersion(extractVersionFromImage(cluster.getImage()));
             }
@@ -419,7 +417,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "运行时地址为空，无法获取监控指标");
         }
         try {
-            Map<String, Object> overview = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs).getOverview();
+            Map<String, Object> overview = new FlinkRestClient(cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs()).getOverview();
             if (overview == null) {
                 throw new BusinessException(ResultCode.INTERNAL_ERROR.getCode(), "获取 Flink 概览失败");
             }

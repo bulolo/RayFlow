@@ -4,12 +4,12 @@ import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import com.rayflow.flink.client.FlinkErrorParser;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.service.FlinkJarResourceService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -22,12 +22,7 @@ import java.util.Locale;
 public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
 
     private final FlinkJarResourceService flinkJarResourceService;
-
-    @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
-    private int connectTimeoutMs;
-
-    @Value("${rayflow.flink.rest-read-timeout-ms:120000}")
-    private int readTimeoutMs;
+    private final RayflowFlinkProperties flinkProperties;
 
     @Override
     public String submit(FlinkJob job, FlinkCluster cluster) {
@@ -41,7 +36,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 作业内容不能为空");
         }
 
-        FlinkSqlGatewayClient client = new FlinkSqlGatewayClient(cluster.getGatewayAddress(), connectTimeoutMs, readTimeoutMs);
+        FlinkSqlGatewayClient client = new FlinkSqlGatewayClient(cluster.getGatewayAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
         String sessionHandle = client.openSession("rayflow-submit-session-" + job.getId());
         try {
             executeDependencyJars(client, sessionHandle, job);

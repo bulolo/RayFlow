@@ -8,6 +8,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.config.properties.RayflowCoreProperties;
+import com.rayflow.server.config.properties.RayflowSchedulerProperties;
 import com.rayflow.server.mapper.SchedulerExecutionMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowEdgeMapper;
@@ -41,7 +43,6 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -89,10 +90,8 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     private final SchedulerExecutionLogService executionLogService;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
-    @Value("${rayflow.timezone:UTC}")
-    private String defaultTimezone;
-    @Value("${rayflow.scheduler.instance-id:${HOSTNAME:local}}")
-    private String schedulerInstanceId;
+    private final RayflowCoreProperties coreProperties;
+    private final RayflowSchedulerProperties schedulerProperties;
     @Resource(name = "schedulerTaskExecutor")
     private Executor schedulerExecutor;
 
@@ -100,7 +99,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     public void recoverInterruptedExecutions() {
         List<SchedulerExecution> runningExecutions = executionMapper.selectList(new LambdaQueryWrapper<SchedulerExecution>()
                 .eq(SchedulerExecution::getStatus, EXECUTION_STATUS_RUNNING)
-                .eq(SchedulerExecution::getOwnerInstanceId, schedulerInstanceId));
+                .eq(SchedulerExecution::getOwnerInstanceId, schedulerProperties.instanceId()));
         for (SchedulerExecution execution : runningExecutions) {
             execution.setStatus(EXECUTION_STATUS_FAILED);
             execution.setMessage("后端服务重启，运行实例已中断，请重新运行");
@@ -331,7 +330,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         execution.setStatus(EXECUTION_STATUS_RUNNING);
         execution.setMessage("调度运行实例已创建，开始按 DAG 拓扑执行 Flink 作业");
         execution.setStartedAt(LocalDateTime.now());
-        execution.setOwnerInstanceId(schedulerInstanceId);
+        execution.setOwnerInstanceId(schedulerProperties.instanceId());
         execution.setHeartbeatAt(execution.getStartedAt());
         execution.setTenantId(workflow.getTenantId());
         execution.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
@@ -392,6 +391,14 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
 
     public IPage<SchedulerExecution> pageExecutions(Page<SchedulerExecution> page, Long workflowId, String status) {
         return executionMapper.selectPage(page, new LambdaQueryWrapper<SchedulerExecution>()
+                .eq(SchedulerExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(workflowId != null, SchedulerExecution::getWorkflowId, workflowId)
+                .eq(StringUtils.hasText(status), SchedulerExecution::getStatus, status)
+                .orderByDesc(SchedulerExecution::getId));
+    }
+
+    public List<SchedulerExecution> listExecutions(Long workflowId, String status) {
+        return executionMapper.selectList(new LambdaQueryWrapper<SchedulerExecution>()
                 .eq(SchedulerExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .eq(workflowId != null, SchedulerExecution::getWorkflowId, workflowId)
                 .eq(StringUtils.hasText(status), SchedulerExecution::getStatus, status)
@@ -536,7 +543,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         workflow.setDescription(request.getDescription());
         workflow.setCron(trimToNull(request.getCron()));
         workflow.setPeriod(trimToNull(request.getPeriod()));
-        workflow.setTimezone(defaultString(request.getTimezone(), defaultTimezone));
+        workflow.setTimezone(defaultString(request.getTimezone(), coreProperties.timezone()));
         workflow.setStatus(defaultString(request.getStatus(), WORKFLOW_STATUS_PAUSED));
         workflow.setExecutionMode(defaultString(request.getExecutionMode(), EXECUTION_MODE_TOPOLOGY));
         workflow.setFailureStrategy(defaultString(request.getFailureStrategy(), FAILURE_STRATEGY_BLOCK_ALL));

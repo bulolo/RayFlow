@@ -1,0 +1,315 @@
+package com.rayflow.server.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.mapper.FlinkJobVersionMapper;
+import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.enums.PublishStatus;
+import com.rayflow.server.model.response.flink.FlinkJobResponse;
+import com.rayflow.server.model.response.flink.FlinkJobVersionResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.List;
+import java.util.Objects;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class FlinkJobVersionService {
+
+    private final FlinkJobMapper flinkJobMapper;
+    private final FlinkJobVersionMapper flinkJobVersionMapper;
+    private final TenantAccessService tenantAccessService;
+    private final SystemDefaultsService systemDefaultsService;
+    private final FlinkJobImagePublisher flinkJobImagePublisher;
+    private final ImageRegistryConfigService imageRegistryConfigService;
+    private final ObjectMapper objectMapper;
+
+    @Transactional
+    public FlinkJobVersionResponse publishVersion(Long jobId, String remark) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        FlinkJob job = getRequiredForTenantForUpdate(jobId, tenantId);
+        Integer nextVersionNo = nextVersionNo(job.getId(), job.getTenantId());
+
+        String buildTaskId = flinkJobImagePublisher.submitBuild(job, nextVersionNo);
+        boolean isK8sBuild = buildTaskId != null;
+        if (isK8sBuild && "SQL".equalsIgnoreCase(job.getJobType())) {
+            applyK8sPublishedImage(job, null);
+        }
+
+        FlinkJobVersion version = new FlinkJobVersion();
+        version.setJobId(job.getId());
+        version.setVersionNo(nextVersionNo);
+        version.setVersionName("V" + nextVersionNo);
+        version.setSnapshotJson(writeSnapshot(FlinkJobResponse.from(job)));
+        version.setRemark(StringUtils.hasText(remark) ? remark.trim() : "发布作业版本 V" + nextVersionNo);
+        version.setImagePublishStatus(isK8sBuild ? PublishStatus.BUILDING.value() : null);
+        version.setImageBuildTaskId(buildTaskId);
+        version.setTenantId(job.getTenantId());
+        version.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
+        flinkJobVersionMapper.insert(version);
+
+        job.setPublishStatus(PublishStatus.PUBLISHED.value());
+        flinkJobMapper.updateById(job);
+        pruneJobVersions(job.getId(), job.getTenantId(), systemDefaultsService.jobVersionRetention(job.getTenantId()));
+        return FlinkJobVersionResponse.from(version);
+    }
+
+    public List<FlinkJobVersionResponse> listVersions(Long jobId) {
+        FlinkJob job = getRequired(jobId);
+        int retention = systemDefaultsService.jobVersionRetention(job.getTenantId());
+        return flinkJobVersionMapper.selectList(new LambdaQueryWrapper<FlinkJobVersion>()
+                        .eq(FlinkJobVersion::getJobId, job.getId())
+                        .eq(FlinkJobVersion::getTenantId, job.getTenantId())
+                        .orderByDesc(FlinkJobVersion::getVersionNo)
+                        .last("LIMIT " + retention))
+                .stream()
+                .map(FlinkJobVersionResponse::from)
+                .toList();
+    }
+
+    public FlinkJobVersionResponse retryVersionImageBuild(Long jobId, Long versionId) {
+        FlinkJob job = getRequired(jobId);
+        FlinkJobVersion version = flinkJobVersionMapper.selectOne(new LambdaQueryWrapper<FlinkJobVersion>()
+                .eq(FlinkJobVersion::getId, versionId)
+                .eq(FlinkJobVersion::getJobId, job.getId())
+                .eq(FlinkJobVersion::getTenantId, job.getTenantId())
+                .last("LIMIT 1"));
+        if (version == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到作业版本");
+        }
+        if (!PublishStatus.FAILED.value().equalsIgnoreCase(version.getImagePublishStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "只有镜像构建失败的版本才能重试");
+        }
+        FlinkJob snapshot = readSnapshot(version, job);
+        String buildTaskId = flinkJobImagePublisher.submitBuild(snapshot, version.getVersionNo());
+        if (!StringUtils.hasText(buildTaskId)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前版本不是 K8s Application 镜像发布版本，无法重试构建");
+        }
+        version.setImagePublishStatus(PublishStatus.BUILDING.value());
+        version.setImageBuildTaskId(buildTaskId);
+        version.setImageUri(null);
+        version.setImageDigest(null);
+        version.setUpdatedAt(LocalDateTime.now());
+        flinkJobVersionMapper.updateById(version);
+        return FlinkJobVersionResponse.from(version);
+    }
+
+    public void markVersionImagePublished(FlinkJobVersion version, String imageUri, String imageDigest, String imagePublishLog) {
+        if (version == null || !StringUtils.hasText(imageUri)) {
+            return;
+        }
+        FlinkJob job = flinkJobMapper.selectById(version.getJobId());
+        if (job == null) {
+            return;
+        }
+        FlinkJob snapshot = readSnapshot(version, job);
+        applyK8sPublishedImage(snapshot, imageUri);
+        version.setImageUri(imageUri);
+        version.setImageDigest(imageDigest);
+        version.setImagePublishLog(imagePublishLog);
+        version.setSnapshotJson(writeSnapshot(FlinkJobResponse.from(snapshot)));
+        flinkJobVersionMapper.updateById(version);
+
+        FlinkJobVersion latest = latestVersion(job.getId(), job.getTenantId());
+        if (latest != null && latest.getId().equals(version.getId()) && PublishStatus.PUBLISHED.value().equalsIgnoreCase(job.getPublishStatus())) {
+            applyK8sPublishedImage(job, imageUri);
+            flinkJobMapper.updateById(job);
+        }
+        log.info("K8s application image published: jobId={}, versionId={}, image={}", job.getId(), version.getId(), imageUri);
+    }
+
+    public FlinkJobVersion latestVersionRequired(Long jobId, Long tenantId) {
+        FlinkJobVersion version = latestVersion(jobId, tenantId);
+        if (version == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业还没有发布版本，请先发布后再运行");
+        }
+        return version;
+    }
+
+    public String resolvePublishStatusAfterUpdate(FlinkJob existing, FlinkJob nextJob) {
+        FlinkJobVersion latest = latestVersion(existing.getId(), existing.getTenantId());
+        if (latest == null) {
+            return PublishStatus.UNPUBLISHED.value();
+        }
+        return samePublishDefinition(nextJob, readSnapshot(latest, existing))
+                ? PublishStatus.PUBLISHED.value()
+                : PublishStatus.OUTDATED.value();
+    }
+
+    public FlinkJob readSnapshot(FlinkJobVersion version, FlinkJob currentJob) {
+        try {
+            FlinkJobResponse snapshot = objectMapper.readValue(version.getSnapshotJson(), FlinkJobResponse.class);
+            FlinkJob job = new FlinkJob();
+            job.setId(currentJob.getId());
+            job.setJobName(snapshot.getJobName());
+            job.setJobGroup(snapshot.getJobGroup());
+            job.setJobType(snapshot.getJobType());
+            job.setRuntimeMode(snapshot.getRuntimeMode());
+            job.setSubmitType(snapshot.getSubmitType());
+            job.setExecutionMode(snapshot.getExecutionMode());
+            job.setClusterId(snapshot.getClusterId());
+            job.setAlertChannelId(snapshot.getAlertChannelId());
+            job.setAlertRule(snapshot.getAlertRule());
+            job.setFlinkJobId(currentJob.getFlinkJobId());
+            job.setCurrentExecutionId(currentJob.getCurrentExecutionId());
+            job.setStatus(currentJob.getStatus());
+            job.setPublishStatus(currentJob.getPublishStatus());
+            job.setContent(snapshot.getContent());
+            job.setMainClass(snapshot.getMainClass());
+            job.setArgs(snapshot.getArgs());
+            job.setFlinkConfig(snapshot.getFlinkConfig());
+            job.setParallelism(snapshot.getParallelism());
+            job.setJobManagerMemory(snapshot.getJobManagerMemory());
+            job.setJobManagerCpu(snapshot.getJobManagerCpu());
+            job.setTaskManagerMemory(snapshot.getTaskManagerMemory());
+            job.setTaskManagerCpu(snapshot.getTaskManagerCpu());
+            job.setTaskSlots(snapshot.getTaskSlots());
+            job.setSavepointPath(snapshot.getSavepointPath());
+            job.setApplicationImage(snapshot.getApplicationImage());
+            job.setJarUri(snapshot.getJarUri());
+            job.setDependencyRefs(snapshot.getDependencyRefs());
+            job.setDescription(snapshot.getDescription());
+            job.setJobTags(snapshot.getJobTags());
+            job.setDocUrl(snapshot.getDocUrl());
+            job.setTenantId(currentJob.getTenantId());
+            job.setCreatedBy(currentJob.getCreatedBy());
+            job.setCreatedAt(currentJob.getCreatedAt());
+            job.setUpdatedAt(currentJob.getUpdatedAt());
+            job.setDeleted(currentJob.getDeleted());
+            return job;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业版本快照解析失败");
+        }
+    }
+
+    public static void applyK8sPublishedImage(FlinkJob job, String imageUri) {
+        if (StringUtils.hasText(imageUri)) {
+            job.setApplicationImage(imageUri);
+        }
+        if ("SQL".equalsIgnoreCase(job.getJobType())) {
+            job.setJarUri(FlinkJobImagePublisher.SQL_RUNNER_JAR_URI);
+            job.setMainClass("com.rayflow.flink.sqlrunner.RayFlowSqlRunner");
+            job.setArgs(buildK8sSqlRunnerArgs(job));
+        }
+    }
+
+    public static String buildK8sSqlRunnerArgs(FlinkJob job) {
+        if (StringUtils.hasText(job.getArgs()) && job.getArgs().contains("--sql-file")) {
+            return job.getArgs().trim();
+        }
+        String jobNameBase64 = Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(job.getJobName().getBytes(StandardCharsets.UTF_8));
+        String args = "--sql-file " + FlinkJobImagePublisher.SQL_FILE_PATH
+                + " --job-name-base64 " + jobNameBase64
+                + " --parallelism " + (job.getParallelism() == null ? 1 : job.getParallelism());
+        return StringUtils.hasText(job.getArgs()) ? args + " " + job.getArgs().trim() : args;
+    }
+
+    private FlinkJob getRequired(Long id) {
+        FlinkJob job = flinkJobMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
+                .eq(FlinkJob::getId, id)
+                .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .last("LIMIT 1"));
+        if (job == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        return job;
+    }
+
+    private FlinkJob getRequiredForTenantForUpdate(Long id, Long tenantId) {
+        FlinkJob job = flinkJobMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
+                .eq(FlinkJob::getId, id)
+                .eq(FlinkJob::getTenantId, tenantId)
+                .last("LIMIT 1 FOR UPDATE"));
+        if (job == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        return job;
+    }
+
+    private void pruneJobVersions(Long jobId, Long tenantId, int retention) {
+        List<Long> retainedIds = flinkJobVersionMapper.selectList(new LambdaQueryWrapper<FlinkJobVersion>()
+                        .select(FlinkJobVersion::getId)
+                        .eq(FlinkJobVersion::getJobId, jobId)
+                        .eq(FlinkJobVersion::getTenantId, tenantId)
+                        .orderByDesc(FlinkJobVersion::getVersionNo)
+                        .last("LIMIT " + Math.max(1, retention)))
+                .stream()
+                .map(FlinkJobVersion::getId)
+                .toList();
+        LambdaQueryWrapper<FlinkJobVersion> query = new LambdaQueryWrapper<FlinkJobVersion>()
+                .eq(FlinkJobVersion::getJobId, jobId)
+                .eq(FlinkJobVersion::getTenantId, tenantId);
+        if (!retainedIds.isEmpty()) {
+            query.notIn(FlinkJobVersion::getId, retainedIds);
+        }
+        List<FlinkJobVersion> prunedVersions = flinkJobVersionMapper.selectList(query);
+        prunedVersions.forEach(version -> imageRegistryConfigService.deletePublishedImage(
+                tenantId, version.getImageUri(), version.getImageDigest()));
+        flinkJobVersionMapper.delete(query);
+    }
+
+    private Integer nextVersionNo(Long jobId, Long tenantId) {
+        FlinkJobVersion latest = latestVersion(jobId, tenantId);
+        return latest == null ? 1 : latest.getVersionNo() + 1;
+    }
+
+    private String writeSnapshot(FlinkJobResponse job) {
+        try {
+            return objectMapper.writeValueAsString(job);
+        } catch (JsonProcessingException e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业版本快照序列化失败");
+        }
+    }
+
+    private FlinkJobVersion latestVersion(Long jobId, Long tenantId) {
+        return flinkJobVersionMapper.selectOne(new LambdaQueryWrapper<FlinkJobVersion>()
+                .eq(FlinkJobVersion::getJobId, jobId)
+                .eq(FlinkJobVersion::getTenantId, tenantId)
+                .orderByDesc(FlinkJobVersion::getVersionNo)
+                .last("LIMIT 1"));
+    }
+
+    private static boolean samePublishDefinition(FlinkJob current, FlinkJob snapshot) {
+        return Objects.equals(current.getJobName(), snapshot.getJobName())
+                && Objects.equals(current.getJobGroup(), snapshot.getJobGroup())
+                && Objects.equals(current.getJobType(), snapshot.getJobType())
+                && Objects.equals(current.getRuntimeMode(), snapshot.getRuntimeMode())
+                && Objects.equals(current.getSubmitType(), snapshot.getSubmitType())
+                && Objects.equals(current.getExecutionMode(), snapshot.getExecutionMode())
+                && Objects.equals(current.getClusterId(), snapshot.getClusterId())
+                && Objects.equals(current.getAlertChannelId(), snapshot.getAlertChannelId())
+                && Objects.equals(current.getAlertRule(), snapshot.getAlertRule())
+                && Objects.equals(current.getContent(), snapshot.getContent())
+                && Objects.equals(current.getMainClass(), snapshot.getMainClass())
+                && Objects.equals(current.getArgs(), snapshot.getArgs())
+                && Objects.equals(current.getFlinkConfig(), snapshot.getFlinkConfig())
+                && Objects.equals(current.getParallelism(), snapshot.getParallelism())
+                && Objects.equals(current.getJobManagerMemory(), snapshot.getJobManagerMemory())
+                && Objects.equals(current.getJobManagerCpu(), snapshot.getJobManagerCpu())
+                && Objects.equals(current.getTaskManagerMemory(), snapshot.getTaskManagerMemory())
+                && Objects.equals(current.getTaskManagerCpu(), snapshot.getTaskManagerCpu())
+                && Objects.equals(current.getTaskSlots(), snapshot.getTaskSlots())
+                && Objects.equals(current.getSavepointPath(), snapshot.getSavepointPath())
+                && Objects.equals(current.getApplicationImage(), snapshot.getApplicationImage())
+                && Objects.equals(current.getJarUri(), snapshot.getJarUri())
+                && Objects.equals(current.getDependencyRefs(), snapshot.getDependencyRefs())
+                && Objects.equals(current.getDescription(), snapshot.getDescription())
+                && Objects.equals(current.getJobTags(), snapshot.getJobTags())
+                && Objects.equals(current.getDocUrl(), snapshot.getDocUrl());
+    }
+}

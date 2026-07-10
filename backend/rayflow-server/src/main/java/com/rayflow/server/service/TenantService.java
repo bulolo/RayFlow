@@ -12,6 +12,7 @@ import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.TenantUser;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PlatformRole;
+import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.enums.TenantRole;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -227,7 +228,7 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
     }
 
     private static String normalizeStatus(String status) {
-        return status == null || status.isBlank() ? "ACTIVE" : status.trim().toUpperCase();
+        return status == null || status.isBlank() ? ResourceStatus.ACTIVE.value() : status.trim().toUpperCase();
     }
 
     private Long resolveInitialTenantAdminUserId(TenantRequest request, Long operatorUserId) {

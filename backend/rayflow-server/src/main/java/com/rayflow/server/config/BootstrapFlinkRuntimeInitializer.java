@@ -1,10 +1,11 @@
 package com.rayflow.server.config;
 
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.service.FlinkClusterService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
@@ -18,45 +19,32 @@ public class BootstrapFlinkRuntimeInitializer implements ApplicationRunner {
     private static final String PLATFORM_SCOPE = "PLATFORM";
 
     private final FlinkClusterService flinkClusterService;
-
-    @Value("${rayflow.flink.builtin-runtime.name}")
-    private String runtimeName;
-
-    @Value("${rayflow.flink.builtin-runtime.address}")
-    private String runtimeAddress;
-
-    @Value("${rayflow.flink.builtin-runtime.gateway-address}")
-    private String gatewayAddress;
-
-    @Value("${rayflow.flink.builtin-runtime.version}")
-    private String flinkVersion;
-
-    @Value("${rayflow.flink.builtin-runtime.image}")
-    private String image;
+    private final RayflowFlinkProperties flinkProperties;
 
     @Override
     public void run(ApplicationArguments args) {
+        RayflowFlinkProperties.BuiltinRuntime builtinRuntime = flinkProperties.builtinRuntime();
         FlinkCluster runtime = flinkClusterService.lambdaQuery()
-                .eq(FlinkCluster::getClusterName, runtimeName)
+                .eq(FlinkCluster::getClusterName, builtinRuntime.name())
                 .eq(FlinkCluster::getClusterScope, PLATFORM_SCOPE)
                 .last("LIMIT 1")
                 .one();
 
         if (runtime == null) {
             runtime = new FlinkCluster();
-            runtime.setClusterName(runtimeName);
+            runtime.setClusterName(builtinRuntime.name());
             runtime.setClusterScope(PLATFORM_SCOPE);
             runtime.setTenantId(null);
         }
 
         runtime.setClusterType("standalone");
         runtime.setDeploymentMode("session");
-        runtime.setAddress(runtimeAddress);
-        runtime.setGatewayAddress(gatewayAddress);
-        runtime.setStatus("RUNNING");
-        runtime.setGatewayStatus("RUNNING");
-        runtime.setFlinkVersion(flinkVersion);
-        runtime.setImage(image);
+        runtime.setAddress(builtinRuntime.address());
+        runtime.setGatewayAddress(builtinRuntime.gatewayAddress());
+        runtime.setStatus(ResourceStatus.RUNNING.value());
+        runtime.setGatewayStatus(ResourceStatus.RUNNING.value());
+        runtime.setFlinkVersion(builtinRuntime.version());
+        runtime.setImage(builtinRuntime.image());
         runtime.setImagePullPolicy("IfNotPresent");
         runtime.setServiceExposureType(null);
         runtime.setNamespaceName(null);
@@ -68,7 +56,7 @@ public class BootstrapFlinkRuntimeInitializer implements ApplicationRunner {
 
         if (runtime.getId() == null) {
             flinkClusterService.save(runtime);
-            log.info("Built-in Flink runtime created: {}", runtimeName);
+            log.info("Built-in Flink runtime created: {}", builtinRuntime.name());
         } else {
             flinkClusterService.updateById(runtime);
         }

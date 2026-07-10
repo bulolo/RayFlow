@@ -1,8 +1,8 @@
 package com.rayflow.server.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
+import com.rayflow.server.converter.FlinkJobConverter;
 import com.rayflow.server.model.request.flink.FlinkJobRequest;
 import com.rayflow.server.model.request.flink.FlinkJobVersionRequest;
 import com.rayflow.server.model.request.flink.SavepointRequest;
@@ -15,9 +15,12 @@ import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointRecordResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointResponse;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.FlinkSavepointService;
 import com.rayflow.server.service.FlinkJobService;
+import com.rayflow.server.service.FlinkJobRuntimeService;
+import com.rayflow.server.service.FlinkJobVersionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -44,30 +47,32 @@ import java.util.List;
 public class FlinkJobController {
 
     private final FlinkJobService flinkJobService;
+    private final FlinkJobRuntimeService flinkJobRuntimeService;
+    private final FlinkJobVersionService flinkJobVersionService;
     private final FlinkSavepointService flinkSavepointService;
 
     @Operation(summary = "分页查询作业列表", operationId = "listFlinkJobs")
     @GetMapping("/jobs")
     public R<PageResponse<FlinkJobResponse>> list(
             @RequestParam(name = "is_pager", defaultValue = "1") int isPager,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) String keyword,
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size,
+            @RequestParam(name = "keyword", required = false) String keyword,
             @RequestParam(name = "job_name", required = false) String jobName,
             @RequestParam(name = "job_tags", required = false) String jobTags,
-            @RequestParam(required = false) String status,
+            @RequestParam(name = "status", required = false) String status,
             @RequestParam(name = "job_type", required = false) String jobType,
             @RequestParam(name = "runtime_mode", required = false) String runtimeMode,
             @RequestParam(name = "sort_by", defaultValue = "updated_at") String sortBy,
             @RequestParam(name = "sort_order", defaultValue = "desc") String sortOrder) {
-        if (isPager != 1) {
-            return R.ok(PageResponse.of(flinkJobService.listJobs(
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        if (!pagination.isPaged()) {
+            return R.ok(PageResponse.fromList(flinkJobService.listJobs(
                     keyword, jobName, jobTags, status, jobType, runtimeMode, sortBy, sortOrder), FlinkJobResponse::from));
         }
-        Page<FlinkJob> pageRequest = new Page<>(Math.max(page, 1), Math.max(size, 1));
         IPage<FlinkJob> result = flinkJobService.pageJobs(
-                pageRequest, keyword, jobName, jobTags, status, jobType, runtimeMode, sortBy, sortOrder);
-        return R.ok(PageResponse.from(result, FlinkJobResponse::from));
+                pagination.toPage(), keyword, jobName, jobTags, status, jobType, runtimeMode, sortBy, sortOrder);
+        return R.ok(PageResponse.fromPage(result, FlinkJobResponse::from));
     }
 
     @Operation(summary = "获取作业详情", operationId = "getFlinkJob")
@@ -79,7 +84,7 @@ public class FlinkJobController {
     @Operation(summary = "创建作业", operationId = "createFlinkJob")
     @PostMapping("/jobs")
     public R<FlinkJobResponse> submit(@Valid @RequestBody FlinkJobRequest request) {
-        return R.ok(FlinkJobResponse.from(flinkJobService.createJob(toEntity(request))));
+        return R.ok(FlinkJobResponse.from(flinkJobService.createJob(FlinkJobConverter.toEntity(request))));
     }
 
     @Operation(summary = "从 StreamPark 迁移/同步作业", operationId = "migrateStreamParkJob")
@@ -91,31 +96,31 @@ public class FlinkJobController {
     @Operation(summary = "启动作业", operationId = "startFlinkJob")
     @PostMapping("/jobs/{id}:start")
     public R<FlinkJobResponse> start(@PathVariable Long id) {
-        return R.ok(FlinkJobResponse.from(flinkJobService.startJob(id)));
+        return R.ok(FlinkJobResponse.from(flinkJobRuntimeService.startJob(id)));
     }
 
     @Operation(summary = "调试作业草稿", operationId = "debugFlinkJob")
     @PostMapping("/jobs/{id}:debug")
     public R<FlinkJobResponse> debug(@PathVariable Long id) {
-        return R.ok(FlinkJobResponse.from(flinkJobService.debugJob(id)));
+        return R.ok(FlinkJobResponse.from(flinkJobRuntimeService.debugJob(id)));
     }
 
     @Operation(summary = "发布作业版本", operationId = "publishFlinkJob")
     @PostMapping("/jobs/{id}:publish")
     public R<FlinkJobVersionResponse> publish(@PathVariable Long id, @RequestBody(required = false) FlinkJobVersionRequest request) {
-        return R.ok(flinkJobService.publishVersion(id, request == null ? null : request.getRemark()));
+        return R.ok(flinkJobVersionService.publishVersion(id, request == null ? null : request.getRemark()));
     }
 
     @Operation(summary = "查询作业版本列表", operationId = "listFlinkJobVersions")
     @GetMapping("/jobs/{id}/versions")
     public R<List<FlinkJobVersionResponse>> listVersions(@PathVariable Long id) {
-        return R.ok(flinkJobService.listVersions(id));
+        return R.ok(flinkJobVersionService.listVersions(id));
     }
 
     @Operation(summary = "重试 K8s 作业版本镜像构建", operationId = "retryFlinkJobVersionImageBuild")
     @PostMapping("/jobs/{id}/versions/{versionId}:retryImageBuild")
     public R<FlinkJobVersionResponse> retryVersionImageBuild(@PathVariable Long id, @PathVariable Long versionId) {
-        return R.ok(flinkJobService.retryVersionImageBuild(id, versionId));
+        return R.ok(flinkJobVersionService.retryVersionImageBuild(id, versionId));
     }
 
     @Operation(summary = "查询作业执行历史", operationId = "listFlinkJobExecutions")
@@ -137,14 +142,14 @@ public class FlinkJobController {
     @Operation(summary = "更新作业", operationId = "updateFlinkJob")
     @PutMapping("/jobs/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlinkJobRequest request) {
-        flinkJobService.updateJob(id, toEntity(request));
+        flinkJobService.updateJob(id, FlinkJobConverter.toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "取消作业", operationId = "cancelFlinkJob")
     @PostMapping("/jobs/{id}:cancel")
     public R<Void> cancel(@PathVariable Long id) {
-        flinkJobService.cancelJob(id);
+        flinkJobRuntimeService.cancelJob(id);
         return R.ok();
     }
 
@@ -177,33 +182,4 @@ public class FlinkJobController {
         return R.ok();
     }
 
-    private static FlinkJob toEntity(FlinkJobRequest request) {
-        FlinkJob job = new FlinkJob();
-        job.setJobName(request.getJobName());
-        job.setJobGroup(request.getJobGroup());
-        job.setJobType(request.getJobType());
-        job.setRuntimeMode(request.getRuntimeMode());
-        job.setSubmitType(request.getSubmitType());
-        job.setExecutionMode(request.getExecutionMode());
-        job.setClusterId(request.getClusterId());
-        job.setContent(request.getContent());
-        job.setMainClass(request.getMainClass());
-        job.setArgs(request.getArgs());
-        job.setFlinkConfig(request.getFlinkConfig());
-        job.setParallelism(request.getParallelism());
-        job.setJobManagerMemory(request.getJobManagerMemory());
-        job.setJobManagerCpu(request.getJobManagerCpu());
-        job.setTaskManagerMemory(request.getTaskManagerMemory());
-        job.setTaskManagerCpu(request.getTaskManagerCpu());
-        job.setTaskSlots(request.getTaskSlots());
-        job.setDescription(request.getDescription());
-        job.setJobTags(request.getJobTags());
-        job.setDocUrl(request.getDocUrl());
-        job.setSavepointPath(request.getSavepointPath());
-        job.setJarUri(request.getJarUri());
-        job.setDependencyRefs(request.getDependencyRefs());
-        job.setAlertChannelId(request.getAlertChannelId());
-        job.setAlertRule(request.getAlertRule() != null ? request.getAlertRule() : "FAILED");
-        return job;
-    }
 }

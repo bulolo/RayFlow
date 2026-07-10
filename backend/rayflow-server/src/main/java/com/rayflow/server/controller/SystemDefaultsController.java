@@ -3,6 +3,7 @@ package com.rayflow.server.controller;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.system.SystemDefaultsRequest;
 import com.rayflow.server.model.response.system.SystemDefaultsResponse;
+import com.rayflow.server.security.RequireTenantAdmin;
 import com.rayflow.server.service.SystemDefaultsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,6 +31,7 @@ public class SystemDefaultsController {
 
     @Operation(summary = "更新系统默认设置", operationId = "updateSystemDefaults")
     @PutMapping("/defaults")
+    @RequireTenantAdmin
     public R<SystemDefaultsResponse> updateDefaults(@Valid @RequestBody SystemDefaultsRequest request) {
         return R.ok(systemDefaultsService.updateCurrentTenantDefaults(request));
     }

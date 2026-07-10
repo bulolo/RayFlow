@@ -5,6 +5,8 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import com.rayflow.flink.client.FlinkErrorParser;
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
+import com.rayflow.server.config.properties.RayflowPreviewProperties;
 import com.rayflow.server.model.request.flink.FlinkSqlPreviewRequest;
 import com.rayflow.server.model.request.flink.FlinkSqlValidateRequest;
 import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
@@ -14,7 +16,6 @@ import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
 import com.rayflow.server.service.submit.SqlRunnerJarResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -43,18 +44,8 @@ public class FlinkSqlPreviewService {
     private final FlinkSqlPreviewResultStore previewResultStore;
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
     private final PreviewCallbackTokenProvider previewCallbackTokenProvider;
-
-    @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
-    private int connectTimeoutMs;
-
-    @Value("${rayflow.flink.rest-read-timeout-ms:120000}")
-    private int readTimeoutMs;
-
-    @Value("${rayflow.preview.callback-base-url:}")
-    private String previewCallbackBaseUrl;
-
-    @Value("${rayflow.preview.wait-timeout-ms:60000}")
-    private long previewWaitTimeoutMs;
+    private final RayflowFlinkProperties flinkProperties;
+    private final RayflowPreviewProperties previewProperties;
 
     @SuppressWarnings("unchecked")
     public FlinkSqlPreviewResponse executePreview(FlinkSqlPreviewRequest request) {
@@ -132,7 +123,10 @@ public class FlinkSqlPreviewService {
     }
 
     private FlinkSqlValidateResponse validateWithGateway(FlinkCluster cluster, List<String> statements) {
-        FlinkSqlGatewayClient client = new FlinkSqlGatewayClient(cluster.getGatewayAddress(), connectTimeoutMs, readTimeoutMs);
+        FlinkSqlGatewayClient client = new FlinkSqlGatewayClient(
+                cluster.getGatewayAddress(),
+                flinkProperties.restConnectTimeoutMs(),
+                flinkProperties.restReadTimeoutMs());
         String sessionHandle = client.openSession("rayflow-check-session-" + System.currentTimeMillis());
         List<FlinkSqlValidateResponse.StatementResult> results = new ArrayList<>();
         List<IndexedStatement> insertStatements = new ArrayList<>();
@@ -190,7 +184,7 @@ public class FlinkSqlPreviewService {
         String checkStatement = buildGatewayCheckStatement(statement, type);
         try {
             String operationHandle = client.executeStatement(sessionHandle, checkStatement);
-            waitGatewayOperationFinished(client, sessionHandle, operationHandle, previewWaitTimeoutMs);
+            waitGatewayOperationFinished(client, sessionHandle, operationHandle, previewProperties.waitTimeoutMs());
             String explain = shouldExplain(type) ? collectGatewayExplainText(client, sessionHandle, operationHandle) : null;
             return FlinkSqlValidateResponse.StatementResult.builder()
                     .index(index)
@@ -230,7 +224,7 @@ public class FlinkSqlPreviewService {
         long start = System.currentTimeMillis();
         try {
             String operationHandle = client.executeStatement(sessionHandle, statementSet);
-            waitGatewayOperationFinished(client, sessionHandle, operationHandle, previewWaitTimeoutMs);
+            waitGatewayOperationFinished(client, sessionHandle, operationHandle, previewProperties.waitTimeoutMs());
             String explain = collectGatewayExplainText(client, sessionHandle, operationHandle);
             return FlinkSqlValidateResponse.StatementResult.builder()
                     .index(insertStatements.get(0).index())
@@ -368,7 +362,10 @@ public class FlinkSqlPreviewService {
             );
         }
 
-        FlinkRestClient restClient = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs);
+        FlinkRestClient restClient = new FlinkRestClient(
+                cluster.getAddress(),
+                flinkProperties.restConnectTimeoutMs(),
+                flinkProperties.restReadTimeoutMs());
         if (!restClient.isHealthy()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行时连接失败，请检查运行时地址或状态: " + cluster.getAddress());
         }
@@ -448,7 +445,10 @@ public class FlinkSqlPreviewService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该运行时未配置 SQL Gateway，当前语句无法进行查询预览");
         }
 
-        FlinkSqlGatewayClient client = new FlinkSqlGatewayClient(cluster.getGatewayAddress(), connectTimeoutMs, readTimeoutMs);
+        FlinkSqlGatewayClient client = new FlinkSqlGatewayClient(
+                cluster.getGatewayAddress(),
+                flinkProperties.restConnectTimeoutMs(),
+                flinkProperties.restReadTimeoutMs());
         if (!client.isHealthy()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink SQL Gateway 连接失败，请检查网关地址或状态: " + cluster.getGatewayAddress());
         }
@@ -460,7 +460,7 @@ public class FlinkSqlPreviewService {
             for (int i = 0; i < statements.size(); i++) {
                 String statement = statements.get(i);
                 previewOpHandle = client.executeStatement(sessionHandle, statement);
-                waitGatewayOperationFinished(client, sessionHandle, previewOpHandle, previewWaitTimeoutMs);
+                waitGatewayOperationFinished(client, sessionHandle, previewOpHandle, previewProperties.waitTimeoutMs());
                 if (i < statements.size() - 1) {
                     previewOpHandle = null;
                 }
@@ -483,7 +483,7 @@ public class FlinkSqlPreviewService {
     }
 
     private FlinkSqlPreviewResponse waitPreviewResult(String previewId, String jobId, FlinkRestClient restClient) {
-        long deadline = System.currentTimeMillis() + previewWaitTimeoutMs;
+        long deadline = System.currentTimeMillis() + previewProperties.waitTimeoutMs();
         while (System.currentTimeMillis() < deadline) {
             FlinkSqlPreviewResultStore.PreviewSession session = previewResultStore.get(previewId);
             if (session != null) {
@@ -551,7 +551,7 @@ public class FlinkSqlPreviewService {
     }
 
     private String buildCallbackUrl(String previewId) {
-        String base = previewCallbackBaseUrl;
+        String base = previewProperties.callbackBaseUrl();
         if (base == null || base.isBlank()) {
             base = "http://backend:3000";
         }

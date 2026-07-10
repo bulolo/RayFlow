@@ -45,7 +45,8 @@ import static com.rayflow.server.model.enums.SchedulerConstants.FLINK_STATUS_SUS
 @RequiredArgsConstructor
 public class SchedulerWorkflowRunner {
 
-    private final FlinkJobService flinkJobService;
+    private final FlinkJobRuntimeService flinkJobRuntimeService;
+    private final FlinkJobStatusSyncService flinkJobStatusSyncService;
     private final SchedulerExecutionMapper executionMapper;
     private final SchedulerNodeExecutionMapper nodeExecutionMapper;
     private final SchedulerExecutionLogService executionLogService;
@@ -115,7 +116,7 @@ public class SchedulerWorkflowRunner {
 
     public void cancelNodeRuntimeJobQuietly(SchedulerNodeExecution nodeExecution) {
         try {
-            flinkJobService.cancelJobForTenant(nodeExecution.getFlinkJobId(), nodeExecution.getTenantId());
+            flinkJobRuntimeService.cancelJobForTenant(nodeExecution.getFlinkJobId(), nodeExecution.getTenantId());
         } catch (Exception e) {
             log.warn("Failed to cancel scheduler node runtime job: nodeExecutionId={}, error={}",
                     nodeExecution.getId(), e.getMessage());
@@ -217,7 +218,7 @@ public class SchedulerWorkflowRunner {
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, attempt == 0 ? "INFO" : "WARN", attempt == 0 ? "NODE_SUBMITTING" : "NODE_RETRYING", nodeExecution.getMessage());
 
             try {
-                FlinkJob runtimeJob = flinkJobService.startJobForTenant(node.getFlinkJobId(), execution.getTenantId());
+                FlinkJob runtimeJob = flinkJobRuntimeService.startJobForTenant(node.getFlinkJobId(), execution.getTenantId());
                 nodeExecution.setFlinkRuntimeJobId(runtimeJob.getFlinkJobId());
                 nodeExecution.setMessage("Flink 作业已提交，等待运行终态: " + runtimeJob.getFlinkJobId());
                 nodeExecutionMapper.updateById(nodeExecution);
@@ -280,7 +281,7 @@ public class SchedulerWorkflowRunner {
                 cancelNodeRuntimeJobQuietly(nodeExecution);
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流运行已取消");
             }
-            current = flinkJobService.syncJobStatusForTenant(current, tenantId);
+            current = flinkJobStatusSyncService.syncJobStatusForTenant(current, tenantId);
             heartbeatExecution(executionId);
             if (isTerminalFlinkStatus(current.getStatus())) {
                 executionLogService.appendNodeExecutionLog(null, nodeExecution, "INFO", "NODE_FLINK_TERMINAL", "Flink 作业进入终态: " + current.getStatus());

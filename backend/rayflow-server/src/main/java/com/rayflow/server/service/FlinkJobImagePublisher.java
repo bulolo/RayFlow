@@ -2,13 +2,14 @@ package com.rayflow.server.service;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
+import com.rayflow.server.config.properties.RayflowImagePublishProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.service.submit.S3JarResolver;
 import com.rayflow.server.service.submit.SqlRunnerJarResolver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -53,12 +54,8 @@ public class FlinkJobImagePublisher {
     private final FlinkJarResourceService flinkJarResourceService;
     private final ImageBuildWorkerClient workerClient;
     private final FlinkClusterService flinkClusterService;
-
-    @Value("${rayflow.flink.builtin-runtime.image:flink:2.2.1}")
-    private String defaultFlinkImage;
-
-    @Value("${rayflow.image-publish.proxy:}")
-    private String buildProxy;
+    private final RayflowFlinkProperties flinkProperties;
+    private final RayflowImagePublishProperties imagePublishProperties;
 
     public boolean supports(FlinkJob job) {
         return ("SQL".equalsIgnoreCase(job.getJobType()) || "JAR".equalsIgnoreCase(job.getJobType()))
@@ -113,7 +110,7 @@ public class FlinkJobImagePublisher {
                 mainJarBase64,
                 dependencyJarsBase64,
                 insecure,
-                buildProxy
+                imagePublishProperties.proxy()
         );
 
         String returnedTaskId = workerClient.submitBuild(payload);
@@ -162,6 +159,6 @@ public class FlinkJobImagePublisher {
                 return cluster.getImage().trim();
             }
         }
-        return defaultFlinkImage;
+        return flinkProperties.builtinRuntime().image();
     }
 }

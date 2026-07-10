@@ -1,11 +1,12 @@
 package com.rayflow.server.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
+import com.rayflow.server.converter.ResourceConverter;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.request.resource.FlinkJarResourceRequest;
 import com.rayflow.server.model.response.resource.FlinkJarResourceResponse;
+import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.FlinkJarResourceService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,15 +38,16 @@ public class FlinkJarResourceController {
     @GetMapping
     public R<PageResponse<FlinkJarResourceResponse>> list(
             @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        if (isPager != 1) {
-            return R.ok(PageResponse.of(flinkJarResourceService.listCurrentTenantResources(), FlinkJarResourceResponse::from));
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size) {
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        if (!pagination.isPaged()) {
+            return R.ok(PageResponse.fromList(flinkJarResourceService.listCurrentTenantResources(), FlinkJarResourceResponse::from));
         }
         IPage<FlinkJarResource> resources = flinkJarResourceService.pageCurrentTenantResources(
-                new Page<>(Math.max(page, 1), Math.max(size, 1))
+                pagination.toPage()
         );
-        return R.ok(PageResponse.from(resources, FlinkJarResourceResponse::from));
+        return R.ok(PageResponse.fromPage(resources, FlinkJarResourceResponse::from));
     }
 
     @Operation(summary = "获取 Flink JAR 资源详情", operationId = "getFlinkJarResource")
@@ -57,7 +59,7 @@ public class FlinkJarResourceController {
     @Operation(summary = "创建 Flink JAR 资源", operationId = "createFlinkJarResource")
     @PostMapping
     public R<Void> create(@Valid @RequestBody FlinkJarResourceRequest request) {
-        flinkJarResourceService.createResource(toEntity(request));
+        flinkJarResourceService.createResource(ResourceConverter.toEntity(request));
         return R.ok();
     }
 
@@ -65,10 +67,10 @@ public class FlinkJarResourceController {
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public R<FlinkJarResourceResponse> upload(
             @RequestPart("file") MultipartFile file,
-            @RequestParam(required = false) String resourceName,
-            @RequestParam(required = false) String resourceVersion,
-            @RequestParam(required = false, defaultValue = "2.x") String compatibleFlinkVersion,
-            @RequestParam(required = false, defaultValue = "ACTIVE") String status) {
+            @RequestParam(name = "resource_name", required = false) String resourceName,
+            @RequestParam(name = "resource_version", required = false) String resourceVersion,
+            @RequestParam(name = "compatible_flink_version", required = false, defaultValue = "2.x") String compatibleFlinkVersion,
+            @RequestParam(name = "status", required = false, defaultValue = "ACTIVE") String status) {
         FlinkJarResource resource = new FlinkJarResource();
         resource.setResourceName(resourceName);
         resource.setResourceVersion(resourceVersion);
@@ -80,7 +82,7 @@ public class FlinkJarResourceController {
     @Operation(summary = "更新 Flink JAR 资源", operationId = "updateFlinkJarResource")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlinkJarResourceRequest request) {
-        flinkJarResourceService.updateResource(id, toEntity(request));
+        flinkJarResourceService.updateResource(id, ResourceConverter.toEntity(request));
         return R.ok();
     }
 
@@ -91,14 +93,4 @@ public class FlinkJarResourceController {
         return R.ok();
     }
 
-    private static FlinkJarResource toEntity(FlinkJarResourceRequest request) {
-        FlinkJarResource resource = new FlinkJarResource();
-        resource.setResourceName(request.getResourceName());
-        resource.setResourceVersion(request.getResourceVersion());
-        resource.setCompatibleFlinkVersion(request.getCompatibleFlinkVersion());
-        resource.setStorageUri(request.getStorageUri());
-        resource.setChecksum(request.getChecksum());
-        resource.setStatus(request.getStatus());
-        return resource;
-    }
 }

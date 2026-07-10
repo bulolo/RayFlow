@@ -5,17 +5,18 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.config.properties.RayflowArtifactProperties;
 import com.rayflow.server.mapper.FlinkJarResourceMapper;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.Tenant;
+import com.rayflow.server.model.enums.ResourceStatus;
 import io.minio.BucketExistsArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
@@ -40,21 +41,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
 
     private final TenantAccessService tenantAccessService;
     private final FlinkJobMapper flinkJobMapper;
-
-    @Value("${rayflow.artifact.s3.endpoint}")
-    private String artifactEndpoint;
-
-    @Value("${rayflow.artifact.s3.access-key}")
-    private String artifactAccessKey;
-
-    @Value("${rayflow.artifact.s3.secret-key}")
-    private String artifactSecretKey;
-
-    @Value("${rayflow.artifact.s3.bucket}")
-    private String artifactBucket;
-
-    @Value("${rayflow.artifact.s3.region}")
-    private String artifactRegion;
+    private final RayflowArtifactProperties artifactProperties;
 
     public List<FlinkJarResource> listCurrentTenantResources() {
         return buildTenantResourceQuery().list();
@@ -122,7 +109,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         String checksum = uploadJarObject(file, objectKey);
 
         resource.setTenantId(tenant.getId());
-        resource.setStorageUri("s3://" + artifactBucket + "/" + objectKey);
+        resource.setStorageUri("s3://" + artifactS3().bucket() + "/" + objectKey);
         resource.setChecksum(checksum);
         save(resource);
         return resource;
@@ -135,7 +122,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         }
         List<FlinkJarResource> resources = lambdaQuery()
                 .eq(FlinkJarResource::getTenantId, tenantId)
-                .eq(FlinkJarResource::getStatus, "ACTIVE")
+                .eq(FlinkJarResource::getStatus, ResourceStatus.ACTIVE.value())
                 .in(FlinkJarResource::getId, resourceIds)
                 .list();
         if (resources.size() != resourceIds.size()) {
@@ -172,21 +159,22 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
 
     private String uploadJarObject(MultipartFile file, String objectKey) {
         try {
+            RayflowArtifactProperties.S3 s3 = artifactS3();
             MinioClient client = MinioClient.builder()
-                    .endpoint(artifactEndpoint)
-                    .credentials(artifactAccessKey, artifactSecretKey)
-                    .region(artifactRegion)
+                    .endpoint(s3.endpoint())
+                    .credentials(s3.accessKey(), s3.secretKey())
+                    .region(s3.region())
                     .build();
-            boolean bucketExists = client.bucketExists(BucketExistsArgs.builder().bucket(artifactBucket).build());
+            boolean bucketExists = client.bucketExists(BucketExistsArgs.builder().bucket(s3.bucket()).build());
             if (!bucketExists) {
-                client.makeBucket(MakeBucketArgs.builder().bucket(artifactBucket).build());
+                client.makeBucket(MakeBucketArgs.builder().bucket(s3.bucket()).build());
             }
 
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             try (InputStream inputStream = file.getInputStream();
                  DigestInputStream digestInputStream = new DigestInputStream(inputStream, digest)) {
                 client.putObject(PutObjectArgs.builder()
-                        .bucket(artifactBucket)
+                        .bucket(s3.bucket())
                         .object(objectKey)
                         .stream(digestInputStream, file.getSize(), -1)
                         .contentType("application/java-archive")
@@ -235,10 +223,10 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         }
         resource.setCompatibleFlinkVersion(resource.getCompatibleFlinkVersion().trim());
         if (resource.getStatus() == null || resource.getStatus().isBlank()) {
-            resource.setStatus("ACTIVE");
+            resource.setStatus(ResourceStatus.ACTIVE.value());
         }
         resource.setStatus(resource.getStatus().trim());
-        if (!Set.of("ACTIVE", "INACTIVE").contains(resource.getStatus())) {
+        if (!ResourceStatus.isActiveInactive(resource.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源状态不合法");
         }
     }
@@ -277,6 +265,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 资源地址必须使用 s3://");
         }
         resource.setStorageUri(resource.getStorageUri().trim());
+        String artifactBucket = artifactS3().bucket();
         if (!resource.getStorageUri().startsWith("s3://" + artifactBucket + "/")) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 资源必须存储在平台 Artifact Bucket: " + artifactBucket);
         }
@@ -289,10 +278,10 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         }
         resource.setCompatibleFlinkVersion(resource.getCompatibleFlinkVersion().trim());
         if (resource.getStatus() == null || resource.getStatus().isBlank()) {
-            resource.setStatus("ACTIVE");
+            resource.setStatus(ResourceStatus.ACTIVE.value());
         }
         resource.setStatus(resource.getStatus().trim());
-        if (!Set.of("ACTIVE", "INACTIVE").contains(resource.getStatus())) {
+        if (!ResourceStatus.isActiveInactive(resource.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源状态不合法");
         }
     }
@@ -306,5 +295,9 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 资源已被作业引用，不能删除: " + job.getJobName());
             }
         }
+    }
+
+    private RayflowArtifactProperties.S3 artifactS3() {
+        return artifactProperties.s3();
     }
 }

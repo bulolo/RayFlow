@@ -2,6 +2,8 @@ package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rayflow.server.config.AppVersionProvider;
+import com.rayflow.server.config.properties.RayflowCoreProperties;
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.mapper.FlinkClusterMapper;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.mapper.FlussClusterMapper;
@@ -11,11 +13,11 @@ import com.rayflow.server.mapper.StarRocksConnectionMapper;
 import com.rayflow.server.mapper.TenantMapper;
 import com.rayflow.server.mapper.UserMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.response.system.SystemInfoResponse;
 import lombok.RequiredArgsConstructor;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfo;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -48,24 +50,8 @@ public class SystemInfoService {
     private final FlussClusterMapper flussClusterMapper;
     private final FlinkClusterMapper flinkClusterMapper;
     private final AppVersionProvider appVersionProvider;
-
-    @Value("${spring.application.name:rayflow-server}")
-    private String appName;
-
-    @Value("${rayflow.timezone:UTC}")
-    private String timezone;
-
-    @Value("${spring.datasource.url:}")
-    private String datasourceUrl;
-
-    @Value("${spring.data.redis.host:localhost}")
-    private String redisHost;
-
-    @Value("${spring.data.redis.port:6379}")
-    private String redisPort;
-
-    @Value("${rayflow.flink.builtin-runtime.version:}")
-    private String builtinFlinkVersion;
+    private final RayflowCoreProperties coreProperties;
+    private final RayflowFlinkProperties flinkProperties;
 
     public SystemInfoResponse getSystemInfo() {
         return SystemInfoResponse.builder()
@@ -80,10 +66,10 @@ public class SystemInfoService {
 
     private SystemInfoResponse.SystemSummary buildSystemSummary() {
         return SystemInfoResponse.SystemSummary.builder()
-                .app(appName)
+                .app(environment.getProperty("spring.application.name", "rayflow-server"))
                 .version(appVersionProvider.getVersion())
                 .environment(resolveEnvironment())
-                .timezone(timezone)
+                .timezone(coreProperties.timezone())
                 .javaVersion(System.getProperty("java.version"))
                 .build();
     }
@@ -101,14 +87,14 @@ public class SystemInfoService {
             jdbcTemplate.queryForObject("SELECT 1", Integer.class);
             return SystemInfoResponse.ConnectionStatus.builder()
                     .backend("PostgreSQL")
-                    .connection(maskJdbcUrl(datasourceUrl))
+                    .connection(maskJdbcUrl(environment.getProperty("spring.datasource.url", "")))
                     .ping(true)
                     .message("连接正常")
                     .build();
         } catch (Exception e) {
             return SystemInfoResponse.ConnectionStatus.builder()
                     .backend("PostgreSQL")
-                    .connection(maskJdbcUrl(datasourceUrl))
+                    .connection(maskJdbcUrl(environment.getProperty("spring.datasource.url", "")))
                     .ping(false)
                     .message(safeFailureMessage(e))
                     .build();
@@ -120,18 +106,24 @@ public class SystemInfoService {
             String pong = connection.ping();
             return SystemInfoResponse.ConnectionStatus.builder()
                     .backend("Redis")
-                    .connection(redisHost + ":" + redisPort)
+                    .connection(redisConnectionLabel())
                     .ping("PONG".equalsIgnoreCase(pong))
                     .message("PONG".equalsIgnoreCase(pong) ? "连接正常" : String.valueOf(pong))
                     .build();
         } catch (Exception e) {
             return SystemInfoResponse.ConnectionStatus.builder()
                     .backend("Redis")
-                    .connection(redisHost + ":" + redisPort)
+                    .connection(redisConnectionLabel())
                     .ping(false)
                     .message(safeFailureMessage(e))
                     .build();
         }
+    }
+
+    private String redisConnectionLabel() {
+        String host = environment.getProperty("spring.data.redis.host", "localhost");
+        String port = environment.getProperty("spring.data.redis.port", "6379");
+        return host + ":" + port;
     }
 
     private SystemInfoResponse.MigrationSummary buildMigrationSummary() {
@@ -159,11 +151,11 @@ public class SystemInfoService {
         Long tenant = flinkClusterMapper.selectCount(new LambdaQueryWrapper<FlinkCluster>()
                 .eq(FlinkCluster::getClusterScope, "TENANT"));
         Long running = flinkClusterMapper.selectCount(new LambdaQueryWrapper<FlinkCluster>()
-                .eq(FlinkCluster::getStatus, "RUNNING"));
+                .eq(FlinkCluster::getStatus, ResourceStatus.RUNNING.value()));
         Long unreachable = flinkClusterMapper.selectCount(new LambdaQueryWrapper<FlinkCluster>()
-                .eq(FlinkCluster::getStatus, "UNREACHABLE"));
+                .eq(FlinkCluster::getStatus, ResourceStatus.UNREACHABLE.value()));
         Long gatewayRunning = flinkClusterMapper.selectCount(new LambdaQueryWrapper<FlinkCluster>()
-                .eq(FlinkCluster::getGatewayStatus, "RUNNING"));
+                .eq(FlinkCluster::getGatewayStatus, ResourceStatus.RUNNING.value()));
         return SystemInfoResponse.RuntimeSummary.builder()
                 .total(total)
                 .platform(platform)
@@ -171,7 +163,7 @@ public class SystemInfoService {
                 .running(running)
                 .unreachable(unreachable)
                 .gatewayRunning(gatewayRunning)
-                .builtinFlinkVersion(builtinFlinkVersion)
+                .builtinFlinkVersion(flinkProperties.builtinRuntime().version())
                 .build();
     }
 

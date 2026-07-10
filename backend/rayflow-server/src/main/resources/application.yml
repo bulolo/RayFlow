@@ -116,6 +116,12 @@ rayflow:
   starrocks:
     browser:
       cache-ttl-ms: ${RAYFLOW_STARROCKS_BROWSER_CACHE_TTL_MS:10800000}
+  streampark:
+    host: ${RAYFLOW_STREAMPARK_HOST:}
+    port: ${RAYFLOW_STREAMPARK_PORT:3306}
+    username: ${RAYFLOW_STREAMPARK_USERNAME:}
+    password: ${RAYFLOW_STREAMPARK_PASSWORD:}
+    database: ${RAYFLOW_STREAMPARK_DATABASE:}
   artifact:
     s3:
       endpoint: ${RAYFLOW_ARTIFACT_S3_ENDPOINT:http://localhost:9000}

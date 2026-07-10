@@ -21,6 +21,8 @@ import org.apache.paimon.schema.TableSchema;
 import org.apache.paimon.table.FileStoreTable;
 import org.apache.paimon.table.Table;
 import org.apache.paimon.types.DataField;
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
+import com.rayflow.server.config.properties.RayflowPaimonProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.model.response.resource.PaimonDatabaseResponse;
@@ -39,7 +41,6 @@ import io.minio.Result;
 import io.minio.messages.Item;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
@@ -69,18 +70,8 @@ public class PaimonCatalogBrowserService {
     private final FlinkClusterService flinkClusterService;
     private final ObjectMapper objectMapper;
     private final Map<String, CacheEntry<?>> cache = new ConcurrentHashMap<>();
-
-    @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
-    private int connectTimeoutMs;
-
-    @Value("${rayflow.flink.rest-read-timeout-ms:120000}")
-    private int readTimeoutMs;
-
-    @Value("${rayflow.paimon.browser.cache-ttl-ms:60000}")
-    private long cacheTtlMs;
-
-    @Value("${rayflow.paimon.browser.operation-timeout-ms:30000}")
-    private long operationTimeoutMs;
+    private final RayflowFlinkProperties flinkProperties;
+    private final RayflowPaimonProperties paimonProperties;
 
     public List<PaimonDatabaseResponse> listDatabases(Long catalogId, boolean refresh) {
         String cacheKey = "databases:" + catalogId;
@@ -820,7 +811,7 @@ public class PaimonCatalogBrowserService {
             cache.remove(key);
             return value;
         }
-        cache.put(key, new CacheEntry<>(value, now + Math.max(cacheTtlMs, 1000)));
+        cache.put(key, new CacheEntry<>(value, now + Math.max(paimonProperties.browser().cacheTtlMs(), 1000)));
         return value;
     }
 
@@ -869,8 +860,13 @@ public class PaimonCatalogBrowserService {
     }
 
     private FlinkSqlGatewayClient createGatewayClient(FlinkCluster cluster) {
-        int browserReadTimeoutMs = Math.max(readTimeoutMs, (int) Math.min(operationTimeoutMs + 5000, 120000));
-        return new FlinkSqlGatewayClient(cluster.getGatewayAddress(), connectTimeoutMs, browserReadTimeoutMs);
+        int browserReadTimeoutMs = Math.max(
+                flinkProperties.restReadTimeoutMs(),
+                (int) Math.min(paimonProperties.browser().operationTimeoutMs() + 5000, 120000));
+        return new FlinkSqlGatewayClient(
+                cluster.getGatewayAddress(),
+                flinkProperties.restConnectTimeoutMs(),
+                browserReadTimeoutMs);
     }
 
     private FlinkCluster resolveGatewayRuntime() {
@@ -922,7 +918,7 @@ public class PaimonCatalogBrowserService {
     }
 
     private void waitOperationFinished(FlinkSqlGatewayClient client, String sessionHandle, String operationHandle) {
-        long deadline = System.currentTimeMillis() + operationTimeoutMs;
+        long deadline = System.currentTimeMillis() + paimonProperties.browser().operationTimeoutMs();
         String status = "PENDING";
         while (System.currentTimeMillis() < deadline) {
             status = client.getOperationStatus(sessionHandle, operationHandle);
@@ -939,7 +935,7 @@ public class PaimonCatalogBrowserService {
     }
 
     private void waitOperationReadable(FlinkSqlGatewayClient client, String sessionHandle, String operationHandle) {
-        long deadline = System.currentTimeMillis() + operationTimeoutMs;
+        long deadline = System.currentTimeMillis() + paimonProperties.browser().operationTimeoutMs();
         String status = "PENDING";
         while (System.currentTimeMillis() < deadline) {
             status = client.getOperationStatus(sessionHandle, operationHandle);
@@ -961,7 +957,7 @@ public class PaimonCatalogBrowserService {
         List<Map<String, Object>> rows = new ArrayList<>();
         boolean truncated = false;
         String token = "0";
-        long deadline = System.currentTimeMillis() + operationTimeoutMs;
+        long deadline = System.currentTimeMillis() + paimonProperties.browser().operationTimeoutMs();
         while (token != null && !token.isBlank()) {
             Map<String, Object> page = client.getExecutionResult(sessionHandle, operationHandle, token);
             if (columns.isEmpty()) {

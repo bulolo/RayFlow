@@ -4,10 +4,10 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.config.properties.RayflowWorkerProperties;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -31,9 +31,7 @@ import java.util.Map;
 public class ImageBuildWorkerClient {
 
     private final ObjectMapper objectMapper;
-
-    @Value("${rayflow.worker.url:http://worker:8090}")
-    private String workerUrl;
+    private final RayflowWorkerProperties workerProperties;
 
     private static final int SUBMIT_TIMEOUT_SECONDS = 10;
 
@@ -69,7 +67,7 @@ public class ImageBuildWorkerClient {
                     .build();
 
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(workerUrl + "/api/build"))
+                    .uri(URI.create(workerProperties.url() + "/api/build"))
                     .timeout(Duration.ofSeconds(SUBMIT_TIMEOUT_SECONDS))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
@@ -104,7 +102,7 @@ public class ImageBuildWorkerClient {
                     .build();
 
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(workerUrl + "/api/tasks/" + taskId))
+                    .uri(URI.create(workerProperties.url() + "/api/tasks/" + taskId))
                     .timeout(Duration.ofSeconds(10))
                     .GET()
                     .build();
@@ -136,7 +134,7 @@ public class ImageBuildWorkerClient {
                     .connectTimeout(Duration.ofSeconds(3))
                     .build();
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(workerUrl + "/api/health"))
+                    .uri(URI.create(workerProperties.url() + "/api/health"))
                     .timeout(Duration.ofSeconds(5))
                     .GET()
                     .build();

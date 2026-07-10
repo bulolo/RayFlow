@@ -1,7 +1,6 @@
 package com.rayflow.server.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.entity.SchedulerExecution;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
@@ -15,6 +14,7 @@ import com.rayflow.server.model.response.scheduler.SchedulerNodeExecutionRespons
 import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerVersionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerWorkflowResponse;
+import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.SchedulerWorkflowService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -45,20 +45,21 @@ public class SchedulerWorkflowController {
     @GetMapping("/workflows")
     public R<PageResponse<SchedulerWorkflowResponse>> listWorkflows(
             @RequestParam(name = "is_pager", defaultValue = "1") int isPager,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String status) {
-        if (isPager != 1) {
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size,
+            @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "status", required = false) String status) {
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        if (!pagination.isPaged()) {
             List<SchedulerWorkflow> workflows = schedulerWorkflowService.listWorkflows(keyword, status);
-            return R.ok(PageResponse.of(workflows, schedulerWorkflowService::toWorkflowResponse));
+            return R.ok(PageResponse.fromList(workflows, schedulerWorkflowService::toWorkflowResponse));
         }
         IPage<SchedulerWorkflow> result = schedulerWorkflowService.pageWorkflows(
-                new Page<>(Math.max(page, 1), Math.max(size, 1)),
+                pagination.toPage(),
                 keyword,
                 status
         );
-        return R.ok(PageResponse.from(result, schedulerWorkflowService::toWorkflowResponse));
+        return R.ok(PageResponse.fromPage(result, schedulerWorkflowService::toWorkflowResponse));
     }
 
     @Operation(summary = "获取调度工作流详情", operationId = "getSchedulerWorkflow")
@@ -126,13 +127,18 @@ public class SchedulerWorkflowController {
     @GetMapping("/executions")
     public R<PageResponse<SchedulerExecutionResponse>> listExecutions(
             @RequestParam(name = "is_pager", defaultValue = "1") int isPager,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) Long workflowId,
-            @RequestParam(required = false) String status) {
-        Page<SchedulerExecution> pageRequest = new Page<>(isPager == 1 ? Math.max(page, 1) : 1, isPager == 1 ? Math.max(size, 1) : 1000);
-        IPage<SchedulerExecution> result = schedulerWorkflowService.pageExecutions(pageRequest, workflowId, status);
-        return R.ok(PageResponse.from(result, SchedulerExecutionResponse::from));
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size,
+            @RequestParam(name = "workflow_id", required = false) Long workflowId,
+            @RequestParam(name = "status", required = false) String status) {
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        if (!pagination.isPaged()) {
+            return R.ok(PageResponse.fromList(
+                    schedulerWorkflowService.listExecutions(workflowId, status),
+                    SchedulerExecutionResponse::from));
+        }
+        IPage<SchedulerExecution> result = schedulerWorkflowService.pageExecutions(pagination.toPage(), workflowId, status);
+        return R.ok(PageResponse.fromPage(result, SchedulerExecutionResponse::from));
     }
 
     @Operation(summary = "查询调度节点运行明细", operationId = "listSchedulerNodeExecutions")

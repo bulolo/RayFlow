@@ -1,14 +1,15 @@
 package com.rayflow.server.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.R;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.request.tenant.UserCreateRequest;
 import com.rayflow.server.model.request.tenant.UserUpdateRequest;
 import com.rayflow.server.model.response.tenant.TenantUserResponse;
+import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
+import com.rayflow.server.security.RequireTenantAdmin;
 import com.rayflow.server.service.TenantAccessService;
 import com.rayflow.server.service.TenantUserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -41,23 +42,25 @@ public class UserController {
     @GetMapping
     public R<PageResponse<TenantUserResponse>> list(
             @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size,
-            @RequestParam(required = false) String keyword) {
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size,
+            @RequestParam(name = "keyword", required = false) String keyword) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        if (isPager != 1) {
-            return R.ok(PageResponse.of(tenantUserService.listUsers(tenantId, keyword)));
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        if (!pagination.isPaged()) {
+            return R.ok(PageResponse.fromList(tenantUserService.listUsers(tenantId, keyword)));
         }
         IPage<TenantUserResponse> users = tenantUserService.pageUsers(
                 tenantId,
-                new Page<>(Math.max(page, 1), Math.max(size, 1)),
+                pagination.toPage(),
                 keyword
         );
-        return R.ok(PageResponse.from(users));
+        return R.ok(PageResponse.fromPage(users));
     }
 
     @Operation(summary = "创建用户", operationId = "createUser")
     @PostMapping
+    @RequireTenantAdmin
     public R<Void> create(@Valid @RequestBody UserCreateRequest request) {
         validateStatus(request.getStatus());
         tenantUserService.createUser(tenantAccessService.requireCurrentTenantId(), request);
@@ -66,6 +69,7 @@ public class UserController {
 
     @Operation(summary = "更新用户", operationId = "updateUser")
     @PutMapping("/{id}")
+    @RequireTenantAdmin
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request) {
         validateStatus(request.getStatus());
         tenantUserService.updateUser(tenantAccessService.requireCurrentTenantId(), id, request);
@@ -74,6 +78,7 @@ public class UserController {
 
     @Operation(summary = "删除用户", operationId = "deleteUser")
     @DeleteMapping("/{id}")
+    @RequireTenantAdmin
     public R<Void> delete(@PathVariable Long id) {
         tenantUserService.deleteUser(tenantAccessService.requireCurrentTenantId(), id);
         return R.ok();

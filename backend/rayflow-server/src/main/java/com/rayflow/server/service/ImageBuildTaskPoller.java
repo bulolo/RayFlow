@@ -1,12 +1,13 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.rayflow.server.config.properties.RayflowImagePublishProperties;
 import com.rayflow.server.mapper.FlinkJobVersionMapper;
 import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.enums.PublishStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -31,10 +32,8 @@ public class ImageBuildTaskPoller {
 
     private final FlinkJobVersionMapper flinkJobVersionMapper;
     private final ImageBuildWorkerClient workerClient;
-    private final FlinkJobService flinkJobService;
-
-    @Value("${rayflow.image-publish.timeout-seconds:900}")
-    private long buildTimeoutSeconds;
+    private final FlinkJobVersionService flinkJobVersionService;
+    private final RayflowImagePublishProperties imagePublishProperties;
 
     /**
      * 每 10 秒轮询一次。fixedDelay 保证上一次执行完毕后再等待 10s，避免并发堆积。
@@ -43,7 +42,7 @@ public class ImageBuildTaskPoller {
     public void poll() {
         List<FlinkJobVersion> buildingVersions = flinkJobVersionMapper.selectList(
                 new LambdaQueryWrapper<FlinkJobVersion>()
-                        .eq(FlinkJobVersion::getImagePublishStatus, "BUILDING")
+                        .eq(FlinkJobVersion::getImagePublishStatus, PublishStatus.BUILDING.value())
                         .isNotNull(FlinkJobVersion::getImageBuildTaskId)
         );
 
@@ -79,13 +78,13 @@ public class ImageBuildTaskPoller {
 
         if (!"SUCCEEDED".equals(workerStatus) && !"FAILED".equals(workerStatus)) {
             if (isTimedOut(version)) {
-                markFailed(version, "镜像构建超过 " + buildTimeoutSeconds + " 秒，请检查 Worker 日志后重试");
+                markFailed(version, "镜像构建超过 " + imagePublishProperties.timeoutSeconds() + " 秒，请检查 Worker 日志后重试");
             }
             return;
         }
 
         // Map worker status → publish status
-        String publishStatus = "SUCCEEDED".equals(workerStatus) ? "PUBLISHED" : "FAILED";
+        String publishStatus = "SUCCEEDED".equals(workerStatus) ? PublishStatus.PUBLISHED.value() : PublishStatus.FAILED.value();
 
         version.setImagePublishStatus(publishStatus);
         version.setImageUri(status.getImageUri());
@@ -94,7 +93,7 @@ public class ImageBuildTaskPoller {
         flinkJobVersionMapper.updateById(version);
 
         if ("SUCCEEDED".equals(workerStatus) && StringUtils.hasText(status.getImageUri())) {
-            flinkJobService.markVersionImagePublished(version, status.getImageUri(), status.getImageDigest(), truncateLog(status.getLog()));
+            flinkJobVersionService.markVersionImagePublished(version, status.getImageUri(), status.getImageDigest(), truncateLog(status.getLog()));
         }
 
         log.info("[build-poller] taskId={} finished with status={} versionId={} imageUri={}",
@@ -108,7 +107,7 @@ public class ImageBuildTaskPoller {
     }
 
     private boolean isTimedOut(FlinkJobVersion version) {
-        return isTimedOut(version, buildTimeoutSeconds, LocalDateTime.now());
+        return isTimedOut(version, imagePublishProperties.timeoutSeconds(), LocalDateTime.now());
     }
 
     static boolean isTimedOut(FlinkJobVersion version, long timeoutSeconds, LocalDateTime now) {
@@ -120,7 +119,7 @@ public class ImageBuildTaskPoller {
     }
 
     private void markFailed(FlinkJobVersion version, String message) {
-        version.setImagePublishStatus("FAILED");
+        version.setImagePublishStatus(PublishStatus.FAILED.value());
         version.setImagePublishLog(message);
         flinkJobVersionMapper.updateById(version);
         log.warn("[build-poller] marked missing or timed-out task as failed: taskId={} versionId={}",

@@ -7,6 +7,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.StarRocksConnectionMapper;
 import com.rayflow.server.model.entity.StarRocksConnection;
+import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.security.SecretCipher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -96,7 +97,7 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
             log.warn("Failed to login to StarRocks FE: {}:{}/{}", connection.getFeAddress(), normalizePort(connection), database, e);
             ok = false;
         }
-        String nextStatus = ok ? "ACTIVE" : "UNREACHABLE";
+        String nextStatus = ok ? ResourceStatus.ACTIVE.value() : ResourceStatus.UNREACHABLE.value();
         if (!nextStatus.equals(connection.getStatus())) {
             connection.setStatus(nextStatus);
             updateById(connection);

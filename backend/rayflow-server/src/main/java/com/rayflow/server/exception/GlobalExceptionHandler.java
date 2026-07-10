@@ -22,10 +22,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<R<Void>> handleBusinessException(BusinessException e) {
         log.warn("Business exception: {}", e.getMessage());
-        HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
-        if (e.getCode() >= 400 && e.getCode() <= 599) {
-            status = HttpStatus.valueOf(e.getCode());
-        }
+        HttpStatus status = HttpStatus.valueOf(e.getHttpStatus());
         return ResponseEntity.status(status).body(R.fail(e.getCode(), e.getMessage()));
     }
 
@@ -36,7 +33,7 @@ public class GlobalExceptionHandler {
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .reduce((a, b) -> a + "; " + b)
                 .orElse("参数校验失败");
-        return R.fail(400, message);
+        return R.fail(com.rayflow.common.result.ResultCode.BAD_REQUEST.getCode(), message);
     }
 
     @ExceptionHandler(BindException.class)
@@ -46,14 +43,14 @@ public class GlobalExceptionHandler {
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .reduce((a, b) -> a + "; " + b)
                 .orElse("参数绑定失败");
-        return R.fail(400, message);
+        return R.fail(com.rayflow.common.result.ResultCode.BAD_REQUEST.getCode(), message);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public R<Void> handleDataIntegrityViolation(DataIntegrityViolationException e) {
         log.warn("Data integrity violation: {}", e.getMostSpecificCause().getMessage());
-        return R.fail(400, "数据约束校验失败");
+        return R.fail(com.rayflow.common.result.ResultCode.BAD_REQUEST.getCode(), "数据约束校验失败");
     }
 
     @ExceptionHandler(Exception.class)

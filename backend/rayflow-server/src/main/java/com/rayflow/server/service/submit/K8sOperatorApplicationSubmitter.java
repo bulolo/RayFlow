@@ -1,6 +1,5 @@
 package com.rayflow.server.service.submit;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
@@ -10,7 +9,6 @@ import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.service.ImageRegistryConfigService;
 import com.rayflow.server.service.FlinkK8sMode;
-import com.rayflow.server.security.SecretCipher;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
 import io.fabric8.kubernetes.api.model.ContainerStatus;
 import io.fabric8.kubernetes.api.model.Pod;
@@ -18,23 +16,17 @@ import io.fabric8.kubernetes.api.model.Secret;
 import io.fabric8.kubernetes.api.model.SecretBuilder;
 import io.fabric8.kubernetes.api.model.ServicePort;
 import io.fabric8.kubernetes.client.LocalPortForward;
-import io.fabric8.kubernetes.client.Config;
 import io.fabric8.kubernetes.client.KubernetesClient;
-import io.fabric8.kubernetes.client.KubernetesClientBuilder;
 import io.fabric8.kubernetes.client.dsl.base.ResourceDefinitionContext;
 import io.fabric8.kubernetes.client.utils.Serialization;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
-import java.nio.file.Files;
-import java.nio.file.Paths;
-import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,22 +48,8 @@ public class K8sOperatorApplicationSubmitter {
 
     private final ObjectMapper objectMapper;
     private final ImageRegistryConfigService imageRegistryConfigService;
-    private final SecretCipher secretCipher;
-
-    @Value("${rayflow.artifact.s3.k8s-endpoint:}")
-    private String artifactS3Endpoint;
-
-    @Value("${rayflow.artifact.s3.access-key:}")
-    private String artifactS3AccessKey;
-
-    @Value("${rayflow.artifact.s3.secret-key:}")
-    private String artifactS3SecretKey;
-
-    @Value("${rayflow.artifact.s3.region:us-east-1}")
-    private String artifactS3Region;
-
-    @Value("${rayflow.artifact.s3.path-style:true}")
-    private boolean artifactS3PathStyle;
+    private final KubernetesClientFactory kubernetesClientFactory;
+    private final K8sFlinkDeploymentManifestBuilder manifestBuilder;
 
     public String submit(FlinkJob job, FlinkCluster cluster) {
         validate(job, cluster);
@@ -81,7 +59,7 @@ public class K8sOperatorApplicationSubmitter {
         try (KubernetesClient client = client(cluster)) {
             ensureFlinkDeploymentCrd(client);
             String imagePullSecretName = ensureImagePullSecret(client, namespace, job);
-            String manifest = buildFlinkDeploymentManifest(job, cluster, namespace, deploymentName, imagePullSecretName);
+            String manifest = manifestBuilder.build(job, cluster, namespace, deploymentName, imagePullSecretName);
             client.load(new ByteArrayInputStream(manifest.getBytes(StandardCharsets.UTF_8)))
                     .inNamespace(namespace)
                     .createOrReplace();
@@ -491,62 +469,6 @@ public class K8sOperatorApplicationSubmitter {
         }
     }
 
-    private String buildFlinkDeploymentManifest(
-            FlinkJob job,
-            FlinkCluster cluster,
-            String namespace,
-            String deploymentName,
-            String imagePullSecretName) {
-        Map<String, Object> flinkConfiguration = parseFlinkConfig(job.getFlinkConfig());
-        putIfText(flinkConfiguration, "pipeline.name", job.getJobName());
-        appendJobStorageDirectories(flinkConfiguration, job, cluster);
-        putIfText(flinkConfiguration, "kubernetes.rest-service.exposed.type", serviceExposureType(cluster.getServiceExposureType()));
-        Integer taskSlots = firstPositive(job.getTaskSlots(), cluster.getDefaultTaskSlots(), 1);
-        flinkConfiguration.putIfAbsent("taskmanager.numberOfTaskSlots", String.valueOf(taskSlots));
-        appendArtifactS3Configuration(flinkConfiguration);
-
-        Map<String, Object> spec = new LinkedHashMap<>();
-        spec.put("image", job.getApplicationImage().trim());
-        spec.put("flinkVersion", operatorFlinkVersion(cluster));
-        spec.put("mode", "native");
-        spec.put("serviceAccount", StringUtils.hasText(cluster.getServiceAccount()) ? cluster.getServiceAccount().trim() : "default");
-        spec.put("imagePullPolicy", StringUtils.hasText(cluster.getImagePullPolicy()) ? cluster.getImagePullPolicy().trim() : "IfNotPresent");
-        spec.put("flinkConfiguration", flinkConfiguration);
-        spec.put("jobManager", Map.of("resource", resource(
-                firstText(job.getJobManagerMemory(), cluster.getDefaultJobManagerMemory(), "1024m"),
-                firstPositive(job.getJobManagerCpu(), cluster.getDefaultJobManagerCpu(), 1.0d)
-        )));
-        spec.put("taskManager", Map.of("resource", resource(
-                firstText(job.getTaskManagerMemory(), cluster.getDefaultTaskManagerMemory(), "1024m"),
-                firstPositive(job.getTaskManagerCpu(), cluster.getDefaultTaskManagerCpu(), 1.0d)
-        )));
-        spec.put("job", buildJobSpec(job));
-        if (StringUtils.hasText(cluster.getPodTemplate())) {
-            spec.put("podTemplate", parseYamlLikeMap(cluster.getPodTemplate(), "Pod Template YAML 解析失败"));
-        }
-        if (StringUtils.hasText(imagePullSecretName)) {
-            spec.put("podTemplate", withImagePullSecret(spec.get("podTemplate"), imagePullSecretName));
-        }
-
-        Map<String, Object> doc = new LinkedHashMap<>();
-        doc.put("apiVersion", FLINK_DEPLOYMENT_API_VERSION);
-        doc.put("kind", FLINK_DEPLOYMENT_KIND);
-        doc.put("metadata", Map.of(
-                "name", deploymentName,
-                "namespace", namespace,
-                "labels", Map.of(
-                        "app.kubernetes.io/managed-by", "rayflow",
-                        "rayflow.io/job-id", String.valueOf(job.getId())
-                )
-        ));
-        doc.put("spec", spec);
-        try {
-            return objectMapper.writeValueAsString(doc);
-        } catch (Exception e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "FlinkDeployment Manifest 生成失败");
-        }
-    }
-
     private String ensureImagePullSecret(KubernetesClient client, String namespace, FlinkJob job) {
         ImageRegistryConfigService.RegistryCredential registry =
                 imageRegistryConfigService.requireEnabledCredential(job.getTenantId());
@@ -584,115 +506,8 @@ public class K8sOperatorApplicationSubmitter {
         ).trim();
     }
 
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> withImagePullSecret(Object podTemplateValue, String secretName) {
-        Map<String, Object> podTemplate;
-        if (podTemplateValue instanceof Map<?, ?> map) {
-            podTemplate = new LinkedHashMap<>((Map<String, Object>) map);
-        } else {
-            podTemplate = new LinkedHashMap<>();
-            podTemplate.put("apiVersion", "v1");
-            podTemplate.put("kind", "Pod");
-            podTemplate.put("metadata", Map.of("name", "pod-template"));
-        }
-
-        Object specValue = podTemplate.get("spec");
-        Map<String, Object> podSpec = specValue instanceof Map<?, ?> map
-                ? new LinkedHashMap<>((Map<String, Object>) map)
-                : new LinkedHashMap<>();
-
-        Object existingValue = podSpec.get("imagePullSecrets");
-        List<Map<String, Object>> imagePullSecrets = new ArrayList<>();
-        if (existingValue instanceof List<?> list) {
-            for (Object item : list) {
-                if (item instanceof Map<?, ?> map) {
-                    imagePullSecrets.add(new LinkedHashMap<>((Map<String, Object>) map));
-                }
-            }
-        }
-        boolean exists = imagePullSecrets.stream()
-                .anyMatch(item -> secretName.equals(String.valueOf(item.get("name"))));
-        if (!exists) {
-            imagePullSecrets.add(Map.of("name", secretName));
-        }
-
-        podSpec.put("imagePullSecrets", imagePullSecrets);
-        podTemplate.put("spec", podSpec);
-        return podTemplate;
-    }
-
-    private Map<String, Object> buildJobSpec(FlinkJob job) {
-        Map<String, Object> jobSpec = new LinkedHashMap<>();
-        jobSpec.put("jarURI", job.getJarUri().trim());
-        jobSpec.put("entryClass", job.getMainClass().trim());
-        jobSpec.put("parallelism", job.getParallelism() == null ? 1 : job.getParallelism());
-        jobSpec.put("upgradeMode", StringUtils.hasText(job.getSavepointPath()) ? "savepoint" : "stateless");
-        jobSpec.put("state", "running");
-        if (StringUtils.hasText(job.getArgs())) {
-            jobSpec.put("args", splitArgs(job.getArgs()));
-        }
-        if (StringUtils.hasText(job.getSavepointPath())) {
-            jobSpec.put("initialSavepointPath", job.getSavepointPath().trim());
-        }
-        return jobSpec;
-    }
-
-    private void appendArtifactS3Configuration(Map<String, Object> flinkConfiguration) {
-        if (!StringUtils.hasText(artifactS3Endpoint)) {
-            return;
-        }
-        putIfAbsentText(flinkConfiguration, "s3.endpoint", artifactS3Endpoint);
-        putIfAbsentText(flinkConfiguration, "s3.access-key", artifactS3AccessKey);
-        putIfAbsentText(flinkConfiguration, "s3.secret-key", artifactS3SecretKey);
-        putIfAbsentText(flinkConfiguration, "s3.region", artifactS3Region);
-        flinkConfiguration.putIfAbsent("s3.path.style.access", String.valueOf(artifactS3PathStyle));
-    }
-
-    private Map<String, Object> parseFlinkConfig(String flinkConfig) {
-        if (!StringUtils.hasText(flinkConfig)) {
-            return new LinkedHashMap<>();
-        }
-        try {
-            return new LinkedHashMap<>(objectMapper.readValue(flinkConfig, new TypeReference<Map<String, Object>>() {}));
-        } catch (Exception e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 配置 JSON 解析失败: " + e.getMessage());
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> parseYamlLikeMap(String value, String errorMessage) {
-        try {
-            Object parsed = Serialization.unmarshal(
-                    new ByteArrayInputStream(value.getBytes(StandardCharsets.UTF_8)),
-                    new TypeReference<Map<String, Object>>() {}
-            );
-            if (parsed instanceof Map<?, ?> map) {
-                return (Map<String, Object>) map;
-            }
-            throw new IllegalArgumentException("内容不是 YAML 对象");
-        } catch (Exception e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), errorMessage + ": " + e.getMessage());
-        }
-    }
-
     private KubernetesClient client(FlinkCluster cluster) {
-        Config config;
-        String kubeConfigRef = secretCipher.decrypt(cluster.getKubeConfigRef());
-        try {
-            if (!StringUtils.hasText(kubeConfigRef)) {
-                config = Config.autoConfigure(null);
-            } else if (kubeConfigRef.contains("apiVersion:") && kubeConfigRef.contains("clusters:")) {
-                config = Config.fromKubeconfig(kubeConfigRef);
-            } else {
-                config = Config.fromKubeconfig(Files.readString(Paths.get(kubeConfigRef.trim())));
-            }
-            config.setNamespace(namespace(cluster));
-            config.setConnectionTimeout(5000);
-            config.setRequestTimeout(10000);
-            return new KubernetesClientBuilder().withConfig(config).build();
-        } catch (Exception e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Kube Config 解析失败: " + e.getMessage(), e);
-        }
+        return kubernetesClientFactory.create(cluster, namespace(cluster));
     }
 
     private void ensureFlinkDeploymentCrd(KubernetesClient client) {
@@ -993,32 +808,8 @@ public class K8sOperatorApplicationSubmitter {
         }
     }
 
-    private static void putIfText(Map<String, Object> map, String key, String value) {
-        if (StringUtils.hasText(value) && !map.containsKey(key)) {
-            map.put(key, value.trim());
-        }
-    }
-
-    private static void putIfAbsentText(Map<String, Object> map, String key, String value) {
-        if (StringUtils.hasText(value)) {
-            map.putIfAbsent(key, value.trim());
-        }
-    }
-
     private static String escapeJson(String value) {
         return value.replace("\\", "\\\\").replace("\"", "\\\"");
-    }
-
-    private static String serviceExposureType(String value) {
-        if (!StringUtils.hasText(value)) {
-            return null;
-        }
-        return switch (value.trim().toUpperCase(Locale.ROOT)) {
-            case "CLUSTER_IP" -> "ClusterIP";
-            case "NODE_PORT" -> "NodePort";
-            case "LOAD_BALANCER" -> "LoadBalancer";
-            default -> null;
-        };
     }
 
     private static Boolean schemaSupportsFlinkVersion(JsonNode node, String expected) {
@@ -1051,35 +842,6 @@ public class K8sOperatorApplicationSubmitter {
             }
         }
         return null;
-    }
-
-    private static Map<String, Object> resource(String memory, Double cpu) {
-        return Map.of(
-                "memory", memory,
-                "cpu", cpu
-        );
-    }
-
-    private static Integer firstPositive(Integer... values) {
-        for (Integer value : values) {
-            if (value != null && value > 0) {
-                return value;
-            }
-        }
-        return null;
-    }
-
-    private static Double firstPositive(Double... values) {
-        for (Double value : values) {
-            if (value != null && value > 0) {
-                return value;
-            }
-        }
-        return null;
-    }
-
-    private static String[] splitArgs(String args) {
-        return Pattern.compile("\\s+").split(args.trim());
     }
 
     static String mapStatus(String jobState, String lifecycleState, String jobManagerDeploymentStatus, String error) {

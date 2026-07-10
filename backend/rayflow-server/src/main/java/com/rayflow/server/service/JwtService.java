@@ -1,9 +1,9 @@
 package com.rayflow.server.service;
 
+import com.rayflow.server.config.properties.RayflowJwtProperties;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
@@ -22,11 +22,9 @@ public class JwtService {
     private final SecretKey signingKey;
     private final long expirationMs;
 
-    public JwtService(
-            @Value("${rayflow.jwt.secret}") String secret,
-            @Value("${rayflow.jwt.expiration}") long expirationMs) {
-        this.signingKey = Keys.hmacShaKeyFor(sha256(secret));
-        this.expirationMs = expirationMs;
+    public JwtService(RayflowJwtProperties jwtProperties) {
+        this.signingKey = Keys.hmacShaKeyFor(sha256(jwtProperties.secret()));
+        this.expirationMs = jwtProperties.expiration();
     }
 
     public String generateToken(String username, String role) {

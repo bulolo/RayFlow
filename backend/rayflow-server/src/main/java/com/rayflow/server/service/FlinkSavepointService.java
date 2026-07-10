@@ -3,6 +3,7 @@ package com.rayflow.server.service;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.flink.client.FlinkRestClient;
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.mapper.FlinkSavepointMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
@@ -12,7 +13,6 @@ import com.rayflow.server.model.response.flink.FlinkSavepointRecordResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointResponse;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -31,12 +31,7 @@ public class FlinkSavepointService {
     private final FlinkJobExecutionService flinkJobExecutionService;
     private final SystemDefaultsService systemDefaultsService;
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
-
-    @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
-    private int connectTimeoutMs;
-
-    @Value("${rayflow.flink.rest-read-timeout-ms:120000}")
-    private int readTimeoutMs;
+    private final RayflowFlinkProperties flinkProperties;
 
     public FlinkSavepointResponse trigger(Long jobId, String targetDirectory, boolean cancelJob) {
         FlinkJob job = flinkJobService.getRequired(jobId);
@@ -53,7 +48,10 @@ public class FlinkSavepointService {
                     "status", trigger.status()
             );
         } else {
-            response = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs)
+            response = new FlinkRestClient(
+                    cluster.getAddress(),
+                    flinkProperties.restConnectTimeoutMs(),
+                    flinkProperties.restReadTimeoutMs())
                     .triggerSavepoint(job.getFlinkJobId(), targetDirectory, cancelJob);
         }
         FlinkSavepoint savepoint = new FlinkSavepoint();
@@ -181,7 +179,10 @@ public class FlinkSavepointService {
                     .raw(Map.of("message", "K8s Application 的 Checkpoint 由 Flink Operator 管理，请通过诊断面板查看"))
                     .build();
         }
-        Map<String, Object> response = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs)
+        Map<String, Object> response = new FlinkRestClient(
+                cluster.getAddress(),
+                flinkProperties.restConnectTimeoutMs(),
+                flinkProperties.restReadTimeoutMs())
                 .getJobCheckpoints(job.getFlinkJobId());
         return FlinkCheckpointResponse.from(job.getFlinkJobId(), response);
     }

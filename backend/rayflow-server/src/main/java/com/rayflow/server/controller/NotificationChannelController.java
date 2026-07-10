@@ -1,11 +1,11 @@
 package com.rayflow.server.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.resource.NotificationChannelRequest;
 import com.rayflow.server.model.response.resource.NotificationChannelResponse;
 import com.rayflow.server.model.entity.NotificationChannel;
+import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.NotificationChannelService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,17 +34,18 @@ public class NotificationChannelController {
     @GetMapping
     public R<PageResponse<NotificationChannelResponse>> list(
             @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size,
-            @RequestParam(required = false) String keyword) {
-        if (isPager != 1) {
-            return R.ok(PageResponse.of(notificationChannelService.listCurrentTenantChannels(keyword)));
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size,
+            @RequestParam(name = "keyword", required = false) String keyword) {
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        if (!pagination.isPaged()) {
+            return R.ok(PageResponse.fromList(notificationChannelService.listCurrentTenantChannels(keyword)));
         }
         IPage<NotificationChannel> channels = notificationChannelService.pageCurrentTenantChannels(
-                new Page<>(Math.max(page, 1), Math.max(size, 1)),
+                pagination.toPage(),
                 keyword
         );
-        return R.ok(PageResponse.from(channels, notificationChannelService::toResponse));
+        return R.ok(PageResponse.fromPage(channels, notificationChannelService::toResponse));
     }
 
     @Operation(summary = "创建告警渠道", operationId = "createNotificationChannel")

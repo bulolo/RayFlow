@@ -1,11 +1,12 @@
 package com.rayflow.server.config;
 
+import com.rayflow.server.config.properties.RayflowDefaultTenantProperties;
+import com.rayflow.server.config.properties.RayflowSuperAdminProperties;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PlatformRole;
 import com.rayflow.server.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.env.Environment;
@@ -27,32 +28,22 @@ public class BootstrapAdminInitializer implements ApplicationRunner {
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
     private final Environment environment;
-
-    @Value("${rayflow.super-admin.username:}")
-    private String superAdminUsername;
-
-    @Value("${rayflow.super-admin.password:}")
-    private String superAdminPassword;
-
-    @Value("${rayflow.default-tenant.admin.username:}")
-    private String defaultTenantAdminUsername;
-
-    @Value("${rayflow.default-tenant.admin.password:}")
-    private String defaultTenantAdminPassword;
+    private final RayflowSuperAdminProperties superAdminProperties;
+    private final RayflowDefaultTenantProperties defaultTenantProperties;
 
     @Override
     public void run(ApplicationArguments args) {
         ensureBootstrapUser(
-                superAdminUsername,
-                superAdminPassword,
+                superAdminProperties.username(),
+                superAdminProperties.password(),
                 "Super Admin",
                 PlatformRole.SUPER_ADMIN,
                 "RAYFLOW_SUPER_ADMIN_USERNAME",
                 "RAYFLOW_SUPER_ADMIN_PASSWORD"
         );
         ensureBootstrapUser(
-                defaultTenantAdminUsername,
-                defaultTenantAdminPassword,
+                defaultTenantProperties.admin().username(),
+                defaultTenantProperties.admin().password(),
                 "Default Tenant Admin",
                 PlatformRole.USER,
                 "RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME",

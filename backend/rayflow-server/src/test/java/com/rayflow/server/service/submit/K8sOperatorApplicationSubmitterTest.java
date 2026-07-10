@@ -2,11 +2,11 @@ package com.rayflow.server.service.submit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
+import com.rayflow.server.config.properties.RayflowArtifactProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -52,17 +52,33 @@ class K8sOperatorApplicationSubmitterTest {
     }
 
     @Test
-    void injectsOnlyFlink2CompatibleS3Options() {
-        K8sOperatorApplicationSubmitter submitter = new K8sOperatorApplicationSubmitter(
-                new ObjectMapper(), null, null);
-        ReflectionTestUtils.setField(submitter, "artifactS3Endpoint", "http://rustfs:9000");
-        ReflectionTestUtils.setField(submitter, "artifactS3AccessKey", "access");
-        ReflectionTestUtils.setField(submitter, "artifactS3SecretKey", "secret");
-        ReflectionTestUtils.setField(submitter, "artifactS3Region", "us-east-1");
-        ReflectionTestUtils.setField(submitter, "artifactS3PathStyle", true);
-        Map<String, Object> configuration = new LinkedHashMap<>();
+    @SuppressWarnings("unchecked")
+    void injectsOnlyFlink2CompatibleS3Options() throws Exception {
+        ObjectMapper objectMapper = new ObjectMapper();
+        K8sFlinkDeploymentManifestBuilder builder = new K8sFlinkDeploymentManifestBuilder(
+                objectMapper,
+                new RayflowArtifactProperties(new RayflowArtifactProperties.S3(
+                        "http://rustfs:9000",
+                        "http://rustfs:9000",
+                        "access",
+                        "secret",
+                        "rayflow-artifacts",
+                        "us-east-1",
+                        true)));
+        FlinkJob job = new FlinkJob();
+        job.setId(9L);
+        job.setJobName("demo");
+        job.setApplicationImage("registry/rayflow/demo:1");
+        job.setJarUri("local:///opt/rayflow/usrlib/job.jar");
+        job.setMainClass("com.example.Main");
+        FlinkCluster cluster = new FlinkCluster();
+        cluster.setFlinkVersion("2.2.1");
 
-        ReflectionTestUtils.invokeMethod(submitter, "appendArtifactS3Configuration", configuration);
+        Map<String, Object> manifest = objectMapper.readValue(
+                builder.build(job, cluster, "default", "demo-j9", null),
+                Map.class);
+        Map<String, Object> spec = (Map<String, Object>) manifest.get("spec");
+        Map<String, Object> configuration = (Map<String, Object>) spec.get("flinkConfiguration");
 
         assertEquals("http://rustfs:9000", configuration.get("s3.endpoint"));
         assertEquals("us-east-1", configuration.get("s3.region"));

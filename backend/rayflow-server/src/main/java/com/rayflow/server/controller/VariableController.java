@@ -1,11 +1,10 @@
 package com.rayflow.server.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.resource.VariableRequest;
 import com.rayflow.server.model.response.resource.VariableResponse;
-import com.rayflow.server.model.entity.Variable;
+import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.VariableService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,15 +33,16 @@ public class VariableController {
     @GetMapping
     public R<PageResponse<VariableResponse>> list(
             @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        if (isPager != 1) {
-            return R.ok(PageResponse.of(variableService.listCurrentTenantVariables()));
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size) {
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        if (!pagination.isPaged()) {
+            return R.ok(PageResponse.fromList(variableService.listCurrentTenantVariables()));
         }
         IPage<VariableResponse> variables = variableService.pageCurrentTenantVariables(
-                new Page<Variable>(Math.max(page, 1), Math.max(size, 1))
+                pagination.toPage()
         );
-        return R.ok(PageResponse.from(variables));
+        return R.ok(PageResponse.fromPage(variables));
     }
 
     @Operation(summary = "创建变量", operationId = "createVariable")

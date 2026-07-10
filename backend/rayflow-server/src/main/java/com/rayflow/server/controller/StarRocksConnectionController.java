@@ -1,8 +1,8 @@
 package com.rayflow.server.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
+import com.rayflow.server.converter.ResourceConverter;
 import com.rayflow.server.model.request.resource.StarRocksConnectionRequest;
 import com.rayflow.server.model.request.resource.StarRocksDdlRequest;
 import com.rayflow.server.model.request.resource.StarRocksSqlQueryRequest;
@@ -13,6 +13,7 @@ import com.rayflow.server.model.response.resource.StarRocksObjectResponse;
 import com.rayflow.server.model.response.resource.StarRocksObjectSchemaResponse;
 import com.rayflow.server.model.response.resource.StarRocksPreviewResponse;
 import com.rayflow.server.model.entity.StarRocksConnection;
+import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.StarRocksBrowserService;
 import com.rayflow.server.service.StarRocksConnectionService;
@@ -48,15 +49,16 @@ public class StarRocksConnectionController {
     @GetMapping
     public R<PageResponse<StarRocksConnectionResponse>> list(
             @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        if (isPager != 1) {
-            return R.ok(PageResponse.of(starRocksConnectionService.listCurrentTenantConnections(), StarRocksConnectionResponse::from));
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size) {
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        if (!pagination.isPaged()) {
+            return R.ok(PageResponse.fromList(starRocksConnectionService.listCurrentTenantConnections(), StarRocksConnectionResponse::from));
         }
         IPage<StarRocksConnection> connections = starRocksConnectionService.pageCurrentTenantConnections(
-                new Page<>(Math.max(page, 1), Math.max(size, 1))
+                pagination.toPage()
         );
-        return R.ok(PageResponse.from(connections, StarRocksConnectionResponse::from));
+        return R.ok(PageResponse.fromPage(connections, StarRocksConnectionResponse::from));
     }
 
     @Operation(summary = "获取 StarRocks 连接详情", operationId = "getStarRocksConnection")
@@ -68,14 +70,14 @@ public class StarRocksConnectionController {
     @Operation(summary = "创建 StarRocks 连接", operationId = "createStarRocksConnection")
     @PostMapping
     public R<Void> create(@Valid @RequestBody StarRocksConnectionRequest request) {
-        starRocksConnectionService.createConnection(toEntity(request));
+        starRocksConnectionService.createConnection(ResourceConverter.toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "更新 StarRocks 连接", operationId = "updateStarRocksConnection")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody StarRocksConnectionRequest request) {
-        starRocksConnectionService.updateConnection(id, toEntity(request));
+        starRocksConnectionService.updateConnection(id, ResourceConverter.toEntity(request));
         return R.ok();
     }
 
@@ -89,7 +91,7 @@ public class StarRocksConnectionController {
     @GetMapping("/{id}/databases")
     public R<List<StarRocksDatabaseResponse>> listDatabases(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "false") boolean refresh) {
+            @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
         return R.ok(starRocksBrowserService.listDatabases(id, refresh));
     }
 
@@ -98,7 +100,7 @@ public class StarRocksConnectionController {
     public R<List<StarRocksObjectResponse>> listObjects(
             @PathVariable Long id,
             @PathVariable String databaseName,
-            @RequestParam(defaultValue = "false") boolean refresh) {
+            @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
         return R.ok(starRocksBrowserService.listObjects(id, databaseName, refresh));
     }
 
@@ -108,7 +110,7 @@ public class StarRocksConnectionController {
             @PathVariable Long id,
             @PathVariable String databaseName,
             @PathVariable String objectName,
-            @RequestParam(defaultValue = "false") boolean refresh) {
+            @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
         return R.ok(starRocksBrowserService.getSchema(id, databaseName, objectName, refresh));
     }
 
@@ -118,7 +120,7 @@ public class StarRocksConnectionController {
             @PathVariable Long id,
             @PathVariable String databaseName,
             @PathVariable String objectName,
-            @RequestParam(defaultValue = "false") boolean refresh) {
+            @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
         return R.ok(starRocksBrowserService.getDefinition(id, databaseName, objectName, refresh));
     }
 
@@ -128,7 +130,7 @@ public class StarRocksConnectionController {
             @PathVariable Long id,
             @PathVariable String databaseName,
             @PathVariable String objectName,
-            @RequestParam(defaultValue = "false") boolean refresh) {
+            @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
         return R.ok(starRocksBrowserService.listPartitions(id, databaseName, objectName, refresh));
     }
 
@@ -138,7 +140,7 @@ public class StarRocksConnectionController {
             @PathVariable Long id,
             @PathVariable String databaseName,
             @PathVariable String objectName,
-            @RequestParam(defaultValue = "100") Integer limit) {
+            @RequestParam(name = "limit", defaultValue = "100") Integer limit) {
         return R.ok(starRocksBrowserService.preview(id, databaseName, objectName, limit));
     }
 
@@ -162,16 +164,4 @@ public class StarRocksConnectionController {
         return R.ok();
     }
 
-    private static StarRocksConnection toEntity(StarRocksConnectionRequest request) {
-        StarRocksConnection connection = new StarRocksConnection();
-        connection.setConnectionName(request.getConnectionName());
-        connection.setFeAddress(request.getFeAddress());
-        connection.setQueryPort(request.getQueryPort());
-        connection.setUsername(request.getUsername());
-        connection.setPassword(request.getPassword());
-        connection.setDefaultDatabase(request.getDefaultDatabase());
-        connection.setStatus(request.getStatus());
-        connection.setDescription(request.getDescription());
-        return connection;
-    }
 }

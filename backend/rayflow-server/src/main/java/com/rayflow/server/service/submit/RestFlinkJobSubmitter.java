@@ -4,6 +4,7 @@ import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.flink.client.FlinkErrorParser;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.service.FlinkJarResourceService;
@@ -11,7 +12,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
@@ -33,23 +33,15 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
     private final S3JarResolver s3JarResolver;
     private final FlinkJarResourceService flinkJarResourceService;
     private final ObjectMapper objectMapper;
-
-    @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
-    private int connectTimeoutMs;
-
-    @Value("${rayflow.flink.rest-read-timeout-ms:120000}")
-    private int readTimeoutMs;
-
-    @Value("${rayflow.flink.rest-submit-read-timeout-ms:300000}")
-    private int submitReadTimeoutMs;
+    private final RayflowFlinkProperties flinkProperties;
 
     @Override
     public String submit(FlinkJob job, FlinkCluster cluster) {
-        FlinkRestClient probeClient = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, readTimeoutMs);
+        FlinkRestClient probeClient = new FlinkRestClient(cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
         if (!probeClient.isHealthy()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行时连接失败，请检查运行时地址或状态: " + cluster.getAddress());
         }
-        FlinkRestClient restClient = new FlinkRestClient(cluster.getAddress(), connectTimeoutMs, submitReadTimeoutMs);
+        FlinkRestClient restClient = new FlinkRestClient(cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restSubmitReadTimeoutMs());
 
         if ("JAR".equalsIgnoreCase(job.getJobType())) {
             JarFileRef jarFileRef = resolveJobJar(job);
@@ -174,7 +166,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
 
     private String recoverSubmittedJobId(FlinkRestClient restClient, String jobName, Set<String> existingJobIds, Exception error) {
         try {
-            String recoveredJobId = restClient.waitForNewJobIdByName(jobName, existingJobIds, Math.max(submitReadTimeoutMs, 30000));
+            String recoveredJobId = restClient.waitForNewJobIdByName(jobName, existingJobIds, Math.max(flinkProperties.restSubmitReadTimeoutMs(), 30000));
             if (recoveredJobId != null && !recoveredJobId.isBlank()) {
                 log.warn(
                         "Recovered SQL job after submit callback error. jobName={}, flinkJobId={}, reason={}",

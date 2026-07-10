@@ -1,8 +1,8 @@
 package com.rayflow.server.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
+import com.rayflow.server.converter.ResourceConverter;
 import com.rayflow.server.model.request.resource.PaimonCatalogRequest;
 import com.rayflow.server.model.response.resource.PaimonCatalogDetailResponse;
 import com.rayflow.server.model.response.resource.PaimonCatalogResponse;
@@ -15,6 +15,7 @@ import com.rayflow.server.model.response.resource.PaimonTableResponse;
 import com.rayflow.server.model.response.resource.PaimonTableSchemaResponse;
 import com.rayflow.server.model.response.resource.PaimonTableSnapshotsResponse;
 import com.rayflow.server.model.entity.PaimonCatalog;
+import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.PaimonCatalogBrowserService;
 import com.rayflow.server.service.PaimonCatalogService;
@@ -50,15 +51,16 @@ public class PaimonController {
     @GetMapping
     public R<PageResponse<PaimonCatalogResponse>> list(
             @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        if (isPager != 1) {
-            return R.ok(PageResponse.of(paimonCatalogService.listCurrentTenantCatalogs(), PaimonCatalogResponse::from));
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size) {
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        if (!pagination.isPaged()) {
+            return R.ok(PageResponse.fromList(paimonCatalogService.listCurrentTenantCatalogs(), PaimonCatalogResponse::from));
         }
         IPage<PaimonCatalog> catalogs = paimonCatalogService.pageCurrentTenantCatalogs(
-                new Page<>(Math.max(page, 1), Math.max(size, 1))
+                pagination.toPage()
         );
-        return R.ok(PageResponse.from(catalogs, PaimonCatalogResponse::from));
+        return R.ok(PageResponse.fromPage(catalogs, PaimonCatalogResponse::from));
     }
 
     @Operation(summary = "获取 Catalog 详情", operationId = "getPaimonCatalog")
@@ -70,14 +72,14 @@ public class PaimonController {
     @Operation(summary = "创建 Catalog", operationId = "createPaimonCatalog")
     @PostMapping
     public R<Void> create(@Valid @RequestBody PaimonCatalogRequest request) {
-        paimonCatalogService.createCatalog(toEntity(request));
+        paimonCatalogService.createCatalog(ResourceConverter.toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "更新 Catalog", operationId = "updatePaimonCatalog")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody PaimonCatalogRequest request) {
-        paimonCatalogService.updateCatalog(id, toEntity(request));
+        paimonCatalogService.updateCatalog(id, ResourceConverter.toEntity(request));
         return R.ok();
     }
 
@@ -91,7 +93,7 @@ public class PaimonController {
     @GetMapping("/{id}/databases")
     public R<List<PaimonDatabaseResponse>> listDatabases(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "false") boolean refresh) {
+            @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
         return R.ok(paimonCatalogBrowserService.listDatabases(id, refresh));
     }
 
@@ -100,7 +102,7 @@ public class PaimonController {
     public R<List<PaimonTableResponse>> listTables(
             @PathVariable Long id,
             @PathVariable String databaseName,
-            @RequestParam(defaultValue = "false") boolean refresh) {
+            @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
         return R.ok(paimonCatalogBrowserService.listTables(id, databaseName, refresh));
     }
 
@@ -110,7 +112,7 @@ public class PaimonController {
             @PathVariable Long id,
             @PathVariable String databaseName,
             @PathVariable String tableName,
-            @RequestParam(defaultValue = "false") boolean refresh) {
+            @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
         return R.ok(paimonCatalogBrowserService.getTableSchema(id, databaseName, tableName, refresh));
     }
 
@@ -120,7 +122,7 @@ public class PaimonController {
             @PathVariable Long id,
             @PathVariable String databaseName,
             @PathVariable String tableName,
-            @RequestParam(defaultValue = "false") boolean refresh) {
+            @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
         return R.ok(paimonCatalogBrowserService.getTableDefinition(id, databaseName, tableName, refresh));
     }
 
@@ -130,8 +132,8 @@ public class PaimonController {
             @PathVariable Long id,
             @PathVariable String databaseName,
             @PathVariable String tableName,
-            @RequestParam(required = false) String path,
-            @RequestParam(defaultValue = "false") boolean refresh) {
+            @RequestParam(name = "path", required = false) String path,
+            @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
         return R.ok(paimonCatalogBrowserService.listTableFiles(id, databaseName, tableName, path, refresh));
     }
 
@@ -160,7 +162,7 @@ public class PaimonController {
             @PathVariable Long id,
             @PathVariable String databaseName,
             @PathVariable String tableName,
-            @RequestParam(defaultValue = "100") Integer limit) {
+            @RequestParam(name = "limit", defaultValue = "100") Integer limit) {
         return R.ok(paimonCatalogBrowserService.previewTable(id, databaseName, tableName, limit));
     }
 
@@ -171,14 +173,4 @@ public class PaimonController {
         return R.ok();
     }
 
-    private static PaimonCatalog toEntity(PaimonCatalogRequest request) {
-        PaimonCatalog catalog = new PaimonCatalog();
-        catalog.setCatalogName(request.getCatalogName());
-        catalog.setWarehouse(request.getWarehouse());
-        catalog.setMetastoreType(request.getMetastoreType());
-        catalog.setOptions(request.getOptions());
-        catalog.setStatus(request.getStatus());
-        catalog.setDescription(request.getDescription());
-        return catalog;
-    }
 }

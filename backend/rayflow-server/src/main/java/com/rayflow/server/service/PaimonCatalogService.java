@@ -9,6 +9,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.PaimonCatalogMapper;
 import com.rayflow.server.model.entity.PaimonCatalog;
+import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.security.SecretCipher;
 import io.minio.BucketExistsArgs;
 import io.minio.MinioClient;
@@ -126,7 +127,7 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
             log.warn("Check catalog failed for id={}: {}", id, e.getMessage());
             ok = false;
         }
-        String nextStatus = ok ? "ACTIVE" : "UNREACHABLE";
+        String nextStatus = ok ? ResourceStatus.ACTIVE.value() : ResourceStatus.UNREACHABLE.value();
         if (!nextStatus.equals(catalog.getStatus())) {
             catalog.setStatus(nextStatus);
             updateById(catalog);

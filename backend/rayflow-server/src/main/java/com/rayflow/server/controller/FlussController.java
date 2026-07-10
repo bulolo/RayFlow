@@ -1,11 +1,12 @@
 package com.rayflow.server.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.rayflow.common.result.R;
+import com.rayflow.server.converter.ResourceConverter;
 import com.rayflow.server.model.request.resource.FlussTopicRequest;
 import com.rayflow.server.model.response.resource.FlussTopicResponse;
 import com.rayflow.server.model.entity.FlussTopic;
+import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.FlussTopicService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,16 +39,17 @@ public class FlussController {
     public R<PageResponse<FlussTopicResponse>> list(
             @RequestParam(name = "cluster_id", required = false) Long clusterId,
             @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        if (isPager != 1) {
-            return R.ok(PageResponse.of(flussTopicService.listTopics(clusterId), FlussTopicResponse::from));
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size) {
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        if (!pagination.isPaged()) {
+            return R.ok(PageResponse.fromList(flussTopicService.listTopics(clusterId), FlussTopicResponse::from));
         }
         IPage<FlussTopic> topics = flussTopicService.pageTopics(
                 clusterId,
-                new Page<>(Math.max(page, 1), Math.max(size, 1))
+                pagination.toPage()
         );
-        return R.ok(PageResponse.from(topics, FlussTopicResponse::from));
+        return R.ok(PageResponse.fromPage(topics, FlussTopicResponse::from));
     }
 
     @Operation(summary = "获取 Topic 详情", operationId = "getFlussTopic")
@@ -59,14 +61,14 @@ public class FlussController {
     @Operation(summary = "创建 Topic", operationId = "createFlussTopic")
     @PostMapping
     public R<Void> create(@Valid @RequestBody FlussTopicRequest request) {
-        flussTopicService.createTopic(toEntity(request));
+        flussTopicService.createTopic(ResourceConverter.toEntity(request));
         return R.ok();
     }
 
     @Operation(summary = "更新 Topic", operationId = "updateFlussTopic")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlussTopicRequest request) {
-        flussTopicService.updateTopic(id, toEntity(request));
+        flussTopicService.updateTopic(id, ResourceConverter.toEntity(request));
         return R.ok();
     }
 
@@ -77,15 +79,4 @@ public class FlussController {
         return R.ok();
     }
 
-    private static FlussTopic toEntity(FlussTopicRequest request) {
-        FlussTopic topic = new FlussTopic();
-        topic.setClusterId(request.getClusterId());
-        topic.setTopicName(request.getTopicName());
-        topic.setNamespaceName(request.getNamespaceName());
-        topic.setBucketCount(request.getBucketCount());
-        topic.setReplicationFactor(request.getReplicationFactor());
-        topic.setStatus(request.getStatus());
-        topic.setDescription(request.getDescription());
-        return topic;
-    }
 }

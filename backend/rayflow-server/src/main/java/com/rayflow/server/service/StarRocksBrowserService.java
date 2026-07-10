@@ -2,6 +2,7 @@ package com.rayflow.server.service;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.config.properties.RayflowStarRocksProperties;
 import com.rayflow.server.model.entity.StarRocksConnection;
 import com.rayflow.server.model.request.resource.StarRocksDdlRequest;
 import com.rayflow.server.model.request.resource.StarRocksSqlQueryRequest;
@@ -12,7 +13,6 @@ import com.rayflow.server.model.response.resource.StarRocksObjectSchemaResponse;
 import com.rayflow.server.model.response.resource.StarRocksPreviewResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.sql.Connection;
@@ -41,9 +41,7 @@ public class StarRocksBrowserService {
 
     private final StarRocksConnectionService connectionService;
     private final Map<String, CacheEntry<?>> cache = new ConcurrentHashMap<>();
-
-    @Value("${rayflow.starrocks.browser.cache-ttl-ms:10800000}")
-    private long cacheTtlMs;
+    private final RayflowStarRocksProperties starRocksProperties;
 
     public List<StarRocksDatabaseResponse> listDatabases(Long connectionId, boolean refresh) {
         StarRocksConnection connection = connectionService.getRequired(connectionId);
@@ -282,7 +280,7 @@ public class StarRocksBrowserService {
             return (T) current.value;
         }
         T value = supplier.get();
-        cache.put(key, new CacheEntry<>(value, now + Math.max(cacheTtlMs, 1000)));
+        cache.put(key, new CacheEntry<>(value, now + Math.max(starRocksProperties.browser().cacheTtlMs(), 1000)));
         return value;
     }
 

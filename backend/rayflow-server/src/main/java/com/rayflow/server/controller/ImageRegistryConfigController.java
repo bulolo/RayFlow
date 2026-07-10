@@ -3,6 +3,7 @@ package com.rayflow.server.controller;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.resource.ImageRegistryConfigRequest;
 import com.rayflow.server.model.response.resource.ImageRegistryConfigResponse;
+import com.rayflow.server.security.RequireTenantAdmin;
 import com.rayflow.server.service.ImageRegistryConfigService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,12 +32,14 @@ public class ImageRegistryConfigController {
 
     @Operation(summary = "保存当前组织镜像仓库配置", operationId = "updateImageRegistryConfig")
     @PutMapping
+    @RequireTenantAdmin
     public R<ImageRegistryConfigResponse> update(@Valid @RequestBody ImageRegistryConfigRequest request) {
         return R.ok(imageRegistryConfigService.saveCurrentTenantConfig(request));
     }
 
     @Operation(summary = "测试镜像仓库配置", operationId = "testImageRegistryConfig")
     @PostMapping("/test")
+    @RequireTenantAdmin
     public R<Boolean> test(@Valid @RequestBody ImageRegistryConfigRequest request) {
         return R.ok(imageRegistryConfigService.testCurrentTenantConfig(request));
     }

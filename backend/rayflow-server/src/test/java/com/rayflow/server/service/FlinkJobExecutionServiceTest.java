@@ -1,5 +1,6 @@
 package com.rayflow.server.service;
 
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.mapper.FlinkJobExecutionMapper;
 import com.rayflow.server.model.entity.FlinkJobExecution;
 import org.junit.jupiter.api.Test;
@@ -48,12 +49,22 @@ class FlinkJobExecutionServiceTest {
         FlinkJobExecutionMapper mapper = mock(FlinkJobExecutionMapper.class);
         when(mapper.selectById(execution.getId())).thenReturn(execution);
         when(mapper.updateById(any(FlinkJobExecution.class))).thenReturn(1);
-        FlinkJobExecutionService service = new FlinkJobExecutionService();
+        FlinkJobExecutionService service = new FlinkJobExecutionService(flinkProperties());
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
-        ReflectionTestUtils.setField(service, "finishedRetentionSeconds", 300L);
-        ReflectionTestUtils.setField(service, "failedRetentionSeconds", 1800L);
-        ReflectionTestUtils.setField(service, "canceledRetentionSeconds", 60L);
         return service;
+    }
+
+    private static RayflowFlinkProperties flinkProperties() {
+        return new RayflowFlinkProperties(
+                1,
+                "/tmp/savepoints",
+                3000,
+                120000,
+                300000,
+                "",
+                new RayflowFlinkProperties.Watcher(5),
+                new RayflowFlinkProperties.K8sCleanup(300L, 1800L, 60L, 15000L, 10000L),
+                new RayflowFlinkProperties.BuiltinRuntime("内置", "", "", "2.2.1", "flink:2.2.1"));
     }
 
     private static FlinkJobExecution execution(Long id, String status) {

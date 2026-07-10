@@ -1,9 +1,11 @@
 package com.rayflow.server.config;
 
+import com.rayflow.server.config.properties.RayflowDefaultTenantProperties;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.TenantUser;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PlatformRole;
+import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.enums.TenantRole;
 import com.rayflow.server.service.TenantService;
 import com.rayflow.server.service.TenantUserService;
@@ -11,7 +13,6 @@ import com.rayflow.server.service.UserService;
 import com.rayflow.server.service.SystemDefaultsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
@@ -27,9 +28,7 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
     private final TenantService tenantService;
     private final TenantUserService tenantUserService;
     private final UserService userService;
-
-    @Value("${rayflow.default-tenant.admin.username:}")
-    private String defaultTenantAdminUsername;
+    private final RayflowDefaultTenantProperties defaultTenantProperties;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -42,7 +41,7 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
             tenant = new Tenant();
             tenant.setTenantName("默认组织");
             tenant.setTenantSlug("default");
-            tenant.setStatus("ACTIVE");
+            tenant.setStatus(ResourceStatus.ACTIVE.value());
             tenant.setDescription("系统初始化默认组织");
             applyInitialDefaults(tenant);
             tenantService.save(tenant);
@@ -78,6 +77,7 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
     }
 
     private String resolveTenantRole(User user) {
+        String defaultTenantAdminUsername = defaultTenantProperties.admin().username();
         if (defaultTenantAdminUsername != null
                 && defaultTenantAdminUsername.equalsIgnoreCase(user.getUsername())) {
             return TenantRole.ADMIN;

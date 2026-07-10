@@ -9,6 +9,7 @@ import com.rayflow.server.mapper.FlussClusterMapper;
 import com.rayflow.server.mapper.FlussTopicMapper;
 import com.rayflow.server.model.entity.FlussCluster;
 import com.rayflow.server.model.entity.FlussTopic;
+import com.rayflow.server.model.enums.ResourceStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -116,7 +117,7 @@ public class FlussClusterService extends ServiceImpl<FlussClusterMapper, FlussCl
                 }
             }
         }
-        String nextStatus = ok ? "ACTIVE" : "UNREACHABLE";
+        String nextStatus = ok ? ResourceStatus.ACTIVE.value() : ResourceStatus.UNREACHABLE.value();
         if (!nextStatus.equals(cluster.getStatus())) {
             cluster.setStatus(nextStatus);
             updateById(cluster);
