@@ -22,7 +22,7 @@ export function Users() {
   const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState('');
   const users = useListUsers(
-    { is_pager: 1, keyword: keyword.trim() || undefined, page, size: pageSize },
+    { isPager: 1, keyword: keyword.trim() || undefined, page, size: pageSize },
     { query: { staleTime: 30_000 } },
   );
   const createUser = useCreateUser();

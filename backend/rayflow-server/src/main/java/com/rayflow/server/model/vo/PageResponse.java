@@ -55,7 +55,7 @@ public final class PageResponse<T> {
     }
 
     public record Pagination(
-            @JsonProperty("is_pager") int isPager,
+            @JsonProperty("isPager") int isPager,
             @JsonProperty("page") long page,
             @JsonProperty("size") long size,
             @JsonProperty("total") long total,

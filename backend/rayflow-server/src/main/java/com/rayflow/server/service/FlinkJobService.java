@@ -45,7 +45,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     private final ImageRegistryConfigService imageRegistryConfigService;
     private final ObjectMapper objectMapper;
 
-    private static final Set<String> JOB_SORT_FIELDS = Set.of("updated_at", "job_name", "id");
+    private static final Set<String> JOB_SORT_FIELDS = Set.of("updatedAt", "jobName", "id");
 
     public IPage<FlinkJob> pageJobs(Page<FlinkJob> page) {
         return pageJobs(page, null, null, null, null, null, null, null, null);
@@ -91,7 +91,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         String trimmedJobName = StringUtils.hasText(jobName) ? jobName.trim() : null;
         String trimmedJobTags = StringUtils.hasText(jobTags) ? jobTags.trim() : null;
         String[] statusValues = StringUtils.hasText(status) ? status.split(",") : new String[0];
-        SortRequestParams sorting = SortRequestParams.of(sort, order, "updated_at", JOB_SORT_FIELDS);
+        SortRequestParams sorting = SortRequestParams.of(sort, order, "updatedAt", JOB_SORT_FIELDS);
         boolean ascending = sorting.isAscending();
         return this.lambdaQuery()
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
@@ -110,12 +110,12 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 .in(statusValues.length > 0, FlinkJob::getStatus, (Object[]) statusValues)
                 .eq(StringUtils.hasText(jobType), FlinkJob::getJobType, jobType)
                 .eq(StringUtils.hasText(runtimeMode), FlinkJob::getRuntimeMode, runtimeMode)
-                .orderByAsc(sorting.isSort("job_name") && ascending, FlinkJob::getJobName)
-                .orderByDesc(sorting.isSort("job_name") && !ascending, FlinkJob::getJobName)
+                .orderByAsc(sorting.isSort("jobName") && ascending, FlinkJob::getJobName)
+                .orderByDesc(sorting.isSort("jobName") && !ascending, FlinkJob::getJobName)
                 .orderByAsc(sorting.isSort("id") && ascending, FlinkJob::getId)
                 .orderByDesc(sorting.isSort("id") && !ascending, FlinkJob::getId)
-                .orderByAsc(sorting.isSort("updated_at") && ascending, FlinkJob::getUpdatedAt)
-                .orderByDesc(sorting.isSort("updated_at") && !ascending, FlinkJob::getUpdatedAt)
+                .orderByAsc(sorting.isSort("updatedAt") && ascending, FlinkJob::getUpdatedAt)
+                .orderByDesc(sorting.isSort("updatedAt") && !ascending, FlinkJob::getUpdatedAt)
                 .orderByDesc(FlinkJob::getId);
     }
 

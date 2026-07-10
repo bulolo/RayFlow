@@ -11,26 +11,26 @@ class SortRequestParamsTest {
     @Test
     void shouldNormalizeAllowedSortFieldAndAscendingOrder() {
         SortRequestParams params = SortRequestParams.of(
-                " JOB_NAME ",
+                " jobName ",
                 "ASC",
-                "updated_at",
-                Set.of("updated_at", "job_name", "id"));
+                "updatedAt",
+                Set.of("updatedAt", "jobName", "id"));
 
-        assertThat(params.sort()).isEqualTo("job_name");
+        assertThat(params.sort()).isEqualTo("jobName");
         assertThat(params.order()).isEqualTo("asc");
         assertThat(params.isAscending()).isTrue();
-        assertThat(params.isSort("job_name")).isTrue();
+        assertThat(params.isSort("jobName")).isTrue();
     }
 
     @Test
     void shouldFallbackInvalidSortFieldAndOrder() {
         SortRequestParams params = SortRequestParams.of(
-                "created_at",
+                "createdAt",
                 "invalid",
-                "updated_at",
-                Set.of("updated_at", "job_name", "id"));
+                "updatedAt",
+                Set.of("updatedAt", "jobName", "id"));
 
-        assertThat(params.sort()).isEqualTo("updated_at");
+        assertThat(params.sort()).isEqualTo("updatedAt");
         assertThat(params.order()).isEqualTo("desc");
         assertThat(params.isAscending()).isFalse();
     }

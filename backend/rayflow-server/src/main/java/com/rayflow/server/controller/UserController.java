@@ -41,7 +41,7 @@ public class UserController {
     @Operation(summary = "获取用户列表", operationId = "listUsers")
     @GetMapping
     public R<PageResponse<TenantUserResponse>> list(
-            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "10") int size,
             @RequestParam(name = "keyword", required = false) String keyword) {

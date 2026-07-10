@@ -455,8 +455,8 @@ export function JobOpsView({
       setMigrateJobName('');
       onRefresh();
     },
-    onError: (error: any) => {
-      toast.error(error.message || '迁移作业失败');
+    onError: (error: unknown) => {
+      toast.error(error instanceof Error ? error.message : '迁移作业失败');
     },
   });
 
@@ -481,7 +481,7 @@ export function JobOpsView({
     ];
   }, [clusterList]);
 
-  const channels = useListNotificationChannels({ is_pager: 0 }, { query: { enabled: hasToken } });
+  const channels = useListNotificationChannels({ isPager: 0 }, { query: { enabled: hasToken } });
   const channelMap = useMemo(() => {
     const map = new Map<number, string>();
     (channels.data?.list ?? []).forEach((channel) => {
@@ -579,7 +579,7 @@ export function JobOpsView({
                   </th>
                 ) : null}
                 <th className="px-5 py-2 font-semibold">
-                  <SortHeader field="job_name" label="作业名称" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
+                  <SortHeader field="jobName" label="作业名称" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>
                 <th className="px-5 py-2 font-semibold">
                   <ColumnFilterHeader
@@ -611,7 +611,7 @@ export function JobOpsView({
                   />
                 </th>
                 <th className="px-5 py-2 font-semibold">
-                  <SortHeader field="updated_at" label="更新时间" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
+                  <SortHeader field="updatedAt" label="更新时间" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>
                 <th className="px-5 py-2 font-semibold">Flink UI</th>
                 <th className="px-5 py-2 text-right font-semibold">操作</th>

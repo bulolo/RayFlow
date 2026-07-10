@@ -78,7 +78,7 @@ export function SchedulerWorkspace() {
   const queryClient = useQueryClient();
   const channelsQuery = useListNotificationChannels();
   const channelsList = channelsQuery.data?.list ?? [];
-  const flinkJobsQuery = useListFlinkJobs({ is_pager: 0, page: 1, size: 100 });
+  const flinkJobsQuery = useListFlinkJobs({ isPager: 0, page: 1, size: 100 });
   const atomicJobs = (flinkJobsQuery.data?.list ?? []).map(toAtomicJob).filter((job): job is NonNullable<typeof job> => Boolean(job));
   const updateDefinitionMutation = useUpdateSchedulerWorkflowDefinition();
   const runWorkflowMutation = useRunSchedulerWorkflow();
@@ -346,7 +346,7 @@ export function SchedulerWorkspace() {
     setExecutionLogRows([]);
     try {
       const executions = await listSchedulerExecutions({
-        is_pager: 1,
+        isPager: 1,
         page: 1,
         size: 20,
         workflowId: workflow.id,
@@ -428,7 +428,7 @@ export function SchedulerWorkspace() {
       for (let index = 0; index < 600; index += 1) {
         if (!isCurrentPoll()) return;
         const executions = await listSchedulerExecutions({
-          is_pager: 1,
+          isPager: 1,
           page: 1,
           size: 10,
           workflowId: workflow.id,

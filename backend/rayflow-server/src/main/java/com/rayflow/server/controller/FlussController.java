@@ -37,8 +37,8 @@ public class FlussController {
     @Operation(summary = "获取 Topic 列表", operationId = "listFlussTopics")
     @GetMapping
     public R<PageResponse<FlussTopicResponse>> list(
-            @RequestParam(name = "cluster_id", required = false) Long clusterId,
-            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(name = "clusterId", required = false) Long clusterId,
+            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);

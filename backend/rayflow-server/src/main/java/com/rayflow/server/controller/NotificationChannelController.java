@@ -33,7 +33,7 @@ public class NotificationChannelController {
     @Operation(summary = "获取当前组织告警渠道列表", operationId = "listNotificationChannels")
     @GetMapping
     public R<PageResponse<NotificationChannelResponse>> list(
-            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "10") int size,
             @RequestParam(name = "keyword", required = false) String keyword) {

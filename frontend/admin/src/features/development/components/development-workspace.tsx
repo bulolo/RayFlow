@@ -184,19 +184,19 @@ export function DevelopmentWorkspace({
   }, [controlledSelectedJobId, onSelectedJobChange]);
 
   const clusters = useListFlinkRuntimes(undefined, { query: { enabled: hasToken } });
-  const jobs = useListFlinkJobs({ is_pager: 0, page: 1, size: 100 }, { query: { enabled: hasToken } });
+  const jobs = useListFlinkJobs({ isPager: 0, page: 1, size: 100 }, { query: { enabled: hasToken } });
   const opsJobs = useListFlinkJobs(
     {
-      is_pager: 1,
+      isPager: 1,
       page: opsPage,
       size: opsPageSize,
-      job_name: debouncedOpsJobNameKeyword.trim() || undefined,
-      job_tags: debouncedOpsTagKeyword.trim() || undefined,
+      jobName: debouncedOpsJobNameKeyword.trim() || undefined,
+      jobTags: debouncedOpsTagKeyword.trim() || undefined,
       status: opsStatusParam(opsStatusFilter),
-      job_type: opsTypeFilter === 'all' ? undefined : opsTypeFilter,
-      runtime_mode: opsModeFilter === 'all' ? undefined : opsModeFilter,
-      sort_by: opsSortField,
-      sort_order: opsSortOrder,
+      jobType: opsTypeFilter === 'all' ? undefined : opsTypeFilter,
+      runtimeMode: opsModeFilter === 'all' ? undefined : opsModeFilter,
+      sort: opsSortField,
+      order: opsSortOrder,
     },
     { query: { enabled: hasToken && viewMode === 'ops', placeholderData: keepPreviousData } },
   );

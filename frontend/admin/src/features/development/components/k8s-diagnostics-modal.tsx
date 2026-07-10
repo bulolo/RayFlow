@@ -21,7 +21,7 @@ export function K8sDiagnosticsModal({ job, onClose, open, row }: {
   row: FlinkJobExecutionResponse | null;
 }) {
   const [activeTab, setActiveTab] = useState<DiagnosticsTab>('overview');
-  const diagnostics = useGetFlinkK8sDiagnostics(job?.id ?? 0, { execution_id: row?.id }, {
+  const diagnostics = useGetFlinkK8sDiagnostics(job?.id ?? 0, { executionId: row?.id }, {
     query: { enabled: open && Boolean(job?.id && row?.id), refetchOnMount: 'always' },
   });
   const data = diagnostics.data;

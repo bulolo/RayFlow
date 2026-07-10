@@ -884,6 +884,11 @@ export interface FlinkJobVersionResponse {
   createdAt?: string;
 }
 
+export interface StreamParkMigrateRequest {
+  jobName: string;
+  clusterId?: number;
+}
+
 export interface FlinkJarResourceResponse {
   id?: number;
   resourceName?: string;
@@ -919,7 +924,7 @@ export interface LoginResponse {
 }
 
 export interface Pagination {
-  is_pager?: number;
+  isPager?: number;
   page?: number;
   size?: number;
   total?: number;
@@ -1633,7 +1638,7 @@ export type DeleteFlinkJarResource400 = { [key: string]: unknown };
 export type DeleteFlinkJarResource500 = { [key: string]: unknown };
 
 export type ListVariablesParams = {
-is_pager?: number;
+isPager?: number;
 page?: number;
 size?: number;
 };
@@ -1647,7 +1652,7 @@ export type CreateVariable400 = { [key: string]: unknown };
 export type CreateVariable500 = { [key: string]: unknown };
 
 export type ListUsersParams = {
-is_pager?: number;
+isPager?: number;
 page?: number;
 size?: number;
 keyword?: string;
@@ -1664,7 +1669,7 @@ export type CreateUser400 = { [key: string]: unknown };
 export type CreateUser500 = { [key: string]: unknown };
 
 export type ListStarRocksConnectionsParams = {
-is_pager?: number;
+isPager?: number;
 page?: number;
 size?: number;
 };
@@ -1694,7 +1699,7 @@ export type ExecuteStarRocksDdl400 = { [key: string]: unknown };
 export type ExecuteStarRocksDdl500 = { [key: string]: unknown };
 
 export type ListSchedulerWorkflowsParams = {
-is_pager?: number;
+isPager?: number;
 page?: number;
 size?: number;
 keyword?: string;
@@ -1726,7 +1731,7 @@ export type CancelSchedulerExecution400 = { [key: string]: unknown };
 export type CancelSchedulerExecution500 = { [key: string]: unknown };
 
 export type ListPlatformTenantsParams = {
-is_pager?: number;
+isPager?: number;
 page?: number;
 size?: number;
 keyword?: string;
@@ -1741,7 +1746,7 @@ export type CreatePlatformTenant400 = { [key: string]: unknown };
 export type CreatePlatformTenant500 = { [key: string]: unknown };
 
 export type ListPaimonCatalogsParams = {
-is_pager?: number;
+isPager?: number;
 page?: number;
 size?: number;
 };
@@ -1761,7 +1766,7 @@ export type CheckPaimonCatalog400 = { [key: string]: unknown };
 export type CheckPaimonCatalog500 = { [key: string]: unknown };
 
 export type ListNotificationChannelsParams = {
-is_pager?: number;
+isPager?: number;
 page?: number;
 size?: number;
 keyword?: string;
@@ -1788,8 +1793,8 @@ export type TestImageRegistryConfig400 = { [key: string]: unknown };
 export type TestImageRegistryConfig500 = { [key: string]: unknown };
 
 export type ListFlussTopicsParams = {
-cluster_id?: number;
-is_pager?: number;
+clusterId?: number;
+isPager?: number;
 page?: number;
 size?: number;
 };
@@ -1805,7 +1810,7 @@ export type CreateFlussTopic400 = { [key: string]: unknown };
 export type CreateFlussTopic500 = { [key: string]: unknown };
 
 export type ListFlussClustersParams = {
-is_pager?: number;
+isPager?: number;
 page?: number;
 size?: number;
 };
@@ -1833,7 +1838,7 @@ export type ExecuteFlinkSqlPreview400 = { [key: string]: unknown };
 export type ExecuteFlinkSqlPreview500 = { [key: string]: unknown };
 
 export type ListFlinkRuntimesParams = {
-is_pager?: number;
+isPager?: number;
 page?: number;
 size?: number;
 };
@@ -1853,17 +1858,17 @@ export type CheckFlinkRuntime400 = { [key: string]: unknown };
 export type CheckFlinkRuntime500 = { [key: string]: unknown };
 
 export type ListFlinkJobsParams = {
-is_pager?: number;
+isPager?: number;
 page?: number;
 size?: number;
 keyword?: string;
-job_name?: string;
-job_tags?: string;
+jobName?: string;
+jobTags?: string;
 status?: string;
-job_type?: string;
-runtime_mode?: string;
-sort_by?: string;
-sort_order?: string;
+jobType?: string;
+runtimeMode?: string;
+sort?: string;
+order?: string;
 };
 
 export type ListFlinkJobs400 = { [key: string]: unknown };
@@ -1900,8 +1905,12 @@ export type RetryFlinkJobVersionImageBuild400 = { [key: string]: unknown };
 
 export type RetryFlinkJobVersionImageBuild500 = { [key: string]: unknown };
 
+export type MigrateStreamParkJob400 = { [key: string]: unknown };
+
+export type MigrateStreamParkJob500 = { [key: string]: unknown };
+
 export type ListFlinkJarResourcesParams = {
-is_pager?: number;
+isPager?: number;
 page?: number;
 size?: number;
 };
@@ -1942,7 +1951,7 @@ export type Login400 = { [key: string]: unknown };
 export type Login500 = { [key: string]: unknown };
 
 export type ListMyTenantsParams = {
-is_pager?: number;
+isPager?: number;
 page?: number;
 size?: number;
 keyword?: string;
@@ -2005,7 +2014,7 @@ export type ListSchedulerWorkflowVersions400 = { [key: string]: unknown };
 export type ListSchedulerWorkflowVersions500 = { [key: string]: unknown };
 
 export type ListSchedulerExecutionsParams = {
-is_pager?: number;
+isPager?: number;
 page?: number;
 size?: number;
 workflowId?: number;
@@ -2106,7 +2115,7 @@ export type ListFlinkSavepoints400 = { [key: string]: unknown };
 export type ListFlinkSavepoints500 = { [key: string]: unknown };
 
 export type GetFlinkK8sDiagnosticsParams = {
-execution_id?: number;
+executionId?: number;
 };
 
 export type GetFlinkK8sDiagnostics400 = { [key: string]: unknown };

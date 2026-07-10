@@ -46,7 +46,7 @@ public class SchedulerWorkflowController {
     @Operation(summary = "查询调度工作流列表", operationId = "listSchedulerWorkflows")
     @GetMapping("/workflows")
     public R<PageResponse<SchedulerWorkflowResponse>> listWorkflows(
-            @RequestParam(name = "is_pager", defaultValue = "1") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "1") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size,
             @RequestParam(name = "keyword", required = false) String keyword,
@@ -128,10 +128,10 @@ public class SchedulerWorkflowController {
     @Operation(summary = "查询调度运行实例", operationId = "listSchedulerExecutions")
     @GetMapping("/executions")
     public R<PageResponse<SchedulerExecutionResponse>> listExecutions(
-            @RequestParam(name = "is_pager", defaultValue = "1") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "1") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size,
-            @RequestParam(name = "workflow_id", required = false) Long workflowId,
+            @RequestParam(name = "workflowId", required = false) Long workflowId,
             @RequestParam(name = "status", required = false) String status) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         if (!pagination.isPaged()) {

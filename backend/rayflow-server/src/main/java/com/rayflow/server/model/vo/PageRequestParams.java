@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 /**
  * Common query pagination contract.
  *
- * is_pager=1 means paged query; any other value means list-all query.
+ * isPager=1 means paged query; any other value means list-all query.
  */
 public final class PageRequestParams {
 

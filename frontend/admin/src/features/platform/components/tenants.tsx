@@ -50,7 +50,7 @@ export function Tenants() {
   const [form, setForm] = useState<TenantForm>(emptyForm);
 
   const tenants = useListPlatformTenants(
-    { is_pager: 1, keyword: keyword.trim() || undefined, page, size: pageSize },
+    { isPager: 1, keyword: keyword.trim() || undefined, page, size: pageSize },
     { query: { enabled: authenticated && isPlatformSuperAdmin(user) } },
   );
   const createTenant = useCreatePlatformTenant();

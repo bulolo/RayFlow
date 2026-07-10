@@ -60,6 +60,8 @@ import type {
   ListFlinkJobsParams,
   ListFlinkSavepoints400,
   ListFlinkSavepoints500,
+  MigrateStreamParkJob400,
+  MigrateStreamParkJob500,
   PageResponseFlinkJobResponse,
   PublishFlinkJob400,
   PublishFlinkJob500,
@@ -68,6 +70,7 @@ import type {
   SavepointRequest,
   StartFlinkJob400,
   StartFlinkJob500,
+  StreamParkMigrateRequest,
   TriggerFlinkSavepoint400,
   TriggerFlinkSavepoint500,
   UpdateFlinkJob200,
@@ -937,6 +940,76 @@ export const useRetryFlinkJobVersionImageBuild = <TError = RetryFlinkJobVersionI
         TContext
       > => {
       return useMutation(getRetryFlinkJobVersionImageBuildMutationOptions(options), queryClient);
+    }
+    export const getMigrateStreamParkJobUrl = () => {
+
+
+
+
+  return `/api/flink/jobs/migrate-streampark`
+}
+
+/**
+ * @summary 从 StreamPark 迁移/同步作业
+ */
+export const migrateStreamParkJob = async (streamParkMigrateRequest: StreamParkMigrateRequest, options?: RequestInit): Promise<FlinkJobResponse> => {
+
+  return customFetch<FlinkJobResponse>(getMigrateStreamParkJobUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(streamParkMigrateRequest)
+  }
+);}
+
+
+
+
+
+export const getMigrateStreamParkJobMutationOptions = <TError = MigrateStreamParkJob400 | MigrateStreamParkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof migrateStreamParkJob>>, TError,{data: StreamParkMigrateRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof migrateStreamParkJob>>, TError,{data: StreamParkMigrateRequest}, TContext> => {
+
+const mutationKey = ['migrateStreamParkJob'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof migrateStreamParkJob>>, {data: StreamParkMigrateRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  migrateStreamParkJob(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MigrateStreamParkJobMutationResult = NonNullable<Awaited<ReturnType<typeof migrateStreamParkJob>>>
+    export type MigrateStreamParkJobMutationBody = StreamParkMigrateRequest
+    export type MigrateStreamParkJobMutationError = MigrateStreamParkJob400 | MigrateStreamParkJob500
+
+    /**
+ * @summary 从 StreamPark 迁移/同步作业
+ */
+export const useMigrateStreamParkJob = <TError = MigrateStreamParkJob400 | MigrateStreamParkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof migrateStreamParkJob>>, TError,{data: StreamParkMigrateRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof migrateStreamParkJob>>,
+        TError,
+        {data: StreamParkMigrateRequest},
+        TContext
+      > => {
+      return useMutation(getMigrateStreamParkJobMutationOptions(options), queryClient);
     }
     export const getListFlinkJobVersionsUrl = (id: number,) => {
 

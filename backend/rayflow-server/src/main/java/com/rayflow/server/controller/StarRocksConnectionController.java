@@ -48,7 +48,7 @@ public class StarRocksConnectionController {
     @Operation(summary = "获取 StarRocks 连接列表", operationId = "listStarRocksConnections")
     @GetMapping
     public R<PageResponse<StarRocksConnectionResponse>> list(
-            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);

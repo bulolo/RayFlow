@@ -93,7 +93,7 @@ export function DevelopmentModals({
   updatePending: boolean;
 }) {
   const hasToken = useAuthStore((state) => state.authenticated);
-  const channels = useListNotificationChannels({ is_pager: 0 }, { query: { enabled: hasToken } });
+  const channels = useListNotificationChannels({ isPager: 0 }, { query: { enabled: hasToken } });
   const channelOptions = useMemo(
     () => [
       { label: '不启用告警渠道', value: '' },

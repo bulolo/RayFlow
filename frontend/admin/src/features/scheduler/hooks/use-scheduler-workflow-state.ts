@@ -36,7 +36,7 @@ export function useSchedulerWorkflowState({
   const [workflowToConfig, setWorkflowToConfig] = useState<Workflow | null>(null);
   const [workflowToDelete, setWorkflowToDelete] = useState<Workflow | null>(null);
   const workflowsQuery = useListSchedulerWorkflows({
-    is_pager: 1,
+    isPager: 1,
     keyword: workflowKeyword || undefined,
     page: workflowPage,
     size: workflowPageSize,

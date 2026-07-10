@@ -56,16 +56,16 @@ public class FlinkJobController {
     @Operation(summary = "分页查询作业列表", operationId = "listFlinkJobs")
     @GetMapping("/jobs")
     public R<PageResponse<FlinkJobResponse>> list(
-            @RequestParam(name = "is_pager", defaultValue = "1") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "1") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size,
             @RequestParam(name = "keyword", required = false) String keyword,
-            @RequestParam(name = "job_name", required = false) String jobName,
-            @RequestParam(name = "job_tags", required = false) String jobTags,
+            @RequestParam(name = "jobName", required = false) String jobName,
+            @RequestParam(name = "jobTags", required = false) String jobTags,
             @RequestParam(name = "status", required = false) String status,
-            @RequestParam(name = "job_type", required = false) String jobType,
-            @RequestParam(name = "runtime_mode", required = false) String runtimeMode,
-            @RequestParam(name = "sort", defaultValue = "updated_at") String sort,
+            @RequestParam(name = "jobType", required = false) String jobType,
+            @RequestParam(name = "runtimeMode", required = false) String runtimeMode,
+            @RequestParam(name = "sort", defaultValue = "updatedAt") String sort,
             @RequestParam(name = "order", defaultValue = "desc") String order) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         if (!pagination.isPaged()) {
@@ -137,7 +137,7 @@ public class FlinkJobController {
     @GetMapping("/jobs/{id}/k8s-diagnostics")
     public R<FlinkK8sDiagnosticsResponse> getK8sDiagnostics(
             @PathVariable Long id,
-            @RequestParam(name = "execution_id", required = false) Long executionId) {
+            @RequestParam(name = "executionId", required = false) Long executionId) {
         return R.ok(flinkJobService.getK8sDiagnostics(id, executionId));
     }
 

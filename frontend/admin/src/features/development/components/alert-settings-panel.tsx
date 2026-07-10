@@ -15,7 +15,7 @@ export function AlertSettingsPanel({
   onChange: (value: FlinkJobRequest) => void;
 }) {
   const hasToken = useAuthStore((state) => state.authenticated);
-  const channels = useListNotificationChannels({ is_pager: 0 }, { query: { enabled: hasToken, refetchOnMount: 'always' } });
+  const channels = useListNotificationChannels({ isPager: 0 }, { query: { enabled: hasToken, refetchOnMount: 'always' } });
   const enabledChannels = useMemo(
     () => (channels.data?.list ?? []).filter((channel) => channel.enabled !== false && channel.id),
     [channels.data?.list],

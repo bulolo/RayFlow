@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 export type OpsStatusFilter = 'all' | 'running' | 'abnormal' | 'created' | 'canceled' | 'finished';
 export type OpsTypeFilter = 'all' | 'SQL' | 'JAR' | 'PYTHON';
 export type OpsModeFilter = 'all' | 'STREAMING' | 'BATCH';
-export type OpsSortField = 'job_name' | 'updated_at';
+export type OpsSortField = 'jobName' | 'updatedAt';
 export type OpsSortOrder = 'asc' | 'desc';
 
 export function useDevelopmentOpsState() {
@@ -19,7 +19,7 @@ export function useDevelopmentOpsState() {
   const [opsModeFilter, setOpsModeFilter] = useState<OpsModeFilter>('all');
   const [opsPage, setOpsPage] = useState(1);
   const [opsPageSize, setOpsPageSize] = useState(10);
-  const [opsSortField, setOpsSortField] = useState<OpsSortField>('updated_at');
+  const [opsSortField, setOpsSortField] = useState<OpsSortField>('updatedAt');
   const [opsSortOrder, setOpsSortOrder] = useState<OpsSortOrder>('desc');
   const [selectedOpsJobIds, setSelectedOpsJobIds] = useState<number[]>([]);
 
@@ -77,7 +77,7 @@ export function useDevelopmentOpsState() {
       setOpsSortOrder((current) => current === 'asc' ? 'desc' : 'asc');
     } else {
       setOpsSortField(field);
-      setOpsSortOrder(field === 'job_name' ? 'asc' : 'desc');
+      setOpsSortOrder(field === 'jobName' ? 'asc' : 'desc');
     }
     setOpsPage(1);
     setSelectedOpsJobIds([]);

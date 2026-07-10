@@ -40,7 +40,7 @@ public class ClusterController {
     @Operation(summary = "获取运行时列表", operationId = "listFlinkRuntimes")
     @GetMapping
     public R<PageResponse<FlinkClusterResponse>> list(
-            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);

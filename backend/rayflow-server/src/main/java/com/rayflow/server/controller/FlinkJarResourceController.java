@@ -37,7 +37,7 @@ public class FlinkJarResourceController {
     @Operation(summary = "获取 Flink JAR 资源列表", operationId = "listFlinkJarResources")
     @GetMapping
     public R<PageResponse<FlinkJarResourceResponse>> list(
-            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
@@ -67,9 +67,9 @@ public class FlinkJarResourceController {
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public R<FlinkJarResourceResponse> upload(
             @RequestPart("file") MultipartFile file,
-            @RequestParam(name = "resource_name", required = false) String resourceName,
-            @RequestParam(name = "resource_version", required = false) String resourceVersion,
-            @RequestParam(name = "compatible_flink_version", required = false, defaultValue = "2.x") String compatibleFlinkVersion,
+            @RequestParam(name = "resourceName", required = false) String resourceName,
+            @RequestParam(name = "resourceVersion", required = false) String resourceVersion,
+            @RequestParam(name = "compatibleFlinkVersion", required = false, defaultValue = "2.x") String compatibleFlinkVersion,
             @RequestParam(name = "status", required = false, defaultValue = "ACTIVE") String status) {
         FlinkJarResource resource = new FlinkJarResource();
         resource.setResourceName(resourceName);

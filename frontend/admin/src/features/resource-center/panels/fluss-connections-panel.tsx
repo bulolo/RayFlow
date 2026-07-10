@@ -33,7 +33,7 @@ import { toast } from 'sonner';
 
 export function FlussConnectionsPanel() {
   const clusters = useListFlussClusters(undefined, { query: { refetchOnMount: 'always' } });
-  const topics = useListFlussTopics({ is_pager: 0, page: 1, size: 500 }, { query: { refetchOnMount: 'always' } });
+  const topics = useListFlussTopics({ isPager: 0, page: 1, size: 500 }, { query: { refetchOnMount: 'always' } });
   const createCluster = useCreateFlussCluster();
   const updateCluster = useUpdateFlussCluster();
   const deleteCluster = useDeleteFlussCluster();

@@ -2,7 +2,9 @@ package com.rayflow.server.model.vo;
 
 import org.springframework.util.StringUtils;
 
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -28,9 +30,14 @@ public final class SortRequestParams {
             Set<String> allowedSortFields) {
         String normalizedDefault = normalizeField(defaultSort);
         String normalizedSort = normalizeField(sort);
-        String effectiveSort = allowedSortFields.contains(normalizedSort)
-                ? normalizedSort
-                : normalizedDefault;
+        Map<String, String> allowedFields = new LinkedHashMap<>();
+        for (String field : allowedSortFields) {
+            allowedFields.put(normalizeField(field), field);
+        }
+        String effectiveSort = allowedFields.getOrDefault(
+                normalizedSort,
+                allowedFields.getOrDefault(normalizedDefault, defaultSort)
+        );
         String effectiveOrder = ASC.equalsIgnoreCase(order) ? ASC : DESC;
         return new SortRequestParams(effectiveSort, effectiveOrder);
     }
@@ -48,7 +55,7 @@ public final class SortRequestParams {
     }
 
     public boolean isSort(String field) {
-        return sort.equals(normalizeField(field));
+        return normalizeField(sort).equals(normalizeField(field));
     }
 
     private static String normalizeField(String value) {

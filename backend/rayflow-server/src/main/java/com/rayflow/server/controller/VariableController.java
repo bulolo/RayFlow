@@ -32,7 +32,7 @@ public class VariableController {
     @Operation(summary = "获取当前组织变量列表", operationId = "listVariables")
     @GetMapping
     public R<PageResponse<VariableResponse>> list(
-            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);

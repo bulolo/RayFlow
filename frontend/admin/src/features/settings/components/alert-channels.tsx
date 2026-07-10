@@ -63,7 +63,7 @@ export function AlertChannels() {
   const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState('');
   const { data, isLoading, isFetching, refetch } = useListNotificationChannels({
-    is_pager: 1,
+    isPager: 1,
     keyword: keyword.trim() || undefined,
     page,
     size: pageSize,

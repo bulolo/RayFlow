@@ -35,7 +35,7 @@ public class TenantController {
     @Operation(summary = "获取当前用户的组织列表", operationId = "listMyTenants")
     @GetMapping("/api/tenants/my")
     public R<PageResponse<TenantResponse>> myTenants(
-            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "10") int size,
             @RequestParam(name = "keyword", required = false) String keyword) {
@@ -57,7 +57,7 @@ public class TenantController {
     @GetMapping("/api/platform/tenants")
     @RequirePlatformAdmin
     public R<PageResponse<TenantResponse>> listPlatformTenants(
-            @RequestParam(name = "is_pager", defaultValue = "0") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "10") int size,
             @RequestParam(name = "keyword", required = false) String keyword) {
