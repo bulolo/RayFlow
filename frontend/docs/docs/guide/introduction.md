@@ -62,5 +62,5 @@ RayFlow 的定位是把这些操作收敛为产品化流程：**开发作业、�
 ## 当前边界
 
 - 定时调度暂不作为第一阶段重点，当前任务调度优先保证手动触发和异步串行执行闭环。
-- K8s Application Runtime 保留模型和入口，但主闭环仍以 Standalone Session 和内置运行时为主。
+- K8s Application Runtime 通过 Flink Kubernetes Operator 支持镜像发布、独立执行、状态同步、Savepoint、诊断、取消和资源回收。
 - Paimon 数据预览依赖 Flink SQL Gateway；元数据浏览优先使用 Paimon Java API。

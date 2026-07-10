@@ -15,6 +15,7 @@ import type { DevelopmentConfirmDialogState } from '@/features/development/types
 import { defaultSql, emptyJobForm } from '@/features/development/lib/job-forms';
 import { getErrorMessage } from '@/lib/error-message';
 import type { ExtendedFlinkJob } from '@/types/extended';
+import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 
 type MutationWithId = {
   mutateAsync: (input: { id: number }) => Promise<unknown>;
@@ -214,7 +215,7 @@ export function useDevelopmentJobActions({
 
   async function handleRun() {
     if (!selectedJob?.id) return { errorMessage: '请先选择作业', job: null };
-    if (draft.submitType === 'K8S_APPLICATION' || draft.executionMode === 'k8s-application') {
+    if (isK8sApplicationJob(draft)) {
       const errorMessage = 'K8s Application 运行调试需要先发布版本并等待镜像构建完成';
       toast.error(errorMessage);
       return { errorMessage, job: null };

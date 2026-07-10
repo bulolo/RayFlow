@@ -310,7 +310,6 @@ if [[ -n "$jar_files" ]]; then
 fi
 
 ensure_env_value "RAYFLOW_FLINK_VERSION" "$RAYFLOW_FLINK_VERSION"
-ensure_env_value "RAYFLOW_FLINK_IMAGE" "flink:$RAYFLOW_FLINK_VERSION"
 ensure_env_value "RAYFLOW_FLINK_LIB_DIR" "./${RAYFLOW_FLINK_LIB_DIR#./}"
 ensure_env_value "RAYFLOW_PAIMON_VERSION" "$RAYFLOW_PAIMON_VERSION"
 ensure_env_value "RAYFLOW_PAIMON_FLINK_MINOR" "$RAYFLOW_PAIMON_FLINK_MINOR"

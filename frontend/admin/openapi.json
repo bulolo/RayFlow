@@ -7394,6 +7394,9 @@
           "description": {
             "type": "string"
           },
+          "tenantRole": {
+            "type": "string"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -8231,12 +8234,12 @@
           "results": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/FlinkSqlValidateResponseStatementResult"
+              "$ref": "#/components/schemas/StatementResult"
             }
           }
         }
       },
-      "FlinkSqlValidateResponseStatementResult": {
+      "StatementResult": {
         "type": "object",
         "properties": {
           "index": {
@@ -9994,6 +9997,31 @@
             "type": "string"
           },
           "errorLog": {
+            "type": "string"
+          },
+          "runtimeClusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "operatorStatusSnapshot": {
+            "type": "string"
+          },
+          "cleanupStatus": {
+            "type": "string"
+          },
+          "cleanupAfter": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cleanupAttempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cleanupCompletedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cleanupError": {
             "type": "string"
           },
           "startTime": {

@@ -12,10 +12,10 @@ import {
 } from '@/features/development/lib/job-command-preview';
 import { runtimeModeLabel, submitTypeLabel } from '@/features/development/lib/job-labels';
 import { InfoRow } from '@/features/development/components/job-editor-shared';
-import { useAuthTokenState } from '@/hooks/use-auth-token-state';
+import { useAuthStore } from '@/stores/auth-store';
 
 export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
-  const hasToken = useAuthTokenState();
+  const hasToken = useAuthStore((state) => state.authenticated);
   const [copied, setCopied] = useState(false);
   const jarResources = useListFlinkJarResources(undefined, { query: { enabled: hasToken, refetchOnMount: 'always' } });
   const dependencyIds = useMemo(

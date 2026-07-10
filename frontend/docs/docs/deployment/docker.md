@@ -31,7 +31,7 @@ make dev-up-website
 | Docs | `rayflow_docs_dev` | `http://localhost:8003` |
 | PostgreSQL | `rayflow_postgres_dev` | `localhost:5433` |
 | Redis | `rayflow_redis_dev` | `localhost:6379` |
-| RustFS | `rayflow_rustfs_dev` | API `localhost:9010` / Console `localhost:9011` |
+| RustFS | `rayflow_rustfs_dev` | API `localhost:9000` / Console `localhost:9001` |
 | Flink | `rayflow_flink_dev` | REST `localhost:8081` / SQL Gateway `localhost:8083` |
 
 ## Flink/Paimon 依赖
@@ -91,7 +91,7 @@ http://rustfs:9000
 宿主机访问 RustFS：
 
 ```text
-http://localhost:9010
+http://localhost:9000
 ```
 
 ## 停止和清理
@@ -114,13 +114,13 @@ make dev-clean
 
 如果生产使用外部 S3/MinIO/RustFS，可以移除 Compose 内置 RustFS 服务，但 Bucket 需要提前创建。
 
-生产 Compose 默认只把 RustFS API、RustFS Console、Flink REST、Flink SQL Gateway 绑定到 `127.0.0.1`，避免这些管理端口直接暴露到外部网络。如果需要让其他机器或外部 K8s Pod 访问这些端口，在 `deploy/.env` 中设置对应监听地址：
+生产 Compose 中 RustFS 默认使用官方端口：S3 API `9000`、Console `9001`，并和 Flink REST、Flink SQL Gateway 一样默认只绑定到 `127.0.0.1`。如需让其他机器访问，在 `deploy/.env` 中设置对应监听地址：
 
-```env
-RAYFLOW_RUSTFS_API_BIND=0.0.0.0
-RAYFLOW_RUSTFS_CONSOLE_BIND=0.0.0.0
+```dotenv
 RAYFLOW_FLINK_REST_BIND=0.0.0.0
 RAYFLOW_FLINK_SQL_GATEWAY_BIND=0.0.0.0
+RAYFLOW_RUSTFS_API_BIND=<受控内网IP>
+RAYFLOW_RUSTFS_CONSOLE_BIND=<受控内网IP>
 ```
 
 `0.0.0.0` 表示监听所有网卡；如果只希望内网访问，也可以填具体内网 IP。

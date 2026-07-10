@@ -1,6 +1,7 @@
 package com.rayflow.server.service.submit;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
@@ -8,6 +9,8 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.service.ImageRegistryConfigService;
+import com.rayflow.server.service.FlinkK8sMode;
+import com.rayflow.server.security.SecretCipher;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
 import io.fabric8.kubernetes.api.model.ContainerStatus;
 import io.fabric8.kubernetes.api.model.Pod;
@@ -26,6 +29,7 @@ import org.springframework.util.StringUtils;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -50,6 +54,7 @@ public class K8sOperatorApplicationSubmitter {
 
     private final ObjectMapper objectMapper;
     private final ImageRegistryConfigService imageRegistryConfigService;
+    private final SecretCipher secretCipher;
 
     @Value("${rayflow.artifact.s3.k8s-endpoint:}")
     private String artifactS3Endpoint;
@@ -88,6 +93,41 @@ public class K8sOperatorApplicationSubmitter {
         }
     }
 
+    public void preflight(FlinkCluster cluster) {
+        String namespace = namespace(cluster);
+        try (KubernetesClient client = client(cluster)) {
+            if (client.namespaces().withName(namespace).get() == null) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Kubernetes Namespace 不存在: " + namespace);
+            }
+            ensureFlinkDeploymentCrd(client);
+            String flinkVersion = operatorFlinkVersion(cluster);
+            JsonNode crd = objectMapper.valueToTree(client.apiextensions().v1()
+                    .customResourceDefinitions()
+                    .withName(FLINK_DEPLOYMENT_CRD_NAME)
+                    .get());
+            Boolean versionSupported = schemaSupportsFlinkVersion(crd, flinkVersion);
+            if (Boolean.FALSE.equals(versionSupported)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "当前 Flink Operator CRD 不支持 " + flinkVersion + "，请升级 Operator");
+            }
+            String serviceAccount = StringUtils.hasText(cluster.getServiceAccount())
+                    ? cluster.getServiceAccount().trim()
+                    : "default";
+            if (client.serviceAccounts().inNamespace(namespace).withName(serviceAccount).get() == null) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Kubernetes ServiceAccount 不存在: " + serviceAccount);
+            }
+            client.genericKubernetesResources(flinkDeploymentContext()).inNamespace(namespace).list();
+            client.pods().inNamespace(namespace).list();
+            client.secrets().inNamespace(namespace).list();
+            client.genericKubernetesResources(eventContext()).inNamespace(namespace).list();
+            log.info("Kubernetes preflight OK: namespace={}, serviceAccount={}", namespace, serviceAccount);
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Kubernetes 预检失败: " + e.getMessage(), e);
+        }
+    }
+
     public OperatorStatus getStatus(FlinkCluster cluster, String deploymentName) {
         if (!StringUtils.hasText(deploymentName)) {
             return null;
@@ -98,7 +138,9 @@ public class K8sOperatorApplicationSubmitter {
                     .withName(deploymentName)
                     .get();
             if (resource == null) {
-                return new OperatorStatus("CANCELED", "FlinkDeployment 已不存在，按人工取消处理: " + deploymentName);
+                String error = "FlinkDeployment 已不存在，按人工取消处理: " + deploymentName;
+                return new OperatorStatus("CANCELED", error,
+                        operatorStatusSnapshot(deploymentName, null, null, null, error));
             }
             String jobState = stringValue(resource.get("status", "jobStatus", "state"));
             String lifecycleState = stringValue(resource.get("status", "lifecycleState"));
@@ -108,7 +150,10 @@ public class K8sOperatorApplicationSubmitter {
                     stringValue(resource.get("status", "jobStatus", "error")),
                     stringValue(resource.get("status", "reconciliationStatus", "error"))
             );
-            return new OperatorStatus(mapStatus(jobState, lifecycleState, jobManagerDeploymentStatus, error), error);
+            return new OperatorStatus(
+                    mapStatus(jobState, lifecycleState, jobManagerDeploymentStatus, error),
+                    error,
+                    operatorStatusSnapshot(deploymentName, jobState, lifecycleState, jobManagerDeploymentStatus, error));
         } catch (Exception e) {
             log.warn("Failed to read FlinkDeployment status: deployment={}, error={}", deploymentName, e.getMessage());
             return null;
@@ -124,9 +169,167 @@ public class K8sOperatorApplicationSubmitter {
                     .inNamespace(namespace(cluster))
                     .withName(deploymentName)
                     .delete();
+            client.genericKubernetesResources(flinkStateSnapshotContext())
+                    .inNamespace(namespace(cluster))
+                    .withLabel("job-reference.name", deploymentName)
+                    .delete();
         } catch (Exception e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "删除 FlinkDeployment 失败: " + e.getMessage(), e);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "清理 FlinkDeployment/FlinkStateSnapshot 失败: " + e.getMessage(), e);
         }
+    }
+
+    public void deleteAllForJob(FlinkCluster cluster, Long jobId) {
+        if (jobId == null) {
+            return;
+        }
+        try (KubernetesClient client = client(cluster)) {
+            List<GenericKubernetesResource> deployments = client.genericKubernetesResources(flinkDeploymentContext())
+                    .inNamespace(namespace(cluster))
+                    .withLabel("rayflow.io/job-id", String.valueOf(jobId))
+                    .list()
+                    .getItems();
+            java.util.Set<String> deploymentNames = deployments.stream()
+                    .map(GenericKubernetesResource::getMetadata)
+                    .filter(Objects::nonNull)
+                    .map(metadata -> metadata.getName())
+                    .filter(StringUtils::hasText)
+                    .collect(java.util.stream.Collectors.toSet());
+
+            List<GenericKubernetesResource> snapshots = client.genericKubernetesResources(flinkStateSnapshotContext())
+                    .inNamespace(namespace(cluster))
+                    .list()
+                    .getItems();
+            for (GenericKubernetesResource snapshot : snapshots) {
+                String deploymentName = snapshot.getMetadata() == null || snapshot.getMetadata().getLabels() == null
+                        ? null
+                        : snapshot.getMetadata().getLabels().get("job-reference.name");
+                if ((deploymentNames.contains(deploymentName) || deploymentNameBelongsToJob(deploymentName, jobId))
+                        && snapshot.getMetadata() != null
+                        && StringUtils.hasText(snapshot.getMetadata().getName())) {
+                    client.genericKubernetesResources(flinkStateSnapshotContext())
+                            .inNamespace(namespace(cluster))
+                            .withName(snapshot.getMetadata().getName())
+                            .delete();
+                }
+            }
+            client.genericKubernetesResources(flinkDeploymentContext())
+                    .inNamespace(namespace(cluster))
+                    .withLabel("rayflow.io/job-id", String.valueOf(jobId))
+                    .delete();
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "清理 K8s Application 资源失败: " + e.getMessage(), e);
+        }
+    }
+
+    static boolean deploymentNameBelongsToJob(String deploymentName, Long jobId) {
+        return StringUtils.hasText(deploymentName)
+                && jobId != null
+                && Pattern.compile(".*-j" + Pattern.quote(String.valueOf(jobId)) + "(?:-e\\d+)?$")
+                        .matcher(deploymentName)
+                        .matches();
+    }
+
+    @SuppressWarnings("unchecked")
+    public OperatorSavepointTrigger triggerSavepoint(
+            FlinkCluster cluster,
+            String deploymentName,
+            boolean cancelJob) {
+        if (!StringUtils.hasText(deploymentName)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "FlinkDeployment 名称为空，无法触发 Savepoint");
+        }
+        long nonce = System.currentTimeMillis();
+        try (KubernetesClient client = client(cluster)) {
+            GenericKubernetesResource resource = client.genericKubernetesResources(flinkDeploymentContext())
+                    .inNamespace(namespace(cluster))
+                    .withName(deploymentName)
+                    .get();
+            if (resource == null) {
+                throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "FlinkDeployment 不存在: " + deploymentName);
+            }
+            Object specValue = resource.get("spec");
+            Map<String, Object> spec = specValue instanceof Map<?, ?> map
+                    ? new LinkedHashMap<>((Map<String, Object>) map)
+                    : new LinkedHashMap<>();
+            Object jobValue = spec.get("job");
+            Map<String, Object> jobSpec = jobValue instanceof Map<?, ?> map
+                    ? new LinkedHashMap<>((Map<String, Object>) map)
+                    : new LinkedHashMap<>();
+            if (cancelJob) {
+                jobSpec.put("state", "suspended");
+                jobSpec.put("upgradeMode", "savepoint");
+            } else {
+                jobSpec.put("savepointTriggerNonce", nonce);
+            }
+            spec.put("job", jobSpec);
+            resource.setAdditionalProperty("spec", spec);
+            client.genericKubernetesResources(flinkDeploymentContext())
+                    .inNamespace(namespace(cluster))
+                    .resource(resource)
+                    .update();
+            return new OperatorSavepointTrigger(String.valueOf(nonce), cancelJob ? "SUSPENDING" : "TRIGGERED");
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application Savepoint 触发失败: " + e.getMessage(), e);
+        }
+    }
+
+    public OperatorSavepointStatus getLatestSavepoint(FlinkCluster cluster, String deploymentName) {
+        if (!StringUtils.hasText(deploymentName)) {
+            return null;
+        }
+        try (KubernetesClient client = client(cluster)) {
+            GenericKubernetesResource stateSnapshot = client.genericKubernetesResources(flinkStateSnapshotContext())
+                    .inNamespace(namespace(cluster))
+                    .withLabel("job-reference.name", deploymentName)
+                    .list()
+                    .getItems()
+                    .stream()
+                    .filter(snapshot -> "SAVEPOINT".equalsIgnoreCase(
+                            snapshot.getMetadata() == null || snapshot.getMetadata().getLabels() == null
+                                    ? null
+                                    : snapshot.getMetadata().getLabels().get("snapshot.type")))
+                    .max(java.util.Comparator.comparing(snapshot -> Objects.toString(
+                            snapshot.getMetadata() == null ? null : snapshot.getMetadata().getCreationTimestamp(), "")))
+                    .orElse(null);
+            OperatorSavepointStatus snapshotStatus = savepointStatusFromStateSnapshot(stateSnapshot);
+            if (snapshotStatus != null) {
+                return snapshotStatus;
+            }
+
+            GenericKubernetesResource resource = client.genericKubernetesResources(flinkDeploymentContext())
+                    .inNamespace(namespace(cluster))
+                    .withName(deploymentName)
+                    .get();
+            if (resource == null) {
+                return null;
+            }
+            String location = stringValue(resource.get("status", "jobStatus", "savepointInfo", "lastSavepoint", "location"));
+            String nonce = stringValue(resource.get("status", "jobStatus", "savepointInfo", "lastSavepoint", "triggerNonce"));
+            String triggerId = stringValue(resource.get("status", "jobStatus", "savepointInfo", "triggerId"));
+            String status = StringUtils.hasText(location)
+                    ? "COMPLETED"
+                    : StringUtils.hasText(triggerId) ? "TRIGGERING" : "PENDING";
+            return new OperatorSavepointStatus(nonce, location, status);
+        } catch (Exception e) {
+            log.warn("Failed to read Operator savepoint status: deployment={}, error={}", deploymentName, e.getMessage());
+            return null;
+        }
+    }
+
+    static OperatorSavepointStatus savepointStatusFromStateSnapshot(GenericKubernetesResource snapshot) {
+        if (snapshot == null) {
+            return null;
+        }
+        String state = stringValue(snapshot.get("status", "state"));
+        String location = stringValue(snapshot.get("status", "path"));
+        String triggerId = stringValue(snapshot.get("status", "triggerId"));
+        if (!StringUtils.hasText(state) && !StringUtils.hasText(location) && !StringUtils.hasText(triggerId)) {
+            return null;
+        }
+        String normalizedStatus = StringUtils.hasText(state) ? state.trim().toUpperCase(Locale.ROOT) : "PENDING";
+        return new OperatorSavepointStatus(null, location, normalizedStatus);
     }
 
     public FlinkK8sDiagnosticsResponse diagnose(FlinkCluster cluster, String deploymentName, Long jobId) {
@@ -196,7 +399,7 @@ public class K8sOperatorApplicationSubmitter {
     }
 
     private void validate(FlinkJob job, FlinkCluster cluster) {
-        if (!"kubernetes".equalsIgnoreCase(cluster.getClusterType()) || !"application".equalsIgnoreCase(cluster.getDeploymentMode())) {
+        if (!FlinkK8sMode.isApplication(cluster)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 作业必须选择 Kubernetes Application 运行时");
         }
         if (!StringUtils.hasText(job.getApplicationImage())) {
@@ -218,8 +421,7 @@ public class K8sOperatorApplicationSubmitter {
             String imagePullSecretName) {
         Map<String, Object> flinkConfiguration = parseFlinkConfig(job.getFlinkConfig());
         putIfText(flinkConfiguration, "pipeline.name", job.getJobName());
-        putIfText(flinkConfiguration, "state.checkpoints.dir", cluster.getCheckpointDir());
-        putIfText(flinkConfiguration, "state.savepoints.dir", cluster.getSavepointDir());
+        appendJobStorageDirectories(flinkConfiguration, job, cluster);
         putIfText(flinkConfiguration, "kubernetes.rest-service.exposed.type", serviceExposureType(cluster.getServiceExposureType()));
         Integer taskSlots = firstPositive(job.getTaskSlots(), cluster.getDefaultTaskSlots(), 1);
         flinkConfiguration.putIfAbsent("taskmanager.numberOfTaskSlots", String.valueOf(taskSlots));
@@ -227,7 +429,7 @@ public class K8sOperatorApplicationSubmitter {
 
         Map<String, Object> spec = new LinkedHashMap<>();
         spec.put("image", job.getApplicationImage().trim());
-        spec.put("flinkVersion", "v2_0");
+        spec.put("flinkVersion", operatorFlinkVersion(cluster));
         spec.put("mode", "native");
         spec.put("serviceAccount", StringUtils.hasText(cluster.getServiceAccount()) ? cluster.getServiceAccount().trim() : "default");
         spec.put("imagePullPolicy", StringUtils.hasText(cluster.getImagePullPolicy()) ? cluster.getImagePullPolicy().trim() : "IfNotPresent");
@@ -366,13 +568,6 @@ public class K8sOperatorApplicationSubmitter {
         putIfAbsentText(flinkConfiguration, "s3.secret-key", artifactS3SecretKey);
         putIfAbsentText(flinkConfiguration, "s3.region", artifactS3Region);
         flinkConfiguration.putIfAbsent("s3.path.style.access", String.valueOf(artifactS3PathStyle));
-
-        putIfAbsentText(flinkConfiguration, "fs.s3a.endpoint", artifactS3Endpoint);
-        putIfAbsentText(flinkConfiguration, "fs.s3a.access.key", artifactS3AccessKey);
-        putIfAbsentText(flinkConfiguration, "fs.s3a.secret.key", artifactS3SecretKey);
-        putIfAbsentText(flinkConfiguration, "fs.s3a.endpoint.region", artifactS3Region);
-        flinkConfiguration.putIfAbsent("fs.s3a.path.style.access", String.valueOf(artifactS3PathStyle));
-        flinkConfiguration.putIfAbsent("fs.s3a.connection.ssl.enabled", String.valueOf(artifactS3Endpoint.toLowerCase(Locale.ROOT).startsWith("https://")));
     }
 
     private Map<String, Object> parseFlinkConfig(String flinkConfig) {
@@ -404,7 +599,7 @@ public class K8sOperatorApplicationSubmitter {
 
     private KubernetesClient client(FlinkCluster cluster) {
         Config config;
-        String kubeConfigRef = cluster.getKubeConfigRef();
+        String kubeConfigRef = secretCipher.decrypt(cluster.getKubeConfigRef());
         try {
             if (!StringUtils.hasText(kubeConfigRef)) {
                 config = Config.autoConfigure(null);
@@ -434,6 +629,16 @@ public class K8sOperatorApplicationSubmitter {
                 .withVersion("v1beta1")
                 .withKind(FLINK_DEPLOYMENT_KIND)
                 .withPlural("flinkdeployments")
+                .withNamespaced(true)
+                .build();
+    }
+
+    private ResourceDefinitionContext flinkStateSnapshotContext() {
+        return new ResourceDefinitionContext.Builder()
+                .withGroup("flink.apache.org")
+                .withVersion("v1beta1")
+                .withKind("FlinkStateSnapshot")
+                .withPlural("flinkstatesnapshots")
                 .withNamespaced(true)
                 .build();
     }
@@ -631,12 +836,83 @@ public class K8sOperatorApplicationSubmitter {
         if (!StringUtils.hasText(base)) {
             base = "rayflow-job";
         }
-        String suffix = "-j" + job.getId();
+        String suffix = "-j" + job.getId()
+                + (job.getCurrentExecutionId() == null ? "" : "-e" + job.getCurrentExecutionId());
         int maxBaseLength = Math.max(1, 63 - suffix.length());
         if (base.length() > maxBaseLength) {
             base = base.substring(0, maxBaseLength).replaceAll("-+$", "");
         }
         return base + suffix;
+    }
+
+    public String deploymentNameFor(FlinkJob job) {
+        return deploymentName(job);
+    }
+
+    static String operatorFlinkVersion(FlinkCluster cluster) {
+        String version = firstText(cluster.getFlinkVersion(), cluster.getImage());
+        if (!StringUtils.hasText(version)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 运行时缺少 Flink 版本");
+        }
+        java.util.regex.Matcher matcher = Pattern.compile("(?:^|:)(\\d+)\\.(\\d+)").matcher(version);
+        if (!matcher.find()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "无法识别 K8s Application Flink 版本: " + version);
+        }
+        return "v" + matcher.group(1) + "_" + matcher.group(2);
+    }
+
+    static void appendJobStorageDirectories(
+            Map<String, Object> configuration,
+            FlinkJob job,
+            FlinkCluster cluster) {
+        putJobStorageDirectory(
+                configuration,
+                "execution.checkpointing.dir",
+                "state.checkpoints.dir",
+                cluster == null ? null : cluster.getCheckpointDir(),
+                job);
+        putJobStorageDirectory(
+                configuration,
+                "execution.checkpointing.savepoint-dir",
+                "state.savepoints.dir",
+                cluster == null ? null : cluster.getSavepointDir(),
+                job);
+    }
+
+    static String jobStorageDirectory(String baseDirectory, FlinkJob job) {
+        if (!StringUtils.hasText(baseDirectory) || job == null) {
+            return null;
+        }
+        String normalizedName = Normalizer.normalize(
+                        StringUtils.hasText(job.getJobName()) ? job.getJobName() : "rayflow-job",
+                        Normalizer.Form.NFKC)
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}._-]+", "-")
+                .replaceAll("-+", "-")
+                .replaceAll("^[.-]+|[.-]+$", "");
+        if (!StringUtils.hasText(normalizedName)) {
+            normalizedName = "rayflow-job";
+        }
+        if (normalizedName.length() > 80) {
+            normalizedName = normalizedName.substring(0, 80).replaceAll("[.-]+$", "");
+        }
+        String jobDirectory = normalizedName + "-j" + (job.getId() == null ? "unknown" : job.getId());
+        return baseDirectory.trim().replaceAll("/+$", "") + "/" + jobDirectory;
+    }
+
+    private static void putJobStorageDirectory(
+            Map<String, Object> configuration,
+            String currentKey,
+            String legacyKey,
+            String baseDirectory,
+            FlinkJob job) {
+        if (configuration.containsKey(currentKey) || configuration.containsKey(legacyKey)) {
+            return;
+        }
+        String directory = jobStorageDirectory(baseDirectory, job);
+        if (StringUtils.hasText(directory)) {
+            configuration.put(currentKey, directory);
+        }
     }
 
     private static void putIfText(Map<String, Object> map, String key, String value) {
@@ -665,6 +941,38 @@ public class K8sOperatorApplicationSubmitter {
             case "LOAD_BALANCER" -> "LoadBalancer";
             default -> null;
         };
+    }
+
+    private static Boolean schemaSupportsFlinkVersion(JsonNode node, String expected) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        if (node.isObject()) {
+            JsonNode versionNode = node.get("flinkVersion");
+            if (versionNode != null && versionNode.path("enum").isArray()) {
+                for (JsonNode value : versionNode.path("enum")) {
+                    if (expected.equals(value.asText())) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            var fields = node.fields();
+            while (fields.hasNext()) {
+                Boolean result = schemaSupportsFlinkVersion(fields.next().getValue(), expected);
+                if (result != null) {
+                    return result;
+                }
+            }
+        } else if (node.isArray()) {
+            for (JsonNode child : node) {
+                Boolean result = schemaSupportsFlinkVersion(child, expected);
+                if (result != null) {
+                    return result;
+                }
+            }
+        }
+        return null;
     }
 
     private static Map<String, Object> resource(String memory, Double cpu) {
@@ -696,7 +1004,20 @@ public class K8sOperatorApplicationSubmitter {
         return Pattern.compile("\\s+").split(args.trim());
     }
 
-    private static String mapStatus(String jobState, String lifecycleState, String jobManagerDeploymentStatus, String error) {
+    static String mapStatus(String jobState, String lifecycleState, String jobManagerDeploymentStatus, String error) {
+        if (StringUtils.hasText(jobState)) {
+            String normalizedJobState = jobState.trim().toUpperCase(Locale.ROOT);
+            switch (normalizedJobState) {
+                case "FINISHED":
+                    return "FINISHED";
+                case "FAILED", "FAILING", "ERROR":
+                    return "FAILED";
+                case "CANCELED", "CANCELLING":
+                    return "CANCELED";
+                default:
+                    break;
+            }
+        }
         String state = firstText(jobState, lifecycleState, jobManagerDeploymentStatus);
         if (isFatalOperatorError(error) || isFailedState(lifecycleState) || isFailedState(jobManagerDeploymentStatus)) {
             return "FAILED";
@@ -708,9 +1029,31 @@ public class K8sOperatorApplicationSubmitter {
             case "RUNNING", "DEPLOYED", "DEPLOYED_NOT_READY", "STABLE", "RECONCILING", "INITIALIZING", "CREATED" -> "RUNNING";
             case "FINISHED" -> "FINISHED";
             case "FAILED", "FAILING", "ERROR" -> "FAILED";
-            case "CANCELED", "CANCELLING", "SUSPENDED" -> "CANCELED";
+            case "CANCELED", "CANCELLING" -> "CANCELED";
+            case "SUSPENDED" -> "SUSPENDED";
             default -> "RUNNING";
         };
+    }
+
+    private String operatorStatusSnapshot(
+            String deploymentName,
+            String jobState,
+            String lifecycleState,
+            String jobManagerDeploymentStatus,
+            String error) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("deploymentName", deploymentName);
+        snapshot.put("jobState", jobState);
+        snapshot.put("lifecycleState", lifecycleState);
+        snapshot.put("jobManagerDeploymentStatus", jobManagerDeploymentStatus);
+        snapshot.put("error", error);
+        try {
+            return objectMapper.writeValueAsString(snapshot);
+        } catch (Exception e) {
+            log.warn("Failed to serialize operator status snapshot: deployment={}, error={}",
+                    deploymentName, e.getMessage());
+            return null;
+        }
     }
 
     private static boolean isFailedState(String state) {
@@ -764,5 +1107,9 @@ public class K8sOperatorApplicationSubmitter {
         return null;
     }
 
-    public record OperatorStatus(String status, String errorLog) {}
+    public record OperatorStatus(String status, String errorLog, String statusSnapshot) {}
+
+    public record OperatorSavepointTrigger(String requestId, String status) {}
+
+    public record OperatorSavepointStatus(String requestId, String location, String status) {}
 }

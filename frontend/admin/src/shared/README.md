@@ -3,7 +3,7 @@
 This directory holds cross-feature primitives and infrastructure:
 
 - `api/`: request client, generated API exports, API adapters
-- `auth/`: session persistence and auth-side browser utilities
+- `auth/`: safe redirect handling and other credential-free auth utilities
 - `tenant/`: tenant selection persistence
 - `ui/`: cross-feature display helpers beyond `components/ui`
 - `types/`: future shared domain types that should not live under a single feature

@@ -14,10 +14,11 @@ import {
   TerminalSquare,
 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
+import type { DevelopmentViewMode } from '@/features/development/lib/view-mode';
 
 export type RightPanelTab = 'config' | 'alerts' | 'command' | 'versions' | 'savepoints' | 'history' | 'info';
 export type LeftPanelTab = 'jobs' | 'variables';
-export type DevelopmentViewMode = 'develop' | 'ops';
+export type { DevelopmentViewMode };
 type LeftPanelTabsProps = {
   activeTab: LeftPanelTab;
   collapsed: boolean;

@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import type { ComponentType, FormEvent, MouseEvent } from 'react';
 import { useState, useEffect } from 'react';
 import {
@@ -190,7 +191,7 @@ export default function Home() {
         '🚀 [Compose] Booting local development containers in background...',
         '✔ Container rayflow_postgres  - Healthy (Database migration verified, Port: 5433)',
         '✔ Container rayflow_redis     - Healthy (State cache ready, Port: 6379)',
-        '✔ Container rayflow_rustfs    - Healthy (Object storage ready, Port: 9011)',
+        '✔ Container rayflow_rustfs    - Healthy (Object storage ready, Port: 9001)',
         '✔ Container rayflow_flink     - Healthy (JobManager active, Port: 8081)',
         '✔ Container rayflow_admin     - Running (Admin Console loaded, Port: 8080)',
         '✔ Container rayflow_docs      - Running (Documentation hub online, Port: 8003)',
@@ -215,6 +216,14 @@ export default function Home() {
     }
 
     setSubmitError('');
+    const subject = `RayFlow 演示排期申请 - ${name}`;
+    const body = [
+      `姓名：${name}`,
+      `企业：${company || '未填写'}`,
+      `邮箱：${email}`,
+      `咨询方案：${plan}`,
+    ].join('\n');
+    window.location.href = `mailto:support@bulolo.cn?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     setFormSubmitted(true);
   };
 
@@ -655,9 +664,12 @@ export default function Home() {
 
                   {/* Browser Screen */}
                   <div className="mockup-browser-body">
-                    <img
+                    <Image
                       src={tab.screenshot}
                       alt={tab.label}
+                      width={3248}
+                      height={1858}
+                      sizes="(max-width: 960px) 100vw, 75vw"
                       className="mockup-screenshot-img"
                     />
                   </div>
@@ -694,7 +706,15 @@ export default function Home() {
           {techEcoItems.map((tech) => (
             <div className="tech-stack-card" key={tech.name}>
               <div className="tech-logo-container">
-                <img src={tech.logo} alt={tech.name} className="tech-logo-img" />
+                <div className="tech-logo-frame">
+                  <Image
+                    src={tech.logo}
+                    alt={tech.name}
+                    fill
+                    sizes="64px"
+                    className="tech-logo-img"
+                  />
+                </div>
               </div>
               <div className="tech-card-content">
                 <div className="tech-card-header">
@@ -888,9 +908,9 @@ export default function Home() {
           ) : (
             <div className="form-success-alert">
               <div className="success-icon-badge">🎉</div>
-              <h3>演示排期申请已提交！</h3>
+              <h3>邮件草稿已准备</h3>
               <p className="form-success-detail">
-                我们的流计算方案架构师会尽快与您（{email}）取得沟通，为您在本地拉起一站式流湖专享集群演示。
+                已打开默认邮件客户端，请发送邮件至 support@bulolo.cn，我们会尽快与您（{email}）取得沟通。
               </p>
             </div>
           )}

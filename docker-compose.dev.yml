@@ -44,10 +44,13 @@ services:
     environment:
       - DOCKER_TLS_CERTDIR=
       - WORKER_PORT=8090
+      - WORKER_STATE_DIR=/var/lib/rayflow-worker/tasks
+      - WORKER_TASK_RETENTION_HOURS=${RAYFLOW_WORKER_TASK_RETENTION_HOURS:-168}
     ports:
-      - "${RAYFLOW_WORKER_PORT:-8090}:8090"
+      - "127.0.0.1:${RAYFLOW_WORKER_PORT:-8090}:8090"
     volumes:
       - worker_docker_data:/var/lib/docker
+      - worker_state_data:/var/lib/rayflow-worker
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://localhost:8090/api/health > /dev/null || exit 1"]
       interval: 15s
@@ -130,14 +133,14 @@ services:
       retries: 10
 
   # RustFS: S3-compatible object storage for local artifacts.
-  # S3 API: http://localhost:9010, console: http://localhost:9011
+  # RustFS official ports: S3 API 9000, console 9001.
   rustfs:
     image: rustfs/rustfs:1.0.0-beta.8
     container_name: rayflow_rustfs_dev
     restart: unless-stopped
     ports:
-      - "${RAYFLOW_RUSTFS_API_PORT:-9010}:9000"
-      - "${RAYFLOW_RUSTFS_CONSOLE_PORT:-9011}:9001"
+      - "${RAYFLOW_RUSTFS_API_BIND:-0.0.0.0}:${RAYFLOW_RUSTFS_API_PORT:-9000}:9000"
+      - "${RAYFLOW_RUSTFS_CONSOLE_BIND:-0.0.0.0}:${RAYFLOW_RUSTFS_CONSOLE_PORT:-9001}:9001"
     environment:
       RUSTFS_ACCESS_KEY: ${RAYFLOW_ARTIFACT_S3_ACCESS_KEY:-rustfsadmin}
       RUSTFS_SECRET_KEY: ${RAYFLOW_ARTIFACT_S3_SECRET_KEY:-rustfsadmin}
@@ -161,7 +164,8 @@ services:
 
   # Flink all-in-one: JobManager + TaskManager + SQL Gateway
   flink:
-    image: ${RAYFLOW_FLINK_IMAGE:-flink:2.2.1}
+    image: flink:2.2.1
+    platform: linux/amd64
     container_name: rayflow_flink_dev
     ports:
       - "${RAYFLOW_FLINK_REST_PORT:-8081}:8081"
@@ -207,3 +211,4 @@ volumes:
   m2:
   rustfs_data:
   worker_docker_data:
+  worker_state_data:

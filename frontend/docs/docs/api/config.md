@@ -36,12 +36,22 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 | `RAYFLOW_LAKE_S3_BUCKET` | `rayflow-lake` | 流湖测试数据 Bucket。 |
 | `RAYFLOW_ARTIFACT_S3_REGION` | `us-east-1` | S3 Region。 |
 | `RAYFLOW_ARTIFACT_S3_PATH_STYLE` | `true` | 是否使用 path-style S3 访问方式。 |
-| `RAYFLOW_RUSTFS_API_BIND` | `127.0.0.1` | 生产 Compose 内置 RustFS API 监听地址；需要外部访问时设为 `0.0.0.0` 或内网 IP。 |
-| `RAYFLOW_RUSTFS_API_PORT` | `9000` | 生产 Compose 内置 RustFS API 宿主机端口。 |
-| `RAYFLOW_RUSTFS_CONSOLE_BIND` | `127.0.0.1` | 生产 Compose 内置 RustFS Console 监听地址；需要外部访问时设为 `0.0.0.0` 或内网 IP。 |
-| `RAYFLOW_RUSTFS_CONSOLE_PORT` | `9001` | 生产 Compose 内置 RustFS Console 宿主机端口。 |
+RustFS 默认使用官方端口：S3 API 为 `9000`，Console 为 `9001`。生产 Compose
+默认仅绑定 `127.0.0.1`，可通过 `RAYFLOW_RUSTFS_API_BIND`、
+`RAYFLOW_RUSTFS_CONSOLE_BIND` 以及对应的 `*_PORT` 变量调整。对外开放时应优先
+绑定受控内网 IP，并通过防火墙限制访问来源。
 
-`RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT` 的典型场景是“控制面在 Compose，计算作业在 K8s”：后端和 Compose 内置 Flink 可以通过 `http://rustfs:9000` 访问 RustFS，但 K8s Pod 不在 Compose 网络内，不能解析 `rustfs` 这个服务名。此时需要把 RustFS 通过 NodePort、LoadBalancer、Ingress 或宿主机可达地址暴露给 K8s，再把该地址填到 `RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT`。开发环境 `make dev-init` 会自动探测本机默认网卡 IP 并写入 `http://<本机IP>:9010`；如果切换网络导致 IP 变化，重新执行 `make dev-init` 即可刷新。生产环境不会自动写入该变量。如果 RayFlow、Flink 和 RustFS 都在同一个 Compose 内，或都在同一个 K8s 集群内且使用集群内 Service，就不需要配置该变量。
+`RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT` 的典型场景是“控制面在 Compose，计算作业在 K8s”：后端和 Compose 内置 Flink 可以通过 `http://rustfs:9000` 访问 RustFS，但 K8s Pod 不在 Compose 网络内，不能解析 `rustfs` 这个服务名。此时需要把 RustFS 官方 S3 API 端口 `9000` 通过 NodePort、LoadBalancer、Ingress 或宿主机可达地址暴露给 K8s，再把该地址填到 `RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT`。开发环境 `make dev-init` 会自动探测本机默认网卡 IP 并写入 `http://<本机IP>:9000`；如果切换网络导致 IP 变化，重新执行 `make dev-init` 即可刷新。生产环境不会自动写入该变量。如果 RayFlow、Flink 和 RustFS 都在同一个 Compose 内，或都在同一个 K8s 集群内且使用集群内 Service，就不需要配置该变量。
+
+K8s Application 会在运行时的 checkpoint/savepoint 根目录后追加 `<规范化作业名>-j<RayFlow作业ID>`。Checkpoint 仍由 Flink 自动追加 Flink Job ID，因此既方便在对象存储中按作业查找，也能隔离同一作业的多次执行。作业级 `flinkConfig` 显式路径优先于自动目录。
+
+## Image Build Worker
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `RAYFLOW_WORKER_TASK_RETENTION_HOURS` | `168` | Worker 已完成任务状态在内存和持久化卷中的保留时长。运行中的任务不会被清理。 |
+| `RAYFLOW_IMAGE_BUILD_TIMEOUT_SECONDS` | `900` | 后端等待镜像构建任务完成的最长时间。 |
+| `RAYFLOW_IMAGE_BUILD_PROXY` | 空 | Worker 执行 Docker Buildx 时使用的 HTTP/HTTPS 代理。 |
 
 ## Flink
 
@@ -54,7 +64,7 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 | `RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION` | `5.0.0-2.2` | Flink Kafka SQL Connector 版本。Kafka 这里指 Flink connector 版本，不是 Kafka broker 版本。 |
 | `RAYFLOW_MYSQL_DRIVER_VERSION` | `8.0.27` | MySQL JDBC 驱动版本。 |
 | `RAYFLOW_FLINK_HADOOP_SHADED_VERSION` | `2.8.3-10.0` | Flink shaded Hadoop filesystem 依赖版本。 |
-| `RAYFLOW_FLINK_IMAGE` | `flink:2.2.1` | 开发环境内置 Flink 镜像。 |
+| `RAYFLOW_FLINK_IMAGE` | `flink:2.2.1` | 生产 Compose 使用的 Flink 镜像；开发 Compose 固定使用官方 `flink:2.2.1`。 |
 | `RAYFLOW_FLINK_LIB_DIR` | Compose 默认值 | 内置 Flink 扩展 JAR 目录。开发默认 `./deploy/docker/flink/custom-lib`，生产默认 `./docker/flink/custom-lib`；一般不需要写入 `.env`。 |
 | `RAYFLOW_FLINK_REST_PORT` | `8081` | 生产 Compose 暴露 Flink REST 端口。 |
 | `RAYFLOW_FLINK_SQL_GATEWAY_PORT` | `8083` | 生产 Compose 暴露 SQL Gateway 端口。 |
@@ -65,6 +75,13 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 | `RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL` | `http://flink-sql-gateway:8083` | 后端访问内置 SQL Gateway 的地址。 |
 | `RAYFLOW_BUILTIN_FLINK_VERSION` | `2.2.1` | 内置 Flink 运行时版本。 |
 | `RAYFLOW_BUILTIN_FLINK_IMAGE` | `flink:2.2.1` | 内置 Flink 运行时镜像。 |
+| `RAYFLOW_FLINK_WATCHER_INTERVAL_SECONDS` | `5` | K8s Application 与 Flink REST 作业状态同步周期。 |
+| `RAYFLOW_FLINK_K8S_FINISHED_RETENTION_SECONDS` | `300` | K8s Application 正常完成后保留 FlinkDeployment 和诊断现场的秒数。 |
+| `RAYFLOW_FLINK_K8S_FAILED_RETENTION_SECONDS` | `1800` | K8s Application 失败后保留诊断现场的秒数。 |
+| `RAYFLOW_FLINK_K8S_CANCELED_RETENTION_SECONDS` | `60` | K8s Application 取消后保留资源的秒数。 |
+| `RAYFLOW_FLINK_K8S_CLEANUP_SCAN_INTERVAL_MS` | `10000` | 终态 K8s 资源清理任务的扫描周期；删除失败会自动重试。 |
+
+终态首先写入作业和执行历史，再进入持久化清理队列。清理器通过数据库原子抢占支持多后端实例，并对 Kubernetes API 临时失败执行指数退避重试。`SUSPENDED` 是可恢复暂停状态，不会进入终态清理队列。
 
 ## 模型提供商
 

@@ -18,6 +18,13 @@ public class FlinkJobExecutionResponse {
     private String status;
     private String submitPayload;
     private String errorLog;
+    private Long runtimeClusterId;
+    private String operatorStatusSnapshot;
+    private String cleanupStatus;
+    private LocalDateTime cleanupAfter;
+    private Integer cleanupAttempts;
+    private LocalDateTime cleanupCompletedAt;
+    private String cleanupError;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private Long duration;
@@ -35,6 +42,13 @@ public class FlinkJobExecutionResponse {
                 .status(execution.getStatus())
                 .submitPayload(execution.getSubmitPayload())
                 .errorLog(execution.getErrorLog())
+                .runtimeClusterId(execution.getRuntimeClusterId())
+                .operatorStatusSnapshot(execution.getOperatorStatusSnapshot())
+                .cleanupStatus(execution.getCleanupStatus())
+                .cleanupAfter(execution.getCleanupAfter())
+                .cleanupAttempts(execution.getCleanupAttempts())
+                .cleanupCompletedAt(execution.getCleanupCompletedAt())
+                .cleanupError(execution.getCleanupError())
                 .startTime(execution.getStartTime())
                 .endTime(execution.getEndTime())
                 .duration(execution.getDuration())

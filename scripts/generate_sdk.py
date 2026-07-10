@@ -105,7 +105,7 @@ def fix_duplicate_operation_ids(spec: dict[str, Any]) -> None:
 
 
 def write_openapi(spec: dict[str, Any]) -> None:
-    SPEC_OUT.write_text(json.dumps(spec, indent=2, ensure_ascii=False), encoding="utf-8")
+    SPEC_OUT.write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"  ✅ OpenAPI → {SPEC_OUT}")
 
 
@@ -123,6 +123,10 @@ def run_orval() -> None:
 
 
 def write_barrel() -> None:
+    for generated_file in SDK_DIR.glob("*.ts"):
+        content = generated_file.read_text(encoding="utf-8").rstrip()
+        generated_file.write_text(content + "\n", encoding="utf-8")
+
     tag_files = sorted(
         file.stem
         for file in SDK_DIR.glob("*.ts")

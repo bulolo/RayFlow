@@ -1001,10 +1001,15 @@ a {
   align-items: center;
 }
 
-.tech-logo-img {
+.tech-logo-frame {
+  position: relative;
+  width: 64px;
   height: 40px;
-  max-width: 100%;
+}
+
+.tech-logo-img {
   object-fit: contain;
+  object-position: left center;
 }
 
 .tech-card-content h3 {

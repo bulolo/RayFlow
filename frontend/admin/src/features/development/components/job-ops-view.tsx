@@ -8,11 +8,12 @@ import {
   useListNotificationChannels,
 } from '@/shared/api/generated';
 import { TableEmpty, TablePagination, TableShell } from '@/components/data-display/table-shell';
-import { useAuthTokenState } from '@/hooks/use-auth-token-state';
+import { useAuthStore } from '@/stores/auth-store';
 import { Badge, Button, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
 import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel, runtimeModeLabel, submitTypeLabel } from '@/features/development/lib/job-labels';
 import type { ExtendedFlinkJob } from '@/types/extended';
+import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 
 export type OpsColumnFilterOption = {
   key: string;
@@ -90,13 +91,9 @@ function actionTooltip(base: string, enabled: boolean, reason: string) {
   return enabled ? base : `${base}不可用：${reason}`;
 }
 
-function publishesImageOnPublish(job: FlinkJobResponse) {
-  return job.submitType === 'K8S_APPLICATION' || job.executionMode === 'k8s-application';
-}
-
 function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
-  const hasToken = useAuthTokenState();
-  const enabled = hasToken && Boolean(job.id && job.flinkJobId) && publishesImageOnPublish(job);
+  const hasToken = useAuthStore((state) => state.authenticated);
+  const enabled = hasToken && Boolean(job.id && job.flinkJobId) && isK8sApplicationJob(job);
   const diagnostics = useGetFlinkK8sDiagnostics(
     job.id ?? 0,
     {},
@@ -108,7 +105,7 @@ function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
       },
     },
   );
-  if (!publishesImageOnPublish(job)) {
+  if (!isK8sApplicationJob(job)) {
     return <span className="text-xs font-semibold text-slate-300 select-none">-</span>;
   }
   if (!job.flinkJobId) {
@@ -244,7 +241,7 @@ function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
 }
 
 function publishActionTooltip(job: FlinkJobResponse, enabled: boolean, reason: string) {
-  const action = publishesImageOnPublish(job) ? '发布当前保存定义并构建镜像' : '发布当前保存定义';
+  const action = isK8sApplicationJob(job) ? '发布当前保存定义并构建镜像' : '发布当前保存定义';
   if (!enabled) return `发布不可用：${reason}`;
   if (job.publishStatus === 'OUTDATED') return `${action}：存在未发布的新版本`;
   if (job.publishStatus === 'UNPUBLISHED') return `${action}：当前作业还没有发布版本`;
@@ -391,7 +388,7 @@ export function JobOpsView({
   typeFilterOptions: OpsColumnFilterOption[];
   typeFilterValue: string;
 }) {
-  const hasToken = useAuthTokenState();
+  const hasToken = useAuthStore((state) => state.authenticated);
   const channels = useListNotificationChannels({ is_pager: 0 }, { query: { enabled: hasToken } });
   const channelMap = useMemo(() => {
     const map = new Map<number, string>();

@@ -8,17 +8,20 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlinkClusterMapper;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.response.flink.FlinkClusterResponse;
+import com.rayflow.server.security.SecretCipher;
+import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import com.rayflow.server.model.response.flink.FlinkClusterCheckResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
-import io.fabric8.kubernetes.client.Config;
-import io.fabric8.kubernetes.client.KubernetesClient;
-import io.fabric8.kubernetes.client.KubernetesClientBuilder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 
@@ -33,7 +36,9 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     private static final String SCOPE_TENANT = "TENANT";
 
     private final TenantAccessService tenantAccessService;
+    private final SecretCipher secretCipher;
     private final FlinkJobMapper flinkJobMapper;
+    private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
 
     @Value("${rayflow.flink.rest-connect-timeout-ms:3000}")
     private int connectTimeoutMs;
@@ -119,6 +124,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     public void createCluster(FlinkCluster cluster) {
         normalizeRuntimeFields(cluster);
         validateRuntimeFields(cluster);
+        encryptKubeConfig(cluster);
         cluster.setTenantId(tenantAccessService.requireCurrentTenantId());
         cluster.setClusterScope(SCOPE_TENANT);
         cluster.setGatewayStatus(resolveGatewayStatus(cluster.getGatewayAddress()));
@@ -133,6 +139,11 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         cluster.setClusterScope(existing.getClusterScope());
         normalizeRuntimeFields(cluster);
         validateRuntimeFields(cluster);
+        if (FlinkClusterResponse.SECRET_MASK.equals(cluster.getKubeConfigRef())) {
+            cluster.setKubeConfigRef(existing.getKubeConfigRef());
+        } else {
+            encryptKubeConfig(cluster);
+        }
         boolean isK8sApp = "kubernetes".equalsIgnoreCase(cluster.getClusterType())
                 && "application".equalsIgnoreCase(cluster.getDeploymentMode());
         if (isK8sApp) {
@@ -180,7 +191,14 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         FlinkCluster cluster = getRequired(id);
         if ("kubernetes".equalsIgnoreCase(cluster.getClusterType()) && "application".equalsIgnoreCase(cluster.getDeploymentMode())) {
             log.info("K8s Application cluster check: id={}, namespace={}", id, cluster.getNamespaceName());
-            boolean k8sHealthy = probeKubernetesConnectivity(cluster.getKubeConfigRef(), cluster.getNamespaceName());
+            boolean k8sHealthy;
+            try {
+                k8sOperatorApplicationSubmitter.preflight(cluster);
+                k8sHealthy = true;
+            } catch (Exception e) {
+                k8sHealthy = false;
+                log.warn("Kubernetes preflight failed: clusterId={}, error={}", cluster.getId(), e.getMessage());
+            }
             cluster.setStatus(k8sHealthy ? "RUNNING" : "UNREACHABLE");
             cluster.setGatewayStatus("NOT_CONFIGURED");
             updateById(cluster);
@@ -278,6 +296,9 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             cluster.setClusterType("standalone");
         }
         if ("kubernetes".equalsIgnoreCase(cluster.getClusterType())) {
+            if (!StringUtils.hasText(cluster.getImage())) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 运行时必须配置 Flink 基础镜像");
+            }
             cluster.setDeploymentMode("application");
             if (cluster.getServiceExposureType() == null || cluster.getServiceExposureType().isBlank()) {
                 cluster.setServiceExposureType("CLUSTER_IP");
@@ -368,37 +389,25 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         return normalizedLeft.equals(normalizedRight);
     }
 
-    /**
-     * 探测 Kubernetes 配置连通性。
-     * <ul>
-     *   <li>kubeConfigRef 为空时使用容器内置 /root/.kube/config（AutoConfigure）。</li>
-     *   <li>kubeConfigRef 包含 apiVersion 关键字时视为内联 Kubeconfig YAML 文本。</li>
-     *   <li>其余情况视为容器内文件路径，读取后解析。</li>
-     * </ul>
-     * 通过向目标 Namespace（或 default）发送一次轻量 GET 请求来验证凭证与网络可达性。
-     */
-    private boolean probeKubernetesConnectivity(String kubeConfigRef, String namespace) {
-        try {
-            Config config;
-            if (kubeConfigRef == null || kubeConfigRef.isBlank()) {
-                config = Config.autoConfigure(null);
-            } else if (kubeConfigRef.contains("apiVersion:") && kubeConfigRef.contains("clusters:")) {
-                config = Config.fromKubeconfig(kubeConfigRef);
-            } else {
-                String content = java.nio.file.Files.readString(java.nio.file.Paths.get(kubeConfigRef.trim()));
-                config = Config.fromKubeconfig(content);
-            }
-            config.setConnectionTimeout(5000);
-            config.setRequestTimeout(5000);
-            try (KubernetesClient client = new KubernetesClientBuilder().withConfig(config).build()) {
-                String targetNamespace = (namespace == null || namespace.isBlank()) ? "default" : namespace.trim();
-                client.namespaces().withName(targetNamespace).get();
-                log.info("Kubernetes connectivity OK: namespace={}", targetNamespace);
-                return true;
-            }
-        } catch (Exception e) {
-            log.warn("Kubernetes connectivity check failed: {}", e.getMessage());
-            return false;
+    private void encryptKubeConfig(FlinkCluster cluster) {
+        if (cluster != null && StringUtils.hasText(cluster.getKubeConfigRef())) {
+            cluster.setKubeConfigRef(secretCipher.encrypt(cluster.getKubeConfigRef().trim()));
         }
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void encryptLegacyKubeConfigs() {
+        lambdaQuery()
+                .isNotNull(FlinkCluster::getKubeConfigRef)
+                .list()
+                .forEach(cluster -> {
+                    String encrypted = secretCipher.encrypt(cluster.getKubeConfigRef());
+                    if (!encrypted.equals(cluster.getKubeConfigRef())) {
+                        lambdaUpdate()
+                                .eq(FlinkCluster::getId, cluster.getId())
+                                .set(FlinkCluster::getKubeConfigRef, encrypted)
+                                .update();
+                    }
+                });
     }
 }

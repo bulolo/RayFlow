@@ -20,6 +20,8 @@ import org.springframework.util.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -46,17 +48,38 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
     }
 
     public List<TenantResponse> listMyTenantResponses(Long userId, String keyword) {
-        return buildTenantQuery(userId, keyword)
-                .list()
-                .stream()
-                .map(TenantResponse::from)
+        User user = userService.getById(userId);
+        List<Tenant> tenants = buildTenantQuery(userId, keyword, user).list();
+        Map<Long, String> roles = tenantRolesForUser(userId, user, tenants);
+        return tenants.stream()
+                .map(tenant -> TenantResponse.from(tenant, roles.getOrDefault(tenant.getId(), TenantRole.MEMBER)))
                 .toList();
     }
 
     public IPage<TenantResponse> pageMyTenantResponses(Long userId, Page<Tenant> page, String keyword) {
-        return buildTenantQuery(userId, keyword)
-                .page(page)
-                .convert(TenantResponse::from);
+        User user = userService.getById(userId);
+        IPage<Tenant> tenantPage = buildTenantQuery(userId, keyword, user).page(page);
+        Map<Long, String> roles = tenantRolesForUser(userId, user, tenantPage.getRecords());
+        return tenantPage.convert(tenant -> TenantResponse.from(
+                tenant, roles.getOrDefault(tenant.getId(), TenantRole.MEMBER)));
+    }
+
+    private Map<Long, String> tenantRolesForUser(Long userId, User user, List<Tenant> tenants) {
+        if (isPlatformAdmin(user)) {
+            return tenants.stream().collect(Collectors.toMap(Tenant::getId, ignored -> TenantRole.ADMIN));
+        }
+        if (tenants.isEmpty()) {
+            return Map.of();
+        }
+        return tenantUserService.lambdaQuery()
+                .eq(TenantUser::getUserId, userId)
+                .in(TenantUser::getTenantId, tenants.stream().map(Tenant::getId).toList())
+                .list()
+                .stream()
+                .collect(Collectors.toMap(
+                        TenantUser::getTenantId,
+                        TenantUser::getTenantRole,
+                        (left, right) -> left));
     }
 
     public List<TenantResponse> listPlatformTenantResponses(String keyword) {
@@ -134,8 +157,8 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         }
     }
 
-    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<Tenant> buildTenantQuery(Long userId, String keyword) {
-        User user = userService.getById(userId);
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<Tenant> buildTenantQuery(
+            Long userId, String keyword, User user) {
         String normalizedKeyword = normalizeKeyword(keyword);
         var query = lambdaQuery()
                 .and(StringUtils.hasText(normalizedKeyword), wrapper -> wrapper

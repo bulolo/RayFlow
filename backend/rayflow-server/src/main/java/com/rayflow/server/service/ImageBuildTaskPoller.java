@@ -6,10 +6,13 @@ import com.rayflow.server.model.entity.FlinkJobVersion;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.time.Duration;
+import java.time.LocalDateTime;
 
 /**
  * 后台定时轮询，将 Worker 容器中「正在构建」的镜像任务状态同步回 RayFlow 数据库。
@@ -29,6 +32,9 @@ public class ImageBuildTaskPoller {
     private final FlinkJobVersionMapper flinkJobVersionMapper;
     private final ImageBuildWorkerClient workerClient;
     private final FlinkJobService flinkJobService;
+
+    @Value("${rayflow.image-publish.timeout-seconds:900}")
+    private long buildTimeoutSeconds;
 
     /**
      * 每 10 秒轮询一次。fixedDelay 保证上一次执行完毕后再等待 10s，避免并发堆积。
@@ -61,14 +67,20 @@ public class ImageBuildTaskPoller {
         ImageBuildWorkerClient.WorkerTaskResponse status = workerClient.getTaskStatus(taskId);
 
         if (status == null) {
-            log.debug("[build-poller] task not found on worker: taskId={} versionId={}", taskId, version.getId());
+            if (isTimedOut(version)) {
+                markFailed(version, "镜像构建任务在 Worker 中不存在或已超过等待时间，请重试构建");
+            } else {
+                log.debug("[build-poller] task not found on worker: taskId={} versionId={}", taskId, version.getId());
+            }
             return;
         }
 
         String workerStatus = status.getStatus();
 
         if (!"SUCCEEDED".equals(workerStatus) && !"FAILED".equals(workerStatus)) {
-            // Still PENDING or RUNNING — wait for next poll cycle
+            if (isTimedOut(version)) {
+                markFailed(version, "镜像构建超过 " + buildTimeoutSeconds + " 秒，请检查 Worker 日志后重试");
+            }
             return;
         }
 
@@ -93,5 +105,25 @@ public class ImageBuildTaskPoller {
         if (log == null) return null;
         int maxLen = 12_000;
         return log.length() > maxLen ? log.substring(log.length() - maxLen) : log;
+    }
+
+    private boolean isTimedOut(FlinkJobVersion version) {
+        return isTimedOut(version, buildTimeoutSeconds, LocalDateTime.now());
+    }
+
+    static boolean isTimedOut(FlinkJobVersion version, long timeoutSeconds, LocalDateTime now) {
+        LocalDateTime buildStartedAt = version.getUpdatedAt() != null
+                ? version.getUpdatedAt()
+                : version.getCreatedAt();
+        return buildStartedAt != null
+                && Duration.between(buildStartedAt, now).getSeconds() >= Math.max(60, timeoutSeconds);
+    }
+
+    private void markFailed(FlinkJobVersion version, String message) {
+        version.setImagePublishStatus("FAILED");
+        version.setImagePublishLog(message);
+        flinkJobVersionMapper.updateById(version);
+        log.warn("[build-poller] marked missing or timed-out task as failed: taskId={} versionId={}",
+                version.getImageBuildTaskId(), version.getId());
     }
 }

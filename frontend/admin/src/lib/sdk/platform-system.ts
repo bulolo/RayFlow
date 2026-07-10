@@ -141,9 +141,3 @@ export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPl
 
   return withQueryKey(query, queryOptions.queryKey);
 }
-
-
-
-
-
-

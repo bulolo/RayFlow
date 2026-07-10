@@ -17,7 +17,7 @@ RayFlow is a unified dashboard for Flink job development, runtime hosting, resou
 
 English | [简体中文](./README.md)
 
-[Console](http://localhost:8080) | [Documentation](http://localhost:8003) | [Flink UI](http://localhost:8081) | [RustFS Console](http://localhost:9011)
+[Console](http://localhost:8080) | [Documentation](http://localhost:8003) | [Flink UI](http://localhost:8081) | [RustFS Console](http://localhost:9001)
 
 <p>
   <a href="https://github.com/bulolo/RayFlow">
@@ -113,7 +113,7 @@ Default Endpoints:
 | Backend API | http://localhost:3000 |
 | Flink Web UI | http://localhost:8081 |
 | Flink SQL Gateway | http://localhost:8083 |
-| RustFS Console | http://localhost:9011 |
+| RustFS Console | http://localhost:9001 |
 | Docs Site | http://localhost:8003 |
 
 Default Credentials:

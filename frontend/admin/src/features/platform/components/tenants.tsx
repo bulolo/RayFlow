@@ -14,7 +14,6 @@ import { isPlatformSuperAdmin } from '@/shared/auth/roles';
 import { useAuthStore } from '@/stores/auth-store';
 import { Badge, Button, Card as UiCard, ConfirmModal, Field, SelectField, Textarea, SectionCard, SectionHeader } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
-import { useAuthTokenState } from '@/hooks/use-auth-token-state';
 
 type TenantForm = Omit<Required<TenantRequest>, 'status' | 'description'> & {
   status: 'ACTIVE' | 'INACTIVE';
@@ -40,7 +39,7 @@ const statusLabel: Record<string, string> = {
 const tenantSlugPattern = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
 export function Tenants() {
-  const hasToken = useAuthTokenState();
+  const authenticated = useAuthStore((state) => state.authenticated);
   const user = useAuthStore((state) => state.user);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -52,7 +51,7 @@ export function Tenants() {
 
   const tenants = useListPlatformTenants(
     { is_pager: 1, keyword: keyword.trim() || undefined, page, size: pageSize },
-    { query: { enabled: hasToken && isPlatformSuperAdmin(user) } },
+    { query: { enabled: authenticated && isPlatformSuperAdmin(user) } },
   );
   const createTenant = useCreatePlatformTenant();
   const updateTenant = useUpdatePlatformTenant();

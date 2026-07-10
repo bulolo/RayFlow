@@ -52,6 +52,45 @@ public class ImageRegistryConfigService extends ServiceImpl<ImageRegistryConfigM
         );
     }
 
+    public void deletePublishedImage(Long tenantId, String imageUri, String imageDigest) {
+        if (!StringUtils.hasText(imageUri) || !StringUtils.hasText(imageDigest)) {
+            return;
+        }
+        try {
+            RegistryCredential registry = requireEnabledCredential(tenantId);
+            String normalizedImage = imageUri.trim();
+            String authorityPrefix = registry.registryAuthority() + "/";
+            if (!normalizedImage.startsWith(authorityPrefix)) {
+                log.warn("Skip image cleanup outside current registry: {}", normalizedImage);
+                return;
+            }
+            String repositoryWithTag = normalizedImage.substring(authorityPrefix.length()).split("@", 2)[0];
+            int tagSeparator = repositoryWithTag.lastIndexOf(':');
+            String repository = tagSeparator > repositoryWithTag.lastIndexOf('/')
+                    ? repositoryWithTag.substring(0, tagSeparator)
+                    : repositoryWithTag;
+            String digest = imageDigest.contains("@")
+                    ? imageDigest.substring(imageDigest.lastIndexOf('@') + 1)
+                    : imageDigest.trim();
+            if (!digest.startsWith("sha256:")) {
+                log.warn("Skip image cleanup without OCI digest: image={}", normalizedImage);
+                return;
+            }
+            HttpRequest.Builder builder = HttpRequest.newBuilder(
+                            URI.create(registry.registryUrl() + "/v2/" + repository + "/manifests/" + digest))
+                    .timeout(Duration.ofSeconds(10))
+                    .DELETE();
+            addBasicAuth(builder, registry.username(), registry.password());
+            HttpResponse<String> response = HttpClient.newHttpClient()
+                    .send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200 && response.statusCode() != 202 && response.statusCode() != 404) {
+                log.warn("Image cleanup failed: image={}, status={}, body={}", normalizedImage, response.statusCode(), response.body());
+            }
+        } catch (Exception e) {
+            log.warn("Image cleanup failed: image={}, error={}", imageUri, e.getMessage());
+        }
+    }
+
     public ImageRegistryConfigResponse saveCurrentTenantConfig(ImageRegistryConfigRequest request) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         validateRequest(request);

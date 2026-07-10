@@ -2,18 +2,13 @@
 
 import { useCallback, useEffect } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { DevelopmentWorkspace, type DevelopmentViewMode } from '@/features/development';
-
-const DEVELOPMENT_VIEW_MODE_KEY = 'rayflow_development_view_mode';
+import { DevelopmentWorkspace } from '@/features/development';
+import { DEVELOPMENT_VIEW_MODE_KEY, normalizeViewMode, type DevelopmentViewMode } from '@/features/development/lib/view-mode';
 
 function isEditableShortcutTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
   const tagName = target.tagName.toLowerCase();
   return tagName === 'input' || tagName === 'textarea' || tagName === 'select' || target.isContentEditable;
-}
-
-function normalizeViewMode(value: string | null): DevelopmentViewMode | null {
-  return value === 'develop' || value === 'ops' ? value : null;
 }
 
 function normalizeJobId(value: string | null) {

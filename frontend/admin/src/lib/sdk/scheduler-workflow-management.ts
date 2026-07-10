@@ -1364,9 +1364,3 @@ export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof 
 
   return withQueryKey(query, queryOptions.queryKey);
 }
-
-
-
-
-
-

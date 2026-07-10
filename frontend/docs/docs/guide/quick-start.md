@@ -31,8 +31,8 @@ make dev-up
 | 后端 API | `http://localhost:3000` |
 | Flink Web UI | `http://localhost:8081` |
 | Flink SQL Gateway | `http://localhost:8083` |
-| RustFS S3 API | `http://localhost:9010` |
-| RustFS Console | `http://localhost:9011` |
+| RustFS S3 API | `http://localhost:9000` |
+| RustFS Console | `http://localhost:9001` |
 | PostgreSQL | `localhost:5433` |
 | Redis | `localhost:6379` |
 

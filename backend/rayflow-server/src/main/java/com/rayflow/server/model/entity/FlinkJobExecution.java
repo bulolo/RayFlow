@@ -24,6 +24,14 @@ public class FlinkJobExecution {
     private String status;
     private String submitPayload;
     private String errorLog;
+    private Long runtimeClusterId;
+    private String operatorStatusSnapshot;
+    private String cleanupStatus;
+    private LocalDateTime cleanupAfter;
+    private Integer cleanupAttempts;
+    private LocalDateTime cleanupClaimedAt;
+    private LocalDateTime cleanupCompletedAt;
+    private String cleanupError;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private Long duration;

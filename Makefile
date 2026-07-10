@@ -10,10 +10,9 @@
 	check-prod-env prod-init prod-up prod-up-build prod-down prod-rebuild prod-restart prod-logs prod-clean \
 	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
 	setup-flink-paimon verify-flink-libs verify-flink-paimon-matrix mirror-flink-base-image \
-	fix-flink-operator-rbac \
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
-	format check-admin check-website check-docs check-backend check-all \
+	format check-admin check-website check-docs check-backend check-worker check-all \
 	gen-swagger gen-sdk init init-test migrate-streampark-jobs migration-new migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
@@ -56,7 +55,6 @@ help:
 	@echo "  make mirror-flink-base-image 同步 Flink 基础镜像到内部镜像仓库"
 	@echo "  make verify-flink-libs   校验 deploy/docker/flink/custom-lib 下的 JAR"
 	@echo "  make verify-flink-paimon-matrix 校验 Flink 2.x + Paimon 1.x 可用矩阵"
-	@echo "  make fix-flink-operator-rbac 修复 Flink Operator 读取 nodes 的最小 RBAC"
 	@echo ""
 	@echo " 🛠️  [开发运行]"
 	@echo "  make dev-up              启动全栈开发环境 (Docker Compose)"
@@ -161,13 +159,13 @@ dev-init:
 		fi; \
 		if [ -n "$$LOCAL_IP" ]; then \
 			if grep -q '^RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=' backend/.env; then \
-				sed -i.bak "s|^RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=.*|RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9010|" backend/.env && rm -f backend/.env.bak; \
+				sed -i.bak "s|^RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=.*|RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9000|" backend/.env && rm -f backend/.env.bak; \
 			elif grep -q '^# RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=' backend/.env; then \
-				sed -i.bak "s|^# RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=.*|RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9010|" backend/.env && rm -f backend/.env.bak; \
+				sed -i.bak "s|^# RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=.*|RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9000|" backend/.env && rm -f backend/.env.bak; \
 			else \
-				echo "RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9010" >> backend/.env; \
+				echo "RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9000" >> backend/.env; \
 			fi; \
-			echo "💡 已设置 K8s Pod 访问内置 RustFS 的开发地址: http://$$LOCAL_IP:9010"; \
+			echo "💡 已设置 K8s Pod 访问内置 RustFS 的开发地址: http://$$LOCAL_IP:9000"; \
 		else \
 			echo "⚠️  未能自动识别本机 IP，跳过 RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT。"; \
 		fi; \
@@ -212,7 +210,7 @@ prod-init:
 	rotate_default_secret RAYFLOW_ARTIFACT_S3_ACCESS_KEY rustfsadmin 12; \
 	rotate_default_secret RAYFLOW_ARTIFACT_S3_SECRET_KEY rustfsadmin 24
 	@echo "✅ 生产环境密钥和 Flink 配置已校验。"
-	@echo "💡 Flink/RustFS 端口默认只监听 127.0.0.1；如需外部访问，请在 deploy/.env 中设置对应 *_BIND=0.0.0.0 或内网 IP。"
+	@echo "💡 RustFS 使用官方端口 9000/9001，生产默认只监听 127.0.0.1；可通过对应 *_BIND 调整。"
 
 # ------------------------------------------------------------------------------
 # 开发环境 (Docker Compose)
@@ -229,21 +227,13 @@ verify-flink-paimon-matrix:
 mirror-flink-base-image:
 	@bash scripts/mirror_flink_base_image.sh
 
-fix-flink-operator-rbac:
-	@echo "[K8s] Applying Flink Operator node-reader RBAC..."
-	kubectl apply -f deploy/kubernetes/flink-operator-node-rbac.yaml
-	@echo "[K8s] Verifying service account permissions..."
-	@kubectl auth can-i get nodes --as=system:serviceaccount:data-center:flink-operator
-	@kubectl auth can-i list nodes --as=system:serviceaccount:data-center:flink-operator
-	@kubectl auth can-i watch nodes --as=system:serviceaccount:data-center:flink-operator
-
 dev-up: check-dev-env
 	@echo "🐳 [DEV] 正在启动 RayFlow 开发环境..."
 	@echo "    - 统一控制台 (Nginx): http://localhost:8080"
 	@echo "    - 后端 API (Spring):  http://localhost:3000"
 	@echo "    - Flink 控制台 (REST): http://localhost:8081"
 	@echo "    - Flink SQL Gateway:  http://localhost:8083"
-	@echo "    - 对象存储 API (S3):   http://localhost:9010 (控制台: http://localhost:9011)"
+	@echo "    - 对象存储 API (S3):   http://localhost:9000 (控制台: http://localhost:9001)"
 	@echo "    - 文档站点 (Docs):     http://localhost:8003"
 	@echo "    - 官网门户 (Website):  http://localhost:8004 (需要使用: make dev-up-website 启动)"
 	@echo "    - 数据库 (Postgres):   localhost:5433"
@@ -385,13 +375,13 @@ format:
 	@echo "[Format] Done"
 
 check-admin:
-	@echo "[Admin] Running lint + typecheck..."
-	cd frontend/admin && pnpm lint && pnpm typecheck
+	@echo "[Admin] Running lint + typecheck + tests + build..."
+	cd frontend/admin && pnpm check && pnpm build
 
 check-website:
-	@echo "[Website] Running lint + typecheck..."
+	@echo "[Website] Running lint + typecheck + build..."
 	@if [ -d "frontend/website" ]; then \
-		cd frontend/website && pnpm lint && pnpm typecheck; \
+		cd frontend/website && pnpm check && pnpm build; \
 	else \
 		echo "[Website] Directory frontend/website not found, skipping check-website"; \
 	fi
@@ -401,16 +391,16 @@ check-docs:
 	cd frontend/docs && pnpm docs:build
 
 check-backend:
-	@echo "[Backend] Compiling backend..."
+	@echo "[Backend] Compiling and testing backend..."
 	@if command -v "$(MAVEN)" >/dev/null 2>&1; then \
 		if [ -n "$(BACKEND_JAVA_HOME)" ]; then \
 			export JAVA_HOME="$(BACKEND_JAVA_HOME)"; \
 			export PATH="$$JAVA_HOME/bin:$$PATH"; \
 		fi; \
-		cd backend && $(MAVEN) -q -DskipTests compile; \
+		cd backend && $(MAVEN) -q test; \
 	elif command -v docker >/dev/null 2>&1; then \
-		echo "[WARN] 未找到本机 Maven，改用 dev backend 容器执行编译"; \
-		$(DEV_COMPOSE) run --rm --no-deps backend mvn -q -DskipTests compile; \
+		echo "[WARN] 未找到本机 Maven，改用 dev backend 容器执行编译和测试"; \
+		$(DEV_COMPOSE) run --rm --no-deps backend mvn -q test; \
 	else \
 		echo "[ERROR] [Backend] 未找到 Maven 命令: $(MAVEN)，且 Docker 不可用"; \
 		echo "[HINT] 请先安装 Maven，或执行 make check-all MAVEN=/path/to/mvn"; \
@@ -419,9 +409,20 @@ check-backend:
 	@echo "[Backend] Checking Flyway migration rules..."
 	$(MAKE) migration-verify
 
+check-worker:
+	@echo "[Worker] Running gofmt + tests..."
+	@if command -v go >/dev/null 2>&1; then \
+		test -z "$$(gofmt -l worker)"; \
+		cd worker && go test ./...; \
+	else \
+		echo "[ERROR] [Worker] 未找到 Go 命令"; \
+		exit 1; \
+	fi
+
 check-all:
 	@echo "[RayFlow] Running full checks..."
 	$(MAKE) check-backend
+	$(MAKE) check-worker
 	$(MAKE) check-admin
 	$(MAKE) check-website
 	$(MAKE) check-docs

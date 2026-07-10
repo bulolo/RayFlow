@@ -5,7 +5,7 @@ import type { FlinkJobRequest } from '@/shared/api/generated';
 import { useListNotificationChannels } from '@/shared/api/generated';
 import { SelectField } from '@/components/ui';
 import { InfoRow } from '@/features/development/components/job-editor-shared';
-import { useAuthTokenState } from '@/hooks/use-auth-token-state';
+import { useAuthStore } from '@/stores/auth-store';
 
 export function AlertSettingsPanel({
   draft,
@@ -14,7 +14,7 @@ export function AlertSettingsPanel({
   draft: FlinkJobRequest;
   onChange: (value: FlinkJobRequest) => void;
 }) {
-  const hasToken = useAuthTokenState();
+  const hasToken = useAuthStore((state) => state.authenticated);
   const channels = useListNotificationChannels({ is_pager: 0 }, { query: { enabled: hasToken, refetchOnMount: 'always' } });
   const enabledChannels = useMemo(
     () => (channels.data?.list ?? []).filter((channel) => channel.enabled !== false && channel.id),

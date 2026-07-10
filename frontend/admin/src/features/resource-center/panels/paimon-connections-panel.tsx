@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { ChevronLeft, Columns3, Database, Eye, File, FileText, Folder, FolderTree, History, RefreshCw, Search, Table2 } from 'lucide-react';
 import {
   type PaimonCatalogResponse,
@@ -367,9 +367,7 @@ function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogResponse }) 
       retry: false,
     },
   });
-
-  useEffect(() => {
-    if (refreshVersion === 0) return;
+  const refetchBrowser = useEffectEvent(() => {
     void databases.refetch();
     if (resolvedDatabase) void tables.refetch();
     if (resolvedDatabase && resolvedTable && activeDetail === 'definition') void definition.refetch();
@@ -377,9 +375,11 @@ function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogResponse }) 
     if (resolvedDatabase && resolvedTable && activeDetail === 'snapshots') void snapshots.refetch();
     if (resolvedDatabase && resolvedTable && activeDetail === 'files') void files.refetch();
     if (resolvedDatabase && resolvedTable && activeDetail === 'preview') void preview.refetch();
-    // React Query refetch functions are intentionally omitted so refreshVersion
-    // is the only manual refresh trigger after refresh=true is in the query key.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+
+  useEffect(() => {
+    if (refreshVersion === 0) return;
+    refetchBrowser();
   }, [refreshVersion]);
 
   useEffect(() => {

@@ -12,6 +12,8 @@ import java.time.LocalDateTime;
 @Schema(name = "FlinkRuntimeResponse")
 public class FlinkClusterResponse {
 
+    public static final String SECRET_MASK = "********";
+
     private Long id;
     private String clusterName;
     private String clusterType;
@@ -58,7 +60,7 @@ public class FlinkClusterResponse {
                 .image(cluster.getImage())
                 .imagePullPolicy(cluster.getImagePullPolicy())
                 .serviceExposureType(cluster.getServiceExposureType())
-                .kubeConfigRef(cluster.getKubeConfigRef())
+                .kubeConfigRef(cluster.getKubeConfigRef() == null || cluster.getKubeConfigRef().isBlank() ? null : SECRET_MASK)
                 .podTemplate(cluster.getPodTemplate())
                 .defaultParallelism(cluster.getDefaultParallelism())
                 .defaultJobManagerMemory(cluster.getDefaultJobManagerMemory())

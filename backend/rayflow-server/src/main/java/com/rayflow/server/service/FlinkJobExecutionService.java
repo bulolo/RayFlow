@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.server.mapper.FlinkJobExecutionMapper;
 import com.rayflow.server.model.entity.FlinkJobExecution;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -16,6 +17,15 @@ import java.util.Objects;
 @Slf4j
 @Service
 public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMapper, FlinkJobExecution> {
+
+    @Value("${rayflow.flink.k8s-cleanup.finished-retention-seconds:300}")
+    private long finishedRetentionSeconds;
+
+    @Value("${rayflow.flink.k8s-cleanup.failed-retention-seconds:1800}")
+    private long failedRetentionSeconds;
+
+    @Value("${rayflow.flink.k8s-cleanup.canceled-retention-seconds:60}")
+    private long canceledRetentionSeconds;
 
     public FlinkJobExecution createSubmitting(Long jobId, Long versionId, String versionName, Long tenantId, Long createdBy) {
         FlinkJobExecution execution = new FlinkJobExecution();
@@ -57,6 +67,25 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
     }
 
     public void syncStatus(Long executionId, String status, String errorLog) {
+        syncStatus(executionId, status, errorLog, null, null, false);
+    }
+
+    public void syncK8sStatus(
+            Long executionId,
+            String status,
+            String errorLog,
+            Long runtimeClusterId,
+            String operatorStatusSnapshot) {
+        syncStatus(executionId, status, errorLog, runtimeClusterId, operatorStatusSnapshot, true);
+    }
+
+    private void syncStatus(
+            Long executionId,
+            String status,
+            String errorLog,
+            Long runtimeClusterId,
+            String operatorStatusSnapshot,
+            boolean scheduleK8sCleanup) {
         if (executionId == null || !StringUtils.hasText(status)) {
             return;
         }
@@ -66,14 +95,31 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
         }
         boolean sameStatus = status.equalsIgnoreCase(execution.getStatus());
         boolean sameErrorLog = !StringUtils.hasText(errorLog) || Objects.equals(errorLog, execution.getErrorLog());
-        if (sameStatus && sameErrorLog && (!isTerminal(status) || execution.getEndTime() != null)) {
+        boolean sameSnapshot = !StringUtils.hasText(operatorStatusSnapshot)
+                || Objects.equals(operatorStatusSnapshot, execution.getOperatorStatusSnapshot());
+        if (sameStatus && sameErrorLog && sameSnapshot
+                && (!isTerminal(status) || execution.getEndTime() != null)) {
             return;
         }
         execution.setStatus(status);
         if (StringUtils.hasText(errorLog)) {
             execution.setErrorLog(errorLog);
         }
+        if (runtimeClusterId != null) {
+            execution.setRuntimeClusterId(runtimeClusterId);
+        }
+        if (StringUtils.hasText(operatorStatusSnapshot)) {
+            execution.setOperatorStatusSnapshot(operatorStatusSnapshot);
+        }
         if (isTerminal(status)) {
+            if (scheduleK8sCleanup && cleanupNotScheduled(execution)) {
+                execution.setCleanupStatus("PENDING");
+                execution.setCleanupAfter(LocalDateTime.now().plusSeconds(retentionSeconds(status)));
+                execution.setCleanupAttempts(0);
+                execution.setCleanupError(null);
+                execution.setCleanupClaimedAt(null);
+                execution.setCleanupCompletedAt(null);
+            }
             finish(execution);
             return;
         }
@@ -84,6 +130,54 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
         syncStatus(executionId, "CANCELED", null);
     }
 
+    public List<FlinkJobExecution> listCleanupCandidates(int limit) {
+        LocalDateTime now = LocalDateTime.now();
+        return this.list(new LambdaQueryWrapper<FlinkJobExecution>()
+                .and(wrapper -> wrapper
+                        .in(FlinkJobExecution::getCleanupStatus, "PENDING", "FAILED")
+                        .or(stale -> stale
+                                .eq(FlinkJobExecution::getCleanupStatus, "CLEANING")
+                                .lt(FlinkJobExecution::getCleanupClaimedAt, now.minusMinutes(5))))
+                .le(FlinkJobExecution::getCleanupAfter, now)
+                .orderByAsc(FlinkJobExecution::getCleanupAfter)
+                .last("LIMIT " + Math.max(1, limit)));
+    }
+
+    public boolean claimCleanup(Long executionId) {
+        return executionId != null && baseMapper.claimCleanup(executionId) == 1;
+    }
+
+    public void markCleanupSucceeded(Long executionId) {
+        this.lambdaUpdate()
+                .eq(FlinkJobExecution::getId, executionId)
+                .set(FlinkJobExecution::getCleanupStatus, "SUCCEEDED")
+                .set(FlinkJobExecution::getCleanupCompletedAt, LocalDateTime.now())
+                .set(FlinkJobExecution::getCleanupClaimedAt, null)
+                .set(FlinkJobExecution::getCleanupError, null)
+                .update();
+    }
+
+    public void saveOperatorStatusSnapshot(Long executionId, String snapshot) {
+        if (executionId == null || !StringUtils.hasText(snapshot)) {
+            return;
+        }
+        this.lambdaUpdate()
+                .eq(FlinkJobExecution::getId, executionId)
+                .set(FlinkJobExecution::getOperatorStatusSnapshot, snapshot)
+                .update();
+    }
+
+    public void markCleanupFailed(Long executionId, int attempts, String error) {
+        long retrySeconds = Math.min(60L << Math.min(Math.max(attempts - 1, 0), 4), 900L);
+        this.lambdaUpdate()
+                .eq(FlinkJobExecution::getId, executionId)
+                .set(FlinkJobExecution::getCleanupStatus, "FAILED")
+                .set(FlinkJobExecution::getCleanupAfter, LocalDateTime.now().plusSeconds(retrySeconds))
+                .set(FlinkJobExecution::getCleanupClaimedAt, null)
+                .set(FlinkJobExecution::getCleanupError, abbreviate(error, 4000))
+                .update();
+    }
+
     public List<FlinkJobExecution> listByJob(Long jobId, Long tenantId, int limit) {
         return this.list(new LambdaQueryWrapper<FlinkJobExecution>()
                 .eq(FlinkJobExecution::getJobId, jobId)
@@ -92,7 +186,7 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
                 .last("LIMIT " + Math.max(1, limit)));
     }
 
-    public void pruneByJob(Long jobId, Long tenantId, int retention) {
+    public List<FlinkJobExecution> listPrunableByJob(Long jobId, Long tenantId, int retention) {
         List<Long> retainedIds = listByJob(jobId, tenantId, retention).stream()
                 .map(FlinkJobExecution::getId)
                 .toList();
@@ -102,7 +196,7 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
         if (!retainedIds.isEmpty()) {
             query.notIn(FlinkJobExecution::getId, retainedIds);
         }
-        this.remove(query);
+        return this.list(query);
     }
 
     private void finish(FlinkJobExecution execution) {
@@ -118,7 +212,33 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
     private static boolean isTerminal(String status) {
         return "FINISHED".equalsIgnoreCase(status)
                 || "FAILED".equalsIgnoreCase(status)
+                || "ERROR".equalsIgnoreCase(status)
                 || "CANCELED".equalsIgnoreCase(status)
-                || "SUSPENDED".equalsIgnoreCase(status);
+                || "CANCELLED".equalsIgnoreCase(status)
+                || "STOPPED".equalsIgnoreCase(status);
+    }
+
+    private boolean cleanupNotScheduled(FlinkJobExecution execution) {
+        return !StringUtils.hasText(execution.getCleanupStatus())
+                || "NOT_REQUIRED".equalsIgnoreCase(execution.getCleanupStatus());
+    }
+
+    private long retentionSeconds(String status) {
+        if ("FAILED".equalsIgnoreCase(status) || "ERROR".equalsIgnoreCase(status)) {
+            return Math.max(0, failedRetentionSeconds);
+        }
+        if ("CANCELED".equalsIgnoreCase(status)
+                || "CANCELLED".equalsIgnoreCase(status)
+                || "STOPPED".equalsIgnoreCase(status)) {
+            return Math.max(0, canceledRetentionSeconds);
+        }
+        return Math.max(0, finishedRetentionSeconds);
+    }
+
+    private static String abbreviate(String value, int maxLength) {
+        if (value == null || value.length() <= maxLength) {
+            return value;
+        }
+        return value.substring(0, maxLength);
     }
 }

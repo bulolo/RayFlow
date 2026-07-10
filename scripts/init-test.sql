@@ -170,7 +170,7 @@ SET
 CREATE CATALOG paimon WITH (
   'type' = 'paimon',
   'warehouse' = 's3://lakedata/paimon',
-  's3.endpoint' = 'http://192.168.103.113:9010',
+  's3.endpoint' = 'http://192.168.103.113:9000',
   's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
   's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
   's3.path.style.access' = 'true',
@@ -200,7 +200,7 @@ SELECT
 CREATE CATALOG paimon WITH (
   'type' = 'paimon',
   'warehouse' = 's3://lakedata/paimon',
-  's3.endpoint' = 'http://192.168.103.113:9010',
+  's3.endpoint' = 'http://192.168.103.113:9000',
   's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
   's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
   's3.path.style.access' = 'true',
@@ -229,7 +229,7 @@ SET
   metastore_type = 'filesystem',
   options = '{
     "type": "paimon",
-    "s3.endpoint": "http://192.168.103.113:9010",
+    "s3.endpoint": "http://192.168.103.113:9000",
     "s3.access-key": "yTaSTipLTvJY86qkJGEO",
     "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
     "s3.path.style.access": "true",
@@ -260,7 +260,7 @@ SELECT
   'filesystem',
   '{
     "type": "paimon",
-    "s3.endpoint": "http://192.168.103.113:9010",
+    "s3.endpoint": "http://192.168.103.113:9000",
     "s3.access-key": "yTaSTipLTvJY86qkJGEO",
     "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
     "s3.path.style.access": "true",
@@ -1082,7 +1082,7 @@ CREATE TEMPORARY TABLE k8s_demo_source (
   name STRING
 ) WITH (
   'connector' = 'datagen',
-  'rows-per-second' = '1',
+  'rows-per-second' = '10000',
   'fields.id.kind' = 'sequence',
   'fields.id.start' = '1',
   'fields.id.end' = '1000000',
@@ -1151,7 +1151,7 @@ CREATE TEMPORARY TABLE k8s_demo_source (
   name STRING
 ) WITH (
   'connector' = 'datagen',
-  'rows-per-second' = '1',
+  'rows-per-second' = '10000',
   'fields.id.kind' = 'sequence',
   'fields.id.start' = '1',
   'fields.id.end' = '1000000',
@@ -1184,6 +1184,136 @@ WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_job j
     WHERE j.job_name = 'flink-k8s-sql-datagen-demo'
+      AND j.tenant_id = :default_tenant_id
+  );
+
+-- Demo: K8s Application SQL 批任务完成状态示例
+UPDATE rf_flink_job
+SET
+  cluster_id = :flink_k8s_application_cluster_id,
+  job_type = 'SQL',
+  runtime_mode = 'BATCH',
+  job_group = 'demo/k8s',
+  submit_type = 'K8S_APPLICATION',
+  execution_mode = 'k8s-application',
+  application_image = NULL,
+  jar_uri = NULL,
+  main_class = 'com.rayflow.flink.sqlrunner.RayFlowSqlRunner',
+  args = '',
+  status = 'CREATED',
+  publish_status = 'UNPUBLISHED',
+  content = $$
+SET 'execution.runtime-mode' = 'batch';
+
+CREATE TEMPORARY TABLE k8s_batch_demo_source (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'datagen',
+  'number-of-rows' = '100000',
+  'rows-per-second' = '10000',
+  'fields.id.kind' = 'sequence',
+  'fields.id.start' = '1',
+  'fields.id.end' = '100000',
+  'fields.name.length' = '8'
+);
+
+CREATE TEMPORARY TABLE k8s_batch_demo_sink (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO k8s_batch_demo_sink
+SELECT id, name
+FROM k8s_batch_demo_source;
+$$,
+  flink_config = $$
+{
+  "pipeline.name": "flink-k8s-sql-datagen-batch-demo"
+}
+$$,
+  parallelism = 1,
+  savepoint_path = NULL,
+  description = 'K8s Application SQL 批任务示例：10 万条有界 Datagen 数据处理完成后进入 FINISHED',
+  job_tags = 'demo,k8s,batch,image',
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE job_name = 'flink-k8s-sql-datagen-batch-demo'
+  AND tenant_id = :default_tenant_id;
+
+INSERT INTO rf_flink_job (
+  job_name,
+  job_group,
+  job_type,
+  runtime_mode,
+  execution_mode,
+  cluster_id,
+  submit_type,
+  main_class,
+  status,
+  publish_status,
+  content,
+  args,
+  flink_config,
+  parallelism,
+  description,
+  job_tags,
+  tenant_id
+)
+SELECT
+  'flink-k8s-sql-datagen-batch-demo',
+  'demo/k8s',
+  'SQL',
+  'BATCH',
+  'k8s-application',
+  :flink_k8s_application_cluster_id,
+  'K8S_APPLICATION',
+  'com.rayflow.flink.sqlrunner.RayFlowSqlRunner',
+  'CREATED',
+  'UNPUBLISHED',
+  $$
+SET 'execution.runtime-mode' = 'batch';
+
+CREATE TEMPORARY TABLE k8s_batch_demo_source (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'datagen',
+  'number-of-rows' = '100000',
+  'rows-per-second' = '10000',
+  'fields.id.kind' = 'sequence',
+  'fields.id.start' = '1',
+  'fields.id.end' = '100000',
+  'fields.name.length' = '8'
+);
+
+CREATE TEMPORARY TABLE k8s_batch_demo_sink (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO k8s_batch_demo_sink
+SELECT id, name
+FROM k8s_batch_demo_source;
+$$,
+  '',
+  $$
+{
+  "pipeline.name": "flink-k8s-sql-datagen-batch-demo"
+}
+$$,
+  1,
+  'K8s Application SQL 批任务示例：10 万条有界 Datagen 数据处理完成后进入 FINISHED',
+  'demo,k8s,batch,image',
+  :default_tenant_id
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_job j
+    WHERE j.job_name = 'flink-k8s-sql-datagen-batch-demo'
       AND j.tenant_id = :default_tenant_id
   );
 

@@ -24,7 +24,8 @@ import {
   normalizeFlinkRuntimeForm,
 } from '@/features/resource-center/lib/resource-center-forms';
 import { useRuntimeSettings } from '../hooks/use-runtime-settings';
-import { useAuthTokenState } from '@/hooks/use-auth-token-state';
+import { useAuthStore } from '@/stores/auth-store';
+import { useTenantStore } from '@/stores/tenant-store';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -75,7 +76,11 @@ function trimLeadingBlankLines(value: string) {
 }
 
 export function FlinkRuntimePanel() {
-  const hasToken = useAuthTokenState();
+  const hasToken = useAuthStore((state) => state.authenticated);
+  const user = useAuthStore((state) => state.user);
+  const { selectedTenantSlug, tenantOptions } = useTenantStore();
+  const selectedTenant = tenantOptions.find((tenant) => tenant.tenantSlug === selectedTenantSlug) ?? tenantOptions[0];
+  const canManage = user?.role === 'SUPER_ADMIN' || selectedTenant?.tenantRole === 'ADMIN';
   const runtimeSettings = useRuntimeSettings(hasToken);
   const checkFlinkRuntime = useCheckFlinkRuntime();
   const createFlinkRuntime = useCreateFlinkRuntime();
@@ -142,6 +147,7 @@ export function FlinkRuntimePanel() {
   return (
     <FlinkRuntimeContent
       checking={checking}
+      canManage={canManage}
       initialLoading={initialLoading}
       mutating={mutating}
       onCheck={handleCheckRuntime}
@@ -154,6 +160,7 @@ export function FlinkRuntimePanel() {
 }
 
 function FlinkRuntimeContent({
+  canManage,
   checking,
   initialLoading,
   mutating,
@@ -163,6 +170,7 @@ function FlinkRuntimeContent({
   onUpdate,
   runtimes,
 }: {
+  canManage: boolean;
   checking: boolean;
   initialLoading: boolean;
   mutating: boolean;
@@ -269,8 +277,8 @@ function FlinkRuntimeContent({
             <h3 className="text-base font-bold text-foreground">Flink 运行时</h3>
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" disabled={!selectedRuntime || checking || mutating} onClick={() => selectedRuntime && void onCheck(selectedRuntime)}>测试连接</Button>
-            <Button size="sm" variant="primary" disabled={mutating} onClick={openCreate}>添加 Flink 运行时</Button>
+            <Button size="sm" disabled={!canManage || !selectedRuntime || checking || mutating} onClick={() => selectedRuntime && void onCheck(selectedRuntime)}>测试连接</Button>
+            <Button size="sm" variant="primary" disabled={!canManage || mutating} onClick={openCreate}>添加 Flink 运行时</Button>
           </div>
         </div>
         <div className="grid gap-3 border-b border-border-subtle p-5 md:grid-cols-3">
@@ -356,8 +364,8 @@ function FlinkRuntimeContent({
           ))}
         </div>
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <Button size="sm" disabled={!selectedRuntime || mutating} onClick={() => selectedRuntime && openEdit(selectedRuntime)}>编辑</Button>
-          <Button size="sm" variant="ghost" disabled={!selectedRuntime || mutating} onClick={() => selectedRuntime && setPendingDeleteRuntime(selectedRuntime)}>删除</Button>
+          <Button size="sm" disabled={!canManage || !selectedRuntime || mutating} onClick={() => selectedRuntime && openEdit(selectedRuntime)}>编辑</Button>
+          <Button size="sm" variant="ghost" disabled={!canManage || !selectedRuntime || mutating} onClick={() => selectedRuntime && setPendingDeleteRuntime(selectedRuntime)}>删除</Button>
         </div>
       </div>
 

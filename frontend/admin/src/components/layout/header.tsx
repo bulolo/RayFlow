@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
   Calendar,
@@ -23,6 +24,7 @@ import { useTenantStore } from '@/stores/tenant-store';
 import { useUIStore } from '@/stores/ui-store';
 import { APP_NAME, APP_VERSION } from '@/lib/config/app';
 import { cn } from '@/lib/utils';
+import { switchTenant } from '@/shared/tenant/switch-tenant';
 import { Button, Tooltip } from '@/components/ui';
 
 const navItems = [
@@ -37,14 +39,15 @@ const GITHUB_REPOSITORY_URL = 'https://github.com/bulolo/RayFlow';
 
 export function Header() {
   const [orgOpen, setOrgOpen] = useState(false);
+  const queryClient = useQueryClient();
   const pathname = usePathname();
 
   const setPlatformOpen = useUIStore((state) => state.setPlatformOpen);
   const { selectedOrg, setSelectedTenant, setTenantOptions, tenantOptions, hydrateTenantSelection } = useTenantStore();
-  const { sessionHydrated, hydrateSession, user, token, clearSession, setSession } = useAuthStore();
+  const { authenticated, sessionHydrated, hydrateSession, user, clearSession, setSession } = useAuthStore();
 
-  const currentUser = useGetCurrentUser({ query: { enabled: Boolean(token), retry: false } });
-  const myTenants = useListMyTenants(undefined, { query: { enabled: sessionHydrated && Boolean(token), retry: false } });
+  const currentUser = useGetCurrentUser({ query: { enabled: sessionHydrated, retry: false } });
+  const myTenants = useListMyTenants(undefined, { query: { enabled: sessionHydrated && authenticated, retry: false } });
   const logout = useLogout();
 
   useEffect(() => {
@@ -53,10 +56,10 @@ export function Header() {
   }, [hydrateSession, hydrateTenantSelection]);
 
   useEffect(() => {
-    if (currentUser.data && token) {
-      setSession(token, currentUser.data);
+    if (currentUser.data) {
+      setSession(currentUser.data);
     }
-  }, [currentUser.data, setSession, token]);
+  }, [currentUser.data, setSession]);
 
   useEffect(() => {
     if (myTenants.data) {
@@ -126,7 +129,7 @@ export function Header() {
                       <button
                         key={tenant.id}
                         onClick={() => {
-                          setSelectedTenant(tenant);
+                          void switchTenant(tenant, setSelectedTenant, queryClient);
                           setOrgOpen(false);
                         }}
                         className={cn(

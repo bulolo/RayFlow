@@ -12,11 +12,6 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // 2. 如果已登录但又强行进入 /login 页面，自动将用户推回后台首页
-  if (token && pathname === '/login') {
-    return NextResponse.redirect(new URL('/', request.url));
-  }
-
   return NextResponse.next();
 }
 

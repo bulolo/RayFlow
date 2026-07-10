@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { type FlinkJobRequest, useListFlinkJarResources } from '@/shared/api/generated';
 import { Button, SelectField, Tooltip } from '@/components/ui';
 import { EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
-import { useAuthTokenState } from '@/hooks/use-auth-token-state';
+import { useAuthStore } from '@/stores/auth-store';
 import { jobArgsPlaceholder } from '@/features/development/lib/job-command-preview';
 
 interface JarConfigPanelProps {
@@ -44,7 +44,7 @@ export function JarConfigPanel({
 }: JarConfigPanelProps) {
   const router = useRouter();
   const statusMeta = getJobStatusMeta(status);
-  const hasToken = useAuthTokenState();
+  const hasToken = useAuthStore((state) => state.authenticated);
   const jarResources = useListFlinkJarResources(undefined, { query: { enabled: hasToken, refetchOnMount: 'always' } });
   const activeJarResources = useMemo(
     () => (jarResources.data?.list ?? []).filter((resource) => resource.status === 'ACTIVE' && resource.id),

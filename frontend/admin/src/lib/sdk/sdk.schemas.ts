@@ -296,6 +296,7 @@ export interface TenantResponse {
   tenantSlug?: string;
   status?: string;
   description?: string;
+  tenantRole?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -765,16 +766,7 @@ export interface FlinkSqlValidateRequest {
   sql: string;
 }
 
-export interface FlinkSqlValidateResponse {
-  valid?: boolean;
-  message?: string;
-  line?: number;
-  column?: number;
-  statementCount?: number;
-  results?: FlinkSqlValidateResponseStatementResult[];
-}
-
-export interface FlinkSqlValidateResponseStatementResult {
+export interface StatementResult {
   index?: number;
   type?: string;
   sql?: string;
@@ -783,6 +775,15 @@ export interface FlinkSqlValidateResponseStatementResult {
   parseTrue?: boolean;
   explainTrue?: boolean;
   explainTimeMs?: number;
+}
+
+export interface FlinkSqlValidateResponse {
+  valid?: boolean;
+  message?: string;
+  line?: number;
+  column?: number;
+  statementCount?: number;
+  results?: StatementResult[];
 }
 
 export interface FlinkSqlPreviewRequest {
@@ -1384,6 +1385,13 @@ export interface FlinkJobExecutionResponse {
   status?: string;
   submitPayload?: string;
   errorLog?: string;
+  runtimeClusterId?: number;
+  operatorStatusSnapshot?: string;
+  cleanupStatus?: string;
+  cleanupAfter?: string;
+  cleanupAttempts?: number;
+  cleanupCompletedAt?: string;
+  cleanupError?: string;
   startTime?: string;
   endTime?: string;
   duration?: number;

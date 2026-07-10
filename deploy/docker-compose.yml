@@ -41,8 +41,11 @@ services:
     environment:
       - DOCKER_TLS_CERTDIR=
       - WORKER_PORT=8090
+      - WORKER_STATE_DIR=/var/lib/rayflow-worker/tasks
+      - WORKER_TASK_RETENTION_HOURS=${RAYFLOW_WORKER_TASK_RETENTION_HOURS:-168}
     volumes:
       - worker_docker_data:/var/lib/docker
+      - worker_state_data:/var/lib/rayflow-worker
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://localhost:8090/api/health > /dev/null || exit 1"]
@@ -179,3 +182,4 @@ volumes:
   pgdata:
   rustfs_data:
   worker_docker_data:
+  worker_state_data:

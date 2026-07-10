@@ -10,12 +10,8 @@ import {
 import { ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import type { ExtendedFlinkJob } from '@/types/extended';
-import { useAuthTokenState } from '@/hooks/use-auth-token-state';
-
-function isRuntimeAvailableForExecutionMode(cluster: FlinkRuntimeResponse, executionMode: string) {
-  const isK8sApplication = cluster.clusterType === 'kubernetes' && cluster.deploymentMode === 'application';
-  return executionMode === 'k8s-application' ? isK8sApplication : !isK8sApplication;
-}
+import { useAuthStore } from '@/stores/auth-store';
+import { buildSubmitTypeOptions, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
 
 export function DevelopmentModals({
   batchSavepointJobs,
@@ -96,7 +92,7 @@ export function DevelopmentModals({
   triggerSavepointPending: boolean;
   updatePending: boolean;
 }) {
-  const hasToken = useAuthTokenState();
+  const hasToken = useAuthStore((state) => state.authenticated);
   const channels = useListNotificationChannels({ is_pager: 0 }, { query: { enabled: hasToken } });
   const channelOptions = useMemo(
     () => [
@@ -119,6 +115,7 @@ export function DevelopmentModals({
     () => clusterList.filter((cluster) => isRuntimeAvailableForExecutionMode(cluster, newJob.executionMode ?? 'standalone')),
     [clusterList, newJob.executionMode],
   );
+  const submitTypeOptions = buildSubmitTypeOptions(newJob.jobType ?? 'SQL', newJob.executionMode ?? 'standalone');
 
   function toggleAlertRule(rule: string) {
     const nextRules = new Set(alertRules);
@@ -150,10 +147,10 @@ export function DevelopmentModals({
             onValueChange={(value) => {
               onNewJobChange({
                 ...newJob,
-                executionMode: value === 'JAR' ? 'standalone' : newJob.executionMode,
+                executionMode: newJob.executionMode ?? 'standalone',
                 jobType: value,
                 runtimeMode: value === 'SQL' || value === 'JAR' ? (newJob.runtimeMode || 'STREAMING') : undefined,
-                submitType: value === 'JAR' ? 'REST' : newJob.submitType,
+                submitType: normalizeSubmitType(value, newJob.executionMode ?? 'standalone', newJob.submitType),
               });
             }}
             options={[
@@ -182,15 +179,20 @@ export function DevelopmentModals({
                 ...newJob,
                 clusterId: keepCluster ? newJob.clusterId : undefined,
                 executionMode: value,
-                submitType: value === 'k8s-application'
-                  ? 'K8S_APPLICATION'
-                  : newJob.submitType === 'K8S_APPLICATION' ? 'REST' : newJob.submitType,
+                submitType: normalizeSubmitType(newJob.jobType ?? 'SQL', value, newJob.submitType),
               });
             }}
             options={[
               { label: 'Standalone Session', value: 'standalone' },
               { label: 'K8s Application', value: 'k8s-application' },
             ]}
+          />
+          <SelectField
+            label="提交通道"
+            value={normalizeSubmitType(newJob.jobType ?? 'SQL', newJob.executionMode ?? 'standalone', newJob.submitType)}
+            disabled={submitTypeOptions.length === 1}
+            onValueChange={(value) => onNewJobChange({ ...newJob, submitType: value })}
+            options={submitTypeOptions}
           />
           <SelectField
             label="Flink 运行时"

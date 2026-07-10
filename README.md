@@ -4,7 +4,7 @@
 
 **企业级 Flink SQL/JAR 流批一体开发、资源管理与任务调度平台**
 
-RayFlow 面向 Flink 作业研发与运维场景，提供开发作业、运行时托管、资源中心、配置中心、Paimon/StarRocks 浏览、工作流编排和执行审计能力。当前主线聚焦 Flink `2.x`，主闭环是 Standalone Session，同时已打通 K8s Operator Application 第一阶段提交流程。项目内置 Docker 开发环境，默认集成 PostgreSQL、Redis、RustFS、Flink、Admin 控制台、Docs 文档站和 Nginx 网关。
+RayFlow 面向 Flink 作业研发与运维场景，提供开发作业、运行时托管、资源中心、配置中心、Paimon/StarRocks 浏览、工作流编排和执行审计能力。当前主线聚焦 Flink `2.x`，支持 Standalone Session 与 K8s Operator Application 两类运行闭环。项目内置 Docker 开发环境，默认集成 PostgreSQL、Redis、RustFS、Flink、Admin 控制台、Docs 文档站和 Nginx 网关。
 
 [![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3.6-6DB33F?logo=spring-boot)](https://spring.io/)
 [![Java](https://img.shields.io/badge/Java-17-007396?logo=openjdk)](https://openjdk.org/)
@@ -17,7 +17,7 @@ RayFlow 面向 Flink 作业研发与运维场景，提供开发作业、运行�
 
 [English](./README_EN.md) | 简体中文
 
-[控制台](http://localhost:8080) | [文档中心](http://localhost:8003) | [Flink UI](http://localhost:8081) | [RustFS Console](http://localhost:9011)
+[控制台](http://localhost:8080) | [文档中心](http://localhost:8003) | [Flink UI](http://localhost:8081) | [RustFS Console](http://localhost:9001)
 
 <p>
   <a href="https://github.com/bulolo/RayFlow">
@@ -72,7 +72,7 @@ RayFlow 不是单纯的 Flink SQL 编辑器，而是围绕“作业从开发到�
 
 - **Flink 2.x only**：当前默认围绕 Flink `2.2.1` 构建，不做 Flink `1.x` 兼容。
 - **远端 Runtime 模型**：提交目标是已有 Flink Runtime 或 Flink Kubernetes Operator，不采用 `FLINK_HOME` 管理多套本地发行包。
-- **K8s 路线清晰**：K8s Application 已完成第一阶段提交闭环，后续重点补治理能力，而不是回到平台侧 CLI 模式。
+- **K8s 路线清晰**：K8s Application 通过 Flink Kubernetes Operator 完成镜像发布、独立执行 CR、状态同步、Savepoint、诊断、取消与资源回收。
 
 ---
 
@@ -203,7 +203,7 @@ RayFlow 当前围绕 **Apache Flink + Apache Paimon + StarRocks + Apache Fluss +
 ### 资源中心
 
 - Flink 运行时：内置运行时默认指向 Docker Compose 中的 Flink REST 和 SQL Gateway。
-- Kubernetes Application：支持 Operator Runtime 配置、K8s 连通性检测、发布镜像后创建 `FlinkDeployment`。
+- Kubernetes Application：支持 Operator Runtime 配置与权限预检、发布镜像、独立 `FlinkDeployment`、状态同步、Savepoint、诊断、取消与资源回收。
 - Paimon Catalog：支持元数据缓存、手动刷新、schema、表定义、快照、manifest、index 和文件内容浏览。
 - StarRocks：支持连接测试、库表浏览、表数据预览、SQL 命令、分区查看和物化视图常用操作。
 - JAR 资源：支持上传到对象存储，作为 JAR 作业主包或 SQL 作业依赖。
@@ -317,8 +317,8 @@ make dev-up
 | API Health | http://localhost:3000/api/health |
 | Flink Web UI | http://localhost:8081 |
 | Flink SQL Gateway | http://localhost:8083 |
-| RustFS S3 API | http://localhost:9010 |
-| RustFS Console | http://localhost:9011 |
+| RustFS S3 API | http://localhost:9000 |
+| RustFS Console | http://localhost:9001 |
 | Docs 文档站 | http://localhost:8003 |
 | PostgreSQL | localhost:5433 |
 | Redis | localhost:6379 |
@@ -542,22 +542,6 @@ http://localhost:8081
 ```
 
 容器内部地址 `http://flink-jobmanager:8081` 只适合后端服务访问，不适合作为浏览器跳转地址。
-
-### K8s Application 日志出现 `nodes is forbidden`
-
-如果执行日志里出现：
-
-```text
-User "system:serviceaccount:data-center:flink-operator" cannot list resource "nodes"
-```
-
-说明 Flink Kubernetes Operator 的 ServiceAccount 缺少读取节点信息的最小权限。执行：
-
-```bash
-make fix-flink-operator-rbac
-```
-
-该命令只授予 `nodes` 的 `get/list/watch` 权限，不会授予 `cluster-admin`。
 
 ### `make check-backend` 使用了错误的 Java 版本
 

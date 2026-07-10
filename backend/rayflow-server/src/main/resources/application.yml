@@ -90,6 +90,14 @@ rayflow:
     rest-read-timeout-ms: ${RAYFLOW_FLINK_REST_READ_TIMEOUT_MS:120000}
     rest-submit-read-timeout-ms: ${RAYFLOW_FLINK_REST_SUBMIT_READ_TIMEOUT_MS:300000}
     sql-runner-jar: ${RAYFLOW_FLINK_SQL_RUNNER_JAR:}
+    watcher:
+      interval-seconds: ${RAYFLOW_FLINK_WATCHER_INTERVAL_SECONDS:5}
+    k8s-cleanup:
+      finished-retention-seconds: ${RAYFLOW_FLINK_K8S_FINISHED_RETENTION_SECONDS:300}
+      failed-retention-seconds: ${RAYFLOW_FLINK_K8S_FAILED_RETENTION_SECONDS:1800}
+      canceled-retention-seconds: ${RAYFLOW_FLINK_K8S_CANCELED_RETENTION_SECONDS:60}
+      initial-delay-ms: ${RAYFLOW_FLINK_K8S_CLEANUP_INITIAL_DELAY_MS:15000}
+      scan-interval-ms: ${RAYFLOW_FLINK_K8S_CLEANUP_SCAN_INTERVAL_MS:10000}
     builtin-runtime:
       name: ${RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME:内置}
       address: ${RAYFLOW_BUILTIN_FLINK_REST_URL:http://flink-jobmanager:8081}
@@ -110,7 +118,7 @@ rayflow:
       cache-ttl-ms: ${RAYFLOW_STARROCKS_BROWSER_CACHE_TTL_MS:10800000}
   artifact:
     s3:
-      endpoint: ${RAYFLOW_ARTIFACT_S3_ENDPOINT:http://localhost:9010}
+      endpoint: ${RAYFLOW_ARTIFACT_S3_ENDPOINT:http://localhost:9000}
       k8s-endpoint: ${RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT:}
       access-key: ${RAYFLOW_ARTIFACT_S3_ACCESS_KEY:rustfsadmin}
       secret-key: ${RAYFLOW_ARTIFACT_S3_SECRET_KEY:rustfsadmin}

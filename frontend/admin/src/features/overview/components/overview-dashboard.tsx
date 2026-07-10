@@ -19,7 +19,7 @@ import {
   useListFlinkJobs,
 } from '@/shared/api/generated';
 import { Badge, Button, Card } from '@/components/ui';
-import { useAuthTokenState } from '@/hooks/use-auth-token-state';
+import { useAuthStore } from '@/stores/auth-store';
 import { getErrorMessage } from '@/lib/error-message';
 import { jobStatusLabel, jobTypeLabel, submitTypeLabel } from '@/features/development/lib/job-labels';
 import { statusTone } from '@/shared/ui/status-tone';
@@ -58,16 +58,16 @@ function gatewayStatusLabel(status?: string) {
 }
 
 export function OverviewDashboard() {
-  const hasToken = useAuthTokenState();
+  const authenticated = useAuthStore((state) => state.authenticated);
 
-  const clusters = useListFlinkRuntimes(undefined, { query: { enabled: hasToken } });
-  const jobs = useListFlinkJobs({ is_pager: 0, page: 1, size: 100 }, { query: { enabled: hasToken } });
+  const clusters = useListFlinkRuntimes(undefined, { query: { enabled: authenticated } });
+  const jobs = useListFlinkJobs({ is_pager: 0, page: 1, size: 100 }, { query: { enabled: authenticated } });
 
-  const jobRows = hasToken ? normalizeJobs(jobs.data) : [];
+  const jobRows = authenticated ? normalizeJobs(jobs.data) : [];
   const clusterRows = clusters.data?.list ?? [];
   const currentJobs = jobRows;
 
-  const isLoading = hasToken && (clusters.isLoading || jobs.isLoading);
+  const isLoading = authenticated && (clusters.isLoading || jobs.isLoading);
   const loadError = clusters.error || jobs.error;
 
   const runningJobs = currentJobs.filter((job) => job.status === 'RUNNING');

@@ -15,16 +15,22 @@ public class TenantResponse {
     private String tenantSlug;
     private String status;
     private String description;
+    private String tenantRole;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
     public static TenantResponse from(Tenant tenant) {
+        return from(tenant, null);
+    }
+
+    public static TenantResponse from(Tenant tenant, String tenantRole) {
         return TenantResponse.builder()
                 .id(tenant.getId())
                 .tenantName(tenant.getTenantName())
                 .tenantSlug(tenant.getTenantSlug())
                 .status(tenant.getStatus())
                 .description(tenant.getDescription())
+                .tenantRole(tenantRole)
                 .createdAt(tenant.getCreatedAt())
                 .updatedAt(tenant.getUpdatedAt())
                 .build();

@@ -149,9 +149,3 @@ export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants
 
   return withQueryKey(query, queryOptions.queryKey);
 }
-
-
-
-
-
-

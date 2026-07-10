@@ -19,6 +19,7 @@ import type { SqlValidationDiagnostic } from '@/features/development/lib/sql-edi
 import { JobOpsView, type OpsColumnFilterOption } from '@/features/development/components/job-ops-view';
 import type { RightPanelTab } from '@/features/development/components/panel-rails';
 import type { ExtendedFlinkJob } from '@/types/extended';
+import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 
 const editorSkeletonRows = Array.from({ length: 13 });
 const settingsSkeletonRows = Array.from({ length: 6 });
@@ -31,10 +32,6 @@ function latestPublishedVersionLabel(versions: Array<{ versionName?: string; ver
     .sort((a, b) => (b.versionNo ?? 0) - (a.versionNo ?? 0))[0];
   if (!latest) return null;
   return latest.versionName ?? `V${latest.versionNo}`;
-}
-
-function isK8sApplicationJob(job: Pick<FlinkJobRequest, 'executionMode' | 'submitType'> | null | undefined) {
-  return job?.submitType === 'K8S_APPLICATION' || job?.executionMode === 'k8s-application';
 }
 
 interface DevelopmentMainContentProps {

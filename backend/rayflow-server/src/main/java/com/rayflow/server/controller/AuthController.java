@@ -12,6 +12,8 @@ import com.rayflow.server.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -20,6 +22,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.security.web.csrf.CsrfToken;
 
 import java.time.LocalDateTime;
 
@@ -38,7 +43,10 @@ public class AuthController {
 
     @Operation(summary = "登录", operationId = "login")
     @PostMapping("/login")
-    public R<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+    public R<LoginResponse> login(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse response) {
         User user = userService.findActiveByUsername(request.getUsername());
         if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new BusinessException(ResultCode.UNAUTHORIZED);
@@ -49,6 +57,8 @@ public class AuthController {
         userService.updateLastLoginAt(user.getId(), lastLoginAt);
 
         String token = jwtService.generateToken(user.getUsername(), user.getRole());
+        response.addHeader(HttpHeaders.SET_COOKIE,
+                authCookie(token, jwtService.getExpirationMs() / 1000, isSecure(httpRequest)).toString());
         return R.ok(LoginResponse.builder()
                 .token(token)
                 .tokenType("Bearer")
@@ -70,9 +80,30 @@ public class AuthController {
         return R.ok(UserProfile.from(user));
     }
 
+    @Operation(hidden = true)
+    @GetMapping("/csrf")
+    public CsrfToken csrf(CsrfToken csrfToken) {
+        return csrfToken;
+    }
+
     @Operation(summary = "退出登录", operationId = "logout")
     @PostMapping("/logout")
-    public R<Void> logout() {
+    public R<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+        response.addHeader(HttpHeaders.SET_COOKIE, authCookie("", 0, isSecure(request)).toString());
         return R.ok();
+    }
+
+    private ResponseCookie authCookie(String value, long maxAgeSeconds, boolean secure) {
+        return ResponseCookie.from("rf_token", value)
+                .httpOnly(true)
+                .secure(secure)
+                .sameSite("Lax")
+                .path("/")
+                .maxAge(maxAgeSeconds)
+                .build();
+    }
+
+    private boolean isSecure(HttpServletRequest request) {
+        return request.isSecure() || "https".equalsIgnoreCase(request.getHeader("X-Forwarded-Proto"));
     }
 }

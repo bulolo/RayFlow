@@ -9,6 +9,7 @@ import com.rayflow.server.model.response.flink.FlinkClusterResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.FlinkClusterService;
+import com.rayflow.server.service.TenantAccessService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -33,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ClusterController {
 
     private final FlinkClusterService clusterService;
+    private final TenantAccessService tenantAccessService;
 
     @Operation(summary = "获取运行时列表", operationId = "listFlinkRuntimes")
     @GetMapping
@@ -58,6 +60,7 @@ public class ClusterController {
     @Operation(summary = "添加运行时", operationId = "createFlinkRuntime")
     @PostMapping
     public R<Void> create(@Valid @RequestBody FlinkClusterRequest request) {
+        tenantAccessService.requireCurrentTenantAdmin();
         clusterService.createCluster(toEntity(request));
         return R.ok();
     }
@@ -65,6 +68,7 @@ public class ClusterController {
     @Operation(summary = "更新运行时", operationId = "updateFlinkRuntime")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody FlinkClusterRequest request) {
+        tenantAccessService.requireCurrentTenantAdmin();
         clusterService.updateCluster(id, toEntity(request));
         return R.ok();
     }
@@ -72,12 +76,14 @@ public class ClusterController {
     @Operation(summary = "检查运行时连通性", operationId = "checkFlinkRuntime")
     @PostMapping("/{id}:check")
     public R<FlinkClusterCheckResponse> check(@PathVariable Long id) {
+        tenantAccessService.requireCurrentTenantAdmin();
         return R.ok(clusterService.checkCluster(id));
     }
 
     @Operation(summary = "删除运行时", operationId = "deleteFlinkRuntime")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
+        tenantAccessService.requireCurrentTenantAdmin();
         clusterService.deleteCluster(id);
         return R.ok();
     }

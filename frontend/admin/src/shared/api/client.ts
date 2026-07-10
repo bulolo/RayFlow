@@ -1,7 +1,9 @@
-import { clearPersistedSession, getToken } from '@/shared/auth/session';
 import { getStoredTenantSlug } from '@/shared/tenant/storage';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
+const CSRF_COOKIE_NAME = 'XSRF-TOKEN';
+const CSRF_HEADER_NAME = 'X-XSRF-TOKEN';
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE']);
 
 export class ApiError extends Error {
   constructor(
@@ -34,26 +36,49 @@ function httpErrorMessage(status: number, statusText?: string): string {
 
 function handleUnauthorized() {
   if (typeof window === 'undefined') return;
-  clearPersistedSession();
   if (window.location.pathname !== '/login') {
     window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
   }
 }
 
+function readCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const prefix = `${name}=`;
+  const entry = document.cookie.split('; ').find((cookie) => cookie.startsWith(prefix));
+  return entry ? decodeURIComponent(entry.slice(prefix.length)) : null;
+}
+
+async function getCsrfToken(): Promise<string> {
+  const existing = readCookie(CSRF_COOKIE_NAME);
+  if (existing) return existing;
+
+  const response = await fetch(`${BASE_URL}/api/auth/csrf`, { credentials: 'include' });
+  if (!response.ok) {
+    throw new ApiError(response.status, httpErrorMessage(response.status, response.statusText));
+  }
+  const token = readCookie(CSRF_COOKIE_NAME);
+  if (!token) {
+    throw new ApiError(0, '请求安全令牌未写入，请检查 Cookie 配置');
+  }
+  return token;
+}
+
 export async function apiClient<T>(url: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
-  const token = getToken();
   const tenantSlug = getStoredTenantSlug();
+  const method = (init?.method ?? 'GET').toUpperCase();
 
-  if (token) headers.set('Authorization', `Bearer ${token}`);
   if (tenantSlug) headers.set('X-Tenant-Slug', tenantSlug);
+  if (!SAFE_METHODS.has(method) && !headers.has(CSRF_HEADER_NAME)) {
+    headers.set(CSRF_HEADER_NAME, await getCsrfToken());
+  }
   if (init?.body !== undefined && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
   let response: Response;
   try {
-    response = await fetch(`${BASE_URL}${url}`, { ...init, headers });
+    response = await fetch(`${BASE_URL}${url}`, { ...init, headers, credentials: 'include' });
   } catch {
     throw new ApiError(0, '服务暂不可用，请检查后端服务或网关配置');
   }
@@ -72,9 +97,11 @@ export async function apiClient<T>(url: string, init?: RequestInit): Promise<T> 
 
   if (!response.ok) {
     if (response.status === 401) {
-      const message = httpErrorMessage(response.status, response.statusText);
+      if (url === '/api/auth/login') {
+        throw new ApiError(response.status, '用户名或密码错误');
+      }
       handleUnauthorized();
-      throw new ApiError(response.status, message);
+      throw new ApiError(response.status, httpErrorMessage(response.status, response.statusText));
     }
 
     const rawMessage =

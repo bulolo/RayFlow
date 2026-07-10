@@ -51,15 +51,18 @@ StarRocks 连接用于浏览数仓库表、预览数据和执行常用管理操�
 
 Flink 运行时用于登记可提交作业的 Flink 集群。
 
-当前主闭环：
+支持的运行闭环：
 
 - 内置 Flink Standalone Session。
 - Flink REST API。
 - Flink SQL Gateway。
 - 运行时连接测试。
 - Flink UI 跳转。
+- K8s Operator Application 镜像发布与独立 `FlinkDeployment`。
+- K8s Namespace、CRD、ServiceAccount 和访问权限预检。
+- Operator Savepoint、执行诊断、取消与资源回收。
 
-K8s Application Runtime 保留数据模型和入口，物理提交流程不作为当前主要闭环。
+K8s Application 默认面向 Flink `2.2.x`，目标集群需要安装支持 `v2_2` 的 Flink Kubernetes Operator。运行时保存的内联 Kubeconfig 会加密存储，接口只返回掩码；更新运行时时保留掩码即可沿用已有凭据。K8s Application 的 Savepoint 通过 Operator nonce 触发，Checkpoint 状态请从执行记录的 K8s 诊断查看。
 
 ## Flink JAR 资源
 

@@ -1,39 +1,27 @@
 import { create } from 'zustand';
-import {
-  clearPersistedSession,
-  getCurrentUser,
-  getToken,
-  persistSession,
-  type AuthUser,
-} from '@/shared/auth/session';
+import type { UserProfile } from '@/shared/api/generated';
 
 interface AuthState {
   sessionHydrated: boolean;
-  token: string | null;
-  user: AuthUser | null;
+  authenticated: boolean;
+  user: UserProfile | null;
   hydrateSession: () => void;
-  setSession: (token: string, user?: AuthUser) => void;
+  setSession: (user?: UserProfile) => void;
   clearSession: () => void;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
   sessionHydrated: false,
-  token: null,
+  authenticated: false,
   user: null,
-  hydrateSession: () => set({
-    sessionHydrated: true,
-    token: getToken(),
-    user: getCurrentUser(),
-  }),
-  setSession: (token, user) => {
-    persistSession(token, user);
-    set({ sessionHydrated: true, token, user: user ?? null });
+  hydrateSession: () => set({ sessionHydrated: true }),
+  setSession: (user) => {
+    set({ authenticated: true, sessionHydrated: true, user: user ?? null });
   },
   clearSession: () => {
-    clearPersistedSession();
     set({
       sessionHydrated: true,
-      token: null,
+      authenticated: false,
       user: null,
     });
   },

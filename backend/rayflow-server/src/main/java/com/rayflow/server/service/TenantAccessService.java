@@ -3,8 +3,10 @@ package com.rayflow.server.service;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.Tenant;
+import com.rayflow.server.model.entity.TenantUser;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PlatformRole;
+import com.rayflow.server.model.enums.TenantRole;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
@@ -21,6 +23,7 @@ public class TenantAccessService {
 
     private final UserService userService;
     private final TenantService tenantService;
+    private final TenantUserService tenantUserService;
 
     public User requireCurrentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -49,5 +52,17 @@ public class TenantAccessService {
 
     public Long requireCurrentTenantId() {
         return requireCurrentTenant().getId();
+    }
+
+    public void requireCurrentTenantAdmin() {
+        User user = requireCurrentUser();
+        if (PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole())) {
+            return;
+        }
+        Tenant tenant = requireCurrentTenant();
+        TenantUser membership = tenantUserService.getRequiredMembership(tenant.getId(), user.getId());
+        if (!TenantRole.ADMIN.equalsIgnoreCase(membership.getTenantRole())) {
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "仅组织管理员可管理 Flink 运行时");
+        }
     }
 }

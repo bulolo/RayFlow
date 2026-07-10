@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
 import {
   type FlinkSqlValidateResponse,
@@ -31,6 +31,7 @@ import {
 } from '@/features/development/components';
 import { emptyJobForm, extractSqlSchema, formFromJob, formatSql } from '@/features/development/lib/job-forms';
 import { jobTypeLabel, runtimeModeLabel } from '@/features/development/lib/job-labels';
+import { isRuntimeAvailableForExecutionMode } from '@/features/development/lib/execution-mode';
 import type { SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
 import {
   extractSqlPlaceholders,
@@ -55,7 +56,7 @@ import {
   type OpsRuntimeModeFilter,
 } from '@/features/development/hooks';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
-import { useAuthTokenState } from '@/hooks/use-auth-token-state';
+import { useAuthStore } from '@/stores/auth-store';
 import { getErrorMessage } from '@/lib/error-message';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { toast } from 'sonner';
@@ -133,13 +134,13 @@ export function DevelopmentWorkspace({
   selectedJobId?: number | null;
   viewMode: DevelopmentViewMode;
 }) {
-  const hasToken = useAuthTokenState();
+  const hasToken = useAuthStore((state) => state.authenticated);
   const [uncontrolledSelectedJobId, setUncontrolledSelectedJobId] = useState<number | null>(null);
   const selectedJobId = controlledSelectedJobId !== undefined ? controlledSelectedJobId : uncontrolledSelectedJobId;
   const [leftPanelTab, setLeftPanelTab] = useState<LeftPanelTab>('jobs');
   const [draft, setDraft] = useState<FlinkJobRequest>(emptyJobForm());
   const [previewTab, setPreviewTab] = useState<'result' | 'output'>('result');
-  const previousSelectedJobIdRef = useRef<number | null | undefined>(undefined);
+  const [draftSource, setDraftSource] = useState<{ clusterId?: number; jobId: number | null } | null>(null);
   const [jobSearch, setJobSearch] = useState('');
   const [sqlCheckOutputText, setSqlCheckOutputText] = useState('');
   const {
@@ -231,10 +232,16 @@ export function DevelopmentWorkspace({
   } = useDevelopmentLayoutState();
 
   const clusterList = useMemo(() => clusters.data?.list ?? [], [clusters.data]);
-  const firstClusterId = clusterList[0]?.id;
+  const firstClusterId = clusterList.find((cluster) => (
+    isRuntimeAvailableForExecutionMode(cluster, 'standalone')
+  ))?.id;
   const baseJobs = useMemo(() => (hasToken ? normalizeJobs(jobs.data) : []), [hasToken, jobs.data]);
   const currentJobs = useMemo(
-    () => baseJobs.map((job) => (job.id && job.id in jobGroupOverrides ? { ...job, jobGroup: jobGroupOverrides[job.id] } : job)),
+    () => baseJobs.map((job) => {
+      if (!job.id || !(job.id in jobGroupOverrides)) return job;
+      const override = jobGroupOverrides[job.id];
+      return (job.jobGroup ?? '') === override ? job : { ...job, jobGroup: override };
+    }),
     [baseJobs, jobGroupOverrides],
   );
 
@@ -465,12 +472,14 @@ export function DevelopmentWorkspace({
 
   useJobAutoRefresh(baseJobs, jobs.refetch, opsJobs.refetch);
 
-  // The editor draft intentionally tracks the active row and resets preview state when selection changes.
-  useEffect(() => {
-    const nextSelectedJobId = selectedJob?.id ?? null;
-    const selectedJobChanged = previousSelectedJobIdRef.current !== undefined && previousSelectedJobIdRef.current !== nextSelectedJobId;
-    previousSelectedJobIdRef.current = nextSelectedJobId;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+  const nextDraftSource = { clusterId: firstClusterId, jobId: selectedJob?.id ?? null };
+  if (
+    !draftSource ||
+    draftSource.clusterId !== nextDraftSource.clusterId ||
+    draftSource.jobId !== nextDraftSource.jobId
+  ) {
+    const selectedJobChanged = draftSource !== null && draftSource.jobId !== nextDraftSource.jobId;
+    setDraftSource(nextDraftSource);
     setDraft(formFromJob(selectedJob, firstClusterId));
     setPreviewData(null);
     if (selectedJobChanged) {
@@ -478,21 +487,7 @@ export function DevelopmentWorkspace({
     }
     setSqlValidationDiagnostic(null);
     setSqlCheckOutputText('');
-  }, [firstClusterId, resetDraftOutput, selectedJob, setPreviewData]);
-
-  // This keeps local optimistic group overrides aligned with the latest server snapshot.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setJobGroupOverrides((prev) => {
-      const next = { ...prev };
-      for (const job of baseJobs) {
-        if (job.id && job.id in next && (job.jobGroup ?? '') === next[job.id]) {
-          delete next[job.id];
-        }
-      }
-      return Object.keys(next).length === Object.keys(prev).length ? prev : next;
-    });
-  }, [baseJobs]);
+  }
 
   const sqlPlaceholders = useMemo(() => extractSqlPlaceholders(draft.content), [draft.content]);
   const unresolvedSqlPlaceholders = useMemo(() => {

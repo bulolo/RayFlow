@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -46,6 +47,7 @@ type TaskStatus struct {
 	Log         string `json:"log,omitempty"`
 	StartedAt   string `json:"startedAt,omitempty"`
 	FinishedAt  string `json:"finishedAt,omitempty"`
+	mu          sync.RWMutex
 }
 
 // ──────────────────────────────────────────────
@@ -54,7 +56,82 @@ type TaskStatus struct {
 
 var tasks sync.Map // taskId -> *TaskStatus
 
-func storeTask(t *TaskStatus) { tasks.Store(t.TaskID, t) }
+func taskStateDir() string {
+	if value := strings.TrimSpace(os.Getenv("WORKER_STATE_DIR")); value != "" {
+		return value
+	}
+	return "/var/lib/rayflow-worker/tasks"
+}
+
+func validTaskID(taskID string) bool {
+	if taskID == "" || len(taskID) > 128 {
+		return false
+	}
+	for _, char := range taskID {
+		if (char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z') ||
+			(char >= '0' && char <= '9') || char == '-' || char == '_' || char == '.' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func taskRetention() time.Duration {
+	hours := 168
+	if value := strings.TrimSpace(os.Getenv("WORKER_TASK_RETENTION_HOURS")); value != "" {
+		if parsed, err := strconv.Atoi(value); err == nil && parsed > 0 {
+			hours = parsed
+		}
+	}
+	return time.Duration(hours) * time.Hour
+}
+
+func snapshotTask(t *TaskStatus) TaskStatus {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	return TaskStatus{
+		TaskID: t.TaskID, Status: t.Status, ImageURI: t.ImageURI, ImageDigest: t.ImageDigest,
+		Log: t.Log, StartedAt: t.StartedAt, FinishedAt: t.FinishedAt,
+	}
+}
+
+func persistTaskSnapshot(task TaskStatus) {
+	if err := os.MkdirAll(taskStateDir(), 0700); err != nil {
+		log.Printf("[worker] failed to create task state directory: %v", err)
+		return
+	}
+	payload, err := json.Marshal(task)
+	if err != nil {
+		log.Printf("[worker] failed to encode task state %s: %v", task.TaskID, err)
+		return
+	}
+	path := filepath.Join(taskStateDir(), task.TaskID+".json")
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, payload, 0600); err != nil {
+		log.Printf("[worker] failed to persist task state %s: %v", task.TaskID, err)
+		return
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		log.Printf("[worker] failed to commit task state %s: %v", task.TaskID, err)
+	}
+}
+
+func storeTask(t *TaskStatus) {
+	tasks.Store(t.TaskID, t)
+	persistTaskSnapshot(snapshotTask(t))
+}
+
+func updateTask(t *TaskStatus, update func(*TaskStatus)) {
+	t.mu.Lock()
+	update(t)
+	snapshot := TaskStatus{
+		TaskID: t.TaskID, Status: t.Status, ImageURI: t.ImageURI, ImageDigest: t.ImageDigest,
+		Log: t.Log, StartedAt: t.StartedAt, FinishedAt: t.FinishedAt,
+	}
+	t.mu.Unlock()
+	persistTaskSnapshot(snapshot)
+}
 
 func loadTask(id string) (*TaskStatus, bool) {
 	v, ok := tasks.Load(id)
@@ -62,6 +139,64 @@ func loadTask(id string) (*TaskStatus, bool) {
 		return nil, false
 	}
 	return v.(*TaskStatus), true
+}
+
+func loadPersistedTasks() {
+	if err := os.MkdirAll(taskStateDir(), 0700); err != nil {
+		log.Printf("[worker] failed to create task state directory: %v", err)
+		return
+	}
+	entries, err := os.ReadDir(taskStateDir())
+	if err != nil {
+		if !os.IsNotExist(err) {
+			log.Printf("[worker] failed to read persisted tasks: %v", err)
+		}
+		return
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		payload, err := os.ReadFile(filepath.Join(taskStateDir(), entry.Name()))
+		if err != nil {
+			continue
+		}
+		var task TaskStatus
+		if json.Unmarshal(payload, &task) != nil || task.TaskID == "" {
+			continue
+		}
+		if task.Status == "PENDING" || task.Status == "RUNNING" {
+			task.Status = "FAILED"
+			task.FinishedAt = time.Now().UTC().Format(time.RFC3339)
+			task.Log = truncateLog(task.Log+"\n[worker] build interrupted by worker restart", 64*1024)
+		}
+		taskCopy := task
+		tasks.Store(task.TaskID, &taskCopy)
+		persistTaskSnapshot(task)
+	}
+}
+
+func cleanupExpiredTasks(now time.Time) {
+	retention := taskRetention()
+	tasks.Range(func(key, value any) bool {
+		task, ok := value.(*TaskStatus)
+		if !ok {
+			return true
+		}
+		snapshot := snapshotTask(task)
+		if snapshot.Status == "PENDING" || snapshot.Status == "RUNNING" || snapshot.FinishedAt == "" {
+			return true
+		}
+		finishedAt, err := time.Parse(time.RFC3339, snapshot.FinishedAt)
+		if err != nil || now.Sub(finishedAt) < retention {
+			return true
+		}
+		tasks.Delete(key)
+		if err := os.Remove(filepath.Join(taskStateDir(), snapshot.TaskID+".json")); err != nil && !os.IsNotExist(err) {
+			log.Printf("[worker] failed to remove expired task state %s: %v", snapshot.TaskID, err)
+		}
+		return true
+	})
 }
 
 // ──────────────────────────────────────────────
@@ -91,7 +226,7 @@ func handleBuild(w http.ResponseWriter, r *http.Request) {
 	if req.JobType == "" {
 		req.JobType = "SQL"
 	}
-	if req.TaskID == "" || req.RegistryAuthority == "" {
+	if !validTaskID(req.TaskID) || req.RegistryAuthority == "" {
 		http.Error(w, "missing required fields", http.StatusBadRequest)
 		return
 	}
@@ -108,7 +243,8 @@ func handleBuild(w http.ResponseWriter, r *http.Request) {
 	go runBuild(req, task)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
-	_ = json.NewEncoder(w).Encode(task)
+	snapshot := snapshotTask(task)
+	_ = json.NewEncoder(w).Encode(snapshot)
 }
 
 func handleGetTask(w http.ResponseWriter, r *http.Request) {
@@ -118,7 +254,7 @@ func handleGetTask(w http.ResponseWriter, r *http.Request) {
 	}
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/tasks/"), "/")
 	taskID := parts[0]
-	if taskID == "" {
+	if !validTaskID(taskID) {
 		http.Error(w, "missing taskId", http.StatusBadRequest)
 		return
 	}
@@ -128,7 +264,8 @@ func handleGetTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(task)
+	snapshot := snapshotTask(task)
+	_ = json.NewEncoder(w).Encode(snapshot)
 }
 
 // ──────────────────────────────────────────────
@@ -136,15 +273,15 @@ func handleGetTask(w http.ResponseWriter, r *http.Request) {
 // ──────────────────────────────────────────────
 
 func runBuild(req BuildRequest, task *TaskStatus) {
-	task.Status = "RUNNING"
-	storeTask(task)
+	updateTask(task, func(current *TaskStatus) { current.Status = "RUNNING" })
 
 	var logBuf strings.Builder
 	appendLog := func(msg string) {
 		logBuf.WriteString(msg)
 		logBuf.WriteString("\n")
-		task.Log = truncateLog(logBuf.String(), 64*1024)
-		storeTask(task)
+		updateTask(task, func(current *TaskStatus) {
+			current.Log = truncateLog(logBuf.String(), 64*1024)
+		})
 	}
 
 	imageRef := buildImageRef(req)
@@ -289,12 +426,13 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 	}
 
 	digest := extractDigest(metadataFile, imageRef)
-	task.Status = "SUCCEEDED"
-	task.ImageURI = imageRef
-	task.ImageDigest = digest
-	task.FinishedAt = time.Now().UTC().Format(time.RFC3339)
-	task.Log = truncateLog(logBuf.String(), 64*1024)
-	storeTask(task)
+	updateTask(task, func(current *TaskStatus) {
+		current.Status = "SUCCEEDED"
+		current.ImageURI = imageRef
+		current.ImageDigest = digest
+		current.FinishedAt = time.Now().UTC().Format(time.RFC3339)
+		current.Log = truncateLog(logBuf.String(), 64*1024)
+	})
 	log.Printf("[worker] task %s SUCCEEDED image=%s digest=%s", req.TaskID, imageRef, digest)
 }
 
@@ -422,10 +560,11 @@ func slugify(name string) string {
 
 func fail(task *TaskStatus, logBuf *strings.Builder, msg string) {
 	logBuf.WriteString("[worker] ERROR: " + msg + "\n")
-	task.Status = "FAILED"
-	task.FinishedAt = time.Now().UTC().Format(time.RFC3339)
-	task.Log = truncateLog(logBuf.String(), 64*1024)
-	storeTask(task)
+	updateTask(task, func(current *TaskStatus) {
+		current.Status = "FAILED"
+		current.FinishedAt = time.Now().UTC().Format(time.RFC3339)
+		current.Log = truncateLog(logBuf.String(), 64*1024)
+	})
 	log.Printf("[worker] task %s FAILED: %s", task.TaskID, msg)
 }
 
@@ -488,6 +627,15 @@ func sanitizeLog(s string) string {
 // ──────────────────────────────────────────────
 
 func main() {
+	loadPersistedTasks()
+	cleanupExpiredTasks(time.Now().UTC())
+	go func() {
+		ticker := time.NewTicker(time.Hour)
+		defer ticker.Stop()
+		for now := range ticker.C {
+			cleanupExpiredTasks(now.UTC())
+		}
+	}()
 	port := os.Getenv("WORKER_PORT")
 	if port == "" {
 		port = "8090"

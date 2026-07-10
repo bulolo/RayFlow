@@ -62,8 +62,7 @@ public class FlinkJobImagePublisher {
 
     public boolean supports(FlinkJob job) {
         return ("SQL".equalsIgnoreCase(job.getJobType()) || "JAR".equalsIgnoreCase(job.getJobType()))
-                && ("K8S_APPLICATION".equalsIgnoreCase(job.getSubmitType())
-                || "k8s-application".equalsIgnoreCase(job.getExecutionMode()));
+                && FlinkK8sMode.isApplication(job);
     }
 
     /**

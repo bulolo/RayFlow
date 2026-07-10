@@ -35,9 +35,6 @@ public class ImageBuildWorkerClient {
     @Value("${rayflow.worker.url:http://worker:8090}")
     private String workerUrl;
 
-    @Value("${rayflow.image-publish.timeout-seconds:900}")
-    private long buildTimeoutSeconds;
-
     private static final int SUBMIT_TIMEOUT_SECONDS = 10;
 
     /**

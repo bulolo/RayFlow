@@ -42,6 +42,132 @@ export function extractStarRocksObjectComment(createSql?: string) {
   return unquoteSqlString(literal);
 }
 
+export type StarRocksPartitionOption = {
+  end: string;
+  name: string;
+  range: string;
+  source: 'name' | 'range' | 'row';
+  start: string;
+};
+
+export function parseStarRocksPartitions(rows: Array<Record<string, unknown>>): StarRocksPartitionOption[] {
+  return rows.map((row, index) => {
+    const name = pickRowText(row, ['partitionname', 'partition_name', 'name', 'partition']) || `分区 ${index + 1}`;
+    const range = pickRowText(row, ['range', 'partitionrange', 'partition_range', 'ranges', 'rangevalue', 'range_value']);
+    const explicitStart = pickRowText(row, ['start', 'startdate', 'start_date', 'partitionstart', 'partition_start', 'lowerbound', 'lower_bound']);
+    const explicitEnd = pickRowText(row, ['end', 'enddate', 'end_date', 'partitionend', 'partition_end', 'upperbound', 'upper_bound']);
+    const parsedRange = parsePartitionRange(range);
+    const parsedName = parsePartitionNameDateRange(name);
+    const start = explicitStart || parsedRange.start || parsedName.start;
+    const end = explicitEnd || parsedRange.end || parsedName.end;
+    const source: StarRocksPartitionOption['source'] = explicitStart || explicitEnd
+      ? 'row'
+      : parsedRange.start || parsedRange.end
+        ? 'range'
+        : parsedName.start || parsedName.end
+          ? 'name'
+          : 'row';
+    return { end, name, range, source, start };
+  });
+}
+
+export function sortStarRocksPartitionRows(rows: Array<Record<string, unknown>>) {
+  return [...rows].sort((left, right) => {
+    const leftOption = parseStarRocksPartitions([left])[0];
+    const rightOption = parseStarRocksPartitions([right])[0];
+    return (rightOption.start || rightOption.name).localeCompare(leftOption.start || leftOption.name, 'zh-CN', { numeric: true });
+  });
+}
+
+export function buildStarRocksRefreshTaskNameSql(databaseName: string, objectName: string) {
+  const database = escapeSqlString(databaseName);
+  const object = escapeSqlString(objectName);
+  return `SELECT TASK_NAME
+FROM information_schema.materialized_views
+WHERE TABLE_SCHEMA = '${database}'
+  AND TABLE_NAME = '${object}'
+  AND TASK_NAME IS NOT NULL
+LIMIT 20;`;
+}
+
+export function buildStarRocksRefreshHistorySql(taskNames: string[]) {
+  const names = taskNames.map((taskName) => `'${escapeSqlString(taskName)}'`).join(', ');
+  return `SELECT
+  QUERY_ID,
+  TASK_NAME,
+  CREATE_TIME,
+  FINISH_TIME,
+  STATE,
+  ERROR_CODE,
+  ERROR_MESSAGE,
+  PROGRESS,
+  EXTRA_MESSAGE,
+  PROPERTIES
+FROM information_schema.task_runs
+WHERE TASK_NAME IN (${names})
+ORDER BY CREATE_TIME DESC
+LIMIT 20;`;
+}
+
+export function extractStarRocksTaskNames(rows: Array<Record<string, unknown>>) {
+  return rows.map((row) => stringifyPartitionValue(row.TASK_NAME ?? row.task_name)).filter(Boolean);
+}
+
+export function stringifyPartitionValue(value: unknown) {
+  if (value == null) return '';
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  return JSON.stringify(value);
+}
+
+function escapeSqlString(value: string) {
+  return value.replaceAll('\\', '\\\\').replaceAll("'", "''");
+}
+
+function pickRowText(row: Record<string, unknown>, candidates: string[]) {
+  const candidateSet = new Set(candidates.map(normalizePartitionKey));
+  for (const [key, value] of Object.entries(row)) {
+    if (candidateSet.has(normalizePartitionKey(key))) return stringifyPartitionValue(value);
+  }
+  return '';
+}
+
+function normalizePartitionKey(key: string) {
+  return key.toLowerCase().replaceAll(/[^a-z0-9]/g, '');
+}
+
+function parsePartitionRange(range: string) {
+  if (!range) return { end: '', start: '' };
+  const startEndMatch = range.match(/START\s*\(\s*["']?([^"')]+)["']?\s*\).*END\s*\(\s*["']?([^"')]+)["']?\s*\)/i);
+  if (startEndMatch?.[1] && startEndMatch[2]) {
+    return { end: cleanPartitionBoundary(startEndMatch[2]), start: cleanPartitionBoundary(startEndMatch[1]) };
+  }
+  const bracketMatch = range.match(/[\[(]\s*["']?([^"',\])]+)["']?\s*,\s*["']?([^"'\])]+)["']?\s*[\])]/);
+  if (bracketMatch?.[1] && bracketMatch[2]) {
+    return { end: cleanPartitionBoundary(bracketMatch[2]), start: cleanPartitionBoundary(bracketMatch[1]) };
+  }
+  return { end: '', start: '' };
+}
+
+function parsePartitionNameDateRange(name: string) {
+  const compactDateMatch = name.match(/(?:^|[^0-9])(\d{8})(?:[^0-9]|$)/);
+  if (compactDateMatch?.[1]) return nextDateRange(compactDateMatch[1]);
+  const dashedDateMatch = name.match(/(\d{4}-\d{2}-\d{2})/);
+  return dashedDateMatch?.[1] ? nextDateRange(dashedDateMatch[1]) : { end: '', start: '' };
+}
+
+function nextDateRange(value: string) {
+  const normalized = value.includes('-') ? value : `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`;
+  const date = new Date(`${normalized}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return { end: '', start: '' };
+  date.setUTCDate(date.getUTCDate() + 1);
+  return { end: date.toISOString().slice(0, 10), start: normalized };
+}
+
+function cleanPartitionBoundary(value: string) {
+  return value.trim().replace(/^MAXVALUE$/i, '').replace(/^MINVALUE$/i, '');
+}
+
 function unquoteSqlString(literal: string) {
   const quote = literal[0];
   const body = literal.slice(1, -1);

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLogin } from '@/shared/api/generated';
 import { getErrorMessage } from '@/lib/error-message';
+import { safeLoginRedirect } from '@/shared/auth/redirect';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -26,11 +27,9 @@ export default function LoginPage() {
           password,
         },
       });
-      if (response.token) {
-        setSession(response.token, response.user);
-      }
+      setSession(response.user);
       const redirect = new URLSearchParams(window.location.search).get('redirect');
-      router.replace(redirect || '/');
+      router.replace(safeLoginRedirect(redirect));
     } catch (error) {
       toast.error(getErrorMessage(error, '登录失败，请稍后重试'));
     }
