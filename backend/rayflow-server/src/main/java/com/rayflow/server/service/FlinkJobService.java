@@ -1184,6 +1184,19 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 || "STOPPED".equalsIgnoreCase(status);
     }
 
+    private Long resolveDefaultClusterId(String clusterName, Long tenantId) {
+        try {
+            FlinkCluster cluster = flinkClusterService.lambdaQuery()
+                    .eq(FlinkCluster::getClusterName, clusterName)
+                    .and(q -> q.eq(FlinkCluster::getTenantId, tenantId).or().eq(FlinkCluster::getClusterScope, "PLATFORM"))
+                    .last("LIMIT 1")
+                    .one();
+            return cluster != null ? cluster.getId() : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     @Value("${rayflow.streampark.host:192.168.103.113}")
     private String streamparkHost;
     @Value("${rayflow.streampark.port:3306}")
@@ -1213,9 +1226,22 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
 
         Long resolvedClusterId = clusterId;
         if (resolvedClusterId == null) {
-            try {
-                resolvedClusterId = flinkClusterService.getRequiredGlobalByName("内置").getId();
-            } catch (Exception e) {
+            boolean isBatch = false;
+            if (sourceJob.getTags() != null) {
+                for (String t : sourceJob.getTags().split(",")) {
+                    if ("batch".equalsIgnoreCase(t.trim())) {
+                        isBatch = true;
+                        break;
+                    }
+                }
+            }
+            if (isBatch) {
+                resolvedClusterId = resolveDefaultClusterId("project1-flink2.2.1", tenantId);
+            }
+            if (resolvedClusterId == null) {
+                resolvedClusterId = resolveDefaultClusterId("内置", tenantId);
+            }
+            if (resolvedClusterId == null) {
                 List<FlinkCluster> clusters = flinkClusterService.lambdaQuery()
                         .eq(FlinkCluster::getTenantId, tenantId)
                         .last("LIMIT 1")
