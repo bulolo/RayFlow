@@ -352,8 +352,10 @@ def resolve_target_context() -> TargetContext:
         raise SystemExit(f"Target tenant not found: {tenant_slug}")
     tenant_id = int(tenant_rows[0]["id"])
 
-    cluster_id = resolve_cluster_id(tenant_id, "TARGET_CLUSTER_ID", "TARGET_CLUSTER_NAME", DEFAULT_TARGET_CLUSTER_NAME)
-    jar_cluster_id = resolve_cluster_id(tenant_id, "TARGET_JAR_CLUSTER_ID", "TARGET_JAR_CLUSTER_NAME", DEFAULT_TARGET_CLUSTER_NAME)
+    source_tag = env("SOURCE_TAG", "batch")
+    default_cluster = "project1-flink2.2.1" if source_tag == "batch" else "k8s-app-dev"
+    cluster_id = resolve_cluster_id(tenant_id, "TARGET_CLUSTER_ID", "TARGET_CLUSTER_NAME", default_cluster)
+    jar_cluster_id = resolve_cluster_id(tenant_id, "TARGET_JAR_CLUSTER_ID", "TARGET_JAR_CLUSTER_NAME", default_cluster)
 
     user_rows = psql_query(
         "SELECT tu.user_id AS id FROM rf_tenant_user tu "
