@@ -944,6 +944,7 @@ export function JobOpsView({
         submitLabel={migrateMutation.isPending ? '迁移中...' : '确认迁移'}
         onSubmit={handleMigrateSubmit}
         disabled={migrateMutation.isPending}
+        bodyClassName="min-h-[320px]"
       >
         <div className="grid gap-4 py-2">
           <Field
