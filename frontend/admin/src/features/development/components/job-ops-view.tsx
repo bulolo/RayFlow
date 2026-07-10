@@ -503,7 +503,7 @@ export function JobOpsView({
             <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
               <tr>
                 {selectionMode ? (
-                  <th className="w-10 px-5 py-3">
+                  <th className="w-10 px-5 py-2">
                     <input
                       aria-label="选择当前页作业"
                       type="checkbox"
@@ -514,10 +514,10 @@ export function JobOpsView({
                     />
                   </th>
                 ) : null}
-                <th className="px-5 py-3 font-semibold">
+                <th className="px-5 py-2 font-semibold">
                   <SortHeader field="job_name" label="作业名称" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>
-                <th className="px-5 py-3 font-semibold">
+                <th className="px-5 py-2 font-semibold">
                   <ColumnFilterHeader
                     activeValue={typeFilterValue}
                     label="类型"
@@ -525,7 +525,7 @@ export function JobOpsView({
                     options={typeFilterOptions}
                   />
                 </th>
-                <th className="px-5 py-3 font-semibold">
+                <th className="px-5 py-2 font-semibold">
                   <ColumnFilterHeader
                     activeValue={modeFilterValue}
                     label="模式"
@@ -533,12 +533,12 @@ export function JobOpsView({
                     options={modeFilterOptions}
                   />
                 </th>
-                <th className="px-5 py-3 font-semibold">Flink 运行时</th>
-                <th className="px-5 py-3 font-semibold">K8s 状态</th>
-                <th className="px-5 py-3 font-semibold">并行度</th>
-                <th className="px-5 py-3 font-semibold">提交通道</th>
-                <th className="px-5 py-3 font-semibold">告警</th>
-                <th className="px-5 py-3 font-semibold">
+                <th className="px-5 py-2 font-semibold">Flink 运行时</th>
+                <th className="px-5 py-2 font-semibold">K8s 状态</th>
+                <th className="px-5 py-2 font-semibold">并行度</th>
+                <th className="px-5 py-2 font-semibold">提交通道</th>
+                <th className="px-5 py-2 font-semibold">告警</th>
+                <th className="px-5 py-2 font-semibold">
                   <ColumnFilterHeader
                     activeValue={statusFilterValue}
                     label="状态"
@@ -546,11 +546,11 @@ export function JobOpsView({
                     options={statusFilterOptions}
                   />
                 </th>
-                <th className="px-5 py-3 font-semibold">
+                <th className="px-5 py-2 font-semibold">
                   <SortHeader field="updated_at" label="更新时间" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>
-                <th className="px-5 py-3 font-semibold">Flink UI</th>
-                <th className="px-5 py-3 text-right font-semibold">操作</th>
+                <th className="px-5 py-2 font-semibold">Flink UI</th>
+                <th className="px-5 py-2 text-right font-semibold">操作</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle bg-white">
@@ -571,7 +571,7 @@ export function JobOpsView({
                 return (
                   <tr key={jobId ?? job.jobName} className={isSelected ? 'bg-primary/5' : 'transition-colors hover:bg-slate-50/50'}>
                     {selectionMode ? (
-                      <td className="px-5 py-3">
+                      <td className="px-5 py-2">
                         {jobId ? (
                           <input
                             aria-label={`选择作业 ${job.jobName ?? jobId}`}
@@ -583,7 +583,7 @@ export function JobOpsView({
                         ) : null}
                       </td>
                     ) : null}
-                    <td className="max-w-[260px] px-5 py-3">
+                    <td className="max-w-[260px] px-5 py-2">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <Tooltip content={job.jobName || '未命名作业'}>
                           <button
@@ -618,8 +618,8 @@ export function JobOpsView({
                         <JobTags tags={job.jobTags} onSelect={onTagKeywordChange} />
                       </div>
                     </td>
-                    <td className="px-5 py-3 text-xs font-semibold text-slate-600">{jobTypeLabel(job.jobType)}</td>
-                    <td className="px-5 py-3 text-xs font-semibold text-slate-600">
+                    <td className="px-5 py-2 text-xs font-semibold text-slate-600">{jobTypeLabel(job.jobType)}</td>
+                    <td className="px-5 py-2 text-xs font-semibold text-slate-600">
                       {job.jobType === 'SQL' || job.jobType === 'JAR' ? (
                         <div className="flex items-center gap-1.5">
                           <RuntimeModeIcon jobType={job.jobType} mode={job.runtimeMode} />
@@ -629,19 +629,19 @@ export function JobOpsView({
                         <span>-</span>
                       )}
                     </td>
-                    <td className="max-w-[180px] px-5 py-3 text-xs font-semibold text-slate-500">
+                    <td className="max-w-[180px] px-5 py-2 text-xs font-semibold text-slate-500">
                       <Tooltip content={job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>
                         <div className="truncate">
                           {job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}
                         </div>
                       </Tooltip>
                     </td>
-                    <td className="px-5 py-3">
+                    <td className="px-5 py-2">
                       <K8sOpsSummary job={job} />
                     </td>
-                    <td className="px-5 py-3 text-xs font-semibold text-slate-500">{job.parallelism ?? 1}</td>
-                    <td className="px-5 py-3 text-xs font-semibold text-slate-500">{submitTypeLabel(job.submitType)}</td>
-                    <td className="max-w-[150px] px-5 py-3 text-xs">
+                    <td className="px-5 py-2 text-xs font-semibold text-slate-500">{job.parallelism ?? 1}</td>
+                    <td className="px-5 py-2 text-xs font-semibold text-slate-500">{submitTypeLabel(job.submitType)}</td>
+                    <td className="max-w-[150px] px-5 py-2 text-xs">
                       {job.alertChannelId ? (
                         <div className="truncate font-semibold text-slate-600">
                           {channelMap.get(job.alertChannelId) || '已启用'}
@@ -656,10 +656,10 @@ export function JobOpsView({
                         <span className="text-slate-400 font-medium">未配置</span>
                       )}
                     </td>
-                    <td className="px-5 py-3">
+                    <td className="px-5 py-2">
                       <Badge tone={jobStatusTone(job.status)}>{jobStatusLabel(job.status)}</Badge>
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3 text-xs font-medium text-slate-500">
+                    <td className="whitespace-nowrap px-5 py-2 text-xs font-medium text-slate-500">
                       {formatBackendUtcDateTime(job.updatedAt)}
                     </td>
                     {(() => {
@@ -670,13 +670,13 @@ export function JobOpsView({
                       const showFlinkUi = isK8sApplication ? Boolean(job.flinkJobId) : showCurrentFlinkJobId;
                       if (showFlinkUi && job.id && job.flinkJobId) {
                         return (
-                          <td className="px-5 py-3">
+                          <td className="px-5 py-2">
                             <Tooltip content={`打开 Flink UI · ${job.flinkJobId}`}>
                               <a
                                 href={getFlinkUiUrl(address || '', job)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 text-xs font-bold text-primary transition hover:bg-primary/10"
+                                className="inline-flex h-7 items-center gap-1 rounded-md border border-primary/20 bg-primary/5 px-2 text-xs font-bold text-primary transition hover:bg-primary/10"
                               >
                                 <ExternalLink className="h-3.5 w-3.5" />
                                 打开
@@ -686,20 +686,20 @@ export function JobOpsView({
                         );
                       }
                       return (
-                        <td className="px-5 py-3 text-xs text-slate-400">
+                        <td className="px-5 py-2 text-xs text-slate-400">
                           <Tooltip content={job.flinkJobId && !showCurrentFlinkJobId ? '作业已结束，历史 Flink Job ID 请查看执行记录' : '当前没有运行中的 Flink Job'}>
-                            <div className="inline-flex h-8 items-center rounded-md border border-slate-200 bg-slate-50 px-2.5 font-semibold">-</div>
+                            <div className="inline-flex h-7 items-center rounded-md border border-slate-200 bg-slate-50 px-2 font-semibold">-</div>
                           </Tooltip>
                         </td>
                       );
                     })()}
-                    <td className="px-5 py-3">
+                    <td className="px-5 py-2">
                       <div className="flex justify-end gap-1.5">
                         <Tooltip content={publishActionTooltip(job, canPublish, isRunningJob ? '作业正在运行' : '当前正在处理其他操作')}>
                           <Button
                             size="sm"
                             variant="ghost"
-                            className={`${actionButtonClass(canPublish, publishNeedsAttention ? 'violet' : 'slate')} relative`}
+                            className={`${actionButtonClass(canPublish, publishNeedsAttention ? 'violet' : 'slate')} relative h-7 w-7 p-0 flex items-center justify-center`}
                             disabled={!canPublish}
                             aria-label="发布"
                             onClick={() => onPublish(job)}
@@ -718,7 +718,7 @@ export function JobOpsView({
                           <Button
                             size="sm"
                             variant="ghost"
-                            className={actionButtonClass(canRun, 'green')}
+                            className={`${actionButtonClass(canRun, 'green')} h-7 w-7 p-0 flex items-center justify-center`}
                             disabled={!canRun}
                             aria-label="运行版本"
                             onClick={() => onRun(job)}
@@ -734,7 +734,7 @@ export function JobOpsView({
                           <Button
                             size="sm"
                             variant="ghost"
-                            className={actionButtonClass(canStop, 'red')}
+                            className={`${actionButtonClass(canStop, 'red')} h-7 w-7 p-0 flex items-center justify-center`}
                             disabled={!canStop}
                             aria-label="停止"
                             onClick={() => onCancel(job)}
@@ -750,7 +750,7 @@ export function JobOpsView({
                           <Button
                             size="sm"
                             variant="ghost"
-                            className={actionButtonClass(canSavepoint, 'blue')}
+                            className={`${actionButtonClass(canSavepoint, 'blue')} h-7 w-7 p-0 flex items-center justify-center`}
                             disabled={!canSavepoint}
                             aria-label="保存点"
                             onClick={() => onSavepoint(job)}
@@ -766,7 +766,7 @@ export function JobOpsView({
                           <Button
                             size="sm"
                             variant="ghost"
-                            className={actionButtonClass(canEdit, 'slate')}
+                            className={`${actionButtonClass(canEdit, 'slate')} h-7 w-7 p-0 flex items-center justify-center`}
                             disabled={!canEdit}
                             aria-label="编辑"
                             onClick={() => onEdit(job)}
@@ -778,7 +778,7 @@ export function JobOpsView({
                           <Button
                             size="sm"
                             variant="ghost"
-                            className={actionButtonClass(canDelete, 'red')}
+                            className={`${actionButtonClass(canDelete, 'red')} h-7 w-7 p-0 flex items-center justify-center`}
                             disabled={!canDelete}
                             aria-label="删除"
                             onClick={() => onDelete(job)}
