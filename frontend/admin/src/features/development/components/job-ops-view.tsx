@@ -620,7 +620,14 @@ export function JobOpsView({
                     </td>
                     <td className="px-5 py-3 text-xs font-semibold text-slate-600">{jobTypeLabel(job.jobType)}</td>
                     <td className="px-5 py-3 text-xs font-semibold text-slate-600">
-                      <RuntimeModeIcon jobType={job.jobType} mode={job.runtimeMode} />
+                      {job.jobType === 'SQL' || job.jobType === 'JAR' ? (
+                        <div className="flex items-center gap-1.5">
+                          <RuntimeModeIcon jobType={job.jobType} mode={job.runtimeMode} />
+                          <span>{runtimeModeLabel(job.runtimeMode, 'short')}</span>
+                        </div>
+                      ) : (
+                        <span>-</span>
+                      )}
                     </td>
                     <td className="max-w-[180px] px-5 py-3 text-xs font-semibold text-slate-500">
                       <Tooltip content={job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>

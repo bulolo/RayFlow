@@ -67,8 +67,8 @@ const opsModeFilters: OpsModeFilter[] = ['all', 'STREAMING', 'BATCH'];
 
 function opsModeFilterLabel(filter: OpsModeFilter) {
   if (filter === 'all') return '全部';
-  if (filter === 'STREAMING') return '流处理';
-  if (filter === 'BATCH') return '批处理';
+  if (filter === 'STREAMING') return '流';
+  if (filter === 'BATCH') return '批';
   return filter;
 }
 
