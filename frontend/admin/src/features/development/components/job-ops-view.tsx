@@ -92,17 +92,24 @@ function JobTags({ tags, onSelect }: { tags?: string; onSelect: (tag: string) =>
   return (
     <Tooltip content={items.join(' / ')}>
       <div className="flex flex-wrap items-center gap-1.5">
-        {items.map((tag) => (
-          <button
-            key={tag}
-            type="button"
-            onClick={() => onSelect(tag)}
-            className="inline-flex max-w-[120px] truncate rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 transition hover:border-primary/30 hover:bg-primary/5 hover:text-primary"
-            aria-label={`按标签 ${tag} 筛选`}
-          >
-            {tag}
-          </button>
-        ))}
+        {items.map((tag) => {
+          const isTest = tag.toLowerCase() === 'test';
+          return (
+            <button
+              key={tag}
+              type="button"
+              onClick={() => onSelect(tag)}
+              className={`inline-flex max-w-[120px] truncate rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition ${
+                isTest
+                  ? 'border-rose-200 bg-rose-50 text-rose-700 hover:border-rose-400 hover:bg-rose-100 hover:text-rose-800'
+                  : 'border-slate-200 bg-white text-slate-500 hover:border-primary/30 hover:bg-primary/5 hover:text-primary'
+              }`}
+              aria-label={`按标签 ${tag} 筛选`}
+            >
+              {tag}
+            </button>
+          );
+        })}
       </div>
     </Tooltip>
   );
