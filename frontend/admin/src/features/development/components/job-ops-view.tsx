@@ -80,7 +80,7 @@ function splitJobTags(tags?: string) {
     .filter(Boolean);
 }
 
-function JobTags({ tags }: { tags?: string }) {
+function JobTags({ tags, onSelect }: { tags?: string; onSelect: (tag: string) => void }) {
   const items = splitJobTags(tags);
   if (!items.length) {
     return <span className="text-xs font-semibold text-slate-400">-</span>;
@@ -91,9 +91,15 @@ function JobTags({ tags }: { tags?: string }) {
     <Tooltip content={items.join(' / ')}>
       <div className="flex min-w-0 items-center gap-1.5">
         {visible.map((tag) => (
-          <span key={tag} className="inline-flex max-w-[88px] truncate rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+          <button
+            key={tag}
+            type="button"
+            onClick={() => onSelect(tag)}
+            className="inline-flex max-w-[88px] truncate rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 transition hover:border-primary/30 hover:bg-primary/5 hover:text-primary"
+            aria-label={`按标签 ${tag} 筛选`}
+          >
             {tag}
-          </span>
+          </button>
         ))}
         {hiddenCount ? (
           <span className="inline-flex rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">
@@ -356,7 +362,6 @@ export function JobOpsView({
   onPublish,
   onRefresh,
   onRun,
-  onRuntimeModeFilterChange,
   onSavepoint,
   onSortChange,
   onStatusFilterChange,
@@ -372,8 +377,6 @@ export function JobOpsView({
   selectedJobs,
   onSelectedJobIdsChange,
   onSelectionModeChange,
-  runtimeModeFilterOptions,
-  runtimeModeFilterValue,
   onTypeFilterChange,
   statusFilterOptions,
   statusFilterValue,
@@ -400,7 +403,6 @@ export function JobOpsView({
   onPublish: (job: FlinkJobResponse) => void;
   onRefresh: () => void;
   onRun: (job: FlinkJobResponse) => void;
-  onRuntimeModeFilterChange: (value: string) => void;
   onSavepoint: (job: FlinkJobResponse) => void;
   onSortChange: (field: OpsSortField) => void;
   onStatusFilterChange: (value: string) => void;
@@ -416,8 +418,6 @@ export function JobOpsView({
   selectedJobs: ExtendedFlinkJob[];
   onSelectedJobIdsChange: (ids: number[]) => void;
   onSelectionModeChange: (enabled: boolean) => void;
-  runtimeModeFilterOptions: OpsColumnFilterOption[];
-  runtimeModeFilterValue: string;
   onTypeFilterChange: (value: string) => void;
   statusFilterOptions: OpsColumnFilterOption[];
   statusFilterValue: string;
@@ -516,15 +516,7 @@ export function JobOpsView({
                   </th>
                 ) : null}
                 <th className="px-5 py-3 font-semibold">
-                  <div className="flex items-center gap-1">
-                    <SortHeader field="job_name" label="作业名称" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
-                    <ColumnFilterHeader
-                      activeValue={runtimeModeFilterValue}
-                      label="模式"
-                      onChange={onRuntimeModeFilterChange}
-                      options={runtimeModeFilterOptions}
-                    />
-                  </div>
+                  <SortHeader field="job_name" label="作业名称" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>
                 <th className="px-5 py-3 font-semibold">
                   <ColumnFilterHeader
@@ -620,7 +612,7 @@ export function JobOpsView({
                     </td>
                     <td className="px-5 py-3 text-xs font-semibold text-slate-600">{jobTypeLabel(job.jobType)}</td>
                     <td className="max-w-[220px] px-5 py-3">
-                      <JobTags tags={job.jobTags} />
+                      <JobTags tags={job.jobTags} onSelect={onTagKeywordChange} />
                     </td>
                     <td className="max-w-[180px] px-5 py-3 text-xs font-semibold text-slate-500">
                       <Tooltip content={job.clusterId ? clusterNameById.get(job.clusterId) || `Flink 运行时 ${job.clusterId}` : '未绑定'}>

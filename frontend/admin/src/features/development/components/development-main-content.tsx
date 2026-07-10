@@ -66,7 +66,6 @@ interface DevelopmentMainContentProps {
   onOpsPageSizeChange: (size: number) => void;
   onOpsPublish: (job: FlinkJobResponse) => void;
   onOpsRefresh: () => void;
-  onOpsRuntimeModeFilterChange: (value: string) => void;
   onOpsSavepoint: (job: FlinkJobResponse) => void;
   onOpsSortChange: (field: OpsSortField) => void;
   onOpsStatusFilterChange: (value: string) => void;
@@ -94,8 +93,6 @@ interface DevelopmentMainContentProps {
   opsSelectionMode: boolean;
   opsSortField: OpsSortField;
   opsSortOrder: OpsSortOrder;
-  opsRuntimeModeFilterOptions: OpsColumnFilterOption[];
-  opsRuntimeModeFilterValue: string;
   opsStatusFilterOptions: OpsColumnFilterOption[];
   opsStatusFilterValue: string;
   opsTagKeyword: string;
@@ -160,7 +157,6 @@ export function DevelopmentMainContent({
   onOpsPageSizeChange,
   onOpsPublish,
   onOpsRefresh,
-  onOpsRuntimeModeFilterChange,
   onOpsSavepoint,
   onOpsSortChange,
   onOpsStatusFilterChange,
@@ -188,8 +184,6 @@ export function DevelopmentMainContent({
   opsSelectionMode,
   opsSortField,
   opsSortOrder,
-  opsRuntimeModeFilterOptions,
-  opsRuntimeModeFilterValue,
   opsStatusFilterOptions,
   opsStatusFilterValue,
   opsTagKeyword,
@@ -357,7 +351,6 @@ export function DevelopmentMainContent({
           onBatchRun={onOpsBatchRun}
           onBatchSavepoint={onOpsBatchSavepoint}
           onJobNameKeywordChange={onJobNameKeywordChange}
-          onRuntimeModeFilterChange={onOpsRuntimeModeFilterChange}
           onStatusFilterChange={onOpsStatusFilterChange}
           onTypeFilterChange={onOpsTypeFilterChange}
           onTagKeywordChange={onTagKeywordChange}
@@ -379,8 +372,6 @@ export function DevelopmentMainContent({
           selectedJobs={selectedOpsJobs}
           onSelectedJobIdsChange={onSelectedOpsJobIdsChange}
           onSelectionModeChange={onSelectionModeChange}
-          runtimeModeFilterOptions={opsRuntimeModeFilterOptions}
-          runtimeModeFilterValue={opsRuntimeModeFilterValue}
           statusFilterOptions={opsStatusFilterOptions}
           statusFilterValue={opsStatusFilterValue}
           totalJobs={opsTotal}

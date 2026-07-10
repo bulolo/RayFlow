@@ -30,7 +30,7 @@ import {
   VariablesPanel,
 } from '@/features/development/components';
 import { emptyJobForm, extractSqlSchema, formFromJob, formatSql } from '@/features/development/lib/job-forms';
-import { jobTypeLabel, runtimeModeLabel } from '@/features/development/lib/job-labels';
+import { jobTypeLabel } from '@/features/development/lib/job-labels';
 import { isRuntimeAvailableForExecutionMode } from '@/features/development/lib/execution-mode';
 import type { SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
 import {
@@ -53,7 +53,6 @@ import {
   useDevelopmentSqlPreview,
   useDevelopmentVariables,
   useJobAutoRefresh,
-  type OpsRuntimeModeFilter,
 } from '@/features/development/hooks';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -63,7 +62,6 @@ import { toast } from 'sonner';
 
 const opsStatusFilters: OpsStatusFilter[] = ['all', 'running', 'abnormal', 'created', 'canceled', 'finished'];
 const opsTypeFilters: OpsTypeFilter[] = ['all', 'SQL', 'JAR', 'PYTHON'];
-const opsRuntimeModeFilters: OpsRuntimeModeFilter[] = ['all', 'STREAMING', 'BATCH'];
 
 function opsStatusFilterLabel(filter: OpsStatusFilter) {
   const labels: Record<OpsStatusFilter, string> = {
@@ -88,10 +86,6 @@ function opsStatusParam(filter: OpsStatusFilter) {
 function opsTypeFilterLabel(filter: OpsTypeFilter) {
   if (filter === 'all') return '全部';
   return jobTypeLabel(filter);
-}
-
-function opsRuntimeModeFilterLabel(filter: OpsRuntimeModeFilter) {
-  return filter === 'all' ? '全部' : runtimeModeLabel(filter);
 }
 
 function formatSqlCheckOutput(result: FlinkSqlValidateResponse) {
@@ -148,7 +142,6 @@ export function DevelopmentWorkspace({
     debouncedOpsTagKeyword,
     handleOpsFilterChange,
     handleOpsJobNameSearchChange,
-    handleOpsRuntimeModeFilterChange,
     handleOpsTagSearchChange,
     handleOpsSelectionModeChange,
     handleOpsSortChange,
@@ -156,7 +149,6 @@ export function DevelopmentWorkspace({
     opsJobNameKeyword,
     opsPage,
     opsPageSize,
-    opsRuntimeModeFilter,
     opsSelectionMode,
     opsSortField,
     opsSortOrder,
@@ -191,7 +183,6 @@ export function DevelopmentWorkspace({
       job_tags: debouncedOpsTagKeyword.trim() || undefined,
       status: opsStatusParam(opsStatusFilter),
       job_type: opsTypeFilter === 'all' ? undefined : opsTypeFilter,
-      runtime_mode: opsRuntimeModeFilter === 'all' ? undefined : opsRuntimeModeFilter,
       sort_by: opsSortField,
       sort_order: opsSortOrder,
     },
@@ -306,14 +297,6 @@ export function DevelopmentWorkspace({
       opsTypeFilters.map((filter) => ({
         key: filter,
         label: opsTypeFilterLabel(filter),
-      })),
-    [],
-  );
-  const opsRuntimeModeFilterOptions = useMemo(
-    () =>
-      opsRuntimeModeFilters.map((filter) => ({
-        key: filter,
-        label: opsRuntimeModeFilterLabel(filter),
       })),
     [],
   );
@@ -715,7 +698,6 @@ export function DevelopmentWorkspace({
           onOpsSavepoint={openJobSavepoint}
           onOpsSortChange={handleOpsSortChange}
           onOpsStatusFilterChange={handleOpsFilterChange}
-          onOpsRuntimeModeFilterChange={handleOpsRuntimeModeFilterChange}
           onOpsTypeFilterChange={handleOpsTypeFilterChange}
           onPreview={() => {
             setSqlCheckOutputText('');
@@ -753,8 +735,6 @@ export function DevelopmentWorkspace({
           opsStatusFilterOptions={opsFilterOptions}
           opsStatusFilterValue={opsStatusFilter}
           opsTotal={opsTotal}
-          opsRuntimeModeFilterOptions={opsRuntimeModeFilterOptions}
-          opsRuntimeModeFilterValue={opsRuntimeModeFilter}
           opsTypeFilterOptions={opsTypeFilterOptions}
           opsTypeFilterValue={opsTypeFilter}
           previewData={previewData}
