@@ -13,7 +13,7 @@
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-worker check-all \
-	gen-swagger gen-sdk init init-test migrate-streampark-jobs migration-verify sync-ce publish-ce-github publish-ee-images set-version
+	gen-swagger gen-sdk init init-test migrate-reset migrate-streampark-jobs migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -483,6 +483,16 @@ init-test:
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' backend/.env | tail -n 1); \
 	$(DEV_COMPOSE) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -U rayflow -d rayflow' < "$(TEST_SQL)"
 	@echo "✅ [RayFlow] 全部测试数据已初始化"
+
+migrate-reset:
+	@echo "🧹 [RayFlow] Resetting database to initial test state (clearing migrated jobs)..."
+	@if ! $(DEV_COMPOSE) ps --status running --services | grep -q '^postgres$$'; then \
+		echo "❌ [RayFlow] Postgres is not running. Please run make dev-up first."; \
+		exit 1; \
+	fi
+	$(DEV_COMPOSE) exec -T postgres psql -U rayflow -d rayflow -c "TRUNCATE TABLE rf_flink_job_execution, rf_flink_job_version, rf_flink_job, rf_variable RESTART IDENTITY CASCADE;"
+	@$(MAKE) init-test
+	@echo "✅ [RayFlow] Database reset completed"
 
 migrate-streampark-jobs:
 	@echo "[StreamPark] Migrating batch tagged jobs to RayFlow warehouse groups..."
