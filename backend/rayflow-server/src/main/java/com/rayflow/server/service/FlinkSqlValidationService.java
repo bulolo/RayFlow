@@ -1,0 +1,336 @@
+package com.rayflow.server.service;
+
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
+import com.rayflow.flink.client.FlinkErrorParser;
+import com.rayflow.flink.client.FlinkSqlGatewayClient;
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
+import com.rayflow.server.config.properties.RayflowPreviewProperties;
+import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.request.flink.FlinkSqlValidateRequest;
+import com.rayflow.server.model.response.flink.FlinkSqlValidateResponse;
+import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+@Service
+@RequiredArgsConstructor
+public class FlinkSqlValidationService {
+
+    private final FlinkClusterService flinkClusterService;
+    private final VariableService variableService;
+    private final RayflowFlinkProperties flinkProperties;
+    private final RayflowPreviewProperties previewProperties;
+
+    public void ensurePreviewSqlValid(FlinkCluster cluster, List<String> statements) {
+        FlinkSqlValidateResponse validation = validateWithGateway(cluster, statements);
+        if (Boolean.TRUE.equals(validation.getValid())) {
+            return;
+        }
+        String message = validation.getMessage();
+        if (validation.getResults() != null) {
+            for (FlinkSqlValidateResponse.StatementResult result : validation.getResults()) {
+                if (!Boolean.TRUE.equals(result.getParseTrue()) || !Boolean.TRUE.equals(result.getExplainTrue())) {
+                    message = result.getError() == null || result.getError().isBlank() ? message : result.getError();
+                    break;
+                }
+            }
+        }
+        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "查询预览检查失败: " + (message == null ? "SQL 未通过检查" : message));
+    }
+
+    public FlinkSqlValidateResponse validate(FlinkSqlValidateRequest request) {
+        FlinkCluster cluster = resolvePreviewCluster();
+        if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
+            return invalid("内置 Flink 运行时未配置 SQL Gateway 地址，无法执行 SQL 检查", 1, 1, 0);
+        }
+        try {
+            String renderedSql = variableService.renderSqlForCurrentTenant(request.getSql());
+            FlinkSqlStatementInspector.SqlAnalysis analysis = FlinkSqlStatementInspector.analyze(renderedSql);
+            if (analysis.statements().isEmpty()) {
+                return invalid("SQL 内容不能为空", 1, 1, 0);
+            }
+            return validateWithGateway(cluster, analysis.statements());
+        } catch (BusinessException e) {
+            return invalid(e.getMessage(), 1, 1, 0);
+        } catch (Exception e) {
+            return invalid("SQL 检查失败: " + FlinkErrorParser.parse(e), 1, 1, 0);
+        }
+    }
+
+    private FlinkCluster resolvePreviewCluster() {
+        return flinkClusterService.getRequiredGlobalByName("内置");
+    }
+
+    private FlinkSqlValidateResponse invalid(String message, int line, int column, int statementCount) {
+        return FlinkSqlValidateResponse.builder()
+                .valid(false)
+                .message(message)
+                .line(Math.max(line, 1))
+                .column(Math.max(column, 1))
+                .statementCount(statementCount)
+                .results(List.of())
+                .build();
+    }
+
+    private FlinkSqlValidateResponse validateWithGateway(FlinkCluster cluster, List<String> statements) {
+        FlinkSqlGatewayClient client = new FlinkSqlGatewayClient(
+                cluster.getGatewayAddress(),
+                flinkProperties.restConnectTimeoutMs(),
+                flinkProperties.restReadTimeoutMs());
+        String sessionHandle = client.openSession("rayflow-check-session-" + System.currentTimeMillis());
+        List<FlinkSqlValidateResponse.StatementResult> results = new ArrayList<>();
+        List<IndexedStatement> insertStatements = new ArrayList<>();
+        try {
+            for (int i = 0; i < statements.size(); i++) {
+                String statement = statements.get(i);
+                String type = extractStatementType(statement);
+                if ("INSERT".equals(type)) {
+                    insertStatements.add(new IndexedStatement(i + 1, statement));
+                    continue;
+                }
+                FlinkSqlValidateResponse.StatementResult result = validateGatewayStatement(client, sessionHandle, i + 1, statement);
+                results.add(result);
+                if (!Boolean.TRUE.equals(result.getParseTrue()) || !Boolean.TRUE.equals(result.getExplainTrue())) {
+                    return buildValidateResponse(false, "SQL 检查失败: 第 " + (i + 1) + " 条语句未通过", statements.size(), results);
+                }
+            }
+            if (!insertStatements.isEmpty()) {
+                FlinkSqlValidateResponse.StatementResult result = validateInsertStatements(client, sessionHandle, insertStatements);
+                results.add(result);
+                if (!Boolean.TRUE.equals(result.getParseTrue()) || !Boolean.TRUE.equals(result.getExplainTrue())) {
+                    return buildValidateResponse(false, "SQL 检查失败: 第 " + result.getIndex() + " 条语句未通过", statements.size(), results);
+                }
+            }
+            return buildValidateResponse(true, "SQL 检查通过，共 " + statements.size() + " 条语句", statements.size(), results);
+        } finally {
+            client.closeSession(sessionHandle);
+        }
+    }
+
+    private FlinkSqlValidateResponse buildValidateResponse(
+            boolean valid,
+            String message,
+            int statementCount,
+            List<FlinkSqlValidateResponse.StatementResult> results) {
+        return FlinkSqlValidateResponse.builder()
+                .valid(valid)
+                .message(message)
+                .line(valid ? null : 1)
+                .column(valid ? null : 1)
+                .statementCount(statementCount)
+                .results(results)
+                .build();
+    }
+
+    private FlinkSqlValidateResponse.StatementResult validateGatewayStatement(
+            FlinkSqlGatewayClient client,
+            String sessionHandle,
+            int index,
+            String statement) {
+        long start = System.currentTimeMillis();
+        String type = extractStatementType(statement);
+        String checkStatement = buildGatewayCheckStatement(statement, type);
+        try {
+            String operationHandle = client.executeStatement(sessionHandle, checkStatement);
+            waitGatewayOperationFinished(client, sessionHandle, operationHandle, previewProperties.waitTimeoutMs());
+            String explain = shouldExplain(type) ? collectGatewayExplainText(client, sessionHandle, operationHandle) : null;
+            return FlinkSqlValidateResponse.StatementResult.builder()
+                    .index(index)
+                    .type(type)
+                    .sql(statement)
+                    .explain(explain)
+                    .error(null)
+                    .parseTrue(true)
+                    .explainTrue(true)
+                    .explainTimeMs(System.currentTimeMillis() - start)
+                    .build();
+        } catch (Exception e) {
+            String error = FlinkErrorParser.parse(e);
+            return FlinkSqlValidateResponse.StatementResult.builder()
+                    .index(index)
+                    .type(type)
+                    .sql(statement)
+                    .explain(null)
+                    .error(error)
+                    .parseTrue(!looksLikeSqlParseError(error))
+                    .explainTrue(false)
+                    .explainTimeMs(System.currentTimeMillis() - start)
+                    .build();
+        }
+    }
+
+    private FlinkSqlValidateResponse.StatementResult validateInsertStatements(
+            FlinkSqlGatewayClient client,
+            String sessionHandle,
+            List<IndexedStatement> insertStatements) {
+        if (insertStatements.size() == 1) {
+            IndexedStatement statement = insertStatements.get(0);
+            return validateGatewayStatement(client, sessionHandle, statement.index(), statement.statement());
+        }
+        String statementSet = buildExplainStatementSet(insertStatements);
+        long start = System.currentTimeMillis();
+        try {
+            String operationHandle = client.executeStatement(sessionHandle, statementSet);
+            waitGatewayOperationFinished(client, sessionHandle, operationHandle, previewProperties.waitTimeoutMs());
+            String explain = collectGatewayExplainText(client, sessionHandle, operationHandle);
+            return FlinkSqlValidateResponse.StatementResult.builder()
+                    .index(insertStatements.get(0).index())
+                    .type("STATEMENT_SET")
+                    .sql(joinIndexedSql(insertStatements))
+                    .explain(explain)
+                    .error(null)
+                    .parseTrue(true)
+                    .explainTrue(true)
+                    .explainTimeMs(System.currentTimeMillis() - start)
+                    .build();
+        } catch (Exception e) {
+            String error = FlinkErrorParser.parse(e);
+            return FlinkSqlValidateResponse.StatementResult.builder()
+                    .index(insertStatements.get(0).index())
+                    .type("STATEMENT_SET")
+                    .sql(joinIndexedSql(insertStatements))
+                    .explain(null)
+                    .error(error)
+                    .parseTrue(!looksLikeSqlParseError(error))
+                    .explainTrue(false)
+                    .explainTimeMs(System.currentTimeMillis() - start)
+                    .build();
+        }
+    }
+
+    private String buildExplainStatementSet(List<IndexedStatement> insertStatements) {
+        StringBuilder sb = new StringBuilder("EXPLAIN EXECUTE STATEMENT SET BEGIN\n");
+        for (IndexedStatement insert : insertStatements) {
+            sb.append(insert.statement()).append(";\n");
+        }
+        sb.append("END");
+        return sb.toString();
+    }
+
+    private String joinIndexedSql(List<IndexedStatement> insertStatements) {
+        StringBuilder sb = new StringBuilder();
+        for (IndexedStatement insert : insertStatements) {
+            if (!sb.isEmpty()) {
+                sb.append("\n\n");
+            }
+            sb.append("-- #").append(insert.index()).append('\n').append(insert.statement());
+        }
+        return sb.toString();
+    }
+
+    private String buildGatewayCheckStatement(String statement, String type) {
+        if ("EXPLAIN".equals(type) || !shouldExplain(type)) {
+            return statement;
+        }
+        return "EXPLAIN " + statement;
+    }
+
+    private boolean shouldExplain(String type) {
+        return "INSERT".equals(type)
+                || "SELECT".equals(type)
+                || "WITH".equals(type)
+                || "VALUES".equals(type)
+                || "TABLE".equals(type)
+                || "EXECUTE".equals(type)
+                || "CALL".equals(type);
+    }
+
+    private boolean looksLikeSqlParseError(String error) {
+        if (error == null || error.isBlank()) {
+            return false;
+        }
+        String normalized = error.toLowerCase(Locale.ROOT);
+        return normalized.contains("parse")
+                || normalized.contains("parser")
+                || normalized.contains("encountered")
+                || normalized.contains("syntax")
+                || normalized.contains("sql parse")
+                || normalized.contains("from line");
+    }
+
+    @SuppressWarnings("unchecked")
+    private String collectGatewayExplainText(FlinkSqlGatewayClient client, String sessionHandle, String operationHandle) {
+        Map<String, Object> page = client.getExecutionResult(sessionHandle, operationHandle, "0");
+        Map<String, Object> results = page == null ? null : (Map<String, Object>) page.get("results");
+        List<?> data = results == null ? null : (List<?>) results.get("data");
+        if (data == null || data.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Object rowObj : data) {
+            if (!(rowObj instanceof Map<?, ?> row)) {
+                continue;
+            }
+            Object fieldsObj = row.get("fields");
+            if (!(fieldsObj instanceof List<?> fields)) {
+                continue;
+            }
+            for (Object field : fields) {
+                if (field != null) {
+                    if (!sb.isEmpty()) {
+                        sb.append('\n');
+                    }
+                    sb.append(field);
+                }
+            }
+        }
+        return sb.isEmpty() ? null : sb.toString();
+    }
+
+    private void waitGatewayOperationFinished(
+            FlinkSqlGatewayClient client,
+            String sessionHandle,
+            String operationHandle,
+            long timeoutMs) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        String status = "PENDING";
+        while (System.currentTimeMillis() < deadline) {
+            status = client.getOperationStatus(sessionHandle, operationHandle);
+            if ("FINISHED".equalsIgnoreCase(status)) {
+                return;
+            }
+            if ("ERROR".equalsIgnoreCase(status) || "CANCELED".equalsIgnoreCase(status) || "TIMEOUT".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status)) {
+                try {
+                    client.getExecutionResult(sessionHandle, operationHandle, "0");
+                } catch (Exception e) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), FlinkErrorParser.parse(e));
+                }
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 检查执行失败，当前状态为: " + status);
+            }
+            sleepQuietly(500);
+        }
+        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待 SQL 检查结果超时，当前状态为: " + status);
+    }
+
+    private String extractStatementType(String statement) {
+        String normalized = statement == null ? "" : statement.trim();
+        if (normalized.isEmpty()) {
+            return "EMPTY";
+        }
+        int end = normalized.length();
+        for (int i = 0; i < normalized.length(); i++) {
+            if (Character.isWhitespace(normalized.charAt(i))) {
+                end = i;
+                break;
+            }
+        }
+        return normalized.substring(0, Math.max(end, 1)).toUpperCase(Locale.ROOT);
+    }
+
+    private void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private record IndexedStatement(int index, String statement) {
+    }
+}

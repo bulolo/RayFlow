@@ -2,6 +2,7 @@ package com.rayflow.server.exception;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.R;
+import com.rayflow.common.result.ResultCode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
@@ -33,7 +34,7 @@ public class GlobalExceptionHandler {
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .reduce((a, b) -> a + "; " + b)
                 .orElse("参数校验失败");
-        return R.fail(com.rayflow.common.result.ResultCode.BAD_REQUEST.getCode(), message);
+        return R.fail(ResultCode.BAD_REQUEST.getCode(), message);
     }
 
     @ExceptionHandler(BindException.class)
@@ -43,20 +44,20 @@ public class GlobalExceptionHandler {
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .reduce((a, b) -> a + "; " + b)
                 .orElse("参数绑定失败");
-        return R.fail(com.rayflow.common.result.ResultCode.BAD_REQUEST.getCode(), message);
+        return R.fail(ResultCode.BAD_REQUEST.getCode(), message);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public R<Void> handleDataIntegrityViolation(DataIntegrityViolationException e) {
         log.warn("Data integrity violation: {}", e.getMostSpecificCause().getMessage());
-        return R.fail(com.rayflow.common.result.ResultCode.BAD_REQUEST.getCode(), "数据约束校验失败");
+        return R.fail(ResultCode.BAD_REQUEST.getCode(), "数据约束校验失败");
     }
 
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public R<Void> handleException(Exception e) {
         log.error("Unexpected exception", e);
-        return R.fail("服务器内部错误");
+        return R.fail(ResultCode.INTERNAL_ERROR.getCode(), "服务器内部错误");
     }
 }

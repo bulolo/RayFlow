@@ -1,0 +1,305 @@
+package com.rayflow.server.service;
+
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.model.entity.PaimonCatalog;
+import com.rayflow.server.model.response.resource.PaimonTableFileContentResponse;
+import lombok.RequiredArgsConstructor;
+import org.apache.hadoop.conf.Configuration;
+import org.apache.paimon.catalog.Catalog;
+import org.apache.paimon.catalog.CatalogContext;
+import org.apache.paimon.catalog.CatalogFactory;
+import org.apache.paimon.catalog.Identifier;
+import org.apache.paimon.index.IndexFileMeta;
+import org.apache.paimon.io.DataFileMeta;
+import org.apache.paimon.manifest.IndexManifestEntry;
+import org.apache.paimon.manifest.ManifestEntry;
+import org.apache.paimon.options.Options;
+import org.apache.paimon.table.FileStoreTable;
+import org.apache.paimon.table.Table;
+import org.springframework.stereotype.Service;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+@RequiredArgsConstructor
+public class PaimonTableManifestReaderService {
+
+    private static final int MAX_FILE_ENTRIES = 500;
+
+    private final PaimonCatalogService paimonCatalogService;
+
+    public boolean supports(String path) {
+        return isDataManifestPath(path) || isIndexManifestPath(path) || isIndexFilePath(path);
+    }
+
+    public PaimonTableFileContentResponse readContent(
+            Long catalogId,
+            String databaseName,
+            String tableName,
+            String path) throws Exception {
+        if (isDataManifestPath(path)) {
+            return readDataManifestContent(catalogId, databaseName, tableName, path);
+        }
+        if (isIndexManifestPath(path)) {
+            return readIndexManifestContent(catalogId, databaseName, tableName, path);
+        }
+        if (isIndexFilePath(path)) {
+            return readIndexFileContent(catalogId, databaseName, tableName, path);
+        }
+        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持解析当前 Paimon 文件: " + path);
+    }
+
+    private PaimonTableFileContentResponse readDataManifestContent(
+            Long catalogId,
+            String databaseName,
+            String tableName,
+            String path) throws Exception {
+        String tablePath = resolveTablePath(catalogId, databaseName, tableName);
+        try (Catalog catalog = createPaimonCatalog(catalogId)) {
+            Table table = catalog.getTable(Identifier.create(databaseName, tableName));
+            if (!(table instanceof FileStoreTable fileStoreTable)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前 Paimon 表类型暂不支持解析 manifest");
+            }
+            String manifestName = fileName(path);
+            List<ManifestEntry> entries = fileStoreTable.store().manifestFileFactory().create().read(
+                    manifestName,
+                    null,
+                    null,
+                    null,
+                    row -> true,
+                    entry -> true
+            );
+            List<Map<String, Object>> rows = entries.stream()
+                    .limit(MAX_FILE_ENTRIES)
+                    .map(this::toManifestRow)
+                    .toList();
+            return PaimonTableFileContentResponse.builder()
+                    .databaseName(databaseName)
+                    .tableName(tableName)
+                    .tablePath(tablePath)
+                    .path(path)
+                    .name(manifestName)
+                    .contentType("application/x-paimon-manifest")
+                    .size(null)
+                    .truncated(entries.size() > MAX_FILE_ENTRIES)
+                    .viewable(true)
+                    .columns(List.of(
+                            "kind",
+                            "partition",
+                            "bucket",
+                            "level",
+                            "file_name",
+                            "file_size",
+                            "row_count",
+                            "schema_id",
+                            "min_sequence_number",
+                            "max_sequence_number",
+                            "external_path",
+                            "extra_files"
+                    ))
+                    .rows(rows)
+                    .message("manifest")
+                    .build();
+        }
+    }
+
+    private PaimonTableFileContentResponse readIndexManifestContent(
+            Long catalogId,
+            String databaseName,
+            String tableName,
+            String path) throws Exception {
+        String tablePath = resolveTablePath(catalogId, databaseName, tableName);
+        try (Catalog catalog = createPaimonCatalog(catalogId)) {
+            Table table = catalog.getTable(Identifier.create(databaseName, tableName));
+            if (!(table instanceof FileStoreTable fileStoreTable)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前 Paimon 表类型暂不支持解析 index manifest");
+            }
+            String manifestName = fileName(path);
+            List<IndexManifestEntry> entries = fileStoreTable.store().indexManifestFileFactory().create().read(
+                    manifestName,
+                    null,
+                    row -> true,
+                    entry -> true
+            );
+            List<Map<String, Object>> rows = entries.stream()
+                    .limit(MAX_FILE_ENTRIES)
+                    .map(this::toIndexManifestRow)
+                    .toList();
+            return PaimonTableFileContentResponse.builder()
+                    .databaseName(databaseName)
+                    .tableName(tableName)
+                    .tablePath(tablePath)
+                    .path(path)
+                    .name(manifestName)
+                    .contentType("application/x-paimon-index-manifest")
+                    .size(null)
+                    .truncated(entries.size() > MAX_FILE_ENTRIES)
+                    .viewable(true)
+                    .columns(List.of(
+                            "kind",
+                            "partition",
+                            "bucket",
+                            "index_type",
+                            "file_name",
+                            "file_size",
+                            "row_count",
+                            "external_path",
+                            "dv_ranges"
+                    ))
+                    .rows(rows)
+                    .message("index-manifest")
+                    .build();
+        }
+    }
+
+    private PaimonTableFileContentResponse readIndexFileContent(
+            Long catalogId,
+            String databaseName,
+            String tableName,
+            String path) throws Exception {
+        String tablePath = resolveTablePath(catalogId, databaseName, tableName);
+        try (Catalog catalog = createPaimonCatalog(catalogId)) {
+            Table table = catalog.getTable(Identifier.create(databaseName, tableName));
+            if (!(table instanceof FileStoreTable fileStoreTable)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前 Paimon 表类型暂不支持解析 index 文件");
+            }
+            String indexFileName = fileName(path);
+            IndexManifestEntry matchedEntry = fileStoreTable.store().newIndexFileHandler().scanEntries().stream()
+                    .filter(entry -> entry.indexFile() != null && indexFileName.equals(entry.indexFile().fileName()))
+                    .findFirst()
+                    .orElseThrow(() -> new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到 index 文件元数据: " + indexFileName));
+            IndexFileMeta indexFile = matchedEntry.indexFile();
+            List<Map<String, Object>> rows = List.of();
+            String message = "当前 index 类型暂不支持结构化解析: " + indexFile.indexType();
+            if ("HASH".equalsIgnoreCase(indexFile.indexType())) {
+                rows = fileStoreTable.store()
+                        .newIndexFileHandler()
+                        .hashIndex(matchedEntry.partition(), matchedEntry.bucket())
+                        .readList(indexFile)
+                        .stream()
+                        .limit(MAX_FILE_ENTRIES)
+                        .map(value -> {
+                            Map<String, Object> row = new LinkedHashMap<>();
+                            row.put("position", value);
+                            return row;
+                        })
+                        .toList();
+                message = "hash-index";
+            }
+            return PaimonTableFileContentResponse.builder()
+                    .databaseName(databaseName)
+                    .tableName(tableName)
+                    .tablePath(tablePath)
+                    .path(path)
+                    .name(indexFileName)
+                    .contentType("application/x-paimon-index")
+                    .size(indexFile.fileSize())
+                    .truncated(rows.size() >= MAX_FILE_ENTRIES && indexFile.rowCount() > MAX_FILE_ENTRIES)
+                    .viewable(true)
+                    .columns(List.of("position"))
+                    .rows(rows)
+                    .message(message)
+                    .build();
+        }
+    }
+
+    private Catalog createPaimonCatalog(Long catalogId) {
+        PaimonCatalog catalog = paimonCatalogService.getRequiredRuntimeCatalog(catalogId);
+        Options options = new Options();
+        paimonCatalogService.readRuntimeOptions(catalog).forEach(options::set);
+        options.set("warehouse", catalog.getWarehouse());
+        if (catalog.getMetastoreType() != null && !catalog.getMetastoreType().isBlank()) {
+            options.set("metastore", catalog.getMetastoreType().trim());
+        }
+        return CatalogFactory.createCatalog(CatalogContext.create(options, new Configuration(false)));
+    }
+
+    private String resolveTablePath(Long catalogId, String databaseName, String tableName) throws Exception {
+        try (Catalog catalog = createPaimonCatalog(catalogId)) {
+            Table table = catalog.getTable(Identifier.create(databaseName, tableName));
+            if (table instanceof FileStoreTable fileStoreTable) {
+                String path = stringValue(fileStoreTable.options().get("path"));
+                if (path != null && !path.isBlank()) {
+                    return path;
+                }
+            }
+        }
+        PaimonCatalog catalogConfig = paimonCatalogService.getRequiredRuntimeCatalog(catalogId);
+        String warehouse = catalogConfig.getWarehouse();
+        if (warehouse == null || warehouse.isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon Catalog 未配置 Warehouse");
+        }
+        return ensureNoTrailingSlash(warehouse) + "/" + databaseName + ".db/" + tableName;
+    }
+
+    private boolean isDataManifestPath(String path) {
+        String name = fileName(path);
+        return path.startsWith("manifest/")
+                && name.startsWith("manifest-")
+                && !name.startsWith("manifest-list-")
+                && !name.startsWith("index-manifest-");
+    }
+
+    private boolean isIndexManifestPath(String path) {
+        String name = fileName(path);
+        return path.startsWith("manifest/") && name.startsWith("index-manifest-");
+    }
+
+    private boolean isIndexFilePath(String path) {
+        return path.startsWith("index/") && fileName(path).startsWith("index-");
+    }
+
+    private Map<String, Object> toManifestRow(ManifestEntry entry) {
+        DataFileMeta file = entry.file();
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("kind", entry.kind() == null ? null : entry.kind().name());
+        row.put("partition", entry.partition() == null || entry.partition().getFieldCount() == 0 ? "" : entry.partition().toString());
+        row.put("bucket", entry.bucket());
+        row.put("level", entry.level());
+        row.put("file_name", entry.fileName());
+        row.put("file_size", file == null ? null : file.fileSize());
+        row.put("row_count", entry.rowCount());
+        row.put("schema_id", file == null ? null : file.schemaId());
+        row.put("min_sequence_number", file == null ? null : file.minSequenceNumber());
+        row.put("max_sequence_number", file == null ? null : file.maxSequenceNumber());
+        row.put("external_path", entry.externalPath());
+        row.put("extra_files", entry.extraFiles());
+        return row;
+    }
+
+    private Map<String, Object> toIndexManifestRow(IndexManifestEntry entry) {
+        IndexFileMeta file = entry.indexFile();
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("kind", entry.kind() == null ? null : entry.kind().name());
+        row.put("partition", entry.partition() == null || entry.partition().getFieldCount() == 0 ? "" : entry.partition().toString());
+        row.put("bucket", entry.bucket());
+        row.put("index_type", file == null ? null : file.indexType());
+        row.put("file_name", file == null ? null : file.fileName());
+        row.put("file_size", file == null ? null : file.fileSize());
+        row.put("row_count", file == null ? null : file.rowCount());
+        row.put("external_path", file == null ? null : file.externalPath());
+        row.put("dv_ranges", file == null ? null : file.dvRanges());
+        return row;
+    }
+
+    private String fileName(String path) {
+        String normalized = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
+        int slash = normalized.lastIndexOf('/');
+        return slash < 0 ? normalized : normalized.substring(slash + 1);
+    }
+
+    private String ensureNoTrailingSlash(String value) {
+        String normalized = value;
+        while (normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        return normalized;
+    }
+
+    private String stringValue(Object value) {
+        return value == null ? null : String.valueOf(value);
+    }
+}

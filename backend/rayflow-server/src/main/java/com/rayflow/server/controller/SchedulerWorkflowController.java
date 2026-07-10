@@ -16,6 +16,7 @@ import com.rayflow.server.model.response.scheduler.SchedulerVersionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerWorkflowResponse;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
+import com.rayflow.server.service.SchedulerWorkflowExecutionService;
 import com.rayflow.server.service.SchedulerWorkflowService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -40,6 +41,7 @@ import java.util.List;
 public class SchedulerWorkflowController {
 
     private final SchedulerWorkflowService schedulerWorkflowService;
+    private final SchedulerWorkflowExecutionService schedulerWorkflowExecutionService;
 
     @Operation(summary = "查询调度工作流列表", operationId = "listSchedulerWorkflows")
     @GetMapping("/workflows")
@@ -114,7 +116,7 @@ public class SchedulerWorkflowController {
     @Operation(summary = "手动运行调度工作流", operationId = "runSchedulerWorkflow")
     @PostMapping("/workflows/{id}:run")
     public R<SchedulerExecutionResponse> runWorkflow(@PathVariable Long id) {
-        return R.ok(schedulerWorkflowService.runWorkflow(id));
+        return R.ok(schedulerWorkflowExecutionService.runWorkflow(id));
     }
 
     @Operation(summary = "查询调度工作流版本列表", operationId = "listSchedulerWorkflowVersions")
@@ -134,17 +136,17 @@ public class SchedulerWorkflowController {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         if (!pagination.isPaged()) {
             return R.ok(PageResponse.fromList(
-                    schedulerWorkflowService.listExecutions(workflowId, status),
+                    schedulerWorkflowExecutionService.listExecutions(workflowId, status),
                     SchedulerExecutionResponse::from));
         }
-        IPage<SchedulerExecution> result = schedulerWorkflowService.pageExecutions(pagination.toPage(), workflowId, status);
+        IPage<SchedulerExecution> result = schedulerWorkflowExecutionService.pageExecutions(pagination.toPage(), workflowId, status);
         return R.ok(PageResponse.fromPage(result, SchedulerExecutionResponse::from));
     }
 
     @Operation(summary = "查询调度节点运行明细", operationId = "listSchedulerNodeExecutions")
     @GetMapping("/executions/{id}/nodes")
     public R<List<SchedulerNodeExecutionResponse>> listNodeExecutions(@PathVariable Long id) {
-        return R.ok(schedulerWorkflowService.listNodeExecutions(id).stream()
+        return R.ok(schedulerWorkflowExecutionService.listNodeExecutions(id).stream()
                 .map(SchedulerNodeExecutionResponse::from)
                 .toList());
     }
@@ -152,7 +154,7 @@ public class SchedulerWorkflowController {
     @Operation(summary = "查询调度运行日志", operationId = "listSchedulerExecutionLogs")
     @GetMapping("/executions/{id}/logs")
     public R<List<SchedulerExecutionLogResponse>> listExecutionLogs(@PathVariable Long id) {
-        return R.ok(schedulerWorkflowService.listExecutionLogs(id).stream()
+        return R.ok(schedulerWorkflowExecutionService.listExecutionLogs(id).stream()
                 .map(SchedulerExecutionLogResponse::from)
                 .toList());
     }
@@ -160,6 +162,6 @@ public class SchedulerWorkflowController {
     @Operation(summary = "取消调度运行实例", operationId = "cancelSchedulerExecution")
     @PostMapping("/executions/{id}:cancel")
     public R<SchedulerExecutionResponse> cancelExecution(@PathVariable Long id) {
-        return R.ok(schedulerWorkflowService.cancelExecution(id));
+        return R.ok(schedulerWorkflowExecutionService.cancelExecution(id));
     }
 }

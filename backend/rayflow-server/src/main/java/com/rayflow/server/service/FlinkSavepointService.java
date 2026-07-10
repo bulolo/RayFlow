@@ -11,7 +11,7 @@ import com.rayflow.server.model.entity.FlinkSavepoint;
 import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointRecordResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointResponse;
-import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
+import com.rayflow.server.service.submit.K8sOperatorSavepointService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -30,7 +30,7 @@ public class FlinkSavepointService {
     private final FlinkSavepointMapper flinkSavepointMapper;
     private final FlinkJobExecutionService flinkJobExecutionService;
     private final SystemDefaultsService systemDefaultsService;
-    private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
+    private final K8sOperatorSavepointService k8sOperatorSavepointService;
     private final RayflowFlinkProperties flinkProperties;
 
     public FlinkSavepointResponse trigger(Long jobId, String targetDirectory, boolean cancelJob) {
@@ -41,8 +41,8 @@ public class FlinkSavepointService {
         FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
         Map<String, Object> response;
         if (FlinkK8sMode.isApplication(cluster)) {
-            K8sOperatorApplicationSubmitter.OperatorSavepointTrigger trigger =
-                    k8sOperatorApplicationSubmitter.triggerSavepoint(cluster, job.getFlinkJobId(), cancelJob);
+            K8sOperatorSavepointService.OperatorSavepointTrigger trigger =
+                    k8sOperatorSavepointService.triggerSavepoint(cluster, job.getFlinkJobId(), cancelJob);
             response = Map.of(
                     "request-id", trigger.requestId(),
                     "status", trigger.status()
@@ -104,8 +104,8 @@ public class FlinkSavepointService {
                     .findFirst()
                     .orElse(null);
         }
-        K8sOperatorApplicationSubmitter.OperatorSavepointStatus status =
-                k8sOperatorApplicationSubmitter.getLatestSavepoint(cluster, deploymentName);
+        K8sOperatorSavepointService.OperatorSavepointStatus status =
+                k8sOperatorSavepointService.getLatestSavepoint(cluster, deploymentName);
         if (status == null) {
             return;
         }

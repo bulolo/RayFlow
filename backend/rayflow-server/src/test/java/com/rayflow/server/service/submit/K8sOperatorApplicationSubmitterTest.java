@@ -24,7 +24,7 @@ class K8sOperatorApplicationSubmitterTest {
         cluster.setFlinkVersion("2.2.1");
         cluster.setImage("flink:2.2.1");
 
-        assertEquals("v2_2", K8sOperatorApplicationSubmitter.operatorFlinkVersion(cluster));
+        assertEquals("v2_2", K8sOperatorJobPolicy.operatorFlinkVersion(cluster));
     }
 
     @Test
@@ -33,21 +33,21 @@ class K8sOperatorApplicationSubmitterTest {
         cluster.setFlinkVersion("latest");
 
         assertThrows(BusinessException.class,
-                () -> K8sOperatorApplicationSubmitter.operatorFlinkVersion(cluster));
+                () -> K8sOperatorJobPolicy.operatorFlinkVersion(cluster));
     }
 
     @Test
     void mapsOperatorLifecycleAndFatalErrors() {
-        assertEquals("RUNNING", K8sOperatorApplicationSubmitter.mapStatus("RUNNING", null, null, null));
-        assertEquals("FINISHED", K8sOperatorApplicationSubmitter.mapStatus("FINISHED", null, null, null));
-        assertEquals("FINISHED", K8sOperatorApplicationSubmitter.mapStatus(
+        assertEquals("RUNNING", K8sOperatorJobPolicy.mapStatus("RUNNING", null, null, null));
+        assertEquals("FINISHED", K8sOperatorJobPolicy.mapStatus("FINISHED", null, null, null));
+        assertEquals("FINISHED", K8sOperatorJobPolicy.mapStatus(
                 "FINISHED", "FAILED", "ERROR", "stale ValidationException"));
-        assertEquals("SUSPENDED", K8sOperatorApplicationSubmitter.mapStatus(
+        assertEquals("SUSPENDED", K8sOperatorJobPolicy.mapStatus(
                 "SUSPENDED", "STABLE", "READY", null));
-        assertEquals("FAILED", K8sOperatorApplicationSubmitter.mapStatus(
+        assertEquals("FAILED", K8sOperatorJobPolicy.mapStatus(
                 "SUSPENDED", "FAILED", "ERROR", "ValidationException"));
-        assertEquals("SUBMITTING", K8sOperatorApplicationSubmitter.mapStatus(null, null, null, null));
-        assertEquals("FAILED", K8sOperatorApplicationSubmitter.mapStatus(
+        assertEquals("SUBMITTING", K8sOperatorJobPolicy.mapStatus(null, null, null, null));
+        assertEquals("FAILED", K8sOperatorJobPolicy.mapStatus(
                 null, "DEPLOYMENT_FAILED", null, "ImagePullBackOff"));
     }
 
@@ -95,7 +95,7 @@ class K8sOperatorApplicationSubmitterTest {
         cluster.setSavepointDir("s3://rayflow-artifacts/savepoints/k8s-app-dev");
         Map<String, Object> configuration = new LinkedHashMap<>();
 
-        K8sOperatorApplicationSubmitter.appendJobStorageDirectories(configuration, job, cluster);
+        K8sOperatorJobPolicy.appendJobStorageDirectories(configuration, job, cluster);
 
         assertEquals(
                 "s3://rayflow-artifacts/checkpoints/k8s-app-dev/flink-k8s-sql-datagen-demo-j4",
@@ -117,7 +117,7 @@ class K8sOperatorApplicationSubmitterTest {
         configuration.put("execution.checkpointing.dir", "s3://custom/checkpoints");
         configuration.put("state.savepoints.dir", "s3://legacy/custom-savepoints");
 
-        K8sOperatorApplicationSubmitter.appendJobStorageDirectories(configuration, job, cluster);
+        K8sOperatorJobPolicy.appendJobStorageDirectories(configuration, job, cluster);
 
         assertEquals("s3://custom/checkpoints", configuration.get("execution.checkpointing.dir"));
         assertEquals("s3://legacy/custom-savepoints", configuration.get("state.savepoints.dir"));
@@ -132,8 +132,8 @@ class K8sOperatorApplicationSubmitterTest {
                 "path", "s3://bucket/savepoints/demo-j4/savepoint-abcd",
                 "triggerId", "trigger-1"));
 
-        K8sOperatorApplicationSubmitter.OperatorSavepointStatus status =
-                K8sOperatorApplicationSubmitter.savepointStatusFromStateSnapshot(snapshot);
+        K8sOperatorSavepointService.OperatorSavepointStatus status =
+                K8sOperatorSavepointService.savepointStatusFromStateSnapshot(snapshot);
 
         assertEquals("COMPLETED", status.status());
         assertEquals("s3://bucket/savepoints/demo-j4/savepoint-abcd", status.location());
@@ -141,8 +141,8 @@ class K8sOperatorApplicationSubmitterTest {
 
     @Test
     void matchesOnlyDeploymentsForTheExactRayFlowJob() {
-        assertTrue(K8sOperatorApplicationSubmitter.deploymentNameBelongsToJob("orders-j4", 4L));
-        assertTrue(K8sOperatorApplicationSubmitter.deploymentNameBelongsToJob("orders-j4-e19", 4L));
-        assertFalse(K8sOperatorApplicationSubmitter.deploymentNameBelongsToJob("orders-j40-e19", 4L));
+        assertTrue(K8sOperatorJobPolicy.deploymentNameBelongsToJob("orders-j4", 4L));
+        assertTrue(K8sOperatorJobPolicy.deploymentNameBelongsToJob("orders-j4-e19", 4L));
+        assertFalse(K8sOperatorJobPolicy.deploymentNameBelongsToJob("orders-j40-e19", 4L));
     }
 }

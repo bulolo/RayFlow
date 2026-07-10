@@ -13,42 +13,42 @@ public final class SortRequestParams {
     private static final String ASC = "asc";
     private static final String DESC = "desc";
 
-    private final String sortBy;
-    private final String sortOrder;
+    private final String sort;
+    private final String order;
 
-    private SortRequestParams(String sortBy, String sortOrder) {
-        this.sortBy = sortBy;
-        this.sortOrder = sortOrder;
+    private SortRequestParams(String sort, String order) {
+        this.sort = sort;
+        this.order = order;
     }
 
     public static SortRequestParams of(
-            String sortBy,
-            String sortOrder,
-            String defaultSortBy,
+            String sort,
+            String order,
+            String defaultSort,
             Set<String> allowedSortFields) {
-        String normalizedDefault = normalizeField(defaultSortBy);
-        String normalizedSortBy = normalizeField(sortBy);
-        String effectiveSortBy = allowedSortFields.contains(normalizedSortBy)
-                ? normalizedSortBy
+        String normalizedDefault = normalizeField(defaultSort);
+        String normalizedSort = normalizeField(sort);
+        String effectiveSort = allowedSortFields.contains(normalizedSort)
+                ? normalizedSort
                 : normalizedDefault;
-        String effectiveSortOrder = ASC.equalsIgnoreCase(sortOrder) ? ASC : DESC;
-        return new SortRequestParams(effectiveSortBy, effectiveSortOrder);
+        String effectiveOrder = ASC.equalsIgnoreCase(order) ? ASC : DESC;
+        return new SortRequestParams(effectiveSort, effectiveOrder);
     }
 
-    public String sortBy() {
-        return sortBy;
+    public String sort() {
+        return sort;
     }
 
-    public String sortOrder() {
-        return sortOrder;
+    public String order() {
+        return order;
     }
 
     public boolean isAscending() {
-        return ASC.equals(sortOrder);
+        return ASC.equals(order);
     }
 
-    public boolean isSortBy(String field) {
-        return sortBy.equals(normalizeField(field));
+    public boolean isSort(String field) {
+        return sort.equals(normalizeField(field));
     }
 
     private static String normalizeField(String value) {

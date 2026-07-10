@@ -1,0 +1,270 @@
+package com.rayflow.server.service;
+
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
+import com.rayflow.flink.client.FlinkSqlGatewayClient;
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
+import com.rayflow.server.config.properties.RayflowPaimonProperties;
+import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.entity.PaimonCatalog;
+import com.rayflow.server.model.response.resource.PaimonTablePreviewResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+@RequiredArgsConstructor
+public class PaimonCatalogPreviewService {
+
+    private static final String BUILTIN_RUNTIME_NAME = "内置";
+    private static final int DEFAULT_PREVIEW_LIMIT = 100;
+    private static final int MAX_PREVIEW_LIMIT = 200;
+
+    private final PaimonCatalogService paimonCatalogService;
+    private final FlinkClusterService flinkClusterService;
+    private final RayflowFlinkProperties flinkProperties;
+    private final RayflowPaimonProperties paimonProperties;
+    private final FlinkSqlGatewayResultParser resultParser;
+
+    public PaimonTablePreviewResponse previewTable(Long catalogId, String databaseName, String tableName, Integer limit) {
+        String normalizedDatabase = requireIdentifier(databaseName, "databaseName");
+        String normalizedTable = requireIdentifier(tableName, "tableName");
+        int normalizedLimit = normalizeLimit(limit);
+        QueryResult result = executeCatalogPreviewQuery(
+                catalogId,
+                "SELECT * FROM " + tableIdentifier(normalizedDatabase, normalizedTable) + " LIMIT " + normalizedLimit,
+                normalizedLimit
+        );
+        return PaimonTablePreviewResponse.builder()
+                .databaseName(normalizedDatabase)
+                .tableName(normalizedTable)
+                .columns(result.columns().stream()
+                        .map(column -> new PaimonTablePreviewResponse.Column(column.name(), column.type()))
+                        .toList())
+                .data(result.rows())
+                .truncated(result.truncated())
+                .build();
+    }
+
+    private QueryResult executeCatalogPreviewQuery(Long catalogId, String sql, int maxRows) {
+        PaimonCatalog catalog = paimonCatalogService.getRequiredRuntimeCatalog(catalogId);
+        FlinkCluster cluster = resolveGatewayRuntime();
+        if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "内置运行时未配置 SQL Gateway 地址");
+        }
+        FlinkSqlGatewayClient client = createGatewayClient(cluster);
+        String sessionHandle = client.openSession("rayflow-paimon-preview-" + System.currentTimeMillis());
+        String operationHandle = null;
+        boolean completed = false;
+        try {
+            List<String> statements = buildSessionStatements(catalog, sql);
+            for (int i = 0; i < statements.size(); i++) {
+                operationHandle = client.executeStatement(sessionHandle, statements.get(i));
+                boolean lastStatement = i == statements.size() - 1;
+                if (lastStatement) {
+                    waitOperationReadable(client, sessionHandle, operationHandle);
+                } else {
+                    waitOperationFinished(client, sessionHandle, operationHandle);
+                }
+            }
+            if (operationHandle == null) {
+                completed = true;
+                return new QueryResult(List.of(), List.of(), false);
+            }
+            QueryResult result = collectResult(client, sessionHandle, operationHandle, maxRows);
+            completed = true;
+            return result;
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 预览查询失败: " + e.getMessage());
+        } finally {
+            if (!completed && operationHandle != null) {
+                client.cancelOperation(sessionHandle, operationHandle);
+            }
+            client.closeSession(sessionHandle);
+        }
+    }
+
+    private FlinkSqlGatewayClient createGatewayClient(FlinkCluster cluster) {
+        int browserReadTimeoutMs = Math.max(
+                flinkProperties.restReadTimeoutMs(),
+                (int) Math.min(paimonProperties.browser().operationTimeoutMs() + 5000, 120000));
+        return new FlinkSqlGatewayClient(
+                cluster.getGatewayAddress(),
+                flinkProperties.restConnectTimeoutMs(),
+                browserReadTimeoutMs);
+    }
+
+    private FlinkCluster resolveGatewayRuntime() {
+        try {
+            return flinkClusterService.getRequiredGlobalByName(BUILTIN_RUNTIME_NAME);
+        } catch (BusinessException e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到 Paimon 浏览专用内置运行时: " + BUILTIN_RUNTIME_NAME);
+        }
+    }
+
+    private List<String> buildSessionStatements(PaimonCatalog catalog, String sql) {
+        List<String> statements = new ArrayList<>();
+        statements.add(buildCreateCatalogSql(catalog));
+        statements.add("USE CATALOG " + quoteIdentifier(catalog.getCatalogName()));
+        statements.add("SET 'execution.runtime-mode' = 'batch'");
+        for (String statement : sql.split(";")) {
+            String trimmed = statement.trim();
+            if (!trimmed.isEmpty()) {
+                statements.add(trimmed);
+            }
+        }
+        return statements;
+    }
+
+    private String buildCreateCatalogSql(PaimonCatalog catalog) {
+        Map<String, String> options = new LinkedHashMap<>(paimonCatalogService.readRuntimeOptions(catalog));
+        options.put("type", "paimon");
+        options.put("warehouse", catalog.getWarehouse());
+        if (catalog.getMetastoreType() != null && !catalog.getMetastoreType().isBlank()) {
+            options.put("metastore", catalog.getMetastoreType().trim());
+        }
+
+        StringBuilder sql = new StringBuilder("CREATE CATALOG ");
+        sql.append(quoteIdentifier(catalog.getCatalogName())).append(" WITH (\n");
+        int index = 0;
+        for (Map.Entry<String, String> entry : options.entrySet()) {
+            if (entry.getValue() == null || entry.getValue().isBlank()) {
+                continue;
+            }
+            if (index > 0) {
+                sql.append(",\n");
+            }
+            sql.append("  '").append(escapeSqlLiteral(entry.getKey())).append("' = '")
+                    .append(escapeSqlLiteral(entry.getValue())).append("'");
+            index++;
+        }
+        sql.append("\n)");
+        return sql.toString();
+    }
+
+    private void waitOperationFinished(FlinkSqlGatewayClient client, String sessionHandle, String operationHandle) {
+        long deadline = System.currentTimeMillis() + paimonProperties.browser().operationTimeoutMs();
+        String status = "PENDING";
+        while (System.currentTimeMillis() < deadline) {
+            status = client.getOperationStatus(sessionHandle, operationHandle);
+            if ("FINISHED".equalsIgnoreCase(status)) {
+                return;
+            }
+            if ("ERROR".equalsIgnoreCase(status) || "CANCELED".equalsIgnoreCase(status)
+                    || "TIMEOUT".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 浏览查询执行失败，状态为: " + status);
+            }
+            sleepQuietly(300);
+        }
+        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待 Paimon 浏览查询超时，当前状态为: " + status);
+    }
+
+    private void waitOperationReadable(FlinkSqlGatewayClient client, String sessionHandle, String operationHandle) {
+        long deadline = System.currentTimeMillis() + paimonProperties.browser().operationTimeoutMs();
+        String status = "PENDING";
+        while (System.currentTimeMillis() < deadline) {
+            status = client.getOperationStatus(sessionHandle, operationHandle);
+            if ("RUNNING".equalsIgnoreCase(status) || "FINISHED".equalsIgnoreCase(status)) {
+                return;
+            }
+            if ("ERROR".equalsIgnoreCase(status) || "CANCELED".equalsIgnoreCase(status)
+                    || "TIMEOUT".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 预览查询执行失败，状态为: " + status);
+            }
+            sleepQuietly(300);
+        }
+        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待 Paimon 预览查询可读超时，当前状态为: " + status);
+    }
+
+    @SuppressWarnings("unchecked")
+    private QueryResult collectResult(FlinkSqlGatewayClient client, String sessionHandle, String operationHandle, int maxRows) {
+        List<FlinkSqlGatewayResultParser.QueryColumn> columns = new ArrayList<>();
+        List<Map<String, Object>> rows = new ArrayList<>();
+        boolean truncated = false;
+        String token = "0";
+        long deadline = System.currentTimeMillis() + paimonProperties.browser().operationTimeoutMs();
+        while (token != null && !token.isBlank()) {
+            Map<String, Object> page = client.getExecutionResult(sessionHandle, operationHandle, token);
+            if (columns.isEmpty()) {
+                columns.addAll(resultParser.parseColumns(page));
+            }
+            Map<String, Object> results = page == null ? null : (Map<String, Object>) page.get("results");
+            Object dataObj = results == null ? null : results.get("data");
+            int rowCountBeforePage = rows.size();
+            if (dataObj instanceof List<?> data) {
+                for (Object item : data) {
+                    if (rows.size() >= maxRows) {
+                        truncated = true;
+                        break;
+                    }
+                    rows.add(resultParser.parseRow(item, columns));
+                }
+            }
+            if (truncated) {
+                break;
+            }
+            String nextToken = resultParser.extractNextResultToken(page);
+            if (nextToken != null && !nextToken.isBlank() && !nextToken.equals(token)) {
+                token = nextToken;
+                continue;
+            }
+            String status = client.getOperationStatus(sessionHandle, operationHandle);
+            if ("FINISHED".equalsIgnoreCase(status)) {
+                break;
+            }
+            if ("ERROR".equalsIgnoreCase(status) || "CANCELED".equalsIgnoreCase(status)
+                    || "TIMEOUT".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 浏览结果读取失败，状态为: " + status);
+            }
+            if (System.currentTimeMillis() >= deadline) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待 Paimon 浏览结果超时，当前状态为: " + status);
+            }
+            if (rows.size() == rowCountBeforePage) {
+                sleepQuietly(300);
+            }
+        }
+        return new QueryResult(columns, rows, truncated);
+    }
+
+    private int normalizeLimit(Integer limit) {
+        if (limit == null || limit <= 0) {
+            return DEFAULT_PREVIEW_LIMIT;
+        }
+        return Math.min(limit, MAX_PREVIEW_LIMIT);
+    }
+
+    private String requireIdentifier(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), fieldName + " 不能为空");
+        }
+        return value.trim();
+    }
+
+    private String tableIdentifier(String databaseName, String tableName) {
+        return quoteIdentifier(databaseName) + "." + quoteIdentifier(tableName);
+    }
+
+    private String quoteIdentifier(String value) {
+        return "`" + value.replace("`", "``") + "`";
+    }
+
+    private String escapeSqlLiteral(String value) {
+        return value == null ? "" : value.replace("'", "''");
+    }
+
+    private void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private record QueryResult(List<FlinkSqlGatewayResultParser.QueryColumn> columns, List<Map<String, Object>> rows, boolean truncated) {}
+}

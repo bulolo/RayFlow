@@ -9,33 +9,33 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class FlinkJobServiceStateTest {
+class FlinkJobDefinitionPolicyTest {
 
     @Test
     void blocksStartingWhileAnExecutionStillOwnsRuntimeResources() {
-        assertTrue(FlinkJobService.isStartBlockedStatus("RUNNING"));
-        assertTrue(FlinkJobService.isStartBlockedStatus("SUBMITTING"));
-        assertTrue(FlinkJobService.isStartBlockedStatus("SUSPENDED"));
-        assertFalse(FlinkJobService.isStartBlockedStatus("FINISHED"));
-        assertFalse(FlinkJobService.isStartBlockedStatus("FAILED"));
+        assertTrue(FlinkJobDefinitionPolicy.isStartBlockedStatus("RUNNING"));
+        assertTrue(FlinkJobDefinitionPolicy.isStartBlockedStatus("SUBMITTING"));
+        assertTrue(FlinkJobDefinitionPolicy.isStartBlockedStatus("SUSPENDED"));
+        assertFalse(FlinkJobDefinitionPolicy.isStartBlockedStatus("FINISHED"));
+        assertFalse(FlinkJobDefinitionPolicy.isStartBlockedStatus("FAILED"));
     }
 
     @Test
     void acceptsOnlySubmitChannelsAllowedByDeploymentModeAndJobType() {
         FlinkJob standaloneSql = job("SQL", "standalone", "SQL_GATEWAY");
-        FlinkJobService.normalizeJobDefinition(standaloneSql);
+        FlinkJobDefinitionPolicy.normalize(standaloneSql);
         assertEquals("SQL_GATEWAY", standaloneSql.getSubmitType());
 
         FlinkJob k8sJar = job("JAR", "k8s-application", "K8S_APPLICATION");
-        FlinkJobService.normalizeJobDefinition(k8sJar);
+        FlinkJobDefinitionPolicy.normalize(k8sJar);
         assertEquals("K8S_APPLICATION", k8sJar.getSubmitType());
 
         assertThrows(BusinessException.class,
-                () -> FlinkJobService.normalizeJobDefinition(job("SQL", "standalone", "K8S_APPLICATION")));
+                () -> FlinkJobDefinitionPolicy.normalize(job("SQL", "standalone", "K8S_APPLICATION")));
         assertThrows(BusinessException.class,
-                () -> FlinkJobService.normalizeJobDefinition(job("SQL", "k8s-application", "REST")));
+                () -> FlinkJobDefinitionPolicy.normalize(job("SQL", "k8s-application", "REST")));
         assertThrows(BusinessException.class,
-                () -> FlinkJobService.normalizeJobDefinition(job("JAR", "standalone", "SQL_GATEWAY")));
+                () -> FlinkJobDefinitionPolicy.normalize(job("JAR", "standalone", "SQL_GATEWAY")));
     }
 
     private static FlinkJob job(String jobType, String executionMode, String submitType) {

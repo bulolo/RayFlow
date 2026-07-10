@@ -39,7 +39,7 @@ class K8sFlinkDeploymentManifestBuilder {
             String imagePullSecretName) {
         Map<String, Object> flinkConfiguration = parseFlinkConfig(job.getFlinkConfig());
         putIfText(flinkConfiguration, "pipeline.name", job.getJobName());
-        K8sOperatorApplicationSubmitter.appendJobStorageDirectories(flinkConfiguration, job, cluster);
+        K8sOperatorJobPolicy.appendJobStorageDirectories(flinkConfiguration, job, cluster);
         putIfText(flinkConfiguration, "kubernetes.rest-service.exposed.type", serviceExposureType(cluster.getServiceExposureType()));
         Integer taskSlots = firstPositive(job.getTaskSlots(), cluster.getDefaultTaskSlots(), 1);
         flinkConfiguration.putIfAbsent("taskmanager.numberOfTaskSlots", String.valueOf(taskSlots));
@@ -47,7 +47,7 @@ class K8sFlinkDeploymentManifestBuilder {
 
         Map<String, Object> spec = new LinkedHashMap<>();
         spec.put("image", job.getApplicationImage().trim());
-        spec.put("flinkVersion", K8sOperatorApplicationSubmitter.operatorFlinkVersion(cluster));
+        spec.put("flinkVersion", K8sOperatorJobPolicy.operatorFlinkVersion(cluster));
         spec.put("mode", "native");
         spec.put("serviceAccount", StringUtils.hasText(cluster.getServiceAccount()) ? cluster.getServiceAccount().trim() : "default");
         spec.put("imagePullPolicy", StringUtils.hasText(cluster.getImagePullPolicy()) ? cluster.getImagePullPolicy().trim() : "IfNotPresent");

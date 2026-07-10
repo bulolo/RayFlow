@@ -16,10 +16,10 @@ class SortRequestParamsTest {
                 "updated_at",
                 Set.of("updated_at", "job_name", "id"));
 
-        assertThat(params.sortBy()).isEqualTo("job_name");
-        assertThat(params.sortOrder()).isEqualTo("asc");
+        assertThat(params.sort()).isEqualTo("job_name");
+        assertThat(params.order()).isEqualTo("asc");
         assertThat(params.isAscending()).isTrue();
-        assertThat(params.isSortBy("job_name")).isTrue();
+        assertThat(params.isSort("job_name")).isTrue();
     }
 
     @Test
@@ -30,8 +30,8 @@ class SortRequestParamsTest {
                 "updated_at",
                 Set.of("updated_at", "job_name", "id"));
 
-        assertThat(params.sortBy()).isEqualTo("updated_at");
-        assertThat(params.sortOrder()).isEqualTo("desc");
+        assertThat(params.sort()).isEqualTo("updated_at");
+        assertThat(params.order()).isEqualTo("desc");
         assertThat(params.isAscending()).isFalse();
     }
 }

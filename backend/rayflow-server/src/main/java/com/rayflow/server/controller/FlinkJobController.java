@@ -21,6 +21,7 @@ import com.rayflow.server.service.FlinkSavepointService;
 import com.rayflow.server.service.FlinkJobService;
 import com.rayflow.server.service.FlinkJobRuntimeService;
 import com.rayflow.server.service.FlinkJobVersionService;
+import com.rayflow.server.service.StreamParkFlinkJobMigrationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -50,6 +51,7 @@ public class FlinkJobController {
     private final FlinkJobRuntimeService flinkJobRuntimeService;
     private final FlinkJobVersionService flinkJobVersionService;
     private final FlinkSavepointService flinkSavepointService;
+    private final StreamParkFlinkJobMigrationService streamParkFlinkJobMigrationService;
 
     @Operation(summary = "分页查询作业列表", operationId = "listFlinkJobs")
     @GetMapping("/jobs")
@@ -63,15 +65,15 @@ public class FlinkJobController {
             @RequestParam(name = "status", required = false) String status,
             @RequestParam(name = "job_type", required = false) String jobType,
             @RequestParam(name = "runtime_mode", required = false) String runtimeMode,
-            @RequestParam(name = "sort_by", defaultValue = "updated_at") String sortBy,
-            @RequestParam(name = "sort_order", defaultValue = "desc") String sortOrder) {
+            @RequestParam(name = "sort", defaultValue = "updated_at") String sort,
+            @RequestParam(name = "order", defaultValue = "desc") String order) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         if (!pagination.isPaged()) {
             return R.ok(PageResponse.fromList(flinkJobService.listJobs(
-                    keyword, jobName, jobTags, status, jobType, runtimeMode, sortBy, sortOrder), FlinkJobResponse::from));
+                    keyword, jobName, jobTags, status, jobType, runtimeMode, sort, order), FlinkJobResponse::from));
         }
         IPage<FlinkJob> result = flinkJobService.pageJobs(
-                pagination.toPage(), keyword, jobName, jobTags, status, jobType, runtimeMode, sortBy, sortOrder);
+                pagination.toPage(), keyword, jobName, jobTags, status, jobType, runtimeMode, sort, order);
         return R.ok(PageResponse.fromPage(result, FlinkJobResponse::from));
     }
 
@@ -90,7 +92,7 @@ public class FlinkJobController {
     @Operation(summary = "从 StreamPark 迁移/同步作业", operationId = "migrateStreamParkJob")
     @PostMapping("/jobs/migrate-streampark")
     public R<FlinkJobResponse> migrateStreamPark(@Valid @RequestBody StreamParkMigrateRequest request) {
-        return R.ok(FlinkJobResponse.from(flinkJobService.migrateFromStreamPark(request.getJobName(), request.getClusterId())));
+        return R.ok(FlinkJobResponse.from(streamParkFlinkJobMigrationService.migrate(request.getJobName(), request.getClusterId())));
     }
 
     @Operation(summary = "启动作业", operationId = "startFlinkJob")

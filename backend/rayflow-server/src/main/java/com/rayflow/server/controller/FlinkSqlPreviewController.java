@@ -6,6 +6,7 @@ import com.rayflow.server.model.request.flink.FlinkSqlValidateRequest;
 import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
 import com.rayflow.server.model.response.flink.FlinkSqlValidateResponse;
 import com.rayflow.server.service.FlinkSqlPreviewService;
+import com.rayflow.server.service.FlinkSqlValidationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class FlinkSqlPreviewController {
 
     private final FlinkSqlPreviewService previewService;
+    private final FlinkSqlValidationService validationService;
 
     @Operation(summary = "提交 SQL 调试预览", operationId = "executeFlinkSqlPreview")
     @PostMapping("/sql:preview")
@@ -35,6 +37,6 @@ public class FlinkSqlPreviewController {
     @Operation(summary = "校验 Flink SQL", operationId = "validateFlinkSql")
     @PostMapping("/sql:validate")
     public R<FlinkSqlValidateResponse> validate(@Valid @RequestBody FlinkSqlValidateRequest request) {
-        return R.ok(previewService.validate(request));
+        return R.ok(validationService.validate(request));
     }
 }

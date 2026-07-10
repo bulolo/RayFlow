@@ -36,10 +36,9 @@ import java.util.function.Supplier;
 public class StarRocksBrowserService {
 
     private static final int MAX_PREVIEW_LIMIT = 500;
-    private static final int DEFAULT_QUERY_LIMIT = 1000;
-    private static final int MAX_QUERY_LIMIT = 5000;
 
     private final StarRocksConnectionService connectionService;
+    private final StarRocksSqlExecutorService sqlExecutorService;
     private final Map<String, CacheEntry<?>> cache = new ConcurrentHashMap<>();
     private final RayflowStarRocksProperties starRocksProperties;
 
@@ -199,66 +198,18 @@ public class StarRocksBrowserService {
 
     public void executeDdl(Long connectionId, StarRocksDdlRequest request) {
         StarRocksConnection connection = connectionService.getRequired(connectionId);
-        String sql = normalizeDdl(request.getSql());
-        try (Connection jdbcConnection = connectionService.openJdbcConnection(connection);
-             Statement statement = jdbcConnection.createStatement()) {
-            statement.execute(sql);
-            evictConnectionCache(connectionId);
-        } catch (Exception e) {
-            log.warn("Failed to execute StarRocks DDL on connection {}", connectionId, e);
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks DDL 执行失败：" + e.getMessage());
-        }
+        sqlExecutorService.executeDdl(connectionId, connection, request.getSql());
+        evictConnectionCache(connectionId);
     }
 
     public StarRocksPreviewResponse executeQuery(Long connectionId, StarRocksSqlQueryRequest request) {
         StarRocksConnection connection = connectionService.getRequired(connectionId);
-        int targetLimit = Math.min(Math.max(request.getLimit() == null ? DEFAULT_QUERY_LIMIT : request.getLimit(), 1), MAX_QUERY_LIMIT);
-        String sql = normalizeSqlCommand(request.getSql(), targetLimit);
-        List<StarRocksPreviewResponse.Column> columns = new ArrayList<>();
-        List<Map<String, Object>> rows = new ArrayList<>();
-        String message;
-        try (Connection jdbcConnection = connectionService.openJdbcConnection(connection);
-             Statement statement = jdbcConnection.createStatement()) {
-            statement.setMaxRows(targetLimit + 1);
-            boolean hasResultSet = statement.execute(sql);
-            if (!hasResultSet) {
-                int updateCount = statement.getUpdateCount();
-                evictConnectionCache(connectionId);
-                return StarRocksPreviewResponse.builder()
-                        .databaseName(connectionService.normalizeDatabase(connection))
-                        .objectName("SQL")
-                        .columns(List.of())
-                        .data(List.of())
-                        .truncated(false)
-                        .message(updateCount >= 0 ? "SQL 执行完成，影响行数：" + updateCount : "SQL 执行完成")
-                        .build();
-            }
-            try (ResultSet resultSet = statement.getResultSet()) {
-                ResultSetMetaData metaData = resultSet.getMetaData();
-                for (int index = 1; index <= metaData.getColumnCount(); index++) {
-                    columns.add(new StarRocksPreviewResponse.Column(metaData.getColumnLabel(index), metaData.getColumnTypeName(index)));
-                }
-                while (resultSet.next() && rows.size() < targetLimit) {
-                    Map<String, Object> row = new LinkedHashMap<>();
-                    for (int index = 1; index <= metaData.getColumnCount(); index++) {
-                        row.put(metaData.getColumnLabel(index), resultSet.getObject(index));
-                    }
-                    rows.add(row);
-                }
-            }
-            message = "查询完成，返回 " + rows.size() + " 行";
-        } catch (Exception e) {
-            log.warn("Failed to execute StarRocks SQL command on connection {}", connectionId, e);
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks SQL 命令执行失败：" + e.getMessage());
+        StarRocksSqlExecutorService.SqlExecutionResult result =
+                sqlExecutorService.executeQuery(connectionId, connection, request.getLimit(), request.getSql());
+        if (result.mutating()) {
+            evictConnectionCache(connectionId);
         }
-        return StarRocksPreviewResponse.builder()
-                .databaseName(connectionService.normalizeDatabase(connection))
-                .objectName("SQL")
-                .columns(columns)
-                .data(rows)
-                .truncated(rows.size() >= targetLimit)
-                .message(message)
-                .build();
+        return result.response();
     }
 
     private void executeQuery(StarRocksConnection connection, String sql, ResultSetConsumer consumer) {
@@ -287,43 +238,6 @@ public class StarRocksBrowserService {
     private void evictConnectionCache(Long connectionId) {
         String prefix = "starrocks:" + connectionId + ":";
         cache.keySet().removeIf(key -> key.startsWith(prefix));
-    }
-
-    private String normalizeDdl(String rawSql) {
-        String sql = rawSql == null ? "" : rawSql.trim();
-        if (sql.isBlank()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 不能为空");
-        }
-        if (sql.endsWith(";")) {
-            sql = sql.substring(0, sql.length() - 1).trim();
-        }
-        if (sql.contains(";")) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "只允许执行单条 DDL");
-        }
-        String normalized = sql.replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
-        if (!normalized.startsWith("CREATE TABLE ") && !normalized.startsWith("CREATE MATERIALIZED VIEW ")) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "仅支持 CREATE TABLE 或 CREATE MATERIALIZED VIEW");
-        }
-        return sql;
-    }
-
-    private String normalizeSqlCommand(String rawSql, int limit) {
-        String sql = rawSql == null ? "" : rawSql.trim();
-        if (sql.isBlank()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 不能为空");
-        }
-        if (sql.endsWith(";")) {
-            sql = sql.substring(0, sql.length() - 1).trim();
-        }
-        if (sql.contains(";")) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "只允许执行单条 SQL");
-        }
-        String normalized = sql.replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
-        boolean selectLike = normalized.startsWith("SELECT ") || normalized.startsWith("WITH ");
-        if (selectLike && !normalized.matches("(?s).*\\sLIMIT\\s+\\d+\\s*$")) {
-            return sql + " LIMIT " + limit;
-        }
-        return sql;
     }
 
     private Set<String> collectMaterializedViews(StarRocksConnection connection, String database) {

@@ -10,6 +10,7 @@ import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobExecution;
 import com.rayflow.server.model.enums.FlinkJobStatus;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
+import com.rayflow.server.service.submit.K8sOperatorJobPolicy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -131,7 +132,7 @@ public class FlinkJobStatusWatcher {
             boolean recoveringSubmission = !StringUtils.hasText(job.getFlinkJobId())
                     && FlinkJobStatus.SUBMITTING.is(job.getStatus());
             String deploymentName = recoveringSubmission
-                    ? k8sOperatorApplicationSubmitter.deploymentNameFor(job)
+                    ? K8sOperatorJobPolicy.deploymentName(job)
                     : job.getFlinkJobId();
             K8sOperatorApplicationSubmitter.OperatorStatus status = k8sOperatorApplicationSubmitter.getStatus(cluster, deploymentName);
             if (status == null || status.status() == null || status.status().isBlank()) {

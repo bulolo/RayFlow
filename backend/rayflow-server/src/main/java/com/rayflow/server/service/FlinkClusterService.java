@@ -120,12 +120,12 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     }
 
     public void createCluster(FlinkCluster cluster) {
-        normalizeRuntimeFields(cluster);
-        validateRuntimeFields(cluster);
+        FlinkClusterRuntimePolicy.normalizeRuntimeFields(cluster);
+        FlinkClusterRuntimePolicy.validateRuntimeFields(cluster);
         encryptKubeConfig(cluster);
         cluster.setTenantId(tenantAccessService.requireCurrentTenantId());
         cluster.setClusterScope(SCOPE_TENANT);
-        cluster.setGatewayStatus(resolveGatewayStatus(cluster.getGatewayAddress()));
+        cluster.setGatewayStatus(FlinkClusterRuntimePolicy.resolveGatewayStatus(cluster.getGatewayAddress()));
         save(cluster);
     }
 
@@ -135,34 +135,32 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         cluster.setId(existing.getId());
         cluster.setTenantId(existing.getTenantId());
         cluster.setClusterScope(existing.getClusterScope());
-        normalizeRuntimeFields(cluster);
-        validateRuntimeFields(cluster);
+        FlinkClusterRuntimePolicy.normalizeRuntimeFields(cluster);
+        FlinkClusterRuntimePolicy.validateRuntimeFields(cluster);
         if (FlinkClusterResponse.SECRET_MASK.equals(cluster.getKubeConfigRef())) {
             cluster.setKubeConfigRef(existing.getKubeConfigRef());
         } else {
             encryptKubeConfig(cluster);
         }
-        boolean isK8sApp = "kubernetes".equalsIgnoreCase(cluster.getClusterType())
-                && "application".equalsIgnoreCase(cluster.getDeploymentMode());
-        if (isK8sApp) {
+        if (FlinkClusterRuntimePolicy.isKubernetesApplication(cluster)) {
             // K8s Application: no REST address to probe; track image changes instead
             cluster.setStatus(existing.getStatus());
-            if (sameValue(existing.getImage(), cluster.getImage())) {
+            if (FlinkClusterRuntimePolicy.sameValue(existing.getImage(), cluster.getImage())) {
                 // Image unchanged: keep existing version
                 cluster.setFlinkVersion(existing.getFlinkVersion());
             } else {
                 // Image changed: extract new version from the tag
-                cluster.setFlinkVersion(extractVersionFromImage(cluster.getImage()));
+                cluster.setFlinkVersion(FlinkClusterRuntimePolicy.extractVersionFromImage(cluster.getImage()));
             }
-        } else if (!sameValue(existing.getAddress(), cluster.getAddress())) {
+        } else if (!FlinkClusterRuntimePolicy.sameValue(existing.getAddress(), cluster.getAddress())) {
             cluster.setStatus(ResourceStatus.UNREACHABLE.value());
             cluster.setFlinkVersion(null);
         } else {
             cluster.setStatus(existing.getStatus());
             cluster.setFlinkVersion(existing.getFlinkVersion());
         }
-        if (!sameValue(existing.getGatewayAddress(), cluster.getGatewayAddress())) {
-            cluster.setGatewayStatus(resolveGatewayStatus(cluster.getGatewayAddress()));
+        if (!FlinkClusterRuntimePolicy.sameValue(existing.getGatewayAddress(), cluster.getGatewayAddress())) {
+            cluster.setGatewayStatus(FlinkClusterRuntimePolicy.resolveGatewayStatus(cluster.getGatewayAddress()));
         } else {
             cluster.setGatewayStatus(existing.getGatewayStatus());
         }
@@ -187,7 +185,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
      */
     public FlinkClusterCheckResponse checkCluster(Long id) {
         FlinkCluster cluster = getRequired(id);
-        if ("kubernetes".equalsIgnoreCase(cluster.getClusterType()) && "application".equalsIgnoreCase(cluster.getDeploymentMode())) {
+        if (FlinkClusterRuntimePolicy.isKubernetesApplication(cluster)) {
             log.info("K8s Application cluster check: id={}, namespace={}", id, cluster.getNamespaceName());
             boolean k8sHealthy;
             try {
@@ -209,7 +207,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                     new FlinkRestClient(cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs()).probeCluster();
             healthy = probeResult.isHealthy();
             cluster.setFlinkVersion(probeResult.getFlinkVersion());
-            if (healthy && !isSupportedFlinkVersion(probeResult.getFlinkVersion())) {
+            if (healthy && !FlinkClusterRuntimePolicy.isSupportedFlinkVersion(probeResult.getFlinkVersion())) {
                 healthy = false;
                 log.warn(
                         "Unsupported Flink cluster version: id={}, address={}, version={}",
@@ -232,14 +230,14 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
     }
 
     public void ensureSupportedFlink2Cluster(FlinkCluster cluster) {
-        if ("kubernetes".equalsIgnoreCase(cluster.getClusterType()) && "application".equalsIgnoreCase(cluster.getDeploymentMode())) {
+        if (FlinkClusterRuntimePolicy.isKubernetesApplication(cluster)) {
             String flinkVersion = cluster.getFlinkVersion();
             if (flinkVersion == null || flinkVersion.isBlank()) {
-                flinkVersion = extractVersionFromImage(cluster.getImage());
+                flinkVersion = FlinkClusterRuntimePolicy.extractVersionFromImage(cluster.getImage());
                 cluster.setFlinkVersion(flinkVersion);
                 updateById(cluster);
             }
-            if (!isSupportedFlinkVersion(flinkVersion)) {
+            if (!FlinkClusterRuntimePolicy.isSupportedFlinkVersion(flinkVersion)) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "RayFlow 当前仅支持 Flink 2.x 运行时，当前运行时版本: " + (flinkVersion == null ? "未知" : flinkVersion));
             }
             return;
@@ -263,7 +261,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行时版本探测失败，请先测试连接");
             }
         }
-        if (!isSupportedFlinkVersion(flinkVersion)) {
+        if (!FlinkClusterRuntimePolicy.isSupportedFlinkVersion(flinkVersion)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "RayFlow 当前仅支持 Flink 2.x 运行时，当前运行时版本: " + (flinkVersion == null ? "未知" : flinkVersion));
         }
     }
@@ -281,112 +279,10 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         }
     }
 
-    private static String resolveGatewayStatus(String gatewayAddress) {
-        return gatewayAddress == null || gatewayAddress.isBlank()
-                ? ResourceStatus.NOT_CONFIGURED.value()
-                : ResourceStatus.UNREACHABLE.value();
-    }
-
-    private static boolean isSupportedFlinkVersion(String flinkVersion) {
-        return flinkVersion != null && flinkVersion.trim().startsWith("2.");
-    }
-
-    private static void normalizeRuntimeFields(FlinkCluster cluster) {
-        if (cluster.getClusterType() == null || cluster.getClusterType().isBlank()) {
-            cluster.setClusterType("standalone");
-        }
-        if ("kubernetes".equalsIgnoreCase(cluster.getClusterType())) {
-            if (!StringUtils.hasText(cluster.getImage())) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 运行时必须配置 Flink 基础镜像");
-            }
-            cluster.setDeploymentMode("application");
-            if (cluster.getServiceExposureType() == null || cluster.getServiceExposureType().isBlank()) {
-                cluster.setServiceExposureType("CLUSTER_IP");
-            }
-            cluster.setAddress(null);
-            cluster.setGatewayAddress(null);
-            cluster.setGatewayStatus(ResourceStatus.NOT_CONFIGURED.value());
-            if (cluster.getFlinkVersion() == null || cluster.getFlinkVersion().isBlank()) {
-                cluster.setFlinkVersion(extractVersionFromImage(cluster.getImage()));
-            }
-            if (cluster.getDefaultJobManagerMemory() == null || cluster.getDefaultJobManagerMemory().isBlank()) {
-                cluster.setDefaultJobManagerMemory("1024m");
-            }
-            if (cluster.getDefaultJobManagerCpu() == null || cluster.getDefaultJobManagerCpu() <= 0) {
-                cluster.setDefaultJobManagerCpu(1.0d);
-            }
-            if (cluster.getDefaultTaskManagerMemory() == null || cluster.getDefaultTaskManagerMemory().isBlank()) {
-                cluster.setDefaultTaskManagerMemory("1024m");
-            }
-            if (cluster.getDefaultTaskManagerCpu() == null || cluster.getDefaultTaskManagerCpu() <= 0) {
-                cluster.setDefaultTaskManagerCpu(1.0d);
-            }
-            if (cluster.getDefaultTaskSlots() == null || cluster.getDefaultTaskSlots() <= 0) {
-                cluster.setDefaultTaskSlots(1);
-            }
-        } else {
-            cluster.setClusterType("standalone");
-            cluster.setDeploymentMode("session");
-            cluster.setNamespaceName(null);
-            cluster.setServiceAccount(null);
-            cluster.setServiceExposureType(null);
-            cluster.setKubeConfigRef(null);
-            cluster.setPodTemplate(null);
-            cluster.setDefaultJobManagerMemory(null);
-            cluster.setDefaultJobManagerCpu(null);
-            cluster.setDefaultTaskManagerMemory(null);
-            cluster.setDefaultTaskManagerCpu(null);
-            cluster.setDefaultTaskSlots(null);
-        }
-        if (cluster.getImagePullPolicy() == null || cluster.getImagePullPolicy().isBlank()) {
-            cluster.setImagePullPolicy("IfNotPresent");
-        }
-    }
-
-    /**
-     * 从镜像名称的 tag 段提取版本号（如 flink:2.2.1 → "2.2.1"）。
-     * 若无法提取则返回默认值 "2.2.1"。
-     */
-    private static String extractVersionFromImage(String image) {
-        if (image != null && !image.isBlank()) {
-            String trimmed = image.trim();
-            int colonIndex = trimmed.lastIndexOf(':');
-            if (colonIndex != -1 && colonIndex < trimmed.length() - 1) {
-                String tag = trimmed.substring(colonIndex + 1);
-                java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("^\\d+\\.\\d+(\\.\\d+)?").matcher(tag);
-                if (matcher.find()) {
-                    return matcher.group();
-                }
-            }
-        }
-        return "2.2.1";
-    }
-
-    private static void validateRuntimeFields(FlinkCluster cluster) {
-        if ("kubernetes".equalsIgnoreCase(cluster.getClusterType())) {
-            String exposureType = cluster.getServiceExposureType();
-            if (!"CLUSTER_IP".equalsIgnoreCase(exposureType)
-                    && !"NODE_PORT".equalsIgnoreCase(exposureType)
-                    && !"LOAD_BALANCER".equalsIgnoreCase(exposureType)) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 服务对外类型仅支持 ClusterIP、NodePort、LoadBalancer");
-            }
-            return;
-        }
-        if (cluster.getAddress() == null || cluster.getAddress().isBlank()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Standalone 运行时必须填写 REST 地址");
-        }
-    }
-
     private void ensureTenantManaged(FlinkCluster cluster) {
         if (SCOPE_PLATFORM.equalsIgnoreCase(cluster.getClusterScope())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "平台内置运行时不允许在租户侧修改");
         }
-    }
-
-    private static boolean sameValue(String left, String right) {
-        String normalizedLeft = left == null ? "" : left.trim();
-        String normalizedRight = right == null ? "" : right.trim();
-        return normalizedLeft.equals(normalizedRight);
     }
 
     private void encryptKubeConfig(FlinkCluster cluster) {

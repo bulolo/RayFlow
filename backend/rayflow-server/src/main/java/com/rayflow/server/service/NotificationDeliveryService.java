@@ -1,0 +1,148 @@
+package com.rayflow.server.service;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.model.entity.NotificationChannel;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.Map;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class NotificationDeliveryService {
+
+    private final ObjectMapper objectMapper;
+
+    public boolean sendTestMessage(NotificationChannel channel, Map<String, String> config) {
+        if ("inapp".equals(channel.getType())) {
+            return true;
+        }
+        String webhookUrl = config.get("webhook_url");
+        if (!StringUtils.hasText(webhookUrl)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Webhook 地址不能为空");
+        }
+
+        try {
+            String requestUrl = buildDingtalkUrl(channel.getType(), webhookUrl, config.get("secret"));
+            String body = buildTestPayload(channel.getType());
+            HttpResponse<String> response = postJson(requestUrl, body);
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                return true;
+            }
+            log.warn("Notification channel test failed: type={}, status={}, body={}",
+                    channel.getType(), response.statusCode(), response.body());
+            return false;
+        } catch (Exception e) {
+            log.warn("Notification channel test failed: id={}, type={}", channel.getId(), channel.getType(), e);
+            return false;
+        }
+    }
+
+    public void sendNotification(
+            NotificationChannel channel,
+            Map<String, String> config,
+            String title,
+            String content) throws Exception {
+        if ("inapp".equals(channel.getType())) {
+            log.info("[InApp Notification] {}: {}", title, content);
+            return;
+        }
+        String webhookUrl = config.get("webhook_url");
+        if (!StringUtils.hasText(webhookUrl)) {
+            log.warn("Webhook URL is empty for channel id={}", channel.getId());
+            return;
+        }
+        String requestUrl = buildDingtalkUrl(channel.getType(), webhookUrl, config.get("secret"));
+        String body = buildPayload(channel.getType(), title, content);
+        HttpResponse<String> response = postJson(requestUrl, body);
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new RuntimeException("HTTP Status Code: " + response.statusCode() + ", response: " + response.body());
+        }
+    }
+
+    private HttpResponse<String> postJson(String requestUrl, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(requestUrl))
+                .timeout(Duration.ofSeconds(5))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private String buildPayload(String type, String title, String content) throws JsonProcessingException {
+        String formattedContent = title + "\n" + content;
+        Map<String, Object> payload;
+        switch (type) {
+            case "feishu" -> payload = Map.of(
+                    "msg_type", "text",
+                    "content", Map.of("text", formattedContent)
+            );
+            case "wecom", "dingtalk" -> payload = Map.of(
+                    "msgtype", "text",
+                    "text", Map.of("content", formattedContent)
+            );
+            case "webhook" -> payload = Map.of(
+                    "title", title,
+                    "message", content
+            );
+            default -> throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "暂不支持当前渠道类型: " + type);
+        }
+        return objectMapper.writeValueAsString(payload);
+    }
+
+    private String buildTestPayload(String type) throws JsonProcessingException {
+        String content = "[RayFlow] 告警渠道测试成功";
+        Map<String, Object> payload;
+        switch (type) {
+            case "feishu" -> payload = Map.of(
+                    "msg_type", "text",
+                    "content", Map.of("text", content)
+            );
+            case "wecom", "dingtalk" -> payload = Map.of(
+                    "msgtype", "text",
+                    "text", Map.of("content", content)
+            );
+            case "webhook" -> payload = Map.of(
+                    "title", "RayFlow Test",
+                    "message", content
+            );
+            default -> throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "暂不支持当前渠道类型");
+        }
+        return objectMapper.writeValueAsString(payload);
+    }
+
+    private String buildDingtalkUrl(String type, String webhookUrl, String secret) {
+        if (!"dingtalk".equals(type) || !StringUtils.hasText(secret)) {
+            return webhookUrl;
+        }
+        try {
+            long timestamp = System.currentTimeMillis();
+            String stringToSign = timestamp + "\n" + secret;
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            String sign = URLEncoder.encode(
+                    Base64.getEncoder().encodeToString(mac.doFinal(stringToSign.getBytes(StandardCharsets.UTF_8))),
+                    StandardCharsets.UTF_8);
+            String separator = webhookUrl.contains("?") ? "&" : "?";
+            return webhookUrl + separator + "timestamp=" + timestamp + "&sign=" + sign;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "钉钉签名生成失败");
+        }
+    }
+}

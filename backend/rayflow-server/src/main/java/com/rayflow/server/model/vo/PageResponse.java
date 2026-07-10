@@ -19,19 +19,11 @@ public final class PageResponse<T> {
         this.pagination = pagination;
     }
 
-    public static <T> PageResponse<T> from(IPage<T> page) {
-        return fromPage(page);
-    }
-
     public static <T> PageResponse<T> fromPage(IPage<T> page) {
         return new PageResponse<>(
                 page.getRecords(),
                 new Pagination(1, page.getCurrent(), page.getSize(), page.getTotal(), page.getPages())
         );
-    }
-
-    public static <S, T> PageResponse<T> from(IPage<S> page, Function<S, T> mapper) {
-        return fromPage(page, mapper);
     }
 
     public static <S, T> PageResponse<T> fromPage(IPage<S> page, Function<S, T> mapper) {
@@ -41,19 +33,11 @@ public final class PageResponse<T> {
         );
     }
 
-    public static <T> PageResponse<T> of(List<T> list) {
-        return fromList(list);
-    }
-
     public static <T> PageResponse<T> fromList(List<T> list) {
         long total = list.size();
         long size = total == 0 ? 0 : total;
         long pages = total == 0 ? 0 : 1;
         return new PageResponse<>(list, new Pagination(0, 1, size, total, pages));
-    }
-
-    public static <S, T> PageResponse<T> of(List<S> list, Function<S, T> mapper) {
-        return fromList(list, mapper);
     }
 
     public static <S, T> PageResponse<T> fromList(List<S> list, Function<S, T> mapper) {

@@ -14,18 +14,12 @@ import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WAIT_ENDED;
-import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WAIT_FAILED;
-import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WAIT_SUCCESS;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_MODE_SERIAL_QUEUE;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_CANCELED;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_FAILED;
@@ -50,6 +44,7 @@ public class SchedulerWorkflowRunner {
     private final SchedulerExecutionMapper executionMapper;
     private final SchedulerNodeExecutionMapper nodeExecutionMapper;
     private final SchedulerExecutionLogService executionLogService;
+    private final SchedulerWorkflowGraphPolicy graphPolicy;
 
     public void execute(
             SchedulerWorkflow workflow,
@@ -138,7 +133,7 @@ public class SchedulerWorkflowRunner {
         int skippedCount = 0;
         List<String> executionOrder = EXECUTION_MODE_SERIAL_QUEUE.equals(workflow.getExecutionMode())
                 ? nodes.stream().map(SchedulerWorkflowNode::getNodeKey).toList()
-                : topologicalOrder(nodes, edges);
+                : graphPolicy.topologicalOrder(nodes, edges);
         for (String nodeKey : executionOrder) {
             assertExecutionNotCanceled(execution.getId());
             SchedulerWorkflowNode node = nodeByKey.get(nodeKey);
@@ -146,7 +141,8 @@ public class SchedulerWorkflowRunner {
             if (node == null || nodeExecution == null) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "调度节点不存在: " + nodeKey);
             }
-            if (!EXECUTION_MODE_SERIAL_QUEUE.equals(workflow.getExecutionMode()) && !dependenciesSatisfied(nodeKey, edges, nodeExecutions)) {
+            if (!EXECUTION_MODE_SERIAL_QUEUE.equals(workflow.getExecutionMode())
+                    && !graphPolicy.dependenciesSatisfied(nodeKey, edges, nodeExecutions)) {
                 markNodeSkipped(nodeExecution, "依赖条件未满足，节点跳过执行");
                 executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_SKIPPED", "依赖条件未满足，节点跳过执行");
                 skippedCount++;
@@ -163,36 +159,6 @@ public class SchedulerWorkflowRunner {
             }
         }
         return new ExecutionOutcome(successCount, failedCount, skippedCount);
-    }
-
-    private boolean dependenciesSatisfied(
-            String nodeKey,
-            List<SchedulerWorkflowEdge> edges,
-            Map<String, SchedulerNodeExecution> nodeExecutions) {
-        List<SchedulerWorkflowEdge> inboundEdges = edges.stream()
-                .filter(edge -> nodeKey.equals(edge.getToNodeKey()))
-                .toList();
-        if (inboundEdges.isEmpty()) {
-            return true;
-        }
-        for (SchedulerWorkflowEdge edge : inboundEdges) {
-            SchedulerNodeExecution upstreamExecution = nodeExecutions.get(edge.getFromNodeKey());
-            if (upstreamExecution == null || !edgeConditionSatisfied(edge, upstreamExecution.getStatus())) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static boolean edgeConditionSatisfied(SchedulerWorkflowEdge edge, String upstreamStatus) {
-        String strategy = defaultString(edge.getStrategy(), EDGE_STRATEGY_WAIT_SUCCESS);
-        if (EDGE_STRATEGY_WAIT_FAILED.equals(strategy)) {
-            return EXECUTION_STATUS_FAILED.equals(upstreamStatus);
-        }
-        if (EDGE_STRATEGY_WAIT_ENDED.equals(strategy)) {
-            return EXECUTION_STATUS_SUCCESS.equals(upstreamStatus) || EXECUTION_STATUS_FAILED.equals(upstreamStatus);
-        }
-        return EXECUTION_STATUS_SUCCESS.equals(upstreamStatus);
     }
 
     private void markNodeSkipped(SchedulerNodeExecution nodeExecution, String message) {
@@ -314,45 +280,6 @@ public class SchedulerWorkflowRunner {
         executionMapper.updateById(execution);
     }
 
-    private List<String> topologicalOrder(List<SchedulerWorkflowNode> nodes, List<SchedulerWorkflowEdge> edges) {
-        Map<String, List<String>> graph = new HashMap<>();
-        Map<String, Integer> indegree = new HashMap<>();
-        for (SchedulerWorkflowNode node : nodes) {
-            graph.put(node.getNodeKey(), new ArrayList<>());
-            indegree.put(node.getNodeKey(), 0);
-        }
-        for (SchedulerWorkflowEdge edge : edges) {
-            if (!graph.containsKey(edge.getFromNodeKey()) || !indegree.containsKey(edge.getToNodeKey())) {
-                continue;
-            }
-            graph.get(edge.getFromNodeKey()).add(edge.getToNodeKey());
-            indegree.put(edge.getToNodeKey(), indegree.get(edge.getToNodeKey()) + 1);
-        }
-        ArrayDeque<String> queue = new ArrayDeque<>();
-        indegree.forEach((nodeKey, degree) -> {
-            if (degree == 0) {
-                queue.add(nodeKey);
-            }
-        });
-
-        List<String> order = new ArrayList<>();
-        while (!queue.isEmpty()) {
-            String current = queue.removeFirst();
-            order.add(current);
-            for (String next : graph.getOrDefault(current, List.of())) {
-                int degree = indegree.get(next) - 1;
-                indegree.put(next, degree);
-                if (degree == 0) {
-                    queue.add(next);
-                }
-            }
-        }
-        if (order.size() != nodes.size()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "DAG 存在循环依赖，不能运行");
-        }
-        return order;
-    }
-
     private static boolean isTerminalFlinkStatus(String status) {
         return FLINK_STATUS_FINISHED.equals(status)
                 || FLINK_STATUS_FAILED.equals(status)
@@ -367,10 +294,6 @@ public class SchedulerWorkflowRunner {
             Thread.currentThread().interrupt();
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "调度运行被中断");
         }
-    }
-
-    private static String defaultString(String value, String fallback) {
-        return StringUtils.hasText(value) ? value.trim() : fallback;
     }
 
     private static Integer defaultInt(Integer value, Integer fallback) {
