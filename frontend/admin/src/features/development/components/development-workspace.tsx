@@ -151,12 +151,15 @@ export function DevelopmentWorkspace({
     handleOpsRuntimeModeFilterChange,
     handleOpsTagSearchChange,
     handleOpsSelectionModeChange,
+    handleOpsSortChange,
     handleOpsTypeFilterChange,
     opsJobNameKeyword,
     opsPage,
     opsPageSize,
     opsRuntimeModeFilter,
     opsSelectionMode,
+    opsSortField,
+    opsSortOrder,
     opsStatusFilter,
     opsTagKeyword,
     opsTypeFilter,
@@ -189,6 +192,8 @@ export function DevelopmentWorkspace({
       status: opsStatusParam(opsStatusFilter),
       job_type: opsTypeFilter === 'all' ? undefined : opsTypeFilter,
       runtime_mode: opsRuntimeModeFilter === 'all' ? undefined : opsRuntimeModeFilter,
+      sort_by: opsSortField,
+      sort_order: opsSortOrder,
     },
     { query: { enabled: hasToken && viewMode === 'ops', placeholderData: keepPreviousData } },
   );
@@ -708,6 +713,7 @@ export function DevelopmentWorkspace({
           onOpsPublish={handlePublishJob}
           onOpsRefresh={() => void handleRefreshJobs()}
           onOpsSavepoint={openJobSavepoint}
+          onOpsSortChange={handleOpsSortChange}
           onOpsStatusFilterChange={handleOpsFilterChange}
           onOpsRuntimeModeFilterChange={handleOpsRuntimeModeFilterChange}
           onOpsTypeFilterChange={handleOpsTypeFilterChange}
@@ -742,6 +748,8 @@ export function DevelopmentWorkspace({
           opsPageCount={opsPageCount}
           opsPageSize={opsPageSize}
           opsSelectionMode={opsSelectionMode}
+          opsSortField={opsSortField}
+          opsSortOrder={opsSortOrder}
           opsStatusFilterOptions={opsFilterOptions}
           opsStatusFilterValue={opsStatusFilter}
           opsTotal={opsTotal}

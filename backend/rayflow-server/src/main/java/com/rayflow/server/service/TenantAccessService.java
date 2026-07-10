@@ -54,6 +54,19 @@ public class TenantAccessService {
         return requireCurrentTenant().getId();
     }
 
+    /**
+     * 校验当前登录用户是否可以访问指定组织。
+     *
+     * 该方法不依赖 X-Tenant-Slug，适用于浏览器直接打开的新页面或其静态资源请求。
+     */
+    public void requireTenantAccess(Long tenantId) {
+        User user = requireCurrentUser();
+        if (PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole())) {
+            return;
+        }
+        tenantUserService.getRequiredMembership(tenantId, user.getId());
+    }
+
     public void requireCurrentTenantAdmin() {
         User user = requireCurrentUser();
         if (PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole())) {

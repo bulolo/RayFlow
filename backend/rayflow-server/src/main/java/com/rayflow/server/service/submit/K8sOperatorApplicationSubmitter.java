@@ -16,6 +16,8 @@ import io.fabric8.kubernetes.api.model.ContainerStatus;
 import io.fabric8.kubernetes.api.model.Pod;
 import io.fabric8.kubernetes.api.model.Secret;
 import io.fabric8.kubernetes.api.model.SecretBuilder;
+import io.fabric8.kubernetes.api.model.ServicePort;
+import io.fabric8.kubernetes.client.LocalPortForward;
 import io.fabric8.kubernetes.client.Config;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
@@ -173,9 +175,85 @@ public class K8sOperatorApplicationSubmitter {
                     .inNamespace(namespace(cluster))
                     .withLabel("job-reference.name", deploymentName)
                     .delete();
+            deleteFlinkWorkloadResources(client, namespace(cluster), deploymentName);
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
-                    "清理 FlinkDeployment/FlinkStateSnapshot 失败: " + e.getMessage(), e);
+                    "清理 FlinkDeployment 及其从属资源失败: " + e.getMessage(), e);
+        }
+    }
+
+    private void deleteFlinkWorkloadResources(
+            KubernetesClient client,
+            String namespace,
+            String deploymentName) {
+        // 某些 Operator/集群组合在删除 FlinkDeployment 后不会级联删除从属资源。
+        // 使用 Flink 原生 app 标签做精确兜底，避免 JobManager Deployment/Pod/Service 泄漏。
+        client.apps().deployments().inNamespace(namespace).withLabel("app", deploymentName).delete();
+        client.services().inNamespace(namespace).withLabel("app", deploymentName).delete();
+        client.pods().inNamespace(namespace).withLabel("app", deploymentName).delete();
+        client.configMaps().inNamespace(namespace).withLabel("app", deploymentName).delete();
+    }
+
+    public RestPortForward openRestPortForward(FlinkCluster cluster, String deploymentName) {
+        if (!StringUtils.hasText(deploymentName)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "FlinkDeployment 名称为空");
+        }
+        KubernetesClient client = client(cluster);
+        try {
+            String namespace = namespace(cluster);
+            String serviceName = deploymentName + "-rest";
+            var service = client.services().inNamespace(namespace).withName(serviceName).get();
+            if (service == null || service.getSpec() == null) {
+                throw new BusinessException(410, "Flink UI 资源已回收或尚未就绪");
+            }
+            int restPort = service.getSpec().getPorts().stream()
+                    .filter(port -> "rest".equalsIgnoreCase(port.getName()))
+                    .map(ServicePort::getPort)
+                    .filter(Objects::nonNull)
+                    .findFirst()
+                    .orElse(8081);
+            LocalPortForward forward = client.services()
+                    .inNamespace(namespace)
+                    .withName(serviceName)
+                    .portForward(restPort);
+            if (!forward.isAlive()) {
+                forward.close();
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "无法连接 Flink REST Service: " + serviceName);
+            }
+            return new RestPortForward(client, forward);
+        } catch (BusinessException e) {
+            client.close();
+            throw e;
+        } catch (Exception e) {
+            client.close();
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "连接 Flink REST Service 失败: " + e.getMessage(), e);
+        }
+    }
+
+    public static final class RestPortForward implements AutoCloseable {
+        private final KubernetesClient client;
+        private final LocalPortForward portForward;
+
+        private RestPortForward(KubernetesClient client, LocalPortForward portForward) {
+            this.client = client;
+            this.portForward = portForward;
+        }
+
+        public String baseUrl() {
+            // Fabric8 可能返回 IPv6 未指定监听地址（0:0:...:0），它不能直接作为 HTTP 目标地址。
+            // 端口转发始终由当前 RayFlow 进程本机访问。
+            return "http://localhost:" + portForward.getLocalPort();
+        }
+
+        @Override
+        public void close() {
+            try {
+                portForward.close();
+            } catch (Exception e) {
+                log.debug("Failed to close Flink REST port-forward", e);
+            } finally {
+                client.close();
+            }
         }
     }
 

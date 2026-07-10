@@ -10,8 +10,8 @@ import { statusTone } from '@/shared/ui/status-tone';
 export function JobInfoPanel({ job, clusterAddress }: { job: FlinkJobResponse | null; clusterAddress?: string }) {
   const statusMeta = getJobStatusMeta(job?.status);
   const flinkJobIdNode = job?.flinkJobId ? (
-    clusterAddress ? (
-      <a href={getFlinkUiUrl(clusterAddress, job)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+    job.id ? (
+      <a href={getFlinkUiUrl(clusterAddress || '', job)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
         {job.flinkJobId}
       </a>
     ) : (

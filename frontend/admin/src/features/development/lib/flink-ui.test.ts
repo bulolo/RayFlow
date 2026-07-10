@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { getFlinkUiUrl } from './flink-ui';
+
+describe('getFlinkUiUrl', () => {
+  it('uses the authenticated RayFlow proxy for Kubernetes Application jobs', () => {
+    expect(getFlinkUiUrl('', {
+      id: 4,
+      executionMode: 'k8s-application',
+      flinkJobId: 'orders-j4-e12',
+      status: 'RUNNING',
+    })).toBe('/api/flink/jobs/4/ui/');
+  });
+
+  it('uses the RayFlow proxy for session runtimes too', () => {
+    expect(getFlinkUiUrl('http://flink:8081/', {
+      id: 4,
+      executionMode: 'standalone-session',
+      flinkJobId: 'abc',
+      status: 'RUNNING',
+    })).toBe('/api/flink/jobs/4/ui/');
+  });
+
+  it('keeps a direct fallback when no RayFlow job id is available', () => {
+    expect(getFlinkUiUrl('http://flink:8081/', {
+      executionMode: 'standalone-session',
+      flinkJobId: 'abc',
+      status: 'RUNNING',
+    })).toBe('http://flink:8081/#/job/running/abc/overview');
+  });
+});

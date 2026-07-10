@@ -432,8 +432,8 @@ export function SavepointsPanel({
   const latestRestored = checkpointLatest?.restored as Record<string, unknown> | undefined;
   const checkpointHistory = (checkpoints.data?.history ?? []).slice(0, 5);
   const flinkJobIdNode = job?.flinkJobId ? (
-    clusterAddress ? (
-      <a href={getFlinkUiUrl(clusterAddress, job)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+    job.id ? (
+      <a href={getFlinkUiUrl(clusterAddress || '', job)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
         {job.flinkJobId}
       </a>
     ) : (

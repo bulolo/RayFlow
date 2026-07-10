@@ -20,6 +20,7 @@ import { JobOpsView, type OpsColumnFilterOption } from '@/features/development/c
 import type { RightPanelTab } from '@/features/development/components/panel-rails';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
+import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
 
 const editorSkeletonRows = Array.from({ length: 13 });
 const settingsSkeletonRows = Array.from({ length: 6 });
@@ -67,6 +68,7 @@ interface DevelopmentMainContentProps {
   onOpsRefresh: () => void;
   onOpsRuntimeModeFilterChange: (value: string) => void;
   onOpsSavepoint: (job: FlinkJobResponse) => void;
+  onOpsSortChange: (field: OpsSortField) => void;
   onOpsStatusFilterChange: (value: string) => void;
   onOpsTypeFilterChange: (value: string) => void;
   onTagKeywordChange: (value: string) => void;
@@ -90,6 +92,8 @@ interface DevelopmentMainContentProps {
   opsPageCount: number;
   opsPageSize: number;
   opsSelectionMode: boolean;
+  opsSortField: OpsSortField;
+  opsSortOrder: OpsSortOrder;
   opsRuntimeModeFilterOptions: OpsColumnFilterOption[];
   opsRuntimeModeFilterValue: string;
   opsStatusFilterOptions: OpsColumnFilterOption[];
@@ -158,6 +162,7 @@ export function DevelopmentMainContent({
   onOpsRefresh,
   onOpsRuntimeModeFilterChange,
   onOpsSavepoint,
+  onOpsSortChange,
   onOpsStatusFilterChange,
   onOpsTypeFilterChange,
   onTagKeywordChange,
@@ -181,6 +186,8 @@ export function DevelopmentMainContent({
   opsPageCount,
   opsPageSize,
   opsSelectionMode,
+  opsSortField,
+  opsSortOrder,
   opsRuntimeModeFilterOptions,
   opsRuntimeModeFilterValue,
   opsStatusFilterOptions,
@@ -358,12 +365,15 @@ export function DevelopmentMainContent({
           onPublish={onOpsPublish}
           onRefresh={onOpsRefresh}
           onSavepoint={onOpsSavepoint}
+          onSortChange={onOpsSortChange}
           onPageChange={onOpsPageChange}
           onPageSizeChange={onOpsPageSizeChange}
           page={opsPage}
           pageCount={opsPageCount}
           pageSize={opsPageSize}
           selectionMode={opsSelectionMode}
+          sortField={opsSortField}
+          sortOrder={opsSortOrder}
           selectedJobIds={selectedOpsJobIds}
           selectedJobId={selectedJobId}
           selectedJobs={selectedOpsJobs}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Activity, BookOpen, Camera, Check, CheckSquare, ChevronDown, ExternalLink, Layers3, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
+import { Activity, ArrowDown, ArrowUp, BookOpen, Camera, Check, CheckSquare, ChevronDown, ChevronsUpDown, ExternalLink, Layers3, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
   useGetFlinkK8sDiagnostics,
@@ -14,30 +14,62 @@ import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
 import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel, runtimeModeLabel, submitTypeLabel } from '@/features/development/lib/job-labels';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
+import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
+import { formatBackendUtcDateTime } from '@/lib/date';
 
 export type OpsColumnFilterOption = {
   key: string;
   label: string;
 };
 
-function RuntimeModeBadge({ jobType, mode }: { jobType?: string; mode?: string }) {
+function SortHeader({
+  field,
+  label,
+  onChange,
+  sortField,
+  sortOrder,
+}: {
+  field: OpsSortField;
+  label: string;
+  onChange: (field: OpsSortField) => void;
+  sortField: OpsSortField;
+  sortOrder: OpsSortOrder;
+}) {
+  const active = field === sortField;
+  const Icon = active ? (sortOrder === 'asc' ? ArrowUp : ArrowDown) : ChevronsUpDown;
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(field)}
+      className={`inline-flex items-center gap-1 rounded px-1 py-1 transition ${active ? 'text-primary' : 'text-slate-500 hover:text-slate-800'}`}
+      aria-label={`${label}排序，${active ? (sortOrder === 'asc' ? '升序' : '降序') : '未启用'}`}
+    >
+      <span>{label}</span>
+      <Icon className="h-3.5 w-3.5" />
+    </button>
+  );
+}
+
+function RuntimeModeIcon({ jobType, mode }: { jobType?: string; mode?: string }) {
   if (jobType !== 'SQL' && jobType !== 'JAR') {
-    return <span className="text-xs font-semibold text-slate-400">-</span>;
+    return null;
   }
   const isBatch = mode === 'BATCH';
   const Icon = isBatch ? Layers3 : Activity;
   return (
-    <span
-      className={[
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold',
-        isBatch
-          ? 'border-amber-200 bg-amber-50 text-amber-700'
-          : 'border-sky-200 bg-sky-50 text-sky-700',
-      ].join(' ')}
-    >
-      <Icon className="h-3.5 w-3.5" />
-      {runtimeModeLabel(mode)}
-    </span>
+    <Tooltip content={runtimeModeLabel(mode)}>
+      <span
+        className={[
+          'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border',
+          isBatch
+            ? 'border-amber-200 bg-amber-50 text-amber-700'
+            : 'border-sky-200 bg-sky-50 text-sky-700',
+        ].join(' ')}
+        aria-label={runtimeModeLabel(mode)}
+      >
+        <Icon className="h-3.5 w-3.5" />
+      </span>
+    </Tooltip>
   );
 }
 
@@ -326,12 +358,15 @@ export function JobOpsView({
   onRun,
   onRuntimeModeFilterChange,
   onSavepoint,
+  onSortChange,
   onStatusFilterChange,
   onTagKeywordChange,
   page,
   pageCount,
   pageSize,
   selectionMode,
+  sortField,
+  sortOrder,
   selectedJobIds,
   selectedJobId,
   selectedJobs,
@@ -367,12 +402,15 @@ export function JobOpsView({
   onRun: (job: FlinkJobResponse) => void;
   onRuntimeModeFilterChange: (value: string) => void;
   onSavepoint: (job: FlinkJobResponse) => void;
+  onSortChange: (field: OpsSortField) => void;
   onStatusFilterChange: (value: string) => void;
   onTagKeywordChange: (value: string) => void;
   page: number;
   pageCount: number;
   pageSize: number;
   selectionMode: boolean;
+  sortField: OpsSortField;
+  sortOrder: OpsSortOrder;
   selectedJobIds: number[];
   selectedJobId?: number;
   selectedJobs: ExtendedFlinkJob[];
@@ -477,14 +515,16 @@ export function JobOpsView({
                     />
                   </th>
                 ) : null}
-                <th className="px-5 py-3 font-semibold">作业名称</th>
                 <th className="px-5 py-3 font-semibold">
-                  <ColumnFilterHeader
-                    activeValue={runtimeModeFilterValue}
-                    label="模式"
-                    onChange={onRuntimeModeFilterChange}
-                    options={runtimeModeFilterOptions}
-                  />
+                  <div className="flex items-center gap-1">
+                    <SortHeader field="job_name" label="作业名称" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
+                    <ColumnFilterHeader
+                      activeValue={runtimeModeFilterValue}
+                      label="模式"
+                      onChange={onRuntimeModeFilterChange}
+                      options={runtimeModeFilterOptions}
+                    />
+                  </div>
                 </th>
                 <th className="px-5 py-3 font-semibold">
                   <ColumnFilterHeader
@@ -507,6 +547,9 @@ export function JobOpsView({
                     onChange={onStatusFilterChange}
                     options={statusFilterOptions}
                   />
+                </th>
+                <th className="px-5 py-3 font-semibold">
+                  <SortHeader field="updated_at" label="更新时间" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>
                 <th className="px-5 py-3 font-semibold">Flink UI</th>
                 <th className="px-5 py-3 text-right font-semibold">操作</th>
@@ -544,6 +587,7 @@ export function JobOpsView({
                     ) : null}
                     <td className="max-w-[260px] px-5 py-3">
                       <div className="flex items-center gap-1.5 min-w-0">
+                        <RuntimeModeIcon jobType={job.jobType} mode={job.runtimeMode} />
                         <Tooltip content={job.jobName || '未命名作业'}>
                           <button
                             type="button"
@@ -573,9 +617,6 @@ export function JobOpsView({
                           <div className="mt-0.5 truncate text-xs font-medium text-slate-400">{job.description}</div>
                         </Tooltip>
                       ) : null}
-                    </td>
-                    <td className="px-5 py-3">
-                      <RuntimeModeBadge jobType={job.jobType} mode={job.runtimeMode} />
                     </td>
                     <td className="px-5 py-3 text-xs font-semibold text-slate-600">{jobTypeLabel(job.jobType)}</td>
                     <td className="max-w-[220px] px-5 py-3">
@@ -611,15 +652,21 @@ export function JobOpsView({
                     <td className="px-5 py-3">
                       <Badge tone={jobStatusTone(job.status)}>{jobStatusLabel(job.status)}</Badge>
                     </td>
+                    <td className="whitespace-nowrap px-5 py-3 text-xs font-medium text-slate-500">
+                      {formatBackendUtcDateTime(job.updatedAt)}
+                    </td>
                     {(() => {
                       const address = job.clusterId ? clusterAddressById.get(job.clusterId) : undefined;
+                      const isK8sApplication = (job.executionMode || '').toLowerCase().includes('k8s')
+                        && (job.executionMode || '').toLowerCase().includes('application');
                       const showCurrentFlinkJobId = isActiveJobStatus(job.status) && Boolean(job.flinkJobId);
-                      if (showCurrentFlinkJobId && job.flinkJobId && address) {
+                      const showFlinkUi = isK8sApplication ? Boolean(job.flinkJobId) : showCurrentFlinkJobId;
+                      if (showFlinkUi && job.id && job.flinkJobId) {
                         return (
                           <td className="px-5 py-3">
                             <Tooltip content={`打开 Flink UI · ${job.flinkJobId}`}>
                               <a
-                                href={getFlinkUiUrl(address, job)}
+                                href={getFlinkUiUrl(address || '', job)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex h-8 items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 text-xs font-bold text-primary transition hover:bg-primary/10"

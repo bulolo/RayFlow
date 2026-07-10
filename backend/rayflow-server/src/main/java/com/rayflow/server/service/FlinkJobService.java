@@ -64,40 +64,51 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     private int readTimeoutMs;
 
     public IPage<FlinkJob> pageJobs(Page<FlinkJob> page) {
-        return pageJobs(page, null, null, null, null, null, null);
+        return pageJobs(page, null, null, null, null, null, null, null, null);
     }
 
-    public IPage<FlinkJob> pageJobs(Page<FlinkJob> page, String keyword, String jobName, String jobTags, String status, String jobType, String runtimeMode) {
-        String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
-        String trimmedJobName = StringUtils.hasText(jobName) ? jobName.trim() : null;
-        String trimmedJobTags = StringUtils.hasText(jobTags) ? jobTags.trim() : null;
-        String[] statusValues = StringUtils.hasText(status) ? status.split(",") : new String[0];
-        return this.lambdaQuery()
-                .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .and(StringUtils.hasText(trimmedKeyword), wrapper -> wrapper
-                        .like(FlinkJob::getJobName, trimmedKeyword)
-                        .or()
-                        .like(FlinkJob::getJobGroup, trimmedKeyword)
-                        .or()
-                        .like(FlinkJob::getFlinkJobId, trimmedKeyword)
-                        .or()
-                        .like(FlinkJob::getDescription, trimmedKeyword)
-                        .or()
-                        .like(FlinkJob::getJobTags, trimmedKeyword))
-                .like(StringUtils.hasText(trimmedJobName), FlinkJob::getJobName, trimmedJobName)
-                .like(StringUtils.hasText(trimmedJobTags), FlinkJob::getJobTags, trimmedJobTags)
-                .in(statusValues.length > 0, FlinkJob::getStatus, (Object[]) statusValues)
-                .eq(StringUtils.hasText(jobType), FlinkJob::getJobType, jobType)
-                .eq(StringUtils.hasText(runtimeMode), FlinkJob::getRuntimeMode, runtimeMode)
-                .orderByDesc(FlinkJob::getId)
+    public IPage<FlinkJob> pageJobs(
+            Page<FlinkJob> page,
+            String keyword,
+            String jobName,
+            String jobTags,
+            String status,
+            String jobType,
+            String runtimeMode,
+            String sortBy,
+            String sortOrder) {
+        return buildJobQuery(keyword, jobName, jobTags, status, jobType, runtimeMode, sortBy, sortOrder)
                 .page(page);
     }
 
-    public List<FlinkJob> listJobs(String keyword, String jobName, String jobTags, String status, String jobType, String runtimeMode) {
+    public List<FlinkJob> listJobs(
+            String keyword,
+            String jobName,
+            String jobTags,
+            String status,
+            String jobType,
+            String runtimeMode,
+            String sortBy,
+            String sortOrder) {
+        return buildJobQuery(keyword, jobName, jobTags, status, jobType, runtimeMode, sortBy, sortOrder)
+                .list();
+    }
+
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<FlinkJob> buildJobQuery(
+            String keyword,
+            String jobName,
+            String jobTags,
+            String status,
+            String jobType,
+            String runtimeMode,
+            String sortBy,
+            String sortOrder) {
         String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
         String trimmedJobName = StringUtils.hasText(jobName) ? jobName.trim() : null;
         String trimmedJobTags = StringUtils.hasText(jobTags) ? jobTags.trim() : null;
         String[] statusValues = StringUtils.hasText(status) ? status.split(",") : new String[0];
+        boolean sortByName = "job_name".equalsIgnoreCase(sortBy);
+        boolean ascending = "asc".equalsIgnoreCase(sortOrder);
         return this.lambdaQuery()
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .and(StringUtils.hasText(trimmedKeyword), wrapper -> wrapper
@@ -115,8 +126,11 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 .in(statusValues.length > 0, FlinkJob::getStatus, (Object[]) statusValues)
                 .eq(StringUtils.hasText(jobType), FlinkJob::getJobType, jobType)
                 .eq(StringUtils.hasText(runtimeMode), FlinkJob::getRuntimeMode, runtimeMode)
-                .orderByDesc(FlinkJob::getId)
-                .list();
+                .orderByAsc(sortByName && ascending, FlinkJob::getJobName)
+                .orderByDesc(sortByName && !ascending, FlinkJob::getJobName)
+                .orderByAsc(!sortByName && ascending, FlinkJob::getUpdatedAt)
+                .orderByDesc(!sortByName && !ascending, FlinkJob::getUpdatedAt)
+                .orderByDesc(FlinkJob::getId);
     }
 
     public FlinkJob getRequired(Long id) {

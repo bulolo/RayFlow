@@ -1853,6 +1853,8 @@ job_tags?: string;
 status?: string;
 job_type?: string;
 runtime_mode?: string;
+sort_by?: string;
+sort_order?: string;
 };
 
 export type ListFlinkJobs400 = { [key: string]: unknown };

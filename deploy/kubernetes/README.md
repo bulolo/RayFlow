@@ -309,6 +309,24 @@ kubectl auth can-i list nodes \
 
 两条命令都应返回 `yes`。
 
+RayFlow 通过后端代理统一访问所有部署模式的 Flink UI，浏览器不会直接访问 Docker 内部
+地址或 Kubernetes Service。Kubernetes Application 运行时使用配置中的 KubeConfig 建立
+REST Service 端口转发；该凭证在作业 Namespace 中还需要以下权限：
+
+- 读取 `services` 和 `pods`；
+- 创建 `pods/portforward`；
+- 删除 `flinkdeployments`、`flinkstatesnapshots`、`deployments`、`pods`、`services` 和 `configmaps`。
+
+可使用与 RayFlow 运行时相同的 KubeConfig 检查关键权限：
+
+```bash
+kubectl auth can-i get services -n flink-dev
+kubectl auth can-i create pods/portforward -n flink-dev
+kubectl auth can-i delete deployments -n flink-dev
+kubectl auth can-i delete services -n flink-dev
+kubectl auth can-i delete flinkdeployments.flink.apache.org -n flink-dev
+```
+
 ## 10. 在 RayFlow 中验证
 
 RayFlow 后端必须配置一个 Kubernetes Pod 可以访问的对象存储地址。不要使用
@@ -356,6 +374,10 @@ s3://rayflow-artifacts/savepoints/k8s-app-dev/flink-k8s-sql-datagen-demo-j4/save
 kubectl get flinkdeployments.flink.apache.org -n flink-dev -w
 kubectl get pods -n flink-dev -w
 ```
+
+作业进入 `FINISHED` 后，RayFlow 默认保留 FlinkDeployment 及其 UI 5 分钟，用于查看最终
+状态和采集诊断信息；随后自动删除 FlinkDeployment、JobManager Deployment、Pod、Service
+和 ConfigMap。可通过 `RAYFLOW_FLINK_K8S_FINISHED_RETENTION_SECONDS` 调整保留时间。
 
 新建 FlinkDeployment 的 `spec.flinkVersion` 应为 `v2_2`，不再出现：
 
