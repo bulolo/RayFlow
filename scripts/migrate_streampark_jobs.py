@@ -249,7 +249,6 @@ LEFT JOIN t_flink_effective e
   )
 LEFT JOIN t_flink_sql s ON s.id = e.target_id
 WHERE FIND_IN_SET({sql_literal(tag)}, a.tags) > 0
-  AND FIND_IN_SET('test', a.tags) = 0
 ORDER BY a.id
 """
     rows = mysql_query(sql)
