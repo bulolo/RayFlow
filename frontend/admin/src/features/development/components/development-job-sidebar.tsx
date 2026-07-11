@@ -101,7 +101,7 @@ export function DevelopmentJobSidebar({
           </Tooltip>
           <Tooltip content="新建目录">
             <Button
-              onClick={onCreateGroup}
+              onClick={() => onCreateGroup()}
               className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 bg-white p-0 text-slate-650 shadow-sm transition-all hover:bg-slate-50 active:scale-95"
               aria-label="新建目录"
             >
@@ -110,7 +110,7 @@ export function DevelopmentJobSidebar({
           </Tooltip>
           <Tooltip content="新建作业">
             <Button
-              onClick={onCreateJob}
+              onClick={() => onCreateJob()}
               className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 bg-white p-0 text-slate-650 shadow-sm transition-all hover:bg-slate-50 active:scale-95"
               aria-label="新建作业"
             >

@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MIGRATION_DIR="$ROOT_DIR/backend/rayflow-server/src/main/resources/db/migration"
 INIT_DB="$ROOT_DIR/scripts/init-db.sql"
-INIT_TEST="$ROOT_DIR/scripts/init-test.sql"
+INIT_DEMO="$ROOT_DIR/scripts/init-demo.sql"
 TMP_VERSIONS="$(mktemp)"
 trap 'rm -f "$TMP_VERSIONS"' EXIT
 
@@ -59,8 +59,8 @@ if has_forbidden_ddl "$INIT_DB"; then
   exit 1
 fi
 
-if has_forbidden_ddl "$INIT_TEST"; then
-  echo "[ERROR] scripts/init-test.sql is seed-only and must not contain DDL."
+if has_forbidden_ddl "$INIT_DEMO"; then
+  echo "[ERROR] scripts/init-demo.sql is demo-data-only and must not contain DDL."
   exit 1
 fi
 

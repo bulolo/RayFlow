@@ -36,16 +36,15 @@ make dev-up
 | PostgreSQL | `localhost:5433` |
 | Redis | `localhost:6379` |
 
-## 初始化测试数据
+## 初始化演示数据
 
 ```bash
-make init-test
+make init-demo
 ```
 
 该命令会初始化：
 
-- 默认组织和默认账号。
-- 内置运行时。
+- 系统必要 Artifact。
 - Paimon Catalog。
 - StarRocks 测试连接。
 - Flink 示例作业，并按用途整理到 `demo/streaming`、`demo/batch/scheduler`、`demo/paimon`。
@@ -99,7 +98,7 @@ deploy/docker/flink/custom-lib/rayflow
 | `make dev-up` | 启动开发环境，不启动官网 website。 |
 | `make dev-down` | 停止开发环境，保留数据卷。 |
 | `make dev-clean` | 停止并清理数据卷。 |
-| `make init-test` | 初始化测试数据。 |
+| `make init-demo` | 初始化本地演示数据。 |
 | `make gen-sdk` | 从 OpenAPI 生成 Admin TypeScript SDK。 |
 | `make format` | 统一格式化前后端代码。 |
 | `make check-all` | 执行后端、Admin、Website、Docs 和 Git 空白检查。 |

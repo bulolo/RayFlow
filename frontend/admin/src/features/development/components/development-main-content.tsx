@@ -397,11 +397,11 @@ export function DevelopmentMainContent({
             <h2 className="text-base font-semibold text-slate-900">还没有作业</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500">先创建一个 SQL 或 JAR 作业，再进入编辑器、预览结果和配置面板继续开发。</p>
             <div className="mt-6 flex items-center gap-2">
-              <Button onClick={onCreateGroup} type="button">
+              <Button onClick={() => onCreateGroup()} type="button">
                 <FolderPlus className="h-4 w-4" />
                 新建目录
               </Button>
-              <Button onClick={onCreateJob} type="button" variant="primary">
+              <Button onClick={() => onCreateJob()} type="button" variant="primary">
                 <Plus className="h-4 w-4" />
                 新建作业
               </Button>

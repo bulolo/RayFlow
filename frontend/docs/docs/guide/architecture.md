@@ -46,7 +46,7 @@ RayFlow 使用 Flyway 管理数据库结构。
 
 - `V0.0.2__init_schema.sql` 作为初始化 schema。
 - `V0.0.3__changes.sql` 等版本文件承载对应分支的结构变更。
-- `scripts/init-test.sql` 只维护测试数据，不承载 DDL。
+- `scripts/init-demo.sql` 只维护本地演示数据，不承载 DDL。
 - `make migration-verify` 校验迁移规范。
 
 ## API 响应

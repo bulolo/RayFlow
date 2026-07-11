@@ -7,7 +7,7 @@ RayFlow 的数据库结构变更统一通过 Flyway 管理，避免手工 SQL、
 ## 唯一结构来源
 
 - 所有表结构、索引、约束、列变更必须放在 `backend/rayflow-server/src/main/resources/db/migration`
-- `scripts/init-test.sql` 只允许维护测试/示例数据
+- `scripts/init-demo.sql` 只允许维护本地演示数据
 - `scripts/init-db.sql` 已废弃，不再承载任何可执行 DDL
 
 ## 文件命名
@@ -33,15 +33,15 @@ RayFlow 的数据库结构变更统一通过 Flyway 管理，避免手工 SQL、
 
 - 一个 migration 只处理一组清晰的结构变更
 - 大表变更、长事务、批量数据修复需要单独评估锁影响
-- 结构变更和测试数据初始化分离
-- 禁止把 schema 变更塞回 `init-test.sql`
+- 结构变更和演示数据初始化分离
+- 禁止把 schema 变更塞回 `init-demo.sql`
 
 ## 常用命令
 
 ```bash
 make migration-new desc=add_tenant_indexes
 make migration-verify
-make init-test
+make init-demo
 ```
 
 ## 校验项
@@ -49,6 +49,6 @@ make init-test
 `make migration-verify` 会检查：
 
 - `scripts/init-db.sql` 不包含可执行 DDL
-- `scripts/init-test.sql` 不包含 DDL
+- `scripts/init-demo.sql` 不包含 DDL
 - migration 文件命名是否合法
 - migration version 是否重复

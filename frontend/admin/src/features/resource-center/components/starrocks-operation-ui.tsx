@@ -99,7 +99,7 @@ PROPERTIES ("replication_num" = "1");`}
                 onClick={() => onChangeSql(command.sql)}>{command.label}</button>
             ))}
           </div>
-          <Button variant="primary" disabled={disabled || !sql.trim()} onClick={onSubmit}>
+          <Button variant="primary" disabled={disabled || !sql.trim()} onClick={() => onSubmit()}>
             {disabled ? '执行中...' : '执行 SQL'}
           </Button>
         </div>

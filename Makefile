@@ -13,7 +13,7 @@
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-worker check-all \
-	gen-swagger gen-sdk init init-test migrate-reset migrate-streampark-jobs migration-verify sync-ce publish-ce-github publish-ee-images set-version
+	gen-swagger gen-sdk init init-system-artifacts init-demo migrate-reset migrate-streampark-jobs migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -22,7 +22,7 @@ DEV_COMPOSE := docker compose --env-file backend/.env -f docker-compose.dev.yml
 PROD_COMPOSE := docker compose --env-file deploy/.env -f deploy/docker-compose.yml
 STATIC_COMPOSE := docker compose --env-file deploy/.env -f deploy/docker-compose.static.yml
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
-TEST_SQL ?= scripts/init-test.sql
+DEMO_SQL ?= scripts/init-demo.sql
 MAVEN ?= mvn
 BACKEND_JAVA_HOME ?= $(shell /usr/libexec/java_home -v 17 2>/dev/null || true)
 RAYFLOW_FLINK_VERSION ?= 2.2
@@ -105,8 +105,9 @@ help:
 	@echo "  make run-website         本地启动 Website"
 	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
-	@echo "  make init                初始化全部测试数据"
-	@echo "  make init-test           初始化全部测试数据"
+	@echo "  make init                初始化系统必要资源"
+	@echo "  make init-system-artifacts 同步系统必要 Artifact 到对象存储"
+	@echo "  make init-demo           初始化本地演示数据"
 	@echo "  make migrate-streampark-jobs 迁移 StreamPark batch/stream 标签作业到开发作业 (默认真实写入；DRY_RUN=1 预览)"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
@@ -467,31 +468,33 @@ gen-swagger:
 gen-sdk:
 	OPENAPI_URL=$(OPENAPI_URL) python3 scripts/generate_sdk.py
 
-init: init-test
+init: init-system-artifacts
 
-init-test:
-	@echo "🧪 [RayFlow] 正在初始化全部测试数据..."
+init-system-artifacts:
+	@bash scripts/init_system_artifacts.sh
+
+init-demo: init-system-artifacts
+	@echo "🧪 [RayFlow] 正在初始化本地演示数据..."
 	@if ! $(DEV_COMPOSE) ps --status running --services | grep -q '^postgres$$'; then \
 		echo "❌ [RayFlow] Postgres 未运行，请先执行 make dev-up 或 make dev-rebuild"; \
 		exit 1; \
 	fi
-	@if [ ! -f "$(TEST_SQL)" ]; then \
-		echo "❌ [RayFlow] 未找到 SQL 文件: $(TEST_SQL)"; \
+	@if [ ! -f "$(DEMO_SQL)" ]; then \
+		echo "❌ [RayFlow] 未找到 SQL 文件: $(DEMO_SQL)"; \
 		exit 1; \
 	fi
-	@bash scripts/init_test_artifacts.sh
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' backend/.env | tail -n 1); \
-	$(DEV_COMPOSE) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -U rayflow -d rayflow' < "$(TEST_SQL)"
-	@echo "✅ [RayFlow] 全部测试数据已初始化"
+	$(DEV_COMPOSE) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -U rayflow -d rayflow' < "$(DEMO_SQL)"
+	@echo "✅ [RayFlow] 本地演示数据已初始化"
 
 migrate-reset:
-	@echo "🧹 [RayFlow] Resetting database to initial test state (clearing migrated jobs)..."
+	@echo "🧹 [RayFlow] Resetting database to initial demo state (clearing migrated jobs)..."
 	@if ! $(DEV_COMPOSE) ps --status running --services | grep -q '^postgres$$'; then \
 		echo "❌ [RayFlow] Postgres is not running. Please run make dev-up first."; \
 		exit 1; \
 	fi
 	$(DEV_COMPOSE) exec -T postgres psql -U rayflow -d rayflow -c "TRUNCATE TABLE rf_flink_job_execution, rf_flink_job_version, rf_flink_job, rf_variable RESTART IDENTITY CASCADE;"
-	@$(MAKE) init-test
+	@$(MAKE) init-demo
 	@echo "✅ [RayFlow] Database reset completed"
 
 migrate-streampark-jobs:

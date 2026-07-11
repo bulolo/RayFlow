@@ -336,13 +336,13 @@ Website 官网默认不随 `make dev-up` 启动，如需启动：
 docker compose --env-file backend/.env -f docker-compose.dev.yml --profile website up website
 ```
 
-### 5. 初始化测试数据
+### 5. 初始化演示数据
 
 ```bash
-make init-test
+make init-demo
 ```
 
-该命令会向开发 PostgreSQL 写入默认租户、资源、作业、调度 demo、Paimon batch demo 等测试数据。
+该命令会同步系统必要 Artifact，并向开发 PostgreSQL 写入资源、作业、调度 demo、Paimon batch demo 等本地演示数据。
 
 ---
 
@@ -458,7 +458,7 @@ RayFlow 使用 Flyway 管理结构变更：
 
 - migration 文件位于 `backend/rayflow-server/src/main/resources/db/migration`。
 - 当前基线文件为 `V0.0.1__init_schema.sql`。
-- `scripts/init-test.sql` 只维护测试数据，不承载结构变更。
+- `scripts/init-demo.sql` 只维护本地演示数据，不承载结构变更。
 - `scripts/init-db.sql` 已废弃，不作为升级依据。
 - 新增结构变更使用 `make migration-new desc=add_xxx` 创建模板。
 

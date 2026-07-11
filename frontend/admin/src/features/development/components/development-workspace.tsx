@@ -606,7 +606,7 @@ export function DevelopmentWorkspace({
                 jobSearch={jobSearch}
                 loading={developInitialLoading}
                 onCreateGroup={() => openCreateGroup()}
-                onCreateJob={openCreateJob}
+                onCreateJob={() => openCreateJob()}
                 onDragLeaveGroup={(groupKey) => {
                   setDragOverGroupKey((prev) => (prev === groupKey ? null : prev));
                 }}
@@ -694,7 +694,7 @@ export function DevelopmentWorkspace({
           onClearPreview={() => setPreviewData(null)}
           onCollapsePreview={() => setPreviewHeight(36)}
           onCreateGroup={() => openCreateGroup()}
-          onCreateJob={openCreateJob}
+          onCreateJob={() => openCreateJob()}
           onDeleteJob={handleDelete}
           onEditJob={(job) => handleEditJob(job, onViewModeChange)}
           onExpandPreview={() => setPreviewHeight(224)}

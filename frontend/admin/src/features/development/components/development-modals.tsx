@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo } from 'react';
+import { Copy } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import {
   type FlinkRuntimeResponse,
   type FlinkJobResponse,
@@ -14,6 +16,11 @@ import type { DevelopmentConfirmDialogState } from '@/features/development/types
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { useAuthStore } from '@/stores/auth-store';
 import { buildSubmitTypeOptions, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
+import { cn } from '@/lib/utils';
+
+function getTemplateKey(template: FlinkJobTemplateResponse) {
+  return String(template.id ?? `${template.templateCategory ?? ''}-${template.templateName ?? ''}`);
+}
 
 export function DevelopmentModals({
   batchSavepointJobs,
@@ -95,6 +102,8 @@ export function DevelopmentModals({
   updatePending: boolean;
 }) {
   const hasToken = useAuthStore((state) => state.authenticated);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const [selectedTemplateCategory, setSelectedTemplateCategory] = useState('');
   const channels = useListNotificationChannels({ isPager: 0 }, { query: { enabled: hasToken } });
   const templates = useListFlinkJobTemplates(
     { activeOnly: true, isPager: 0 },
@@ -122,14 +131,29 @@ export function DevelopmentModals({
     [clusterList, newJob.executionMode],
   );
   const submitTypeOptions = buildSubmitTypeOptions(newJob.jobType ?? 'SQL', newJob.executionMode ?? 'standalone');
+  const templateRows = useMemo(() => templates.data?.list ?? [], [templates.data?.list]);
   const templatesByCategory = useMemo(() => {
     const grouped = new Map<string, FlinkJobTemplateResponse[]>();
-    for (const template of templates.data?.list ?? []) {
+    for (const template of templateRows) {
       const category = template.templateCategory || '未分类';
       grouped.set(category, [...(grouped.get(category) ?? []), template]);
     }
     return Array.from(grouped.entries());
-  }, [templates.data?.list]);
+  }, [templateRows]);
+  const templateCategories = useMemo(() => templatesByCategory.map(([category]) => category), [templatesByCategory]);
+  const filteredTemplates = useMemo(
+    () => selectedTemplateCategory
+      ? templateRows.filter((template) => (template.templateCategory || '未分类') === selectedTemplateCategory)
+      : templateRows,
+    [selectedTemplateCategory, templateRows],
+  );
+  const selectedTemplate = useMemo(
+    () => templateRows.find((template) => getTemplateKey(template) === selectedTemplateId) ?? null,
+    [selectedTemplateId, templateRows],
+  );
+  const previewSql = selectedTemplate?.content ?? newJob.content ?? '';
+  const previewLines = useMemo(() => previewSql.split(/\r?\n/), [previewSql]);
+  const previewLineCount = previewSql ? previewLines.length : 0;
   const newJobNameError = createOpen && !newJob.jobName?.trim() ? '请输入作业名称' : undefined;
   const newJobClusterError = createOpen && !newJob.clusterId ? '请选择 Flink 运行时' : undefined;
   const canCreateJob = Boolean(newJob.jobName?.trim() && newJob.clusterId);
@@ -147,23 +171,49 @@ export function DevelopmentModals({
   }
 
   function applyJobTemplate(template: FlinkJobTemplateResponse) {
+    setSelectedTemplateId(getTemplateKey(template));
     onNewJobChange({
       ...newJob,
       content: template.content ?? newJob.content,
     });
   }
 
+  function handleTemplateSelect(templateKey: string) {
+    if (!templateKey) {
+      setSelectedTemplateId(null);
+      return;
+    }
+    const template = templateRows.find((item) => getTemplateKey(item) === templateKey);
+    if (template) applyJobTemplate(template);
+  }
+
+  async function copyPreviewSql() {
+    if (!previewSql.trim()) return;
+    try {
+      await navigator.clipboard.writeText(previewSql);
+      toast.success('SQL 已复制');
+    } catch {
+      toast.error('复制失败，请手动复制');
+    }
+  }
+
   return (
     <>
       <Modal
-        onOpenChange={onNewJobOpenChange}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedTemplateId(null);
+            setSelectedTemplateCategory('');
+          }
+          onNewJobOpenChange(open);
+        }}
         open={createOpen}
         submitLabel="创建"
         title="新建 Flink 作业"
         onSubmit={onCreateJob}
         disabled={submitPending}
         submitDisabled={submitPending || !canCreateJob}
-        size="xl"
+        size="wide"
       >
         <div className="grid gap-4">
           <div className="grid gap-3 md:grid-cols-2">
@@ -294,37 +344,111 @@ export function DevelopmentModals({
           <div className="border-t border-border-subtle pt-3">
             <div className="mb-2 flex items-center justify-between gap-3">
               <div>
-                <div className="text-xs font-bold text-foreground">SQL 模板</div>
+                <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                  <span>SQL 模板</span>
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">可选</span>
+                </div>
                 <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">套用 SQL 模板只会填充 SQL 内容，不会修改作业名称、目录、运行时或其他配置。</div>
               </div>
             </div>
             {templatesByCategory.length ? (
-              <div className="space-y-3">
-                {templatesByCategory.map(([category, categoryTemplates]) => (
-                  <div key={category}>
-                    <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{category}</div>
-                    <div className="grid gap-2 md:grid-cols-3">
-                      {categoryTemplates.map((template) => (
-                        <button
-                          key={template.id ?? `${category}-${template.templateName}`}
-                          type="button"
-                          onClick={() => applyJobTemplate(template)}
-                          className="rounded-lg border border-border bg-white p-3 text-left transition hover:border-primary/30 hover:bg-primary/5"
-                        >
-                          <div className="text-xs font-bold text-slate-900">{template.templateName}</div>
-                          <div className="mt-1 min-h-10 text-[11px] leading-5 text-muted-foreground">{template.description || '点击后填充 SQL 内容'}</div>
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {template.jobTags ? (
-                              <span className="inline-flex max-w-[9rem] truncate rounded bg-primary/8 px-1.5 py-0.5 text-[10px] font-bold text-primary">
-                                {template.jobTags}
-                              </span>
-                            ) : null}
-                          </div>
-                        </button>
-                      ))}
+              <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.85fr)]">
+                <div className="min-w-0 rounded-lg border border-border-subtle bg-slate-50/70 p-3">
+                  <div className="grid gap-3">
+                    <SelectField
+                      label="模板分类"
+                      value={selectedTemplateCategory}
+                      onValueChange={(value) => {
+                        setSelectedTemplateCategory(value);
+                        setSelectedTemplateId(null);
+                      }}
+                      options={[
+                        { label: '全部分类', value: '' },
+                        ...templateCategories.map((category) => ({ label: category, value: category })),
+                      ]}
+                    />
+                  </div>
+                  <div className="mt-3">
+                    <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">模板列表</div>
+                    <div className="grid max-h-72 gap-2 overflow-y-auto pr-1 md:grid-cols-2">
+                      <button
+                        type="button"
+                        aria-pressed={selectedTemplateId === null}
+                        onClick={() => handleTemplateSelect('')}
+                        className={cn(
+                          'rounded-md border bg-white px-2.5 py-1.5 text-left transition hover:border-primary/30 hover:bg-primary/5',
+                          selectedTemplateId === null ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'border-border',
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0 truncate text-xs font-bold text-slate-900">不使用模板</div>
+                          {selectedTemplateId === null ? <span className="shrink-0 rounded bg-primary px-1 py-0.5 text-[10px] font-bold leading-none text-white">已选</span> : null}
+                        </div>
+                        <div className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">保留当前 SQL 内容。</div>
+                      </button>
+                      {filteredTemplates.map((template) => {
+                        const templateKey = getTemplateKey(template);
+                        const selected = selectedTemplateId === templateKey;
+                        return (
+                          <button
+                            key={templateKey}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => handleTemplateSelect(templateKey)}
+                            className={cn(
+                              'rounded-md border bg-white px-2.5 py-1.5 text-left transition hover:border-primary/30 hover:bg-primary/5',
+                              selected ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'border-border',
+                            )}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0 truncate text-xs font-bold text-slate-900">{template.templateName ?? '未命名模板'}</div>
+                              {selected ? <span className="shrink-0 rounded bg-primary px-1 py-0.5 text-[10px] font-bold leading-none text-white">已选</span> : null}
+                            </div>
+                            <div className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">{template.description || '点击后填充 SQL 内容'}</div>
+                          </button>
+                        );
+                      })}
+                      {filteredTemplates.length === 0 ? (
+                        <div className="rounded-md border border-dashed border-border bg-white px-3 py-6 text-center text-xs font-medium text-muted-foreground md:col-span-2">
+                          当前分类暂无模板。
+                        </div>
+                      ) : null}
                     </div>
                   </div>
-                ))}
+                </div>
+                <div className="min-w-0 self-start rounded-lg border border-border-subtle bg-slate-950">
+                  <div className="flex items-center justify-between gap-3 border-b border-white/10 px-3 py-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-slate-100">{selectedTemplate?.templateName ?? '当前 SQL 内容'}</div>
+                      <div className="mt-0.5 text-[10px] font-semibold text-slate-400">{selectedTemplate ? '模板 SQL 预览' : '默认 SQL 预览'} · {previewLineCount} 行</div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void copyPreviewSql()}
+                        disabled={!previewSql.trim()}
+                        className="inline-flex h-6 items-center gap-1 rounded bg-white/10 px-1.5 text-[10px] font-bold text-slate-200 transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Copy className="h-3 w-3" />
+                        复制
+                      </button>
+                      <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-300">只读</span>
+                    </div>
+                  </div>
+                  <div className="border-b border-white/10 px-3 py-2 text-[11px] font-medium leading-5 text-slate-300">
+                    {selectedTemplate?.description || '使用默认 SQL 内容，创建后可在编辑器中继续调整。'}
+                    {selectedTemplate?.jobTags ? (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {selectedTemplate.jobTags.split(',').map((tag) => tag.trim()).filter(Boolean).map((tag) => (
+                          <span key={tag} className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">{tag}</span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                  <pre className="h-64 overflow-auto p-3 font-mono text-[11px] leading-5 text-slate-100">
+                    <code>{previewSql || '-- 暂无 SQL 内容'}</code>
+                  </pre>
+                </div>
               </div>
             ) : (
               <div className="rounded-lg border border-dashed border-border-subtle bg-slate-50/70 px-4 py-6 text-center text-xs font-medium text-muted-foreground">

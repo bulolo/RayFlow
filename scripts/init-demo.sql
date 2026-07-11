@@ -1,23 +1,15 @@
 -- ==============================================================================
--- RayFlow 测试数据初始化脚本
+-- RayFlow 本地演示数据初始化脚本
 -- 约束:
---   1. 仅允许初始化测试/示例数据
+--   1. 仅允许初始化本地演示数据
 --   2. 禁止在本文件中维护表结构, 所有 DDL 必须通过 Flyway migration 维护
 -- ==============================================================================
 
 \set ON_ERROR_STOP on
 
 -- ------------------------------------------------------------------------------
--- 默认组织
+-- 默认工作空间
 -- ------------------------------------------------------------------------------
-
-INSERT INTO rf_tenant (tenant_name, tenant_slug, status, description)
-SELECT '默认组织', 'default', 'ACTIVE', '系统初始化默认组织'
-WHERE NOT EXISTS (
-  SELECT 1
-  FROM rf_tenant
-  WHERE tenant_slug = 'default'
-);
 
 SELECT id AS default_tenant_id
 FROM rf_tenant
@@ -410,7 +402,7 @@ WHERE NOT EXISTS (
 
 SELECT id AS platform_cluster_id
 FROM rf_flink_cluster
-WHERE cluster_name = '内置'
+WHERE cluster_name = '内置运行时'
   AND cluster_scope = 'PLATFORM'
 LIMIT 1
 \gset
@@ -673,53 +665,6 @@ WHERE cluster_name = 'k8s-app-dev'
 LIMIT 1
 \gset
 
--- ------------------------------------------------------------------------------
--- Flink JAR 资源
--- ------------------------------------------------------------------------------
-UPDATE rf_flink_jar_resource
-SET
-  deleted = 1,
-  updated_at = CURRENT_TIMESTAMP
-WHERE resource_name = 'rayflow-demo-connector'
-  AND tenant_id = :default_tenant_id;
-
-UPDATE rf_flink_jar_resource
-SET
-  resource_version = '1.4.2',
-  compatible_flink_version = '2.x',
-  storage_uri = 's3://rayflow-artifacts/flink-jars/default/paimon-flink-action/1.4.2/paimon-flink-action-1.4.2.jar',
-  checksum = 'c80d35e66e385043a275e1f8f6901f2f29296ba5d639fd5dbfee9a57b9210dc9',
-  status = 'ACTIVE',
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
-WHERE resource_name = 'paimon-flink-action'
-  AND tenant_id = :default_tenant_id;
-
-INSERT INTO rf_flink_jar_resource (
-  resource_name,
-  resource_version,
-  compatible_flink_version,
-  storage_uri,
-  checksum,
-  status,
-  tenant_id
-)
-SELECT
-  'paimon-flink-action',
-  '1.4.2',
-  '2.x',
-  's3://rayflow-artifacts/flink-jars/default/paimon-flink-action/1.4.2/paimon-flink-action-1.4.2.jar',
-  'c80d35e66e385043a275e1f8f6901f2f29296ba5d639fd5dbfee9a57b9210dc9',
-  'ACTIVE',
-  :default_tenant_id
-WHERE NOT EXISTS (
-  SELECT 1
-  FROM rf_flink_jar_resource r
-  WHERE r.resource_name = 'paimon-flink-action'
-    AND r.tenant_id = :default_tenant_id
-);
-
--- ------------------------------------------------------------------------------
 -- Flink 作业
 -- ------------------------------------------------------------------------------
 
@@ -2065,7 +2010,7 @@ BEGIN
   LIMIT 1;
 
   IF v_tenant_id IS NULL THEN
-    RAISE EXCEPTION '默认组织不存在，无法初始化 scheduler-demo 工作流';
+    RAISE EXCEPTION '默认工作空间不存在，无法初始化 scheduler-demo 工作流';
   END IF;
 
   IF v_ods_job_id IS NULL OR v_dwd_job_id IS NULL OR v_dws_job_id IS NULL THEN

@@ -34,7 +34,7 @@ ARTIFACT_ACCESS_KEY="$(read_env RAYFLOW_ARTIFACT_S3_ACCESS_KEY rustfsadmin)"
 ARTIFACT_SECRET_KEY="$(read_env RAYFLOW_ARTIFACT_S3_SECRET_KEY rustfsadmin)"
 ARTIFACT_BUCKET="$(read_env RAYFLOW_ARTIFACT_S3_BUCKET rayflow-artifacts)"
 
-echo "📦 [Artifacts] 正在同步默认 Flink JAR 到 RustFS..."
+echo "📦 [Artifacts] 正在同步系统必要 Flink JAR 到 RustFS..."
 "${COMPOSE[@]}" run --rm \
   --entrypoint /bin/sh \
   -e RAYFLOW_ARTIFACT_S3_ACCESS_KEY="$ARTIFACT_ACCESS_KEY" \
@@ -49,4 +49,4 @@ mc mb --ignore-existing "rayflow/$RAYFLOW_ARTIFACT_S3_BUCKET"
 mc cp "/artifacts/rayflow/paimon/paimon-flink-action-1.4.2.jar" "rayflow/$RAYFLOW_ARTIFACT_S3_BUCKET/flink-jars/default/paimon-flink-action/1.4.2/paimon-flink-action-1.4.2.jar"
 '
 
-echo "✅ [Artifacts] 已同步 s3://$ARTIFACT_BUCKET/$PAIMON_ACTION_OBJECT"
+echo "✅ [Artifacts] 已同步系统必要 Artifact: s3://$ARTIFACT_BUCKET/$PAIMON_ACTION_OBJECT"

@@ -86,7 +86,7 @@ export function Modal({
             <Button
               type="button"
               variant="primary"
-              onClick={onSubmit}
+              onClick={() => void onSubmit?.()}
               disabled={submitBlocked}
               className={submitClassName}
             >

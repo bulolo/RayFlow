@@ -126,10 +126,10 @@ Default Credentials:
 ### 5. Load Demo Data
 
 ```bash
-make init-test
+make init-demo
 ```
 
-This writes seed tenants, workspace logs, variables, Flink SQL demos, and Paimon batch queries into the database.
+This syncs required system artifacts and writes local demo resources, variables, Flink SQL demos, and Paimon batch queries into the database.
 
 ---
 

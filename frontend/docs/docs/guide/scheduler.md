@@ -53,7 +53,7 @@ RayFlow 通过 Flink REST API 查询作业状态：
 
 ## Demo 工作流
 
-`make init-test` 会初始化 `scheduler-demo-user-behavior-pipeline`：
+`make init-demo` 会初始化 `scheduler-demo-user-behavior-pipeline`：
 
 ```text
 ods-user-log-sync -> dwd-click-event-cleanup -> dws-user-behavior-hourly
