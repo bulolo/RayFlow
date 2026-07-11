@@ -72,7 +72,7 @@ export const getUpdateUserUrl = (id: number,) => {
 }
 
 /**
- * @summary 更新用户
+ * @summary 更新工作空间成员
  */
 export const updateUser = async (id: number,
     userUpdateRequest: UserUpdateRequest, options?: RequestInit): Promise<UpdateUser200> => {
@@ -122,7 +122,7 @@ const {mutation: mutationOptions} = options ?
     export type UpdateUserMutationError = UpdateUser400 | UpdateUser500
 
     /**
- * @summary 更新用户
+ * @summary 更新工作空间成员
  */
 export const useUpdateUser = <TError = UpdateUser400 | UpdateUser500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,{id: number;data: UserUpdateRequest}, TContext>, }
@@ -143,7 +143,7 @@ export const useUpdateUser = <TError = UpdateUser400 | UpdateUser500,
 }
 
 /**
- * @summary 删除用户
+ * @summary 移除工作空间成员
  */
 export const deleteUser = async (id: number, options?: RequestInit): Promise<DeleteUser200> => {
 
@@ -192,7 +192,7 @@ const {mutation: mutationOptions} = options ?
     export type DeleteUserMutationError = DeleteUser400 | DeleteUser500
 
     /**
- * @summary 删除用户
+ * @summary 移除工作空间成员
  */
 export const useDeleteUser = <TError = DeleteUser400 | DeleteUser500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteUser>>, TError,{id: number}, TContext>, }
@@ -220,7 +220,7 @@ export const useDeleteUser = <TError = DeleteUser400 | DeleteUser500,
 }
 
 /**
- * @summary 获取用户列表
+ * @summary 获取当前工作空间成员列表
  */
 export const listUsers = async (params?: ListUsersParams, options?: RequestInit): Promise<PageResponseTenantUserResponse> => {
 
@@ -291,7 +291,7 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 获取用户列表
+ * @summary 获取当前工作空间成员列表
  */
 
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ListUsers400 | ListUsers500>(
@@ -320,7 +320,7 @@ export const getCreateUserUrl = () => {
 }
 
 /**
- * @summary 创建用户
+ * @summary 添加工作空间成员
  */
 export const createUser = async (userCreateRequest: UserCreateRequest, options?: RequestInit): Promise<CreateUser200> => {
 
@@ -369,7 +369,7 @@ const {mutation: mutationOptions} = options ?
     export type CreateUserMutationError = CreateUser400 | CreateUser500
 
     /**
- * @summary 创建用户
+ * @summary 添加工作空间成员
  */
 export const useCreateUser = <TError = CreateUser400 | CreateUser500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUser>>, TError,{data: UserCreateRequest}, TContext>, }

@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowLeft, Bell, Loader2, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { Bell, Loader2, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Badge, Button, ConfirmModal, Toggle, SectionCard, SectionHeader } from '@/components/ui';
+import { Badge, Button, ConfirmModal, Field, Modal, Toggle, SectionHeader } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import {
   type NotificationChannelRequest,
@@ -123,101 +123,11 @@ export function AlertChannels() {
     }
   }
 
-  if (draft) {
-    return (
-      <div className="w-full space-y-6">
-        <SectionHeader
-          title={draft.id ? '编辑告警渠道' : '新增告警渠道'}
-          description="选择渠道类型并填写接收地址。"
-          action={
-            <Button variant="ghost" onClick={() => setDraft(null)} className="h-9 px-3 text-xs font-bold">
-              <ArrowLeft className="mr-1 h-4 w-4" />
-              返回列表
-            </Button>
-          }
-        />
-
-        <SectionCard title="渠道配置">
-          <div className="space-y-4 p-5">
-            <div className="space-y-1.5">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">渠道名称</label>
-              <input
-                className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
-                placeholder="如：运维飞书群"
-                value={draft.name}
-                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">渠道类型</label>
-              <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-                {(Object.keys(CHANNEL_META) as NotificationChannelType[]).map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => setDraft({ ...draft, type })}
-                    className={cn(
-                      'rounded-lg border px-3 py-2 text-sm font-medium transition-all',
-                      draft.type === type
-                        ? 'border-primary bg-primary/5 text-primary'
-                        : 'border-border text-muted-foreground hover:border-primary/40',
-                    )}
-                  >
-                    {CHANNEL_META[type].label}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground">{CHANNEL_META[draft.type].hint}</p>
-            </div>
-
-            {CHANNEL_META[draft.type].needsUrl ? (
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Webhook 地址</label>
-                <input
-                  className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
-                  placeholder="https://..."
-                  value={draft.webhookUrl}
-                  onChange={(event) => setDraft({ ...draft, webhookUrl: event.target.value })}
-                />
-              </div>
-            ) : null}
-
-            {CHANNEL_META[draft.type].hasSecret ? (
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">加签 Secret</label>
-                <input
-                  className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
-                  placeholder={draft.id ? '留空表示不修改' : '钉钉机器人安全设置的加签密钥'}
-                  value={draft.secret}
-                  onChange={(event) => setDraft({ ...draft, secret: event.target.value })}
-                />
-              </div>
-            ) : null}
-
-            <div className="flex items-center justify-between pt-1">
-              <label className="text-sm font-medium text-foreground">启用</label>
-              <Toggle checked={draft.enabled} onChange={(enabled) => setDraft({ ...draft, enabled })} />
-            </div>
-          </div>
-        </SectionCard>
-
-        <div className="flex justify-end gap-2">
-          <Button onClick={() => setDraft(null)} className="h-9 px-4 text-xs font-bold">取消</Button>
-          <Button onClick={() => void handleSave()} disabled={!dirtyValid || saving} variant="primary" className="h-9 px-4 text-xs font-bold shadow-sm">
-            {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
-            保存
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="w-full space-y-6">
       <SectionHeader
         title="告警渠道"
-        description="配置组织级别的告警通知方式。作业和资源检查可引用这些渠道。"
+        description="配置工作空间级别的告警通知方式。作业和资源检查可引用这些渠道。"
         action={
           <Button onClick={() => setDraft({ ...EMPTY_DRAFT })} variant="primary" className="h-9 px-5 text-xs font-bold shadow-sm">
             <Plus className="mr-1 h-4 w-4" />
@@ -325,6 +235,85 @@ export function AlertChannels() {
           total={total}
         />
       </TableShell>
+      <Modal
+        open={Boolean(draft)}
+        onOpenChange={(open) => {
+          if (!open) setDraft(null);
+        }}
+        title={draft?.id ? '编辑告警渠道' : '新增告警渠道'}
+        description="配置工作空间级别的通知接收方式，保存后可直接用于告警发送。"
+        submitLabel="保存"
+        closeDisabled={saving}
+        submitDisabled={!dirtyValid || saving}
+        onSubmit={() => void handleSave()}
+        size="lg"
+      >
+        {draft ? (
+          <div className="grid gap-5">
+            <Field
+              label="渠道名称"
+              placeholder="如：运维飞书群"
+              value={draft.name}
+              error={!draft.name.trim() ? '渠道名称不能为空' : ''}
+              required
+              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+            />
+
+            <div>
+              <span className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                渠道类型
+                <span className="text-rose-500">*</span>
+              </span>
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+                {(Object.keys(CHANNEL_META) as NotificationChannelType[]).map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => setDraft({ ...draft, type })}
+                    className={cn(
+                      'h-10 rounded-lg border px-3 text-sm font-bold transition-all',
+                      draft.type === type
+                        ? 'border-primary bg-primary/5 text-primary shadow-sm'
+                        : 'border-border text-muted-foreground hover:border-primary/40 hover:text-slate-900',
+                    )}
+                  >
+                    {CHANNEL_META[type].label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-[11px] leading-5 text-muted-foreground">{CHANNEL_META[draft.type].hint}</p>
+            </div>
+
+            {CHANNEL_META[draft.type].needsUrl ? (
+              <Field
+                label="Webhook 地址"
+                placeholder="https://..."
+                value={draft.webhookUrl}
+                error={!draft.webhookUrl.trim() ? 'Webhook 地址不能为空' : ''}
+                required
+                onChange={(event) => setDraft({ ...draft, webhookUrl: event.target.value })}
+              />
+            ) : null}
+
+            {CHANNEL_META[draft.type].hasSecret ? (
+              <Field
+                label="加签 Secret"
+                placeholder={draft.id ? '留空表示不修改' : '钉钉机器人安全设置的加签密钥'}
+                value={draft.secret}
+                onChange={(event) => setDraft({ ...draft, secret: event.target.value })}
+              />
+            ) : null}
+
+            <div className="flex items-center justify-between rounded-lg border border-border-subtle bg-slate-50 px-4 py-3">
+              <div>
+                <div className="text-sm font-bold text-foreground">启用渠道</div>
+                <div className="mt-0.5 text-xs font-medium text-muted-foreground">停用后不会被告警发送流程使用。</div>
+              </div>
+              <Toggle checked={draft.enabled} onChange={(enabled) => setDraft({ ...draft, enabled })} />
+            </div>
+          </div>
+        ) : null}
+      </Modal>
       <ConfirmModal
         description={`删除后将停用告警渠道「${pendingDeleteChannel?.name ?? ''}」，相关通知策略需要重新绑定。`}
         onConfirm={() => void (pendingDeleteChannel ? handleDelete(pendingDeleteChannel) : Promise.resolve())}

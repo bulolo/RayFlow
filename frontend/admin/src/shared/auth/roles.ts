@@ -7,5 +7,5 @@ export function isPlatformSuperAdmin(user: Pick<UserProfile, 'role'> | null | un
 }
 
 export function getPlatformRoleLabel(user: Pick<UserProfile, 'role'> | null | undefined) {
-  return isPlatformSuperAdmin(user) ? '超级管理员' : '租户用户';
+  return isPlatformSuperAdmin(user) ? '超级管理员' : '工作空间用户';
 }

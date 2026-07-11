@@ -37,7 +37,7 @@ export function K8sDiagnosticsModal({ job, onClose, open, row }: {
     <Modal open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}
       title={row?.id ? `K8s 诊断 #${row.id}` : 'K8s 诊断'}
       titleExtra={<Badge tone={statusTone(data?.operatorStatus || row?.status)}>{data?.operatorStatus || row?.status || '未知'}</Badge>}
-      showSubmit={false} cancelLabel="关闭" className="h-[88vh] max-w-6xl" bodyClassName="overflow-hidden p-0">
+      showSubmit={false} cancelLabel="关闭" size="wide" className="h-[88vh]" bodyClassName="overflow-hidden p-0">
       <div className="flex h-full min-h-0 flex-col">
         <div className="grid shrink-0 grid-cols-1 gap-2 border-b border-border-subtle bg-slate-50/80 p-4 text-xs md:grid-cols-4">
           <InfoCard label="Namespace" value={data?.namespaceName || '-'} />

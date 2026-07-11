@@ -81,7 +81,7 @@ while IFS= read -r file; do
   fi
 
   echo "[ERROR] Invalid migration file name: $base"
-  echo "[HINT] Allowed formats: V0.0.4__add_xxx.sql or R__refresh_xxx.sql"
+  echo "[HINT] Allowed formats: V1.0.1__add_xxx.sql or R__refresh_xxx.sql"
   exit 1
 done < <(find "$MIGRATION_DIR" -maxdepth 1 -type f -name '*.sql' | sort)
 

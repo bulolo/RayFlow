@@ -173,7 +173,7 @@ export function PlatformSystemInfo() {
             <div className="grid grid-cols-3 gap-2">
               <Metric label="总数" value={data.runtimes?.total} />
               <Metric label="平台" value={data.runtimes?.platform} />
-              <Metric label="租户" value={data.runtimes?.tenant} />
+              <Metric label="工作空间运行时" value={data.runtimes?.tenant} />
               <Metric label="运行中" value={data.runtimes?.running} tone="success" />
               <Metric label="不可达" value={data.runtimes?.unreachable} tone={(data.runtimes?.unreachable ?? 0) > 0 ? 'danger' : 'default'} />
               <Metric label="Gateway" value={data.runtimes?.gatewayRunning} />
@@ -184,7 +184,7 @@ export function PlatformSystemInfo() {
           <div className="md:col-span-2">
             <EngineCard icon={<Activity className="h-4 w-4 text-indigo-700" />} iconBg="bg-indigo-100" title="资源统计">
               <div className="grid gap-2 md:grid-cols-4">
-                <Metric label="组织" value={data.resources?.tenants} />
+                <Metric label="工作空间" value={data.resources?.tenants} />
                 <Metric label="用户" value={data.resources?.users} />
                 <Metric label="Flink 作业" value={data.resources?.flinkJobs} />
                 <Metric label="调度工作流" value={data.resources?.schedulerWorkflows} />

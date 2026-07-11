@@ -218,7 +218,7 @@ export const useDeleteVariable = <TError = DeleteVariable400 | DeleteVariable500
 }
 
 /**
- * @summary 获取当前组织变量列表
+ * @summary 获取当前工作空间变量列表
  */
 export const listVariables = async (params?: ListVariablesParams, options?: RequestInit): Promise<PageResponseVariableResponse> => {
 
@@ -289,7 +289,7 @@ export function useListVariables<TData = Awaited<ReturnType<typeof listVariables
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 获取当前组织变量列表
+ * @summary 获取当前工作空间变量列表
  */
 
 export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(

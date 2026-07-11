@@ -62,7 +62,7 @@ class AuthControllerSecurityTest {
         user.setNickname("管理员");
         user.setRole("SUPER_ADMIN");
         user.setStatus(1);
-        when(userService.findActiveByUsername("admin")).thenReturn(user);
+        when(userService.findActiveByUsernameOrEmail("admin")).thenReturn(user);
         when(passwordEncoder.matches("secret", "encoded-secret")).thenReturn(true);
         when(jwtService.generateToken("admin", "SUPER_ADMIN")).thenReturn("signed-token");
         when(jwtService.getExpirationMs()).thenReturn(3600000L);
@@ -75,6 +75,28 @@ class AuthControllerSecurityTest {
                 .andExpect(cookie().value("rf_token", "signed-token"))
                 .andExpect(cookie().httpOnly("rf_token", true))
                 .andExpect(cookie().maxAge("rf_token", 3600));
+    }
+
+    @Test
+    void logsInWithEmailAndSignsTokenWithUsername() throws Exception {
+        User user = new User();
+        user.setId(2L);
+        user.setUsername("admin");
+        user.setEmail("admin@example.com");
+        user.setPassword("encoded-secret");
+        user.setRole("SUPER_ADMIN");
+        user.setStatus(1);
+        when(userService.findActiveByUsernameOrEmail("admin@example.com")).thenReturn(user);
+        when(passwordEncoder.matches("secret", "encoded-secret")).thenReturn(true);
+        when(jwtService.generateToken("admin", "SUPER_ADMIN")).thenReturn("signed-token");
+        when(jwtService.getExpirationMs()).thenReturn(3600000L);
+
+        mockMvc.perform(post("/api/auth/login")
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"username\":\"admin@example.com\",\"password\":\"secret\"}"))
+                .andExpect(status().isOk())
+                .andExpect(cookie().value("rf_token", "signed-token"));
     }
 
     @Test

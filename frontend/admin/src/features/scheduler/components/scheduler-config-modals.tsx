@@ -108,6 +108,7 @@ export function ScheduleConfigModal({
 }) {
   if (!open || !workflow) return null;
   const cronPreview = nextCronRunTimes(workflow.cron);
+  const canSave = Boolean(workflow.name.trim() && workflow.cron.trim() && !cronPreview.error);
 
   return (
     <Modal
@@ -119,17 +120,18 @@ export function ScheduleConfigModal({
       titleExtra={<Badge tone="neutral" className="text-xs font-bold">Workflow ID: {workflow.id}</Badge>}
       submitLabel="保存配置策略"
       onSubmit={onSave}
-      className="max-w-4xl"
+      submitDisabled={!canSave}
+      size="xl"
       bodyClassName="p-6"
     >
       <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
-            <Field label="工作流名称" value={workflow.name} onChange={(event) => onWorkflowChange({ ...workflow, name: event.target.value })} />
+            <Field label="工作流名称" value={workflow.name} onChange={(event) => onWorkflowChange({ ...workflow, name: event.target.value })} required error={!workflow.name.trim() ? '请输入工作流名称' : undefined} />
             <Field label="周期描述（预留）" value={workflow.period} onChange={(event) => onWorkflowChange({ ...workflow, period: event.target.value })} placeholder="e.g. 每天 01:00" />
           </div>
 
           <div className="grid grid-cols-2 items-center gap-4">
-            <Field label="Cron 表达式（预留）" value={workflow.cron} onChange={(event) => onWorkflowChange({ ...workflow, cron: event.target.value })} className="font-mono font-bold" />
+            <Field label="Cron 表达式（预留）" value={workflow.cron} onChange={(event) => onWorkflowChange({ ...workflow, cron: event.target.value })} className="font-mono font-bold" required error={!workflow.cron.trim() ? '请输入 Cron 表达式' : cronPreview.error} />
             <div>
               <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">启用状态</span>
               <Select
@@ -332,7 +334,7 @@ export function NodeConfigModal({
       titleExtra={<Badge tone="info" className="text-xs font-bold">节点 ID: {node.id}</Badge>}
       submitLabel="保存配置"
       onSubmit={onSave}
-      className="max-w-md"
+      size="compact"
       bodyClassName="p-6"
     >
       <div className="space-y-4">
@@ -390,10 +392,12 @@ export function CreateWorkflowModal({
   onNameChange: (value: string) => void;
   open: boolean;
 }) {
+  const canConfirm = Boolean(name.trim());
+
   return (
-    <Modal open={open} onOpenChange={onClose} title="新建调度工作流" submitLabel="创建" onSubmit={onConfirm}>
+    <Modal open={open} onOpenChange={onClose} title="新建调度工作流" submitLabel="创建" onSubmit={onConfirm} submitDisabled={!canConfirm}>
       <div className="space-y-4">
-        <Field label="工作流名称" placeholder="例如：user_log_analysis_workflow" value={name} onChange={(event) => onNameChange(event.target.value)} />
+        <Field label="工作流名称" placeholder="例如：user_log_analysis_workflow" value={name} onChange={(event) => onNameChange(event.target.value)} required error={!name.trim() ? '请输入工作流名称' : undefined} />
         <Textarea label="描述说明" placeholder="请输入此数据调度工作流的具体业务背景和上下游职责..." value={description} onChange={(event) => onDescriptionChange(event.target.value)} />
       </div>
     </Modal>

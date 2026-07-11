@@ -251,7 +251,7 @@ export function StarRocksConnectionsPanel() {
       <Modal
         bodyClassName="flex min-h-0 p-0"
         cancelLabel="关闭"
-        className="h-[92vh] max-w-[96vw]"
+        size="fullscreen"
         onOpenChange={(open) => {
           if (!open) setBrowsingConnection(null);
         }}
@@ -1119,20 +1119,33 @@ function StarRocksFormModal({
   submitLabel: string;
   title: string;
 }) {
+  const queryPort = Number(form.queryPort);
+  const canSubmit = Boolean(
+    form.connectionName.trim() &&
+    form.feAddress.trim() &&
+    form.username.trim() &&
+    Number.isFinite(queryPort) &&
+    queryPort > 0,
+  );
+
   return (
-    <Modal disabled={disabled} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
+    <Modal disabled={disabled} submitDisabled={disabled || !canSubmit} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
       <div className="grid gap-4 md:grid-cols-2">
         <Field
           label="连接名称"
           value={form.connectionName}
           onChange={(event) => onFormChange({ ...form, connectionName: event.target.value })}
           placeholder="starrocks"
+          required
+          error={open && !form.connectionName.trim() ? '请输入连接名称' : undefined}
         />
         <Field
           label="FE 地址"
           value={form.feAddress}
           onChange={(event) => onFormChange({ ...form, feAddress: event.target.value })}
           placeholder="192.168.103.201"
+          required
+          error={open && !form.feAddress.trim() ? '请输入 FE 地址' : undefined}
         />
         <Field
           label="查询端口"
@@ -1140,6 +1153,9 @@ function StarRocksFormModal({
           value={form.queryPort}
           onChange={(event) => onFormChange({ ...form, queryPort: Number(event.target.value) })}
           placeholder="9030"
+          min={1}
+          required
+          error={open && (!Number.isFinite(queryPort) || queryPort <= 0) ? '请输入有效端口' : undefined}
         />
         <Field
           label="默认库"
@@ -1152,6 +1168,8 @@ function StarRocksFormModal({
           value={form.username}
           onChange={(event) => onFormChange({ ...form, username: event.target.value })}
           placeholder="root"
+          required
+          error={open && !form.username.trim() ? '请输入用户名' : undefined}
         />
         <Field
           label="密码"

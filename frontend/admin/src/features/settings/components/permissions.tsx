@@ -68,7 +68,7 @@ export function Permissions() {
             </Button>
           </>
         }
-        description="参考 OwlApi 的权限矩阵样式，按栏目维护租户级角色的查看与管理能力。"
+        description="参考 OwlApi 的权限矩阵样式，按栏目维护工作空间角色的查看与管理能力。"
         title="权限管理"
       />
 
@@ -77,7 +77,7 @@ export function Permissions() {
         <p className="leading-5">
           <span className="font-bold text-foreground">管理员</span> 默认拥有全部权限且不可取消
           <Lock className="mx-1 inline h-3 w-3 -translate-y-px" />。
-          各模块的查看权限为基础能力，成员默认可见。平台管理仍由超级管理员单独控制，不在当前租户矩阵内编辑。
+          各模块的查看权限为基础能力，成员默认可见。平台管理仍由超级管理员单独控制，不在当前工作空间矩阵内编辑。
         </p>
       </div>
 

@@ -316,11 +316,17 @@ function FlinkJarUploadModal({
   onSubmit: () => void;
   open: boolean;
 }) {
+  const inferredName = inferJarResourceName(file?.name);
+  const canSubmit = Boolean(file && (form.resourceName.trim() || inferredName));
+
   return (
-    <Modal disabled={disabled} onOpenChange={onOpenChange} open={open} submitLabel="上传" title="上传 Flink JAR" onSubmit={onSubmit}>
+    <Modal disabled={disabled} submitDisabled={disabled || !canSubmit} onOpenChange={onOpenChange} open={open} submitLabel="上传" title="上传 Flink JAR" onSubmit={onSubmit}>
       <div className="grid gap-4 md:grid-cols-2">
         <label className="block md:col-span-2">
-          <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">JAR 文件</span>
+          <span className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            JAR 文件
+            <span className="text-rose-500">*</span>
+          </span>
           <input
             type="file"
             accept=".jar"
@@ -329,14 +335,16 @@ function FlinkJarUploadModal({
             className="block w-full rounded-lg border border-border bg-white px-3 py-2 text-sm font-medium text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-primary disabled:cursor-not-allowed disabled:opacity-50"
           />
           {file ? <span className="mt-1.5 block truncate text-xs font-semibold text-muted-foreground">{file.name}</span> : null}
+          {!file && open ? <span className="mt-1.5 block text-[11px] font-medium text-rose-600">请选择 JAR 文件</span> : null}
         </label>
-        <Field label="资源名称" value={form.resourceName} onChange={(event) => onFormChange({ ...form, resourceName: event.target.value })} placeholder={inferJarResourceName(file?.name) || 'paimon-s3-bundle'} />
-        <Field label="版本" value={form.resourceVersion ?? ''} onChange={(event) => onFormChange({ ...form, resourceVersion: event.target.value })} placeholder="1.0.0" />
+        <Field label="资源名称" value={form.resourceName} onChange={(event) => onFormChange({ ...form, resourceName: event.target.value })} placeholder={inferredName || 'paimon-s3-bundle'} required error={open && !form.resourceName.trim() && !inferredName ? '请输入资源名称' : undefined} />
+        <Field label="版本" value={form.resourceVersion ?? ''} onChange={(event) => onFormChange({ ...form, resourceVersion: event.target.value })} placeholder="1.0.0" required />
         <Field label="兼容 Flink 版本" value={form.compatibleFlinkVersion ?? ''} onChange={(event) => onFormChange({ ...form, compatibleFlinkVersion: event.target.value })} placeholder="2.x" />
         <SelectField
           label="状态"
           value={form.status ?? 'ACTIVE'}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
+          required
           options={[
             { label: '启用', value: 'ACTIVE' },
             { label: '停用', value: 'INACTIVE' },
@@ -366,23 +374,26 @@ function FlinkJarFormModal({
   submitLabel: string;
   title: string;
 }) {
+  const canSubmit = Boolean(form.resourceName.trim() && form.storageUri.trim());
+
   return (
-    <Modal disabled={disabled} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
+    <Modal disabled={disabled} submitDisabled={disabled || !canSubmit} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="资源名称" value={form.resourceName} onChange={(event) => onFormChange({ ...form, resourceName: event.target.value })} placeholder="paimon-s3-bundle" />
-        <Field label="版本" value={form.resourceVersion ?? ''} onChange={(event) => onFormChange({ ...form, resourceVersion: event.target.value })} placeholder="1.0.0" />
+        <Field label="资源名称" value={form.resourceName} onChange={(event) => onFormChange({ ...form, resourceName: event.target.value })} placeholder="paimon-s3-bundle" required error={open && !form.resourceName.trim() ? '请输入资源名称' : undefined} />
+        <Field label="版本" value={form.resourceVersion ?? ''} onChange={(event) => onFormChange({ ...form, resourceVersion: event.target.value })} placeholder="1.0.0" required />
         <Field label="兼容 Flink 版本" value={form.compatibleFlinkVersion ?? ''} onChange={(event) => onFormChange({ ...form, compatibleFlinkVersion: event.target.value })} placeholder="2.x" />
         <SelectField
           label="状态"
           value={form.status ?? 'ACTIVE'}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
+          required
           options={[
             { label: '启用', value: 'ACTIVE' },
             { label: '停用', value: 'INACTIVE' },
           ]}
         />
         <div className="md:col-span-2">
-          <Field label="S3 地址" value={form.storageUri} onChange={(event) => onFormChange({ ...form, storageUri: event.target.value })} placeholder="s3://rayflow-artifacts/flink-jars/default/connector/1.0.0/connector-1.0.0.jar" />
+          <Field label="S3 地址" value={form.storageUri} onChange={(event) => onFormChange({ ...form, storageUri: event.target.value })} placeholder="s3://rayflow-artifacts/flink-jars/default/connector/1.0.0/connector-1.0.0.jar" required error={open && !form.storageUri.trim() ? '请输入 S3 地址' : undefined} />
         </div>
         <div className="md:col-span-2">
           <Field label="Checksum" value={form.checksum ?? ''} onChange={(event) => onFormChange({ ...form, checksum: event.target.value })} placeholder="sha256:..." />

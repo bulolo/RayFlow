@@ -24,13 +24,13 @@ public class ImageRegistryConfigController {
 
     private final ImageRegistryConfigService imageRegistryConfigService;
 
-    @Operation(summary = "获取当前组织镜像仓库配置", operationId = "getImageRegistryConfig")
+    @Operation(summary = "获取当前工作空间镜像仓库配置", operationId = "getImageRegistryConfig")
     @GetMapping
     public R<ImageRegistryConfigResponse> get() {
         return R.ok(imageRegistryConfigService.getCurrentTenantConfig());
     }
 
-    @Operation(summary = "保存当前组织镜像仓库配置", operationId = "updateImageRegistryConfig")
+    @Operation(summary = "保存当前工作空间镜像仓库配置", operationId = "updateImageRegistryConfig")
     @PutMapping
     @RequireTenantAdmin
     public R<ImageRegistryConfigResponse> update(@Valid @RequestBody ImageRegistryConfigRequest request) {

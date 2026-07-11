@@ -281,7 +281,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
 
     private void ensureTenantManaged(FlinkCluster cluster) {
         if (SCOPE_PLATFORM.equalsIgnoreCase(cluster.getClusterScope())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "平台内置运行时不允许在租户侧修改");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "平台内置运行时不允许在工作空间侧修改");
         }
     }
 

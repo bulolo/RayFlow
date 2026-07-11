@@ -65,7 +65,7 @@ export const getGetImageRegistryConfigUrl = () => {
 }
 
 /**
- * @summary 获取当前组织镜像仓库配置
+ * @summary 获取当前工作空间镜像仓库配置
  */
 export const getImageRegistryConfig = async ( options?: RequestInit): Promise<ImageRegistryConfigResponse> => {
 
@@ -136,7 +136,7 @@ export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getI
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 获取当前组织镜像仓库配置
+ * @summary 获取当前工作空间镜像仓库配置
  */
 
 export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig500>(
@@ -165,7 +165,7 @@ export const getUpdateImageRegistryConfigUrl = () => {
 }
 
 /**
- * @summary 保存当前组织镜像仓库配置
+ * @summary 保存当前工作空间镜像仓库配置
  */
 export const updateImageRegistryConfig = async (imageRegistryConfigRequest: ImageRegistryConfigRequest, options?: RequestInit): Promise<ImageRegistryConfigResponse> => {
 
@@ -214,7 +214,7 @@ const {mutation: mutationOptions} = options ?
     export type UpdateImageRegistryConfigMutationError = UpdateImageRegistryConfig400 | UpdateImageRegistryConfig500
 
     /**
- * @summary 保存当前组织镜像仓库配置
+ * @summary 保存当前工作空间镜像仓库配置
  */
 export const useUpdateImageRegistryConfig = <TError = UpdateImageRegistryConfig400 | UpdateImageRegistryConfig500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, }

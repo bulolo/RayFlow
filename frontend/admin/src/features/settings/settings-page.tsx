@@ -44,7 +44,7 @@ export function SettingsPage() {
             <h1 className="text-2xl font-bold tracking-tight text-foreground">配置中心</h1>
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            统一维护系统级配置、基础资源、通知能力与租户内账号权限，页面结构对齐任务调度。
+            统一维护系统级配置、基础资源、通知能力与工作空间内账号权限，页面结构对齐任务调度。
           </p>
         </div>
       </div>

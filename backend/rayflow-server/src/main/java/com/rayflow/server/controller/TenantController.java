@@ -32,7 +32,7 @@ public class TenantController {
     private final TenantAccessService tenantAccessService;
 
     @Tag(name = "Tenant Management")
-    @Operation(summary = "获取当前用户的组织列表", operationId = "listMyTenants")
+    @Operation(summary = "获取当前用户的工作空间列表", operationId = "listMyTenants")
     @GetMapping("/api/tenants/my")
     public R<PageResponse<TenantResponse>> myTenants(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,
@@ -53,7 +53,7 @@ public class TenantController {
     }
 
     @Tag(name = "Platform Tenant Management")
-    @Operation(summary = "获取平台组织列表", operationId = "listPlatformTenants")
+    @Operation(summary = "获取平台工作空间列表", operationId = "listPlatformTenants")
     @GetMapping("/api/platform/tenants")
     @RequirePlatformAdmin
     public R<PageResponse<TenantResponse>> listPlatformTenants(
@@ -73,7 +73,7 @@ public class TenantController {
     }
 
     @Tag(name = "Platform Tenant Management")
-    @Operation(summary = "创建平台组织", operationId = "createPlatformTenant")
+    @Operation(summary = "开通平台工作空间", operationId = "createPlatformTenant")
     @PostMapping("/api/platform/tenants")
     @RequirePlatformAdmin
     public R<TenantResponse> createPlatformTenant(@Valid @RequestBody TenantRequest request) {
@@ -83,7 +83,7 @@ public class TenantController {
     }
 
     @Tag(name = "Platform Tenant Management")
-    @Operation(summary = "更新平台组织", operationId = "updatePlatformTenant")
+    @Operation(summary = "更新平台工作空间", operationId = "updatePlatformTenant")
     @PutMapping("/api/platform/tenants/{id}")
     @RequirePlatformAdmin
     public R<TenantResponse> updatePlatformTenant(@PathVariable Long id, @Valid @RequestBody TenantRequest request) {
@@ -91,7 +91,7 @@ public class TenantController {
     }
 
     @Tag(name = "Platform Tenant Management")
-    @Operation(summary = "删除平台组织", operationId = "deletePlatformTenant")
+    @Operation(summary = "删除平台工作空间", operationId = "deletePlatformTenant")
     @DeleteMapping("/api/platform/tenants/{id}")
     @RequirePlatformAdmin
     public R<Void> deletePlatformTenant(@PathVariable Long id) {

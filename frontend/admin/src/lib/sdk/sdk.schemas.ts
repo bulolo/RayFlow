@@ -270,11 +270,11 @@ export interface TenantRequest {
   description?: string;
   /**
      * @minLength 0
-     * @maxLength 64
+     * @maxLength 128
      */
   adminUsername?: string;
   /**
-     * @minLength 8
+     * @minLength 0
      * @maxLength 128
      */
   adminPassword?: string;
@@ -637,6 +637,33 @@ export interface FlinkJobRequest {
   alertRule?: string;
 }
 
+export interface FlinkJobTemplateRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  templateName: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  templateCategory: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  description?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  jobTags?: string;
+  content: string;
+  sortOrder?: number;
+  /** @pattern ACTIVE|INACTIVE */
+  status?: string;
+}
+
 export interface FlinkJarResourceRequest {
   /**
      * @minLength 0
@@ -674,10 +701,10 @@ export interface UserCreateRequest {
      */
   username: string;
   /**
-     * @minLength 8
+     * @minLength 0
      * @maxLength 128
      */
-  password: string;
+  password?: string;
   /**
      * @minLength 0
      * @maxLength 64
@@ -1432,6 +1459,24 @@ export interface FlinkCheckpointResponse {
   raw?: FlinkCheckpointResponseRaw;
 }
 
+export interface FlinkJobTemplateResponse {
+  id?: number;
+  templateName?: string;
+  templateCategory?: string;
+  description?: string;
+  jobTags?: string;
+  content?: string;
+  sortOrder?: number;
+  status?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PageResponseFlinkJobTemplateResponse {
+  list?: FlinkJobTemplateResponse[];
+  pagination?: Pagination;
+}
+
 export interface PageResponseFlinkJarResourceResponse {
   list?: FlinkJarResourceResponse[];
   pagination?: Pagination;
@@ -1620,6 +1665,22 @@ export type DeleteFlinkJob200 = { [key: string]: unknown };
 export type DeleteFlinkJob400 = { [key: string]: unknown };
 
 export type DeleteFlinkJob500 = { [key: string]: unknown };
+
+export type GetFlinkJobTemplate400 = { [key: string]: unknown };
+
+export type GetFlinkJobTemplate500 = { [key: string]: unknown };
+
+export type UpdateFlinkJobTemplate200 = { [key: string]: unknown };
+
+export type UpdateFlinkJobTemplate400 = { [key: string]: unknown };
+
+export type UpdateFlinkJobTemplate500 = { [key: string]: unknown };
+
+export type DeleteFlinkJobTemplate200 = { [key: string]: unknown };
+
+export type DeleteFlinkJobTemplate400 = { [key: string]: unknown };
+
+export type DeleteFlinkJobTemplate500 = { [key: string]: unknown };
 
 export type GetFlinkJarResource400 = { [key: string]: unknown };
 
@@ -1908,6 +1969,27 @@ export type RetryFlinkJobVersionImageBuild500 = { [key: string]: unknown };
 export type MigrateStreamParkJob400 = { [key: string]: unknown };
 
 export type MigrateStreamParkJob500 = { [key: string]: unknown };
+
+export type ListFlinkJobTemplatesParams = {
+isPager?: number;
+page?: number;
+size?: number;
+keyword?: string;
+category?: string;
+activeOnly?: boolean;
+sort?: string;
+order?: string;
+};
+
+export type ListFlinkJobTemplates400 = { [key: string]: unknown };
+
+export type ListFlinkJobTemplates500 = { [key: string]: unknown };
+
+export type CreateFlinkJobTemplate200 = { [key: string]: unknown };
+
+export type CreateFlinkJobTemplate400 = { [key: string]: unknown };
+
+export type CreateFlinkJobTemplate500 = { [key: string]: unknown };
 
 export type ListFlinkJarResourcesParams = {
 isPager?: number;

@@ -1,11 +1,13 @@
 package com.rayflow.server.converter;
 
 import com.rayflow.server.model.entity.FlinkJarResource;
+import com.rayflow.server.model.entity.FlinkJobTemplate;
 import com.rayflow.server.model.entity.FlussCluster;
 import com.rayflow.server.model.entity.FlussTopic;
 import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.model.entity.StarRocksConnection;
 import com.rayflow.server.model.request.resource.FlinkJarResourceRequest;
+import com.rayflow.server.model.request.resource.FlinkJobTemplateRequest;
 import com.rayflow.server.model.request.resource.FlussClusterRequest;
 import com.rayflow.server.model.request.resource.FlussTopicRequest;
 import com.rayflow.server.model.request.resource.PaimonCatalogRequest;
@@ -25,6 +27,18 @@ public final class ResourceConverter {
         resource.setChecksum(request.getChecksum());
         resource.setStatus(request.getStatus());
         return resource;
+    }
+
+    public static FlinkJobTemplate toEntity(FlinkJobTemplateRequest request) {
+        FlinkJobTemplate template = new FlinkJobTemplate();
+        template.setTemplateName(request.getTemplateName());
+        template.setTemplateCategory(request.getTemplateCategory());
+        template.setDescription(request.getDescription());
+        template.setJobTags(request.getJobTags());
+        template.setContent(request.getContent());
+        template.setSortOrder(request.getSortOrder());
+        template.setStatus(request.getStatus());
+        return template;
     }
 
     public static FlussCluster toEntity(FlussClusterRequest request) {

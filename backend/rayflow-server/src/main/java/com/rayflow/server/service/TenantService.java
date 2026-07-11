@@ -108,7 +108,7 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
     public Tenant resolveTenantForUser(Long userId, String slug) {
         List<Tenant> tenants = listMyTenants(userId);
         if (tenants.isEmpty()) {
-            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "当前账号尚未加入任何组织");
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "当前账号尚未加入任何工作空间");
         }
         if (slug == null || slug.isBlank()) {
             return tenants.get(0);
@@ -116,7 +116,7 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         return tenants.stream()
                 .filter(item -> slug.equals(item.getTenantSlug()))
                 .findFirst()
-                .orElseThrow(() -> new BusinessException(ResultCode.FORBIDDEN.getCode(), "无权访问当前组织"));
+                .orElseThrow(() -> new BusinessException(ResultCode.FORBIDDEN.getCode(), "无权访问当前工作空间"));
     }
 
     @Transactional
@@ -131,7 +131,7 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
 
         Long membershipUserId = resolveInitialTenantAdminUserId(request, operatorUserId);
         if (membershipUserId == null) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "缺少初始租户管理员，无法初始化组织成员");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "缺少初始工作空间管理员，无法初始化成员");
         }
         TenantUser membership = new TenantUser();
         membership.setTenantId(tenant.getId());
@@ -215,7 +215,7 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
                 .ne(currentId != null, Tenant::getId, currentId)
                 .count();
         if (sameName > 0) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "组织名称已存在");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作空间名称已存在");
         }
 
         long sameSlug = lambdaQuery()
@@ -223,7 +223,7 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
                 .ne(currentId != null, Tenant::getId, currentId)
                 .count();
         if (sameSlug > 0) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "组织标识已存在");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作空间标识已存在");
         }
     }
 
@@ -234,7 +234,7 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
     private Long resolveInitialTenantAdminUserId(TenantRequest request, Long operatorUserId) {
         User operator = userService.getById(operatorUserId);
         if (operator == null) {
-            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "创建组织的操作用户不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "开通工作空间的操作用户不存在");
         }
         if (!isPlatformAdmin(operator)) {
             return operator.getId();
@@ -244,12 +244,16 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
     }
 
     private User createInitialTenantAdmin(TenantRequest request) {
-        String adminUsername = normalizeRequiredValue(request.getAdminUsername(), "平台创建组织时必须填写初始租户管理员用户名");
-        String adminPassword = normalizeRequiredValue(request.getAdminPassword(), "平台创建组织时必须填写初始租户管理员密码");
+        String adminUsername = normalizeRequiredValue(request.getAdminUsername(), "平台开通工作空间时必须填写初始管理员用户名或邮箱");
 
-        User existing = userService.findByUsername(adminUsername);
+        User existing = resolveInitialTenantAdminExistingUser(adminUsername, request.getAdminPassword());
         if (existing != null) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "初始租户管理员用户名已存在，请更换后重试");
+            return existing;
+        }
+
+        String adminPassword = normalizeRequiredValue(request.getAdminPassword(), "初始管理员不存在时必须填写密码");
+        if (adminPassword.length() < 8) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "初始管理员密码至少 8 位");
         }
 
         User tenantAdmin = new User();
@@ -261,6 +265,13 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         tenantAdmin.setStatus(1);
         userService.save(tenantAdmin);
         return tenantAdmin;
+    }
+
+    private User resolveInitialTenantAdminExistingUser(String identifier, String password) {
+        if (password == null || password.isBlank()) {
+            return userService.findByUsernameOrEmail(identifier);
+        }
+        return userService.findByUsername(identifier);
     }
 
     private static String normalizeRequiredValue(String value, String message) {

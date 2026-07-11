@@ -41,18 +41,18 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
                 .last("LIMIT 1")
                 .one();
         if (tenantUser == null) {
-            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "组织成员不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "工作空间成员不存在");
         }
         return tenantUser;
     }
 
     @Transactional
     public void createUser(Long tenantId, UserCreateRequest request) {
-        User user = userService.findByUsername(request.getUsername());
+        User user = resolveUserForCreate(request);
         if (user == null) {
             user = new User();
             user.setUsername(request.getUsername().trim());
-            user.setPassword(passwordEncoder.encode(request.getPassword()));
+            user.setPassword(passwordEncoder.encode(normalizeNewUserPassword(request.getPassword())));
             user.setNickname(request.getNickname());
             user.setEmail(request.getEmail());
             user.setRole(PlatformRole.USER);
@@ -65,7 +65,7 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
                 .eq(TenantUser::getUserId, user.getId())
                 .exists();
         if (exists) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前用户已在该组织中");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前用户已在该工作空间中");
         }
 
         TenantUser membership = new TenantUser();
@@ -115,8 +115,27 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
 
     private static void rejectPlatformSuperAdminMutation(User user) {
         if (user != null && PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole())) {
-            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "平台超级管理员不在租户用户管理范围内");
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "平台超级管理员不在工作空间成员管理范围内");
         }
+    }
+
+    private static String normalizeNewUserPassword(String password) {
+        if (password == null || password.isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "创建新用户时密码不能为空");
+        }
+        String normalized = password.trim();
+        if (normalized.length() < 8) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "创建新用户时密码至少 8 位");
+        }
+        return normalized;
+    }
+
+    private User resolveUserForCreate(UserCreateRequest request) {
+        String identifier = request.getUsername();
+        if (request.getPassword() == null || request.getPassword().isBlank()) {
+            return userService.findByUsernameOrEmail(identifier);
+        }
+        return userService.findByUsername(identifier);
     }
 
     private static String normalizeRole(String role) {

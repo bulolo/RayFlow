@@ -13,8 +13,10 @@ import {
   useUpdateUser,
 } from '@/shared/api/generated';
 import { useTenantStore } from '@/stores/tenant-store';
-import { Badge, Button, ConfirmModal, Field, SelectField, SectionCard, SectionHeader } from '@/components/ui';
+import { Badge, Button, ConfirmModal, Field, Modal, SelectField, SectionHeader } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
+
+type MemberMode = 'existing' | 'new';
 
 export function Users() {
   const selectedOrg = useTenantStore((state) => state.selectedOrg);
@@ -31,6 +33,7 @@ export function Users() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<TenantUserResponse | null>(null);
   const [pendingDeleteUser, setPendingDeleteUser] = useState<TenantUserResponse | null>(null);
+  const [memberMode, setMemberMode] = useState<MemberMode>('existing');
   const [form, setForm] = useState<UserCreateRequest & { confirmPassword?: string }>({
     username: '',
     password: '',
@@ -43,6 +46,7 @@ export function Users() {
 
   function openCreate() {
     setEditing(null);
+    setMemberMode('existing');
     setForm({
       username: '',
       password: '',
@@ -57,6 +61,7 @@ export function Users() {
 
   function openEdit(user: TenantUserResponse) {
     setEditing(user);
+    setMemberMode('existing');
     setForm({
       username: user.username ?? '',
       password: '',
@@ -70,7 +75,11 @@ export function Users() {
   }
 
   async function handleSubmit() {
-    if (!editing && form.password !== form.confirmPassword) {
+    if (!canSubmit) {
+      return;
+    }
+
+    if (!editing && memberMode === 'new' && form.password !== form.confirmPassword) {
       toast.error('两次密码输入不一致');
       return;
     }
@@ -86,14 +95,19 @@ export function Users() {
       };
       await updateUser.mutateAsync({ id: editing.id, data: payload });
     } else {
-      const payload: UserCreateRequest = {
-        username: form.username,
-        password: form.password,
-        nickname: form.nickname,
-        email: form.email,
-        role: form.role,
-        status: form.status,
-      };
+      const payload: UserCreateRequest = memberMode === 'existing'
+        ? {
+            username: form.username.trim(),
+            role: form.role,
+          }
+        : {
+            username: form.username.trim(),
+            password: form.password?.trim(),
+            nickname: form.nickname,
+            email: form.email,
+            role: form.role,
+            status: form.status,
+          };
       await createUser.mutateAsync({ data: payload });
     }
 
@@ -105,6 +119,7 @@ export function Users() {
   function closeForm() {
     setFormOpen(false);
     setEditing(null);
+    setMemberMode('existing');
   }
 
   async function handleDelete(user: TenantUserResponse) {
@@ -117,88 +132,155 @@ export function Users() {
   const rows = users.data?.list ?? [];
   const total = users.data?.pagination?.total ?? rows.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const usernameError = !form.username.trim() ? (memberMode === 'existing' ? '用户名或邮箱不能为空' : '用户名不能为空') : '';
+  const passwordError = !editing && memberMode === 'new' && (form.password?.length ?? 0) < 8 ? '新账号密码至少 8 位' : '';
+  const confirmPasswordError = !editing && memberMode === 'new' && form.password !== form.confirmPassword ? '两次密码输入不一致' : '';
+  const emailError = form.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ? '请输入合法的邮箱地址' : '';
+  const canSubmit = editing
+    ? !emailError
+    : !usernameError && !emailError && (memberMode === 'existing' || (!passwordError && !confirmPasswordError));
 
   return (
     <div className="w-full space-y-6">
-      <SectionHeader
+        <SectionHeader
         action={
           <Button onClick={openCreate} variant="primary" className="h-9 px-4 text-xs font-bold shadow-sm">
-            新增用户
+            添加成员
           </Button>
         }
-        description={`管理当前组织「${selectedOrg}」下的控制台账号、角色分配和登录状态。`}
-        title="用户管理"
+        description={`管理当前工作空间「${selectedOrg}」下的成员、角色分配和登录状态。已有账号可通过用户名或邮箱加入当前工作空间。`}
+        title="成员管理"
       />
 
-      {formOpen ? (
-        <SectionCard title={editing ? '编辑账号' : '新增账号'}>
-          <div className="grid gap-4 p-5">
+      <Modal
+        open={formOpen}
+        onOpenChange={(open) => {
+          if (!open) closeForm();
+        }}
+        title={editing ? '编辑成员' : '添加成员'}
+        description={editing ? '调整当前工作空间内成员资料、角色和状态。' : '选择已有账号加入，或创建新账号后加入当前工作空间。'}
+        submitLabel={editing ? '保存' : '添加'}
+        closeDisabled={createUser.isPending || updateUser.isPending}
+        submitDisabled={createUser.isPending || updateUser.isPending || !canSubmit}
+        onSubmit={() => void handleSubmit()}
+        size="lg"
+      >
+          <div className="grid gap-5">
+            {!editing ? (
+              <div>
+                <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">添加方式</span>
+                <div className="grid grid-cols-2 rounded-lg border border-border bg-zinc-50 p-1">
+                  {[
+                    { label: '选择已有账号', value: 'existing' },
+                    { label: '创建新账号', value: 'new' },
+                  ].map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => {
+                        setMemberMode(option.value as MemberMode);
+                        setForm((current) => ({
+                          ...current,
+                          password: '',
+                          confirmPassword: '',
+                          nickname: option.value === 'existing' ? '' : current.nickname,
+                          email: option.value === 'existing' ? '' : current.email,
+                          status: 1,
+                        }));
+                      }}
+                      className={`h-8 rounded-md text-xs font-bold transition ${
+                        memberMode === option.value
+                          ? 'bg-white text-slate-900 shadow-sm'
+                          : 'text-slate-500 hover:text-slate-900'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             <Field
-              label="用户名"
+              label={editing || memberMode === 'new' ? '用户名' : '用户名或邮箱'}
+              placeholder={editing ? '' : memberMode === 'existing' ? '填写已有用户名或邮箱可直接加入当前工作空间' : '填写新用户名'}
               value={form.username}
               disabled={Boolean(editing)}
+              error={!editing ? usernameError : ''}
+              required
               onChange={(event) => setForm((current) => ({ ...current, username: event.target.value }))}
             />
-            <Field
-              label="昵称"
-              value={form.nickname ?? ''}
-              onChange={(event) => setForm((current) => ({ ...current, nickname: event.target.value }))}
-            />
-            <Field
-              label="邮箱"
-              type="email"
-              value={form.email ?? ''}
-              onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
-            />
+            {editing || memberMode === 'new' ? (
+              <>
+                <Field
+                  label="昵称"
+                  value={form.nickname ?? ''}
+                  onChange={(event) => setForm((current) => ({ ...current, nickname: event.target.value }))}
+                />
+                <Field
+                  label="邮箱"
+                  type="email"
+                  value={form.email ?? ''}
+                  error={emailError}
+                  onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
+                />
+              </>
+            ) : (
+              <div className="rounded-lg border border-dashed border-border-subtle bg-zinc-50/70 px-4 py-3">
+                <div className="text-xs font-bold text-slate-700">加入已有账号</div>
+                <p className="mt-1 text-[11px] leading-5 text-slate-500">
+                  同一个用户可以同时加入多个工作空间。这里支持输入用户名或邮箱，只会新增当前工作空间的成员关系。
+                </p>
+              </div>
+            )}
             <SelectField
               label="角色"
               value={form.role}
+              required
               onValueChange={(value) => setForm((current) => ({ ...current, role: value as 'ADMIN' | 'MEMBER' }))}
               options={[
                 { label: '管理员', value: 'ADMIN' },
                 { label: '成员', value: 'MEMBER' },
               ]}
             />
-            <Field
-              label={editing ? '新密码' : '密码'}
-              type="password"
-              value={form.password}
-              onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
-              placeholder={editing ? '留空表示不修改' : ''}
-            />
-            {!editing ? (
-              <Field
-                label="确认密码"
-                type="password"
-                value={form.confirmPassword}
-                onChange={(event) => setForm((current) => ({ ...current, confirmPassword: event.target.value }))}
+            {editing || memberMode === 'new' ? (
+              <>
+                <Field
+                  label={editing ? '新密码' : '密码'}
+                  type="password"
+                  value={form.password}
+                  onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
+                  error={passwordError}
+                  required={!editing}
+                  placeholder={editing ? '留空表示不修改' : '新账号至少 8 位'}
+                />
+              </>
+            ) : null}
+            {!editing && memberMode === 'new' ? (
+              <>
+                <Field
+                  label="确认密码"
+                  type="password"
+                  value={form.confirmPassword}
+                  error={confirmPasswordError}
+                  required
+                  onChange={(event) => setForm((current) => ({ ...current, confirmPassword: event.target.value }))}
+                />
+              </>
+            ) : null}
+            {editing || memberMode === 'new' ? (
+              <SelectField
+                label="状态"
+                value={String(form.status)}
+                required
+                onValueChange={(value) => setForm((current) => ({ ...current, status: Number(value) }))}
+                options={[
+                  { label: '启用', value: '1' },
+                  { label: '停用', value: '0' },
+                ]}
               />
             ) : null}
-            <SelectField
-              label="状态"
-              value={String(form.status)}
-              onValueChange={(value) => setForm((current) => ({ ...current, status: Number(value) }))}
-              options={[
-                { label: '启用', value: '1' },
-                { label: '停用', value: '0' },
-              ]}
-            />
           </div>
-          <div className="flex justify-end gap-2 px-5 py-4">
-            <Button onClick={closeForm} className="h-9 px-4 text-xs font-bold">
-              取消
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => void handleSubmit()}
-              disabled={createUser.isPending || updateUser.isPending}
-              className="h-9 px-4 text-xs font-bold shadow-sm"
-            >
-              {editing ? '保存' : '创建'}
-            </Button>
-          </div>
-        </SectionCard>
-      ) : null}
+      </Modal>
 
       <TableToolbar
         onSearchChange={(value) => {
@@ -260,7 +342,7 @@ export function Users() {
                 </tr>
               ))
             ) : (
-              <TableEmpty colSpan={6} message="暂无用户" />
+              <TableEmpty colSpan={6} message="暂无成员" />
             )}
           </tbody>
         </table>
@@ -280,11 +362,11 @@ export function Users() {
         />
       </TableShell>
       <ConfirmModal
-        description={`移除后，用户「${pendingDeleteUser?.username ?? ''}」将失去当前组织的控制台访问权限。`}
+        description={`移除后，用户「${pendingDeleteUser?.username ?? ''}」将失去当前工作空间的控制台访问权限。`}
         onConfirm={() => void (pendingDeleteUser ? handleDelete(pendingDeleteUser) : Promise.resolve())}
         onClose={() => setPendingDeleteUser(null)}
         open={Boolean(pendingDeleteUser)}
-        title="移除组织用户"
+        title="移除工作空间成员"
         tone="danger"
       />
     </div>

@@ -29,7 +29,7 @@ public class VariableController {
 
     private final VariableService variableService;
 
-    @Operation(summary = "获取当前组织变量列表", operationId = "listVariables")
+    @Operation(summary = "获取当前工作空间变量列表", operationId = "listVariables")
     @GetMapping
     public R<PageResponse<VariableResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,

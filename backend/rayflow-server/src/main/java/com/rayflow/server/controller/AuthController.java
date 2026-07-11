@@ -47,7 +47,7 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest,
             HttpServletResponse response) {
-        User user = userService.findActiveByUsername(request.getUsername());
+        User user = userService.findActiveByUsernameOrEmail(request.getUsername());
         if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new BusinessException(ResultCode.UNAUTHORIZED);
         }

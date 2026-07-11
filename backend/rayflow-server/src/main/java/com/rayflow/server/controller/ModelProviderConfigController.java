@@ -24,13 +24,13 @@ public class ModelProviderConfigController {
 
     private final ModelProviderConfigService modelProviderConfigService;
 
-    @Operation(summary = "获取当前组织模型提供商配置", operationId = "getModelProviderConfig")
+    @Operation(summary = "获取当前工作空间模型提供商配置", operationId = "getModelProviderConfig")
     @GetMapping
     public R<ModelProviderConfigResponse> get() {
         return R.ok(modelProviderConfigService.getCurrentTenantConfig());
     }
 
-    @Operation(summary = "保存当前组织模型提供商配置", operationId = "updateModelProviderConfig")
+    @Operation(summary = "保存当前工作空间模型提供商配置", operationId = "updateModelProviderConfig")
     @PutMapping
     @RequireTenantAdmin
     public R<ModelProviderConfigResponse> update(@Valid @RequestBody ModelProviderConfigRequest request) {

@@ -57,7 +57,8 @@ export function SchedulerExecutionLogsModal({
       title={workflow ? `运行日志 - ${workflow.name}` : '运行日志'}
       showSubmit={false}
       cancelLabel="关闭"
-      className="h-[82vh] max-w-6xl"
+      size="wide"
+      className="h-[82vh]"
       bodyClassName="overflow-hidden p-0"
     >
       <div className="grid h-full min-h-0 grid-cols-[320px_minmax(0,1fr)]">

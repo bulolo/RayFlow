@@ -403,18 +403,21 @@ function FlussClusterFormModal({
   submitLabel: string;
   title: string;
 }) {
+  const canSubmit = Boolean(form.clusterName.trim() && form.bootstrapServers.trim());
+
   return (
-    <Modal disabled={disabled} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
+    <Modal disabled={disabled} submitDisabled={disabled || !canSubmit} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="集群名称" value={form.clusterName} onChange={(event) => onFormChange({ ...form, clusterName: event.target.value })} placeholder="fluss" />
-        <Field label="默认库" value={form.defaultDatabase ?? ''} onChange={(event) => onFormChange({ ...form, defaultDatabase: event.target.value })} placeholder="default" />
+        <Field label="集群名称" value={form.clusterName} onChange={(event) => onFormChange({ ...form, clusterName: event.target.value })} placeholder="fluss" required error={open && !form.clusterName.trim() ? '请输入集群名称' : undefined} />
+        <Field label="默认库" value={form.defaultDatabase ?? ''} onChange={(event) => onFormChange({ ...form, defaultDatabase: event.target.value })} placeholder="default" required />
         <div className="md:col-span-2">
-          <Field label="Bootstrap Servers" value={form.bootstrapServers} onChange={(event) => onFormChange({ ...form, bootstrapServers: event.target.value })} placeholder="fluss:9123" />
+          <Field label="Bootstrap Servers" value={form.bootstrapServers} onChange={(event) => onFormChange({ ...form, bootstrapServers: event.target.value })} placeholder="fluss:9123" required error={open && !form.bootstrapServers.trim() ? '请输入 Bootstrap Servers' : undefined} />
         </div>
         <SelectField
           label="状态"
           value={form.status}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
+          required
           options={[
             { label: '启用', value: 'ACTIVE' },
             { label: '停用', value: 'INACTIVE' },
@@ -447,17 +450,22 @@ function FlussTopicFormModal({
   submitLabel: string;
   title: string;
 }) {
+  const bucketCount = Number(form.bucketCount);
+  const replicationFactor = Number(form.replicationFactor);
+  const canSubmit = Boolean(form.topicName.trim() && form.namespaceName?.trim() && bucketCount > 0 && replicationFactor > 0);
+
   return (
-    <Modal disabled={disabled} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
+    <Modal disabled={disabled} submitDisabled={disabled || !canSubmit} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Topic 名称" value={form.topicName} onChange={(event) => onFormChange({ ...form, topicName: event.target.value })} placeholder="demo_user_events" />
-        <Field label="Namespace" value={form.namespaceName ?? ''} onChange={(event) => onFormChange({ ...form, namespaceName: event.target.value })} placeholder="default" />
-        <Field label="Bucket 数" type="number" value={form.bucketCount ?? 1} onChange={(event) => onFormChange({ ...form, bucketCount: Number(event.target.value) })} placeholder="12" />
-        <Field label="副本数" type="number" value={form.replicationFactor ?? 1} onChange={(event) => onFormChange({ ...form, replicationFactor: Number(event.target.value) })} placeholder="1" />
+        <Field label="Topic 名称" value={form.topicName} onChange={(event) => onFormChange({ ...form, topicName: event.target.value })} placeholder="demo_user_events" required error={open && !form.topicName.trim() ? '请输入 Topic 名称' : undefined} />
+        <Field label="Namespace" value={form.namespaceName ?? ''} onChange={(event) => onFormChange({ ...form, namespaceName: event.target.value })} placeholder="default" required error={open && !form.namespaceName?.trim() ? '请输入 Namespace' : undefined} />
+        <Field label="Bucket 数" type="number" value={form.bucketCount ?? 1} onChange={(event) => onFormChange({ ...form, bucketCount: Number(event.target.value) })} placeholder="12" min={1} required error={open && bucketCount <= 0 ? '请输入大于 0 的 Bucket 数' : undefined} />
+        <Field label="副本数" type="number" value={form.replicationFactor ?? 1} onChange={(event) => onFormChange({ ...form, replicationFactor: Number(event.target.value) })} placeholder="1" min={1} required error={open && replicationFactor <= 0 ? '请输入大于 0 的副本数' : undefined} />
         <SelectField
           label="状态"
           value={form.status}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
+          required
           options={[
             { label: '已创建', value: 'CREATED' },
             { label: '启用', value: 'ACTIVE' },

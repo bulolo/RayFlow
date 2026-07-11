@@ -214,7 +214,7 @@ export function VariablesPanel({
         submitLabel={editingId ? '保存变量' : '创建变量'}
         onSubmit={() => void handleSubmit()}
         disabled={submitting || !normalizeVariableName(draft.name) || duplicateName}
-        className="max-w-3xl"
+        size="lg"
       >
         <div className="space-y-4">
           <Field
@@ -222,6 +222,8 @@ export function VariablesPanel({
             placeholder="catalog_name"
             value={draft.name}
             onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+            required
+            error={!normalizeVariableName(draft.name) ? '请输入变量名' : duplicateName ? '变量名已存在' : undefined}
           />
 
           <Textarea
@@ -230,6 +232,7 @@ export function VariablesPanel({
             value={draft.value}
             onChange={(event) => setDraft((current) => ({ ...current, value: event.target.value }))}
             className="min-h-40"
+            required
           />
 
           <Textarea

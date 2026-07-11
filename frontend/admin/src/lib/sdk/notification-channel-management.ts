@@ -220,7 +220,7 @@ export const useDeleteNotificationChannel = <TError = DeleteNotificationChannel4
 }
 
 /**
- * @summary 获取当前组织告警渠道列表
+ * @summary 获取当前工作空间告警渠道列表
  */
 export const listNotificationChannels = async (params?: ListNotificationChannelsParams, options?: RequestInit): Promise<PageResponseNotificationChannelResponse> => {
 
@@ -291,7 +291,7 @@ export function useListNotificationChannels<TData = Awaited<ReturnType<typeof li
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 获取当前组织告警渠道列表
+ * @summary 获取当前工作空间告警渠道列表
  */
 
 export function useListNotificationChannels<TData = Awaited<ReturnType<typeof listNotificationChannels>>, TError = ListNotificationChannels400 | ListNotificationChannels500>(

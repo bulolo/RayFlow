@@ -1,0 +1,305 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { ArrowLeft, FileCode2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  type FlinkJobTemplateRequest,
+  type FlinkJobTemplateResponse,
+  useCreateFlinkJobTemplate,
+  useDeleteFlinkJobTemplate,
+  useListFlinkJobTemplates,
+  useUpdateFlinkJobTemplate,
+} from '@/shared/api/generated';
+import { Badge, Button, ConfirmModal, Field, SelectField, SectionCard, SectionHeader, SqlCodeEditor } from '@/components/ui';
+import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
+import { getErrorMessage } from '@/lib/error-message';
+
+type TemplateForm = Required<Pick<FlinkJobTemplateRequest, 'templateName' | 'templateCategory' | 'content'>> &
+  Omit<FlinkJobTemplateRequest, 'templateName' | 'templateCategory' | 'content'>;
+
+const emptyTemplateForm: TemplateForm = {
+  content: '',
+  description: '',
+  jobTags: '',
+  sortOrder: 100,
+  status: 'ACTIVE',
+  templateCategory: '',
+  templateName: '',
+};
+
+function templateToForm(template: FlinkJobTemplateResponse): TemplateForm {
+  return {
+    content: template.content ?? '',
+    description: template.description ?? '',
+    jobTags: template.jobTags ?? '',
+    sortOrder: template.sortOrder ?? 100,
+    status: template.status ?? 'ACTIVE',
+    templateCategory: template.templateCategory ?? '',
+    templateName: template.templateName ?? '',
+  };
+}
+
+function statusTone(status?: string): 'success' | 'neutral' {
+  return status === 'ACTIVE' ? 'success' : 'neutral';
+}
+
+function statusLabel(status?: string) {
+  return status === 'ACTIVE' ? '启用' : '停用';
+}
+
+export function PlatformJobTemplates() {
+  const [keyword, setKeyword] = useState('');
+  const [category, setCategory] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<FlinkJobTemplateResponse | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<FlinkJobTemplateResponse | null>(null);
+  const [form, setForm] = useState<TemplateForm>(emptyTemplateForm);
+
+  const templates = useListFlinkJobTemplates({
+    isPager: 1,
+    page,
+    size: pageSize,
+    keyword: keyword.trim() || undefined,
+    category: category || undefined,
+    sort: 'sortOrder',
+    order: 'asc',
+  });
+  const categoryTemplates = useListFlinkJobTemplates({
+    isPager: 0,
+    sort: 'templateCategory',
+    order: 'asc',
+  });
+  const createTemplate = useCreateFlinkJobTemplate();
+  const updateTemplate = useUpdateFlinkJobTemplate();
+  const deleteTemplate = useDeleteFlinkJobTemplate();
+
+  const rows = useMemo(() => templates.data?.list ?? [], [templates.data?.list]);
+  const categories = useMemo(
+    () => Array.from(new Set((categoryTemplates.data?.list ?? []).map((item) => item.templateCategory).filter((value): value is string => Boolean(value)))),
+    [categoryTemplates.data?.list],
+  );
+  const total = templates.data?.pagination?.total ?? rows.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const pageStart = total ? (page - 1) * pageSize + 1 : 0;
+  const pageEnd = Math.min(page * pageSize, total);
+
+  const templateNameError = form.templateName.trim() ? '' : '请输入模板名称';
+  const categoryError = form.templateCategory.trim() ? '' : '请输入模板分类';
+  const contentError = form.content.trim() ? '' : '请输入模板内容';
+  const canSubmit = !templateNameError && !categoryError && !contentError;
+  const saving = createTemplate.isPending || updateTemplate.isPending || deleteTemplate.isPending;
+
+  function openCreate() {
+    setEditing(null);
+    setForm(emptyTemplateForm);
+    setFormOpen(true);
+  }
+
+  function openEdit(template: FlinkJobTemplateResponse) {
+    setEditing(template);
+    setForm(templateToForm(template));
+    setFormOpen(true);
+  }
+
+  function closeForm() {
+    setFormOpen(false);
+    setEditing(null);
+    setForm(emptyTemplateForm);
+  }
+
+  async function handleSubmit() {
+    if (!canSubmit) return;
+    try {
+      if (editing?.id) {
+        await updateTemplate.mutateAsync({ id: editing.id, data: form });
+        toast.success(`模板「${form.templateName}」已保存`);
+      } else {
+        await createTemplate.mutateAsync({ data: form });
+        toast.success(`模板「${form.templateName}」已创建`);
+      }
+      closeForm();
+      await templates.refetch();
+    } catch (error) {
+      toast.error(getErrorMessage(error, editing ? '保存作业模板失败' : '创建作业模板失败'));
+    }
+  }
+
+  async function handleDelete() {
+    if (!pendingDelete?.id) return;
+    try {
+      await deleteTemplate.mutateAsync({ id: pendingDelete.id });
+      toast.success(`模板「${pendingDelete.templateName ?? pendingDelete.id}」已删除`);
+      setPendingDelete(null);
+      await templates.refetch();
+    } catch (error) {
+      toast.error(getErrorMessage(error, '删除作业模板失败'));
+    }
+  }
+
+  return (
+    <div className="max-w-6xl space-y-6">
+      <SectionHeader
+        title={formOpen ? (editing ? '编辑 SQL 模板' : '新增 SQL 模板') : 'SQL 模板'}
+        description={formOpen ? '维护模板分类和 SQL 内容。' : '按分类维护新建 Flink 作业时可套用的 SQL 模板。'}
+        action={
+          formOpen ? (
+            <Button onClick={closeForm} className="h-9 px-4 text-xs font-bold">
+              <ArrowLeft className="h-4 w-4" />
+              返回列表
+            </Button>
+          ) : (
+            <Button variant="primary" onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              新增模板
+            </Button>
+          )
+        }
+      />
+
+      {formOpen ? (
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="space-y-6">
+            <SectionCard title="基础信息">
+              <div className="grid gap-4 p-5 md:grid-cols-2">
+                <Field label="模板名称" value={form.templateName} required error={templateNameError} onChange={(event) => setForm((current) => ({ ...current, templateName: event.target.value }))} />
+                <Field label="模板分类" placeholder="例如：Paimon 批式" value={form.templateCategory} required error={categoryError} onChange={(event) => setForm((current) => ({ ...current, templateCategory: event.target.value }))} />
+                <Field label="标签" placeholder="batch,paimon,quickstart" value={form.jobTags ?? ''} onChange={(event) => setForm((current) => ({ ...current, jobTags: event.target.value }))} />
+                <Field label="排序" type="number" value={String(form.sortOrder ?? 100)} onChange={(event) => setForm((current) => ({ ...current, sortOrder: Number(event.target.value) || 100 }))} />
+                <SelectField label="状态" value={form.status ?? 'ACTIVE'} required onValueChange={(value) => setForm((current) => ({ ...current, status: value }))} options={[{ label: '启用', value: 'ACTIVE' }, { label: '停用', value: 'INACTIVE' }]} />
+                <div className="md:col-span-2">
+                  <Field label="描述" value={form.description ?? ''} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
+                </div>
+              </div>
+            </SectionCard>
+
+            <SectionCard title="模板内容">
+              <div className="p-5">
+                <div className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  SQL 内容
+                  <span className="text-rose-500">*</span>
+                </div>
+                <div className="h-[420px] overflow-hidden rounded-lg border border-border bg-slate-950">
+                  <SqlCodeEditor
+                    content={form.content}
+                    onChange={(content) => setForm((current) => ({ ...current, content }))}
+                    placeholder="-- 编写 Flink SQL 模板"
+                  />
+                </div>
+                {contentError ? <span className="mt-1.5 block text-[11px] font-medium text-rose-600">{contentError}</span> : null}
+              </div>
+            </SectionCard>
+
+            <div className="flex justify-end gap-2">
+              <Button onClick={closeForm} className="h-9 px-4 text-xs font-bold">取消</Button>
+              <Button variant="primary" onClick={() => void handleSubmit()} disabled={saving || !canSubmit} className="h-9 px-4 text-xs font-bold shadow-sm">
+                {editing ? '保存' : '创建'}
+              </Button>
+            </div>
+          </div>
+
+          <section className="rounded-lg border border-primary/15 bg-primary/5 p-5">
+            <div className="flex items-start gap-3">
+              <FileCode2 className="mt-0.5 h-4.5 w-4.5 text-primary" />
+              <div>
+                <div className="text-sm font-bold text-slate-900">模板分类建议</div>
+                <p className="mt-1 text-xs leading-5 text-slate-600">
+                  建议按技术域和用途分类，例如 Paimon 入湖、Paimon 汇总、Kafka Source、维表 Join。作业类型、运行模式、部署模式和提交通道仍在新建作业时选择。
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-3 md:grid-cols-[1fr_220px]">
+            <TableToolbar
+              onSearchChange={(value) => {
+                setKeyword(value);
+                setPage(1);
+              }}
+              searchPlaceholder="搜索模板名称、分类或标签"
+              searchValue={keyword}
+            />
+            <SelectField
+              label="分类筛选"
+              value={category}
+              onValueChange={(value) => {
+                setCategory(value);
+                setPage(1);
+              }}
+              options={[{ label: '全部分类', value: '' }, ...categories.map((item) => ({ label: item, value: item }))]}
+            />
+          </div>
+
+          <SectionCard title="模板列表">
+            <TableShell className="rounded-none border-0 shadow-none">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
+                  <tr>
+                    <th className="px-5 py-3 font-semibold">模板</th>
+                    <th className="px-5 py-3 font-semibold">分类</th>
+                    <th className="px-5 py-3 font-semibold">状态</th>
+                    <th className="px-5 py-3 text-right font-semibold">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.length ? (
+                    rows.map((template) => (
+                      <tr key={template.id} className="border-b border-border-subtle last:border-0">
+                        <td className="px-5 py-3">
+                          <div className="font-semibold text-foreground">{template.templateName ?? '-'}</div>
+                          <div className="mt-1 max-w-md truncate text-xs text-muted-foreground">{template.description || template.jobTags || '-'}</div>
+                        </td>
+                        <td className="px-5 py-3 text-muted-foreground">{template.templateCategory ?? '-'}</td>
+                        <td className="px-5 py-3"><Badge tone={statusTone(template.status)}>{statusLabel(template.status)}</Badge></td>
+                        <td className="px-5 py-3">
+                          <div className="flex justify-end gap-1.5">
+                            <Button size="icon" variant="secondary" className="h-8 w-8" title="编辑" onClick={() => openEdit(template)}>
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button size="icon" variant="ghost" className="h-8 w-8" title="删除" onClick={() => setPendingDelete(template)}>
+                              <Trash2 className="h-4 w-4 text-rose-500" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <TableEmpty colSpan={4} message="暂无作业模板，新增后会在新建 Flink 作业弹窗中按分类展示。" />
+                  )}
+                </tbody>
+              </table>
+            </TableShell>
+            <TablePagination
+              disabled={templates.isFetching}
+              end={pageEnd}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+              page={page}
+              pageCount={pageCount}
+              pageSize={pageSize}
+              start={pageStart}
+              total={total}
+            />
+          </SectionCard>
+        </>
+      )}
+
+      <ConfirmModal
+        open={Boolean(pendingDelete)}
+        title="删除作业模板"
+        description={`删除后将移除模板「${pendingDelete?.templateName ?? ''}」。`}
+        confirmLabel="删除"
+        tone="danger"
+        onClose={() => setPendingDelete(null)}
+        onConfirm={() => void handleDelete()}
+      />
+    </div>
+  );
+}

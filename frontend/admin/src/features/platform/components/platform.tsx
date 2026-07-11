@@ -1,14 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { Building2, Info, Server, ShieldCheck } from 'lucide-react';
+import { Building2, FileCode2, Info, Server, ShieldCheck } from 'lucide-react';
+import { PlatformJobTemplates } from './platform-job-templates';
 import { PlatformRuntimes } from './platform-runtimes';
 import { PlatformSystemInfo } from './platform-system-info';
 import { Tenants } from './tenants';
 import { useUIStore } from '@/stores/ui-store';
 import { SettingsShell, type SettingsTab } from '@/components/layout/settings-shell';
 
-type PlatformTabKey = 'system' | 'tenants' | 'clusters';
+type PlatformTabKey = 'system' | 'tenants' | 'clusters' | 'jobTemplates';
 
 const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
   {
@@ -20,8 +21,8 @@ const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
   },
   {
     key: 'tenants',
-    label: '组织管理',
-    description: '组织开通、状态维护与租户生命周期管理',
+    label: '工作空间',
+    description: '工作空间开通、状态维护与成员入口管理',
     group: '资源',
     icon: Building2,
   },
@@ -31,6 +32,13 @@ const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
     description: '平台共享 Flink 运行时查看与连通性巡检',
     group: '资源',
     icon: Server,
+  },
+  {
+    key: 'jobTemplates',
+    label: '作业模板',
+    description: '新建 Flink 作业时可套用的分类模板',
+    group: '资源',
+    icon: FileCode2,
   },
 ];
 
@@ -53,6 +61,7 @@ export function Platform() {
       {activeTab === 'system' && <PlatformSystemInfo />}
       {activeTab === 'tenants' && <Tenants />}
       {activeTab === 'clusters' && <PlatformRuntimes />}
+      {activeTab === 'jobTemplates' && <PlatformJobTemplates />}
     </SettingsShell>
   );
 }

@@ -30,7 +30,7 @@ public class NotificationChannelController {
 
     private final NotificationChannelService notificationChannelService;
 
-    @Operation(summary = "获取当前组织告警渠道列表", operationId = "listNotificationChannels")
+    @Operation(summary = "获取当前工作空间告警渠道列表", operationId = "listNotificationChannels")
     @GetMapping
     public R<PageResponse<NotificationChannelResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,

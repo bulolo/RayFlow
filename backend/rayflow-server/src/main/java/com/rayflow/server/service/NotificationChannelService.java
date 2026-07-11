@@ -227,7 +227,7 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
     }
 
     /**
-     * 发送租户级别的告警消息到所有启用的告警渠道中
+     * 发送工作空间级别的告警消息到所有启用的告警渠道中
      */
     public void sendAlertForTenant(Long tenantId, String title, String content) {
         List<NotificationChannel> enabledChannels = lambdaQuery()

@@ -16,8 +16,7 @@ public class UserCreateRequest {
     @Size(max = 64, message = "用户名不能超过 64 字符")
     private String username;
 
-    @NotBlank(message = "密码不能为空")
-    @Size(min = 8, max = 128, message = "密码长度必须在 8 到 128 字符之间")
+    @Size(max = 128, message = "密码不能超过 128 字符")
     private String password;
 
     @Size(max = 64, message = "昵称不能超过 64 字符")
@@ -27,7 +26,7 @@ public class UserCreateRequest {
     @Size(max = 128, message = "邮箱不能超过 128 字符")
     private String email;
 
-    /** 租户角色: ADMIN / MEMBER */
+    /** 工作空间角色: ADMIN / MEMBER */
     @Pattern(regexp = "ADMIN|MEMBER", message = "角色不合法")
     private String role = "MEMBER";
 

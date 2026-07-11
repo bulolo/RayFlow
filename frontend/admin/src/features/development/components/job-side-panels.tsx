@@ -376,7 +376,8 @@ export function VersionsPanel({
       titleExtra={imageLogDialog?.status ? <Badge tone="success">{imageLogDialog.status}</Badge> : null}
       showSubmit={false}
       cancelLabel="关闭"
-      className="h-[82vh] max-w-5xl"
+      size="xl"
+      className="h-[82vh]"
       bodyClassName="overflow-hidden p-0"
     >
       <div className="flex h-full min-h-0 flex-col">
@@ -788,7 +789,8 @@ function ExecutionLogModal({
       titleExtra={<Badge tone={statusTone(row?.status)}>{statusMeta?.label || row?.status || '未知'}</Badge>}
       showSubmit={false}
       cancelLabel="关闭"
-      className="h-[86vh] max-w-6xl"
+      size="wide"
+      className="h-[86vh]"
       bodyClassName="overflow-hidden p-0"
     >
       <div className="flex h-full min-h-0 flex-col">
@@ -966,7 +968,7 @@ export function SettingsPanel({
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
       <div className="mb-3 border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">作业参数配置</div>
       <div className="space-y-3">
-        <Field label="作业名称" value={draft.jobName ?? ''} onChange={(event) => onChange({ ...draft, jobName: event.target.value })} />
+        <Field label="作业名称" value={draft.jobName ?? ''} onChange={(event) => onChange({ ...draft, jobName: event.target.value })} required error={!draft.jobName?.trim() ? '请输入作业名称' : undefined} />
         <SelectField
           label="所属目录"
           value={draft.jobGroup ?? ''}
@@ -976,6 +978,7 @@ export function SettingsPanel({
         <SelectField
           label="作业类型"
           value={draft.jobType ?? 'SQL'}
+          required
           onValueChange={(value) => {
             onChange({
               ...draft,
@@ -1024,6 +1027,7 @@ export function SettingsPanel({
         <SelectField
           label="部署模式"
           value={draft.executionMode ?? 'standalone'}
+          required
           onValueChange={(value) => {
             const selectedCluster = clusterList.find((cluster) => cluster.id === draft.clusterId);
             const keepCluster = selectedCluster ? isRuntimeAvailableForExecutionMode(selectedCluster, value) : true;
@@ -1043,6 +1047,7 @@ export function SettingsPanel({
           label="提交通道"
           value={normalizeSubmitType(draft.jobType ?? 'SQL', draft.executionMode ?? 'standalone', draft.submitType)}
           disabled={submitTypeOptions.length === 1}
+          required
           onValueChange={(value) => onChange({ ...draft, submitType: value })}
           options={submitTypeOptions}
         />
@@ -1054,8 +1059,10 @@ export function SettingsPanel({
             { label: '选择 Flink 运行时', value: '' },
             ...availableClusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') })),
           ]}
+          required
+          error={!draft.clusterId ? '请选择 Flink 运行时' : undefined}
         />
-        <Field label="并行度" type="number" value={String(draft.parallelism ?? 1)} onChange={(event) => onChange({ ...draft, parallelism: Number(event.target.value) || 1 })} />
+        <Field label="并行度" type="number" value={String(draft.parallelism ?? 1)} onChange={(event) => onChange({ ...draft, parallelism: Number(event.target.value) || 1 })} min={1} required />
         {draft.executionMode === 'k8s-application' ? (
           <div className="space-y-3 rounded-xl border border-border-subtle bg-slate-50/70 p-3">
             <div>

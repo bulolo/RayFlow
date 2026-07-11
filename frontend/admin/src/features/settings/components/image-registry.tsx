@@ -67,7 +67,9 @@ export function ImageRegistry() {
     return undefined;
   }, [imageRegistryQuery.data]);
 
-  const validConfig = config.registryUrl.trim();
+  const registryUrlError = config.registryUrl.trim() ? '' : 'Registry URL 不能为空';
+  const namespaceError = config.namespaceName.trim() ? '' : '命名空间不能为空';
+  const validConfig = !registryUrlError && !namespaceError;
 
   async function persist(nextConfig: ImageRegistryConfig) {
     const normalized: ImageRegistryConfig = {
@@ -118,10 +120,31 @@ export function ImageRegistry() {
       <SectionCard title={`镜像仓库 / ${config.enabled ? '启用' : '停用'} / ${config.registryUrl || '-'}`}>
         <div className="grid gap-4 p-5 md:grid-cols-2">
           <div className="md:col-span-2">
-            <Field label="Registry URL" value={config.registryUrl} onChange={(event) => setConfig({ ...config, registryUrl: event.target.value })} placeholder="https://registry.example.com" />
+            <Field
+              label="Registry URL"
+              value={config.registryUrl}
+              error={registryUrlError}
+              hint="填写仓库服务地址，不包含具体镜像名称。"
+              required
+              onChange={(event) => setConfig({ ...config, registryUrl: event.target.value })}
+              placeholder="https://registry.example.com"
+            />
           </div>
-          <Field label="命名空间 / 项目" value={config.namespaceName} onChange={(event) => setConfig({ ...config, namespaceName: event.target.value })} placeholder="rayflow" />
-          <Field label="用户名" value={config.username} onChange={(event) => setConfig({ ...config, username: event.target.value })} placeholder="robot$rayflow" />
+          <Field
+            label="命名空间 / 项目"
+            value={config.namespaceName}
+            error={namespaceError}
+            required
+            onChange={(event) => setConfig({ ...config, namespaceName: event.target.value })}
+            placeholder="rayflow"
+          />
+          <Field
+            label="用户名"
+            value={config.username}
+            hint="公开仓库或免认证仓库可以留空。"
+            onChange={(event) => setConfig({ ...config, username: event.target.value })}
+            placeholder="robot$rayflow"
+          />
           <div className="flex items-center justify-between rounded-lg border border-border-subtle bg-slate-50 px-4 py-3 md:col-span-2">
             <div>
               <div className="text-sm font-bold text-foreground">启用</div>

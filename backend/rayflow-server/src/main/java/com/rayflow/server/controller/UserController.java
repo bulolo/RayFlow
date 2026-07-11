@@ -27,9 +27,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 用户管理
+ * 工作空间成员管理
  */
-@Tag(name = "User Management")
+@Tag(name = "Workspace Member Management")
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
@@ -38,7 +38,7 @@ public class UserController {
     private final TenantUserService tenantUserService;
     private final TenantAccessService tenantAccessService;
 
-    @Operation(summary = "获取用户列表", operationId = "listUsers")
+    @Operation(summary = "获取当前工作空间成员列表", operationId = "listUsers")
     @GetMapping
     public R<PageResponse<TenantUserResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,
@@ -58,7 +58,7 @@ public class UserController {
         return R.ok(PageResponse.fromPage(users));
     }
 
-    @Operation(summary = "创建用户", operationId = "createUser")
+    @Operation(summary = "添加工作空间成员", operationId = "createUser")
     @PostMapping
     @RequireTenantAdmin
     public R<Void> create(@Valid @RequestBody UserCreateRequest request) {
@@ -67,7 +67,7 @@ public class UserController {
         return R.ok();
     }
 
-    @Operation(summary = "更新用户", operationId = "updateUser")
+    @Operation(summary = "更新工作空间成员", operationId = "updateUser")
     @PutMapping("/{id}")
     @RequireTenantAdmin
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request) {
@@ -76,7 +76,7 @@ public class UserController {
         return R.ok();
     }
 
-    @Operation(summary = "删除用户", operationId = "deleteUser")
+    @Operation(summary = "移除工作空间成员", operationId = "deleteUser")
     @DeleteMapping("/{id}")
     @RequireTenantAdmin
     public R<Void> delete(@PathVariable Long id) {

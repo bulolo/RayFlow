@@ -28,7 +28,7 @@ export function HistoryVersionsModal({
       titleExtra={<span className="truncate rounded-md border border-border-subtle bg-slate-50 px-2 py-1 text-xs font-bold text-slate-500">{workflow.name}</span>}
       cancelLabel="关闭"
       showSubmit={false}
-      className="max-w-lg"
+      size="narrow"
       bodyClassName="p-6"
     >
       <div className="max-h-[320px] space-y-3 overflow-y-auto pr-1">
@@ -80,7 +80,7 @@ export function SaveVersionModal({
       title="保存新版本快照"
       submitLabel="保存并创建版本"
       onSubmit={onConfirm}
-      className="max-w-sm"
+      size="sm"
       bodyClassName="p-6"
     >
       <div className="space-y-4">

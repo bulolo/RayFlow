@@ -465,6 +465,10 @@ export function JobOpsView({
       toast.error('请输入 StreamPark 作业名称');
       return;
     }
+    if (!migrateClusterId) {
+      toast.error('请选择目标 Flink 运行时');
+      return;
+    }
     migrateMutation.mutate({
       jobName: migrateJobName.trim(),
       clusterId: migrateClusterId,
@@ -944,6 +948,7 @@ export function JobOpsView({
         submitLabel={migrateMutation.isPending ? '迁移中...' : '确认迁移'}
         onSubmit={handleMigrateSubmit}
         disabled={migrateMutation.isPending}
+        submitDisabled={migrateMutation.isPending || !migrateJobName.trim() || !migrateClusterId}
         bodyClassName="min-h-[320px]"
       >
         <div className="grid gap-4 py-2">
@@ -953,12 +958,15 @@ export function JobOpsView({
             value={migrateJobName}
             onChange={(e) => setMigrateJobName(e.target.value)}
             required
+            error={!migrateJobName.trim() ? '请输入 StreamPark 作业名称' : undefined}
           />
           <SelectField
             label="目标 Flink 运行时"
             value={migrateClusterId ? String(migrateClusterId) : ''}
             onValueChange={(val) => setMigrateClusterId(val ? Number(val) : undefined)}
             options={clusterOptions}
+            required
+            error={!migrateClusterId ? '请选择目标 Flink 运行时' : undefined}
           />
           <p className="text-xs text-slate-400 leading-normal">
             注意：迁移将自动从 StreamPark 中提取该作业的 SQL 内容、主类、依赖配置、并行度、动态参数配置等，并在本系统同步新建或覆盖更新对应作业，引用的变量也会同步复制。

@@ -119,7 +119,7 @@ export function PlatformRuntimes() {
     <div className="w-full space-y-6">
       <SectionHeader
         title="内置 Flink 运行时"
-        description="平台共享 Flink 运行时在此统一查看和巡检，租户侧只读引用，不在这里做日常编辑。"
+        description="平台共享 Flink 运行时在此统一查看和巡检，工作空间侧只读引用，不在这里做日常编辑。"
       />
       <SectionCard title="平台共享 Flink 运行时">
         <div className="p-5">

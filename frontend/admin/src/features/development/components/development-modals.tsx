@@ -5,6 +5,8 @@ import {
   type FlinkRuntimeResponse,
   type FlinkJobResponse,
   type FlinkJobRequest,
+  type FlinkJobTemplateResponse,
+  useListFlinkJobTemplates,
   useListNotificationChannels,
 } from '@/shared/api/generated';
 import { ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
@@ -94,6 +96,10 @@ export function DevelopmentModals({
 }) {
   const hasToken = useAuthStore((state) => state.authenticated);
   const channels = useListNotificationChannels({ isPager: 0 }, { query: { enabled: hasToken } });
+  const templates = useListFlinkJobTemplates(
+    { activeOnly: true, isPager: 0 },
+    { query: { enabled: hasToken && createOpen } },
+  );
   const channelOptions = useMemo(
     () => [
       { label: '不启用告警渠道', value: '' },
@@ -116,6 +122,19 @@ export function DevelopmentModals({
     [clusterList, newJob.executionMode],
   );
   const submitTypeOptions = buildSubmitTypeOptions(newJob.jobType ?? 'SQL', newJob.executionMode ?? 'standalone');
+  const templatesByCategory = useMemo(() => {
+    const grouped = new Map<string, FlinkJobTemplateResponse[]>();
+    for (const template of templates.data?.list ?? []) {
+      const category = template.templateCategory || '未分类';
+      grouped.set(category, [...(grouped.get(category) ?? []), template]);
+    }
+    return Array.from(grouped.entries());
+  }, [templates.data?.list]);
+  const newJobNameError = createOpen && !newJob.jobName?.trim() ? '请输入作业名称' : undefined;
+  const newJobClusterError = createOpen && !newJob.clusterId ? '请选择 Flink 运行时' : undefined;
+  const canCreateJob = Boolean(newJob.jobName?.trim() && newJob.clusterId);
+  const canEditGroup = Boolean(editGroupName.trim());
+  const canCreateGroup = Boolean(newGroupName.trim());
 
   function toggleAlertRule(rule: string) {
     const nextRules = new Set(alertRules);
@@ -127,11 +146,35 @@ export function DevelopmentModals({
     onNewJobChange({ ...newJob, alertRule: Array.from(nextRules).join(',') });
   }
 
+  function applyJobTemplate(template: FlinkJobTemplateResponse) {
+    onNewJobChange({
+      ...newJob,
+      content: template.content ?? newJob.content,
+    });
+  }
+
   return (
     <>
-      <Modal onOpenChange={onNewJobOpenChange} open={createOpen} submitLabel="创建" title="新建 Flink 作业" onSubmit={onCreateJob} disabled={submitPending}>
-        <div className="grid gap-3">
-          <Field label="作业名称" placeholder="flink-sql-demo" value={newJob.jobName ?? ''} onChange={(event) => onNewJobChange({ ...newJob, jobName: event.target.value })} />
+      <Modal
+        onOpenChange={onNewJobOpenChange}
+        open={createOpen}
+        submitLabel="创建"
+        title="新建 Flink 作业"
+        onSubmit={onCreateJob}
+        disabled={submitPending}
+        submitDisabled={submitPending || !canCreateJob}
+        size="xl"
+      >
+        <div className="grid gap-4">
+          <div className="grid gap-3 md:grid-cols-2">
+          <Field
+            label="作业名称"
+            placeholder="flink-sql-demo"
+            value={newJob.jobName ?? ''}
+            onChange={(event) => onNewJobChange({ ...newJob, jobName: event.target.value })}
+            required
+            error={newJobNameError}
+          />
           <SelectField
             label="所属目录"
             value={newJob.jobGroup || ''}
@@ -140,10 +183,15 @@ export function DevelopmentModals({
           />
           <Field label="描述" placeholder="说明这个 Flink 作业的用途" value={newJob.description ?? ''} onChange={(event) => onNewJobChange({ ...newJob, description: event.target.value })} />
           <Field label="标签" placeholder="例如：demo,batch,paimon" value={newJob.jobTags ?? ''} onChange={(event) => onNewJobChange({ ...newJob, jobTags: event.target.value })} />
-          <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={newJob.docUrl ?? ''} onChange={(event) => onNewJobChange({ ...newJob, docUrl: event.target.value })} />
+          <div className="md:col-span-2">
+            <Field label="文档链接" placeholder="例如：https://docs.example.com/job-doc" value={newJob.docUrl ?? ''} onChange={(event) => onNewJobChange({ ...newJob, docUrl: event.target.value })} />
+          </div>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
           <SelectField
             label="作业类型"
             value={newJob.jobType}
+            required
             onValueChange={(value) => {
               onNewJobChange({
                 ...newJob,
@@ -162,6 +210,7 @@ export function DevelopmentModals({
             <SelectField
               label="运行模式"
               value={newJob.runtimeMode ?? 'STREAMING'}
+              required
               onValueChange={(value) => onNewJobChange({ ...newJob, runtimeMode: value })}
               options={[
                 { label: '流处理', value: 'STREAMING' },
@@ -172,6 +221,7 @@ export function DevelopmentModals({
           <SelectField
             label="部署模式"
             value={newJob.executionMode ?? 'standalone'}
+            required
             onValueChange={(value) => {
               const selectedCluster = clusterList.find((cluster) => cluster.id === newJob.clusterId);
               const keepCluster = selectedCluster ? isRuntimeAvailableForExecutionMode(selectedCluster, value) : true;
@@ -187,10 +237,13 @@ export function DevelopmentModals({
               { label: 'K8s Application', value: 'k8s-application' },
             ]}
           />
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
           <SelectField
             label="提交通道"
             value={normalizeSubmitType(newJob.jobType ?? 'SQL', newJob.executionMode ?? 'standalone', newJob.submitType)}
             disabled={submitTypeOptions.length === 1}
+            required
             onValueChange={(value) => onNewJobChange({ ...newJob, submitType: value })}
             options={submitTypeOptions}
           />
@@ -199,6 +252,8 @@ export function DevelopmentModals({
             value={String(newJob.clusterId ?? '')}
             onValueChange={(value) => onNewJobChange({ ...newJob, clusterId: Number(value) || undefined })}
             options={[{ label: '选择 Flink 运行时', value: '' }, ...availableClusterList.map((cluster) => ({ label: cluster.clusterName ?? '-', value: String(cluster.id ?? '') }))]}
+            required
+            error={newJobClusterError}
           />
           <SelectField
             label="告警通知渠道"
@@ -213,6 +268,7 @@ export function DevelopmentModals({
             }}
             options={channelOptions}
           />
+          </div>
           {newJob.alertChannelId ? (
             <div>
               <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">告警策略</div>
@@ -235,12 +291,53 @@ export function DevelopmentModals({
               </div>
             </div>
           ) : null}
+          <div className="border-t border-border-subtle pt-3">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold text-foreground">作业模板</div>
+                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">套用模板只会填充 SQL 内容，不会修改作业名称、目录、运行时或其他配置。</div>
+              </div>
+            </div>
+            {templatesByCategory.length ? (
+              <div className="space-y-3">
+                {templatesByCategory.map(([category, categoryTemplates]) => (
+                  <div key={category}>
+                    <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{category}</div>
+                    <div className="grid gap-2 md:grid-cols-3">
+                      {categoryTemplates.map((template) => (
+                        <button
+                          key={template.id ?? `${category}-${template.templateName}`}
+                          type="button"
+                          onClick={() => applyJobTemplate(template)}
+                          className="rounded-lg border border-border bg-white p-3 text-left transition hover:border-primary/30 hover:bg-primary/5"
+                        >
+                          <div className="text-xs font-bold text-slate-900">{template.templateName}</div>
+                          <div className="mt-1 min-h-10 text-[11px] leading-5 text-muted-foreground">{template.description || '点击后填充 SQL 内容'}</div>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {template.jobTags ? (
+                              <span className="inline-flex max-w-[9rem] truncate rounded bg-primary/8 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+                                {template.jobTags}
+                              </span>
+                            ) : null}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-dashed border-border-subtle bg-slate-50/70 px-4 py-6 text-center text-xs font-medium text-muted-foreground">
+                暂无启用模板，可在平台管理的作业模板中维护。
+              </div>
+            )}
+          </div>
         </div>
       </Modal>
 
-      <Modal onOpenChange={onEditGroupOpenChange} open={editGroupOpen} submitLabel="保存" title="编辑目录" onSubmit={onEditGroup} disabled={updatePending}>
+      <Modal onOpenChange={onEditGroupOpenChange} open={editGroupOpen} submitLabel="保存" title="编辑目录" onSubmit={onEditGroup} disabled={updatePending} submitDisabled={updatePending || !canEditGroup}>
         <div className="grid gap-3">
-          <Field label="目录名称" placeholder="etl" value={editGroupName} onChange={(event) => onEditGroupNameChange(event.target.value)} />
+          <Field label="目录名称" placeholder="etl" value={editGroupName} onChange={(event) => onEditGroupNameChange(event.target.value)} required error={editGroupOpen && !editGroupName.trim() ? '请输入目录名称' : undefined} />
           <SelectField
             label="上级目录"
             value={editGroupParent}
@@ -250,10 +347,10 @@ export function DevelopmentModals({
         </div>
       </Modal>
 
-      <Modal onOpenChange={onNewGroupOpenChange} open={createGroupOpen} submitLabel="创建目录" title="新建作业目录" onSubmit={onCreateGroup}>
+      <Modal onOpenChange={onNewGroupOpenChange} open={createGroupOpen} submitLabel="创建目录" title="新建作业目录" onSubmit={onCreateGroup} submitDisabled={!canCreateGroup}>
         <div className="grid gap-3">
           <SelectField label="父目录" value={newGroupParent} onValueChange={onNewGroupParentChange} options={[{ label: '根目录', value: '' }, ...groupOptions.map((group) => ({ label: group, value: group }))]} />
-          <Field label="目录名称" placeholder="ods" value={newGroupName} onChange={(event) => onNewGroupNameChange(event.target.value)} />
+          <Field label="目录名称" placeholder="ods" value={newGroupName} onChange={(event) => onNewGroupNameChange(event.target.value)} required error={createGroupOpen && !newGroupName.trim() ? '请输入目录名称' : undefined} />
         </div>
       </Modal>
 

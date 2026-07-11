@@ -64,7 +64,7 @@ export const getListMyTenantsUrl = (params?: ListMyTenantsParams,) => {
 }
 
 /**
- * @summary 获取当前用户的组织列表
+ * @summary 获取当前用户的工作空间列表
  */
 export const listMyTenants = async (params?: ListMyTenantsParams, options?: RequestInit): Promise<PageResponseTenantResponse> => {
 
@@ -135,7 +135,7 @@ export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 获取当前用户的组织列表
+ * @summary 获取当前用户的工作空间列表
  */
 
 export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants500>(

@@ -55,7 +55,7 @@ public class TenantAccessService {
     }
 
     /**
-     * 校验当前登录用户是否可以访问指定组织。
+     * 校验当前登录用户是否可以访问指定工作空间。
      *
      * 该方法不依赖 X-Tenant-Slug，适用于浏览器直接打开的新页面或其静态资源请求。
      */
@@ -75,7 +75,7 @@ public class TenantAccessService {
         Tenant tenant = requireCurrentTenant();
         TenantUser membership = tenantUserService.getRequiredMembership(tenant.getId(), user.getId());
         if (!TenantRole.ADMIN.equalsIgnoreCase(membership.getTenantRole())) {
-            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "仅组织管理员可管理 Flink 运行时");
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "仅工作空间管理员可管理 Flink 运行时");
         }
     }
 }

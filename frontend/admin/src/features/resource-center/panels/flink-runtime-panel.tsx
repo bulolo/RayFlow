@@ -494,11 +494,16 @@ function FlinkRuntimeFormModal({
 }) {
   const isKubernetes = form.clusterType === 'kubernetes';
   const isKubernetesApplication = isKubernetes;
+  const canSubmit = Boolean(
+    form.clusterName.trim() &&
+    (isKubernetes ? form.namespaceName?.trim() && form.image?.trim() : form.address?.trim()),
+  );
   const [k8sConfigTab, setK8sConfigTab] = useState<'kubeConfig' | 'podTemplate'>('kubeConfig');
   return (
     <Modal
-      className="w-[min(56rem,calc(100vw-2rem))] max-w-none"
+      size="xl"
       disabled={disabled}
+      submitDisabled={disabled || !canSubmit}
       onOpenChange={onOpenChange}
       open={open}
       submitLabel={submitLabel}
@@ -506,7 +511,7 @@ function FlinkRuntimeFormModal({
       onSubmit={onSubmit}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="名称" value={form.clusterName} onChange={(event) => onFormChange({ ...form, clusterName: event.target.value })} placeholder="flink-dev" />
+        <Field label="名称" value={form.clusterName} onChange={(event) => onFormChange({ ...form, clusterName: event.target.value })} placeholder="flink-dev" required error={open && !form.clusterName.trim() ? '请输入运行时名称' : undefined} />
         <SelectField
           label="类型"
           value={form.clusterType ?? 'standalone'}
@@ -522,6 +527,7 @@ function FlinkRuntimeFormModal({
             { label: 'Standalone', value: 'standalone' },
             { label: 'Kubernetes', value: 'kubernetes' },
           ]}
+          required
         />
         {isKubernetes ? (
           <SelectField
@@ -531,11 +537,12 @@ function FlinkRuntimeFormModal({
             options={[
               { label: 'Application (Operator)', value: 'application' },
             ]}
+            required
           />
         ) : null}
         {!isKubernetesApplication ? (
           <>
-            <Field label="REST 地址" value={form.address ?? ''} onChange={(event) => onFormChange({ ...form, address: event.target.value })} placeholder="http://flink-jobmanager:8081" />
+            <Field label="REST 地址" value={form.address ?? ''} onChange={(event) => onFormChange({ ...form, address: event.target.value })} placeholder="http://flink-jobmanager:8081" required error={open && !form.address?.trim() ? '请输入 REST 地址' : undefined} />
             <Field label="SQL Gateway" value={form.gatewayAddress ?? ''} onChange={(event) => onFormChange({ ...form, gatewayAddress: event.target.value })} placeholder="http://flink-sql-gateway:8083" />
           </>
         ) : (
@@ -548,15 +555,16 @@ function FlinkRuntimeFormModal({
               { label: 'NodePort', value: 'NODE_PORT' },
               { label: 'LoadBalancer', value: 'LOAD_BALANCER' },
             ]}
+            required
           />
         )}
         <Field label="默认并行度" type="number" value={form.defaultParallelism ? String(form.defaultParallelism) : ''} onChange={(event) => onFormChange({ ...form, defaultParallelism: Number(event.target.value) || undefined })} placeholder="1" />
         {isKubernetes ? (
           <>
-            <Field label="Namespace" value={form.namespaceName ?? ''} onChange={(event) => onFormChange({ ...form, namespaceName: event.target.value })} placeholder="default" />
+            <Field label="Namespace" value={form.namespaceName ?? ''} onChange={(event) => onFormChange({ ...form, namespaceName: event.target.value })} placeholder="default" required error={open && !form.namespaceName?.trim() ? '请输入 Namespace' : undefined} />
             <Field label="ServiceAccount" value={form.serviceAccount ?? ''} onChange={(event) => onFormChange({ ...form, serviceAccount: event.target.value })} placeholder="flink" />
             <div>
-              <Field label="镜像" value={form.image ?? ''} onChange={(event) => onFormChange({ ...form, image: event.target.value })} placeholder="flink:2.2.1" />
+              <Field label="镜像" value={form.image ?? ''} onChange={(event) => onFormChange({ ...form, image: event.target.value })} placeholder="flink:2.2.1" required error={open && !form.image?.trim() ? '请输入镜像' : undefined} />
               {(() => {
                 const ver = extractVersionFromImageTag(form.image);
                 return (

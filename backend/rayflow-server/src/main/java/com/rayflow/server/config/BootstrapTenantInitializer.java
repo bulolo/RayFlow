@@ -39,10 +39,10 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
 
         if (tenant == null) {
             tenant = new Tenant();
-            tenant.setTenantName("默认组织");
+            tenant.setTenantName("默认工作空间");
             tenant.setTenantSlug("default");
             tenant.setStatus(ResourceStatus.ACTIVE.value());
-            tenant.setDescription("系统初始化默认组织");
+            tenant.setDescription("系统初始化默认工作空间");
             applyInitialDefaults(tenant);
             tenantService.save(tenant);
             log.info("Bootstrap default tenant created");

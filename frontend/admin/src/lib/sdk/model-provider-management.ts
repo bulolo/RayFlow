@@ -65,7 +65,7 @@ export const getGetModelProviderConfigUrl = () => {
 }
 
 /**
- * @summary 获取当前组织模型提供商配置
+ * @summary 获取当前工作空间模型提供商配置
  */
 export const getModelProviderConfig = async ( options?: RequestInit): Promise<ModelProviderConfigResponse> => {
 
@@ -136,7 +136,7 @@ export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getM
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 获取当前组织模型提供商配置
+ * @summary 获取当前工作空间模型提供商配置
  */
 
 export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig500>(
@@ -165,7 +165,7 @@ export const getUpdateModelProviderConfigUrl = () => {
 }
 
 /**
- * @summary 保存当前组织模型提供商配置
+ * @summary 保存当前工作空间模型提供商配置
  */
 export const updateModelProviderConfig = async (modelProviderConfigRequest: ModelProviderConfigRequest, options?: RequestInit): Promise<ModelProviderConfigResponse> => {
 
@@ -214,7 +214,7 @@ const {mutation: mutationOptions} = options ?
     export type UpdateModelProviderConfigMutationError = UpdateModelProviderConfig400 | UpdateModelProviderConfig500
 
     /**
- * @summary 保存当前组织模型提供商配置
+ * @summary 保存当前工作空间模型提供商配置
  */
 export const useUpdateModelProviderConfig = <TError = UpdateModelProviderConfig400 | UpdateModelProviderConfig500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, }

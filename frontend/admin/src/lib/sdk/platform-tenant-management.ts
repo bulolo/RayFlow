@@ -70,7 +70,7 @@ export const getUpdatePlatformTenantUrl = (id: number,) => {
 }
 
 /**
- * @summary 更新平台组织
+ * @summary 更新平台工作空间
  */
 export const updatePlatformTenant = async (id: number,
     tenantRequest: TenantRequest, options?: RequestInit): Promise<TenantResponse> => {
@@ -120,7 +120,7 @@ const {mutation: mutationOptions} = options ?
     export type UpdatePlatformTenantMutationError = UpdatePlatformTenant400 | UpdatePlatformTenant500
 
     /**
- * @summary 更新平台组织
+ * @summary 更新平台工作空间
  */
 export const useUpdatePlatformTenant = <TError = UpdatePlatformTenant400 | UpdatePlatformTenant500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformTenant>>, TError,{id: number;data: TenantRequest}, TContext>, }
@@ -141,7 +141,7 @@ export const useUpdatePlatformTenant = <TError = UpdatePlatformTenant400 | Updat
 }
 
 /**
- * @summary 删除平台组织
+ * @summary 删除平台工作空间
  */
 export const deletePlatformTenant = async (id: number, options?: RequestInit): Promise<DeletePlatformTenant200> => {
 
@@ -190,7 +190,7 @@ const {mutation: mutationOptions} = options ?
     export type DeletePlatformTenantMutationError = DeletePlatformTenant400 | DeletePlatformTenant500
 
     /**
- * @summary 删除平台组织
+ * @summary 删除平台工作空间
  */
 export const useDeletePlatformTenant = <TError = DeletePlatformTenant400 | DeletePlatformTenant500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformTenant>>, TError,{id: number}, TContext>, }
@@ -218,7 +218,7 @@ export const useDeletePlatformTenant = <TError = DeletePlatformTenant400 | Delet
 }
 
 /**
- * @summary 获取平台组织列表
+ * @summary 获取平台工作空间列表
  */
 export const listPlatformTenants = async (params?: ListPlatformTenantsParams, options?: RequestInit): Promise<PageResponseTenantResponse> => {
 
@@ -289,7 +289,7 @@ export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPla
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 获取平台组织列表
+ * @summary 获取平台工作空间列表
  */
 
 export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants500>(
@@ -318,7 +318,7 @@ export const getCreatePlatformTenantUrl = () => {
 }
 
 /**
- * @summary 创建平台组织
+ * @summary 开通平台工作空间
  */
 export const createPlatformTenant = async (tenantRequest: TenantRequest, options?: RequestInit): Promise<TenantResponse> => {
 
@@ -367,7 +367,7 @@ const {mutation: mutationOptions} = options ?
     export type CreatePlatformTenantMutationError = CreatePlatformTenant400 | CreatePlatformTenant500
 
     /**
- * @summary 创建平台组织
+ * @summary 开通平台工作空间
  */
 export const useCreatePlatformTenant = <TError = CreatePlatformTenant400 | CreatePlatformTenant500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlatformTenant>>, TError,{data: TenantRequest}, TContext>, }

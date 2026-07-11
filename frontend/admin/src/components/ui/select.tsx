@@ -25,10 +25,13 @@ interface SelectProps {
 
 export interface SelectFieldProps extends Omit<ComponentPropsWithoutRef<'button'>, 'onChange' | 'value'> {
   disabled?: boolean;
+  error?: string;
+  hint?: string;
   label: string;
   onValueChange: (value: string) => void;
   options: SelectOption[];
   placeholder?: string;
+  required?: boolean;
   value?: string;
 }
 
@@ -129,16 +132,22 @@ export function Select({
 
 export function SelectField({
   disabled,
+  error,
+  hint,
   label,
   onValueChange,
   options,
   placeholder,
+  required,
   value,
   ...props
 }: SelectFieldProps) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</span>
+      <span className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+        {label}
+        {required ? <span className="text-rose-500">*</span> : null}
+      </span>
       <Select
         className={props.className}
         disabled={disabled}
@@ -147,6 +156,8 @@ export function SelectField({
         placeholder={placeholder}
         value={value}
       />
+      {error ? <span className="mt-1.5 block text-[11px] font-medium text-rose-600">{error}</span> : null}
+      {!error && hint ? <span className="mt-1.5 block text-[11px] leading-5 text-muted-foreground">{hint}</span> : null}
     </label>
   );
 }

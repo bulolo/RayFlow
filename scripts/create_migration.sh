@@ -8,7 +8,7 @@ DESCRIPTION="${1:-}"
 
 if [[ ! "$CURRENT_BRANCH" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "❌ 当前分支不是版本分支: $CURRENT_BRANCH"
-  echo "💡 请在类似 0.0.3 的版本分支上创建 migration。"
+  echo "💡 请在类似 1.0.1 的版本分支上创建 migration。"
   exit 1
 fi
 

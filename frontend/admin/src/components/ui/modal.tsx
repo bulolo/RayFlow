@@ -1,14 +1,34 @@
+'use client';
+
 import { X } from 'lucide-react';
 import type React from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from './button';
 import { cn } from '@/lib/utils';
+
+export type ModalSize = 'sm' | 'compact' | 'narrow' | 'md' | 'lg' | 'xl' | 'wide' | 'fullscreen';
+
+const modalSizeClass: Record<ModalSize, string> = {
+  sm: 'max-w-sm',
+  compact: 'max-w-md',
+  narrow: 'max-w-lg',
+  md: 'max-w-2xl',
+  lg: 'max-w-3xl',
+  xl: 'max-w-4xl',
+  wide: 'max-w-6xl',
+  fullscreen: 'h-[92vh] max-w-[96vw]',
+};
 
 export interface ModalProps {
   children: React.ReactNode;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   cancelLabel?: string;
+  closeDisabled?: boolean;
+  description?: string;
   showSubmit?: boolean;
+  size?: ModalSize;
+  submitDisabled?: boolean;
   submitLabel?: string;
   submitClassName?: string;
   title: string;
@@ -22,10 +42,14 @@ export interface ModalProps {
 export function Modal({
   children,
   cancelLabel = '取消',
+  closeDisabled,
+  description,
   onOpenChange,
   open,
+  submitDisabled,
   submitLabel = '创建',
   submitClassName,
+  size = 'md',
   showSubmit = true,
   title,
   titleExtra,
@@ -34,23 +58,28 @@ export function Modal({
   className,
   bodyClassName,
 }: ModalProps) {
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
+  const closeBlocked = closeDisabled ?? disabled;
+  const submitBlocked = submitDisabled ?? disabled;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[4px]">
-      <div className={cn('flex max-h-[calc(100vh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-border-subtle bg-white shadow-[var(--shadow-modal)]', className)}>
-        <div className="flex h-14 shrink-0 items-center justify-between border-b border-border-subtle px-6">
-          <div className="flex min-w-0 items-center gap-2">
-            <h2 className="truncate text-base font-bold text-foreground">{title}</h2>
-            {titleExtra}
+  const modal = (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-[4px]">
+      <div className={cn('flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-white shadow-[var(--shadow-modal)]', modalSizeClass[size], className)}>
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border-subtle bg-white px-6 py-4">
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="truncate text-base font-bold text-foreground">{title}</h2>
+              {titleExtra}
+            </div>
+            {description ? <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground">{description}</p> : null}
           </div>
-          <button type="button" aria-label="关闭" className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-slate-100 hover:text-foreground" onClick={() => onOpenChange(false)} disabled={disabled}>
+          <button type="button" aria-label="关闭" className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition hover:bg-slate-100 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50" onClick={() => onOpenChange(false)} disabled={closeBlocked}>
             <X className="h-4 w-4" />
           </button>
         </div>
         <div className={cn('min-h-0 flex-1 overflow-y-auto p-6', bodyClassName)}>{children}</div>
-        <div className="flex shrink-0 justify-end gap-2 border-t border-border-subtle bg-slate-50/50 px-6 py-4">
-          <Button type="button" onClick={() => onOpenChange(false)} disabled={disabled}>
+        <div className="flex shrink-0 justify-end gap-2 border-t border-border-subtle bg-slate-50/80 px-6 py-4">
+          <Button type="button" onClick={() => onOpenChange(false)} disabled={closeBlocked}>
             {cancelLabel}
           </Button>
           {showSubmit ? (
@@ -58,7 +87,7 @@ export function Modal({
               type="button"
               variant="primary"
               onClick={onSubmit}
-              disabled={disabled}
+              disabled={submitBlocked}
               className={submitClassName}
             >
               {submitLabel}
@@ -68,4 +97,6 @@ export function Modal({
       </div>
     </div>
   );
+
+  return createPortal(modal, document.body);
 }

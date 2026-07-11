@@ -9,8 +9,8 @@ export function getStoredTenantSlug() {
 }
 
 export function getStoredTenantName() {
-  if (typeof window === 'undefined') return '默认组织';
-  return window.localStorage.getItem(TENANT_NAME_KEY) ?? '默认组织';
+  if (typeof window === 'undefined') return '默认工作空间';
+  return window.localStorage.getItem(TENANT_NAME_KEY) ?? '默认工作空间';
 }
 
 export function persistTenantSelection(tenant: TenantResponse | null) {
@@ -21,5 +21,5 @@ export function persistTenantSelection(tenant: TenantResponse | null) {
     return;
   }
   window.localStorage.setItem(TENANT_SLUG_KEY, tenant.tenantSlug ?? 'default');
-  window.localStorage.setItem(TENANT_NAME_KEY, tenant.tenantName ?? '默认组织');
+  window.localStorage.setItem(TENANT_NAME_KEY, tenant.tenantName ?? '默认工作空间');
 }

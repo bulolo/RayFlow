@@ -85,7 +85,10 @@ export function ModelProviders() {
     return undefined;
   }, [modelProviderQuery.data]);
 
-  const validConfig = config.baseUrl.trim() && config.defaultModel.trim();
+  const baseUrlError = config.baseUrl.trim() ? '' : 'Base URL 不能为空';
+  const defaultModelError = config.defaultModel.trim() ? '' : '默认模型不能为空';
+  const modelsError = config.models.trim() ? '' : '可用模型不能为空';
+  const validConfig = !baseUrlError && !defaultModelError && !modelsError;
 
   async function persist(nextConfig: ModelProviderConfig) {
     const normalized: ModelProviderConfig = {
@@ -137,7 +140,15 @@ export function ModelProviders() {
       <SectionCard title={`OpenAI 兼容接口 / ${config.enabled ? '启用' : '停用'} / ${config.defaultModel || '-'}`}>
         <div className="grid gap-4 p-5 md:grid-cols-2">
           <div className="md:col-span-2">
-            <Field label="Base URL" value={config.baseUrl} onChange={(event) => setConfig({ ...config, baseUrl: event.target.value })} placeholder="https://api.openai.com/v1" />
+            <Field
+              label="Base URL"
+              value={config.baseUrl}
+              error={baseUrlError}
+              hint="填写 OpenAI 兼容接口地址，通常以 /v1 结尾。"
+              required
+              onChange={(event) => setConfig({ ...config, baseUrl: event.target.value })}
+              placeholder="https://api.openai.com/v1"
+            />
           </div>
           <div className="md:col-span-2">
             <label className="block">
@@ -156,7 +167,14 @@ export function ModelProviders() {
               </div>
             </label>
           </div>
-          <Field label="默认模型" value={config.defaultModel} onChange={(event) => setConfig({ ...config, defaultModel: event.target.value })} placeholder="gpt-4.1-mini" />
+          <Field
+            label="默认模型"
+            value={config.defaultModel}
+            error={defaultModelError}
+            required
+            onChange={(event) => setConfig({ ...config, defaultModel: event.target.value })}
+            placeholder="gpt-4.1-mini"
+          />
           <div className="flex items-center justify-between rounded-lg border border-border-subtle bg-slate-50 px-4 py-3">
             <div>
               <div className="text-sm font-bold text-foreground">启用</div>
@@ -168,6 +186,8 @@ export function ModelProviders() {
             <Textarea
               label="可用模型"
               value={config.models}
+              error={modelsError}
+              required
               onChange={(event) => setConfig({ ...config, models: event.target.value })}
               placeholder="多个模型用逗号分隔，如 gpt-4.1-mini,text-embedding-3-large"
               rows={4}

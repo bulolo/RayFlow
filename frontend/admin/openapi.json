@@ -134,9 +134,9 @@
     "/api/users/{id}": {
       "put": {
         "tags": [
-          "User Management"
+          "Workspace Member Management"
         ],
-        "summary": "更新用户",
+        "summary": "更新工作空间成员",
         "operationId": "updateUser",
         "parameters": [
           {
@@ -194,9 +194,9 @@
       },
       "delete": {
         "tags": [
-          "User Management"
+          "Workspace Member Management"
         ],
-        "summary": "删除用户",
+        "summary": "移除工作空间成员",
         "operationId": "deleteUser",
         "parameters": [
           {
@@ -774,7 +774,7 @@
         "tags": [
           "Platform Tenant Management"
         ],
-        "summary": "更新平台组织",
+        "summary": "更新平台工作空间",
         "operationId": "updatePlatformTenant",
         "parameters": [
           {
@@ -834,7 +834,7 @@
         "tags": [
           "Platform Tenant Management"
         ],
-        "summary": "删除平台组织",
+        "summary": "删除平台工作空间",
         "operationId": "deletePlatformTenant",
         "parameters": [
           {
@@ -1160,7 +1160,7 @@
         "tags": [
           "Model Provider Management"
         ],
-        "summary": "获取当前组织模型提供商配置",
+        "summary": "获取当前工作空间模型提供商配置",
         "operationId": "getModelProviderConfig",
         "responses": {
           "400": {
@@ -1199,7 +1199,7 @@
         "tags": [
           "Model Provider Management"
         ],
-        "summary": "保存当前组织模型提供商配置",
+        "summary": "保存当前工作空间模型提供商配置",
         "operationId": "updateModelProviderConfig",
         "requestBody": {
           "content": {
@@ -1250,7 +1250,7 @@
         "tags": [
           "Image Registry Management"
         ],
-        "summary": "获取当前组织镜像仓库配置",
+        "summary": "获取当前工作空间镜像仓库配置",
         "operationId": "getImageRegistryConfig",
         "responses": {
           "400": {
@@ -1289,7 +1289,7 @@
         "tags": [
           "Image Registry Management"
         ],
-        "summary": "保存当前组织镜像仓库配置",
+        "summary": "保存当前工作空间镜像仓库配置",
         "operationId": "updateImageRegistryConfig",
         "requestBody": {
           "content": {
@@ -1983,6 +1983,168 @@
         }
       }
     },
+    "/api/flink/job-templates/{id}": {
+      "get": {
+        "tags": [
+          "Flink Job Template Management"
+        ],
+        "summary": "获取 Flink 作业模板详情",
+        "operationId": "getFlinkJobTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobTemplateResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Flink Job Template Management"
+        ],
+        "summary": "更新 Flink 作业模板",
+        "operationId": "updateFlinkJobTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlinkJobTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Flink Job Template Management"
+        ],
+        "summary": "删除 Flink 作业模板",
+        "operationId": "deleteFlinkJobTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/flink/jar-resources/{id}": {
       "get": {
         "tags": [
@@ -2150,7 +2312,7 @@
         "tags": [
           "Variable Management"
         ],
-        "summary": "获取当前组织变量列表",
+        "summary": "获取当前工作空间变量列表",
         "operationId": "listVariables",
         "parameters": [
           {
@@ -2270,9 +2432,9 @@
     "/api/users": {
       "get": {
         "tags": [
-          "User Management"
+          "Workspace Member Management"
         ],
-        "summary": "获取用户列表",
+        "summary": "获取当前工作空间成员列表",
         "operationId": "listUsers",
         "parameters": [
           {
@@ -2349,9 +2511,9 @@
       },
       "post": {
         "tags": [
-          "User Management"
+          "Workspace Member Management"
         ],
-        "summary": "创建用户",
+        "summary": "添加工作空间成员",
         "operationId": "createUser",
         "requestBody": {
           "content": {
@@ -3055,7 +3217,7 @@
         "tags": [
           "Platform Tenant Management"
         ],
-        "summary": "获取平台组织列表",
+        "summary": "获取平台工作空间列表",
         "operationId": "listPlatformTenants",
         "parameters": [
           {
@@ -3134,7 +3296,7 @@
         "tags": [
           "Platform Tenant Management"
         ],
-        "summary": "创建平台组织",
+        "summary": "开通平台工作空间",
         "operationId": "createPlatformTenant",
         "requestBody": {
           "content": {
@@ -3359,7 +3521,7 @@
         "tags": [
           "Notification Channel Management"
         ],
-        "summary": "获取当前组织告警渠道列表",
+        "summary": "获取当前工作空间告警渠道列表",
         "operationId": "listNotificationChannels",
         "parameters": [
           {
@@ -4798,6 +4960,171 @@
         }
       }
     },
+    "/api/flink/job-templates": {
+      "get": {
+        "tags": [
+          "Flink Job Template Management"
+        ],
+        "summary": "获取 Flink 作业模板列表",
+        "operationId": "listFlinkJobTemplates",
+        "parameters": [
+          {
+            "name": "isPager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "activeOnly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "sortOrder"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "asc"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseFlinkJobTemplateResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Flink Job Template Management"
+        ],
+        "summary": "创建 Flink 作业模板",
+        "operationId": "createFlinkJobTemplate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlinkJobTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/flink/jar-resources": {
       "get": {
         "tags": [
@@ -5112,7 +5439,7 @@
         "tags": [
           "Tenant Management"
         ],
-        "summary": "获取当前用户的组织列表",
+        "summary": "获取当前用户的工作空间列表",
         "operationId": "listMyTenants",
         "parameters": [
           {
@@ -7475,13 +7802,13 @@
             "type": "string"
           },
           "adminUsername": {
-            "maxLength": 64,
+            "maxLength": 128,
             "minLength": 0,
             "type": "string"
           },
           "adminPassword": {
             "maxLength": 128,
-            "minLength": 8,
+            "minLength": 0,
             "type": "string"
           },
           "adminNickname": {
@@ -8073,6 +8400,47 @@
           }
         }
       },
+      "FlinkJobTemplateRequest": {
+        "required": [
+          "content",
+          "templateCategory",
+          "templateName"
+        ],
+        "type": "object",
+        "properties": {
+          "templateName": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "templateCategory": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobTags": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "pattern": "ACTIVE|INACTIVE",
+            "type": "string"
+          }
+        }
+      },
       "FlinkJarResourceRequest": {
         "required": [
           "resourceName",
@@ -8113,7 +8481,6 @@
       },
       "UserCreateRequest": {
         "required": [
-          "password",
           "username"
         ],
         "type": "object",
@@ -8125,7 +8492,7 @@
           },
           "password": {
             "maxLength": 128,
-            "minLength": 8,
+            "minLength": 0,
             "type": "string"
           },
           "nickname": {
@@ -10249,6 +10616,59 @@
             "additionalProperties": {
               "type": "object"
             }
+          }
+        }
+      },
+      "FlinkJobTemplateResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "templateName": {
+            "type": "string"
+          },
+          "templateCategory": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "jobTags": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PageResponseFlinkJobTemplateResponse": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlinkJobTemplateResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
           }
         }
       },

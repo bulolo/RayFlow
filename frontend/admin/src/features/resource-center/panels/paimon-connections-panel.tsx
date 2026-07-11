@@ -278,7 +278,7 @@ export function PaimonConnectionsPanel() {
       <Modal
         bodyClassName="flex min-h-0 p-0"
         cancelLabel="关闭"
-        className="h-[92vh] max-w-[96vw]"
+        size="fullscreen"
         onOpenChange={(open) => {
           if (!open) setBrowsingCatalog(null);
         }}
@@ -816,19 +816,24 @@ function PaimonFormModal({
   submitLabel: string;
   title: string;
 }) {
+  const canSubmit = Boolean(form.catalogName.trim() && form.metastoreType?.trim() && form.warehouse.trim());
+
   return (
-    <Modal disabled={disabled} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
+    <Modal disabled={disabled} submitDisabled={disabled || !canSubmit} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
       <div className="grid gap-4 md:grid-cols-2">
         <Field
           label="Catalog 名称"
           value={form.catalogName}
           onChange={(event) => onFormChange({ ...form, catalogName: event.target.value })}
           placeholder="paimon"
+          required
+          error={open && !form.catalogName.trim() ? '请输入 Catalog 名称' : undefined}
         />
         <SelectField
           label="Metastore"
           value={form.metastoreType}
           onValueChange={(value) => onFormChange({ ...form, metastoreType: value })}
+          required
           options={[
             { label: 'filesystem', value: 'filesystem' },
             { label: 'hive', value: 'hive' },
@@ -842,6 +847,8 @@ function PaimonFormModal({
             value={form.warehouse}
             onChange={(event) => onFormChange({ ...form, warehouse: event.target.value })}
             placeholder="s3://rayflow-lake/paimon"
+            required
+            error={open && !form.warehouse.trim() ? '请输入 Warehouse' : undefined}
           />
         </div>
         <div className="md:col-span-2">
@@ -869,6 +876,7 @@ function PaimonFormModal({
           label="Path Style Access"
           value={form.s3PathStyleAccess}
           onValueChange={(value) => onFormChange({ ...form, s3PathStyleAccess: value })}
+          required
           options={[
             { label: 'true', value: 'true' },
             { label: 'false', value: 'false' },
@@ -878,6 +886,7 @@ function PaimonFormModal({
           label="状态"
           value={form.status}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
+          required
           options={[
             { label: '启用', value: 'ACTIVE' },
             { label: '停用', value: 'INACTIVE' },

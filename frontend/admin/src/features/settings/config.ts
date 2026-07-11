@@ -46,7 +46,7 @@ export type PermissionGroup = {
 
 export const PERMISSION_ROLES: PermissionRole[] = [
   { key: 'MEMBER', label: '成员', hint: '默认查看与日常操作' },
-  { key: 'ADMIN', label: '管理员', hint: '组织级配置与治理', locked: true },
+  { key: 'ADMIN', label: '管理员', hint: '工作空间配置与治理', locked: true },
 ];
 
 export const PERMISSION_GROUPS: PermissionGroup[] = [

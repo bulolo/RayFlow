@@ -140,6 +140,14 @@ CREATE TABLE IF NOT EXISTS rf_flink_job_execution (
     end_time        TIMESTAMP,
     duration        BIGINT,
     tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    runtime_cluster_id BIGINT,
+    operator_status_snapshot TEXT,
+    cleanup_status VARCHAR(32) NOT NULL DEFAULT 'NOT_REQUIRED',
+    cleanup_after TIMESTAMP,
+    cleanup_attempts INT NOT NULL DEFAULT 0,
+    cleanup_claimed_at TIMESTAMP,
+    cleanup_completed_at TIMESTAMP,
+    cleanup_error TEXT,
     created_by      BIGINT,
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -149,6 +157,11 @@ CREATE TABLE IF NOT EXISTS rf_flink_job_execution (
 CREATE INDEX IF NOT EXISTS idx_flink_job_execution_job
     ON rf_flink_job_execution(job_id, created_at DESC)
     WHERE deleted = 0;
+
+CREATE INDEX IF NOT EXISTS idx_flink_job_execution_cleanup
+    ON rf_flink_job_execution(cleanup_status, cleanup_after)
+    WHERE deleted = 0
+      AND cleanup_status IN ('PENDING', 'FAILED', 'CLEANING');
 
 CREATE TABLE IF NOT EXISTS rf_flink_job_version (
     id              BIGSERIAL PRIMARY KEY,
@@ -431,6 +444,21 @@ CREATE TABLE IF NOT EXISTS rf_flink_jar_resource (
     deleted                  INT          NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS rf_flink_job_template (
+    id                  BIGSERIAL PRIMARY KEY,
+    template_name       VARCHAR(128) NOT NULL,
+    template_category   VARCHAR(64)  NOT NULL,
+    description         VARCHAR(512),
+    job_tags            VARCHAR(512),
+    content             TEXT         NOT NULL,
+    sort_order          INT          NOT NULL DEFAULT 100,
+    status              VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
+    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted             INT          NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_user_username ON rf_user(username);
 CREATE INDEX IF NOT EXISTS idx_tenant_slug ON rf_tenant(tenant_slug);
 CREATE INDEX IF NOT EXISTS idx_tenant_user_tenant ON rf_tenant_user(tenant_id);
@@ -460,6 +488,9 @@ CREATE INDEX IF NOT EXISTS idx_scheduler_execution_log_tenant ON rf_scheduler_ex
 CREATE INDEX IF NOT EXISTS idx_model_provider_tenant ON rf_model_provider_config(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_image_registry_tenant ON rf_image_registry_config(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_flink_jar_resource_tenant ON rf_flink_jar_resource(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_flink_job_template_tenant_status
+    ON rf_flink_job_template(tenant_id, status, template_category, sort_order)
+    WHERE deleted = 0;
 CREATE INDEX IF NOT EXISTS idx_flink_job_version_build_task
     ON rf_flink_job_version(image_build_task_id)
     WHERE image_build_task_id IS NOT NULL AND deleted = 0;
@@ -473,6 +504,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_job_version ON rf_flink_job_version(j
 CREATE UNIQUE INDEX IF NOT EXISTS uk_model_provider_tenant ON rf_model_provider_config(tenant_id) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_image_registry_tenant ON rf_image_registry_config(tenant_id) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_jar_resource_name_version ON rf_flink_jar_resource(tenant_id, resource_name, resource_version) WHERE deleted = 0;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_job_template_tenant_category_name
+    ON rf_flink_job_template(tenant_id, template_category, template_name)
+    WHERE deleted = 0;
 
 UPDATE rf_flink_cluster
 SET
@@ -484,3 +518,465 @@ SET
 WHERE cluster_type = 'kubernetes'
   AND deployment_mode = 'application'
   AND deleted = 0;
+
+INSERT INTO rf_flink_job_template (
+    template_name,
+    template_category,
+    description,
+    job_tags,
+    content,
+    sort_order,
+    status,
+    tenant_id
+)
+SELECT
+    seed.template_name,
+    seed.template_category,
+    seed.description,
+    seed.job_tags,
+    seed.content,
+    seed.sort_order,
+    seed.status,
+    tenant.id
+FROM rf_tenant tenant
+CROSS JOIN (
+    VALUES
+    (
+        'Datagen 到 Print',
+        '基础演示',
+        '使用内置 datagen 生成用户事件并输出到 print，适合验证 SQL 作业链路。',
+        'datagen,print,streaming',
+        $sql$CREATE TEMPORARY TABLE source_user_events (
+  user_id BIGINT,
+  event_type STRING,
+  amount DECIMAL(10, 2),
+  event_time AS PROCTIME()
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '5',
+  'fields.user_id.kind' = 'sequence',
+  'fields.user_id.start' = '1',
+  'fields.user_id.end' = '1000',
+  'fields.event_type.length' = '8'
+);
+
+CREATE TEMPORARY TABLE sink_print (
+  user_id BIGINT,
+  event_type STRING,
+  amount DECIMAL(10, 2)
+) WITH (
+  'connector' = 'print'
+);
+
+INSERT INTO sink_print
+SELECT user_id, event_type, amount
+FROM source_user_events;$sql$,
+        10,
+        'ACTIVE'
+    ),
+    (
+        'Datagen 字段投影',
+        '基础演示',
+        '演示字段选择、别名和简单表达式，使用内置 datagen 与 print。',
+        'datagen,projection,print',
+        $sql$CREATE TEMPORARY TABLE source_orders (
+  order_id BIGINT,
+  user_id BIGINT,
+  amount DECIMAL(10, 2),
+  order_time AS PROCTIME()
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '3',
+  'fields.order_id.kind' = 'sequence',
+  'fields.order_id.start' = '10001',
+  'fields.order_id.end' = '99999'
+);
+
+CREATE TEMPORARY TABLE sink_print (
+  order_id BIGINT,
+  buyer_id BIGINT,
+  amount_with_tax DECIMAL(10, 2)
+) WITH (
+  'connector' = 'print'
+);
+
+INSERT INTO sink_print
+SELECT
+  order_id,
+  user_id AS buyer_id,
+  amount * 1.06 AS amount_with_tax
+FROM source_orders;$sql$,
+        20,
+        'ACTIVE'
+    ),
+    (
+        'Blackhole 吞吐压测',
+        '基础演示',
+        '用 datagen 生成高频数据写入 blackhole，适合验证运行时吞吐和提交链路。',
+        'datagen,blackhole,benchmark',
+        $sql$CREATE TEMPORARY TABLE source_metrics (
+  metric_id BIGINT,
+  host_name STRING,
+  cpu_usage DOUBLE,
+  event_time AS PROCTIME()
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '1000',
+  'fields.metric_id.kind' = 'sequence',
+  'fields.metric_id.start' = '1',
+  'fields.metric_id.end' = '100000000'
+);
+
+CREATE TEMPORARY TABLE sink_blackhole (
+  metric_id BIGINT,
+  host_name STRING,
+  cpu_usage DOUBLE
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO sink_blackhole
+SELECT metric_id, host_name, cpu_usage
+FROM source_metrics;$sql$,
+        30,
+        'ACTIVE'
+    ),
+    (
+        '实时过滤清洗',
+        '流式处理',
+        '过滤低金额订单并规范字段，输出到 print。',
+        'streaming,filter,print',
+        $sql$CREATE TEMPORARY TABLE source_orders (
+  order_id BIGINT,
+  user_id BIGINT,
+  amount DECIMAL(10, 2),
+  order_time AS PROCTIME()
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '5',
+  'fields.order_id.kind' = 'sequence',
+  'fields.order_id.start' = '1',
+  'fields.order_id.end' = '100000'
+);
+
+CREATE TEMPORARY TABLE sink_print (
+  order_id BIGINT,
+  user_id BIGINT,
+  amount DECIMAL(10, 2),
+  order_level STRING
+) WITH (
+  'connector' = 'print'
+);
+
+INSERT INTO sink_print
+SELECT
+  order_id,
+  user_id,
+  amount,
+  CASE WHEN amount >= 500 THEN 'HIGH' ELSE 'NORMAL' END AS order_level
+FROM source_orders
+WHERE amount >= 10;$sql$,
+        40,
+        'ACTIVE'
+    ),
+    (
+        '滚动窗口计数',
+        '流式处理',
+        '基于处理时间做 10 秒滚动窗口聚合，使用内置 datagen 和 print。',
+        'streaming,tumble,window',
+        $sql$CREATE TEMPORARY TABLE source_clicks (
+  user_id BIGINT,
+  page_id STRING,
+  event_time AS PROCTIME()
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '20',
+  'fields.user_id.kind' = 'random',
+  'fields.user_id.min' = '1',
+  'fields.user_id.max' = '100'
+);
+
+CREATE TEMPORARY TABLE sink_print (
+  window_start TIMESTAMP(3),
+  window_end TIMESTAMP(3),
+  click_count BIGINT
+) WITH (
+  'connector' = 'print'
+);
+
+INSERT INTO sink_print
+SELECT
+  window_start,
+  window_end,
+  COUNT(*) AS click_count
+FROM TABLE(
+  TUMBLE(TABLE source_clicks, DESCRIPTOR(event_time), INTERVAL '10' SECOND)
+)
+GROUP BY window_start, window_end;$sql$,
+        50,
+        'ACTIVE'
+    ),
+    (
+        '维表 Join 演示',
+        '流式处理',
+        '使用内联维表和 datagen 订单流做 Join，输出用户等级标签。',
+        'streaming,join,values',
+        $sql$CREATE TEMPORARY TABLE source_orders (
+  order_id BIGINT,
+  user_id BIGINT,
+  amount DECIMAL(10, 2),
+  order_time AS PROCTIME()
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '5',
+  'fields.user_id.kind' = 'random',
+  'fields.user_id.min' = '1',
+  'fields.user_id.max' = '5'
+);
+
+CREATE TEMPORARY TABLE sink_print (
+  order_id BIGINT,
+  user_id BIGINT,
+  user_level STRING,
+  amount DECIMAL(10, 2)
+) WITH (
+  'connector' = 'print'
+);
+
+INSERT INTO sink_print
+SELECT
+  orders.order_id,
+  orders.user_id,
+  users.user_level,
+  orders.amount
+FROM source_orders AS orders
+JOIN (
+  VALUES
+    (1, 'VIP'),
+    (2, 'VIP'),
+    (3, 'NORMAL'),
+    (4, 'NORMAL'),
+    (5, 'NEW')
+) AS users(user_id, user_level)
+ON orders.user_id = users.user_id;$sql$,
+        60,
+        'ACTIVE'
+    ),
+    (
+        '批量常量结果集',
+        '批式分析',
+        '用 VALUES 构造小型批数据并输出，适合验证批模式 SQL。',
+        'batch,values,print',
+        $sql$CREATE TEMPORARY TABLE sink_print (
+  product_id INT,
+  product_name STRING,
+  price DECIMAL(10, 2)
+) WITH (
+  'connector' = 'print'
+);
+
+INSERT INTO sink_print
+SELECT *
+FROM (
+  VALUES
+    (1, 'keyboard', CAST(199.00 AS DECIMAL(10, 2))),
+    (2, 'mouse', CAST(89.00 AS DECIMAL(10, 2))),
+    (3, 'monitor', CAST(1299.00 AS DECIMAL(10, 2)))
+) AS products(product_id, product_name, price);$sql$,
+        70,
+        'ACTIVE'
+    ),
+    (
+        '批量分组汇总',
+        '批式分析',
+        '用 VALUES 构造订单明细并按品类汇总金额。',
+        'batch,aggregate,values',
+        $sql$CREATE TEMPORARY TABLE sink_print (
+  category STRING,
+  order_count BIGINT,
+  total_amount DECIMAL(10, 2)
+) WITH (
+  'connector' = 'print'
+);
+
+INSERT INTO sink_print
+SELECT
+  category,
+  COUNT(*) AS order_count,
+  SUM(amount) AS total_amount
+FROM (
+  VALUES
+    ('book', CAST(29.90 AS DECIMAL(10, 2))),
+    ('book', CAST(58.00 AS DECIMAL(10, 2))),
+    ('digital', CAST(399.00 AS DECIMAL(10, 2))),
+    ('digital', CAST(1299.00 AS DECIMAL(10, 2))),
+    ('daily', CAST(18.50 AS DECIMAL(10, 2)))
+) AS orders(category, amount)
+GROUP BY category;$sql$,
+        80,
+        'ACTIVE'
+    ),
+    (
+        '批量 TopN',
+        '批式分析',
+        '用窗口函数计算销售额 TopN，适合验证 SQL 语法和批作业执行。',
+        'batch,topn,window-function',
+        $sql$CREATE TEMPORARY TABLE sink_print (
+  rn BIGINT,
+  product_name STRING,
+  sales_amount DECIMAL(10, 2)
+) WITH (
+  'connector' = 'print'
+);
+
+INSERT INTO sink_print
+SELECT rn, product_name, sales_amount
+FROM (
+  SELECT
+    product_name,
+    sales_amount,
+    ROW_NUMBER() OVER (ORDER BY sales_amount DESC) AS rn
+  FROM (
+    VALUES
+      ('keyboard', CAST(3200.00 AS DECIMAL(10, 2))),
+      ('mouse', CAST(1800.00 AS DECIMAL(10, 2))),
+      ('monitor', CAST(8600.00 AS DECIMAL(10, 2))),
+      ('desk', CAST(4100.00 AS DECIMAL(10, 2)))
+  ) AS sales(product_name, sales_amount)
+) AS ranked
+WHERE rn <= 3;$sql$,
+        90,
+        'ACTIVE'
+    ),
+    (
+        'Paimon 建表写入',
+        'Paimon 批式',
+        '创建本地 filesystem Paimon Catalog，并用 VALUES 写入一张最小订单表。',
+        'paimon,batch,filesystem',
+        $sql$CREATE CATALOG paimon WITH (
+  'type' = 'paimon',
+  'warehouse' = 'file:///tmp/rayflow-paimon'
+);
+
+USE CATALOG paimon;
+CREATE DATABASE IF NOT EXISTS quickstart;
+
+CREATE TABLE IF NOT EXISTS quickstart.orders (
+  order_id BIGINT,
+  user_id BIGINT,
+  amount DECIMAL(10, 2),
+  dt STRING,
+  PRIMARY KEY (order_id) NOT ENFORCED
+) WITH (
+  'bucket' = '2',
+  'file.format' = 'parquet'
+);
+
+INSERT INTO quickstart.orders
+SELECT *
+FROM (
+  VALUES
+    (1, 101, CAST(29.90 AS DECIMAL(10, 2)), '2026-07-11'),
+    (2, 102, CAST(58.00 AS DECIMAL(10, 2)), '2026-07-11'),
+    (3, 101, CAST(199.00 AS DECIMAL(10, 2)), '2026-07-12')
+) AS orders(order_id, user_id, amount, dt);$sql$,
+        100,
+        'ACTIVE'
+    ),
+    (
+        'Paimon 批量追加',
+        'Paimon 批式',
+        '向 quickstart.orders 追加一批订单数据，适合上手测试写入链路。',
+        'paimon,batch,insert',
+        $sql$CREATE CATALOG paimon WITH (
+  'type' = 'paimon',
+  'warehouse' = 'file:///tmp/rayflow-paimon'
+);
+
+USE CATALOG paimon;
+CREATE DATABASE IF NOT EXISTS quickstart;
+
+CREATE TABLE IF NOT EXISTS quickstart.orders (
+  order_id BIGINT,
+  user_id BIGINT,
+  amount DECIMAL(10, 2),
+  dt STRING,
+  PRIMARY KEY (order_id) NOT ENFORCED
+) WITH (
+  'bucket' = '2',
+  'file.format' = 'parquet'
+);
+
+INSERT INTO quickstart.orders
+SELECT *
+FROM (
+  VALUES
+    (4, 103, CAST(88.00 AS DECIMAL(10, 2)), '2026-07-12'),
+    (5, 104, CAST(168.00 AS DECIMAL(10, 2)), '2026-07-12'),
+    (6, 101, CAST(32.50 AS DECIMAL(10, 2)), '2026-07-13')
+) AS orders(order_id, user_id, amount, dt);$sql$,
+        110,
+        'ACTIVE'
+    ),
+    (
+        'Paimon 汇总宽表',
+        'Paimon 批式',
+        '从 Paimon 明细表按日期汇总到 daily_sales，适合快速理解批式入湖和汇总。',
+        'paimon,batch,aggregate',
+        $sql$CREATE CATALOG paimon WITH (
+  'type' = 'paimon',
+  'warehouse' = 'file:///tmp/rayflow-paimon'
+);
+
+USE CATALOG paimon;
+CREATE DATABASE IF NOT EXISTS quickstart;
+
+CREATE TABLE IF NOT EXISTS quickstart.orders (
+  order_id BIGINT,
+  user_id BIGINT,
+  amount DECIMAL(10, 2),
+  dt STRING,
+  PRIMARY KEY (order_id) NOT ENFORCED
+) WITH (
+  'bucket' = '2',
+  'file.format' = 'parquet'
+);
+
+CREATE TABLE IF NOT EXISTS quickstart.daily_sales (
+  dt STRING,
+  order_count BIGINT,
+  total_amount DECIMAL(18, 2),
+  PRIMARY KEY (dt) NOT ENFORCED
+) WITH (
+  'bucket' = '1',
+  'file.format' = 'parquet'
+);
+
+INSERT INTO quickstart.daily_sales
+SELECT
+  dt,
+  COUNT(*) AS order_count,
+  SUM(amount) AS total_amount
+FROM quickstart.orders
+GROUP BY dt;$sql$,
+        120,
+        'ACTIVE'
+    )
+) AS seed(
+    template_name,
+    template_category,
+    description,
+    job_tags,
+    content,
+    sort_order,
+    status
+)
+WHERE tenant.deleted = 0
+  AND NOT EXISTS (
+      SELECT 1
+      FROM rf_flink_job_template existing
+      WHERE existing.tenant_id = tenant.id
+        AND existing.template_category = seed.template_category
+        AND existing.template_name = seed.template_name
+        AND existing.deleted = 0
+  );

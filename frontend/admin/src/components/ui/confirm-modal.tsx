@@ -33,7 +33,7 @@ export function ConfirmModal({
       submitLabel={confirmLabel}
       submitClassName={tone === 'danger' ? 'border-rose-750 bg-rose-600 text-white hover:bg-rose-500 hover:text-white' : undefined}
       onSubmit={onConfirm}
-      className="max-w-sm"
+      size="sm"
       bodyClassName="px-6 py-5"
     >
       <div className="text-sm leading-relaxed text-muted-foreground">{description}</div>
