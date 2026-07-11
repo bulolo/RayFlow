@@ -93,7 +93,7 @@ public class StreamParkFlinkJobMigrationService {
                 return clusterId;
             }
         }
-        Long builtinClusterId = resolveDefaultClusterId("内置", tenantId);
+        Long builtinClusterId = resolveDefaultClusterId("内置运行时", tenantId);
         if (builtinClusterId != null) {
             return builtinClusterId;
         }

@@ -70,11 +70,11 @@ K8s Application 会在运行时的 checkpoint/savepoint 根目录后追加 `<规
 | `RAYFLOW_FLINK_SQL_GATEWAY_PORT` | `8083` | 生产 Compose 暴露 SQL Gateway 端口。 |
 | `RAYFLOW_FLINK_REST_BIND` | `127.0.0.1` | 生产 Compose 暴露 Flink REST 的监听地址；需要外部访问时设为 `0.0.0.0` 或内网 IP。 |
 | `RAYFLOW_FLINK_SQL_GATEWAY_BIND` | `127.0.0.1` | 生产 Compose 暴露 SQL Gateway 的监听地址；需要外部访问时设为 `0.0.0.0` 或内网 IP。 |
-| `RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME` | `内置` | 系统启动时内置的 Flink 运行时名称。 |
+| `RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME` | `内置运行时` | 系统启动时内置运行时名称。 |
 | `RAYFLOW_BUILTIN_FLINK_REST_URL` | `http://flink-jobmanager:8081` | 后端访问内置 Flink REST API 的地址。 |
 | `RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL` | `http://flink-sql-gateway:8083` | 后端访问内置 SQL Gateway 的地址。 |
-| `RAYFLOW_BUILTIN_FLINK_VERSION` | `2.2.1` | 内置 Flink 运行时版本。 |
-| `RAYFLOW_BUILTIN_FLINK_IMAGE` | `flink:2.2.1` | 内置 Flink 运行时镜像。 |
+| `RAYFLOW_BUILTIN_FLINK_VERSION` | `2.2.1` | 内置运行时 Flink 版本。 |
+| `RAYFLOW_BUILTIN_FLINK_IMAGE` | `flink:2.2.1` | 内置运行时镜像。 |
 | `RAYFLOW_FLINK_WATCHER_INTERVAL_SECONDS` | `5` | K8s Application 与 Flink REST 作业状态同步周期。 |
 | `RAYFLOW_FLINK_K8S_FINISHED_RETENTION_SECONDS` | `300` | K8s Application 正常完成后保留 FlinkDeployment 和诊断现场的秒数。 |
 | `RAYFLOW_FLINK_K8S_FAILED_RETENTION_SECONDS` | `1800` | K8s Application 失败后保留诊断现场的秒数。 |

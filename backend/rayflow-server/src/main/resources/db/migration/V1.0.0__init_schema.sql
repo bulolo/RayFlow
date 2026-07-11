@@ -453,7 +453,6 @@ CREATE TABLE IF NOT EXISTS rf_flink_job_template (
     content             TEXT         NOT NULL,
     sort_order          INT          NOT NULL DEFAULT 100,
     status              VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
-    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
     created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted             INT          NOT NULL DEFAULT 0
@@ -488,8 +487,8 @@ CREATE INDEX IF NOT EXISTS idx_scheduler_execution_log_tenant ON rf_scheduler_ex
 CREATE INDEX IF NOT EXISTS idx_model_provider_tenant ON rf_model_provider_config(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_image_registry_tenant ON rf_image_registry_config(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_flink_jar_resource_tenant ON rf_flink_jar_resource(tenant_id);
-CREATE INDEX IF NOT EXISTS idx_flink_job_template_tenant_status
-    ON rf_flink_job_template(tenant_id, status, template_category, sort_order)
+CREATE INDEX IF NOT EXISTS idx_flink_job_template_status
+    ON rf_flink_job_template(status, template_category, sort_order)
     WHERE deleted = 0;
 CREATE INDEX IF NOT EXISTS idx_flink_job_version_build_task
     ON rf_flink_job_version(image_build_task_id)
@@ -504,8 +503,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_job_version ON rf_flink_job_version(j
 CREATE UNIQUE INDEX IF NOT EXISTS uk_model_provider_tenant ON rf_model_provider_config(tenant_id) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_image_registry_tenant ON rf_image_registry_config(tenant_id) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_jar_resource_name_version ON rf_flink_jar_resource(tenant_id, resource_name, resource_version) WHERE deleted = 0;
-CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_job_template_tenant_category_name
-    ON rf_flink_job_template(tenant_id, template_category, template_name)
+CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_job_template_category_name
+    ON rf_flink_job_template(template_category, template_name)
     WHERE deleted = 0;
 
 UPDATE rf_flink_cluster
@@ -526,8 +525,7 @@ INSERT INTO rf_flink_job_template (
     job_tags,
     content,
     sort_order,
-    status,
-    tenant_id
+    status
 )
 SELECT
     seed.template_name,
@@ -536,10 +534,8 @@ SELECT
     seed.job_tags,
     seed.content,
     seed.sort_order,
-    seed.status,
-    tenant.id
-FROM rf_tenant tenant
-CROSS JOIN (
+    seed.status
+FROM (
     VALUES
     (
         'Datagen 到 Print',
@@ -971,12 +967,10 @@ GROUP BY dt;$sql$,
     sort_order,
     status
 )
-WHERE tenant.deleted = 0
-  AND NOT EXISTS (
+WHERE NOT EXISTS (
       SELECT 1
       FROM rf_flink_job_template existing
-      WHERE existing.tenant_id = tenant.id
-        AND existing.template_category = seed.template_category
+      WHERE existing.template_category = seed.template_category
         AND existing.template_name = seed.template_name
         AND existing.deleted = 0
   );

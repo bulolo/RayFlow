@@ -31,8 +31,6 @@ public class FlinkJobTemplate {
 
     private String status;
 
-    private Long tenantId;
-
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 

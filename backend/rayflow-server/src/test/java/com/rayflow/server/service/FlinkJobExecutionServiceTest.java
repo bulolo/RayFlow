@@ -64,7 +64,7 @@ class FlinkJobExecutionServiceTest {
                 "",
                 new RayflowFlinkProperties.Watcher(5),
                 new RayflowFlinkProperties.K8sCleanup(300L, 1800L, 60L, 15000L, 10000L),
-                new RayflowFlinkProperties.BuiltinRuntime("内置", "", "", "2.2.1", "flink:2.2.1"));
+                new RayflowFlinkProperties.BuiltinRuntime("内置运行时", "", "", "2.2.1", "flink:2.2.1"));
     }
 
     private static FlinkJobExecution execution(Long id, String status) {

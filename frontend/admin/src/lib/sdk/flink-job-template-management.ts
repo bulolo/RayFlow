@@ -74,7 +74,7 @@ export const getGetFlinkJobTemplateUrl = (id: number,) => {
 }
 
 /**
- * @summary 获取 Flink 作业模板详情
+ * @summary 获取 Flink SQL 模板详情
  */
 export const getFlinkJobTemplate = async (id: number, options?: RequestInit): Promise<FlinkJobTemplateResponse> => {
 
@@ -145,7 +145,7 @@ export function useGetFlinkJobTemplate<TData = Awaited<ReturnType<typeof getFlin
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 获取 Flink 作业模板详情
+ * @summary 获取 Flink SQL 模板详情
  */
 
 export function useGetFlinkJobTemplate<TData = Awaited<ReturnType<typeof getFlinkJobTemplate>>, TError = GetFlinkJobTemplate400 | GetFlinkJobTemplate500>(
@@ -174,7 +174,7 @@ export const getUpdateFlinkJobTemplateUrl = (id: number,) => {
 }
 
 /**
- * @summary 更新 Flink 作业模板
+ * @summary 更新 Flink SQL 模板
  */
 export const updateFlinkJobTemplate = async (id: number,
     flinkJobTemplateRequest: FlinkJobTemplateRequest, options?: RequestInit): Promise<UpdateFlinkJobTemplate200> => {
@@ -224,7 +224,7 @@ const {mutation: mutationOptions} = options ?
     export type UpdateFlinkJobTemplateMutationError = UpdateFlinkJobTemplate400 | UpdateFlinkJobTemplate500
 
     /**
- * @summary 更新 Flink 作业模板
+ * @summary 更新 Flink SQL 模板
  */
 export const useUpdateFlinkJobTemplate = <TError = UpdateFlinkJobTemplate400 | UpdateFlinkJobTemplate500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJobTemplate>>, TError,{id: number;data: FlinkJobTemplateRequest}, TContext>, }
@@ -245,7 +245,7 @@ export const useUpdateFlinkJobTemplate = <TError = UpdateFlinkJobTemplate400 | U
 }
 
 /**
- * @summary 删除 Flink 作业模板
+ * @summary 删除 Flink SQL 模板
  */
 export const deleteFlinkJobTemplate = async (id: number, options?: RequestInit): Promise<DeleteFlinkJobTemplate200> => {
 
@@ -294,7 +294,7 @@ const {mutation: mutationOptions} = options ?
     export type DeleteFlinkJobTemplateMutationError = DeleteFlinkJobTemplate400 | DeleteFlinkJobTemplate500
 
     /**
- * @summary 删除 Flink 作业模板
+ * @summary 删除 Flink SQL 模板
  */
 export const useDeleteFlinkJobTemplate = <TError = DeleteFlinkJobTemplate400 | DeleteFlinkJobTemplate500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJobTemplate>>, TError,{id: number}, TContext>, }
@@ -322,7 +322,7 @@ export const useDeleteFlinkJobTemplate = <TError = DeleteFlinkJobTemplate400 | D
 }
 
 /**
- * @summary 获取 Flink 作业模板列表
+ * @summary 获取 Flink SQL 模板列表
  */
 export const listFlinkJobTemplates = async (params?: ListFlinkJobTemplatesParams, options?: RequestInit): Promise<PageResponseFlinkJobTemplateResponse> => {
 
@@ -393,7 +393,7 @@ export function useListFlinkJobTemplates<TData = Awaited<ReturnType<typeof listF
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 获取 Flink 作业模板列表
+ * @summary 获取 Flink SQL 模板列表
  */
 
 export function useListFlinkJobTemplates<TData = Awaited<ReturnType<typeof listFlinkJobTemplates>>, TError = ListFlinkJobTemplates400 | ListFlinkJobTemplates500>(
@@ -422,7 +422,7 @@ export const getCreateFlinkJobTemplateUrl = () => {
 }
 
 /**
- * @summary 创建 Flink 作业模板
+ * @summary 创建 Flink SQL 模板
  */
 export const createFlinkJobTemplate = async (flinkJobTemplateRequest: FlinkJobTemplateRequest, options?: RequestInit): Promise<CreateFlinkJobTemplate200> => {
 
@@ -471,7 +471,7 @@ const {mutation: mutationOptions} = options ?
     export type CreateFlinkJobTemplateMutationError = CreateFlinkJobTemplate400 | CreateFlinkJobTemplate500
 
     /**
- * @summary 创建 Flink 作业模板
+ * @summary 创建 Flink SQL 模板
  */
 export const useCreateFlinkJobTemplate = <TError = CreateFlinkJobTemplate400 | CreateFlinkJobTemplate500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkJobTemplate>>, TError,{data: FlinkJobTemplateRequest}, TContext>, }

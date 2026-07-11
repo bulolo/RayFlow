@@ -47,7 +47,7 @@ public class FlinkSqlValidationService {
     public FlinkSqlValidateResponse validate(FlinkSqlValidateRequest request) {
         FlinkCluster cluster = resolvePreviewCluster();
         if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
-            return invalid("内置 Flink 运行时未配置 SQL Gateway 地址，无法执行 SQL 检查", 1, 1, 0);
+            return invalid("内置运行时未配置 SQL Gateway 地址，无法执行 SQL 检查", 1, 1, 0);
         }
         try {
             String renderedSql = variableService.renderSqlForCurrentTenant(request.getSql());
@@ -64,7 +64,7 @@ public class FlinkSqlValidationService {
     }
 
     private FlinkCluster resolvePreviewCluster() {
-        return flinkClusterService.getRequiredGlobalByName("内置");
+        return flinkClusterService.getRequiredGlobalByName("内置运行时");
     }
 
     private FlinkSqlValidateResponse invalid(String message, int line, int column, int statementCount) {

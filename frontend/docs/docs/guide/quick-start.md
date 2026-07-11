@@ -45,7 +45,7 @@ make init-test
 该命令会初始化：
 
 - 默认组织和默认账号。
-- 内置 Flink Runtime。
+- 内置运行时。
 - Paimon Catalog。
 - StarRocks 测试连接。
 - Flink 示例作业，并按用途整理到 `demo/streaming`、`demo/batch/scheduler`、`demo/paimon`。

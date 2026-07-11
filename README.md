@@ -202,7 +202,7 @@ RayFlow 当前围绕 **Apache Flink + Apache Paimon + StarRocks + Apache Fluss +
 
 ### 资源中心
 
-- Flink 运行时：内置运行时默认指向 Docker Compose 中的 Flink REST 和 SQL Gateway。
+- 运行时：内置运行时默认指向 Docker Compose 中的 Flink REST 和 SQL Gateway。
 - Kubernetes Application：支持 Operator Runtime 配置与权限预检、发布镜像、独立 `FlinkDeployment`、状态同步、Savepoint、诊断、取消与资源回收。
 - Paimon Catalog：支持元数据缓存、手动刷新、schema、表定义、快照、manifest、index 和文件内容浏览。
 - StarRocks：支持连接测试、库表浏览、表数据预览、SQL 命令、分区查看和物化视图常用操作。

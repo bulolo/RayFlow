@@ -118,12 +118,12 @@ export function PlatformRuntimes() {
   return (
     <div className="w-full space-y-6">
       <SectionHeader
-        title="内置 Flink 运行时"
-        description="平台共享 Flink 运行时在此统一查看和巡检，工作空间侧只读引用，不在这里做日常编辑。"
+        title="内置运行时"
+        description="平台共享运行时在此统一查看和巡检，工作空间侧只读引用，不在这里做日常编辑。"
       />
-      <SectionCard title="平台共享 Flink 运行时">
+      <SectionCard title="平台共享运行时">
         <div className="p-5">
-          <DataTable columns={columns} data={data} searchPlaceholder="搜索平台 Flink 运行时" />
+          <DataTable columns={columns} data={data} searchPlaceholder="搜索平台运行时" />
         </div>
       </SectionCard>
     </div>

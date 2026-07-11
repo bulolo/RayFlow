@@ -123,7 +123,7 @@ export function PlatformJobTemplates() {
       closeForm();
       await templates.refetch();
     } catch (error) {
-      toast.error(getErrorMessage(error, editing ? '保存作业模板失败' : '创建作业模板失败'));
+      toast.error(getErrorMessage(error, editing ? '保存 SQL 模板失败' : '创建 SQL 模板失败'));
     }
   }
 
@@ -135,7 +135,7 @@ export function PlatformJobTemplates() {
       setPendingDelete(null);
       await templates.refetch();
     } catch (error) {
-      toast.error(getErrorMessage(error, '删除作业模板失败'));
+      toast.error(getErrorMessage(error, '删除 SQL 模板失败'));
     }
   }
 
@@ -143,7 +143,7 @@ export function PlatformJobTemplates() {
     <div className="max-w-6xl space-y-6">
       <SectionHeader
         title={formOpen ? (editing ? '编辑 SQL 模板' : '新增 SQL 模板') : 'SQL 模板'}
-        description={formOpen ? '维护模板分类和 SQL 内容。' : '按分类维护新建 Flink 作业时可套用的 SQL 模板。'}
+        description={formOpen ? '维护 SQL 模板分类和内容。' : '按分类维护新建 Flink 作业时可套用的 SQL 模板。'}
         action={
           formOpen ? (
             <Button onClick={closeForm} className="h-9 px-4 text-xs font-bold">
@@ -153,7 +153,7 @@ export function PlatformJobTemplates() {
           ) : (
             <Button variant="primary" onClick={openCreate}>
               <Plus className="h-4 w-4" />
-              新增模板
+              新增 SQL 模板
             </Button>
           )
         }
@@ -178,7 +178,7 @@ export function PlatformJobTemplates() {
             <SectionCard title="模板内容">
               <div className="p-5">
                 <div className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  SQL 内容
+                  SQL 模板内容
                   <span className="text-rose-500">*</span>
                 </div>
                 <div className="h-[420px] overflow-hidden rounded-lg border border-border bg-slate-950">
@@ -204,7 +204,7 @@ export function PlatformJobTemplates() {
             <div className="flex items-start gap-3">
               <FileCode2 className="mt-0.5 h-4.5 w-4.5 text-primary" />
               <div>
-                <div className="text-sm font-bold text-slate-900">模板分类建议</div>
+                <div className="text-sm font-bold text-slate-900">SQL 模板分类建议</div>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
                   建议按技术域和用途分类，例如 Paimon 入湖、Paimon 汇总、Kafka Source、维表 Join。作业类型、运行模式、部署模式和提交通道仍在新建作业时选择。
                 </p>
@@ -239,7 +239,7 @@ export function PlatformJobTemplates() {
               <table className="w-full border-collapse text-left text-sm">
                 <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
                   <tr>
-                    <th className="px-5 py-3 font-semibold">模板</th>
+                    <th className="px-5 py-3 font-semibold">SQL 模板</th>
                     <th className="px-5 py-3 font-semibold">分类</th>
                     <th className="px-5 py-3 font-semibold">状态</th>
                     <th className="px-5 py-3 text-right font-semibold">操作</th>
@@ -268,7 +268,7 @@ export function PlatformJobTemplates() {
                       </tr>
                     ))
                   ) : (
-                    <TableEmpty colSpan={4} message="暂无作业模板，新增后会在新建 Flink 作业弹窗中按分类展示。" />
+                    <TableEmpty colSpan={4} message="暂无 SQL 模板，新增后会在新建 Flink 作业弹窗中按分类展示。" />
                   )}
                 </tbody>
               </table>
@@ -293,7 +293,7 @@ export function PlatformJobTemplates() {
 
       <ConfirmModal
         open={Boolean(pendingDelete)}
-        title="删除作业模板"
+        title="删除 SQL 模板"
         description={`删除后将移除模板「${pendingDelete?.templateName ?? ''}」。`}
         confirmLabel="删除"
         tone="danger"

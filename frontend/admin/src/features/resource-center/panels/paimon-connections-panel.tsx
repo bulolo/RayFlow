@@ -559,7 +559,7 @@ function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogResponse }) 
           <div className="min-h-0 overflow-auto p-5">
             {detailError ? (
               <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
-                Paimon 浏览失败：{getErrorMessage(detailError, '请检查 Paimon Catalog 配置、后端 Paimon 依赖；预览功能还需检查内置 SQL Gateway')}
+                Paimon 浏览失败：{getErrorMessage(detailError, '请检查 Paimon Catalog 配置、后端 Paimon 依赖；预览功能还需检查内置运行时 SQL Gateway')}
               </div>
             ) : !resolvedDatabase || !resolvedTable ? (
               <div className="flex h-full min-h-[360px] items-center justify-center text-sm font-medium text-muted-foreground">请选择左侧库表。</div>

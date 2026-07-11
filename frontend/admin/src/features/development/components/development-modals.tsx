@@ -294,8 +294,8 @@ export function DevelopmentModals({
           <div className="border-t border-border-subtle pt-3">
             <div className="mb-2 flex items-center justify-between gap-3">
               <div>
-                <div className="text-xs font-bold text-foreground">作业模板</div>
-                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">套用模板只会填充 SQL 内容，不会修改作业名称、目录、运行时或其他配置。</div>
+                <div className="text-xs font-bold text-foreground">SQL 模板</div>
+                <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">套用 SQL 模板只会填充 SQL 内容，不会修改作业名称、目录、运行时或其他配置。</div>
               </div>
             </div>
             {templatesByCategory.length ? (
@@ -328,7 +328,7 @@ export function DevelopmentModals({
               </div>
             ) : (
               <div className="rounded-lg border border-dashed border-border-subtle bg-slate-50/70 px-4 py-6 text-center text-xs font-medium text-muted-foreground">
-                暂无启用模板，可在平台管理的作业模板中维护。
+                暂无启用 SQL 模板，可在平台管理的 SQL 模板中维护。
               </div>
             )}
           </div>

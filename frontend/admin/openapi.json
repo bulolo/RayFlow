@@ -1986,9 +1986,9 @@
     "/api/flink/job-templates/{id}": {
       "get": {
         "tags": [
-          "Flink Job Template Management"
+          "Flink SQL Template Management"
         ],
-        "summary": "获取 Flink 作业模板详情",
+        "summary": "获取 Flink SQL 模板详情",
         "operationId": "getFlinkJobTemplate",
         "parameters": [
           {
@@ -2036,9 +2036,9 @@
       },
       "put": {
         "tags": [
-          "Flink Job Template Management"
+          "Flink SQL Template Management"
         ],
-        "summary": "更新 Flink 作业模板",
+        "summary": "更新 Flink SQL 模板",
         "operationId": "updateFlinkJobTemplate",
         "parameters": [
           {
@@ -2096,9 +2096,9 @@
       },
       "delete": {
         "tags": [
-          "Flink Job Template Management"
+          "Flink SQL Template Management"
         ],
-        "summary": "删除 Flink 作业模板",
+        "summary": "删除 Flink SQL 模板",
         "operationId": "deleteFlinkJobTemplate",
         "parameters": [
           {
@@ -4963,9 +4963,9 @@
     "/api/flink/job-templates": {
       "get": {
         "tags": [
-          "Flink Job Template Management"
+          "Flink SQL Template Management"
         ],
-        "summary": "获取 Flink 作业模板列表",
+        "summary": "获取 Flink SQL 模板列表",
         "operationId": "listFlinkJobTemplates",
         "parameters": [
           {
@@ -5077,9 +5077,9 @@
       },
       "post": {
         "tags": [
-          "Flink Job Template Management"
+          "Flink SQL Template Management"
         ],
-        "summary": "创建 Flink 作业模板",
+        "summary": "创建 Flink SQL 模板",
         "operationId": "createFlinkJobTemplate",
         "requestBody": {
           "content": {

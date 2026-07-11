@@ -52,7 +52,7 @@ public class BootstrapFlinkRuntimeInitializer implements ApplicationRunner {
         runtime.setKubeConfigRef(null);
         runtime.setPodTemplate(null);
         runtime.setDefaultParallelism(1);
-        runtime.setDescription("内置 Flink 运行时");
+        runtime.setDescription("内置运行时");
 
         if (runtime.getId() == null) {
             flinkClusterService.save(runtime);

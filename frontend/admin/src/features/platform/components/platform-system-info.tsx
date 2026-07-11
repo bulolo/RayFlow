@@ -178,7 +178,7 @@ export function PlatformSystemInfo() {
               <Metric label="不可达" value={data.runtimes?.unreachable} tone={(data.runtimes?.unreachable ?? 0) > 0 ? 'danger' : 'default'} />
               <Metric label="Gateway" value={data.runtimes?.gatewayRunning} />
             </div>
-            <InfoRow label="内置 Flink" value={data.runtimes?.builtinFlinkVersion || '-'} />
+            <InfoRow label="内置运行时" value={data.runtimes?.builtinFlinkVersion || '-'} />
           </EngineCard>
 
           <div className="md:col-span-2">

@@ -20,7 +20,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PaimonCatalogPreviewService {
 
-    private static final String BUILTIN_RUNTIME_NAME = "内置";
+    private static final String BUILTIN_RUNTIME_NAME = "内置运行时";
     private static final int DEFAULT_PREVIEW_LIMIT = 100;
     private static final int MAX_PREVIEW_LIMIT = 200;
 

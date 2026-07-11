@@ -27,7 +27,7 @@ public class FlinkSqlPreviewService {
 
     private static final int DEFAULT_PREVIEW_LIMIT = 50;
     private static final int MAX_PREVIEW_LIMIT = 200;
-    private static final String PREVIEW_CLUSTER_NAME = "内置";
+    private static final String PREVIEW_CLUSTER_NAME = "内置运行时";
 
     private final ConcurrentHashMap<String, String> uploadedJarCache = new ConcurrentHashMap<>();
 

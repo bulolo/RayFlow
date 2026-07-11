@@ -24,20 +24,19 @@ public class FlinkJobTemplateService extends ServiceImpl<FlinkJobTemplateMapper,
 
     private final TenantAccessService tenantAccessService;
 
-    public List<FlinkJobTemplate> listCurrentTenantTemplates(String keyword, String category, Boolean activeOnly, String sort, String order) {
-        return buildTenantTemplateQuery(keyword, category, activeOnly, sort, order).list();
+    public List<FlinkJobTemplate> listTemplates(String keyword, String category, Boolean activeOnly, String sort, String order) {
+        return buildTemplateQuery(keyword, category, activeOnly, sort, order).list();
     }
 
-    public IPage<FlinkJobTemplate> pageCurrentTenantTemplates(Page<FlinkJobTemplate> page, String keyword, String category, Boolean activeOnly, String sort, String order) {
-        return buildTenantTemplateQuery(keyword, category, activeOnly, sort, order).page(page);
+    public IPage<FlinkJobTemplate> pageTemplates(Page<FlinkJobTemplate> page, String keyword, String category, Boolean activeOnly, String sort, String order) {
+        return buildTemplateQuery(keyword, category, activeOnly, sort, order).page(page);
     }
 
-    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<FlinkJobTemplate> buildTenantTemplateQuery(String keyword, String category, Boolean activeOnly, String sort, String order) {
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<FlinkJobTemplate> buildTemplateQuery(String keyword, String category, Boolean activeOnly, String sort, String order) {
         SortRequestParams sorting = SortRequestParams.of(sort, order, "sortOrder", TEMPLATE_SORT_FIELDS);
         boolean ascending = sorting.isAscending();
         String normalizedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
         return lambdaQuery()
-                .eq(FlinkJobTemplate::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .eq(StringUtils.hasText(category), FlinkJobTemplate::getTemplateCategory, category == null ? null : category.trim())
                 .eq(Boolean.TRUE.equals(activeOnly), FlinkJobTemplate::getStatus, ResourceStatus.ACTIVE.value())
                 .and(StringUtils.hasText(normalizedKeyword), wrapper -> wrapper
@@ -66,7 +65,6 @@ public class FlinkJobTemplateService extends ServiceImpl<FlinkJobTemplateMapper,
     public FlinkJobTemplate getRequired(Long id) {
         FlinkJobTemplate template = lambdaQuery()
                 .eq(FlinkJobTemplate::getId, id)
-                .eq(FlinkJobTemplate::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .last("LIMIT 1")
                 .one();
         if (template == null) {
@@ -76,22 +74,23 @@ public class FlinkJobTemplateService extends ServiceImpl<FlinkJobTemplateMapper,
     }
 
     public void createTemplate(FlinkJobTemplate template) {
+        tenantAccessService.requirePlatformAdmin();
         normalize(template);
         validateUnique(template, null);
-        template.setTenantId(tenantAccessService.requireCurrentTenantId());
         save(template);
     }
 
     public void updateTemplate(Long id, FlinkJobTemplate template) {
+        tenantAccessService.requirePlatformAdmin();
         FlinkJobTemplate existing = getRequired(id);
         template.setId(existing.getId());
-        template.setTenantId(existing.getTenantId());
         normalize(template);
         validateUnique(template, id);
         updateById(template);
     }
 
     public void deleteTemplate(Long id) {
+        tenantAccessService.requirePlatformAdmin();
         getRequired(id);
         if (!removeById(id)) {
             throw new BusinessException(ResultCode.NOT_FOUND);
@@ -100,7 +99,6 @@ public class FlinkJobTemplateService extends ServiceImpl<FlinkJobTemplateMapper,
 
     private void validateUnique(FlinkJobTemplate template, Long currentId) {
         Long duplicateCount = lambdaQuery()
-                .eq(FlinkJobTemplate::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .eq(FlinkJobTemplate::getTemplateCategory, template.getTemplateCategory())
                 .eq(FlinkJobTemplate::getTemplateName, template.getTemplateName())
                 .ne(currentId != null, FlinkJobTemplate::getId, currentId)
