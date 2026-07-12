@@ -847,14 +847,10 @@ WHERE rn <= 3;$sql$,
     (
         'Paimon 建表写入',
         'Paimon 批式',
-        '创建本地 filesystem Paimon Catalog，并用 VALUES 写入一张最小订单表。',
-        'paimon,batch,filesystem',
-        $sql$CREATE CATALOG paimon WITH (
-  'type' = 'paimon',
-  'warehouse' = 'file:///tmp/rayflow-paimon'
-);
+        '使用系统预置的内置 RustFS Paimon Catalog，并用 VALUES 写入一张最小订单表。',
+        'paimon,batch,rustfs',
+        '$' || '{rayflow-paimon-catalog}' || $sql$
 
-USE CATALOG paimon;
 CREATE DATABASE IF NOT EXISTS quickstart;
 
 CREATE TABLE IF NOT EXISTS quickstart.orders (
@@ -884,12 +880,8 @@ FROM (
         'Paimon 批式',
         '向 quickstart.orders 追加一批订单数据，适合上手测试写入链路。',
         'paimon,batch,insert',
-        $sql$CREATE CATALOG paimon WITH (
-  'type' = 'paimon',
-  'warehouse' = 'file:///tmp/rayflow-paimon'
-);
+        '$' || '{rayflow-paimon-catalog}' || $sql$
 
-USE CATALOG paimon;
 CREATE DATABASE IF NOT EXISTS quickstart;
 
 CREATE TABLE IF NOT EXISTS quickstart.orders (
@@ -915,16 +907,42 @@ FROM (
         'ACTIVE'
     ),
     (
+        'Paimon 覆盖写入',
+        'Paimon 批式',
+        '使用 INSERT OVERWRITE 覆盖指定分区数据，适合理解 Paimon 批式重算和分区覆盖。',
+        'paimon,batch,overwrite',
+        '$' || '{rayflow-paimon-catalog}' || $sql$
+
+CREATE DATABASE IF NOT EXISTS quickstart;
+
+CREATE TABLE IF NOT EXISTS quickstart.daily_inventory (
+  dt STRING,
+  sku_id BIGINT,
+  stock_qty INT,
+  PRIMARY KEY (dt, sku_id) NOT ENFORCED
+) PARTITIONED BY (dt) WITH (
+  'bucket' = '2',
+  'file.format' = 'parquet'
+);
+
+INSERT OVERWRITE quickstart.daily_inventory PARTITION (dt = '2026-07-12')
+SELECT *
+FROM (
+  VALUES
+    (1001, 36),
+    (1002, 18),
+    (1003, 72)
+) AS inventory(sku_id, stock_qty);$sql$,
+        120,
+        'ACTIVE'
+    ),
+    (
         'Paimon 汇总宽表',
         'Paimon 批式',
         '从 Paimon 明细表按日期汇总到 daily_sales，适合快速理解批式入湖和汇总。',
         'paimon,batch,aggregate',
-        $sql$CREATE CATALOG paimon WITH (
-  'type' = 'paimon',
-  'warehouse' = 'file:///tmp/rayflow-paimon'
-);
+        '$' || '{rayflow-paimon-catalog}' || $sql$
 
-USE CATALOG paimon;
 CREATE DATABASE IF NOT EXISTS quickstart;
 
 CREATE TABLE IF NOT EXISTS quickstart.orders (
@@ -955,7 +973,7 @@ SELECT
   SUM(amount) AS total_amount
 FROM quickstart.orders
 GROUP BY dt;$sql$,
-        120,
+        130,
         'ACTIVE'
     )
 ) AS seed(

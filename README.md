@@ -213,7 +213,7 @@ RayFlow 当前围绕 **Apache Flink + Apache Paimon + StarRocks + Apache Fluss +
 - 工作流本质是编排“开发运维”中的 Flink 作业。
 - 节点按依赖异步串行推进：上游 Flink 作业结束后才继续下游。
 - 失败节点会记录运行状态和执行日志，便于追踪 Flink 提交与运行问题。
-- 当前已支持初始化 `scheduler-demo` 作业和演示工作流数据。
+- 系统启动会初始化 Paimon 学习示例：`learning-paimon-quickstart`、`learning-paimon-insert-overwrite` 和 `learning-paimon-ods-dwd-dws` 调度工作流。
 
 ### 多租户与权限
 
@@ -336,13 +336,13 @@ Website 官网默认不随 `make dev-up` 启动，如需启动：
 docker compose --env-file backend/.env -f docker-compose.dev.yml --profile website up website
 ```
 
-### 5. 初始化演示数据
+### 5. 初始化本地测试数据
 
 ```bash
-make init-demo
+make init-test
 ```
 
-该命令会同步系统必要 Artifact，并向开发 PostgreSQL 写入资源、作业、调度 demo、Paimon batch demo 等本地演示数据。
+系统启动后已经具备内置运行时、Paimon Catalog、站内通知和 Paimon ODS/DWD/DWS 学习示例。`make init-test` 只用于继续写入本地调试运行时、测试连接和压测/迁移验证数据。
 
 ---
 
@@ -458,7 +458,7 @@ RayFlow 使用 Flyway 管理结构变更：
 
 - migration 文件位于 `backend/rayflow-server/src/main/resources/db/migration`。
 - 当前基线文件为 `V0.0.1__init_schema.sql`。
-- `scripts/init-demo.sql` 只维护本地演示数据，不承载结构变更。
+- `scripts/init-test.sql` 只维护本地测试数据，不承载结构变更。
 - `scripts/init-db.sql` 已废弃，不作为升级依据。
 - 新增结构变更使用 `make migration-new desc=add_xxx` 创建模板。
 

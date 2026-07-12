@@ -37,7 +37,7 @@ features:
     details: 超级管理员跨租户管理，租户管理员维护组织内用户、资源、配置和权限边界。
   - icon: 🛠️
     title: 工程规范
-    details: Flyway 管理数据库迁移，OpenAPI 生成前端 SDK，Makefile 收口启动、检查、格式化、依赖准备和演示数据初始化。
+    details: Flyway 管理数据库迁移，OpenAPI 生成前端 SDK，Makefile 收口启动、检查、格式化、依赖准备和测试数据初始化。
 ---
 
 <div class="home-content">
@@ -146,7 +146,7 @@ features:
 
 ## 建议阅读路径
 
-1. 从 [快速开始](/guide/quick-start) 启动本地环境并初始化演示数据。
+1. 从 [快速开始](/guide/quick-start) 启动本地环境并初始化测试数据。
 2. 阅读 [控制台总览](/guide/admin-console)，了解页面入口和基础操作。
 3. 阅读 [开发运维](/guide/flink-submission)，掌握 SQL/JAR 作业生命周期。
 4. 阅读 [资源中心](/guide/resource-center)，配置 Paimon、StarRocks、Flink 和 JAR 资源。

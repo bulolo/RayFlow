@@ -118,7 +118,7 @@ PURGE_FILES=(
     "scripts/publish_ce_github.sh"
     "scripts/publish_ee_images.sh"
     "scripts/migrate_streampark_jobs.py"
-    "scripts/init-demo.sql"
+    "scripts/init-test.sql"
     "frontend/website"
     "deploy/docker/flink/custom-lib/rayflow"
 )

@@ -63,6 +63,12 @@ services:
       CI: "true"
       RAYFLOW_API_PROXY_TARGET: http://backend:3000
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:8001/login').then(r=>process.exit(r.status < 500 ? 0 : 1)).catch(()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
     depends_on:
       backend:
         condition: service_healthy
@@ -79,7 +85,7 @@ services:
       backend:
         condition: service_healthy
       admin:
-        condition: service_started
+        condition: service_healthy
 
   postgres:
     image: postgres:16-alpine

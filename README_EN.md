@@ -123,13 +123,13 @@ Default Credentials:
 | Super Admin | `superadmin@rayflow.cn` | `admin123` |
 | Tenant Admin | `admin@rayflow.cn` | `admin123` |
 
-### 5. Load Demo Data
+### 5. Load Local Test Data
 
 ```bash
-make init-demo
+make init-test
 ```
 
-This syncs required system artifacts and writes local demo resources, variables, Flink SQL demos, and Paimon batch queries into the database.
+System startup already initializes the built-in runtime, Paimon Catalog, in-app notification channel, and Paimon learning examples. `make init-test` is only for local test runtimes, test connections, and debugging data.
 
 ---
 

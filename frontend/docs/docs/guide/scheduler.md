@@ -51,15 +51,15 @@ RayFlow 通过 Flink REST API 查询作业状态：
 
 因此当前 Demo 更适合批任务链路。
 
-## Demo 工作流
+## 学习工作流
 
-`make init-demo` 会初始化 `scheduler-demo-user-behavior-pipeline`：
+系统启动会初始化 `learning-paimon-ods-dwd-dws`：
 
 ```text
-ods-user-log-sync -> dwd-click-event-cleanup -> dws-user-behavior-hourly
+learning-ods-order-events -> learning-dwd-paid-orders -> learning-dws-daily-sales
 ```
 
-三个节点都是批处理示例，作业位于 `demo/batch/scheduler` 分组。整体执行时间做了差异化，便于观察异步运行、节点推进和取消。
+三个节点都是 Paimon 批处理示例，作业位于 `learning/ods-dwd-dws` 分组。链路会按 ODS 原始订单事件、DWD 有效支付订单、DWS 每日销售汇总逐层处理，便于观察作业依赖、节点推进和失败处理。
 
 ## 当前边界
 
