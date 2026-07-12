@@ -9581,6 +9581,9 @@
           "tenantRole": {
             "type": "string"
           },
+          "systemBuiltIn": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -9671,6 +9674,9 @@
             }
           },
           "enabled": {
+            "type": "boolean"
+          },
+          "systemBuiltIn": {
             "type": "boolean"
           },
           "createdAt": {
@@ -10816,6 +10822,12 @@
           "status": {
             "type": "string"
           },
+          "resourceScope": {
+            "type": "string"
+          },
+          "systemBuiltIn": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -11275,6 +11287,9 @@
           },
           "etag": {
             "type": "string"
+          },
+          "systemBuiltIn": {
+            "type": "boolean"
           },
           "lastModified": {
             "type": "string",

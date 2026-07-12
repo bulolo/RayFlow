@@ -481,7 +481,7 @@ init: init-system-artifacts
 init-system-artifacts:
 	@bash scripts/init_system_artifacts.sh
 
-init-test: init-system-artifacts
+init-test:
 	@echo "🧪 [RayFlow] 正在初始化测试工作空间数据..."
 	@if ! $(DEV_COMPOSE) ps --status running --services | grep -q '^postgres$$'; then \
 		echo "❌ [RayFlow] Postgres 未运行，请先执行 make dev-up 或 make dev-rebuild"; \

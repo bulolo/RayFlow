@@ -1,6 +1,7 @@
 package com.rayflow.server.model.response.tenant;
 
 import com.rayflow.server.model.entity.Tenant;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import lombok.Builder;
 import lombok.Data;
 
@@ -16,6 +17,7 @@ public class TenantResponse {
     private String status;
     private String description;
     private String tenantRole;
+    private Boolean systemBuiltIn;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -31,6 +33,7 @@ public class TenantResponse {
                 .status(tenant.getStatus())
                 .description(tenant.getDescription())
                 .tenantRole(tenantRole)
+                .systemBuiltIn(BuiltinResourceNames.DEFAULT_TENANT_SLUG.equals(tenant.getTenantSlug()))
                 .createdAt(tenant.getCreatedAt())
                 .updatedAt(tenant.getUpdatedAt())
                 .build();

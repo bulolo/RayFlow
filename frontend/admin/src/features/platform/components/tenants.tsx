@@ -14,6 +14,8 @@ import { isPlatformSuperAdmin } from '@/shared/auth/roles';
 import { useAuthStore } from '@/stores/auth-store';
 import { Badge, Button, Card as UiCard, ConfirmModal, Field, SelectField, Textarea, SectionCard, SectionHeader } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
+import { toast } from 'sonner';
+import { getErrorMessage } from '@/lib/error-message';
 
 type TenantForm = Omit<Required<TenantRequest>, 'status' | 'description'> & {
   status: 'ACTIVE' | 'INACTIVE';
@@ -64,26 +66,30 @@ export function Tenants() {
     if (!canSubmit) {
       return;
     }
-    if (editing) {
-      if (!editing.id) return;
-      await updateTenant.mutateAsync({
-        id: editing.id,
-        data: {
-          tenantName: form.tenantName,
-          tenantSlug: form.tenantSlug,
-          status: form.status,
-          description: form.description,
-        },
-      });
-    } else {
-      await createTenant.mutateAsync({
-        data: form,
-      });
+    try {
+      if (editing) {
+        if (!editing.id) return;
+        await updateTenant.mutateAsync({
+          id: editing.id,
+          data: {
+            tenantName: form.tenantName,
+            tenantSlug: form.tenantSlug,
+            status: form.status,
+            description: form.description,
+          },
+        });
+      } else {
+        await createTenant.mutateAsync({
+          data: form,
+        });
+      }
+      setFormOpen(false);
+      setEditing(null);
+      setForm(emptyForm);
+      void tenants.refetch();
+    } catch (error) {
+      toast.error(getErrorMessage(error, editing ? '更新工作空间失败' : '开通工作空间失败'));
     }
-    setFormOpen(false);
-    setEditing(null);
-    setForm(emptyForm);
-    void tenants.refetch();
   }
 
   function openCreate() {
@@ -117,10 +123,14 @@ export function Tenants() {
   }
 
   async function handleDelete(tenant: TenantResponse) {
-    if (!tenant.id) return;
-    await deleteTenant.mutateAsync({ id: tenant.id });
-    setPendingDeleteTenant(null);
-    void tenants.refetch();
+    if (!tenant.id || tenant.systemBuiltIn) return;
+    try {
+      await deleteTenant.mutateAsync({ id: tenant.id });
+      setPendingDeleteTenant(null);
+      void tenants.refetch();
+    } catch (error) {
+      toast.error(getErrorMessage(error, '删除工作空间失败'));
+    }
   }
 
   const rows = tenants.data?.list ?? [];
@@ -187,7 +197,8 @@ export function Tenants() {
                   label="工作空间标识"
                   value={form.tenantSlug}
                   error={tenantSlugError}
-                  hint="只支持小写字母、数字和中划线，建议创建后保持稳定。"
+                  disabled={Boolean(editing?.systemBuiltIn)}
+                  hint={editing?.systemBuiltIn ? '系统默认工作空间标识不能修改。' : '只支持小写字母、数字和中划线，建议创建后保持稳定。'}
                   required
                   onChange={(event) => setForm((current) => ({ ...current, tenantSlug: event.target.value.toLowerCase() }))}
                 />
@@ -367,7 +378,12 @@ export function Tenants() {
                   {rows.length ? (
                     rows.map((tenant) => (
                       <tr key={tenant.id} className="transition-colors hover:bg-slate-50/50">
-                        <td className="px-5 py-3 font-bold text-slate-900">{tenant.tenantName || '-'}</td>
+                        <td className="px-5 py-3">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="truncate font-bold text-slate-900">{tenant.tenantName || '-'}</span>
+                            {tenant.systemBuiltIn ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
+                          </div>
+                        </td>
                         <td className="px-5 py-3">
                           <Badge className="border border-border bg-zinc-100 px-1.5 text-[10px] font-bold uppercase tracking-tight text-muted-foreground">
                             {tenant.tenantSlug || '-'}
@@ -396,7 +412,8 @@ export function Tenants() {
                               variant="ghost"
                               className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
                               onClick={() => setPendingDeleteTenant(tenant)}
-                              title="删除工作空间"
+                              disabled={tenant.systemBuiltIn}
+                              title={tenant.systemBuiltIn ? '系统默认工作空间不可删除' : '删除工作空间'}
                               aria-label="删除工作空间"
                             >
                               <Trash2 className="h-3.5 w-3.5" />

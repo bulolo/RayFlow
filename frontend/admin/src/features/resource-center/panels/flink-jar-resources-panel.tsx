@@ -11,7 +11,7 @@ import {
   useUpdateFlinkJarResource,
   useUploadFlinkJarResource,
 } from '@/shared/api/generated';
-import { Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
+import { Badge, Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {
@@ -54,6 +54,8 @@ export function FlinkJarResourcesPanel() {
   const selectedResource = filteredRows.find((row) => row.id === selectedId) ?? filteredRows[0];
   const saving = uploading || uploadResource.isPending || createResource.isPending || updateResource.isPending || deleteResource.isPending;
   const initialLoading = !resources.data && (resources.isLoading || resources.isFetching);
+  const selectedSystemBuiltIn = Boolean(selectedResource?.systemBuiltIn);
+  const selectedPlatformResource = selectedResource?.resourceScope === 'PLATFORM';
 
   function resetForm() {
     setForm(emptyFlinkJarForm);
@@ -83,6 +85,7 @@ export function FlinkJarResourcesPanel() {
   }
 
   function openEdit(resource: FlinkJarResourceResponse) {
+    if (resource.resourceScope === 'PLATFORM') return;
     setForm({
       checksum: resource.checksum ?? '',
       compatibleFlinkVersion: resource.compatibleFlinkVersion ?? '2.x',
@@ -150,7 +153,7 @@ export function FlinkJarResourcesPanel() {
   }
 
   async function handleDelete() {
-    if (!pendingDeleteResource?.id) return;
+    if (!pendingDeleteResource?.id || pendingDeleteResource.resourceScope === 'PLATFORM') return;
     try {
       await deleteResource.mutateAsync({ id: pendingDeleteResource.id });
       toast.success(`Flink JAR「${pendingDeleteResource.resourceName}」已删除`);
@@ -225,7 +228,10 @@ export function FlinkJarResourcesPanel() {
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                     )}
                   >
-                    <span className="min-w-0 truncate font-bold text-slate-900">{row.resourceName}</span>
+                    <span className="min-w-0 truncate font-bold text-slate-900">
+                      {row.resourceName}
+                      {row.resourceScope === 'PLATFORM' ? <Badge tone="info" className="ml-2 shrink-0 text-[10px]">{row.systemBuiltIn ? '系统' : '平台'}</Badge> : null}
+                    </span>
                     <span className="min-w-0 truncate text-slate-600">{row.resourceVersion}</span>
                     <span className="min-w-0 truncate text-slate-600">{row.compatibleFlinkVersion}</span>
                     <span className="min-w-0 truncate text-slate-600">{row.storageUri}</span>
@@ -246,13 +252,17 @@ export function FlinkJarResourcesPanel() {
         <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-4">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">当前选择</div>
-            <div className="mt-1 text-base font-bold text-foreground">{selectedResource?.resourceName ?? '-'}</div>
+            <div className="mt-1 flex min-w-0 items-center gap-2 text-base font-bold text-foreground">
+              <span className="truncate">{selectedResource?.resourceName ?? '-'}</span>
+              {selectedPlatformResource ? <Badge tone="info" className="shrink-0 text-[10px]">{selectedSystemBuiltIn ? '系统' : '平台'}</Badge> : null}
+            </div>
           </div>
           {selectedResource ? <ConnectionStatusBadge status={connectionStatusLabel(selectedResource.status)} /> : null}
         </div>
         <div className="mt-4 space-y-3">
           {[
             ['版本', selectedResource?.resourceVersion ?? '-'],
+            ['作用域', selectedResource?.resourceScope === 'PLATFORM' ? '平台级' : '工作空间'],
             ['兼容 Flink', selectedResource?.compatibleFlinkVersion ?? '-'],
             ['Checksum', selectedResource?.checksum ?? '-'],
             ['S3 地址', selectedResource?.storageUri ?? '-'],
@@ -264,8 +274,8 @@ export function FlinkJarResourcesPanel() {
           ))}
         </div>
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <Button size="sm" disabled={!selectedResource} onClick={() => selectedResource && openEdit(selectedResource)}>编辑</Button>
-          <Button size="sm" variant="ghost" disabled={!selectedResource} onClick={() => selectedResource && setPendingDeleteResource(selectedResource)}>删除</Button>
+          <Button size="sm" disabled={!selectedResource || selectedPlatformResource} title={selectedPlatformResource ? '平台级 JAR 不可编辑' : '编辑'} onClick={() => selectedResource && openEdit(selectedResource)}>编辑</Button>
+          <Button size="sm" variant="ghost" disabled={!selectedResource || selectedPlatformResource} title={selectedPlatformResource ? '平台级 JAR 不可删除' : '删除'} onClick={() => selectedResource && setPendingDeleteResource(selectedResource)}>删除</Button>
         </div>
       </div>
 

@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.NotificationChannelMapper;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.request.resource.NotificationChannelRequest;
 import com.rayflow.server.model.response.resource.NotificationChannelResponse;
 import com.rayflow.server.model.entity.NotificationChannel;
@@ -52,6 +53,7 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
         response.setType(entity.getType());
         response.setConfig(maskSecret(readConfig(entity.getConfigJson())));
         response.setEnabled(entity.getEnabled() == null || entity.getEnabled() == 1);
+        response.setSystemBuiltIn(isBuiltinInAppChannel(entity));
         response.setCreatedAt(entity.getCreatedAt());
         response.setUpdatedAt(entity.getUpdatedAt());
         return response;
@@ -59,6 +61,7 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
 
     public NotificationChannelResponse createChannel(NotificationChannelRequest request) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
+        assertMutableName(request.getName());
         validateUniqueName(request.getName(), tenantId, null);
         validateRequest(request, false);
 
@@ -74,6 +77,8 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
 
     public NotificationChannelResponse updateChannel(Long id, NotificationChannelRequest request) {
         NotificationChannel existing = getRequired(id);
+        assertMutable(existing);
+        assertMutableName(request.getName());
         validateUniqueName(request.getName(), existing.getTenantId(), id);
         validateRequest(request, true);
 
@@ -88,6 +93,7 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
 
     public void deleteChannel(Long id) {
         NotificationChannel channel = getRequired(id);
+        assertMutable(channel);
         removeById(channel.getId());
     }
 
@@ -135,6 +141,22 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
         if (count > 0) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "渠道名称已存在");
         }
+    }
+
+    private static void assertMutable(NotificationChannel channel) {
+        if (isBuiltinInAppChannel(channel)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "系统内置站内通知渠道由平台维护，不能修改或删除");
+        }
+    }
+
+    private static void assertMutableName(String name) {
+        if (BuiltinResourceNames.IN_APP_NOTIFICATION_CHANNEL.equals(name == null ? null : name.trim())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "系统内置站内通知渠道由平台维护，不能手动创建");
+        }
+    }
+
+    private static boolean isBuiltinInAppChannel(NotificationChannel channel) {
+        return BuiltinResourceNames.IN_APP_NOTIFICATION_CHANNEL.equals(channel.getName());
     }
 
     private void validateRequest(NotificationChannelRequest request, boolean updating) {

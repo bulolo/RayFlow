@@ -15,6 +15,7 @@ import {
   useUpdateNotificationChannel,
 } from '@/shared/api/generated';
 import { cn } from '@/lib/utils';
+import { getErrorMessage } from '@/lib/error-message';
 
 type NotificationChannelType = 'feishu' | 'webhook' | 'dingtalk' | 'wecom' | 'inapp';
 
@@ -97,29 +98,41 @@ export function AlertChannels() {
       config,
       enabled: draft.enabled,
     };
-    if (draft.id) {
-      await updateMut.mutateAsync({ id: draft.id, data: payload });
-    } else {
-      await createMut.mutateAsync({ data: payload });
+    try {
+      if (draft.id) {
+        await updateMut.mutateAsync({ id: draft.id, data: payload });
+      } else {
+        await createMut.mutateAsync({ data: payload });
+      }
+      await refetch();
+      setDraft(null);
+    } catch (error) {
+      toast.error(getErrorMessage(error, '保存告警渠道失败'));
     }
-    await refetch();
-    setDraft(null);
   }
 
   async function handleDelete(channel: NotificationChannelResponse) {
-    if (!channel.id) return;
-    await deleteMut.mutateAsync({ id: channel.id });
-    await refetch();
-    setPendingDeleteChannel(null);
+    if (!channel.id || channel.systemBuiltIn) return;
+    try {
+      await deleteMut.mutateAsync({ id: channel.id });
+      await refetch();
+      setPendingDeleteChannel(null);
+    } catch (error) {
+      toast.error(getErrorMessage(error, '删除告警渠道失败'));
+    }
   }
 
   async function handleTest(channel: NotificationChannelResponse) {
     if (!channel.id) return;
-    const ok = await testMut.mutateAsync({ id: channel.id });
-    if (ok) {
-      toast.success(`渠道「${channel.name}」测试成功`);
-    } else {
-      toast.error(`渠道「${channel.name}」测试失败`);
+    try {
+      const ok = await testMut.mutateAsync({ id: channel.id });
+      if (ok) {
+        toast.success(`渠道「${channel.name}」测试成功`);
+      } else {
+        toast.error(`渠道「${channel.name}」测试失败`);
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error, '测试告警渠道失败'));
     }
   }
 
@@ -166,12 +179,14 @@ export function AlertChannels() {
             ) : channels.length ? (
               channels.map((channel) => {
                 const channelType = normalizeChannelType(channel.type);
+                const systemBuiltIn = Boolean(channel.systemBuiltIn);
                 return (
                 <tr key={channel.id} className="transition-colors hover:bg-slate-50/50">
                   <td className="px-5 py-3">
                     <div className="flex min-w-0 items-center gap-2">
                       <Bell className="h-4 w-4 shrink-0 text-primary" />
                       <span className="truncate font-bold text-slate-900">{channel.name}</span>
+                      {systemBuiltIn ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
                     </div>
                   </td>
                   <td className="px-5 py-3">
@@ -197,15 +212,15 @@ export function AlertChannels() {
                       >
                         <Send className="h-3.5 w-3.5" />
                       </Button>
-                      <Button onClick={() => setDraft(toDraft(channel))} variant="ghost" className="h-7 w-7 p-0" title="编辑" aria-label="编辑">
+                      <Button onClick={() => setDraft(toDraft(channel))} disabled={systemBuiltIn} variant="ghost" className="h-7 w-7 p-0" title={systemBuiltIn ? '系统内置渠道不可编辑' : '编辑'} aria-label="编辑">
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                       <Button
                         onClick={() => setPendingDeleteChannel(channel)}
-                        disabled={deleteMut.isPending}
+                        disabled={deleteMut.isPending || systemBuiltIn}
                         variant="ghost"
                         className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
-                        title="删除"
+                        title={systemBuiltIn ? '系统内置渠道不可删除' : '删除'}
                         aria-label="删除"
                       >
                         {deleteMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}

@@ -29,6 +29,9 @@ public class FlinkJarResource {
 
     private String status;
 
+    /** 资源作用域: PLATFORM / TENANT */
+    private String resourceScope;
+
     private Long tenantId;
 
     @TableField(fill = FieldFill.INSERT)

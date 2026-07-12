@@ -14,7 +14,7 @@ import {
   useUpdateFlinkRuntime,
   useGetFlinkRuntimeOverview,
 } from '@/shared/api/generated';
-import { Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
+import { Badge, Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {
@@ -27,6 +27,7 @@ import {
 import { useRuntimeSettings } from '../hooks/use-runtime-settings';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
+import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -94,35 +95,44 @@ export function FlinkRuntimePanel() {
 
   async function handleCheckRuntime(cluster: FlinkRuntimeResponse) {
     if (!cluster.id) return;
-    const result = await checkFlinkRuntime.mutateAsync({ id: cluster.id });
-    await runtimeSettings.runtimes.refetch();
-    const isK8sApp = cluster.clusterType === 'kubernetes';
-    if (result.clusterReachable) {
-      if (isK8sApp) {
-        toast.success(`K8s 配置「${cluster.clusterName}」检测通过，Namespace ${cluster.namespaceName ?? '-'} 可达`);
-      } else {
-        const gatewayMessage = result.gatewayStatus === 'RUNNING'
-          ? '，SQL Gateway 正常'
-          : result.gatewayStatus === 'UNREACHABLE'
-            ? '，SQL Gateway 不可用'
-            : '';
-        toast.success(`连接「${cluster.clusterName}」检测通过，Flink ${result.flinkVersion ?? '2.x'}${gatewayMessage}`);
+    try {
+      const result = await checkFlinkRuntime.mutateAsync({ id: cluster.id });
+      await runtimeSettings.runtimes.refetch();
+      const isK8sApp = cluster.clusterType === 'kubernetes';
+      if (result.clusterReachable) {
+        if (isK8sApp) {
+          toast.success(`K8s 配置「${cluster.clusterName}」检测通过，Namespace ${cluster.namespaceName ?? '-'} 可达`);
+        } else {
+          const gatewayMessage = result.gatewayStatus === 'RUNNING'
+            ? '，SQL Gateway 正常'
+            : result.gatewayStatus === 'UNREACHABLE'
+              ? '，SQL Gateway 不可用'
+              : '';
+          toast.success(`连接「${cluster.clusterName}」检测通过，Flink ${result.flinkVersion ?? '2.x'}${gatewayMessage}`);
+        }
+        return;
       }
-      return;
+      if (isK8sApp) {
+        toast.error(`K8s 配置「${cluster.clusterName}」不可用，请检查 Kube Config 和 Namespace 是否正确`);
+        return;
+      }
+      toast.error(result.flinkVersion
+        ? `连接「${cluster.clusterName}」不可用，当前版本 ${result.flinkVersion}；RayFlow 仅支持 Flink 2.x`
+        : `连接「${cluster.clusterName}」不可用，请检查 REST 地址`);
+    } catch (error) {
+      await runtimeSettings.runtimes.refetch();
+      toast.error(getErrorMessage(error, '检测 Flink 运行时失败'));
     }
-    if (isK8sApp) {
-      toast.error(`K8s 配置「${cluster.clusterName}」不可用，请检查 Kube Config 和 Namespace 是否正确`);
-      return;
-    }
-    toast.error(result.flinkVersion
-      ? `连接「${cluster.clusterName}」不可用，当前版本 ${result.flinkVersion}；RayFlow 仅支持 Flink 2.x`
-      : `连接「${cluster.clusterName}」不可用，请检查 REST 地址`);
   }
 
   async function handleCreateRuntime(data: FlinkRuntimeRequest) {
-    await createFlinkRuntime.mutateAsync({ data });
-    await runtimeSettings.runtimes.refetch();
-    toast.success(`Flink 运行时「${data.clusterName}」已添加`);
+    try {
+      await createFlinkRuntime.mutateAsync({ data });
+      await runtimeSettings.runtimes.refetch();
+      toast.success(`Flink 运行时「${data.clusterName}」已添加`);
+    } catch (error) {
+      toast.error(getErrorMessage(error, '添加 Flink 运行时失败'));
+    }
   }
 
   async function handleUpdateRuntime(runtime: FlinkRuntimeResponse, data: FlinkRuntimeRequest) {
@@ -130,9 +140,13 @@ export function FlinkRuntimePanel() {
       toast.error(`未找到 Flink 运行时「${runtime.clusterName ?? '-'}」`);
       return;
     }
-    await updateFlinkRuntime.mutateAsync({ id: runtime.id, data });
-    await runtimeSettings.runtimes.refetch();
-    toast.success(`Flink 运行时「${data.clusterName}」已更新`);
+    try {
+      await updateFlinkRuntime.mutateAsync({ id: runtime.id, data });
+      await runtimeSettings.runtimes.refetch();
+      toast.success(`Flink 运行时「${data.clusterName}」已更新`);
+    } catch (error) {
+      toast.error(getErrorMessage(error, '更新 Flink 运行时失败'));
+    }
   }
 
   async function handleDeleteRuntime(runtime: FlinkRuntimeResponse) {
@@ -140,9 +154,13 @@ export function FlinkRuntimePanel() {
       toast.error(`未找到 Flink 运行时「${runtime.clusterName ?? '-'}」`);
       return;
     }
-    await deleteFlinkRuntime.mutateAsync({ id: runtime.id });
-    await runtimeSettings.runtimes.refetch();
-    toast.success(`Flink 运行时「${runtime.clusterName}」已删除`);
+    try {
+      await deleteFlinkRuntime.mutateAsync({ id: runtime.id });
+      await runtimeSettings.runtimes.refetch();
+      toast.success(`Flink 运行时「${runtime.clusterName}」已删除`);
+    } catch (error) {
+      toast.error(getErrorMessage(error, '删除 Flink 运行时失败'));
+    }
   }
 
   return (
@@ -350,7 +368,10 @@ function FlinkRuntimeContent({
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                     )}
                   >
-                    <span className="min-w-0 truncate font-bold text-slate-900">{runtime.clusterName}</span>
+                    <span className="min-w-0 truncate font-bold text-slate-900">
+                      {runtime.clusterName}
+                      {runtime.clusterScope === 'PLATFORM' ? <Badge tone="info" className="ml-2 shrink-0 text-[10px]">系统</Badge> : null}
+                    </span>
                     <span className="min-w-0 truncate text-slate-600">{runtime.clusterType ?? '-'}</span>
                     <span className="min-w-0 truncate text-slate-600">{runtimeDeploymentLabel(runtime)}</span>
                     <span className="min-w-0 truncate text-slate-600">{runtimeAddressLabel(runtime)}</span>
@@ -373,7 +394,10 @@ function FlinkRuntimeContent({
         <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-4">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">当前选择</div>
-            <div className="mt-1 text-base font-bold text-foreground">{selectedRuntime?.clusterName ?? '-'}</div>
+            <div className="mt-1 flex min-w-0 items-center gap-2 text-base font-bold text-foreground">
+              <span className="truncate">{selectedRuntime?.clusterName ?? '-'}</span>
+              {selectedRuntime?.clusterScope === 'PLATFORM' ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
+            </div>
           </div>
           {selectedRuntime ? <ConnectionStatusBadge status={connectionStatusLabel(selectedRuntime.status)} /> : null}
         </div>

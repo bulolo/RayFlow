@@ -15,6 +15,7 @@ import {
 import { useTenantStore } from '@/stores/tenant-store';
 import { Badge, Button, ConfirmModal, Field, Modal, SelectField, SectionHeader } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
+import { getErrorMessage } from '@/lib/error-message';
 
 type MemberMode = 'existing' | 'new';
 
@@ -84,36 +85,40 @@ export function Users() {
       return;
     }
 
-    if (editing) {
-      if (!editing.id) return;
-      const payload: UserUpdateRequest = {
-        nickname: form.nickname,
-        email: form.email,
-        role: form.role,
-        status: form.status,
-        password: form.password?.trim() ? form.password : undefined,
-      };
-      await updateUser.mutateAsync({ id: editing.id, data: payload });
-    } else {
-      const payload: UserCreateRequest = memberMode === 'existing'
-        ? {
-            username: form.username.trim(),
-            role: form.role,
-          }
-        : {
-            username: form.username.trim(),
-            password: form.password?.trim(),
-            nickname: form.nickname,
-            email: form.email,
-            role: form.role,
-            status: form.status,
-          };
-      await createUser.mutateAsync({ data: payload });
-    }
+    try {
+      if (editing) {
+        if (!editing.id) return;
+        const payload: UserUpdateRequest = {
+          nickname: form.nickname,
+          email: form.email,
+          role: form.role,
+          status: form.status,
+          password: form.password?.trim() ? form.password : undefined,
+        };
+        await updateUser.mutateAsync({ id: editing.id, data: payload });
+      } else {
+        const payload: UserCreateRequest = memberMode === 'existing'
+          ? {
+              username: form.username.trim(),
+              role: form.role,
+            }
+          : {
+              username: form.username.trim(),
+              password: form.password?.trim(),
+              nickname: form.nickname,
+              email: form.email,
+              role: form.role,
+              status: form.status,
+            };
+        await createUser.mutateAsync({ data: payload });
+      }
 
-    setFormOpen(false);
-    setEditing(null);
-    void users.refetch();
+      setFormOpen(false);
+      setEditing(null);
+      void users.refetch();
+    } catch (error) {
+      toast.error(getErrorMessage(error, editing ? '更新用户失败' : '添加用户失败'));
+    }
   }
 
   function closeForm() {
@@ -124,9 +129,13 @@ export function Users() {
 
   async function handleDelete(user: TenantUserResponse) {
     if (!user.id) return;
-    await deleteUser.mutateAsync({ id: user.id });
-    setPendingDeleteUser(null);
-    void users.refetch();
+    try {
+      await deleteUser.mutateAsync({ id: user.id });
+      setPendingDeleteUser(null);
+      void users.refetch();
+    } catch (error) {
+      toast.error(getErrorMessage(error, '移除用户失败'));
+    }
   }
 
   const rows = users.data?.list ?? [];

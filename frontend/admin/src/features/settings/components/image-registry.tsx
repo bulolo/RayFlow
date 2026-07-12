@@ -13,6 +13,7 @@ import {
   useTestImageRegistryConfig,
   useUpdateImageRegistryConfig,
 } from '@/shared/api/generated';
+import { getErrorMessage } from '@/lib/error-message';
 
 type ImageRegistryConfig = Required<Omit<ImageRegistryConfigRequest, 'password'>> & {
   password: string;
@@ -79,19 +80,27 @@ export function ImageRegistry() {
       updatedAt: new Date().toISOString(),
       username: nextConfig.username.trim(),
     };
-    const saved = await updateImageRegistry.mutateAsync({ data: toRequest(normalized) });
-    setConfig(toConfig(saved));
-    await queryClient.invalidateQueries({ queryKey: getGetImageRegistryConfigQueryKey() });
-    toast.success('镜像仓库配置已保存');
+    try {
+      const saved = await updateImageRegistry.mutateAsync({ data: toRequest(normalized) });
+      setConfig(toConfig(saved));
+      await queryClient.invalidateQueries({ queryKey: getGetImageRegistryConfigQueryKey() });
+      toast.success('镜像仓库配置已保存');
+    } catch (error) {
+      toast.error(getErrorMessage(error, '保存镜像仓库配置失败'));
+    }
   }
 
   async function testConfig() {
     if (!validConfig) return;
-    const ok = await testImageRegistry.mutateAsync({ data: toRequest(config) });
-    if (ok) {
-      toast.success('镜像仓库连通正常');
-    } else {
-      toast.error('镜像仓库连通失败，请检查地址和凭证');
+    try {
+      const ok = await testImageRegistry.mutateAsync({ data: toRequest(config) });
+      if (ok) {
+        toast.success('镜像仓库连通正常');
+      } else {
+        toast.error('镜像仓库连通失败，请检查地址和凭证');
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error, '测试镜像仓库失败'));
     }
   }
 

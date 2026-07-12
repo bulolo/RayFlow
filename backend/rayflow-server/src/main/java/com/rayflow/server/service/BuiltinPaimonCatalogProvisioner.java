@@ -33,7 +33,12 @@ public class BuiltinPaimonCatalogProvisioner {
     private final ObjectMapper objectMapper;
 
     public void provision(Tenant tenant) {
-        String warehouse = "s3://" + artifactProperties.s3().bucket() + "/paimon/" + sanitizePathPart(tenant.getTenantSlug());
+        String warehouse = "s3://"
+                + artifactProperties.s3().bucket()
+                + "/"
+                + BuiltinResourceNames.LAKEHOUSE_WAREHOUSE_PREFIX
+                + "/"
+                + sanitizePathPart(tenant.getTenantSlug());
         String endpoint = requireText(artifactProperties.s3().endpoint(), "RAYFLOW_ARTIFACT_S3_ENDPOINT");
         String accessKey = requireText(artifactProperties.s3().accessKey(), "RAYFLOW_ARTIFACT_S3_ACCESS_KEY");
         String secretKey = requireText(artifactProperties.s3().secretKey(), "RAYFLOW_ARTIFACT_S3_SECRET_KEY");

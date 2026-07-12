@@ -1,6 +1,7 @@
 package com.rayflow.server.model.response.resource;
 
 import com.rayflow.server.model.entity.FlinkJarResource;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import lombok.Builder;
 import lombok.Data;
 
@@ -17,6 +18,8 @@ public class FlinkJarResourceResponse {
     private String storageUri;
     private String checksum;
     private String status;
+    private String resourceScope;
+    private Boolean systemBuiltIn;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -29,8 +32,16 @@ public class FlinkJarResourceResponse {
                 .storageUri(resource.getStorageUri())
                 .checksum(resource.getChecksum())
                 .status(resource.getStatus())
+                .resourceScope(resource.getResourceScope())
+                .systemBuiltIn(isBuiltinActionJar(resource))
                 .createdAt(resource.getCreatedAt())
                 .updatedAt(resource.getUpdatedAt())
                 .build();
+    }
+
+    private static boolean isBuiltinActionJar(FlinkJarResource resource) {
+        return BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE.equals(resource.getResourceName())
+                && BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION.equals(resource.getResourceVersion())
+                && "PLATFORM".equals(resource.getResourceScope());
     }
 }

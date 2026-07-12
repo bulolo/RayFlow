@@ -9,6 +9,7 @@ import {
 } from '@/shared/api/generated';
 import { useQueryClient } from '@tanstack/react-query';
 import { toVersionSnapshot } from '@/features/scheduler/api-adapters';
+import { getErrorMessage } from '@/lib/error-message';
 import type { VersionSnapshot, Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 
 interface UseSchedulerVersionStateOptions {
@@ -60,8 +61,8 @@ export function useSchedulerVersionState({
       setSelectedWorkflow({ ...selectedWorkflow, nodeCount: designerNodes.length });
       setSaveRemarkModalOpen(false);
       showToast(`版本 ${version.versionName ?? ''} 发布成功`);
-    } catch {
-      showToast('发布版本失败，请先保存 DAG 并检查依赖');
+    } catch (error) {
+      showToast(getErrorMessage(error, '发布版本失败，请先保存 DAG 并检查依赖'));
     }
   }
 

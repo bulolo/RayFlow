@@ -866,7 +866,7 @@ function PaimonFormModal({
             label="Warehouse"
             value={form.warehouse}
             onChange={(event) => onFormChange({ ...form, warehouse: event.target.value })}
-            placeholder="s3://rayflow-lake/paimon"
+            placeholder="s3://rayflow-artifacts/lakehouse/default"
             required
             error={open && !form.warehouse.trim() ? '请输入 Warehouse' : undefined}
           />

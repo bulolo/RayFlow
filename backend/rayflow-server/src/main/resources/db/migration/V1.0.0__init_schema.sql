@@ -438,7 +438,8 @@ CREATE TABLE IF NOT EXISTS rf_flink_jar_resource (
     storage_uri              VARCHAR(512) NOT NULL,
     checksum                 VARCHAR(128),
     status                   VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
-    tenant_id                BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    resource_scope           VARCHAR(32)  NOT NULL DEFAULT 'TENANT',
+    tenant_id                BIGINT       REFERENCES rf_tenant(id),
     created_at               TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at               TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted                  INT          NOT NULL DEFAULT 0
@@ -487,6 +488,7 @@ CREATE INDEX IF NOT EXISTS idx_scheduler_execution_log_tenant ON rf_scheduler_ex
 CREATE INDEX IF NOT EXISTS idx_model_provider_tenant ON rf_model_provider_config(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_image_registry_tenant ON rf_image_registry_config(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_flink_jar_resource_tenant ON rf_flink_jar_resource(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_flink_jar_resource_scope ON rf_flink_jar_resource(resource_scope);
 CREATE INDEX IF NOT EXISTS idx_flink_job_template_status
     ON rf_flink_job_template(status, template_category, sort_order)
     WHERE deleted = 0;
@@ -502,7 +504,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_version ON rf_scheduler_workflow_
 CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_job_version ON rf_flink_job_version(job_id, version_no) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_model_provider_tenant ON rf_model_provider_config(tenant_id) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_image_registry_tenant ON rf_image_registry_config(tenant_id) WHERE deleted = 0;
-CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_jar_resource_name_version ON rf_flink_jar_resource(tenant_id, resource_name, resource_version) WHERE deleted = 0;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_jar_resource_platform_name_version
+    ON rf_flink_jar_resource(resource_name, resource_version)
+    WHERE deleted = 0 AND resource_scope = 'PLATFORM';
+CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_jar_resource_tenant_name_version
+    ON rf_flink_jar_resource(tenant_id, resource_name, resource_version)
+    WHERE deleted = 0 AND resource_scope = 'TENANT';
 CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_job_template_category_name
     ON rf_flink_job_template(template_category, template_name)
     WHERE deleted = 0;

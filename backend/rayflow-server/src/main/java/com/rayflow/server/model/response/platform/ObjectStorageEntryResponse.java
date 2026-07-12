@@ -21,5 +21,7 @@ public class ObjectStorageEntryResponse {
 
     private String etag;
 
+    private Boolean systemBuiltIn;
+
     private OffsetDateTime lastModified;
 }

@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.TenantMapper;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.request.tenant.TenantRequest;
 import com.rayflow.server.model.response.tenant.TenantResponse;
 import com.rayflow.server.model.entity.Tenant;
@@ -149,6 +150,7 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
 
     public Tenant updateTenant(Long id, TenantRequest request) {
         Tenant tenant = getRequiredById(id);
+        assertSystemTenantSlugUnchanged(tenant, request.getTenantSlug());
         validateUnique(request.getTenantName(), request.getTenantSlug(), id);
         tenant.setTenantName(request.getTenantName().trim());
         tenant.setTenantSlug(request.getTenantSlug().trim());
@@ -159,6 +161,8 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
     }
 
     public void deleteTenant(Long id) {
+        Tenant tenant = getRequiredById(id);
+        assertMutable(tenant);
         if (!removeById(id)) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
@@ -231,6 +235,22 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         if (sameSlug > 0) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作空间标识已存在");
         }
+    }
+
+    private static void assertMutable(Tenant tenant) {
+        if (isDefaultTenant(tenant)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "系统默认工作空间由平台维护，不能删除");
+        }
+    }
+
+    private static void assertSystemTenantSlugUnchanged(Tenant tenant, String nextSlug) {
+        if (isDefaultTenant(tenant) && !BuiltinResourceNames.DEFAULT_TENANT_SLUG.equals(nextSlug == null ? null : nextSlug.trim())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "系统默认工作空间标识不能修改");
+        }
+    }
+
+    private static boolean isDefaultTenant(Tenant tenant) {
+        return BuiltinResourceNames.DEFAULT_TENANT_SLUG.equals(tenant.getTenantSlug());
     }
 
     private static String normalizeStatus(String status) {

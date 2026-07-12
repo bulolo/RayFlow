@@ -1,7 +1,8 @@
 'use client';
 
-import { DatabaseZap } from 'lucide-react';
+import { ArrowLeft, DatabaseZap, FolderTree } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Button } from '@/components/ui';
 import type { ConnectionTab } from '@/features/resource-center/lib/resource-center-forms';
 import { ResourceConnectionTabs, resourceTabs } from '@/features/resource-center/components/resource-connection-tabs';
 import { FlinkJarResourcesPanel } from '@/features/resource-center/panels/flink-jar-resources-panel';
@@ -13,6 +14,7 @@ import { StarRocksConnectionsPanel } from '@/features/resource-center/panels/sta
 
 const DEFAULT_TAB: ConnectionTab = 'flink';
 const TAB_PARAM = 'tab';
+const FILES_TAB = 'object-storage';
 const connectionTabKeys = new Set<ConnectionTab>(resourceTabs.map((tab) => tab.key));
 
 function toConnectionTab(value: string | null): ConnectionTab {
@@ -23,6 +25,7 @@ export function ResourceCenterPage() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const fileViewActive = searchParams.get(TAB_PARAM) === FILES_TAB;
   const activeConnectionTab = toConnectionTab(searchParams.get(TAB_PARAM));
 
   function setActiveConnectionTab(tab: ConnectionTab) {
@@ -31,6 +34,16 @@ export function ResourceCenterPage() {
 
     const nextQuery = nextParams.toString();
     router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
+  }
+
+  function openWorkspaceFiles() {
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.set(TAB_PARAM, FILES_TAB);
+    router.replace(`${pathname}?${nextParams.toString()}`, { scroll: false });
+  }
+
+  function backToResources() {
+    setActiveConnectionTab(activeConnectionTab);
   }
 
   return (
@@ -43,30 +56,37 @@ export function ResourceCenterPage() {
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">资源中心</h1>
           </div>
-          <p className="mt-1.5 text-sm text-muted-foreground">统一维护连接资源，并在连接之上管理与浏览 Catalog、Topic、库表、Schema 和数据预览。</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">统一维护连接资源、运行时和作业依赖，并在连接之上管理 Catalog、Topic、库表、Schema 和数据预览。</p>
         </div>
+        <Button size="sm" variant={fileViewActive ? 'primary' : 'secondary'} onClick={fileViewActive ? backToResources : openWorkspaceFiles}>
+          {fileViewActive ? <ArrowLeft className="h-4 w-4" /> : <FolderTree className="h-4 w-4" />}
+          {fileViewActive ? '返回资源管理' : '工作空间文件'}
+        </Button>
       </div>
 
-      <ResourceConnectionTabs activeTab={activeConnectionTab} onTabChange={setActiveConnectionTab}>
-        {activeConnectionTab === 'paimon' ? (
-          <PaimonConnectionsPanel />
-        ) : null}
-        {activeConnectionTab === 'fluss' ? (
-          <FlussConnectionsPanel />
-        ) : null}
-        {activeConnectionTab === 'starrocks' ? (
-          <StarRocksConnectionsPanel />
-        ) : null}
-        {activeConnectionTab === 'flink' ? (
-          <FlinkRuntimePanel />
-        ) : null}
-        {activeConnectionTab === 'flink-jars' ? (
-          <FlinkJarResourcesPanel />
-        ) : null}
-        {activeConnectionTab === 'object-storage' ? (
+      {fileViewActive ? (
+        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
           <WorkspaceObjectStoragePanel />
-        ) : null}
-      </ResourceConnectionTabs>
+        </div>
+      ) : (
+        <ResourceConnectionTabs activeTab={activeConnectionTab} onTabChange={setActiveConnectionTab}>
+          {activeConnectionTab === 'paimon' ? (
+            <PaimonConnectionsPanel />
+          ) : null}
+          {activeConnectionTab === 'fluss' ? (
+            <FlussConnectionsPanel />
+          ) : null}
+          {activeConnectionTab === 'starrocks' ? (
+            <StarRocksConnectionsPanel />
+          ) : null}
+          {activeConnectionTab === 'flink' ? (
+            <FlinkRuntimePanel />
+          ) : null}
+          {activeConnectionTab === 'flink-jars' ? (
+            <FlinkJarResourcesPanel />
+          ) : null}
+        </ResourceConnectionTabs>
+      )}
     </main>
   );
 }

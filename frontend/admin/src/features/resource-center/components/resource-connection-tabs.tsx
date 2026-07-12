@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
-import { Database, FolderTree, Network, Package, Server, Waypoints } from 'lucide-react';
+import { Database, Network, Package, Server, Waypoints } from 'lucide-react';
 import type { ConnectionTab } from '@/features/resource-center/lib/resource-center-forms';
 import { cn } from '@/lib/utils';
 
 export const resourceTabs: Array<{ icon: typeof Database; key: ConnectionTab; label: string }> = [
   { key: 'flink', label: 'Flink 运行时', icon: Waypoints },
   { key: 'flink-jars', label: 'Flink JAR', icon: Package },
-  { key: 'object-storage', label: '工作空间文件', icon: FolderTree },
   { key: 'fluss', label: 'Fluss 集群', icon: Network },
   { key: 'paimon', label: 'Paimon', icon: Database },
   { key: 'starrocks', label: 'StarRocks', icon: Server },

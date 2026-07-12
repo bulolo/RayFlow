@@ -8,6 +8,7 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowArtifactProperties;
 import com.rayflow.server.mapper.FlinkJarResourceMapper;
 import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.Tenant;
@@ -37,6 +38,8 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper, FlinkJarResource> {
 
+    private static final String SCOPE_PLATFORM = "PLATFORM";
+    private static final String SCOPE_TENANT = "TENANT";
     private static final Pattern JAR_VERSION_PATTERN = Pattern.compile("[-_.](v?\\d+(?:\\.\\d+){1,3}(?:[-_.]?(?:SNAPSHOT|RELEASE|FINAL|RC\\d*|BETA\\d*|ALPHA\\d*))?)$", Pattern.CASE_INSENSITIVE);
 
     private final TenantAccessService tenantAccessService;
@@ -52,15 +55,26 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     }
 
     private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<FlinkJarResource> buildTenantResourceQuery() {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
         return lambdaQuery()
-                .eq(FlinkJarResource::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .and(query -> query
+                        .eq(FlinkJarResource::getResourceScope, SCOPE_PLATFORM)
+                        .or(scope -> scope
+                                .eq(FlinkJarResource::getResourceScope, SCOPE_TENANT)
+                                .eq(FlinkJarResource::getTenantId, tenantId)))
+                .orderByAsc(FlinkJarResource::getResourceScope)
                 .orderByDesc(FlinkJarResource::getId);
     }
 
     public FlinkJarResource getRequired(Long id) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
         FlinkJarResource resource = lambdaQuery()
                 .eq(FlinkJarResource::getId, id)
-                .eq(FlinkJarResource::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .and(query -> query
+                        .eq(FlinkJarResource::getResourceScope, SCOPE_PLATFORM)
+                        .or(scope -> scope
+                                .eq(FlinkJarResource::getResourceScope, SCOPE_TENANT)
+                                .eq(FlinkJarResource::getTenantId, tenantId)))
                 .last("LIMIT 1")
                 .one();
         if (resource == null) {
@@ -71,7 +85,9 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
 
     public void createResource(FlinkJarResource resource) {
         normalize(resource);
+        assertMutableName(resource);
         validateUnique(resource, null);
+        resource.setResourceScope(SCOPE_TENANT);
         resource.setTenantId(tenantAccessService.requireCurrentTenantId());
         save(resource);
     }
@@ -80,13 +96,17 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         FlinkJarResource existing = getRequired(id);
         resource.setId(existing.getId());
         resource.setTenantId(existing.getTenantId());
+        resource.setResourceScope(existing.getResourceScope());
         normalize(resource);
+        assertMutable(existing);
+        assertMutableName(resource);
         validateUnique(resource, id);
         updateById(resource);
     }
 
     public void deleteResource(Long id) {
         FlinkJarResource resource = getRequired(id);
+        assertMutable(resource);
         assertNotReferenced(resource);
         if (!removeById(id)) {
             throw new BusinessException(ResultCode.NOT_FOUND);
@@ -103,12 +123,14 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         }
 
         normalizeUploadResource(resource, originalFilename);
+        assertMutableName(resource);
         validateUnique(resource, null);
         Tenant tenant = tenantAccessService.requireCurrentTenant();
         String objectKey = buildObjectKey(tenant.getTenantSlug(), resource);
         String checksum = uploadJarObject(file, objectKey);
 
         resource.setTenantId(tenant.getId());
+        resource.setResourceScope(SCOPE_TENANT);
         resource.setStorageUri("s3://" + artifactS3().bucket() + "/" + objectKey);
         resource.setChecksum(checksum);
         save(resource);
@@ -121,7 +143,11 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
             return List.of();
         }
         List<FlinkJarResource> resources = lambdaQuery()
-                .eq(FlinkJarResource::getTenantId, tenantId)
+                .and(query -> query
+                        .eq(FlinkJarResource::getResourceScope, SCOPE_PLATFORM)
+                        .or(scope -> scope
+                                .eq(FlinkJarResource::getResourceScope, SCOPE_TENANT)
+                                .eq(FlinkJarResource::getTenantId, tenantId)))
                 .eq(FlinkJarResource::getStatus, ResourceStatus.ACTIVE.value())
                 .in(FlinkJarResource::getId, resourceIds)
                 .list();
@@ -243,8 +269,11 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     }
 
     private void validateUnique(FlinkJarResource resource, Long currentId) {
+        String resourceScope = StringUtils.hasText(resource.getResourceScope()) ? resource.getResourceScope() : SCOPE_TENANT;
         Long duplicateCount = lambdaQuery()
-                .eq(FlinkJarResource::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(FlinkJarResource::getResourceScope, resourceScope)
+                .eq(SCOPE_TENANT.equals(resourceScope), FlinkJarResource::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .isNull(SCOPE_PLATFORM.equals(resourceScope), FlinkJarResource::getTenantId)
                 .eq(FlinkJarResource::getResourceName, resource.getResourceName())
                 .eq(FlinkJarResource::getResourceVersion, resource.getResourceVersion())
                 .ne(currentId != null, FlinkJarResource::getId, currentId)
@@ -254,11 +283,35 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         }
     }
 
+    private static void assertMutable(FlinkJarResource resource) {
+        if (SCOPE_PLATFORM.equals(resource.getResourceScope())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "平台级 Flink JAR 由平台维护，不能修改或删除");
+        }
+    }
+
+    private static void assertMutableName(FlinkJarResource resource) {
+        if (isPaimonActionJarNameVersion(resource)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "系统内置 Paimon Action JAR 由平台维护，不能手动创建");
+        }
+    }
+
+    private static boolean isPaimonActionJarNameVersion(FlinkJarResource resource) {
+        return BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE.equals(resource.getResourceName())
+                && BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION.equals(resource.getResourceVersion());
+    }
+
     private void normalize(FlinkJarResource resource) {
         if (!StringUtils.hasText(resource.getResourceName())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源名称不能为空");
         }
         resource.setResourceName(resource.getResourceName().trim());
+        if (!StringUtils.hasText(resource.getResourceScope())) {
+            resource.setResourceScope(SCOPE_TENANT);
+        }
+        resource.setResourceScope(resource.getResourceScope().trim().toUpperCase());
+        if (!SCOPE_PLATFORM.equals(resource.getResourceScope()) && !SCOPE_TENANT.equals(resource.getResourceScope())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源作用域不合法");
+        }
         if (!StringUtils.hasText(resource.getStorageUri()) || !resource.getStorageUri().trim().startsWith("s3://")) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 资源地址必须使用 s3://");
         }
@@ -287,7 +340,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     private void assertNotReferenced(FlinkJarResource resource) {
         List<FlinkJob> jobs = flinkJobMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers
                 .lambdaQuery(FlinkJob.class)
-                .eq(FlinkJob::getTenantId, resource.getTenantId()));
+                .eq(SCOPE_TENANT.equals(resource.getResourceScope()), FlinkJob::getTenantId, resource.getTenantId()));
         for (FlinkJob job : jobs) {
             if (parseDependencyRefs(job.getDependencyRefs()).contains(resource.getId())) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 资源已被作业引用，不能删除: " + job.getJobName());

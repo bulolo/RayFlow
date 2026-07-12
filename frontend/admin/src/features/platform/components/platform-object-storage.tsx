@@ -275,6 +275,7 @@ export function PlatformObjectStorage() {
                     const isDirectory = entry.type === 'directory';
                     const selected = selectedPath === entry.path;
                     const deleting = pendingDelete?.path === entry.path;
+                    const protectedSystemObject = Boolean(entry.systemBuiltIn);
                     return (
                       <tr
                         key={entry.path}
@@ -292,6 +293,7 @@ export function PlatformObjectStorage() {
                           >
                             {isDirectory ? <Folder className="h-4 w-4 shrink-0 text-amber-500" /> : <File className="h-4 w-4 shrink-0 text-slate-500" />}
                             <span className="truncate font-semibold text-foreground">{entry.name ?? '-'}</span>
+                            {protectedSystemObject ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
                           </button>
                           <div className="mt-1 truncate font-mono text-[11px] text-muted-foreground">{entry.path}</div>
                         </td>
@@ -313,7 +315,7 @@ export function PlatformObjectStorage() {
                                 <Button size="icon" variant="ghost" className="h-8 w-8" title="复制路径" onClick={() => copyText(entry.uri ?? entry.path)}>
                                   <Clipboard className="h-4 w-4" />
                                 </Button>
-                                <Button size="icon" variant="ghost" className="h-8 w-8" title="删除" onClick={() => setPendingDelete(entry)}>
+                                <Button size="icon" variant="ghost" className="h-8 w-8" title={protectedSystemObject ? '系统内置对象不可删除' : '删除'} disabled={protectedSystemObject} onClick={() => setPendingDelete(entry)}>
                                   <Trash2 className="h-4 w-4 text-rose-500" />
                                 </Button>
                               </>

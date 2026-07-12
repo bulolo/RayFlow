@@ -7,6 +7,8 @@ import {
   useCreateFlinkRuntime,
   useListFlinkRuntimes,
 } from '@/shared/api/generated';
+import { getErrorMessage } from '@/lib/error-message';
+import { toast } from 'sonner';
 
 const emptyRuntimeForm: FlinkRuntimeResponse = {
   clusterName: '',
@@ -32,9 +34,14 @@ export function useRuntimeSettings(enabled: boolean) {
       description: form.description?.trim(),
       status: form.status ?? 'RUNNING',
     };
-    await createRuntime.mutateAsync({ data });
-    setForm(emptyRuntimeForm);
-    await runtimes.refetch();
+    try {
+      await createRuntime.mutateAsync({ data });
+      setForm(emptyRuntimeForm);
+      await runtimes.refetch();
+      toast.success('Flink 运行时已添加');
+    } catch (error) {
+      toast.error(getErrorMessage(error, '添加 Flink 运行时失败'));
+    }
   }
 
   async function refetchRuntimes() {

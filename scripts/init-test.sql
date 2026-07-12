@@ -172,7 +172,7 @@ WHERE NOT EXISTS (
 
 UPDATE rf_paimon_catalog target
 SET
-  warehouse = regexp_replace(source.warehouse, '/paimon(/[^/]+)?$', '/paimon/test'),
+  warehouse = regexp_replace(source.warehouse, '/lakehouse(/[^/]+)?$', '/lakehouse/test'),
   metastore_type = source.metastore_type,
   options = source.options,
   status = source.status,
@@ -197,7 +197,7 @@ INSERT INTO rf_paimon_catalog (
 )
 SELECT
   'paimon',
-  regexp_replace(source.warehouse, '/paimon(/[^/]+)?$', '/paimon/test'),
+  regexp_replace(source.warehouse, '/lakehouse(/[^/]+)?$', '/lakehouse/test'),
   source.metastore_type,
   source.options,
   source.status,
@@ -216,7 +216,7 @@ WHERE source.tenant_id = :default_tenant_id
 
 UPDATE rf_variable target
 SET
-  variable_value = regexp_replace(source.variable_value, '''warehouse'' = ''s3://([^'']+)/paimon(/[^'']+)?''', '''warehouse'' = ''s3://\1/paimon/test'''),
+  variable_value = regexp_replace(source.variable_value, '''warehouse'' = ''s3://([^'']+)/lakehouse(/[^'']+)?''', '''warehouse'' = ''s3://\1/lakehouse/test'''),
   description = source.description,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
@@ -235,7 +235,7 @@ INSERT INTO rf_variable (
 )
 SELECT
   'rayflow-paimon-catalog',
-  regexp_replace(source.variable_value, '''warehouse'' = ''s3://([^'']+)/paimon(/[^'']+)?''', '''warehouse'' = ''s3://\1/paimon/test'''),
+  regexp_replace(source.variable_value, '''warehouse'' = ''s3://([^'']+)/lakehouse(/[^'']+)?''', '''warehouse'' = ''s3://\1/lakehouse/test'''),
   source.description,
   :test_tenant_id
 FROM rf_variable source

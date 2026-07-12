@@ -3,7 +3,9 @@
 import { X } from 'lucide-react';
 import type React from 'react';
 import { createPortal } from 'react-dom';
+import { toast } from 'sonner';
 import { Button } from './button';
+import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 
 export type ModalSize = 'sm' | 'compact' | 'narrow' | 'md' | 'lg' | 'xl' | 'wide' | 'fullscreen';
@@ -61,6 +63,13 @@ export function Modal({
   if (!open || typeof document === 'undefined') return null;
   const closeBlocked = closeDisabled ?? disabled;
   const submitBlocked = submitDisabled ?? disabled;
+  async function handleSubmit() {
+    try {
+      await onSubmit?.();
+    } catch (error) {
+      toast.error(getErrorMessage(error, '操作失败'));
+    }
+  }
 
   const modal = (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-[4px]">
@@ -86,7 +95,7 @@ export function Modal({
             <Button
               type="button"
               variant="primary"
-              onClick={() => void onSubmit?.()}
+              onClick={() => void handleSubmit()}
               disabled={submitBlocked}
               className={submitClassName}
             >

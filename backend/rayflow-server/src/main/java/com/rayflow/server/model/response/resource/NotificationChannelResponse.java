@@ -18,6 +18,8 @@ public class NotificationChannelResponse {
 
     private Boolean enabled;
 
+    private Boolean systemBuiltIn;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

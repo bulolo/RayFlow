@@ -9,7 +9,7 @@ import type {
   StarRocksConnectionRequest,
 } from '@/shared/api/generated';
 
-export type ConnectionTab = 'paimon' | 'fluss' | 'starrocks' | 'flink' | 'flink-jars' | 'object-storage';
+export type ConnectionTab = 'paimon' | 'fluss' | 'starrocks' | 'flink' | 'flink-jars';
 
 export type PaimonCatalogFormState = Omit<PaimonCatalogRequest, 'options'> & {
   advancedOptions: string;

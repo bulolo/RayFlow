@@ -1,5 +1,6 @@
 package com.rayflow.server.config;
 
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.service.BuiltinPaimonCatalogProvisioner;
 import com.rayflow.server.service.TenantService;
@@ -16,7 +17,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class BootstrapPaimonCatalogInitializer implements ApplicationRunner {
 
-    private static final String DEFAULT_TENANT_SLUG = "default";
+    private static final String DEFAULT_TENANT_SLUG = BuiltinResourceNames.DEFAULT_TENANT_SLUG;
 
     private final TenantService tenantService;
     private final BuiltinPaimonCatalogProvisioner builtinPaimonCatalogProvisioner;

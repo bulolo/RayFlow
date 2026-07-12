@@ -13,6 +13,7 @@ import {
   useUpdateModelProviderConfig,
 } from '@/shared/api/generated';
 import { useQueryClient } from '@tanstack/react-query';
+import { getErrorMessage } from '@/lib/error-message';
 
 type ModelProviderType = 'openai_compatible';
 
@@ -99,19 +100,27 @@ export function ModelProviders() {
       models: nextConfig.models.trim(),
       updatedAt: new Date().toISOString(),
     };
-    const saved = await updateModelProvider.mutateAsync({ data: toRequest(normalized) });
-    setConfig(toConfig(saved));
-    await queryClient.invalidateQueries({ queryKey: getGetModelProviderConfigQueryKey() });
-    toast.success('模型提供商配置已保存');
+    try {
+      const saved = await updateModelProvider.mutateAsync({ data: toRequest(normalized) });
+      setConfig(toConfig(saved));
+      await queryClient.invalidateQueries({ queryKey: getGetModelProviderConfigQueryKey() });
+      toast.success('模型提供商配置已保存');
+    } catch (error) {
+      toast.error(getErrorMessage(error, '保存模型提供商配置失败'));
+    }
   }
 
   async function testConfig() {
     if (!validConfig) return;
-    const ok = await testModelProvider.mutateAsync({ data: toRequest(config) });
-    if (ok) {
-      toast.success('模型提供商连通正常');
-    } else {
-      toast.error('模型提供商连通失败');
+    try {
+      const ok = await testModelProvider.mutateAsync({ data: toRequest(config) });
+      if (ok) {
+        toast.success('模型提供商连通正常');
+      } else {
+        toast.error('模型提供商连通失败');
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error, '测试模型提供商失败'));
     }
   }
 

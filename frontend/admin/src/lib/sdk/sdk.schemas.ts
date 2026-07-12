@@ -298,6 +298,7 @@ export interface TenantResponse {
   status?: string;
   description?: string;
   tenantRole?: string;
+  systemBuiltIn?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -343,6 +344,7 @@ export interface NotificationChannelResponse {
   type?: string;
   config?: NotificationChannelResponseConfig;
   enabled?: boolean;
+  systemBuiltIn?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -925,6 +927,8 @@ export interface FlinkJarResourceResponse {
   storageUri?: string;
   checksum?: string;
   status?: string;
+  resourceScope?: string;
+  systemBuiltIn?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -1086,6 +1090,7 @@ export interface ObjectStorageEntryResponse {
   type?: string;
   size?: number;
   etag?: string;
+  systemBuiltIn?: boolean;
   lastModified?: string;
 }
 

@@ -3,6 +3,7 @@ package com.rayflow.server.service;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowArtifactProperties;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.response.platform.ObjectStorageBucketResponse;
 import com.rayflow.server.model.response.platform.ObjectStorageContentResponse;
 import com.rayflow.server.model.response.platform.ObjectStorageEntryResponse;
@@ -165,6 +166,7 @@ public class PlatformObjectStorageService {
         tenantAccessService.requirePlatformAdmin();
         String normalizedBucket = normalizeBucket(bucket);
         String objectKey = normalizeFilePath(path);
+        assertMutableObject(normalizedBucket, objectKey);
         try {
             client().removeObject(RemoveObjectArgs.builder()
                     .bucket(normalizedBucket)
@@ -175,6 +177,17 @@ public class PlatformObjectStorageService {
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "删除对象失败: " + e.getMessage());
         }
+    }
+
+    private void assertMutableObject(String bucket, String objectKey) {
+        if (isSystemObject(bucket, objectKey)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "系统内置 Paimon Action JAR 由平台维护，不能删除");
+        }
+    }
+
+    private boolean isSystemObject(String bucket, String objectKey) {
+        return artifactProperties.s3().bucket().equals(bucket)
+                && BuiltinResourceNames.PAIMON_ACTION_JAR_OBJECT_KEY.equals(objectKey);
     }
 
     private ObjectStorageBucketResponse toBucket(Bucket bucket) {
@@ -199,6 +212,7 @@ public class PlatformObjectStorageService {
                 .type(directory ? "directory" : "file")
                 .size(directory ? null : item.size())
                 .etag(item.etag())
+                .systemBuiltIn(isSystemObject(bucket, objectName))
                 .lastModified(item.lastModified() == null ? null : OffsetDateTime.from(item.lastModified()))
                 .build();
     }

@@ -10,6 +10,7 @@ DECLARE
   v_dwd_job_id BIGINT;
   v_dws_job_id BIGINT;
   v_action_jar_uri TEXT;
+  v_paimon_warehouse TEXT;
   v_quickstart_sql TEXT;
   v_overwrite_sql TEXT;
   v_ods_sql TEXT;
@@ -66,9 +67,20 @@ BEGIN
     RAISE EXCEPTION '${rayflow-paimon-catalog} 变量不存在，无法初始化 Paimon 学习示例';
   END IF;
 
+  SELECT warehouse INTO v_paimon_warehouse
+  FROM rf_paimon_catalog
+  WHERE tenant_id = v_tenant_id
+    AND catalog_name = 'paimon'
+    AND deleted = 0
+  LIMIT 1;
+
+  IF v_paimon_warehouse IS NULL THEN
+    RAISE EXCEPTION '内置 Paimon Catalog 不存在，无法初始化 Paimon Action 学习示例';
+  END IF;
+
   SELECT storage_uri INTO v_action_jar_uri
   FROM rf_flink_jar_resource
-  WHERE tenant_id = v_tenant_id
+  WHERE resource_scope = 'PLATFORM'
     AND resource_name = 'paimon-flink-action'
     AND resource_version = '1.4.2'
     AND status = 'ACTIVE'
@@ -390,7 +402,7 @@ $job$;
     'PUBLISHED',
     v_action_jar_uri,
     'org.apache.paimon.flink.action.FlinkActions',
-    'remove_orphan_files --warehouse s3://rayflow-lake/paimon --database learning --table quickstart_orders',
+    'remove_orphan_files --warehouse ' || v_paimon_warehouse || ' --database learning --table quickstart_orders',
     '{"pipeline.name":"learning-paimon-remove-orphan-files","table.exec.resource.default-parallelism":"1"}',
     1,
     v_action_jar_uri,
@@ -417,7 +429,7 @@ $job$;
       publish_status = 'PUBLISHED',
       content = v_action_jar_uri,
       main_class = 'org.apache.paimon.flink.action.FlinkActions',
-      args = 'remove_orphan_files --warehouse s3://rayflow-lake/paimon --database learning --table quickstart_orders',
+      args = 'remove_orphan_files --warehouse ' || v_paimon_warehouse || ' --database learning --table quickstart_orders',
       flink_config = '{"pipeline.name":"learning-paimon-remove-orphan-files","table.exec.resource.default-parallelism":"1"}',
       parallelism = 1,
       jar_uri = v_action_jar_uri,

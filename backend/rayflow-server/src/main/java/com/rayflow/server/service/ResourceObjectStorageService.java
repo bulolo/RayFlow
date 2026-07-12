@@ -208,7 +208,7 @@ public class ResourceObjectStorageService {
         String tenantSlug = sanitizePathPart(tenant.getTenantSlug());
         return List.of(
                 new WorkspacePrefix("flink-jars/", "flink-jars/" + tenantSlug + "/"),
-                new WorkspacePrefix("paimon/", "paimon/" + tenantSlug + "/")
+                new WorkspacePrefix("lakehouse/", "lakehouse/" + tenantSlug + "/")
         );
     }
 
