@@ -393,7 +393,7 @@ function FlinkJarFormModal({
           ]}
         />
         <div className="md:col-span-2">
-          <Field label="S3 地址" value={form.storageUri} onChange={(event) => onFormChange({ ...form, storageUri: event.target.value })} placeholder="s3://rayflow-artifacts/flink-jars/default/connector/1.0.0/connector-1.0.0.jar" required error={open && !form.storageUri.trim() ? '请输入 S3 地址' : undefined} />
+          <Field label="S3 地址" value={form.storageUri} onChange={(event) => onFormChange({ ...form, storageUri: event.target.value })} placeholder="s3://rayflow-artifacts/flink-jars/test/connector-1.0.0.jar" required error={open && !form.storageUri.trim() ? '请输入 S3 地址' : undefined} />
         </div>
         <div className="md:col-span-2">
           <Field label="Checksum" value={form.checksum ?? ''} onChange={(event) => onFormChange({ ...form, checksum: event.target.value })} placeholder="sha256:..." />

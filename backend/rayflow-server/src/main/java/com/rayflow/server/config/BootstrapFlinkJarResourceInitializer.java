@@ -29,9 +29,10 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
     private static final String DEFAULT_TENANT_SLUG = "default";
     private static final String PAIMON_ACTION_NAME = "paimon-flink-action";
     private static final String PAIMON_ACTION_VERSION = "1.4.2";
-    private static final String PAIMON_ACTION_OBJECT_KEY = "flink-jars/system/paimon-flink-action/1.4.2/paimon-flink-action-1.4.2.jar";
+    private static final String PAIMON_ACTION_FILENAME = PAIMON_ACTION_NAME + "-" + PAIMON_ACTION_VERSION + ".jar";
+    private static final String PAIMON_ACTION_OBJECT_KEY = "flink-jars/system/" + PAIMON_ACTION_FILENAME;
     private static final String PAIMON_ACTION_CHECKSUM = "c80d35e66e385043a275e1f8f6901f2f29296ba5d639fd5dbfee9a57b9210dc9";
-    private static final String PAIMON_ACTION_CLASSPATH = "bootstrap/artifacts/paimon-flink-action-1.4.2.jar";
+    private static final String PAIMON_ACTION_CLASSPATH = "bootstrap/artifacts/" + PAIMON_ACTION_FILENAME;
 
     private final TenantService tenantService;
     private final FlinkJarResourceService flinkJarResourceService;

@@ -193,8 +193,6 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         String resourceVersion = sanitizePathPart(resource.getResourceVersion());
         return "flink-jars/"
                 + sanitizePathPart(tenantSlug) + "/"
-                + resourceName + "/"
-                + resourceVersion + "/"
                 + resourceName + "-" + resourceVersion + ".jar";
     }
 

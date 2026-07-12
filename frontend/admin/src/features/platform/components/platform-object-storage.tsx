@@ -187,7 +187,7 @@ export function PlatformObjectStorage() {
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') openPath(pathInput);
                     }}
-                    placeholder="flink-jars/default/"
+                    placeholder="flink-jars/system/"
                     className="h-9 w-full rounded-lg border border-border bg-white px-3 font-mono text-xs outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
                   />
                 </label>

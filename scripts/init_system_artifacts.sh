@@ -4,8 +4,11 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE=(docker compose --env-file backend/.env -f docker-compose.dev.yml)
 
-PAIMON_ACTION_JAR="deploy/docker/flink/custom-lib/rayflow/paimon/paimon-flink-action-1.4.2.jar"
-PAIMON_ACTION_OBJECT="flink-jars/system/paimon-flink-action/1.4.2/paimon-flink-action-1.4.2.jar"
+PAIMON_ACTION_NAME="paimon-flink-action"
+PAIMON_ACTION_VERSION="1.4.2"
+PAIMON_ACTION_FILENAME="${PAIMON_ACTION_NAME}-${PAIMON_ACTION_VERSION}.jar"
+PAIMON_ACTION_JAR="deploy/docker/flink/custom-lib/rayflow/paimon/${PAIMON_ACTION_FILENAME}"
+PAIMON_ACTION_OBJECT="flink-jars/system/${PAIMON_ACTION_FILENAME}"
 
 read_env() {
   local key="$1"
@@ -40,6 +43,7 @@ echo "📦 [Artifacts] 正在同步系统必要 Flink JAR 到 RustFS..."
   -e RAYFLOW_ARTIFACT_S3_ACCESS_KEY="$ARTIFACT_ACCESS_KEY" \
   -e RAYFLOW_ARTIFACT_S3_SECRET_KEY="$ARTIFACT_SECRET_KEY" \
   -e RAYFLOW_ARTIFACT_S3_BUCKET="$ARTIFACT_BUCKET" \
+  -e PAIMON_ACTION_FILENAME="$PAIMON_ACTION_FILENAME" \
   -e PAIMON_ACTION_OBJECT="$PAIMON_ACTION_OBJECT" \
   -v "$ROOT_DIR/deploy/docker/flink/custom-lib:/artifacts:ro" \
   rustfs-init \
@@ -47,7 +51,7 @@ echo "📦 [Artifacts] 正在同步系统必要 Flink JAR 到 RustFS..."
 set -eu
 until mc alias set rayflow http://rustfs:9000 "$RAYFLOW_ARTIFACT_S3_ACCESS_KEY" "$RAYFLOW_ARTIFACT_S3_SECRET_KEY"; do sleep 2; done
 mc mb --ignore-existing "rayflow/$RAYFLOW_ARTIFACT_S3_BUCKET"
-mc cp "/artifacts/rayflow/paimon/paimon-flink-action-1.4.2.jar" "rayflow/$RAYFLOW_ARTIFACT_S3_BUCKET/$PAIMON_ACTION_OBJECT"
+mc cp "/artifacts/rayflow/paimon/$PAIMON_ACTION_FILENAME" "rayflow/$RAYFLOW_ARTIFACT_S3_BUCKET/$PAIMON_ACTION_OBJECT"
 '
 
 echo "✅ [Artifacts] 已同步系统必要 Artifact: s3://$ARTIFACT_BUCKET/$PAIMON_ACTION_OBJECT"

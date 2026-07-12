@@ -71,7 +71,7 @@ JAR 资源用于管理作业主包和 SQL 作业依赖。
 推荐流程：
 
 1. 上传 JAR 到资源中心。
-2. 后端写入 S3，例如 `s3://rayflow-artifacts/flink-jars/default/my-job/1.0.0/my-job-1.0.0.jar`。
+2. 后端写入 S3，例如 `s3://rayflow-artifacts/flink-jars/test/my-job-1.0.0.jar`。
 3. SQL 作业把它作为依赖 JAR。
 4. JAR 作业把它作为主程序包。
 

@@ -194,7 +194,7 @@ export function JarConfigPanel({
                 <input
                   value={draft.jarUri ?? ''}
                   onChange={(event) => onChange({ ...draft, jarUri: event.target.value })}
-                  placeholder="s3://rayflow-artifacts/flink-jars/default/app/1.0.0/app-1.0.0.jar"
+                  placeholder="s3://rayflow-artifacts/flink-jars/test/app-1.0.0.jar"
                   className="h-9 w-full rounded-lg border border-border bg-white px-3 font-mono text-xs outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-50"
                 />
               </label>
