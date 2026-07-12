@@ -213,7 +213,7 @@ RayFlow 当前围绕 **Apache Flink + Apache Paimon + StarRocks + Apache Fluss +
 - 工作流本质是编排“开发运维”中的 Flink 作业。
 - 节点按依赖异步串行推进：上游 Flink 作业结束后才继续下游。
 - 失败节点会记录运行状态和执行日志，便于追踪 Flink 提交与运行问题。
-- 系统启动会初始化 Paimon 学习示例：`learning-paimon-quickstart`、`learning-paimon-insert-overwrite` 和 `learning-paimon-ods-dwd-dws` 调度工作流。
+- 系统启动会初始化学习示例：Paimon 快速上手、覆盖写入、维护型 `CALL`、Flink WordCount JAR 作业，以及 `learning-paimon-ods-dwd-dws` 调度工作流。
 
 ### 多租户与权限
 
@@ -342,7 +342,7 @@ docker compose --env-file backend/.env -f docker-compose.dev.yml --profile websi
 make init-dev
 ```
 
-系统启动后已经具备内置运行时、Paimon Catalog、站内通知和 Paimon ODS/DWD/DWS 学习示例。`make init-dev` 只用于继续写入本地调试运行时、测试连接和压测/迁移验证数据。
+系统启动后已经具备内置运行时、Paimon Catalog、站内通知、系统 JAR 资源、Paimon 与 Flink WordCount JAR 学习示例。`make init-dev` 只用于继续写入本地调试运行时、测试连接和压测/迁移验证数据。
 
 ---
 

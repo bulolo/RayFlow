@@ -44,7 +44,7 @@ public class K8sOperatorApplicationSubmitter {
     private final K8sOperatorDiagnosticsService diagnosticsService;
     private final K8sOperatorPreflightService preflightService;
 
-    public String submit(FlinkJob job, FlinkCluster cluster) {
+    public FlinkJobSubmissionResult submit(FlinkJob job, FlinkCluster cluster) {
         validate(job, cluster);
         String namespace = namespace(cluster);
         String deploymentName = K8sOperatorJobPolicy.deploymentName(job);
@@ -58,7 +58,7 @@ public class K8sOperatorApplicationSubmitter {
                     .createOrReplace();
             log.info("K8s Operator application submitted: jobId={}, deployment={}, namespace={}, image={}",
                     job.getId(), deploymentName, namespace, job.getApplicationImage());
-            return deploymentName;
+            return FlinkJobSubmissionResult.running(deploymentName);
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {

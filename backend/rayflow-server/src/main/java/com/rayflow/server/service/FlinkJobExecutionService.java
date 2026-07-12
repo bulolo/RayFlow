@@ -46,6 +46,20 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
         this.updateById(execution);
     }
 
+    public void markTerminal(FlinkJobExecution execution, String trackingId, String status, String errorLog) {
+        if (execution == null) {
+            return;
+        }
+        if (StringUtils.hasText(trackingId)) {
+            execution.setFlinkJobId(trackingId);
+        }
+        execution.setStatus(status);
+        if (StringUtils.hasText(errorLog)) {
+            execution.setErrorLog(errorLog);
+        }
+        finish(execution);
+    }
+
     public void attachSubmitPayload(FlinkJobExecution execution, String submitPayload) {
         if (execution == null || !StringUtils.hasText(submitPayload)) {
             return;

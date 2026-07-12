@@ -26,52 +26,68 @@ import java.io.InputStream;
 public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
 
     private static final String PLATFORM_SCOPE = "PLATFORM";
-    private static final String PAIMON_ACTION_NAME = BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE;
-    private static final String PAIMON_ACTION_VERSION = BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION;
-    private static final String PAIMON_ACTION_OBJECT_KEY = BuiltinResourceNames.PAIMON_ACTION_JAR_OBJECT_KEY;
-    private static final String PAIMON_ACTION_CHECKSUM = "c80d35e66e385043a275e1f8f6901f2f29296ba5d639fd5dbfee9a57b9210dc9";
-    private static final String PAIMON_ACTION_CLASSPATH = "bootstrap/artifacts/" + BuiltinResourceNames.PAIMON_ACTION_JAR_FILENAME;
+    private static final BuiltinJarSpec PAIMON_ACTION_JAR = new BuiltinJarSpec(
+            BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE,
+            BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION,
+            BuiltinResourceNames.PAIMON_ACTION_JAR_OBJECT_KEY,
+            "c80d35e66e385043a275e1f8f6901f2f29296ba5d639fd5dbfee9a57b9210dc9",
+            "bootstrap/artifacts/" + BuiltinResourceNames.PAIMON_ACTION_JAR_FILENAME);
+    private static final BuiltinJarSpec FLINK_WORD_COUNT_JAR = new BuiltinJarSpec(
+            BuiltinResourceNames.FLINK_WORD_COUNT_JAR_RESOURCE,
+            BuiltinResourceNames.FLINK_WORD_COUNT_JAR_VERSION,
+            BuiltinResourceNames.FLINK_WORD_COUNT_JAR_OBJECT_KEY,
+            "6e05f6c61960f9738fc292667ca6fe87e94d507d85154869b72376bf0c731eb7",
+            "bootstrap/artifacts/" + BuiltinResourceNames.FLINK_WORD_COUNT_JAR_FILENAME);
+    private static final BuiltinJarSpec[] BUILTIN_JARS = {
+            PAIMON_ACTION_JAR,
+            FLINK_WORD_COUNT_JAR
+    };
 
     private final FlinkJarResourceService flinkJarResourceService;
     private final RayflowArtifactProperties artifactProperties;
 
     @Override
     public void run(ApplicationArguments args) {
-        uploadPaimonActionJar();
+        for (BuiltinJarSpec spec : BUILTIN_JARS) {
+            ensureBuiltinJar(spec);
+        }
+    }
 
+    private void ensureBuiltinJar(BuiltinJarSpec spec) {
+        uploadJar(spec);
         FlinkJarResource resource = flinkJarResourceService.lambdaQuery()
                 .eq(FlinkJarResource::getResourceScope, PLATFORM_SCOPE)
-                .eq(FlinkJarResource::getResourceName, PAIMON_ACTION_NAME)
-                .eq(FlinkJarResource::getResourceVersion, PAIMON_ACTION_VERSION)
+                .eq(FlinkJarResource::getResourceName, spec.resourceName())
+                .eq(FlinkJarResource::getResourceVersion, spec.resourceVersion())
                 .last("LIMIT 1")
                 .one();
         if (resource == null) {
             resource = new FlinkJarResource();
-            resource.setResourceName(PAIMON_ACTION_NAME);
-            resource.setResourceVersion(PAIMON_ACTION_VERSION);
+            resource.setResourceName(spec.resourceName());
+            resource.setResourceVersion(spec.resourceVersion());
         }
 
         resource.setResourceScope(PLATFORM_SCOPE);
         resource.setTenantId(null);
         resource.setCompatibleFlinkVersion("2.x");
-        resource.setStorageUri("s3://" + artifactProperties.s3().bucket() + "/" + PAIMON_ACTION_OBJECT_KEY);
-        resource.setChecksum(PAIMON_ACTION_CHECKSUM);
+        resource.setStorageUri("s3://" + artifactProperties.s3().bucket() + "/" + spec.objectKey());
+        resource.setChecksum(spec.checksum());
         resource.setStatus(ResourceStatus.ACTIVE.value());
 
         if (resource.getId() == null) {
             flinkJarResourceService.save(resource);
-            log.info("Built-in Flink JAR resource created: {}:{}", PAIMON_ACTION_NAME, PAIMON_ACTION_VERSION);
+            log.info("Built-in Flink JAR resource created: {}:{}", spec.resourceName(), spec.resourceVersion());
         } else {
             flinkJarResourceService.updateById(resource);
         }
     }
 
-    private void uploadPaimonActionJar() {
+    private void uploadJar(BuiltinJarSpec spec) {
         try {
             RayflowArtifactProperties.S3 s3 = artifactProperties.s3();
-            ClassPathResource actionJar = new ClassPathResource(PAIMON_ACTION_CLASSPATH);
-            if (!actionJar.exists()) {
-                throw new IllegalStateException("Built-in Paimon Action JAR does not exist: " + PAIMON_ACTION_CLASSPATH);
+            ClassPathResource jar = new ClassPathResource(spec.classpath());
+            if (!jar.exists()) {
+                throw new IllegalStateException("Built-in Flink JAR does not exist: " + spec.classpath());
             }
 
             MinioClient client = MinioClient.builder()
@@ -84,17 +100,25 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
                 client.makeBucket(MakeBucketArgs.builder().bucket(s3.bucket()).build());
             }
 
-            try (InputStream inputStream = actionJar.getInputStream()) {
+            try (InputStream inputStream = jar.getInputStream()) {
                 client.putObject(PutObjectArgs.builder()
                         .bucket(s3.bucket())
-                        .object(PAIMON_ACTION_OBJECT_KEY)
-                        .stream(inputStream, actionJar.contentLength(), -1)
+                        .object(spec.objectKey())
+                        .stream(inputStream, jar.contentLength(), -1)
                         .contentType("application/java-archive")
                         .build());
             }
-            log.info("Built-in Paimon Action JAR uploaded: s3://{}/{}", s3.bucket(), PAIMON_ACTION_OBJECT_KEY);
+            log.info("Built-in Flink JAR uploaded: s3://{}/{}", s3.bucket(), spec.objectKey());
         } catch (Exception e) {
-            throw new IllegalStateException("Failed to upload built-in Paimon Action JAR to Artifact Bucket", e);
+            throw new IllegalStateException("Failed to upload built-in Flink JAR to Artifact Bucket: " + spec.resourceName(), e);
         }
+    }
+
+    private record BuiltinJarSpec(
+            String resourceName,
+            String resourceVersion,
+            String objectKey,
+            String checksum,
+            String classpath) {
     }
 }

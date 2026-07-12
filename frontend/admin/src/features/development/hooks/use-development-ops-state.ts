@@ -19,8 +19,8 @@ export function useDevelopmentOpsState() {
   const [opsModeFilter, setOpsModeFilter] = useState<OpsModeFilter>('all');
   const [opsPage, setOpsPage] = useState(1);
   const [opsPageSize, setOpsPageSize] = useState(10);
-  const [opsSortField, setOpsSortField] = useState<OpsSortField>('updatedAt');
-  const [opsSortOrder, setOpsSortOrder] = useState<OpsSortOrder>('desc');
+  const [opsSortField, setOpsSortField] = useState<OpsSortField>('jobName');
+  const [opsSortOrder, setOpsSortOrder] = useState<OpsSortOrder>('asc');
   const [selectedOpsJobIds, setSelectedOpsJobIds] = useState<number[]>([]);
 
   useEffect(() => {

@@ -18,6 +18,7 @@ import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import com.rayflow.server.service.submit.RestFlinkJobSubmitter;
 import com.rayflow.server.service.submit.SqlGatewayFlinkJobSubmitter;
+import com.rayflow.server.service.submit.FlinkJobSubmissionResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -117,6 +118,7 @@ public class FlinkJobRuntimeService {
         );
         runtimeJob.setCurrentExecutionId(execution.getId());
         job.setCurrentExecutionId(execution.getId());
+        runtimeSnapshotBuilder.applyRuntimePlaceholders(runtimeJob);
         job.setFlinkJobId(null);
         job.setStatus(FlinkJobStatus.SUBMITTING.value());
         updateJobRuntimeState(job, true);
@@ -130,17 +132,23 @@ public class FlinkJobRuntimeService {
         flinkJobExecutionService.attachSubmitPayload(execution, runtimeSnapshotBuilder.buildSubmitPayload(runtimeJob, cluster, version));
 
         try {
-            String flinkJobId;
+            FlinkJobSubmissionResult submissionResult;
             if (k8sApplication) {
-                flinkJobId = k8sOperatorApplicationSubmitter.submit(runtimeJob, cluster);
+                submissionResult = k8sOperatorApplicationSubmitter.submit(runtimeJob, cluster);
             } else if ("SQL_GATEWAY".equalsIgnoreCase(runtimeJob.getSubmitType())) {
-                flinkJobId = sqlGatewayFlinkJobSubmitter.submit(runtimeJob, cluster);
+                submissionResult = sqlGatewayFlinkJobSubmitter.submit(runtimeJob, cluster);
             } else {
-                flinkJobId = restFlinkJobSubmitter.submit(runtimeJob, cluster);
+                submissionResult = restFlinkJobSubmitter.submit(runtimeJob, cluster);
             }
-            job.setFlinkJobId(flinkJobId);
-            job.setStatus(FlinkJobStatus.RUNNING.value());
-            flinkJobExecutionService.markRunning(execution, flinkJobId);
+            if (submissionResult.terminal()) {
+                job.setFlinkJobId(null);
+                job.setStatus(submissionResult.status());
+                flinkJobExecutionService.markTerminal(execution, submissionResult.trackingId(), submissionResult.status(), null);
+            } else {
+                job.setFlinkJobId(submissionResult.trackingId());
+                job.setStatus(submissionResult.status());
+                flinkJobExecutionService.markRunning(execution, submissionResult.trackingId());
+            }
         } catch (BusinessException e) {
             job.setStatus(FlinkJobStatus.FAILED.value());
             job.setFlinkJobId(null);
@@ -157,7 +165,7 @@ public class FlinkJobRuntimeService {
         }
 
         updateJobRuntimeState(job, false);
-        log.info("Job started successfully: id={}, name={}, flinkJobId={}, status={}",
+        log.info("Job submitted successfully: id={}, name={}, flinkJobId={}, status={}",
                 job.getId(), job.getJobName(), job.getFlinkJobId(), job.getStatus());
         return job;
     }

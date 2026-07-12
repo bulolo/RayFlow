@@ -9,10 +9,12 @@ DECLARE
   v_ods_job_id BIGINT;
   v_dwd_job_id BIGINT;
   v_dws_job_id BIGINT;
-  v_action_jar_uri TEXT;
   v_paimon_warehouse TEXT;
+  v_word_count_jar_uri TEXT;
+  v_word_count_output_uri TEXT;
   v_quickstart_sql TEXT;
   v_overwrite_sql TEXT;
+  v_remove_orphan_sql TEXT;
   v_ods_sql TEXT;
   v_dwd_sql TEXT;
   v_dws_sql TEXT;
@@ -75,21 +77,27 @@ BEGIN
   LIMIT 1;
 
   IF v_paimon_warehouse IS NULL THEN
-    RAISE EXCEPTION '内置 Paimon Catalog 不存在，无法初始化 Paimon Action 学习示例';
+    RAISE EXCEPTION '内置 Paimon Catalog 不存在，无法初始化 Paimon 学习示例';
   END IF;
 
-  SELECT storage_uri INTO v_action_jar_uri
+  SELECT storage_uri INTO v_word_count_jar_uri
   FROM rf_flink_jar_resource
   WHERE resource_scope = 'PLATFORM'
-    AND resource_name = 'paimon-flink-action'
-    AND resource_version = '1.4.2'
+    AND resource_name = 'flink-word-count'
+    AND resource_version = '2.2.1'
     AND status = 'ACTIVE'
     AND deleted = 0
   LIMIT 1;
 
-  IF v_action_jar_uri IS NULL THEN
-    RAISE EXCEPTION 'paimon-flink-action 资源不存在，无法初始化 Paimon Action 学习示例';
+  IF v_word_count_jar_uri IS NULL THEN
+    RAISE EXCEPTION 'flink-word-count 示例 JAR 资源不存在，无法初始化 JAR 学习示例';
   END IF;
+
+  v_word_count_output_uri := regexp_replace(
+    v_word_count_jar_uri,
+    '^s3://([^/]+)/.*$',
+    's3://\1/outputs/${tenantSlug}/learning/wordcount/${executionId}'
+  );
 
   v_timezone := COALESCE(NULLIF(current_setting('rayflow.timezone', true), ''), 'Asia/Shanghai');
 
@@ -121,6 +129,29 @@ FROM (
     (2, 1002, CAST(58.00 AS DECIMAL(10, 2)), 'PAID', '2026-07-12'),
     (3, 1003, CAST(12.50 AS DECIMAL(10, 2)), 'CANCELED', '2026-07-12')
 ) AS orders(order_id, user_id, amount, order_status, dt);
+$job$;
+
+  v_remove_orphan_sql := $job$
+-- Paimon 维护：使用系统 procedure 清理 quickstart_orders 表目录下的孤儿文件。
+SET 'execution.runtime-mode' = 'batch';
+
+${rayflow-paimon-catalog}
+
+CREATE DATABASE IF NOT EXISTS learning;
+
+CREATE TABLE IF NOT EXISTS learning.quickstart_orders (
+  order_id BIGINT,
+  user_id BIGINT,
+  amount DECIMAL(10, 2),
+  order_status STRING,
+  dt STRING,
+  PRIMARY KEY (order_id) NOT ENFORCED
+) WITH (
+  'bucket' = '2',
+  'file.format' = 'parquet'
+);
+
+CALL sys.remove_orphan_files('learning.quickstart_orders', '2000-01-01 00:00:00', false, 1, 'LOCAL');
 $job$;
 
   v_overwrite_sql := $job$
@@ -288,7 +319,7 @@ $job$;
     'learning/paimon',
     'SQL',
     'BATCH',
-    'REST',
+    'SQL_GATEWAY',
     'standalone',
     v_cluster_id,
     'CREATED',
@@ -314,7 +345,7 @@ $job$;
   SET cluster_id = v_cluster_id,
       job_type = 'SQL',
       runtime_mode = 'BATCH',
-      submit_type = 'REST',
+      submit_type = 'SQL_GATEWAY',
       execution_mode = 'standalone',
       status = 'CREATED',
       publish_status = 'PUBLISHED',
@@ -341,7 +372,7 @@ $job$;
     'learning/paimon',
     'SQL',
     'BATCH',
-    'REST',
+    'SQL_GATEWAY',
     'standalone',
     v_cluster_id,
     'CREATED',
@@ -367,7 +398,7 @@ $job$;
   SET cluster_id = v_cluster_id,
       job_type = 'SQL',
       runtime_mode = 'BATCH',
-      submit_type = 'REST',
+      submit_type = 'SQL_GATEWAY',
       execution_mode = 'standalone',
       status = 'CREATED',
       publish_status = 'PUBLISHED',
@@ -386,28 +417,25 @@ $job$;
 
   INSERT INTO rf_flink_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
-    cluster_id, status, publish_status, content, main_class, args, flink_config,
-    parallelism, jar_uri, description, job_tags, alert_channel_id, alert_rule,
-    tenant_id, created_by
+    cluster_id, status, publish_status, content, args, flink_config, parallelism,
+    description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
   )
   SELECT
     'learning-paimon-remove-orphan-files',
     'learning/paimon',
-    'JAR',
+    'SQL',
     'BATCH',
-    'REST',
+    'SQL_GATEWAY',
     'standalone',
     v_cluster_id,
     'CREATED',
     'PUBLISHED',
-    v_action_jar_uri,
-    'org.apache.paimon.flink.action.FlinkActions',
-    'remove_orphan_files --warehouse ' || v_paimon_warehouse || ' --database learning --table quickstart_orders',
+    v_remove_orphan_sql,
+    '',
     '{"pipeline.name":"learning-paimon-remove-orphan-files","table.exec.resource.default-parallelism":"1"}',
     1,
-    v_action_jar_uri,
-    '学习示例 - Paimon Action：清理 quickstart_orders 表目录下的孤儿文件。',
-    'learning,paimon,batch,action,maintenance',
+    '学习示例 - Paimon 维护：清理 quickstart_orders 表目录下的孤儿文件。',
+    'learning,paimon,batch,maintenance',
     v_channel_id,
     'FAILED',
     v_tenant_id,
@@ -421,26 +449,84 @@ $job$;
 
   UPDATE rf_flink_job
   SET cluster_id = v_cluster_id,
-      job_type = 'JAR',
+      job_type = 'SQL',
       runtime_mode = 'BATCH',
-      submit_type = 'REST',
+      submit_type = 'SQL_GATEWAY',
       execution_mode = 'standalone',
       status = 'CREATED',
       publish_status = 'PUBLISHED',
-      content = v_action_jar_uri,
-      main_class = 'org.apache.paimon.flink.action.FlinkActions',
-      args = 'remove_orphan_files --warehouse ' || v_paimon_warehouse || ' --database learning --table quickstart_orders',
+      content = v_remove_orphan_sql,
+      main_class = NULL,
+      args = '',
       flink_config = '{"pipeline.name":"learning-paimon-remove-orphan-files","table.exec.resource.default-parallelism":"1"}',
       parallelism = 1,
-      jar_uri = v_action_jar_uri,
-      description = '学习示例 - Paimon Action：清理 quickstart_orders 表目录下的孤儿文件。',
-      job_tags = 'learning,paimon,batch,action,maintenance',
+      jar_uri = NULL,
+      description = '学习示例 - Paimon 维护：清理 quickstart_orders 表目录下的孤儿文件。',
+      job_tags = 'learning,paimon,batch,maintenance',
       alert_channel_id = v_channel_id,
       alert_rule = 'FAILED',
       updated_at = CURRENT_TIMESTAMP,
       deleted = 0
   WHERE tenant_id = v_tenant_id
     AND job_name = 'learning-paimon-remove-orphan-files';
+
+  INSERT INTO rf_flink_job (
+    job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
+    cluster_id, status, publish_status, content, main_class, args, flink_config,
+    parallelism, jar_uri, description, job_tags, alert_channel_id, alert_rule,
+    tenant_id, created_by
+  )
+  SELECT
+    'learning-flink-word-count-jar',
+    'learning/flink',
+    'JAR',
+    'BATCH',
+    'REST',
+    'standalone',
+    v_cluster_id,
+    'CREATED',
+    'PUBLISHED',
+    v_word_count_jar_uri,
+    'org.apache.flink.streaming.examples.wordcount.WordCount',
+    '--execution-mode BATCH --output ' || v_word_count_output_uri,
+    '{"pipeline.name":"learning-flink-word-count-jar"}',
+    1,
+    v_word_count_jar_uri,
+    '学习示例 - Flink 官方 WordCount JAR：演示资源中心 JAR 作业的 REST 提交流程。',
+    'learning,flink,batch,jar,wordcount',
+    v_channel_id,
+    'FAILED',
+    v_tenant_id,
+    v_user_id
+  WHERE NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_job
+    WHERE tenant_id = v_tenant_id
+      AND job_name = 'learning-flink-word-count-jar'
+  );
+
+  UPDATE rf_flink_job
+  SET cluster_id = v_cluster_id,
+      job_type = 'JAR',
+      runtime_mode = 'BATCH',
+      submit_type = 'REST',
+      execution_mode = 'standalone',
+      status = 'CREATED',
+      publish_status = 'PUBLISHED',
+      content = v_word_count_jar_uri,
+      main_class = 'org.apache.flink.streaming.examples.wordcount.WordCount',
+      args = '--execution-mode BATCH --output ' || v_word_count_output_uri,
+      flink_config = '{"pipeline.name":"learning-flink-word-count-jar"}',
+      parallelism = 1,
+      jar_uri = v_word_count_jar_uri,
+      description = '学习示例 - Flink 官方 WordCount JAR：演示资源中心 JAR 作业的 REST 提交流程。',
+      job_tags = 'learning,flink,batch,jar,wordcount',
+      alert_channel_id = v_channel_id,
+      alert_rule = 'FAILED',
+      updated_at = CURRENT_TIMESTAMP,
+      deleted = 0
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-flink-word-count-jar';
 
   INSERT INTO rf_flink_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
@@ -452,7 +538,7 @@ $job$;
     'learning/ods-dwd-dws',
     'SQL',
     'BATCH',
-    'REST',
+    'SQL_GATEWAY',
     'standalone',
     v_cluster_id,
     'CREATED',
@@ -478,7 +564,7 @@ $job$;
   SET cluster_id = v_cluster_id,
       job_type = 'SQL',
       runtime_mode = 'BATCH',
-      submit_type = 'REST',
+      submit_type = 'SQL_GATEWAY',
       execution_mode = 'standalone',
       status = 'CREATED',
       publish_status = 'PUBLISHED',
@@ -513,7 +599,7 @@ $job$;
     'learning/ods-dwd-dws',
     'SQL',
     'BATCH',
-    'REST',
+    'SQL_GATEWAY',
     'standalone',
     v_cluster_id,
     'CREATED',
@@ -539,7 +625,7 @@ $job$;
   SET cluster_id = v_cluster_id,
       job_type = 'SQL',
       runtime_mode = 'BATCH',
-      submit_type = 'REST',
+      submit_type = 'SQL_GATEWAY',
       execution_mode = 'standalone',
       status = 'CREATED',
       publish_status = 'PUBLISHED',
@@ -574,7 +660,7 @@ $job$;
     'learning/ods-dwd-dws',
     'SQL',
     'BATCH',
-    'REST',
+    'SQL_GATEWAY',
     'standalone',
     v_cluster_id,
     'CREATED',
@@ -600,7 +686,7 @@ $job$;
   SET cluster_id = v_cluster_id,
       job_type = 'SQL',
       runtime_mode = 'BATCH',
-      submit_type = 'REST',
+      submit_type = 'SQL_GATEWAY',
       execution_mode = 'standalone',
       status = 'CREATED',
       publish_status = 'PUBLISHED',
@@ -633,6 +719,7 @@ $job$;
       'learning-paimon-quickstart',
       'learning-paimon-insert-overwrite',
       'learning-paimon-remove-orphan-files',
+      'learning-flink-word-count-jar',
       'learning-ods-order-events',
       'learning-dwd-paid-orders',
       'learning-dws-daily-sales'
@@ -679,6 +766,7 @@ $job$;
       'learning-paimon-quickstart',
       'learning-paimon-insert-overwrite',
       'learning-paimon-remove-orphan-files',
+      'learning-flink-word-count-jar',
       'learning-ods-order-events',
       'learning-dwd-paid-orders',
       'learning-dws-daily-sales'

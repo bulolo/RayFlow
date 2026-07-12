@@ -9,10 +9,10 @@ import com.rayflow.server.model.entity.FlinkJob;
 public interface FlinkJobSubmitter {
 
     /**
-     * 提交作业并返回 Flink 物理 Job ID
+     * 提交作业并返回运行态跟踪结果
      * @param job 作业信息
      * @param cluster 目标运行时
-     * @return 物理 Flink Job ID
+     * @return 运行态跟踪结果
      */
-    String submit(FlinkJob job, FlinkCluster cluster);
+    FlinkJobSubmissionResult submit(FlinkJob job, FlinkCluster cluster);
 }

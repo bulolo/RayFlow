@@ -181,13 +181,14 @@ public class PlatformObjectStorageService {
 
     private void assertMutableObject(String bucket, String objectKey) {
         if (isSystemObject(bucket, objectKey)) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "系统内置 Paimon Action JAR 由平台维护，不能删除");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "系统内置 JAR 由平台维护，不能删除");
         }
     }
 
     private boolean isSystemObject(String bucket, String objectKey) {
         return artifactProperties.s3().bucket().equals(bucket)
-                && BuiltinResourceNames.PAIMON_ACTION_JAR_OBJECT_KEY.equals(objectKey);
+                && (BuiltinResourceNames.PAIMON_ACTION_JAR_OBJECT_KEY.equals(objectKey)
+                || BuiltinResourceNames.FLINK_WORD_COUNT_JAR_OBJECT_KEY.equals(objectKey));
     }
 
     private ObjectStorageBucketResponse toBucket(Bucket bucket) {

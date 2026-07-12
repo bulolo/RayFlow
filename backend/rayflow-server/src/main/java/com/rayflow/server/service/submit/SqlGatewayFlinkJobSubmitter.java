@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @Slf4j
 @Component
@@ -25,7 +26,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
     private final RayflowFlinkProperties flinkProperties;
 
     @Override
-    public String submit(FlinkJob job, FlinkCluster cluster) {
+    public FlinkJobSubmissionResult submit(FlinkJob job, FlinkCluster cluster) {
         if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该运行时未配置 SQL Gateway 地址，无法使用 SQL_GATEWAY 提交方式");
         }
@@ -54,16 +55,19 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
                 }
             }
 
-            // 1. 依次同步执行 DDL / SET 等前置语句
+            // 1. 依次同步执行 DDL / SET / CALL 等前置或维护语句
+            String lastOperationHandle = null;
             for (String ddlStmt : ddlOrSetStatements) {
                 log.info("SQL Gateway Submitter: executing pre-statement, jobId={}, type={}", job.getId(), statementType(ddlStmt));
                 String opHandle = client.executeStatement(sessionHandle, ddlStmt);
                 waitOperationFinished(client, sessionHandle, opHandle, 30000); // 前置配置/DDL 等待30秒
+                lastOperationHandle = opHandle;
             }
 
             // 2. 构造并执行 DML (INSERT) 语句
             if (insertStatements.isEmpty()) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL Gateway 物理提交暂仅支持包含 INSERT INTO 的 SQL 作业");
+                log.info("SQL Gateway Submitter: maintenance SQL finished, jobId={}, operationHandle={}", job.getId(), lastOperationHandle);
+                return FlinkJobSubmissionResult.finished(lastOperationHandle);
             }
 
             String dmlSql;
@@ -87,7 +91,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
             waitOperationFinished(client, sessionHandle, dmlOpHandle, 60000); // 运行拓扑生成等待60秒
             String flinkJobId = client.getExecutionJobId(sessionHandle, dmlOpHandle);
             log.info("SQL Gateway Submitter: job submitted successfully, flinkJobId={}", flinkJobId);
-            return flinkJobId;
+            return FlinkJobSubmissionResult.running(flinkJobId);
 
         } catch (BusinessException e) {
             throw e;
@@ -112,13 +116,17 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
     private void waitOperationFinished(FlinkSqlGatewayClient client, String sessionHandle, String opHandle, long timeoutMs) {
         long start = System.currentTimeMillis();
         String status = "RUNNING";
+        Object payload = null;
         while (System.currentTimeMillis() - start < timeoutMs) {
-            status = client.getOperationStatus(sessionHandle, opHandle);
+            FlinkSqlGatewayClient.OperationStatusDetail detail = client.getOperationStatusDetail(sessionHandle, opHandle);
+            status = detail.status();
+            payload = detail.payload();
             if ("FINISHED".equalsIgnoreCase(status)) {
                 return;
             }
             if ("ERROR".equalsIgnoreCase(status) || "CANCELED".equalsIgnoreCase(status) || "TIMEOUT".equalsIgnoreCase(status)) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink SQL Gateway 语句执行失败，状态为: " + status);
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "Flink SQL Gateway 语句执行失败，状态为: " + status + "，详情: " + operationFailureDetail(client, sessionHandle, opHandle, payload));
             }
             try {
                 Thread.sleep(1000);
@@ -127,7 +135,19 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "任务提交流程被中断");
             }
         }
-        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待 Flink SQL Gateway 执行超时，当前状态为: " + status);
+        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待 Flink SQL Gateway 执行超时，当前状态为: " + status + "，详情: " + payload);
+    }
+
+    private Object operationFailureDetail(FlinkSqlGatewayClient client, String sessionHandle, String opHandle, Object statusPayload) {
+        try {
+            Map<String, Object> result = client.getExecutionResult(sessionHandle, opHandle, "0");
+            if (result != null && !result.isEmpty()) {
+                return result;
+            }
+        } catch (Exception e) {
+            return statusPayload + "，结果详情读取失败: " + FlinkErrorParser.parse(e);
+        }
+        return statusPayload;
     }
 
     private void executePipelineNameSet(FlinkSqlGatewayClient client, String sessionHandle, String jobName) {

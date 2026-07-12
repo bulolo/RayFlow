@@ -54,7 +54,6 @@ export function FlinkJarResourcesPanel() {
   const selectedResource = filteredRows.find((row) => row.id === selectedId) ?? filteredRows[0];
   const saving = uploading || uploadResource.isPending || createResource.isPending || updateResource.isPending || deleteResource.isPending;
   const initialLoading = !resources.data && (resources.isLoading || resources.isFetching);
-  const selectedSystemBuiltIn = Boolean(selectedResource?.systemBuiltIn);
   const selectedPlatformResource = selectedResource?.resourceScope === 'PLATFORM';
 
   function resetForm() {
@@ -230,7 +229,7 @@ export function FlinkJarResourcesPanel() {
                   >
                     <span className="min-w-0 truncate font-bold text-slate-900">
                       {row.resourceName}
-                      {row.resourceScope === 'PLATFORM' ? <Badge tone="info" className="ml-2 shrink-0 text-[10px]">{row.systemBuiltIn ? '系统' : '平台'}</Badge> : null}
+                      {row.resourceScope === 'PLATFORM' ? <Badge tone="info" className="ml-2 shrink-0 text-[10px]">系统</Badge> : null}
                     </span>
                     <span className="min-w-0 truncate text-slate-600">{row.resourceVersion}</span>
                     <span className="min-w-0 truncate text-slate-600">{row.compatibleFlinkVersion}</span>
@@ -254,7 +253,7 @@ export function FlinkJarResourcesPanel() {
             <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">当前选择</div>
             <div className="mt-1 flex min-w-0 items-center gap-2 text-base font-bold text-foreground">
               <span className="truncate">{selectedResource?.resourceName ?? '-'}</span>
-              {selectedPlatformResource ? <Badge tone="info" className="shrink-0 text-[10px]">{selectedSystemBuiltIn ? '系统' : '平台'}</Badge> : null}
+              {selectedPlatformResource ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
             </div>
           </div>
           {selectedResource ? <ConnectionStatusBadge status={connectionStatusLabel(selectedResource.status)} /> : null}

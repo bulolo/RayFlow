@@ -88,11 +88,16 @@ public class FlinkSqlGatewayClient {
      */
     @SuppressWarnings("unchecked")
     public String getOperationStatus(String sessionHandle, String operationHandle) {
+        return getOperationStatusDetail(sessionHandle, operationHandle).status();
+    }
+
+    @SuppressWarnings("unchecked")
+    public OperationStatusDetail getOperationStatusDetail(String sessionHandle, String operationHandle) {
         String url = baseUrl + "/v1/sessions/" + sessionHandle + "/operations/" + operationHandle + "/status";
         log.debug("Flink SQL Gateway: GET {}", url);
         Map<String, Object> response = restTemplate.getForObject(url, Map.class);
         if (response != null && response.containsKey("status")) {
-            return (String) response.get("status");
+            return new OperationStatusDetail((String) response.get("status"), response);
         }
         throw new RuntimeException("Failed to get operation status from SQL Gateway: " + response);
     }
@@ -183,5 +188,8 @@ public class FlinkSqlGatewayClient {
             normalized = normalized.substring(0, normalized.length() - 1);
         }
         return normalized;
+    }
+
+    public record OperationStatusDetail(String status, Map<String, Object> payload) {
     }
 }

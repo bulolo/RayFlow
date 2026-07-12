@@ -91,7 +91,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         String trimmedJobName = StringUtils.hasText(jobName) ? jobName.trim() : null;
         String trimmedJobTags = StringUtils.hasText(jobTags) ? jobTags.trim() : null;
         String[] statusValues = StringUtils.hasText(status) ? status.split(",") : new String[0];
-        SortRequestParams sorting = SortRequestParams.of(sort, order, "updatedAt", JOB_SORT_FIELDS);
+        SortRequestParams sorting = SortRequestParams.of(sort, order, "jobName", JOB_SORT_FIELDS);
         boolean ascending = sorting.isAscending();
         return this.lambdaQuery()
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())

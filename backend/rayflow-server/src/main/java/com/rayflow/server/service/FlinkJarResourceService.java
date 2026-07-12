@@ -290,14 +290,19 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     }
 
     private static void assertMutableName(FlinkJarResource resource) {
-        if (isPaimonActionJarNameVersion(resource)) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "系统内置 Paimon Action JAR 由平台维护，不能手动创建");
+        if (isBuiltinJarNameVersion(resource)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "系统内置 JAR 由平台维护，不能手动创建");
         }
     }
 
-    private static boolean isPaimonActionJarNameVersion(FlinkJarResource resource) {
-        return BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE.equals(resource.getResourceName())
-                && BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION.equals(resource.getResourceVersion());
+    private static boolean isBuiltinJarNameVersion(FlinkJarResource resource) {
+        return isJarNameVersion(resource, BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE, BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION)
+                || isJarNameVersion(resource, BuiltinResourceNames.FLINK_WORD_COUNT_JAR_RESOURCE, BuiltinResourceNames.FLINK_WORD_COUNT_JAR_VERSION);
+    }
+
+    private static boolean isJarNameVersion(FlinkJarResource resource, String resourceName, String resourceVersion) {
+        return resourceName.equals(resource.getResourceName())
+                && resourceVersion.equals(resource.getResourceVersion());
     }
 
     private void normalize(FlinkJarResource resource) {

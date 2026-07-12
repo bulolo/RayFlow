@@ -65,8 +65,8 @@ public class FlinkJobController {
             @RequestParam(name = "status", required = false) String status,
             @RequestParam(name = "jobType", required = false) String jobType,
             @RequestParam(name = "runtimeMode", required = false) String runtimeMode,
-            @RequestParam(name = "sort", defaultValue = "updatedAt") String sort,
-            @RequestParam(name = "order", defaultValue = "desc") String order) {
+            @RequestParam(name = "sort", defaultValue = "jobName") String sort,
+            @RequestParam(name = "order", defaultValue = "asc") String order) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         if (!pagination.isPaged()) {
             return R.ok(PageResponse.fromList(flinkJobService.listJobs(

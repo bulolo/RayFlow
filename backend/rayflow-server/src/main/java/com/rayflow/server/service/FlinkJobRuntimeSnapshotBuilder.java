@@ -7,11 +7,15 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.enums.PublishStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -19,8 +23,11 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class FlinkJobRuntimeSnapshotBuilder {
 
+    private static final DateTimeFormatter RUNTIME_TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+
     private final VariableService variableService;
     private final FlinkJarResourceService flinkJarResourceService;
+    private final TenantService tenantService;
     private final ObjectMapper objectMapper;
 
     public String buildSubmitPayload(FlinkJob job, FlinkCluster cluster, FlinkJobVersion version) {
@@ -104,6 +111,13 @@ public class FlinkJobRuntimeSnapshotBuilder {
         return runtime;
     }
 
+    public void applyRuntimePlaceholders(FlinkJob runtimeJob) {
+        if (runtimeJob == null) {
+            return;
+        }
+        runtimeJob.setArgs(renderRuntimePlaceholders(runtimeJob.getArgs(), runtimeJob));
+    }
+
     public void prepareK8sApplicationRuntimeJob(FlinkJob runtimeJob, FlinkCluster cluster, FlinkJobVersion version) {
         if (version == null) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 只能运行发布版本，请先发布并等待镜像构建完成");
@@ -132,14 +146,35 @@ public class FlinkJobRuntimeSnapshotBuilder {
     }
 
     private static String normalizeRuntimeMode(FlinkJob job) {
-        if (!"SQL".equalsIgnoreCase(job.getJobType())) {
-            return null;
-        }
         String value = job.getRuntimeMode();
         if ("BATCH".equalsIgnoreCase(value)) {
             return "BATCH";
         }
         return "STREAMING";
+    }
+
+    private String renderRuntimePlaceholders(String value, FlinkJob job) {
+        if (!StringUtils.hasText(value)) {
+            return value;
+        }
+        String timestamp = OffsetDateTime.now(ZoneOffset.UTC).format(RUNTIME_TIMESTAMP_FORMATTER);
+        String tenantSlug = resolveTenantSlug(job.getTenantId());
+        return value
+                .replace("${jobId}", job.getId() == null ? "" : String.valueOf(job.getId()))
+                .replace("${executionId}", job.getCurrentExecutionId() == null ? "" : String.valueOf(job.getCurrentExecutionId()))
+                .replace("${tenantSlug}", tenantSlug)
+                .replace("${timestamp}", timestamp);
+    }
+
+    private String resolveTenantSlug(Long tenantId) {
+        if (tenantId == null) {
+            return "";
+        }
+        Tenant tenant = tenantService.getById(tenantId);
+        if (tenant == null || !StringUtils.hasText(tenant.getTenantSlug())) {
+            return String.valueOf(tenantId);
+        }
+        return tenant.getTenantSlug().trim().replaceAll("[^A-Za-z0-9._-]", "-");
     }
 
     private static String applySqlRuntimeMode(String sql, String runtimeMode) {

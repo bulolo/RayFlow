@@ -36,7 +36,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
     private final RayflowFlinkProperties flinkProperties;
 
     @Override
-    public String submit(FlinkJob job, FlinkCluster cluster) {
+    public FlinkJobSubmissionResult submit(FlinkJob job, FlinkCluster cluster) {
         FlinkRestClient probeClient = new FlinkRestClient(cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
         if (!probeClient.isHealthy()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行时连接失败，请检查运行时地址或状态: " + cluster.getAddress());
@@ -52,7 +52,8 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
                 if (!classpaths.isEmpty()) {
                     log.info("REST Submitter: adding JAR job dependency classpaths, jobId={}, count={}", job.getId(), classpaths.size());
                 }
-                return restClient.runJar(jarId, job.getMainClass(), job.getArgs(), job.getParallelism(), job.getSavepointPath(), classpaths, parseFlinkConfiguration(job));
+                String flinkJobId = restClient.runJar(jarId, job.getMainClass(), job.getArgs(), job.getParallelism(), job.getSavepointPath(), classpaths, parseFlinkConfiguration(job));
+                return FlinkJobSubmissionResult.running(flinkJobId);
             } catch (Exception e) {
                 log.error("Failed to upload/run JAR job on Flink cluster: {}", e.getMessage());
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 物理提交 JAR 失败: " + FlinkErrorParser.parse(e), e);
@@ -63,7 +64,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
             if (isBlank(job.getContent())) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 作业内容不能为空");
             }
-            return submitSqlJob(restClient, job);
+            return FlinkJobSubmissionResult.running(submitSqlJob(restClient, job));
         } else {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持的 Flink 作业类型: " + job.getJobType());
         }
