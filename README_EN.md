@@ -123,13 +123,13 @@ Default Credentials:
 | Super Admin | `superadmin@rayflow.cn` | `admin123` |
 | Tenant Admin | `admin@rayflow.cn` | `admin123` |
 
-### 5. Load Local Test Data
+### 5. Load Local Development Data
 
 ```bash
-make init-test
+make init-dev
 ```
 
-System startup already initializes the built-in runtime, Paimon Catalog, in-app notification channel, and Paimon learning examples. `make init-test` is only for local test runtimes, test connections, and debugging data.
+System startup already initializes the built-in runtime, Paimon Catalog, in-app notification channel, and Paimon learning examples. `make init-dev` is only for local development runtimes, test connections, and debugging data.
 
 ---
 

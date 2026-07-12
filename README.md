@@ -38,7 +38,7 @@ RayFlow 面向 Flink 作业研发与运维场景，提供开发作业、运行�
 - **湖仓资源浏览**：Paimon 支持元数据、表定义、快照、manifest、index、文件内容浏览；StarRocks 支持库表、分区、预览和常用操作。
 - **SDK 优先对接**：后端 OpenAPI 驱动前端 TypeScript SDK，减少手写接口路径和类型漂移。
 - **升级可控**：Flyway 管理数据库结构，Flink/Paimon 版本矩阵可校验，custom-lib 区分 RayFlow 托管依赖和用户自定义依赖。
-- **本地开发友好**：一套 Makefile 收口 dev/prod、检查、格式化、SDK、迁移、测试数据和运行依赖。
+- **本地开发友好**：一套 Makefile 收口 dev/prod、检查、格式化、SDK、迁移、开发数据和运行依赖。
 
 ---
 
@@ -336,13 +336,13 @@ Website 官网默认不随 `make dev-up` 启动，如需启动：
 docker compose --env-file backend/.env -f docker-compose.dev.yml --profile website up website
 ```
 
-### 5. 初始化本地测试数据
+### 5. 初始化本地开发数据
 
 ```bash
-make init-test
+make init-dev
 ```
 
-系统启动后已经具备内置运行时、Paimon Catalog、站内通知和 Paimon ODS/DWD/DWS 学习示例。`make init-test` 只用于继续写入本地调试运行时、测试连接和压测/迁移验证数据。
+系统启动后已经具备内置运行时、Paimon Catalog、站内通知和 Paimon ODS/DWD/DWS 学习示例。`make init-dev` 只用于继续写入本地调试运行时、测试连接和压测/迁移验证数据。
 
 ---
 
@@ -458,7 +458,7 @@ RayFlow 使用 Flyway 管理结构变更：
 
 - migration 文件位于 `backend/rayflow-server/src/main/resources/db/migration`。
 - 当前基线文件为 `V0.0.1__init_schema.sql`。
-- `scripts/init-test.sql` 只维护本地测试数据，不承载结构变更。
+- `scripts/init-dev.sql` 只维护本地开发数据，不承载结构变更。
 - `scripts/init-db.sql` 已废弃，不作为升级依据。
 - 新增结构变更使用 `make migration-new desc=add_xxx` 创建模板。
 
