@@ -60,13 +60,11 @@ public final class K8sOperatorJobPolicy {
         putJobStorageDirectory(
                 configuration,
                 "execution.checkpointing.dir",
-                "state.checkpoints.dir",
                 cluster == null ? null : cluster.getCheckpointDir(),
                 job);
         putJobStorageDirectory(
                 configuration,
                 "execution.checkpointing.savepoint-dir",
-                "state.savepoints.dir",
                 cluster == null ? null : cluster.getSavepointDir(),
                 job);
     }
@@ -126,10 +124,9 @@ public final class K8sOperatorJobPolicy {
     private static void putJobStorageDirectory(
             Map<String, Object> configuration,
             String currentKey,
-            String legacyKey,
             String baseDirectory,
             FlinkJob job) {
-        if (configuration.containsKey(currentKey) || configuration.containsKey(legacyKey)) {
+        if (configuration.containsKey(currentKey)) {
             return;
         }
         String directory = jobStorageDirectory(baseDirectory, job);

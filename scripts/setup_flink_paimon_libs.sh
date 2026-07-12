@@ -231,19 +231,6 @@ clean_stale_managed_libs() {
   fi
 }
 
-cleanup_legacy_managed_dirs() {
-  [[ "$CLEAN_STALE" == "1" ]] || return 0
-
-  local legacy_dir
-  for legacy_dir in paimon cdc messaging jdbc filesystem; do
-    local legacy_path="$TARGET_DIR/$legacy_dir"
-    if [[ -d "$legacy_path" ]]; then
-      echo "  - 清理历史托管目录: $legacy_dir/"
-      rm -rf "$legacy_path"
-    fi
-  done
-}
-
 prompt_runtime_versions
 RAYFLOW_FLINK_VERSION="$(resolve_flink_version "$RAYFLOW_FLINK_VERSION")"
 if [[ -z "$RAYFLOW_PAIMON_FLINK_MINOR_PROVIDED" ]]; then
@@ -254,7 +241,6 @@ if [[ -z "$RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION_PROVIDED" ]]; then
 fi
 
 mkdir -p "$PAIMON_LIB_DIR" "$CDC_LIB_DIR" "$MESSAGING_LIB_DIR" "$JDBC_LIB_DIR" "$FILESYSTEM_LIB_DIR" "$TARGET_DIR/custom"
-cleanup_legacy_managed_dirs
 
 echo "🔧 [Flink/Paimon] 准备运行依赖"
 echo "  - flink:  $RAYFLOW_FLINK_VERSION"

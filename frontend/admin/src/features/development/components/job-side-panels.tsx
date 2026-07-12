@@ -1124,7 +1124,7 @@ export function SettingsPanel({
                 <textarea
                   value={draft.flinkConfig ?? '{}'}
                   onChange={(event) => onChange({ ...draft, flinkConfig: event.target.value })}
-                  placeholder={'{\n  "execution.checkpointing.interval": "30s",\n  "state.checkpoints.dir": "s3://rayflow-artifacts/checkpoints/demo",\n  "pipeline.operator-chaining": "true"\n}'}
+                  placeholder={'{\n  "execution.checkpointing.interval": "30s",\n  "execution.checkpointing.dir": "s3://rayflow-artifacts/checkpoints/demo",\n  "pipeline.operator-chaining": "true"\n}'}
                   rows={8}
                   className="min-h-40 w-full rounded-lg border border-border bg-white px-3 py-2.5 font-mono text-xs leading-5 outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
                 />

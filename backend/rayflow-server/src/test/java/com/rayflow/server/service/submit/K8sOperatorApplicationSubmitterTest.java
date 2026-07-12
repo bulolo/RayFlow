@@ -115,13 +115,14 @@ class K8sOperatorApplicationSubmitterTest {
         cluster.setSavepointDir("s3://cluster/savepoints");
         Map<String, Object> configuration = new LinkedHashMap<>();
         configuration.put("execution.checkpointing.dir", "s3://custom/checkpoints");
-        configuration.put("state.savepoints.dir", "s3://legacy/custom-savepoints");
+        configuration.put("execution.checkpointing.savepoint-dir", "s3://custom/savepoints");
 
         K8sOperatorJobPolicy.appendJobStorageDirectories(configuration, job, cluster);
 
         assertEquals("s3://custom/checkpoints", configuration.get("execution.checkpointing.dir"));
-        assertEquals("s3://legacy/custom-savepoints", configuration.get("state.savepoints.dir"));
-        assertFalse(configuration.containsKey("execution.checkpointing.savepoint-dir"));
+        assertEquals(
+                "s3://custom/savepoints",
+                configuration.get("execution.checkpointing.savepoint-dir"));
     }
 
     @Test
