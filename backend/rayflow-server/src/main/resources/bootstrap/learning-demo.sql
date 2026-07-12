@@ -96,7 +96,7 @@ BEGIN
   v_word_count_output_uri := regexp_replace(
     v_word_count_jar_uri,
     '^s3://([^/]+)/.*$',
-    's3://\1/outputs/${tenantSlug}/learning/wordcount/${executionId}'
+    's3://\1/outputs/${tenantSlug}/learning/flink/wordcount/${executionId}'
   );
 
   v_timezone := COALESCE(NULLIF(current_setting('rayflow.timezone', true), ''), 'Asia/Shanghai');
