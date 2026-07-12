@@ -17,7 +17,7 @@ interface TenantState {
 }
 
 export const useTenantStore = create<TenantState>((set) => ({
-  selectedOrg: '默认工作空间',
+  selectedOrg: '默认',
   selectedTenantSlug: null,
   tenantOptions: [],
   hydrateTenantSelection: () => set({
@@ -26,7 +26,7 @@ export const useTenantStore = create<TenantState>((set) => ({
   }),
   setSelectedTenant: (tenant) => {
     persistTenantSelection(tenant);
-    set({ selectedOrg: tenant.tenantName ?? '默认工作空间', selectedTenantSlug: tenant.tenantSlug ?? null });
+    set({ selectedOrg: tenant.tenantName ?? '默认', selectedTenantSlug: tenant.tenantSlug ?? null });
   },
   setTenantOptions: (tenants) => set((state) => {
     const storedSlug = state.selectedTenantSlug ?? getStoredTenantSlug();
@@ -34,14 +34,14 @@ export const useTenantStore = create<TenantState>((set) => ({
     persistTenantSelection(matched);
     return {
       tenantOptions: tenants,
-      selectedOrg: matched?.tenantName ?? '默认工作空间',
+      selectedOrg: matched?.tenantName ?? '默认',
       selectedTenantSlug: matched?.tenantSlug ?? null,
     };
   }),
   clearTenantSelection: () => {
     persistTenantSelection(null);
     set({
-      selectedOrg: '默认工作空间',
+      selectedOrg: '默认',
       selectedTenantSlug: null,
       tenantOptions: [],
     });

@@ -1,6 +1,7 @@
 package com.rayflow.server.model.response.resource;
 
 import com.rayflow.server.model.entity.PaimonCatalog;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import lombok.Builder;
 import lombok.Data;
 
@@ -17,6 +18,7 @@ public class PaimonCatalogResponse {
     private String options;
     private String status;
     private String description;
+    private Boolean systemBuiltIn;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -29,6 +31,7 @@ public class PaimonCatalogResponse {
                 .options(catalog.getOptions())
                 .status(catalog.getStatus())
                 .description(catalog.getDescription())
+                .systemBuiltIn(BuiltinResourceNames.PAIMON_CATALOG.equals(catalog.getCatalogName()))
                 .createdAt(catalog.getCreatedAt())
                 .updatedAt(catalog.getUpdatedAt())
                 .build();

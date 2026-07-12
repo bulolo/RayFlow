@@ -342,7 +342,7 @@ def extract_variable_names(jobs: list[SourceJob]) -> list[str]:
 
 
 def resolve_target_context() -> TargetContext:
-    tenant_slug = env("TARGET_TENANT_SLUG", "default")
+    tenant_slug = env("TARGET_TENANT_SLUG", "test")
     tenant_rows = psql_query(
         "SELECT id FROM rf_tenant "
         f"WHERE deleted = 0 AND tenant_slug = {sql_literal(tenant_slug)} LIMIT 1"

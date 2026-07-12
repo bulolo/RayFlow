@@ -26,36 +26,48 @@ import type {
 
 import type {
   CheckPaimonCatalog400,
+  CheckPaimonCatalog404,
   CheckPaimonCatalog500,
   CreatePaimonCatalog200,
   CreatePaimonCatalog400,
+  CreatePaimonCatalog404,
   CreatePaimonCatalog500,
   DeletePaimonCatalog200,
   DeletePaimonCatalog400,
+  DeletePaimonCatalog404,
   DeletePaimonCatalog500,
   GetPaimonCatalog400,
+  GetPaimonCatalog404,
   GetPaimonCatalog500,
   GetPaimonTableDefinition400,
+  GetPaimonTableDefinition404,
   GetPaimonTableDefinition500,
   GetPaimonTableDefinitionParams,
   GetPaimonTableFileContent400,
+  GetPaimonTableFileContent404,
   GetPaimonTableFileContent500,
   GetPaimonTableFileContentParams,
   GetPaimonTableSchema400,
+  GetPaimonTableSchema404,
   GetPaimonTableSchema500,
   GetPaimonTableSchemaParams,
   ListPaimonCatalogs400,
+  ListPaimonCatalogs404,
   ListPaimonCatalogs500,
   ListPaimonCatalogsParams,
   ListPaimonDatabases400,
+  ListPaimonDatabases404,
   ListPaimonDatabases500,
   ListPaimonDatabasesParams,
   ListPaimonTableFiles400,
+  ListPaimonTableFiles404,
   ListPaimonTableFiles500,
   ListPaimonTableFilesParams,
   ListPaimonTableSnapshots400,
+  ListPaimonTableSnapshots404,
   ListPaimonTableSnapshots500,
   ListPaimonTables400,
+  ListPaimonTables404,
   ListPaimonTables500,
   ListPaimonTablesParams,
   PageResponsePaimonCatalogResponse,
@@ -70,10 +82,12 @@ import type {
   PaimonTableSchemaResponse,
   PaimonTableSnapshotsResponse,
   PreviewPaimonTable400,
+  PreviewPaimonTable404,
   PreviewPaimonTable500,
   PreviewPaimonTableParams,
   UpdatePaimonCatalog200,
   UpdatePaimonCatalog400,
+  UpdatePaimonCatalog404,
   UpdatePaimonCatalog500
 } from './sdk.schemas';
 
@@ -131,7 +145,7 @@ export const getGetPaimonCatalogQueryKey = (id: number,) => {
     }
 
 
-export const getGetPaimonCatalogQueryOptions = <TData = Awaited<ReturnType<typeof getPaimonCatalog>>, TError = GetPaimonCatalog400 | GetPaimonCatalog500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPaimonCatalog>>, TError, TData>>, }
+export const getGetPaimonCatalogQueryOptions = <TData = Awaited<ReturnType<typeof getPaimonCatalog>>, TError = GetPaimonCatalog400 | GetPaimonCatalog404 | GetPaimonCatalog500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPaimonCatalog>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
@@ -150,10 +164,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type GetPaimonCatalogQueryResult = NonNullable<Awaited<ReturnType<typeof getPaimonCatalog>>>
-export type GetPaimonCatalogQueryError = GetPaimonCatalog400 | GetPaimonCatalog500
+export type GetPaimonCatalogQueryError = GetPaimonCatalog400 | GetPaimonCatalog404 | GetPaimonCatalog500
 
 
-export function useGetPaimonCatalog<TData = Awaited<ReturnType<typeof getPaimonCatalog>>, TError = GetPaimonCatalog400 | GetPaimonCatalog500>(
+export function useGetPaimonCatalog<TData = Awaited<ReturnType<typeof getPaimonCatalog>>, TError = GetPaimonCatalog400 | GetPaimonCatalog404 | GetPaimonCatalog500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPaimonCatalog>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getPaimonCatalog>>,
@@ -163,7 +177,7 @@ export function useGetPaimonCatalog<TData = Awaited<ReturnType<typeof getPaimonC
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPaimonCatalog<TData = Awaited<ReturnType<typeof getPaimonCatalog>>, TError = GetPaimonCatalog400 | GetPaimonCatalog500>(
+export function useGetPaimonCatalog<TData = Awaited<ReturnType<typeof getPaimonCatalog>>, TError = GetPaimonCatalog400 | GetPaimonCatalog404 | GetPaimonCatalog500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPaimonCatalog>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getPaimonCatalog>>,
@@ -173,7 +187,7 @@ export function useGetPaimonCatalog<TData = Awaited<ReturnType<typeof getPaimonC
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPaimonCatalog<TData = Awaited<ReturnType<typeof getPaimonCatalog>>, TError = GetPaimonCatalog400 | GetPaimonCatalog500>(
+export function useGetPaimonCatalog<TData = Awaited<ReturnType<typeof getPaimonCatalog>>, TError = GetPaimonCatalog400 | GetPaimonCatalog404 | GetPaimonCatalog500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPaimonCatalog>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -181,7 +195,7 @@ export function useGetPaimonCatalog<TData = Awaited<ReturnType<typeof getPaimonC
  * @summary 获取 Catalog 详情
  */
 
-export function useGetPaimonCatalog<TData = Awaited<ReturnType<typeof getPaimonCatalog>>, TError = GetPaimonCatalog400 | GetPaimonCatalog500>(
+export function useGetPaimonCatalog<TData = Awaited<ReturnType<typeof getPaimonCatalog>>, TError = GetPaimonCatalog400 | GetPaimonCatalog404 | GetPaimonCatalog500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPaimonCatalog>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -225,7 +239,7 @@ export const updatePaimonCatalog = async (id: number,
 
 
 
-export const getUpdatePaimonCatalogMutationOptions = <TError = UpdatePaimonCatalog400 | UpdatePaimonCatalog500,
+export const getUpdatePaimonCatalogMutationOptions = <TError = UpdatePaimonCatalog400 | UpdatePaimonCatalog404 | UpdatePaimonCatalog500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePaimonCatalog>>, TError,{id: number;data: PaimonCatalogRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof updatePaimonCatalog>>, TError,{id: number;data: PaimonCatalogRequest}, TContext> => {
 
@@ -254,12 +268,12 @@ const {mutation: mutationOptions} = options ?
 
     export type UpdatePaimonCatalogMutationResult = NonNullable<Awaited<ReturnType<typeof updatePaimonCatalog>>>
     export type UpdatePaimonCatalogMutationBody = PaimonCatalogRequest
-    export type UpdatePaimonCatalogMutationError = UpdatePaimonCatalog400 | UpdatePaimonCatalog500
+    export type UpdatePaimonCatalogMutationError = UpdatePaimonCatalog400 | UpdatePaimonCatalog404 | UpdatePaimonCatalog500
 
     /**
  * @summary 更新 Catalog
  */
-export const useUpdatePaimonCatalog = <TError = UpdatePaimonCatalog400 | UpdatePaimonCatalog500,
+export const useUpdatePaimonCatalog = <TError = UpdatePaimonCatalog400 | UpdatePaimonCatalog404 | UpdatePaimonCatalog500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePaimonCatalog>>, TError,{id: number;data: PaimonCatalogRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updatePaimonCatalog>>,
@@ -295,7 +309,7 @@ export const deletePaimonCatalog = async (id: number, options?: RequestInit): Pr
 
 
 
-export const getDeletePaimonCatalogMutationOptions = <TError = DeletePaimonCatalog400 | DeletePaimonCatalog500,
+export const getDeletePaimonCatalogMutationOptions = <TError = DeletePaimonCatalog400 | DeletePaimonCatalog404 | DeletePaimonCatalog500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePaimonCatalog>>, TError,{id: number}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof deletePaimonCatalog>>, TError,{id: number}, TContext> => {
 
@@ -324,12 +338,12 @@ const {mutation: mutationOptions} = options ?
 
     export type DeletePaimonCatalogMutationResult = NonNullable<Awaited<ReturnType<typeof deletePaimonCatalog>>>
 
-    export type DeletePaimonCatalogMutationError = DeletePaimonCatalog400 | DeletePaimonCatalog500
+    export type DeletePaimonCatalogMutationError = DeletePaimonCatalog400 | DeletePaimonCatalog404 | DeletePaimonCatalog500
 
     /**
  * @summary 删除 Catalog
  */
-export const useDeletePaimonCatalog = <TError = DeletePaimonCatalog400 | DeletePaimonCatalog500,
+export const useDeletePaimonCatalog = <TError = DeletePaimonCatalog400 | DeletePaimonCatalog404 | DeletePaimonCatalog500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePaimonCatalog>>, TError,{id: number}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deletePaimonCatalog>>,
@@ -379,7 +393,7 @@ export const getListPaimonCatalogsQueryKey = (params?: ListPaimonCatalogsParams,
     }
 
 
-export const getListPaimonCatalogsQueryOptions = <TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs500>(params?: ListPaimonCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>>, }
+export const getListPaimonCatalogsQueryOptions = <TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs404 | ListPaimonCatalogs500>(params?: ListPaimonCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
@@ -398,10 +412,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type ListPaimonCatalogsQueryResult = NonNullable<Awaited<ReturnType<typeof listPaimonCatalogs>>>
-export type ListPaimonCatalogsQueryError = ListPaimonCatalogs400 | ListPaimonCatalogs500
+export type ListPaimonCatalogsQueryError = ListPaimonCatalogs400 | ListPaimonCatalogs404 | ListPaimonCatalogs500
 
 
-export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs500>(
+export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs404 | ListPaimonCatalogs500>(
  params: undefined |  ListPaimonCatalogsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPaimonCatalogs>>,
@@ -411,7 +425,7 @@ export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaim
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs500>(
+export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs404 | ListPaimonCatalogs500>(
  params?: ListPaimonCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPaimonCatalogs>>,
@@ -421,7 +435,7 @@ export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaim
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs500>(
+export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs404 | ListPaimonCatalogs500>(
  params?: ListPaimonCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -429,7 +443,7 @@ export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaim
  * @summary 获取 Catalog 列表
  */
 
-export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs500>(
+export function useListPaimonCatalogs<TData = Awaited<ReturnType<typeof listPaimonCatalogs>>, TError = ListPaimonCatalogs400 | ListPaimonCatalogs404 | ListPaimonCatalogs500>(
  params?: ListPaimonCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonCatalogs>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -472,7 +486,7 @@ export const createPaimonCatalog = async (paimonCatalogRequest: PaimonCatalogReq
 
 
 
-export const getCreatePaimonCatalogMutationOptions = <TError = CreatePaimonCatalog400 | CreatePaimonCatalog500,
+export const getCreatePaimonCatalogMutationOptions = <TError = CreatePaimonCatalog400 | CreatePaimonCatalog404 | CreatePaimonCatalog500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPaimonCatalog>>, TError,{data: PaimonCatalogRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof createPaimonCatalog>>, TError,{data: PaimonCatalogRequest}, TContext> => {
 
@@ -501,12 +515,12 @@ const {mutation: mutationOptions} = options ?
 
     export type CreatePaimonCatalogMutationResult = NonNullable<Awaited<ReturnType<typeof createPaimonCatalog>>>
     export type CreatePaimonCatalogMutationBody = PaimonCatalogRequest
-    export type CreatePaimonCatalogMutationError = CreatePaimonCatalog400 | CreatePaimonCatalog500
+    export type CreatePaimonCatalogMutationError = CreatePaimonCatalog400 | CreatePaimonCatalog404 | CreatePaimonCatalog500
 
     /**
  * @summary 创建 Catalog
  */
-export const useCreatePaimonCatalog = <TError = CreatePaimonCatalog400 | CreatePaimonCatalog500,
+export const useCreatePaimonCatalog = <TError = CreatePaimonCatalog400 | CreatePaimonCatalog404 | CreatePaimonCatalog500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPaimonCatalog>>, TError,{data: PaimonCatalogRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createPaimonCatalog>>,
@@ -542,7 +556,7 @@ export const checkPaimonCatalog = async (id: number, options?: RequestInit): Pro
 
 
 
-export const getCheckPaimonCatalogMutationOptions = <TError = CheckPaimonCatalog400 | CheckPaimonCatalog500,
+export const getCheckPaimonCatalogMutationOptions = <TError = CheckPaimonCatalog400 | CheckPaimonCatalog404 | CheckPaimonCatalog500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkPaimonCatalog>>, TError,{id: number}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof checkPaimonCatalog>>, TError,{id: number}, TContext> => {
 
@@ -571,12 +585,12 @@ const {mutation: mutationOptions} = options ?
 
     export type CheckPaimonCatalogMutationResult = NonNullable<Awaited<ReturnType<typeof checkPaimonCatalog>>>
 
-    export type CheckPaimonCatalogMutationError = CheckPaimonCatalog400 | CheckPaimonCatalog500
+    export type CheckPaimonCatalogMutationError = CheckPaimonCatalog400 | CheckPaimonCatalog404 | CheckPaimonCatalog500
 
     /**
  * @summary 检查 Catalog 连通性
  */
-export const useCheckPaimonCatalog = <TError = CheckPaimonCatalog400 | CheckPaimonCatalog500,
+export const useCheckPaimonCatalog = <TError = CheckPaimonCatalog400 | CheckPaimonCatalog404 | CheckPaimonCatalog500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkPaimonCatalog>>, TError,{id: number}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof checkPaimonCatalog>>,
@@ -629,7 +643,7 @@ export const getListPaimonDatabasesQueryKey = (id: number,
     }
 
 
-export const getListPaimonDatabasesQueryOptions = <TData = Awaited<ReturnType<typeof listPaimonDatabases>>, TError = ListPaimonDatabases400 | ListPaimonDatabases500>(id: number,
+export const getListPaimonDatabasesQueryOptions = <TData = Awaited<ReturnType<typeof listPaimonDatabases>>, TError = ListPaimonDatabases400 | ListPaimonDatabases404 | ListPaimonDatabases500>(id: number,
     params?: ListPaimonDatabasesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonDatabases>>, TError, TData>>, }
 ) => {
 
@@ -649,10 +663,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type ListPaimonDatabasesQueryResult = NonNullable<Awaited<ReturnType<typeof listPaimonDatabases>>>
-export type ListPaimonDatabasesQueryError = ListPaimonDatabases400 | ListPaimonDatabases500
+export type ListPaimonDatabasesQueryError = ListPaimonDatabases400 | ListPaimonDatabases404 | ListPaimonDatabases500
 
 
-export function useListPaimonDatabases<TData = Awaited<ReturnType<typeof listPaimonDatabases>>, TError = ListPaimonDatabases400 | ListPaimonDatabases500>(
+export function useListPaimonDatabases<TData = Awaited<ReturnType<typeof listPaimonDatabases>>, TError = ListPaimonDatabases400 | ListPaimonDatabases404 | ListPaimonDatabases500>(
  id: number,
     params: undefined |  ListPaimonDatabasesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonDatabases>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -663,7 +677,7 @@ export function useListPaimonDatabases<TData = Awaited<ReturnType<typeof listPai
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPaimonDatabases<TData = Awaited<ReturnType<typeof listPaimonDatabases>>, TError = ListPaimonDatabases400 | ListPaimonDatabases500>(
+export function useListPaimonDatabases<TData = Awaited<ReturnType<typeof listPaimonDatabases>>, TError = ListPaimonDatabases400 | ListPaimonDatabases404 | ListPaimonDatabases500>(
  id: number,
     params?: ListPaimonDatabasesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonDatabases>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -674,7 +688,7 @@ export function useListPaimonDatabases<TData = Awaited<ReturnType<typeof listPai
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPaimonDatabases<TData = Awaited<ReturnType<typeof listPaimonDatabases>>, TError = ListPaimonDatabases400 | ListPaimonDatabases500>(
+export function useListPaimonDatabases<TData = Awaited<ReturnType<typeof listPaimonDatabases>>, TError = ListPaimonDatabases400 | ListPaimonDatabases404 | ListPaimonDatabases500>(
  id: number,
     params?: ListPaimonDatabasesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonDatabases>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -683,7 +697,7 @@ export function useListPaimonDatabases<TData = Awaited<ReturnType<typeof listPai
  * @summary 浏览 Paimon Database 列表
  */
 
-export function useListPaimonDatabases<TData = Awaited<ReturnType<typeof listPaimonDatabases>>, TError = ListPaimonDatabases400 | ListPaimonDatabases500>(
+export function useListPaimonDatabases<TData = Awaited<ReturnType<typeof listPaimonDatabases>>, TError = ListPaimonDatabases400 | ListPaimonDatabases404 | ListPaimonDatabases500>(
  id: number,
     params?: ListPaimonDatabasesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonDatabases>>, TError, TData>>, }
  , queryClient?: QueryClient
@@ -747,7 +761,7 @@ export const getListPaimonTablesQueryKey = (id: number,
     }
 
 
-export const getListPaimonTablesQueryOptions = <TData = Awaited<ReturnType<typeof listPaimonTables>>, TError = ListPaimonTables400 | ListPaimonTables500>(id: number,
+export const getListPaimonTablesQueryOptions = <TData = Awaited<ReturnType<typeof listPaimonTables>>, TError = ListPaimonTables400 | ListPaimonTables404 | ListPaimonTables500>(id: number,
     databaseName: string,
     params?: ListPaimonTablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonTables>>, TError, TData>>, }
 ) => {
@@ -768,10 +782,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type ListPaimonTablesQueryResult = NonNullable<Awaited<ReturnType<typeof listPaimonTables>>>
-export type ListPaimonTablesQueryError = ListPaimonTables400 | ListPaimonTables500
+export type ListPaimonTablesQueryError = ListPaimonTables400 | ListPaimonTables404 | ListPaimonTables500
 
 
-export function useListPaimonTables<TData = Awaited<ReturnType<typeof listPaimonTables>>, TError = ListPaimonTables400 | ListPaimonTables500>(
+export function useListPaimonTables<TData = Awaited<ReturnType<typeof listPaimonTables>>, TError = ListPaimonTables400 | ListPaimonTables404 | ListPaimonTables500>(
  id: number,
     databaseName: string,
     params: undefined |  ListPaimonTablesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonTables>>, TError, TData>> & Pick<
@@ -783,7 +797,7 @@ export function useListPaimonTables<TData = Awaited<ReturnType<typeof listPaimon
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPaimonTables<TData = Awaited<ReturnType<typeof listPaimonTables>>, TError = ListPaimonTables400 | ListPaimonTables500>(
+export function useListPaimonTables<TData = Awaited<ReturnType<typeof listPaimonTables>>, TError = ListPaimonTables400 | ListPaimonTables404 | ListPaimonTables500>(
  id: number,
     databaseName: string,
     params?: ListPaimonTablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonTables>>, TError, TData>> & Pick<
@@ -795,7 +809,7 @@ export function useListPaimonTables<TData = Awaited<ReturnType<typeof listPaimon
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPaimonTables<TData = Awaited<ReturnType<typeof listPaimonTables>>, TError = ListPaimonTables400 | ListPaimonTables500>(
+export function useListPaimonTables<TData = Awaited<ReturnType<typeof listPaimonTables>>, TError = ListPaimonTables400 | ListPaimonTables404 | ListPaimonTables500>(
  id: number,
     databaseName: string,
     params?: ListPaimonTablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonTables>>, TError, TData>>, }
@@ -805,7 +819,7 @@ export function useListPaimonTables<TData = Awaited<ReturnType<typeof listPaimon
  * @summary 浏览 Paimon Table 列表
  */
 
-export function useListPaimonTables<TData = Awaited<ReturnType<typeof listPaimonTables>>, TError = ListPaimonTables400 | ListPaimonTables500>(
+export function useListPaimonTables<TData = Awaited<ReturnType<typeof listPaimonTables>>, TError = ListPaimonTables400 | ListPaimonTables404 | ListPaimonTables500>(
  id: number,
     databaseName: string,
     params?: ListPaimonTablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonTables>>, TError, TData>>, }
@@ -863,7 +877,7 @@ export const getListPaimonTableSnapshotsQueryKey = (id: number,
     }
 
 
-export const getListPaimonTableSnapshotsQueryOptions = <TData = Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError = ListPaimonTableSnapshots400 | ListPaimonTableSnapshots500>(id: number,
+export const getListPaimonTableSnapshotsQueryOptions = <TData = Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError = ListPaimonTableSnapshots400 | ListPaimonTableSnapshots404 | ListPaimonTableSnapshots500>(id: number,
     databaseName: string,
     tableName: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError, TData>>, }
 ) => {
@@ -884,10 +898,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type ListPaimonTableSnapshotsQueryResult = NonNullable<Awaited<ReturnType<typeof listPaimonTableSnapshots>>>
-export type ListPaimonTableSnapshotsQueryError = ListPaimonTableSnapshots400 | ListPaimonTableSnapshots500
+export type ListPaimonTableSnapshotsQueryError = ListPaimonTableSnapshots400 | ListPaimonTableSnapshots404 | ListPaimonTableSnapshots500
 
 
-export function useListPaimonTableSnapshots<TData = Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError = ListPaimonTableSnapshots400 | ListPaimonTableSnapshots500>(
+export function useListPaimonTableSnapshots<TData = Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError = ListPaimonTableSnapshots400 | ListPaimonTableSnapshots404 | ListPaimonTableSnapshots500>(
  id: number,
     databaseName: string,
     tableName: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError, TData>> & Pick<
@@ -899,7 +913,7 @@ export function useListPaimonTableSnapshots<TData = Awaited<ReturnType<typeof li
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPaimonTableSnapshots<TData = Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError = ListPaimonTableSnapshots400 | ListPaimonTableSnapshots500>(
+export function useListPaimonTableSnapshots<TData = Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError = ListPaimonTableSnapshots400 | ListPaimonTableSnapshots404 | ListPaimonTableSnapshots500>(
  id: number,
     databaseName: string,
     tableName: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError, TData>> & Pick<
@@ -911,7 +925,7 @@ export function useListPaimonTableSnapshots<TData = Awaited<ReturnType<typeof li
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPaimonTableSnapshots<TData = Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError = ListPaimonTableSnapshots400 | ListPaimonTableSnapshots500>(
+export function useListPaimonTableSnapshots<TData = Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError = ListPaimonTableSnapshots400 | ListPaimonTableSnapshots404 | ListPaimonTableSnapshots500>(
  id: number,
     databaseName: string,
     tableName: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError, TData>>, }
@@ -921,7 +935,7 @@ export function useListPaimonTableSnapshots<TData = Awaited<ReturnType<typeof li
  * @summary 浏览 Paimon Table Snapshot 列表
  */
 
-export function useListPaimonTableSnapshots<TData = Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError = ListPaimonTableSnapshots400 | ListPaimonTableSnapshots500>(
+export function useListPaimonTableSnapshots<TData = Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError = ListPaimonTableSnapshots400 | ListPaimonTableSnapshots404 | ListPaimonTableSnapshots500>(
  id: number,
     databaseName: string,
     tableName: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonTableSnapshots>>, TError, TData>>, }
@@ -989,7 +1003,7 @@ export const getGetPaimonTableSchemaQueryKey = (id: number,
     }
 
 
-export const getGetPaimonTableSchemaQueryOptions = <TData = Awaited<ReturnType<typeof getPaimonTableSchema>>, TError = GetPaimonTableSchema400 | GetPaimonTableSchema500>(id: number,
+export const getGetPaimonTableSchemaQueryOptions = <TData = Awaited<ReturnType<typeof getPaimonTableSchema>>, TError = GetPaimonTableSchema400 | GetPaimonTableSchema404 | GetPaimonTableSchema500>(id: number,
     databaseName: string,
     tableName: string,
     params?: GetPaimonTableSchemaParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPaimonTableSchema>>, TError, TData>>, }
@@ -1011,10 +1025,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type GetPaimonTableSchemaQueryResult = NonNullable<Awaited<ReturnType<typeof getPaimonTableSchema>>>
-export type GetPaimonTableSchemaQueryError = GetPaimonTableSchema400 | GetPaimonTableSchema500
+export type GetPaimonTableSchemaQueryError = GetPaimonTableSchema400 | GetPaimonTableSchema404 | GetPaimonTableSchema500
 
 
-export function useGetPaimonTableSchema<TData = Awaited<ReturnType<typeof getPaimonTableSchema>>, TError = GetPaimonTableSchema400 | GetPaimonTableSchema500>(
+export function useGetPaimonTableSchema<TData = Awaited<ReturnType<typeof getPaimonTableSchema>>, TError = GetPaimonTableSchema400 | GetPaimonTableSchema404 | GetPaimonTableSchema500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1027,7 +1041,7 @@ export function useGetPaimonTableSchema<TData = Awaited<ReturnType<typeof getPai
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPaimonTableSchema<TData = Awaited<ReturnType<typeof getPaimonTableSchema>>, TError = GetPaimonTableSchema400 | GetPaimonTableSchema500>(
+export function useGetPaimonTableSchema<TData = Awaited<ReturnType<typeof getPaimonTableSchema>>, TError = GetPaimonTableSchema400 | GetPaimonTableSchema404 | GetPaimonTableSchema500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1040,7 +1054,7 @@ export function useGetPaimonTableSchema<TData = Awaited<ReturnType<typeof getPai
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPaimonTableSchema<TData = Awaited<ReturnType<typeof getPaimonTableSchema>>, TError = GetPaimonTableSchema400 | GetPaimonTableSchema500>(
+export function useGetPaimonTableSchema<TData = Awaited<ReturnType<typeof getPaimonTableSchema>>, TError = GetPaimonTableSchema400 | GetPaimonTableSchema404 | GetPaimonTableSchema500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1051,7 +1065,7 @@ export function useGetPaimonTableSchema<TData = Awaited<ReturnType<typeof getPai
  * @summary 浏览 Paimon Table Schema
  */
 
-export function useGetPaimonTableSchema<TData = Awaited<ReturnType<typeof getPaimonTableSchema>>, TError = GetPaimonTableSchema400 | GetPaimonTableSchema500>(
+export function useGetPaimonTableSchema<TData = Awaited<ReturnType<typeof getPaimonTableSchema>>, TError = GetPaimonTableSchema400 | GetPaimonTableSchema404 | GetPaimonTableSchema500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1120,7 +1134,7 @@ export const getPreviewPaimonTableQueryKey = (id: number,
     }
 
 
-export const getPreviewPaimonTableQueryOptions = <TData = Awaited<ReturnType<typeof previewPaimonTable>>, TError = PreviewPaimonTable400 | PreviewPaimonTable500>(id: number,
+export const getPreviewPaimonTableQueryOptions = <TData = Awaited<ReturnType<typeof previewPaimonTable>>, TError = PreviewPaimonTable400 | PreviewPaimonTable404 | PreviewPaimonTable500>(id: number,
     databaseName: string,
     tableName: string,
     params?: PreviewPaimonTableParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewPaimonTable>>, TError, TData>>, }
@@ -1142,10 +1156,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type PreviewPaimonTableQueryResult = NonNullable<Awaited<ReturnType<typeof previewPaimonTable>>>
-export type PreviewPaimonTableQueryError = PreviewPaimonTable400 | PreviewPaimonTable500
+export type PreviewPaimonTableQueryError = PreviewPaimonTable400 | PreviewPaimonTable404 | PreviewPaimonTable500
 
 
-export function usePreviewPaimonTable<TData = Awaited<ReturnType<typeof previewPaimonTable>>, TError = PreviewPaimonTable400 | PreviewPaimonTable500>(
+export function usePreviewPaimonTable<TData = Awaited<ReturnType<typeof previewPaimonTable>>, TError = PreviewPaimonTable400 | PreviewPaimonTable404 | PreviewPaimonTable500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1158,7 +1172,7 @@ export function usePreviewPaimonTable<TData = Awaited<ReturnType<typeof previewP
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function usePreviewPaimonTable<TData = Awaited<ReturnType<typeof previewPaimonTable>>, TError = PreviewPaimonTable400 | PreviewPaimonTable500>(
+export function usePreviewPaimonTable<TData = Awaited<ReturnType<typeof previewPaimonTable>>, TError = PreviewPaimonTable400 | PreviewPaimonTable404 | PreviewPaimonTable500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1171,7 +1185,7 @@ export function usePreviewPaimonTable<TData = Awaited<ReturnType<typeof previewP
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function usePreviewPaimonTable<TData = Awaited<ReturnType<typeof previewPaimonTable>>, TError = PreviewPaimonTable400 | PreviewPaimonTable500>(
+export function usePreviewPaimonTable<TData = Awaited<ReturnType<typeof previewPaimonTable>>, TError = PreviewPaimonTable400 | PreviewPaimonTable404 | PreviewPaimonTable500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1182,7 +1196,7 @@ export function usePreviewPaimonTable<TData = Awaited<ReturnType<typeof previewP
  * @summary 预览 Paimon Table 数据
  */
 
-export function usePreviewPaimonTable<TData = Awaited<ReturnType<typeof previewPaimonTable>>, TError = PreviewPaimonTable400 | PreviewPaimonTable500>(
+export function usePreviewPaimonTable<TData = Awaited<ReturnType<typeof previewPaimonTable>>, TError = PreviewPaimonTable400 | PreviewPaimonTable404 | PreviewPaimonTable500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1251,7 +1265,7 @@ export const getListPaimonTableFilesQueryKey = (id: number,
     }
 
 
-export const getListPaimonTableFilesQueryOptions = <TData = Awaited<ReturnType<typeof listPaimonTableFiles>>, TError = ListPaimonTableFiles400 | ListPaimonTableFiles500>(id: number,
+export const getListPaimonTableFilesQueryOptions = <TData = Awaited<ReturnType<typeof listPaimonTableFiles>>, TError = ListPaimonTableFiles400 | ListPaimonTableFiles404 | ListPaimonTableFiles500>(id: number,
     databaseName: string,
     tableName: string,
     params?: ListPaimonTableFilesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPaimonTableFiles>>, TError, TData>>, }
@@ -1273,10 +1287,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type ListPaimonTableFilesQueryResult = NonNullable<Awaited<ReturnType<typeof listPaimonTableFiles>>>
-export type ListPaimonTableFilesQueryError = ListPaimonTableFiles400 | ListPaimonTableFiles500
+export type ListPaimonTableFilesQueryError = ListPaimonTableFiles400 | ListPaimonTableFiles404 | ListPaimonTableFiles500
 
 
-export function useListPaimonTableFiles<TData = Awaited<ReturnType<typeof listPaimonTableFiles>>, TError = ListPaimonTableFiles400 | ListPaimonTableFiles500>(
+export function useListPaimonTableFiles<TData = Awaited<ReturnType<typeof listPaimonTableFiles>>, TError = ListPaimonTableFiles400 | ListPaimonTableFiles404 | ListPaimonTableFiles500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1289,7 +1303,7 @@ export function useListPaimonTableFiles<TData = Awaited<ReturnType<typeof listPa
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPaimonTableFiles<TData = Awaited<ReturnType<typeof listPaimonTableFiles>>, TError = ListPaimonTableFiles400 | ListPaimonTableFiles500>(
+export function useListPaimonTableFiles<TData = Awaited<ReturnType<typeof listPaimonTableFiles>>, TError = ListPaimonTableFiles400 | ListPaimonTableFiles404 | ListPaimonTableFiles500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1302,7 +1316,7 @@ export function useListPaimonTableFiles<TData = Awaited<ReturnType<typeof listPa
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPaimonTableFiles<TData = Awaited<ReturnType<typeof listPaimonTableFiles>>, TError = ListPaimonTableFiles400 | ListPaimonTableFiles500>(
+export function useListPaimonTableFiles<TData = Awaited<ReturnType<typeof listPaimonTableFiles>>, TError = ListPaimonTableFiles400 | ListPaimonTableFiles404 | ListPaimonTableFiles500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1313,7 +1327,7 @@ export function useListPaimonTableFiles<TData = Awaited<ReturnType<typeof listPa
  * @summary 浏览 Paimon Table 文件目录
  */
 
-export function useListPaimonTableFiles<TData = Awaited<ReturnType<typeof listPaimonTableFiles>>, TError = ListPaimonTableFiles400 | ListPaimonTableFiles500>(
+export function useListPaimonTableFiles<TData = Awaited<ReturnType<typeof listPaimonTableFiles>>, TError = ListPaimonTableFiles400 | ListPaimonTableFiles404 | ListPaimonTableFiles500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1382,7 +1396,7 @@ export const getGetPaimonTableFileContentQueryKey = (id: number,
     }
 
 
-export const getGetPaimonTableFileContentQueryOptions = <TData = Awaited<ReturnType<typeof getPaimonTableFileContent>>, TError = GetPaimonTableFileContent400 | GetPaimonTableFileContent500>(id: number,
+export const getGetPaimonTableFileContentQueryOptions = <TData = Awaited<ReturnType<typeof getPaimonTableFileContent>>, TError = GetPaimonTableFileContent400 | GetPaimonTableFileContent404 | GetPaimonTableFileContent500>(id: number,
     databaseName: string,
     tableName: string,
     params: GetPaimonTableFileContentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPaimonTableFileContent>>, TError, TData>>, }
@@ -1404,10 +1418,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type GetPaimonTableFileContentQueryResult = NonNullable<Awaited<ReturnType<typeof getPaimonTableFileContent>>>
-export type GetPaimonTableFileContentQueryError = GetPaimonTableFileContent400 | GetPaimonTableFileContent500
+export type GetPaimonTableFileContentQueryError = GetPaimonTableFileContent400 | GetPaimonTableFileContent404 | GetPaimonTableFileContent500
 
 
-export function useGetPaimonTableFileContent<TData = Awaited<ReturnType<typeof getPaimonTableFileContent>>, TError = GetPaimonTableFileContent400 | GetPaimonTableFileContent500>(
+export function useGetPaimonTableFileContent<TData = Awaited<ReturnType<typeof getPaimonTableFileContent>>, TError = GetPaimonTableFileContent400 | GetPaimonTableFileContent404 | GetPaimonTableFileContent500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1420,7 +1434,7 @@ export function useGetPaimonTableFileContent<TData = Awaited<ReturnType<typeof g
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPaimonTableFileContent<TData = Awaited<ReturnType<typeof getPaimonTableFileContent>>, TError = GetPaimonTableFileContent400 | GetPaimonTableFileContent500>(
+export function useGetPaimonTableFileContent<TData = Awaited<ReturnType<typeof getPaimonTableFileContent>>, TError = GetPaimonTableFileContent400 | GetPaimonTableFileContent404 | GetPaimonTableFileContent500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1433,7 +1447,7 @@ export function useGetPaimonTableFileContent<TData = Awaited<ReturnType<typeof g
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPaimonTableFileContent<TData = Awaited<ReturnType<typeof getPaimonTableFileContent>>, TError = GetPaimonTableFileContent400 | GetPaimonTableFileContent500>(
+export function useGetPaimonTableFileContent<TData = Awaited<ReturnType<typeof getPaimonTableFileContent>>, TError = GetPaimonTableFileContent400 | GetPaimonTableFileContent404 | GetPaimonTableFileContent500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1444,7 +1458,7 @@ export function useGetPaimonTableFileContent<TData = Awaited<ReturnType<typeof g
  * @summary 预览 Paimon Table 文件内容
  */
 
-export function useGetPaimonTableFileContent<TData = Awaited<ReturnType<typeof getPaimonTableFileContent>>, TError = GetPaimonTableFileContent400 | GetPaimonTableFileContent500>(
+export function useGetPaimonTableFileContent<TData = Awaited<ReturnType<typeof getPaimonTableFileContent>>, TError = GetPaimonTableFileContent400 | GetPaimonTableFileContent404 | GetPaimonTableFileContent500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1513,7 +1527,7 @@ export const getGetPaimonTableDefinitionQueryKey = (id: number,
     }
 
 
-export const getGetPaimonTableDefinitionQueryOptions = <TData = Awaited<ReturnType<typeof getPaimonTableDefinition>>, TError = GetPaimonTableDefinition400 | GetPaimonTableDefinition500>(id: number,
+export const getGetPaimonTableDefinitionQueryOptions = <TData = Awaited<ReturnType<typeof getPaimonTableDefinition>>, TError = GetPaimonTableDefinition400 | GetPaimonTableDefinition404 | GetPaimonTableDefinition500>(id: number,
     databaseName: string,
     tableName: string,
     params?: GetPaimonTableDefinitionParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPaimonTableDefinition>>, TError, TData>>, }
@@ -1535,10 +1549,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type GetPaimonTableDefinitionQueryResult = NonNullable<Awaited<ReturnType<typeof getPaimonTableDefinition>>>
-export type GetPaimonTableDefinitionQueryError = GetPaimonTableDefinition400 | GetPaimonTableDefinition500
+export type GetPaimonTableDefinitionQueryError = GetPaimonTableDefinition400 | GetPaimonTableDefinition404 | GetPaimonTableDefinition500
 
 
-export function useGetPaimonTableDefinition<TData = Awaited<ReturnType<typeof getPaimonTableDefinition>>, TError = GetPaimonTableDefinition400 | GetPaimonTableDefinition500>(
+export function useGetPaimonTableDefinition<TData = Awaited<ReturnType<typeof getPaimonTableDefinition>>, TError = GetPaimonTableDefinition400 | GetPaimonTableDefinition404 | GetPaimonTableDefinition500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1551,7 +1565,7 @@ export function useGetPaimonTableDefinition<TData = Awaited<ReturnType<typeof ge
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPaimonTableDefinition<TData = Awaited<ReturnType<typeof getPaimonTableDefinition>>, TError = GetPaimonTableDefinition400 | GetPaimonTableDefinition500>(
+export function useGetPaimonTableDefinition<TData = Awaited<ReturnType<typeof getPaimonTableDefinition>>, TError = GetPaimonTableDefinition400 | GetPaimonTableDefinition404 | GetPaimonTableDefinition500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1564,7 +1578,7 @@ export function useGetPaimonTableDefinition<TData = Awaited<ReturnType<typeof ge
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPaimonTableDefinition<TData = Awaited<ReturnType<typeof getPaimonTableDefinition>>, TError = GetPaimonTableDefinition400 | GetPaimonTableDefinition500>(
+export function useGetPaimonTableDefinition<TData = Awaited<ReturnType<typeof getPaimonTableDefinition>>, TError = GetPaimonTableDefinition400 | GetPaimonTableDefinition404 | GetPaimonTableDefinition500>(
  id: number,
     databaseName: string,
     tableName: string,
@@ -1575,7 +1589,7 @@ export function useGetPaimonTableDefinition<TData = Awaited<ReturnType<typeof ge
  * @summary 浏览 Paimon Table 定义
  */
 
-export function useGetPaimonTableDefinition<TData = Awaited<ReturnType<typeof getPaimonTableDefinition>>, TError = GetPaimonTableDefinition400 | GetPaimonTableDefinition500>(
+export function useGetPaimonTableDefinition<TData = Awaited<ReturnType<typeof getPaimonTableDefinition>>, TError = GetPaimonTableDefinition400 | GetPaimonTableDefinition404 | GetPaimonTableDefinition500>(
  id: number,
     databaseName: string,
     tableName: string,

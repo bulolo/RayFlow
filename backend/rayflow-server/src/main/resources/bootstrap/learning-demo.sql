@@ -9,6 +9,7 @@ DECLARE
   v_ods_job_id BIGINT;
   v_dwd_job_id BIGINT;
   v_dws_job_id BIGINT;
+  v_action_jar_uri TEXT;
   v_quickstart_sql TEXT;
   v_overwrite_sql TEXT;
   v_ods_sql TEXT;
@@ -63,6 +64,19 @@ BEGIN
       AND deleted = 0
   ) THEN
     RAISE EXCEPTION '${rayflow-paimon-catalog} 变量不存在，无法初始化 Paimon 学习示例';
+  END IF;
+
+  SELECT storage_uri INTO v_action_jar_uri
+  FROM rf_flink_jar_resource
+  WHERE tenant_id = v_tenant_id
+    AND resource_name = 'paimon-flink-action'
+    AND resource_version = '1.4.2'
+    AND status = 'ACTIVE'
+    AND deleted = 0
+  LIMIT 1;
+
+  IF v_action_jar_uri IS NULL THEN
+    RAISE EXCEPTION 'paimon-flink-action 资源不存在，无法初始化 Paimon Action 学习示例';
   END IF;
 
   v_timezone := COALESCE(NULLIF(current_setting('rayflow.timezone', true), ''), 'Asia/Shanghai');
@@ -360,6 +374,64 @@ $job$;
 
   INSERT INTO rf_flink_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
+    cluster_id, status, publish_status, content, main_class, args, flink_config,
+    parallelism, jar_uri, description, job_tags, alert_channel_id, alert_rule,
+    tenant_id, created_by
+  )
+  SELECT
+    'learning-paimon-remove-orphan-files',
+    'learning/paimon',
+    'JAR',
+    'BATCH',
+    'REST',
+    'standalone',
+    v_cluster_id,
+    'CREATED',
+    'PUBLISHED',
+    v_action_jar_uri,
+    'org.apache.paimon.flink.action.FlinkActions',
+    'remove_orphan_files --warehouse s3://rayflow-lake/paimon --database learning --table quickstart_orders',
+    '{"pipeline.name":"learning-paimon-remove-orphan-files","table.exec.resource.default-parallelism":"1"}',
+    1,
+    v_action_jar_uri,
+    '学习示例 - Paimon Action：清理 quickstart_orders 表目录下的孤儿文件。',
+    'learning,paimon,batch,action,maintenance',
+    v_channel_id,
+    'FAILED',
+    v_tenant_id,
+    v_user_id
+  WHERE NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_job
+    WHERE tenant_id = v_tenant_id
+      AND job_name = 'learning-paimon-remove-orphan-files'
+  );
+
+  UPDATE rf_flink_job
+  SET cluster_id = v_cluster_id,
+      job_type = 'JAR',
+      runtime_mode = 'BATCH',
+      submit_type = 'REST',
+      execution_mode = 'standalone',
+      status = 'CREATED',
+      publish_status = 'PUBLISHED',
+      content = v_action_jar_uri,
+      main_class = 'org.apache.paimon.flink.action.FlinkActions',
+      args = 'remove_orphan_files --warehouse s3://rayflow-lake/paimon --database learning --table quickstart_orders',
+      flink_config = '{"pipeline.name":"learning-paimon-remove-orphan-files","table.exec.resource.default-parallelism":"1"}',
+      parallelism = 1,
+      jar_uri = v_action_jar_uri,
+      description = '学习示例 - Paimon Action：清理 quickstart_orders 表目录下的孤儿文件。',
+      job_tags = 'learning,paimon,batch,action,maintenance',
+      alert_channel_id = v_channel_id,
+      alert_rule = 'FAILED',
+      updated_at = CURRENT_TIMESTAMP,
+      deleted = 0
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-paimon-remove-orphan-files';
+
+  INSERT INTO rf_flink_job (
+    job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
     cluster_id, status, publish_status, content, args, flink_config, parallelism,
     description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
   )
@@ -548,6 +620,7 @@ $job$;
     AND j.job_name IN (
       'learning-paimon-quickstart',
       'learning-paimon-insert-overwrite',
+      'learning-paimon-remove-orphan-files',
       'learning-ods-order-events',
       'learning-dwd-paid-orders',
       'learning-dws-daily-sales'
@@ -576,6 +649,8 @@ $job$;
       'args', j.args,
       'flinkConfig', j.flink_config,
       'parallelism', j.parallelism,
+      'jarUri', j.jar_uri,
+      'dependencyRefs', j.dependency_refs,
       'description', j.description,
       'jobTags', j.job_tags,
       'alertChannelId', j.alert_channel_id,
@@ -591,6 +666,7 @@ $job$;
     AND j.job_name IN (
       'learning-paimon-quickstart',
       'learning-paimon-insert-overwrite',
+      'learning-paimon-remove-orphan-files',
       'learning-ods-order-events',
       'learning-dwd-paid-orders',
       'learning-dws-daily-sales'

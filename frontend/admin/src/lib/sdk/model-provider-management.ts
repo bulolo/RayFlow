@@ -26,12 +26,15 @@ import type {
 
 import type {
   GetModelProviderConfig400,
+  GetModelProviderConfig404,
   GetModelProviderConfig500,
   ModelProviderConfigRequest,
   ModelProviderConfigResponse,
   TestModelProviderConfig400,
+  TestModelProviderConfig404,
   TestModelProviderConfig500,
   UpdateModelProviderConfig400,
+  UpdateModelProviderConfig404,
   UpdateModelProviderConfig500
 } from './sdk.schemas';
 
@@ -89,7 +92,7 @@ export const getGetModelProviderConfigQueryKey = () => {
     }
 
 
-export const getGetModelProviderConfigQueryOptions = <TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>>, }
+export const getGetModelProviderConfigQueryOptions = <TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
@@ -108,10 +111,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type GetModelProviderConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getModelProviderConfig>>>
-export type GetModelProviderConfigQueryError = GetModelProviderConfig400 | GetModelProviderConfig500
+export type GetModelProviderConfigQueryError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig500
 
 
-export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig500>(
+export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig500>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getModelProviderConfig>>,
@@ -121,7 +124,7 @@ export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getM
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig500>(
+export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig500>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getModelProviderConfig>>,
@@ -131,7 +134,7 @@ export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getM
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig500>(
+export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig500>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -139,7 +142,7 @@ export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getM
  * @summary 获取当前工作空间模型提供商配置
  */
 
-export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig500>(
+export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig500>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -182,7 +185,7 @@ export const updateModelProviderConfig = async (modelProviderConfigRequest: Mode
 
 
 
-export const getUpdateModelProviderConfigMutationOptions = <TError = UpdateModelProviderConfig400 | UpdateModelProviderConfig500,
+export const getUpdateModelProviderConfigMutationOptions = <TError = UpdateModelProviderConfig400 | UpdateModelProviderConfig404 | UpdateModelProviderConfig500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof updateModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext> => {
 
@@ -211,12 +214,12 @@ const {mutation: mutationOptions} = options ?
 
     export type UpdateModelProviderConfigMutationResult = NonNullable<Awaited<ReturnType<typeof updateModelProviderConfig>>>
     export type UpdateModelProviderConfigMutationBody = ModelProviderConfigRequest
-    export type UpdateModelProviderConfigMutationError = UpdateModelProviderConfig400 | UpdateModelProviderConfig500
+    export type UpdateModelProviderConfigMutationError = UpdateModelProviderConfig400 | UpdateModelProviderConfig404 | UpdateModelProviderConfig500
 
     /**
  * @summary 保存当前工作空间模型提供商配置
  */
-export const useUpdateModelProviderConfig = <TError = UpdateModelProviderConfig400 | UpdateModelProviderConfig500,
+export const useUpdateModelProviderConfig = <TError = UpdateModelProviderConfig400 | UpdateModelProviderConfig404 | UpdateModelProviderConfig500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateModelProviderConfig>>,
@@ -252,7 +255,7 @@ export const testModelProviderConfig = async (modelProviderConfigRequest: ModelP
 
 
 
-export const getTestModelProviderConfigMutationOptions = <TError = TestModelProviderConfig400 | TestModelProviderConfig500,
+export const getTestModelProviderConfigMutationOptions = <TError = TestModelProviderConfig400 | TestModelProviderConfig404 | TestModelProviderConfig500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof testModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext> => {
 
@@ -281,12 +284,12 @@ const {mutation: mutationOptions} = options ?
 
     export type TestModelProviderConfigMutationResult = NonNullable<Awaited<ReturnType<typeof testModelProviderConfig>>>
     export type TestModelProviderConfigMutationBody = ModelProviderConfigRequest
-    export type TestModelProviderConfigMutationError = TestModelProviderConfig400 | TestModelProviderConfig500
+    export type TestModelProviderConfigMutationError = TestModelProviderConfig400 | TestModelProviderConfig404 | TestModelProviderConfig500
 
     /**
  * @summary 测试模型提供商配置
  */
-export const useTestModelProviderConfig = <TError = TestModelProviderConfig400 | TestModelProviderConfig500,
+export const useTestModelProviderConfig = <TError = TestModelProviderConfig400 | TestModelProviderConfig404 | TestModelProviderConfig500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof testModelProviderConfig>>,

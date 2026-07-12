@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 
 export function SectionHeader({
   action,
@@ -22,13 +23,15 @@ export function SectionHeader({
 
 export function SectionCard({
   children,
+  className,
   title,
 }: {
   children: ReactNode;
+  className?: string;
   title: string;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-border-subtle bg-white shadow-card">
+    <section className={cn('overflow-hidden rounded-xl border border-border-subtle bg-white shadow-card', className)}>
       <div className="border-b border-border-subtle bg-zinc-50/60 px-5 py-3">
         <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{title}</span>
       </div>

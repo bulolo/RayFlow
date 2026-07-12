@@ -26,15 +26,19 @@ import type {
 
 import type {
   CreateVariable400,
+  CreateVariable404,
   CreateVariable500,
   DeleteVariable200,
   DeleteVariable400,
+  DeleteVariable404,
   DeleteVariable500,
   ListVariables400,
+  ListVariables404,
   ListVariables500,
   ListVariablesParams,
   PageResponseVariableResponse,
   UpdateVariable400,
+  UpdateVariable404,
   UpdateVariable500,
   VariableRequest,
   VariableResponse
@@ -88,7 +92,7 @@ export const updateVariable = async (id: number,
 
 
 
-export const getUpdateVariableMutationOptions = <TError = UpdateVariable400 | UpdateVariable500,
+export const getUpdateVariableMutationOptions = <TError = UpdateVariable400 | UpdateVariable404 | UpdateVariable500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVariable>>, TError,{id: number;data: VariableRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof updateVariable>>, TError,{id: number;data: VariableRequest}, TContext> => {
 
@@ -117,12 +121,12 @@ const {mutation: mutationOptions} = options ?
 
     export type UpdateVariableMutationResult = NonNullable<Awaited<ReturnType<typeof updateVariable>>>
     export type UpdateVariableMutationBody = VariableRequest
-    export type UpdateVariableMutationError = UpdateVariable400 | UpdateVariable500
+    export type UpdateVariableMutationError = UpdateVariable400 | UpdateVariable404 | UpdateVariable500
 
     /**
  * @summary 更新变量
  */
-export const useUpdateVariable = <TError = UpdateVariable400 | UpdateVariable500,
+export const useUpdateVariable = <TError = UpdateVariable400 | UpdateVariable404 | UpdateVariable500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVariable>>, TError,{id: number;data: VariableRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateVariable>>,
@@ -158,7 +162,7 @@ export const deleteVariable = async (id: number, options?: RequestInit): Promise
 
 
 
-export const getDeleteVariableMutationOptions = <TError = DeleteVariable400 | DeleteVariable500,
+export const getDeleteVariableMutationOptions = <TError = DeleteVariable400 | DeleteVariable404 | DeleteVariable500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVariable>>, TError,{id: number}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteVariable>>, TError,{id: number}, TContext> => {
 
@@ -187,12 +191,12 @@ const {mutation: mutationOptions} = options ?
 
     export type DeleteVariableMutationResult = NonNullable<Awaited<ReturnType<typeof deleteVariable>>>
 
-    export type DeleteVariableMutationError = DeleteVariable400 | DeleteVariable500
+    export type DeleteVariableMutationError = DeleteVariable400 | DeleteVariable404 | DeleteVariable500
 
     /**
  * @summary 删除变量
  */
-export const useDeleteVariable = <TError = DeleteVariable400 | DeleteVariable500,
+export const useDeleteVariable = <TError = DeleteVariable400 | DeleteVariable404 | DeleteVariable500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVariable>>, TError,{id: number}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteVariable>>,
@@ -242,7 +246,7 @@ export const getListVariablesQueryKey = (params?: ListVariablesParams,) => {
     }
 
 
-export const getListVariablesQueryOptions = <TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, }
+export const getListVariablesQueryOptions = <TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables404 | ListVariables500>(params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
@@ -261,10 +265,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type ListVariablesQueryResult = NonNullable<Awaited<ReturnType<typeof listVariables>>>
-export type ListVariablesQueryError = ListVariables400 | ListVariables500
+export type ListVariablesQueryError = ListVariables400 | ListVariables404 | ListVariables500
 
 
-export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(
+export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables404 | ListVariables500>(
  params: undefined |  ListVariablesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listVariables>>,
@@ -274,7 +278,7 @@ export function useListVariables<TData = Awaited<ReturnType<typeof listVariables
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(
+export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables404 | ListVariables500>(
  params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listVariables>>,
@@ -284,7 +288,7 @@ export function useListVariables<TData = Awaited<ReturnType<typeof listVariables
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(
+export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables404 | ListVariables500>(
  params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -292,7 +296,7 @@ export function useListVariables<TData = Awaited<ReturnType<typeof listVariables
  * @summary 获取当前工作空间变量列表
  */
 
-export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables500>(
+export function useListVariables<TData = Awaited<ReturnType<typeof listVariables>>, TError = ListVariables400 | ListVariables404 | ListVariables500>(
  params?: ListVariablesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVariables>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -335,7 +339,7 @@ export const createVariable = async (variableRequest: VariableRequest, options?:
 
 
 
-export const getCreateVariableMutationOptions = <TError = CreateVariable400 | CreateVariable500,
+export const getCreateVariableMutationOptions = <TError = CreateVariable400 | CreateVariable404 | CreateVariable500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVariable>>, TError,{data: VariableRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof createVariable>>, TError,{data: VariableRequest}, TContext> => {
 
@@ -364,12 +368,12 @@ const {mutation: mutationOptions} = options ?
 
     export type CreateVariableMutationResult = NonNullable<Awaited<ReturnType<typeof createVariable>>>
     export type CreateVariableMutationBody = VariableRequest
-    export type CreateVariableMutationError = CreateVariable400 | CreateVariable500
+    export type CreateVariableMutationError = CreateVariable400 | CreateVariable404 | CreateVariable500
 
     /**
  * @summary 创建变量
  */
-export const useCreateVariable = <TError = CreateVariable400 | CreateVariable500,
+export const useCreateVariable = <TError = CreateVariable400 | CreateVariable404 | CreateVariable500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVariable>>, TError,{data: VariableRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createVariable>>,

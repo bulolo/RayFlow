@@ -22,6 +22,7 @@ import type {
 
 import type {
   GetPlatformSystemInfo400,
+  GetPlatformSystemInfo404,
   GetPlatformSystemInfo500,
   SystemInfoResponse
 } from './sdk.schemas';
@@ -80,7 +81,7 @@ export const getGetPlatformSystemInfoQueryKey = () => {
     }
 
 
-export const getGetPlatformSystemInfoQueryOptions = <TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>>, }
+export const getGetPlatformSystemInfoQueryOptions = <TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
@@ -99,10 +100,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type GetPlatformSystemInfoQueryResult = NonNullable<Awaited<ReturnType<typeof getPlatformSystemInfo>>>
-export type GetPlatformSystemInfoQueryError = GetPlatformSystemInfo400 | GetPlatformSystemInfo500
+export type GetPlatformSystemInfoQueryError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo500
 
 
-export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo500>(
+export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo500>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getPlatformSystemInfo>>,
@@ -112,7 +113,7 @@ export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPl
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo500>(
+export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo500>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getPlatformSystemInfo>>,
@@ -122,7 +123,7 @@ export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPl
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo500>(
+export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo500>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -130,7 +131,7 @@ export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPl
  * @summary 获取平台系统信息
  */
 
-export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo500>(
+export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo500>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

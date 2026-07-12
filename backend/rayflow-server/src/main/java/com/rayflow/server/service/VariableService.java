@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.VariableMapper;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.request.resource.VariableRequest;
 import com.rayflow.server.model.response.resource.VariableResponse;
 import com.rayflow.server.model.entity.Variable;
@@ -23,6 +24,7 @@ import java.util.regex.Pattern;
 public class VariableService extends ServiceImpl<VariableMapper, Variable> {
 
     private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_-]*)}");
+    private static final String BUILTIN_PAIMON_CATALOG_VARIABLE = BuiltinResourceNames.PAIMON_CATALOG_VARIABLE;
 
     private final TenantAccessService tenantAccessService;
 
@@ -48,6 +50,7 @@ public class VariableService extends ServiceImpl<VariableMapper, Variable> {
 
     public VariableResponse createVariable(VariableRequest request) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
+        assertMutableName(request.getVariableName());
         validateUniqueName(request.getVariableName(), tenantId, null);
 
         Variable entity = new Variable();
@@ -61,6 +64,8 @@ public class VariableService extends ServiceImpl<VariableMapper, Variable> {
 
     public VariableResponse updateVariable(Long id, VariableRequest request) {
         Variable existing = getRequired(id);
+        assertMutable(existing);
+        assertMutableName(request.getVariableName());
         validateUniqueName(request.getVariableName(), existing.getTenantId(), id);
 
         existing.setVariableName(normalizeName(request.getVariableName()));
@@ -71,7 +76,9 @@ public class VariableService extends ServiceImpl<VariableMapper, Variable> {
     }
 
     public void deleteVariable(Long id) {
-        removeById(getRequired(id).getId());
+        Variable existing = getRequired(id);
+        assertMutable(existing);
+        removeById(existing.getId());
     }
 
     public String renderSqlForCurrentTenant(String sql) {
@@ -139,9 +146,26 @@ public class VariableService extends ServiceImpl<VariableMapper, Variable> {
         response.setVariableName(entity.getVariableName());
         response.setVariableValue(entity.getVariableValue());
         response.setDescription(entity.getDescription());
+        response.setSystemBuiltIn(isBuiltinPaimonCatalogVariable(entity.getVariableName()));
         response.setCreatedAt(entity.getCreatedAt());
         response.setUpdatedAt(entity.getUpdatedAt());
         return response;
+    }
+
+    private static void assertMutable(Variable variable) {
+        if (isBuiltinPaimonCatalogVariable(variable.getVariableName())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "内置 Paimon Catalog 变量由系统维护，不能修改或删除");
+        }
+    }
+
+    private static void assertMutableName(String variableName) {
+        if (isBuiltinPaimonCatalogVariable(normalizeName(variableName))) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "内置 Paimon Catalog 变量由系统维护，不能手动创建");
+        }
+    }
+
+    private static boolean isBuiltinPaimonCatalogVariable(String variableName) {
+        return BUILTIN_PAIMON_CATALOG_VARIABLE.equals(variableName);
     }
 
     private static String normalizeName(String value) {

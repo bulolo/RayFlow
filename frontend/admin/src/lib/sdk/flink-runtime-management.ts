@@ -26,27 +26,34 @@ import type {
 
 import type {
   CheckFlinkRuntime400,
+  CheckFlinkRuntime404,
   CheckFlinkRuntime500,
   CreateFlinkRuntime200,
   CreateFlinkRuntime400,
+  CreateFlinkRuntime404,
   CreateFlinkRuntime500,
   DeleteFlinkRuntime200,
   DeleteFlinkRuntime400,
+  DeleteFlinkRuntime404,
   DeleteFlinkRuntime500,
   FlinkRuntimeCheckResponse,
   FlinkRuntimeOverviewResponse,
   FlinkRuntimeRequest,
   FlinkRuntimeResponse,
   GetFlinkRuntime400,
+  GetFlinkRuntime404,
   GetFlinkRuntime500,
   GetFlinkRuntimeOverview400,
+  GetFlinkRuntimeOverview404,
   GetFlinkRuntimeOverview500,
   ListFlinkRuntimes400,
+  ListFlinkRuntimes404,
   ListFlinkRuntimes500,
   ListFlinkRuntimesParams,
   PageResponseFlinkRuntimeResponse,
   UpdateFlinkRuntime200,
   UpdateFlinkRuntime400,
+  UpdateFlinkRuntime404,
   UpdateFlinkRuntime500
 } from './sdk.schemas';
 
@@ -104,7 +111,7 @@ export const getGetFlinkRuntimeQueryKey = (id: number,) => {
     }
 
 
-export const getGetFlinkRuntimeQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkRuntime>>, TError = GetFlinkRuntime400 | GetFlinkRuntime500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntime>>, TError, TData>>, }
+export const getGetFlinkRuntimeQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkRuntime>>, TError = GetFlinkRuntime400 | GetFlinkRuntime404 | GetFlinkRuntime500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntime>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
@@ -123,10 +130,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type GetFlinkRuntimeQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkRuntime>>>
-export type GetFlinkRuntimeQueryError = GetFlinkRuntime400 | GetFlinkRuntime500
+export type GetFlinkRuntimeQueryError = GetFlinkRuntime400 | GetFlinkRuntime404 | GetFlinkRuntime500
 
 
-export function useGetFlinkRuntime<TData = Awaited<ReturnType<typeof getFlinkRuntime>>, TError = GetFlinkRuntime400 | GetFlinkRuntime500>(
+export function useGetFlinkRuntime<TData = Awaited<ReturnType<typeof getFlinkRuntime>>, TError = GetFlinkRuntime400 | GetFlinkRuntime404 | GetFlinkRuntime500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntime>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkRuntime>>,
@@ -136,7 +143,7 @@ export function useGetFlinkRuntime<TData = Awaited<ReturnType<typeof getFlinkRun
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkRuntime<TData = Awaited<ReturnType<typeof getFlinkRuntime>>, TError = GetFlinkRuntime400 | GetFlinkRuntime500>(
+export function useGetFlinkRuntime<TData = Awaited<ReturnType<typeof getFlinkRuntime>>, TError = GetFlinkRuntime400 | GetFlinkRuntime404 | GetFlinkRuntime500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntime>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkRuntime>>,
@@ -146,7 +153,7 @@ export function useGetFlinkRuntime<TData = Awaited<ReturnType<typeof getFlinkRun
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkRuntime<TData = Awaited<ReturnType<typeof getFlinkRuntime>>, TError = GetFlinkRuntime400 | GetFlinkRuntime500>(
+export function useGetFlinkRuntime<TData = Awaited<ReturnType<typeof getFlinkRuntime>>, TError = GetFlinkRuntime400 | GetFlinkRuntime404 | GetFlinkRuntime500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntime>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -154,7 +161,7 @@ export function useGetFlinkRuntime<TData = Awaited<ReturnType<typeof getFlinkRun
  * @summary 获取运行时详情
  */
 
-export function useGetFlinkRuntime<TData = Awaited<ReturnType<typeof getFlinkRuntime>>, TError = GetFlinkRuntime400 | GetFlinkRuntime500>(
+export function useGetFlinkRuntime<TData = Awaited<ReturnType<typeof getFlinkRuntime>>, TError = GetFlinkRuntime400 | GetFlinkRuntime404 | GetFlinkRuntime500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntime>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -198,7 +205,7 @@ export const updateFlinkRuntime = async (id: number,
 
 
 
-export const getUpdateFlinkRuntimeMutationOptions = <TError = UpdateFlinkRuntime400 | UpdateFlinkRuntime500,
+export const getUpdateFlinkRuntimeMutationOptions = <TError = UpdateFlinkRuntime400 | UpdateFlinkRuntime404 | UpdateFlinkRuntime500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkRuntime>>, TError,{id: number;data: FlinkRuntimeRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof updateFlinkRuntime>>, TError,{id: number;data: FlinkRuntimeRequest}, TContext> => {
 
@@ -227,12 +234,12 @@ const {mutation: mutationOptions} = options ?
 
     export type UpdateFlinkRuntimeMutationResult = NonNullable<Awaited<ReturnType<typeof updateFlinkRuntime>>>
     export type UpdateFlinkRuntimeMutationBody = FlinkRuntimeRequest
-    export type UpdateFlinkRuntimeMutationError = UpdateFlinkRuntime400 | UpdateFlinkRuntime500
+    export type UpdateFlinkRuntimeMutationError = UpdateFlinkRuntime400 | UpdateFlinkRuntime404 | UpdateFlinkRuntime500
 
     /**
  * @summary 更新运行时
  */
-export const useUpdateFlinkRuntime = <TError = UpdateFlinkRuntime400 | UpdateFlinkRuntime500,
+export const useUpdateFlinkRuntime = <TError = UpdateFlinkRuntime400 | UpdateFlinkRuntime404 | UpdateFlinkRuntime500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkRuntime>>, TError,{id: number;data: FlinkRuntimeRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateFlinkRuntime>>,
@@ -268,7 +275,7 @@ export const deleteFlinkRuntime = async (id: number, options?: RequestInit): Pro
 
 
 
-export const getDeleteFlinkRuntimeMutationOptions = <TError = DeleteFlinkRuntime400 | DeleteFlinkRuntime500,
+export const getDeleteFlinkRuntimeMutationOptions = <TError = DeleteFlinkRuntime400 | DeleteFlinkRuntime404 | DeleteFlinkRuntime500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkRuntime>>, TError,{id: number}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkRuntime>>, TError,{id: number}, TContext> => {
 
@@ -297,12 +304,12 @@ const {mutation: mutationOptions} = options ?
 
     export type DeleteFlinkRuntimeMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFlinkRuntime>>>
 
-    export type DeleteFlinkRuntimeMutationError = DeleteFlinkRuntime400 | DeleteFlinkRuntime500
+    export type DeleteFlinkRuntimeMutationError = DeleteFlinkRuntime400 | DeleteFlinkRuntime404 | DeleteFlinkRuntime500
 
     /**
  * @summary 删除运行时
  */
-export const useDeleteFlinkRuntime = <TError = DeleteFlinkRuntime400 | DeleteFlinkRuntime500,
+export const useDeleteFlinkRuntime = <TError = DeleteFlinkRuntime400 | DeleteFlinkRuntime404 | DeleteFlinkRuntime500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkRuntime>>, TError,{id: number}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteFlinkRuntime>>,
@@ -352,7 +359,7 @@ export const getListFlinkRuntimesQueryKey = (params?: ListFlinkRuntimesParams,) 
     }
 
 
-export const getListFlinkRuntimesQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkRuntimes>>, TError = ListFlinkRuntimes400 | ListFlinkRuntimes500>(params?: ListFlinkRuntimesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimes>>, TError, TData>>, }
+export const getListFlinkRuntimesQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkRuntimes>>, TError = ListFlinkRuntimes400 | ListFlinkRuntimes404 | ListFlinkRuntimes500>(params?: ListFlinkRuntimesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimes>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
@@ -371,10 +378,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type ListFlinkRuntimesQueryResult = NonNullable<Awaited<ReturnType<typeof listFlinkRuntimes>>>
-export type ListFlinkRuntimesQueryError = ListFlinkRuntimes400 | ListFlinkRuntimes500
+export type ListFlinkRuntimesQueryError = ListFlinkRuntimes400 | ListFlinkRuntimes404 | ListFlinkRuntimes500
 
 
-export function useListFlinkRuntimes<TData = Awaited<ReturnType<typeof listFlinkRuntimes>>, TError = ListFlinkRuntimes400 | ListFlinkRuntimes500>(
+export function useListFlinkRuntimes<TData = Awaited<ReturnType<typeof listFlinkRuntimes>>, TError = ListFlinkRuntimes400 | ListFlinkRuntimes404 | ListFlinkRuntimes500>(
  params: undefined |  ListFlinkRuntimesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimes>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkRuntimes>>,
@@ -384,7 +391,7 @@ export function useListFlinkRuntimes<TData = Awaited<ReturnType<typeof listFlink
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlinkRuntimes<TData = Awaited<ReturnType<typeof listFlinkRuntimes>>, TError = ListFlinkRuntimes400 | ListFlinkRuntimes500>(
+export function useListFlinkRuntimes<TData = Awaited<ReturnType<typeof listFlinkRuntimes>>, TError = ListFlinkRuntimes400 | ListFlinkRuntimes404 | ListFlinkRuntimes500>(
  params?: ListFlinkRuntimesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimes>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkRuntimes>>,
@@ -394,7 +401,7 @@ export function useListFlinkRuntimes<TData = Awaited<ReturnType<typeof listFlink
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlinkRuntimes<TData = Awaited<ReturnType<typeof listFlinkRuntimes>>, TError = ListFlinkRuntimes400 | ListFlinkRuntimes500>(
+export function useListFlinkRuntimes<TData = Awaited<ReturnType<typeof listFlinkRuntimes>>, TError = ListFlinkRuntimes400 | ListFlinkRuntimes404 | ListFlinkRuntimes500>(
  params?: ListFlinkRuntimesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimes>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -402,7 +409,7 @@ export function useListFlinkRuntimes<TData = Awaited<ReturnType<typeof listFlink
  * @summary 获取运行时列表
  */
 
-export function useListFlinkRuntimes<TData = Awaited<ReturnType<typeof listFlinkRuntimes>>, TError = ListFlinkRuntimes400 | ListFlinkRuntimes500>(
+export function useListFlinkRuntimes<TData = Awaited<ReturnType<typeof listFlinkRuntimes>>, TError = ListFlinkRuntimes400 | ListFlinkRuntimes404 | ListFlinkRuntimes500>(
  params?: ListFlinkRuntimesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimes>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -445,7 +452,7 @@ export const createFlinkRuntime = async (flinkRuntimeRequest: FlinkRuntimeReques
 
 
 
-export const getCreateFlinkRuntimeMutationOptions = <TError = CreateFlinkRuntime400 | CreateFlinkRuntime500,
+export const getCreateFlinkRuntimeMutationOptions = <TError = CreateFlinkRuntime400 | CreateFlinkRuntime404 | CreateFlinkRuntime500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkRuntime>>, TError,{data: FlinkRuntimeRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof createFlinkRuntime>>, TError,{data: FlinkRuntimeRequest}, TContext> => {
 
@@ -474,12 +481,12 @@ const {mutation: mutationOptions} = options ?
 
     export type CreateFlinkRuntimeMutationResult = NonNullable<Awaited<ReturnType<typeof createFlinkRuntime>>>
     export type CreateFlinkRuntimeMutationBody = FlinkRuntimeRequest
-    export type CreateFlinkRuntimeMutationError = CreateFlinkRuntime400 | CreateFlinkRuntime500
+    export type CreateFlinkRuntimeMutationError = CreateFlinkRuntime400 | CreateFlinkRuntime404 | CreateFlinkRuntime500
 
     /**
  * @summary 添加运行时
  */
-export const useCreateFlinkRuntime = <TError = CreateFlinkRuntime400 | CreateFlinkRuntime500,
+export const useCreateFlinkRuntime = <TError = CreateFlinkRuntime400 | CreateFlinkRuntime404 | CreateFlinkRuntime500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkRuntime>>, TError,{data: FlinkRuntimeRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createFlinkRuntime>>,
@@ -515,7 +522,7 @@ export const checkFlinkRuntime = async (id: number, options?: RequestInit): Prom
 
 
 
-export const getCheckFlinkRuntimeMutationOptions = <TError = CheckFlinkRuntime400 | CheckFlinkRuntime500,
+export const getCheckFlinkRuntimeMutationOptions = <TError = CheckFlinkRuntime400 | CheckFlinkRuntime404 | CheckFlinkRuntime500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFlinkRuntime>>, TError,{id: number}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof checkFlinkRuntime>>, TError,{id: number}, TContext> => {
 
@@ -544,12 +551,12 @@ const {mutation: mutationOptions} = options ?
 
     export type CheckFlinkRuntimeMutationResult = NonNullable<Awaited<ReturnType<typeof checkFlinkRuntime>>>
 
-    export type CheckFlinkRuntimeMutationError = CheckFlinkRuntime400 | CheckFlinkRuntime500
+    export type CheckFlinkRuntimeMutationError = CheckFlinkRuntime400 | CheckFlinkRuntime404 | CheckFlinkRuntime500
 
     /**
  * @summary 检查运行时连通性
  */
-export const useCheckFlinkRuntime = <TError = CheckFlinkRuntime400 | CheckFlinkRuntime500,
+export const useCheckFlinkRuntime = <TError = CheckFlinkRuntime400 | CheckFlinkRuntime404 | CheckFlinkRuntime500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFlinkRuntime>>, TError,{id: number}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof checkFlinkRuntime>>,
@@ -592,7 +599,7 @@ export const getGetFlinkRuntimeOverviewQueryKey = (id: number,) => {
     }
 
 
-export const getGetFlinkRuntimeOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError = GetFlinkRuntimeOverview400 | GetFlinkRuntimeOverview500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError, TData>>, }
+export const getGetFlinkRuntimeOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError = GetFlinkRuntimeOverview400 | GetFlinkRuntimeOverview404 | GetFlinkRuntimeOverview500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
@@ -611,10 +618,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type GetFlinkRuntimeOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkRuntimeOverview>>>
-export type GetFlinkRuntimeOverviewQueryError = GetFlinkRuntimeOverview400 | GetFlinkRuntimeOverview500
+export type GetFlinkRuntimeOverviewQueryError = GetFlinkRuntimeOverview400 | GetFlinkRuntimeOverview404 | GetFlinkRuntimeOverview500
 
 
-export function useGetFlinkRuntimeOverview<TData = Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError = GetFlinkRuntimeOverview400 | GetFlinkRuntimeOverview500>(
+export function useGetFlinkRuntimeOverview<TData = Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError = GetFlinkRuntimeOverview400 | GetFlinkRuntimeOverview404 | GetFlinkRuntimeOverview500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkRuntimeOverview>>,
@@ -624,7 +631,7 @@ export function useGetFlinkRuntimeOverview<TData = Awaited<ReturnType<typeof get
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkRuntimeOverview<TData = Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError = GetFlinkRuntimeOverview400 | GetFlinkRuntimeOverview500>(
+export function useGetFlinkRuntimeOverview<TData = Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError = GetFlinkRuntimeOverview400 | GetFlinkRuntimeOverview404 | GetFlinkRuntimeOverview500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkRuntimeOverview>>,
@@ -634,7 +641,7 @@ export function useGetFlinkRuntimeOverview<TData = Awaited<ReturnType<typeof get
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkRuntimeOverview<TData = Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError = GetFlinkRuntimeOverview400 | GetFlinkRuntimeOverview500>(
+export function useGetFlinkRuntimeOverview<TData = Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError = GetFlinkRuntimeOverview400 | GetFlinkRuntimeOverview404 | GetFlinkRuntimeOverview500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -642,7 +649,7 @@ export function useGetFlinkRuntimeOverview<TData = Awaited<ReturnType<typeof get
  * @summary 获取运行时状态概览
  */
 
-export function useGetFlinkRuntimeOverview<TData = Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError = GetFlinkRuntimeOverview400 | GetFlinkRuntimeOverview500>(
+export function useGetFlinkRuntimeOverview<TData = Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError = GetFlinkRuntimeOverview400 | GetFlinkRuntimeOverview404 | GetFlinkRuntimeOverview500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntimeOverview>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

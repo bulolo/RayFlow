@@ -7,6 +7,7 @@ import { ResourceConnectionTabs, resourceTabs } from '@/features/resource-center
 import { FlinkJarResourcesPanel } from '@/features/resource-center/panels/flink-jar-resources-panel';
 import { FlinkRuntimePanel } from '@/features/resource-center/panels/flink-runtime-panel';
 import { FlussConnectionsPanel } from '@/features/resource-center/panels/fluss-connections-panel';
+import { WorkspaceObjectStoragePanel } from '@/features/resource-center/panels/workspace-object-storage-panel';
 import { PaimonConnectionsPanel } from '@/features/resource-center/panels/paimon-connections-panel';
 import { StarRocksConnectionsPanel } from '@/features/resource-center/panels/starrocks-connections-panel';
 
@@ -61,6 +62,9 @@ export function ResourceCenterPage() {
         ) : null}
         {activeConnectionTab === 'flink-jars' ? (
           <FlinkJarResourcesPanel />
+        ) : null}
+        {activeConnectionTab === 'object-storage' ? (
+          <WorkspaceObjectStoragePanel />
         ) : null}
       </ResourceConnectionTabs>
     </main>

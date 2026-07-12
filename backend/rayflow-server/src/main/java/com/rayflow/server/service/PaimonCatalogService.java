@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.PaimonCatalogMapper;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.security.SecretCipher;
@@ -92,6 +93,7 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
     }
 
     public void createCatalog(PaimonCatalog catalog) {
+        assertMutableName(catalog.getCatalogName());
         validateCatalog(catalog, null);
         catalog.setOptions(writeOptions(encryptSecretOptions(readOptions(catalog))));
         catalog.setTenantId(tenantAccessService.requireCurrentTenantId());
@@ -100,6 +102,8 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
 
     public void updateCatalog(Long id, PaimonCatalog catalog) {
         PaimonCatalog existing = getRequiredStorage(id);
+        assertMutable(existing);
+        assertMutableName(catalog.getCatalogName());
         catalog.setId(existing.getId());
         catalog.setTenantId(existing.getTenantId());
         catalog.setOptions(writeOptions(mergeAndEncryptOptions(existing, catalog)));
@@ -108,7 +112,8 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
     }
 
     public void deleteCatalog(Long id) {
-        getRequired(id);
+        PaimonCatalog existing = getRequiredStorage(id);
+        assertMutable(existing);
         if (!removeById(id)) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
@@ -152,6 +157,22 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
         if (duplicateCount > 0) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Catalog 名称已存在");
         }
+    }
+
+    private static void assertMutable(PaimonCatalog catalog) {
+        if (isBuiltinPaimonCatalog(catalog.getCatalogName())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "内置 Paimon Catalog 由系统维护，不能修改或删除");
+        }
+    }
+
+    private static void assertMutableName(String catalogName) {
+        if (isBuiltinPaimonCatalog(catalogName == null ? null : catalogName.trim())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "内置 Paimon Catalog 由系统维护，不能手动创建");
+        }
+    }
+
+    private static boolean isBuiltinPaimonCatalog(String catalogName) {
+        return BuiltinResourceNames.PAIMON_CATALOG.equals(catalogName);
     }
 
     private Map<String, String> readOptions(PaimonCatalog catalog) {

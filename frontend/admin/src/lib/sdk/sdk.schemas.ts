@@ -24,6 +24,7 @@ export interface VariableResponse {
   variableName?: string;
   variableValue?: string;
   description?: string;
+  systemBuiltIn?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -1073,6 +1074,43 @@ export interface SchedulerExecutionLogResponse {
   createdAt?: string;
 }
 
+export interface ObjectStorageBucketResponse {
+  bucket?: string;
+  createdAt?: string;
+}
+
+export interface ObjectStorageEntryResponse {
+  name?: string;
+  path?: string;
+  uri?: string;
+  type?: string;
+  size?: number;
+  etag?: string;
+  lastModified?: string;
+}
+
+export interface ObjectStorageListResponse {
+  bucket?: string;
+  buckets?: ObjectStorageBucketResponse[];
+  currentPath?: string;
+  parentPath?: string;
+  currentUri?: string;
+  entries?: ObjectStorageEntryResponse[];
+}
+
+export interface ObjectStorageContentResponse {
+  bucket?: string;
+  path?: string;
+  uri?: string;
+  name?: string;
+  contentType?: string;
+  size?: number;
+  truncated?: boolean;
+  viewable?: boolean;
+  content?: string;
+  message?: string;
+}
+
 export interface SystemInfoConnectionStatus {
   backend?: string;
   connection?: string;
@@ -1138,6 +1176,7 @@ export interface PaimonCatalogResponse {
   options?: string;
   status?: string;
   description?: string;
+  systemBuiltIn?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -1484,11 +1523,15 @@ export interface PageResponseFlinkJarResourceResponse {
 
 export type UpdateVariable400 = { [key: string]: unknown };
 
+export type UpdateVariable404 = { [key: string]: unknown };
+
 export type UpdateVariable500 = { [key: string]: unknown };
 
 export type DeleteVariable200 = { [key: string]: unknown };
 
 export type DeleteVariable400 = { [key: string]: unknown };
+
+export type DeleteVariable404 = { [key: string]: unknown };
 
 export type DeleteVariable500 = { [key: string]: unknown };
 
@@ -1496,23 +1539,33 @@ export type UpdateUser200 = { [key: string]: unknown };
 
 export type UpdateUser400 = { [key: string]: unknown };
 
+export type UpdateUser404 = { [key: string]: unknown };
+
 export type UpdateUser500 = { [key: string]: unknown };
 
 export type DeleteUser200 = { [key: string]: unknown };
 
 export type DeleteUser400 = { [key: string]: unknown };
 
+export type DeleteUser404 = { [key: string]: unknown };
+
 export type DeleteUser500 = { [key: string]: unknown };
 
 export type GetSystemDefaults400 = { [key: string]: unknown };
+
+export type GetSystemDefaults404 = { [key: string]: unknown };
 
 export type GetSystemDefaults500 = { [key: string]: unknown };
 
 export type UpdateSystemDefaults400 = { [key: string]: unknown };
 
+export type UpdateSystemDefaults404 = { [key: string]: unknown };
+
 export type UpdateSystemDefaults500 = { [key: string]: unknown };
 
 export type GetStarRocksConnection400 = { [key: string]: unknown };
+
+export type GetStarRocksConnection404 = { [key: string]: unknown };
 
 export type GetStarRocksConnection500 = { [key: string]: unknown };
 
@@ -1520,19 +1573,27 @@ export type UpdateStarRocksConnection200 = { [key: string]: unknown };
 
 export type UpdateStarRocksConnection400 = { [key: string]: unknown };
 
+export type UpdateStarRocksConnection404 = { [key: string]: unknown };
+
 export type UpdateStarRocksConnection500 = { [key: string]: unknown };
 
 export type DeleteStarRocksConnection200 = { [key: string]: unknown };
 
 export type DeleteStarRocksConnection400 = { [key: string]: unknown };
 
+export type DeleteStarRocksConnection404 = { [key: string]: unknown };
+
 export type DeleteStarRocksConnection500 = { [key: string]: unknown };
 
 export type GetSchedulerWorkflow400 = { [key: string]: unknown };
 
+export type GetSchedulerWorkflow404 = { [key: string]: unknown };
+
 export type GetSchedulerWorkflow500 = { [key: string]: unknown };
 
 export type UpdateSchedulerWorkflow400 = { [key: string]: unknown };
+
+export type UpdateSchedulerWorkflow404 = { [key: string]: unknown };
 
 export type UpdateSchedulerWorkflow500 = { [key: string]: unknown };
 
@@ -1540,17 +1601,25 @@ export type DeleteSchedulerWorkflow200 = { [key: string]: unknown };
 
 export type DeleteSchedulerWorkflow400 = { [key: string]: unknown };
 
+export type DeleteSchedulerWorkflow404 = { [key: string]: unknown };
+
 export type DeleteSchedulerWorkflow500 = { [key: string]: unknown };
 
 export type GetSchedulerWorkflowDefinition400 = { [key: string]: unknown };
+
+export type GetSchedulerWorkflowDefinition404 = { [key: string]: unknown };
 
 export type GetSchedulerWorkflowDefinition500 = { [key: string]: unknown };
 
 export type UpdateSchedulerWorkflowDefinition400 = { [key: string]: unknown };
 
+export type UpdateSchedulerWorkflowDefinition404 = { [key: string]: unknown };
+
 export type UpdateSchedulerWorkflowDefinition500 = { [key: string]: unknown };
 
 export type UpdatePlatformTenant400 = { [key: string]: unknown };
+
+export type UpdatePlatformTenant404 = { [key: string]: unknown };
 
 export type UpdatePlatformTenant500 = { [key: string]: unknown };
 
@@ -1558,9 +1627,13 @@ export type DeletePlatformTenant200 = { [key: string]: unknown };
 
 export type DeletePlatformTenant400 = { [key: string]: unknown };
 
+export type DeletePlatformTenant404 = { [key: string]: unknown };
+
 export type DeletePlatformTenant500 = { [key: string]: unknown };
 
 export type GetPaimonCatalog400 = { [key: string]: unknown };
+
+export type GetPaimonCatalog404 = { [key: string]: unknown };
 
 export type GetPaimonCatalog500 = { [key: string]: unknown };
 
@@ -1568,15 +1641,21 @@ export type UpdatePaimonCatalog200 = { [key: string]: unknown };
 
 export type UpdatePaimonCatalog400 = { [key: string]: unknown };
 
+export type UpdatePaimonCatalog404 = { [key: string]: unknown };
+
 export type UpdatePaimonCatalog500 = { [key: string]: unknown };
 
 export type DeletePaimonCatalog200 = { [key: string]: unknown };
 
 export type DeletePaimonCatalog400 = { [key: string]: unknown };
 
+export type DeletePaimonCatalog404 = { [key: string]: unknown };
+
 export type DeletePaimonCatalog500 = { [key: string]: unknown };
 
 export type UpdateNotificationChannel400 = { [key: string]: unknown };
+
+export type UpdateNotificationChannel404 = { [key: string]: unknown };
 
 export type UpdateNotificationChannel500 = { [key: string]: unknown };
 
@@ -1584,25 +1663,37 @@ export type DeleteNotificationChannel200 = { [key: string]: unknown };
 
 export type DeleteNotificationChannel400 = { [key: string]: unknown };
 
+export type DeleteNotificationChannel404 = { [key: string]: unknown };
+
 export type DeleteNotificationChannel500 = { [key: string]: unknown };
 
 export type GetModelProviderConfig400 = { [key: string]: unknown };
+
+export type GetModelProviderConfig404 = { [key: string]: unknown };
 
 export type GetModelProviderConfig500 = { [key: string]: unknown };
 
 export type UpdateModelProviderConfig400 = { [key: string]: unknown };
 
+export type UpdateModelProviderConfig404 = { [key: string]: unknown };
+
 export type UpdateModelProviderConfig500 = { [key: string]: unknown };
 
 export type GetImageRegistryConfig400 = { [key: string]: unknown };
+
+export type GetImageRegistryConfig404 = { [key: string]: unknown };
 
 export type GetImageRegistryConfig500 = { [key: string]: unknown };
 
 export type UpdateImageRegistryConfig400 = { [key: string]: unknown };
 
+export type UpdateImageRegistryConfig404 = { [key: string]: unknown };
+
 export type UpdateImageRegistryConfig500 = { [key: string]: unknown };
 
 export type GetFlussTopic400 = { [key: string]: unknown };
+
+export type GetFlussTopic404 = { [key: string]: unknown };
 
 export type GetFlussTopic500 = { [key: string]: unknown };
 
@@ -1610,15 +1701,21 @@ export type UpdateFlussTopic200 = { [key: string]: unknown };
 
 export type UpdateFlussTopic400 = { [key: string]: unknown };
 
+export type UpdateFlussTopic404 = { [key: string]: unknown };
+
 export type UpdateFlussTopic500 = { [key: string]: unknown };
 
 export type DeleteFlussTopic200 = { [key: string]: unknown };
 
 export type DeleteFlussTopic400 = { [key: string]: unknown };
 
+export type DeleteFlussTopic404 = { [key: string]: unknown };
+
 export type DeleteFlussTopic500 = { [key: string]: unknown };
 
 export type GetFlussCluster400 = { [key: string]: unknown };
+
+export type GetFlussCluster404 = { [key: string]: unknown };
 
 export type GetFlussCluster500 = { [key: string]: unknown };
 
@@ -1626,15 +1723,21 @@ export type UpdateFlussCluster200 = { [key: string]: unknown };
 
 export type UpdateFlussCluster400 = { [key: string]: unknown };
 
+export type UpdateFlussCluster404 = { [key: string]: unknown };
+
 export type UpdateFlussCluster500 = { [key: string]: unknown };
 
 export type DeleteFlussCluster200 = { [key: string]: unknown };
 
 export type DeleteFlussCluster400 = { [key: string]: unknown };
 
+export type DeleteFlussCluster404 = { [key: string]: unknown };
+
 export type DeleteFlussCluster500 = { [key: string]: unknown };
 
 export type GetFlinkRuntime400 = { [key: string]: unknown };
+
+export type GetFlinkRuntime404 = { [key: string]: unknown };
 
 export type GetFlinkRuntime500 = { [key: string]: unknown };
 
@@ -1642,15 +1745,21 @@ export type UpdateFlinkRuntime200 = { [key: string]: unknown };
 
 export type UpdateFlinkRuntime400 = { [key: string]: unknown };
 
+export type UpdateFlinkRuntime404 = { [key: string]: unknown };
+
 export type UpdateFlinkRuntime500 = { [key: string]: unknown };
 
 export type DeleteFlinkRuntime200 = { [key: string]: unknown };
 
 export type DeleteFlinkRuntime400 = { [key: string]: unknown };
 
+export type DeleteFlinkRuntime404 = { [key: string]: unknown };
+
 export type DeleteFlinkRuntime500 = { [key: string]: unknown };
 
 export type GetFlinkJob400 = { [key: string]: unknown };
+
+export type GetFlinkJob404 = { [key: string]: unknown };
 
 export type GetFlinkJob500 = { [key: string]: unknown };
 
@@ -1658,15 +1767,21 @@ export type UpdateFlinkJob200 = { [key: string]: unknown };
 
 export type UpdateFlinkJob400 = { [key: string]: unknown };
 
+export type UpdateFlinkJob404 = { [key: string]: unknown };
+
 export type UpdateFlinkJob500 = { [key: string]: unknown };
 
 export type DeleteFlinkJob200 = { [key: string]: unknown };
 
 export type DeleteFlinkJob400 = { [key: string]: unknown };
 
+export type DeleteFlinkJob404 = { [key: string]: unknown };
+
 export type DeleteFlinkJob500 = { [key: string]: unknown };
 
 export type GetFlinkJobTemplate400 = { [key: string]: unknown };
+
+export type GetFlinkJobTemplate404 = { [key: string]: unknown };
 
 export type GetFlinkJobTemplate500 = { [key: string]: unknown };
 
@@ -1674,15 +1789,21 @@ export type UpdateFlinkJobTemplate200 = { [key: string]: unknown };
 
 export type UpdateFlinkJobTemplate400 = { [key: string]: unknown };
 
+export type UpdateFlinkJobTemplate404 = { [key: string]: unknown };
+
 export type UpdateFlinkJobTemplate500 = { [key: string]: unknown };
 
 export type DeleteFlinkJobTemplate200 = { [key: string]: unknown };
 
 export type DeleteFlinkJobTemplate400 = { [key: string]: unknown };
 
+export type DeleteFlinkJobTemplate404 = { [key: string]: unknown };
+
 export type DeleteFlinkJobTemplate500 = { [key: string]: unknown };
 
 export type GetFlinkJarResource400 = { [key: string]: unknown };
+
+export type GetFlinkJarResource404 = { [key: string]: unknown };
 
 export type GetFlinkJarResource500 = { [key: string]: unknown };
 
@@ -1690,11 +1811,15 @@ export type UpdateFlinkJarResource200 = { [key: string]: unknown };
 
 export type UpdateFlinkJarResource400 = { [key: string]: unknown };
 
+export type UpdateFlinkJarResource404 = { [key: string]: unknown };
+
 export type UpdateFlinkJarResource500 = { [key: string]: unknown };
 
 export type DeleteFlinkJarResource200 = { [key: string]: unknown };
 
 export type DeleteFlinkJarResource400 = { [key: string]: unknown };
+
+export type DeleteFlinkJarResource404 = { [key: string]: unknown };
 
 export type DeleteFlinkJarResource500 = { [key: string]: unknown };
 
@@ -1706,9 +1831,13 @@ size?: number;
 
 export type ListVariables400 = { [key: string]: unknown };
 
+export type ListVariables404 = { [key: string]: unknown };
+
 export type ListVariables500 = { [key: string]: unknown };
 
 export type CreateVariable400 = { [key: string]: unknown };
+
+export type CreateVariable404 = { [key: string]: unknown };
 
 export type CreateVariable500 = { [key: string]: unknown };
 
@@ -1721,11 +1850,15 @@ keyword?: string;
 
 export type ListUsers400 = { [key: string]: unknown };
 
+export type ListUsers404 = { [key: string]: unknown };
+
 export type ListUsers500 = { [key: string]: unknown };
 
 export type CreateUser200 = { [key: string]: unknown };
 
 export type CreateUser400 = { [key: string]: unknown };
+
+export type CreateUser404 = { [key: string]: unknown };
 
 export type CreateUser500 = { [key: string]: unknown };
 
@@ -1737,25 +1870,35 @@ size?: number;
 
 export type ListStarRocksConnections400 = { [key: string]: unknown };
 
+export type ListStarRocksConnections404 = { [key: string]: unknown };
+
 export type ListStarRocksConnections500 = { [key: string]: unknown };
 
 export type CreateStarRocksConnection200 = { [key: string]: unknown };
 
 export type CreateStarRocksConnection400 = { [key: string]: unknown };
 
+export type CreateStarRocksConnection404 = { [key: string]: unknown };
+
 export type CreateStarRocksConnection500 = { [key: string]: unknown };
 
 export type CheckStarRocksConnection400 = { [key: string]: unknown };
 
+export type CheckStarRocksConnection404 = { [key: string]: unknown };
+
 export type CheckStarRocksConnection500 = { [key: string]: unknown };
 
 export type ExecuteStarRocksQuery400 = { [key: string]: unknown };
+
+export type ExecuteStarRocksQuery404 = { [key: string]: unknown };
 
 export type ExecuteStarRocksQuery500 = { [key: string]: unknown };
 
 export type ExecuteStarRocksDdl200 = { [key: string]: unknown };
 
 export type ExecuteStarRocksDdl400 = { [key: string]: unknown };
+
+export type ExecuteStarRocksDdl404 = { [key: string]: unknown };
 
 export type ExecuteStarRocksDdl500 = { [key: string]: unknown };
 
@@ -1769,25 +1912,37 @@ status?: string;
 
 export type ListSchedulerWorkflows400 = { [key: string]: unknown };
 
+export type ListSchedulerWorkflows404 = { [key: string]: unknown };
+
 export type ListSchedulerWorkflows500 = { [key: string]: unknown };
 
 export type CreateSchedulerWorkflow400 = { [key: string]: unknown };
+
+export type CreateSchedulerWorkflow404 = { [key: string]: unknown };
 
 export type CreateSchedulerWorkflow500 = { [key: string]: unknown };
 
 export type ValidateSchedulerWorkflow400 = { [key: string]: unknown };
 
+export type ValidateSchedulerWorkflow404 = { [key: string]: unknown };
+
 export type ValidateSchedulerWorkflow500 = { [key: string]: unknown };
 
 export type RunSchedulerWorkflow400 = { [key: string]: unknown };
+
+export type RunSchedulerWorkflow404 = { [key: string]: unknown };
 
 export type RunSchedulerWorkflow500 = { [key: string]: unknown };
 
 export type PublishSchedulerWorkflow400 = { [key: string]: unknown };
 
+export type PublishSchedulerWorkflow404 = { [key: string]: unknown };
+
 export type PublishSchedulerWorkflow500 = { [key: string]: unknown };
 
 export type CancelSchedulerExecution400 = { [key: string]: unknown };
+
+export type CancelSchedulerExecution404 = { [key: string]: unknown };
 
 export type CancelSchedulerExecution500 = { [key: string]: unknown };
 
@@ -1800,9 +1955,13 @@ keyword?: string;
 
 export type ListPlatformTenants400 = { [key: string]: unknown };
 
+export type ListPlatformTenants404 = { [key: string]: unknown };
+
 export type ListPlatformTenants500 = { [key: string]: unknown };
 
 export type CreatePlatformTenant400 = { [key: string]: unknown };
+
+export type CreatePlatformTenant404 = { [key: string]: unknown };
 
 export type CreatePlatformTenant500 = { [key: string]: unknown };
 
@@ -1814,15 +1973,21 @@ size?: number;
 
 export type ListPaimonCatalogs400 = { [key: string]: unknown };
 
+export type ListPaimonCatalogs404 = { [key: string]: unknown };
+
 export type ListPaimonCatalogs500 = { [key: string]: unknown };
 
 export type CreatePaimonCatalog200 = { [key: string]: unknown };
 
 export type CreatePaimonCatalog400 = { [key: string]: unknown };
 
+export type CreatePaimonCatalog404 = { [key: string]: unknown };
+
 export type CreatePaimonCatalog500 = { [key: string]: unknown };
 
 export type CheckPaimonCatalog400 = { [key: string]: unknown };
+
+export type CheckPaimonCatalog404 = { [key: string]: unknown };
 
 export type CheckPaimonCatalog500 = { [key: string]: unknown };
 
@@ -1835,21 +2000,31 @@ keyword?: string;
 
 export type ListNotificationChannels400 = { [key: string]: unknown };
 
+export type ListNotificationChannels404 = { [key: string]: unknown };
+
 export type ListNotificationChannels500 = { [key: string]: unknown };
 
 export type CreateNotificationChannel400 = { [key: string]: unknown };
+
+export type CreateNotificationChannel404 = { [key: string]: unknown };
 
 export type CreateNotificationChannel500 = { [key: string]: unknown };
 
 export type TestNotificationChannel400 = { [key: string]: unknown };
 
+export type TestNotificationChannel404 = { [key: string]: unknown };
+
 export type TestNotificationChannel500 = { [key: string]: unknown };
 
 export type TestModelProviderConfig400 = { [key: string]: unknown };
 
+export type TestModelProviderConfig404 = { [key: string]: unknown };
+
 export type TestModelProviderConfig500 = { [key: string]: unknown };
 
 export type TestImageRegistryConfig400 = { [key: string]: unknown };
+
+export type TestImageRegistryConfig404 = { [key: string]: unknown };
 
 export type TestImageRegistryConfig500 = { [key: string]: unknown };
 
@@ -1862,11 +2037,15 @@ size?: number;
 
 export type ListFlussTopics400 = { [key: string]: unknown };
 
+export type ListFlussTopics404 = { [key: string]: unknown };
+
 export type ListFlussTopics500 = { [key: string]: unknown };
 
 export type CreateFlussTopic200 = { [key: string]: unknown };
 
 export type CreateFlussTopic400 = { [key: string]: unknown };
+
+export type CreateFlussTopic404 = { [key: string]: unknown };
 
 export type CreateFlussTopic500 = { [key: string]: unknown };
 
@@ -1878,23 +2057,33 @@ size?: number;
 
 export type ListFlussClusters400 = { [key: string]: unknown };
 
+export type ListFlussClusters404 = { [key: string]: unknown };
+
 export type ListFlussClusters500 = { [key: string]: unknown };
 
 export type CreateFlussCluster200 = { [key: string]: unknown };
 
 export type CreateFlussCluster400 = { [key: string]: unknown };
 
+export type CreateFlussCluster404 = { [key: string]: unknown };
+
 export type CreateFlussCluster500 = { [key: string]: unknown };
 
 export type CheckFlussCluster400 = { [key: string]: unknown };
+
+export type CheckFlussCluster404 = { [key: string]: unknown };
 
 export type CheckFlussCluster500 = { [key: string]: unknown };
 
 export type ValidateFlinkSql400 = { [key: string]: unknown };
 
+export type ValidateFlinkSql404 = { [key: string]: unknown };
+
 export type ValidateFlinkSql500 = { [key: string]: unknown };
 
 export type ExecuteFlinkSqlPreview400 = { [key: string]: unknown };
+
+export type ExecuteFlinkSqlPreview404 = { [key: string]: unknown };
 
 export type ExecuteFlinkSqlPreview500 = { [key: string]: unknown };
 
@@ -1906,15 +2095,21 @@ size?: number;
 
 export type ListFlinkRuntimes400 = { [key: string]: unknown };
 
+export type ListFlinkRuntimes404 = { [key: string]: unknown };
+
 export type ListFlinkRuntimes500 = { [key: string]: unknown };
 
 export type CreateFlinkRuntime200 = { [key: string]: unknown };
 
 export type CreateFlinkRuntime400 = { [key: string]: unknown };
 
+export type CreateFlinkRuntime404 = { [key: string]: unknown };
+
 export type CreateFlinkRuntime500 = { [key: string]: unknown };
 
 export type CheckFlinkRuntime400 = { [key: string]: unknown };
+
+export type CheckFlinkRuntime404 = { [key: string]: unknown };
 
 export type CheckFlinkRuntime500 = { [key: string]: unknown };
 
@@ -1934,25 +2129,37 @@ order?: string;
 
 export type ListFlinkJobs400 = { [key: string]: unknown };
 
+export type ListFlinkJobs404 = { [key: string]: unknown };
+
 export type ListFlinkJobs500 = { [key: string]: unknown };
 
 export type CreateFlinkJob400 = { [key: string]: unknown };
+
+export type CreateFlinkJob404 = { [key: string]: unknown };
 
 export type CreateFlinkJob500 = { [key: string]: unknown };
 
 export type TriggerFlinkSavepoint400 = { [key: string]: unknown };
 
+export type TriggerFlinkSavepoint404 = { [key: string]: unknown };
+
 export type TriggerFlinkSavepoint500 = { [key: string]: unknown };
 
 export type StartFlinkJob400 = { [key: string]: unknown };
+
+export type StartFlinkJob404 = { [key: string]: unknown };
 
 export type StartFlinkJob500 = { [key: string]: unknown };
 
 export type PublishFlinkJob400 = { [key: string]: unknown };
 
+export type PublishFlinkJob404 = { [key: string]: unknown };
+
 export type PublishFlinkJob500 = { [key: string]: unknown };
 
 export type DebugFlinkJob400 = { [key: string]: unknown };
+
+export type DebugFlinkJob404 = { [key: string]: unknown };
 
 export type DebugFlinkJob500 = { [key: string]: unknown };
 
@@ -1960,13 +2167,19 @@ export type CancelFlinkJob200 = { [key: string]: unknown };
 
 export type CancelFlinkJob400 = { [key: string]: unknown };
 
+export type CancelFlinkJob404 = { [key: string]: unknown };
+
 export type CancelFlinkJob500 = { [key: string]: unknown };
 
 export type RetryFlinkJobVersionImageBuild400 = { [key: string]: unknown };
 
+export type RetryFlinkJobVersionImageBuild404 = { [key: string]: unknown };
+
 export type RetryFlinkJobVersionImageBuild500 = { [key: string]: unknown };
 
 export type MigrateStreamParkJob400 = { [key: string]: unknown };
+
+export type MigrateStreamParkJob404 = { [key: string]: unknown };
 
 export type MigrateStreamParkJob500 = { [key: string]: unknown };
 
@@ -1983,11 +2196,15 @@ order?: string;
 
 export type ListFlinkJobTemplates400 = { [key: string]: unknown };
 
+export type ListFlinkJobTemplates404 = { [key: string]: unknown };
+
 export type ListFlinkJobTemplates500 = { [key: string]: unknown };
 
 export type CreateFlinkJobTemplate200 = { [key: string]: unknown };
 
 export type CreateFlinkJobTemplate400 = { [key: string]: unknown };
+
+export type CreateFlinkJobTemplate404 = { [key: string]: unknown };
 
 export type CreateFlinkJobTemplate500 = { [key: string]: unknown };
 
@@ -1999,11 +2216,15 @@ size?: number;
 
 export type ListFlinkJarResources400 = { [key: string]: unknown };
 
+export type ListFlinkJarResources404 = { [key: string]: unknown };
+
 export type ListFlinkJarResources500 = { [key: string]: unknown };
 
 export type CreateFlinkJarResource200 = { [key: string]: unknown };
 
 export type CreateFlinkJarResource400 = { [key: string]: unknown };
+
+export type CreateFlinkJarResource404 = { [key: string]: unknown };
 
 export type CreateFlinkJarResource500 = { [key: string]: unknown };
 
@@ -2020,15 +2241,21 @@ export type UploadFlinkJarResourceBody = {
 
 export type UploadFlinkJarResource400 = { [key: string]: unknown };
 
+export type UploadFlinkJarResource404 = { [key: string]: unknown };
+
 export type UploadFlinkJarResource500 = { [key: string]: unknown };
 
 export type Logout200 = { [key: string]: unknown };
 
 export type Logout400 = { [key: string]: unknown };
 
+export type Logout404 = { [key: string]: unknown };
+
 export type Logout500 = { [key: string]: unknown };
 
 export type Login400 = { [key: string]: unknown };
+
+export type Login404 = { [key: string]: unknown };
 
 export type Login500 = { [key: string]: unknown };
 
@@ -2041,6 +2268,8 @@ keyword?: string;
 
 export type ListMyTenants400 = { [key: string]: unknown };
 
+export type ListMyTenants404 = { [key: string]: unknown };
+
 export type ListMyTenants500 = { [key: string]: unknown };
 
 export type ListStarRocksDatabasesParams = {
@@ -2048,6 +2277,8 @@ refresh?: boolean;
 };
 
 export type ListStarRocksDatabases400 = { [key: string]: unknown };
+
+export type ListStarRocksDatabases404 = { [key: string]: unknown };
 
 export type ListStarRocksDatabases500 = { [key: string]: unknown };
 
@@ -2057,6 +2288,8 @@ refresh?: boolean;
 
 export type ListStarRocksObjects400 = { [key: string]: unknown };
 
+export type ListStarRocksObjects404 = { [key: string]: unknown };
+
 export type ListStarRocksObjects500 = { [key: string]: unknown };
 
 export type GetStarRocksObjectSchemaParams = {
@@ -2064,6 +2297,8 @@ refresh?: boolean;
 };
 
 export type GetStarRocksObjectSchema400 = { [key: string]: unknown };
+
+export type GetStarRocksObjectSchema404 = { [key: string]: unknown };
 
 export type GetStarRocksObjectSchema500 = { [key: string]: unknown };
 
@@ -2073,6 +2308,8 @@ limit?: number;
 
 export type PreviewStarRocksObject400 = { [key: string]: unknown };
 
+export type PreviewStarRocksObject404 = { [key: string]: unknown };
+
 export type PreviewStarRocksObject500 = { [key: string]: unknown };
 
 export type ListStarRocksObjectPartitionsParams = {
@@ -2080,6 +2317,8 @@ refresh?: boolean;
 };
 
 export type ListStarRocksObjectPartitions400 = { [key: string]: unknown };
+
+export type ListStarRocksObjectPartitions404 = { [key: string]: unknown };
 
 export type ListStarRocksObjectPartitions500 = { [key: string]: unknown };
 
@@ -2089,9 +2328,13 @@ refresh?: boolean;
 
 export type GetStarRocksObjectDefinition400 = { [key: string]: unknown };
 
+export type GetStarRocksObjectDefinition404 = { [key: string]: unknown };
+
 export type GetStarRocksObjectDefinition500 = { [key: string]: unknown };
 
 export type ListSchedulerWorkflowVersions400 = { [key: string]: unknown };
+
+export type ListSchedulerWorkflowVersions404 = { [key: string]: unknown };
 
 export type ListSchedulerWorkflowVersions500 = { [key: string]: unknown };
 
@@ -2105,25 +2348,117 @@ status?: string;
 
 export type ListSchedulerExecutions400 = { [key: string]: unknown };
 
+export type ListSchedulerExecutions404 = { [key: string]: unknown };
+
 export type ListSchedulerExecutions500 = { [key: string]: unknown };
 
 export type ListSchedulerNodeExecutions400 = { [key: string]: unknown };
+
+export type ListSchedulerNodeExecutions404 = { [key: string]: unknown };
 
 export type ListSchedulerNodeExecutions500 = { [key: string]: unknown };
 
 export type ListSchedulerExecutionLogs400 = { [key: string]: unknown };
 
+export type ListSchedulerExecutionLogs404 = { [key: string]: unknown };
+
 export type ListSchedulerExecutionLogs500 = { [key: string]: unknown };
+
+export type ListWorkspaceObjectStorageObjectsParams = {
+path?: string;
+};
+
+export type ListWorkspaceObjectStorageObjects400 = { [key: string]: unknown };
+
+export type ListWorkspaceObjectStorageObjects404 = { [key: string]: unknown };
+
+export type ListWorkspaceObjectStorageObjects500 = { [key: string]: unknown };
+
+export type PreviewWorkspaceObjectStorageObjectParams = {
+path: string;
+};
+
+export type PreviewWorkspaceObjectStorageObject400 = { [key: string]: unknown };
+
+export type PreviewWorkspaceObjectStorageObject404 = { [key: string]: unknown };
+
+export type PreviewWorkspaceObjectStorageObject500 = { [key: string]: unknown };
+
+export type DownloadWorkspaceObjectStorageObjectParams = {
+path: string;
+};
+
+export type DownloadWorkspaceObjectStorageObject400 = { [key: string]: unknown };
+
+export type DownloadWorkspaceObjectStorageObject404 = { [key: string]: unknown };
+
+export type DownloadWorkspaceObjectStorageObject500 = { [key: string]: unknown };
 
 export type GetPlatformSystemInfo400 = { [key: string]: unknown };
 
+export type GetPlatformSystemInfo404 = { [key: string]: unknown };
+
 export type GetPlatformSystemInfo500 = { [key: string]: unknown };
+
+export type ListPlatformObjectStorageObjectsParams = {
+bucket?: string;
+path?: string;
+};
+
+export type ListPlatformObjectStorageObjects400 = { [key: string]: unknown };
+
+export type ListPlatformObjectStorageObjects404 = { [key: string]: unknown };
+
+export type ListPlatformObjectStorageObjects500 = { [key: string]: unknown };
+
+export type DeletePlatformObjectStorageObjectParams = {
+bucket?: string;
+path: string;
+};
+
+export type DeletePlatformObjectStorageObject200 = { [key: string]: unknown };
+
+export type DeletePlatformObjectStorageObject400 = { [key: string]: unknown };
+
+export type DeletePlatformObjectStorageObject404 = { [key: string]: unknown };
+
+export type DeletePlatformObjectStorageObject500 = { [key: string]: unknown };
+
+export type PreviewPlatformObjectStorageObjectParams = {
+bucket?: string;
+path: string;
+};
+
+export type PreviewPlatformObjectStorageObject400 = { [key: string]: unknown };
+
+export type PreviewPlatformObjectStorageObject404 = { [key: string]: unknown };
+
+export type PreviewPlatformObjectStorageObject500 = { [key: string]: unknown };
+
+export type DownloadPlatformObjectStorageObjectParams = {
+bucket?: string;
+path: string;
+};
+
+export type DownloadPlatformObjectStorageObject400 = { [key: string]: unknown };
+
+export type DownloadPlatformObjectStorageObject404 = { [key: string]: unknown };
+
+export type DownloadPlatformObjectStorageObject500 = { [key: string]: unknown };
+
+export type ListPlatformObjectStorageBuckets400 = { [key: string]: unknown };
+
+export type ListPlatformObjectStorageBuckets404 = { [key: string]: unknown };
+
+export type ListPlatformObjectStorageBuckets500 = { [key: string]: unknown };
 
 export type ListPaimonDatabasesParams = {
 refresh?: boolean;
 };
 
 export type ListPaimonDatabases400 = { [key: string]: unknown };
+
+export type ListPaimonDatabases404 = { [key: string]: unknown };
 
 export type ListPaimonDatabases500 = { [key: string]: unknown };
 
@@ -2133,9 +2468,13 @@ refresh?: boolean;
 
 export type ListPaimonTables400 = { [key: string]: unknown };
 
+export type ListPaimonTables404 = { [key: string]: unknown };
+
 export type ListPaimonTables500 = { [key: string]: unknown };
 
 export type ListPaimonTableSnapshots400 = { [key: string]: unknown };
+
+export type ListPaimonTableSnapshots404 = { [key: string]: unknown };
 
 export type ListPaimonTableSnapshots500 = { [key: string]: unknown };
 
@@ -2145,6 +2484,8 @@ refresh?: boolean;
 
 export type GetPaimonTableSchema400 = { [key: string]: unknown };
 
+export type GetPaimonTableSchema404 = { [key: string]: unknown };
+
 export type GetPaimonTableSchema500 = { [key: string]: unknown };
 
 export type PreviewPaimonTableParams = {
@@ -2152,6 +2493,8 @@ limit?: number;
 };
 
 export type PreviewPaimonTable400 = { [key: string]: unknown };
+
+export type PreviewPaimonTable404 = { [key: string]: unknown };
 
 export type PreviewPaimonTable500 = { [key: string]: unknown };
 
@@ -2162,6 +2505,8 @@ refresh?: boolean;
 
 export type ListPaimonTableFiles400 = { [key: string]: unknown };
 
+export type ListPaimonTableFiles404 = { [key: string]: unknown };
+
 export type ListPaimonTableFiles500 = { [key: string]: unknown };
 
 export type GetPaimonTableFileContentParams = {
@@ -2169,6 +2514,8 @@ path: string;
 };
 
 export type GetPaimonTableFileContent400 = { [key: string]: unknown };
+
+export type GetPaimonTableFileContent404 = { [key: string]: unknown };
 
 export type GetPaimonTableFileContent500 = { [key: string]: unknown };
 
@@ -2178,21 +2525,31 @@ refresh?: boolean;
 
 export type GetPaimonTableDefinition400 = { [key: string]: unknown };
 
+export type GetPaimonTableDefinition404 = { [key: string]: unknown };
+
 export type GetPaimonTableDefinition500 = { [key: string]: unknown };
 
 export type GetHealth400 = { [key: string]: unknown };
+
+export type GetHealth404 = { [key: string]: unknown };
 
 export type GetHealth500 = { [key: string]: unknown };
 
 export type GetFlinkRuntimeOverview400 = { [key: string]: unknown };
 
+export type GetFlinkRuntimeOverview404 = { [key: string]: unknown };
+
 export type GetFlinkRuntimeOverview500 = { [key: string]: unknown };
 
 export type ListFlinkJobVersions400 = { [key: string]: unknown };
 
+export type ListFlinkJobVersions404 = { [key: string]: unknown };
+
 export type ListFlinkJobVersions500 = { [key: string]: unknown };
 
 export type ListFlinkSavepoints400 = { [key: string]: unknown };
+
+export type ListFlinkSavepoints404 = { [key: string]: unknown };
 
 export type ListFlinkSavepoints500 = { [key: string]: unknown };
 
@@ -2202,16 +2559,24 @@ executionId?: number;
 
 export type GetFlinkK8sDiagnostics400 = { [key: string]: unknown };
 
+export type GetFlinkK8sDiagnostics404 = { [key: string]: unknown };
+
 export type GetFlinkK8sDiagnostics500 = { [key: string]: unknown };
 
 export type ListFlinkJobExecutions400 = { [key: string]: unknown };
+
+export type ListFlinkJobExecutions404 = { [key: string]: unknown };
 
 export type ListFlinkJobExecutions500 = { [key: string]: unknown };
 
 export type GetFlinkCheckpoints400 = { [key: string]: unknown };
 
+export type GetFlinkCheckpoints404 = { [key: string]: unknown };
+
 export type GetFlinkCheckpoints500 = { [key: string]: unknown };
 
 export type GetCurrentUser400 = { [key: string]: unknown };
+
+export type GetCurrentUser404 = { [key: string]: unknown };
 
 export type GetCurrentUser500 = { [key: string]: unknown };

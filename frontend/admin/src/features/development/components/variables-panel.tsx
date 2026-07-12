@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Braces, Copy, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
-import { Button, Modal, Field, Textarea } from '@/components/ui';
+import { Badge, Button, Modal, Field, Textarea } from '@/components/ui';
 import { normalizeVariableName } from '@/features/development/lib/variables';
 import type { VariableDraft } from '@/features/development/types';
 import type { VariableResponse } from '@/shared/api/generated';
@@ -60,7 +60,7 @@ export function VariablesPanel({
   }
 
   function openEdit(variable: VariableResponse) {
-    if (!variable.id) return;
+    if (!variable.id || variable.systemBuiltIn) return;
     setEditingId(variable.id);
     setDraft({
       name: variable.variableName ?? '',
@@ -161,13 +161,18 @@ export function VariablesPanel({
                   还没有变量
                 </div>
               ) : (
-                variables.map((variable) => (
-                  <div key={variable.id ?? variable.variableName ?? 'variable'} className="overflow-hidden rounded-lg border border-border bg-white px-3 py-2.5 shadow-sm">
-                    <div className="flex items-center gap-2.5">
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-xs font-bold leading-5 text-foreground" title={variable.variableName ?? '-'}>
-                          {variable.variableName ?? '-'}
-                        </div>
+                variables.map((variable) => {
+                  const systemBuiltIn = Boolean(variable.systemBuiltIn);
+                  return (
+                    <div key={variable.id ?? variable.variableName ?? 'variable'} className="overflow-hidden rounded-lg border border-border bg-white px-3 py-2.5 shadow-sm">
+                      <div className="flex items-center gap-2.5">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <div className="truncate text-xs font-bold leading-5 text-foreground" title={variable.variableName ?? '-'}>
+                              {variable.variableName ?? '-'}
+                            </div>
+                            {systemBuiltIn ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
+                          </div>
                         <div className="mt-1">
                           <span
                             className="inline-flex max-w-full overflow-hidden rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground"
@@ -182,23 +187,24 @@ export function VariablesPanel({
                         <Button onClick={() => void handleCopy(variable.variableName)} variant="secondary" size="icon" className="h-7 w-7" title="复制占位符">
                           <Copy className="h-3.5 w-3.5 text-muted-foreground" />
                         </Button>
-                        <Button onClick={() => openEdit(variable)} variant="secondary" size="icon" className="h-7 w-7" title="编辑">
+                        <Button onClick={() => openEdit(variable)} disabled={systemBuiltIn} variant="secondary" size="icon" className="h-7 w-7" title={systemBuiltIn ? '系统内置变量不可编辑' : '编辑'}>
                           <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
                         </Button>
                         <Button
                           onClick={() => variable.id && void onDelete(variable.id)}
-                          disabled={deleting || !variable.id}
+                          disabled={deleting || !variable.id || systemBuiltIn}
                           variant="secondary"
                           size="icon"
                           className="h-7 w-7"
-                          title="删除"
+                          title={systemBuiltIn ? '系统内置变量不可删除' : '删除'}
                         >
                           {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground/60" /> : <Trash2 className="h-3.5 w-3.5 text-rose-500" />}
                         </Button>
                       </div>
                     </div>
-                  </div>
-                ))
+                    </div>
+                  );
+                })
               )}
             </div>
           </div>

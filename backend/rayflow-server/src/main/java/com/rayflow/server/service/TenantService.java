@@ -30,6 +30,8 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
     private final TenantUserService tenantUserService;
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
+    private final BuiltinPaimonCatalogProvisioner builtinPaimonCatalogProvisioner;
+    private final BuiltinNotificationChannelProvisioner builtinNotificationChannelProvisioner;
 
     public List<Tenant> listMyTenants(Long userId) {
         User user = userService.getById(userId);
@@ -127,6 +129,7 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         tenant.setTenantSlug(request.getTenantSlug().trim());
         tenant.setStatus(normalizeStatus(request.getStatus()));
         tenant.setDescription(request.getDescription());
+        applyInitialDefaults(tenant);
         save(tenant);
 
         Long membershipUserId = resolveInitialTenantAdminUserId(request, operatorUserId);
@@ -138,6 +141,9 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         membership.setUserId(membershipUserId);
         membership.setTenantRole(TenantRole.ADMIN);
         tenantUserService.save(membership);
+
+        builtinPaimonCatalogProvisioner.provision(tenant);
+        builtinNotificationChannelProvisioner.provision(tenant.getId());
         return tenant;
     }
 
@@ -229,6 +235,14 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
 
     private static String normalizeStatus(String status) {
         return status == null || status.isBlank() ? ResourceStatus.ACTIVE.value() : status.trim().toUpperCase();
+    }
+
+    public static void applyInitialDefaults(Tenant tenant) {
+        tenant.setDefaultParallelism(SystemDefaultsService.DEFAULT_PARALLELISM);
+        tenant.setSavepointRetention(SystemDefaultsService.DEFAULT_SAVEPOINT_RETENTION);
+        tenant.setJobVersionRetention(SystemDefaultsService.DEFAULT_JOB_VERSION_RETENTION);
+        tenant.setJobExecutionRetention(SystemDefaultsService.DEFAULT_JOB_EXECUTION_RETENTION);
+        tenant.setFailureAlertEnabled(SystemDefaultsService.DEFAULT_FAILURE_ALERT_ENABLED);
     }
 
     private Long resolveInitialTenantAdminUserId(TenantRequest request, Long operatorUserId) {

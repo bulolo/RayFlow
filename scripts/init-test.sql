@@ -8,7 +8,7 @@
 \set ON_ERROR_STOP on
 
 -- ------------------------------------------------------------------------------
--- 默认工作空间
+-- 系统默认工作空间校验
 -- ------------------------------------------------------------------------------
 
 SELECT id AS default_tenant_id
@@ -71,6 +71,185 @@ BEGIN
 END $$;
 
 -- ------------------------------------------------------------------------------
+-- 测试工作空间
+-- ------------------------------------------------------------------------------
+
+UPDATE rf_tenant
+SET
+  tenant_name = '测试',
+  status = 'ACTIVE',
+  description = 'make init-test 初始化的本地测试工作空间',
+  default_parallelism = 1,
+  savepoint_retention = 5,
+  job_version_retention = 5,
+  job_execution_retention = 10,
+  failure_alert_enabled = TRUE,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE tenant_slug = 'test';
+
+INSERT INTO rf_tenant (
+  tenant_name,
+  tenant_slug,
+  status,
+  description,
+  default_parallelism,
+  savepoint_retention,
+  job_version_retention,
+  job_execution_retention,
+  failure_alert_enabled
+)
+SELECT
+  '测试',
+  'test',
+  'ACTIVE',
+  'make init-test 初始化的本地测试工作空间',
+  1,
+  5,
+  5,
+  10,
+  TRUE
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_tenant
+  WHERE tenant_slug = 'test'
+);
+
+SELECT id AS test_tenant_id
+FROM rf_tenant
+WHERE tenant_slug = 'test'
+  AND deleted = 0
+LIMIT 1
+\gset
+
+INSERT INTO rf_tenant_user (
+  tenant_id,
+  user_id,
+  tenant_role
+)
+SELECT
+  :test_tenant_id,
+  u.id,
+  'ADMIN'
+FROM rf_user u
+WHERE u.username = 'admin@rayflow.cn'
+  AND u.deleted = 0
+ON CONFLICT (tenant_id, user_id) DO UPDATE
+SET
+  tenant_role = 'ADMIN',
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0;
+
+UPDATE rf_notification_channel
+SET
+  type = 'inapp',
+  config_json = '{}',
+  enabled = 1,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE tenant_id = :test_tenant_id
+  AND name = '站内通知';
+
+INSERT INTO rf_notification_channel (
+  name,
+  type,
+  config_json,
+  enabled,
+  tenant_id
+)
+SELECT
+  '站内通知',
+  'inapp',
+  '{}',
+  1,
+  :test_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_notification_channel
+  WHERE tenant_id = :test_tenant_id
+    AND name = '站内通知'
+);
+
+UPDATE rf_paimon_catalog target
+SET
+  warehouse = regexp_replace(source.warehouse, '/paimon(/[^/]+)?$', '/paimon/test'),
+  metastore_type = source.metastore_type,
+  options = source.options,
+  status = source.status,
+  description = source.description,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+FROM rf_paimon_catalog source
+WHERE source.tenant_id = :default_tenant_id
+  AND source.catalog_name = 'paimon'
+  AND source.deleted = 0
+  AND target.tenant_id = :test_tenant_id
+  AND target.catalog_name = 'paimon';
+
+INSERT INTO rf_paimon_catalog (
+  catalog_name,
+  warehouse,
+  metastore_type,
+  options,
+  status,
+  description,
+  tenant_id
+)
+SELECT
+  'paimon',
+  regexp_replace(source.warehouse, '/paimon(/[^/]+)?$', '/paimon/test'),
+  source.metastore_type,
+  source.options,
+  source.status,
+  source.description,
+  :test_tenant_id
+FROM rf_paimon_catalog source
+WHERE source.tenant_id = :default_tenant_id
+  AND source.catalog_name = 'paimon'
+  AND source.deleted = 0
+  AND NOT EXISTS (
+    SELECT 1
+    FROM rf_paimon_catalog target
+    WHERE target.tenant_id = :test_tenant_id
+      AND target.catalog_name = 'paimon'
+  );
+
+UPDATE rf_variable target
+SET
+  variable_value = regexp_replace(source.variable_value, '''warehouse'' = ''s3://([^'']+)/paimon(/[^'']+)?''', '''warehouse'' = ''s3://\1/paimon/test'''),
+  description = source.description,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+FROM rf_variable source
+WHERE source.tenant_id = :default_tenant_id
+  AND source.variable_name = 'rayflow-paimon-catalog'
+  AND source.deleted = 0
+  AND target.tenant_id = :test_tenant_id
+  AND target.variable_name = 'rayflow-paimon-catalog';
+
+INSERT INTO rf_variable (
+  variable_name,
+  variable_value,
+  description,
+  tenant_id
+)
+SELECT
+  'rayflow-paimon-catalog',
+  regexp_replace(source.variable_value, '''warehouse'' = ''s3://([^'']+)/paimon(/[^'']+)?''', '''warehouse'' = ''s3://\1/paimon/test'''),
+  source.description,
+  :test_tenant_id
+FROM rf_variable source
+WHERE source.tenant_id = :default_tenant_id
+  AND source.variable_name = 'rayflow-paimon-catalog'
+  AND source.deleted = 0
+  AND NOT EXISTS (
+    SELECT 1
+    FROM rf_variable target
+    WHERE target.tenant_id = :test_tenant_id
+      AND target.variable_name = 'rayflow-paimon-catalog'
+  );
+
+-- ------------------------------------------------------------------------------
 -- 模型提供商
 -- ------------------------------------------------------------------------------
 
@@ -84,7 +263,7 @@ SET
   enabled = 1,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
-WHERE tenant_id = :default_tenant_id;
+WHERE tenant_id = :test_tenant_id;
 
 INSERT INTO rf_model_provider_config (
   provider,
@@ -102,11 +281,11 @@ SELECT
   'Dakewe-Chat',
   'Dakewe-Chat',
   1,
-  :default_tenant_id
+  :test_tenant_id
 WHERE NOT EXISTS (
   SELECT 1
   FROM rf_model_provider_config
-  WHERE tenant_id = :default_tenant_id
+  WHERE tenant_id = :test_tenant_id
 );
 
 -- ------------------------------------------------------------------------------
@@ -122,7 +301,7 @@ SET
   enabled = 1,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
-WHERE tenant_id = :default_tenant_id;
+WHERE tenant_id = :test_tenant_id;
 
 INSERT INTO rf_image_registry_config (
   registry_url,
@@ -138,44 +317,12 @@ SELECT
   'share',
   'Share2026',
   1,
-  :default_tenant_id
+  :test_tenant_id
 WHERE NOT EXISTS (
   SELECT 1
   FROM rf_image_registry_config
-  WHERE tenant_id = :default_tenant_id
+  WHERE tenant_id = :test_tenant_id
 );
-
--- ------------------------------------------------------------------------------
--- 变量
--- ------------------------------------------------------------------------------
-
-UPDATE rf_variable
-SET
-  variable_value = '1',
-  description = '数据开发默认示例变量：控制 datagen 每秒生成行数',
-  tenant_id = :default_tenant_id,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
-WHERE variable_name = 'demo_rows_per_second'
-  AND tenant_id = :default_tenant_id;
-
-INSERT INTO rf_variable (
-  variable_name,
-  variable_value,
-  description,
-  tenant_id
-)
-SELECT
-  'demo_rows_per_second',
-  '1',
-  '数据开发默认示例变量：控制 datagen 每秒生成行数',
-  :default_tenant_id
-WHERE NOT EXISTS (
-    SELECT 1
-    FROM rf_variable v
-    WHERE v.variable_name = 'demo_rows_per_second'
-      AND v.tenant_id = :default_tenant_id
-  );
 
 -- ------------------------------------------------------------------------------
 -- StarRocks 连接
@@ -189,11 +336,11 @@ SET
   default_database = 'scm',
   status = 'UNTESTED',
   description = '测试 StarRocks 连接',
-  tenant_id = :default_tenant_id,
+  tenant_id = :test_tenant_id,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE connection_name = 'starrocks'
-  AND tenant_id = :default_tenant_id;
+  AND tenant_id = :test_tenant_id;
 
 INSERT INTO rf_starrocks_connection (
   connection_name,
@@ -215,12 +362,12 @@ SELECT
   'scm',
   'UNTESTED',
   '测试 StarRocks 连接',
-  :default_tenant_id
+  :test_tenant_id
 WHERE NOT EXISTS (
   SELECT 1
   FROM rf_starrocks_connection c
   WHERE c.connection_name = 'starrocks'
-    AND c.tenant_id = :default_tenant_id
+    AND c.tenant_id = :test_tenant_id
 );
 
 -- ------------------------------------------------------------------------------
@@ -232,11 +379,11 @@ SET
   default_database = 'default',
   status = 'INACTIVE',
   description = 'Fluss 集群示例资源，待接入真实 Fluss 集群后启用',
-  tenant_id = :default_tenant_id,
+  tenant_id = :test_tenant_id,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE cluster_name = 'fluss'
-  AND tenant_id = :default_tenant_id;
+  AND tenant_id = :test_tenant_id;
 
 INSERT INTO rf_fluss_cluster (
   cluster_name,
@@ -252,18 +399,18 @@ SELECT
   'default',
   'INACTIVE',
   'Fluss 集群示例资源，待接入真实 Fluss 集群后启用',
-  :default_tenant_id
+  :test_tenant_id
 WHERE NOT EXISTS (
   SELECT 1
   FROM rf_fluss_cluster c
   WHERE c.cluster_name = 'fluss'
-    AND c.tenant_id = :default_tenant_id
+    AND c.tenant_id = :test_tenant_id
 );
 
 SELECT id AS fluss_cluster_id
 FROM rf_fluss_cluster
 WHERE cluster_name = 'fluss'
-  AND tenant_id = :default_tenant_id
+  AND tenant_id = :test_tenant_id
 LIMIT 1
 \gset
 
@@ -275,11 +422,11 @@ SET
   replication_factor = 1,
   status = 'CREATED',
   description = 'Fluss Topic 示例资源',
-  tenant_id = :default_tenant_id,
+  tenant_id = :test_tenant_id,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE topic_name = 'demo_user_events'
-  AND tenant_id = :default_tenant_id;
+  AND tenant_id = :test_tenant_id;
 
 INSERT INTO rf_fluss_topic (
   cluster_id,
@@ -299,12 +446,12 @@ SELECT
   1,
   'CREATED',
   'Fluss Topic 示例资源',
-  :default_tenant_id
+  :test_tenant_id
 WHERE NOT EXISTS (
   SELECT 1
   FROM rf_fluss_topic t
   WHERE t.topic_name = 'demo_user_events'
-    AND t.tenant_id = :default_tenant_id
+    AND t.tenant_id = :test_tenant_id
 );
 
 SELECT id AS platform_cluster_id
@@ -331,11 +478,11 @@ SET
   description = '测试 Flink Runtime',
   gateway_status = 'NOT_CONFIGURED',
   cluster_scope = 'TENANT',
-  tenant_id = :default_tenant_id,
+  tenant_id = :test_tenant_id,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE cluster_name = 'standalone-dev'
-  AND tenant_id = :default_tenant_id;
+  AND tenant_id = :test_tenant_id;
 
 INSERT INTO rf_flink_cluster (
   cluster_name,
@@ -359,18 +506,18 @@ SELECT
   '测试 Flink Runtime',
   'NOT_CONFIGURED',
   'TENANT',
-  :default_tenant_id
+  :test_tenant_id
 WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_cluster c
     WHERE c.cluster_name = 'standalone-dev'
-      AND c.tenant_id = :default_tenant_id
+      AND c.tenant_id = :test_tenant_id
   );
 
 SELECT id AS flink_dev_cluster_id
 FROM rf_flink_cluster
 WHERE cluster_name = 'standalone-dev'
-  AND tenant_id = :default_tenant_id
+  AND tenant_id = :test_tenant_id
 LIMIT 1
 \gset
 
@@ -385,11 +532,11 @@ SET
   flink_version = '2.2.1',
   description = '测试 Flink Runtime project1-flink2.2.1',
   cluster_scope = 'TENANT',
-  tenant_id = :default_tenant_id,
+  tenant_id = :test_tenant_id,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE cluster_name = 'project1-flink2.2.1'
-  AND tenant_id = :default_tenant_id;
+  AND tenant_id = :test_tenant_id;
 
 INSERT INTO rf_flink_cluster (
   cluster_name,
@@ -415,12 +562,12 @@ SELECT
   '2.2.1',
   '测试 Flink Runtime project1-flink2.2.1',
   'TENANT',
-  :default_tenant_id
+  :test_tenant_id
 WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_cluster c
     WHERE c.cluster_name = 'project1-flink2.2.1'
-      AND c.tenant_id = :default_tenant_id
+      AND c.tenant_id = :test_tenant_id
   );
 
 
@@ -477,11 +624,11 @@ $pod_template$,
   description = '测试 Kubernetes Application Flink Runtime，Kube Config 留空时使用容器 /root/.kube/config',
   gateway_status = 'NOT_CONFIGURED',
   cluster_scope = 'TENANT',
-  tenant_id = :default_tenant_id,
+  tenant_id = :test_tenant_id,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE cluster_name = 'k8s-app-dev'
-  AND tenant_id = :default_tenant_id;
+  AND tenant_id = :test_tenant_id;
 
 INSERT INTO rf_flink_cluster (
   cluster_name,
@@ -564,18 +711,18 @@ $pod_template$,
   '测试 Kubernetes Application Flink Runtime，Kube Config 留空时使用容器 /root/.kube/config',
   'NOT_CONFIGURED',
   'TENANT',
-  :default_tenant_id
+  :test_tenant_id
 WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_cluster c
     WHERE c.cluster_name = 'k8s-app-dev'
-      AND c.tenant_id = :default_tenant_id
+      AND c.tenant_id = :test_tenant_id
   );
 
 SELECT id AS flink_k8s_application_cluster_id
 FROM rf_flink_cluster
 WHERE cluster_name = 'k8s-app-dev'
-  AND tenant_id = :default_tenant_id
+  AND tenant_id = :test_tenant_id
 LIMIT 1
 \gset
 

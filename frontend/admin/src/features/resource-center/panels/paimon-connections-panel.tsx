@@ -21,7 +21,7 @@ import {
   usePreviewPaimonTable,
   useUpdatePaimonCatalog,
 } from '@/shared/api/generated';
-import { Button, ConfirmModal, Field, Modal, SelectField, Textarea, Tooltip } from '@/components/ui';
+import { Badge, Button, ConfirmModal, Field, Modal, SelectField, Textarea, Tooltip } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
 import { ResourceDefinitionCard } from '@/features/resource-center/components/resource-definition-card';
@@ -66,6 +66,7 @@ export function PaimonConnectionsPanel() {
     );
   }, [keyword, rows]);
   const selectedCatalog = filteredRows.find((row) => row.id === selectedId) ?? filteredRows[0];
+  const selectedCatalogBuiltIn = Boolean(selectedCatalog?.systemBuiltIn);
   const saving = createCatalog.isPending || updateCatalog.isPending || deleteCatalog.isPending || checkCatalog.isPending;
   const metastoreTypes = useMemo(() => new Set(rows.map((row) => row.metastoreType).filter(Boolean)), [rows]);
   const initialLoading = !paimon.data && (paimon.isLoading || paimon.isFetching);
@@ -80,6 +81,7 @@ export function PaimonConnectionsPanel() {
   }
 
   function openEdit(catalog: PaimonCatalogResponse) {
+    if (catalog.systemBuiltIn) return;
     setForm(toPaimonForm(catalog));
     setEditingCatalog(catalog);
   }
@@ -200,7 +202,10 @@ export function PaimonConnectionsPanel() {
                     )}
                   >
                     <div className="min-w-0 flex flex-col justify-center">
-                      <span className="truncate font-bold text-slate-900">{row.catalogName}</span>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-bold text-slate-900">{row.catalogName}</span>
+                        {row.systemBuiltIn ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
+                      </div>
                       {row.description ? (
                         <span className="truncate text-xs text-slate-400 font-medium mt-0.5" title={row.description}>
                           {row.description}
@@ -248,8 +253,23 @@ export function PaimonConnectionsPanel() {
         </div>
         <div className="mt-5 grid grid-cols-3 gap-2">
           <Button size="sm" variant="primary" disabled={!selectedCatalog} onClick={() => selectedCatalog && setBrowsingCatalog(selectedCatalog)}>浏览</Button>
-          <Button size="sm" disabled={!selectedCatalog} onClick={() => selectedCatalog && openEdit(selectedCatalog)}>编辑</Button>
-          <Button size="sm" variant="ghost" disabled={!selectedCatalog} onClick={() => selectedCatalog && setPendingDeleteCatalog(selectedCatalog)}>删除</Button>
+          <Button
+            size="sm"
+            disabled={!selectedCatalog || selectedCatalogBuiltIn}
+            title={selectedCatalogBuiltIn ? '系统内置 Catalog 不可编辑' : '编辑'}
+            onClick={() => selectedCatalog && openEdit(selectedCatalog)}
+          >
+            编辑
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!selectedCatalog || selectedCatalogBuiltIn}
+            title={selectedCatalogBuiltIn ? '系统内置 Catalog 不可删除' : '删除'}
+            onClick={() => selectedCatalog && setPendingDeleteCatalog(selectedCatalog)}
+          >
+            删除
+          </Button>
         </div>
       </div>
 

@@ -1,15 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { Building2, FileCode2, Info, Server, ShieldCheck } from 'lucide-react';
+import { Building2, FileCode2, HardDrive, Info, Server, ShieldCheck } from 'lucide-react';
 import { PlatformJobTemplates } from './platform-job-templates';
+import { PlatformObjectStorage } from './platform-object-storage';
 import { PlatformRuntimes } from './platform-runtimes';
 import { PlatformSystemInfo } from './platform-system-info';
 import { Tenants } from './tenants';
 import { useUIStore } from '@/stores/ui-store';
 import { SettingsShell, type SettingsTab } from '@/components/layout/settings-shell';
 
-type PlatformTabKey = 'system' | 'tenants' | 'clusters' | 'jobTemplates';
+type PlatformTabKey = 'system' | 'tenants' | 'clusters' | 'jobTemplates' | 'objectStorage';
 
 const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
   {
@@ -40,6 +41,13 @@ const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
     group: '资源',
     icon: FileCode2,
   },
+  {
+    key: 'objectStorage',
+    label: '对象存储',
+    description: '内置 RustFS Bucket 浏览与清理',
+    group: '资源',
+    icon: HardDrive,
+  },
 ];
 
 export function Platform() {
@@ -62,6 +70,7 @@ export function Platform() {
       {activeTab === 'tenants' && <Tenants />}
       {activeTab === 'clusters' && <PlatformRuntimes />}
       {activeTab === 'jobTemplates' && <PlatformJobTemplates />}
+      {activeTab === 'objectStorage' && <PlatformObjectStorage />}
     </SettingsShell>
   );
 }

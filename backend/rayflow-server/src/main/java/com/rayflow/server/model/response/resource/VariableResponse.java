@@ -15,6 +15,8 @@ public class VariableResponse {
 
     private String description;
 
+    private Boolean systemBuiltIn;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

@@ -26,12 +26,15 @@ import type {
 
 import type {
   GetImageRegistryConfig400,
+  GetImageRegistryConfig404,
   GetImageRegistryConfig500,
   ImageRegistryConfigRequest,
   ImageRegistryConfigResponse,
   TestImageRegistryConfig400,
+  TestImageRegistryConfig404,
   TestImageRegistryConfig500,
   UpdateImageRegistryConfig400,
+  UpdateImageRegistryConfig404,
   UpdateImageRegistryConfig500
 } from './sdk.schemas';
 
@@ -89,7 +92,7 @@ export const getGetImageRegistryConfigQueryKey = () => {
     }
 
 
-export const getGetImageRegistryConfigQueryOptions = <TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>>, }
+export const getGetImageRegistryConfigQueryOptions = <TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>>, }
 ) => {
 
 const {query: queryOptions} = options ?? {};
@@ -108,10 +111,10 @@ const {query: queryOptions} = options ?? {};
 }
 
 export type GetImageRegistryConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getImageRegistryConfig>>>
-export type GetImageRegistryConfigQueryError = GetImageRegistryConfig400 | GetImageRegistryConfig500
+export type GetImageRegistryConfigQueryError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig500
 
 
-export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig500>(
+export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig500>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getImageRegistryConfig>>,
@@ -121,7 +124,7 @@ export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getI
       >, }
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig500>(
+export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig500>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getImageRegistryConfig>>,
@@ -131,7 +134,7 @@ export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getI
       >, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig500>(
+export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig500>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>>, }
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -139,7 +142,7 @@ export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getI
  * @summary 获取当前工作空间镜像仓库配置
  */
 
-export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig500>(
+export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig500>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>>, }
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -182,7 +185,7 @@ export const updateImageRegistryConfig = async (imageRegistryConfigRequest: Imag
 
 
 
-export const getUpdateImageRegistryConfigMutationOptions = <TError = UpdateImageRegistryConfig400 | UpdateImageRegistryConfig500,
+export const getUpdateImageRegistryConfigMutationOptions = <TError = UpdateImageRegistryConfig400 | UpdateImageRegistryConfig404 | UpdateImageRegistryConfig500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof updateImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext> => {
 
@@ -211,12 +214,12 @@ const {mutation: mutationOptions} = options ?
 
     export type UpdateImageRegistryConfigMutationResult = NonNullable<Awaited<ReturnType<typeof updateImageRegistryConfig>>>
     export type UpdateImageRegistryConfigMutationBody = ImageRegistryConfigRequest
-    export type UpdateImageRegistryConfigMutationError = UpdateImageRegistryConfig400 | UpdateImageRegistryConfig500
+    export type UpdateImageRegistryConfigMutationError = UpdateImageRegistryConfig400 | UpdateImageRegistryConfig404 | UpdateImageRegistryConfig500
 
     /**
  * @summary 保存当前工作空间镜像仓库配置
  */
-export const useUpdateImageRegistryConfig = <TError = UpdateImageRegistryConfig400 | UpdateImageRegistryConfig500,
+export const useUpdateImageRegistryConfig = <TError = UpdateImageRegistryConfig400 | UpdateImageRegistryConfig404 | UpdateImageRegistryConfig500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateImageRegistryConfig>>,
@@ -252,7 +255,7 @@ export const testImageRegistryConfig = async (imageRegistryConfigRequest: ImageR
 
 
 
-export const getTestImageRegistryConfigMutationOptions = <TError = TestImageRegistryConfig400 | TestImageRegistryConfig500,
+export const getTestImageRegistryConfigMutationOptions = <TError = TestImageRegistryConfig400 | TestImageRegistryConfig404 | TestImageRegistryConfig500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, }
 ): UseMutationOptions<Awaited<ReturnType<typeof testImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext> => {
 
@@ -281,12 +284,12 @@ const {mutation: mutationOptions} = options ?
 
     export type TestImageRegistryConfigMutationResult = NonNullable<Awaited<ReturnType<typeof testImageRegistryConfig>>>
     export type TestImageRegistryConfigMutationBody = ImageRegistryConfigRequest
-    export type TestImageRegistryConfigMutationError = TestImageRegistryConfig400 | TestImageRegistryConfig500
+    export type TestImageRegistryConfigMutationError = TestImageRegistryConfig400 | TestImageRegistryConfig404 | TestImageRegistryConfig500
 
     /**
  * @summary 测试镜像仓库配置
  */
-export const useTestImageRegistryConfig = <TError = TestImageRegistryConfig400 | TestImageRegistryConfig500,
+export const useTestImageRegistryConfig = <TError = TestImageRegistryConfig400 | TestImageRegistryConfig404 | TestImageRegistryConfig500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, }
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof testImageRegistryConfig>>,
