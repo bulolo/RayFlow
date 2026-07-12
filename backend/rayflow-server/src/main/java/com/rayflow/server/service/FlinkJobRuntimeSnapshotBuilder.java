@@ -159,11 +159,20 @@ public class FlinkJobRuntimeSnapshotBuilder {
         }
         String timestamp = OffsetDateTime.now(ZoneOffset.UTC).format(RUNTIME_TIMESTAMP_FORMATTER);
         String tenantSlug = resolveTenantSlug(job.getTenantId());
+        String jobName = resolveJobName(job);
         return value
                 .replace("${jobId}", job.getId() == null ? "" : String.valueOf(job.getId()))
+                .replace("${jobName}", jobName)
                 .replace("${executionId}", job.getCurrentExecutionId() == null ? "" : String.valueOf(job.getCurrentExecutionId()))
                 .replace("${tenantSlug}", tenantSlug)
                 .replace("${timestamp}", timestamp);
+    }
+
+    private static String resolveJobName(FlinkJob job) {
+        if (StringUtils.hasText(job.getJobName())) {
+            return sanitizePathPart(job.getJobName());
+        }
+        return job.getId() == null ? "" : String.valueOf(job.getId());
     }
 
     private String resolveTenantSlug(Long tenantId) {
@@ -174,7 +183,11 @@ public class FlinkJobRuntimeSnapshotBuilder {
         if (tenant == null || !StringUtils.hasText(tenant.getTenantSlug())) {
             return String.valueOf(tenantId);
         }
-        return tenant.getTenantSlug().trim().replaceAll("[^A-Za-z0-9._-]", "-");
+        return sanitizePathPart(tenant.getTenantSlug());
+    }
+
+    private static String sanitizePathPart(String value) {
+        return value.trim().replaceAll("[^A-Za-z0-9._-]", "-");
     }
 
     private static String applySqlRuntimeMode(String sql, String runtimeMode) {
