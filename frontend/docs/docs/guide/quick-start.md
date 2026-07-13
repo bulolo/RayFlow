@@ -39,6 +39,7 @@ make dev-up
 ## 初始化开发数据
 
 ```bash
+make setup-default
 make setup-dev
 make setup-prod SETUP_TARGET=dev
 ```
@@ -52,7 +53,7 @@ make setup-prod SETUP_TARGET=dev
 - `learning-paimon-insert-overwrite` Paimon `INSERT OVERWRITE` 对照作业。
 - `learning-paimon-ods-dwd-dws` 三节点 ODS -> DWD -> DWS 调度学习工作流。
 
-`make setup-dev` 用于写入本地调试运行时、测试连接和压测/迁移验证数据；`make setup-prod SETUP_TARGET=dev` 可在同一开发 PostgreSQL 中生成生产工作空间用于调试。
+`make setup-default` 按需为默认工作空间添加 K8s Application 运行时和镜像仓库；`make setup-dev` 用于写入本地调试运行时、测试连接和压测/迁移验证数据；`make setup-prod SETUP_TARGET=dev` 可在同一开发 PostgreSQL 中生成生产工作空间用于调试。
 
 开发默认账号：
 
@@ -101,6 +102,7 @@ deploy/docker/flink/custom-lib/rayflow
 | `make dev-up` | 启动开发环境，不启动官网 website。 |
 | `make dev-down` | 停止开发环境，保留数据卷。 |
 | `make dev-clean` | 停止并清理数据卷。 |
+| `make setup-default` | 初始化默认工作空间的 K8s 运行时和镜像仓库。 |
 | `make setup-dev` | 初始化本地开发数据。 |
 | `make gen-sdk` | 从 OpenAPI 生成 Admin TypeScript SDK。 |
 | `make format` | 统一格式化前后端代码。 |

@@ -13,7 +13,7 @@
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-worker check-all \
-	gen-swagger gen-sdk init init-system-artifacts setup-dev setup-prod migrate-reset migrate-streampark-jobs migration-verify sync-ce publish-ce-github publish-ee-images set-version
+	gen-swagger gen-sdk init init-system-artifacts setup-default setup-dev setup-prod migrate-reset migrate-streampark-jobs migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -32,9 +32,11 @@ setup_compose = $(if $(filter dev,$(1)),$(DEV_COMPOSE),$(PROD_COMPOSE))
 setup_env_file = $(if $(filter dev,$(1)),backend/.env,deploy/.env)
 setup_env_check = $(if $(filter dev,$(1)),check-dev-env,check-prod-env)
 SETUP_DEV_TARGET = $(call setup_target,dev)
+SETUP_DEFAULT_TARGET = $(call setup_target,dev)
 SETUP_PROD_TARGET = $(call setup_target,prod)
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 DEV_SQL ?= scripts/setup-dev.sql
+DEFAULT_SQL ?= scripts/setup-default.sql
 PROD_SQL ?= scripts/setup-prod.sql
 RESET_DEV_SQL ?= scripts/reset-dev-workspace.sql
 MAVEN ?= mvn
@@ -50,6 +52,12 @@ RAYFLOW_FLINK_LIB_DIR ?= deploy/docker/flink/custom-lib
 PREVIEW_CALLBACK_BASE_URL ?= http://host.docker.internal:3000
 PROD_FLINK_REST_URL ?= http://192.168.103.230:8081
 PROD_FLINK_VERSION ?= 2.2.1
+DEFAULT_FLINK_VERSION ?= 2.2.1
+DEFAULT_K8S_IMAGE ?= 192.168.103.162:8088/rayflow/flink:2.2.1
+DEFAULT_IMAGE_REGISTRY_URL ?= http://192.168.103.162:8088
+DEFAULT_IMAGE_REGISTRY_NAMESPACE ?= rayflow
+DEFAULT_IMAGE_REGISTRY_USERNAME ?= share
+DEFAULT_IMAGE_REGISTRY_PASSWORD ?= Share2026
 AUTO_K8S_S3_ENDPOINT ?= 1
 FORCE ?= 0
 CLEAN_STALE ?= 1
@@ -124,9 +132,10 @@ help:
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
 	@echo "  make init                初始化系统必要资源"
 	@echo "  make init-system-artifacts 同步系统必要 Artifact 到对象存储"
+	@echo "  make setup-default      为默认工作空间初始化 K8s 运行时和镜像仓库"
 	@echo "  make setup-dev          初始化开发工作空间数据"
 	@echo "  make setup-prod         初始化生产工作空间、基础资源和运行时"
-	@echo "  make setup-{dev,prod} SETUP_TARGET={dev,prod} 指定数据写入目标"
+	@echo "  make setup-{default,dev,prod} SETUP_TARGET={dev,prod} 指定数据写入目标"
 	@echo "  make migrate-streampark-jobs 迁移 StreamPark batch/stream 标签作业 (默认连接开发容器并写入 dev 工作空间)"
 	@echo "    生产部署中写入 dev 工作空间: make migrate-streampark-jobs RAYFLOW_PG_CONTAINER=rayflow_postgres TARGET_TENANT_SLUG=dev"
 	@echo "    只预览不写入: 在上述命令后添加 DRY_RUN=1"
@@ -495,6 +504,30 @@ init: init-system-artifacts
 
 init-system-artifacts:
 	@bash scripts/init_system_artifacts.sh
+
+setup-default: $(call setup_env_check,$(SETUP_DEFAULT_TARGET))
+	@echo "🏠 [RayFlow] 正在初始化默认工作空间 K8s 运行时和镜像仓库 (目标: $(SETUP_DEFAULT_TARGET))..."
+	@if ! $(call setup_compose,$(SETUP_DEFAULT_TARGET)) ps --status running --services | grep -q '^postgres$$'; then \
+		if [ "$(SETUP_DEFAULT_TARGET)" = "dev" ]; then \
+			echo "❌ [RayFlow] 开发 Postgres 未运行，请先执行 make dev-up 或 make dev-rebuild"; \
+		else \
+			echo "❌ [RayFlow] 生产 Postgres 未运行，请先执行 make prod-up 或 make prod-upgrade"; \
+		fi; \
+		exit 1; \
+	fi
+	@if [ ! -f "$(DEFAULT_SQL)" ]; then \
+		echo "❌ [RayFlow] 未找到 SQL 文件: $(DEFAULT_SQL)"; \
+		exit 1; \
+	fi
+	@$(call setup_compose,$(SETUP_DEFAULT_TARGET)) exec -T postgres sh -c 'psql -q -v ON_ERROR_STOP=1 \
+		-v flink_version="$(DEFAULT_FLINK_VERSION)" \
+		-v k8s_image="$(DEFAULT_K8S_IMAGE)" \
+		-v registry_url="$(DEFAULT_IMAGE_REGISTRY_URL)" \
+		-v registry_namespace="$(DEFAULT_IMAGE_REGISTRY_NAMESPACE)" \
+		-v registry_username="$(DEFAULT_IMAGE_REGISTRY_USERNAME)" \
+		-v registry_password="$(DEFAULT_IMAGE_REGISTRY_PASSWORD)" \
+		-U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(DEFAULT_SQL)"
+	@echo "✅ [RayFlow] 默认工作空间 K8s 运行时和镜像仓库已初始化 (目标: $(SETUP_DEFAULT_TARGET))"
 
 setup-dev: $(call setup_env_check,$(SETUP_DEV_TARGET))
 	@echo "🧪 [RayFlow] 正在初始化开发工作空间数据 (目标: $(SETUP_DEV_TARGET))..."

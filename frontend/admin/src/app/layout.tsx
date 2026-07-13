@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Providers } from '@/components/providers';
+import { ChunkReloadGuard } from '@/components/chunk-reload-guard';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -15,6 +16,7 @@ export default function RootLayout({
   return (
     <html lang="zh-CN" suppressHydrationWarning>
       <body className="font-sans">
+        <ChunkReloadGuard />
         <Providers>{children}</Providers>
       </body>
     </html>

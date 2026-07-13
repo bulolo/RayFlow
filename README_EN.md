@@ -126,10 +126,11 @@ Default Credentials:
 ### 5. Load Local Development Data
 
 ```bash
+make setup-default
 make setup-dev
 ```
 
-System startup already initializes the built-in runtime, Paimon Catalog, in-app notification channel, and Paimon learning examples. `make setup-dev` is only for local development runtimes, test connections, and debugging data.
+System startup already initializes the built-in runtime, Paimon Catalog, in-app notification channel, and Paimon learning examples. `make setup-default` optionally adds the K8s Application runtime and image registry to the default workspace; `make setup-dev` is only for local development runtimes, test connections, and debugging data.
 
 ### 6. Production Deployment
 
@@ -142,16 +143,18 @@ make setup-prod
 
 `make setup-prod` idempotently creates the `prod` workspace and its base resources, the `standalone` runtime at `http://192.168.103.230:8081`, and the `k8s` Kubernetes Application runtime using `flink` for both Namespace and ServiceAccount. For later releases, update `RAYFLOW_IMAGE_TAG` and run `make prod-upgrade`.
 
-Both setup commands accept an explicit destination. By default, `setup-dev` writes to development PostgreSQL and `setup-prod` writes to production PostgreSQL:
+All three setup commands accept an explicit destination. By default, `setup-default` and `setup-dev` write to development PostgreSQL, while `setup-prod` writes to production PostgreSQL:
 
 ```bash
 # Local debugging: write both data sets to development PostgreSQL
 make dev-up
+make setup-default SETUP_TARGET=dev
 make setup-dev SETUP_TARGET=dev
 make setup-prod SETUP_TARGET=dev
 
 # Production deployment: write both data sets to production PostgreSQL
 make prod-up
+make setup-default SETUP_TARGET=prod
 make setup-dev SETUP_TARGET=prod
 make setup-prod SETUP_TARGET=prod
 ```

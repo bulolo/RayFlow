@@ -339,10 +339,11 @@ docker compose --env-file backend/.env -f docker-compose.dev.yml --profile websi
 ### 5. 初始化本地开发数据
 
 ```bash
+make setup-default
 make setup-dev
 ```
 
-系统启动后已经具备 `内置` 运行时、Paimon Catalog、站内通知、系统 JAR 资源、Paimon 与 Flink WordCount JAR 学习示例。`make setup-dev` 只用于继续写入本地调试运行时、测试连接和压测/迁移验证数据。
+系统启动后已经具备 `内置` 运行时、Paimon Catalog、站内通知、系统 JAR 资源、Paimon 与 Flink WordCount JAR 学习示例。`make setup-default` 为默认工作空间按需添加 K8s Application 运行时和镜像仓库；`make setup-dev` 用于继续写入本地调试运行时、测试连接和压测/迁移验证数据。
 
 ### 6. 生产部署
 
@@ -355,16 +356,18 @@ make setup-prod
 
 `make setup-prod` 会幂等创建 `prod` 生产工作空间及基础资源，并创建 `standalone` Standalone Session 运行时 (`http://192.168.103.230:8081`) 和 `k8s` Kubernetes Application 运行时（Namespace/ServiceAccount 均为 `flink`）。后续升级先修改 `RAYFLOW_IMAGE_TAG`，再执行 `make prod-upgrade`；完整备份和安全说明见 [Docker 生产部署](./frontend/docs/docs/deployment/docker.md)。
 
-两个 setup 命令都可指定写入目标。默认情况下，`setup-dev` 写入开发 PostgreSQL，`setup-prod` 写入生产 PostgreSQL：
+三个 setup 命令都可指定写入目标。默认情况下，`setup-default` 和 `setup-dev` 写入开发 PostgreSQL，`setup-prod` 写入生产 PostgreSQL：
 
 ```bash
 # 本地调试：两类数据都写入开发 PostgreSQL
 make dev-up
+make setup-default SETUP_TARGET=dev
 make setup-dev SETUP_TARGET=dev
 make setup-prod SETUP_TARGET=dev
 
 # 生产部署：两类数据都写入生产 PostgreSQL
 make prod-up
+make setup-default SETUP_TARGET=prod
 make setup-dev SETUP_TARGET=prod
 make setup-prod SETUP_TARGET=prod
 ```
