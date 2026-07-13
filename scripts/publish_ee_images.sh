@@ -16,6 +16,7 @@ set -euo pipefail
 #   VERSION=1.0.0
 #   PLATFORMS=linux/amd64,linux/arm64
 #   REMOTE_CACHE=0  设为 1 时启用 registry build cache
+#   BUILD_RETRIES=3 构建或推送失败时的最大尝试次数
 #   ALLOW_DIRTY=0   设为 1 时允许从存在未提交修改的工作区发布
 #   TCR_USERNAME=...  不传则使用脚本内置腾讯云 TCR 默认账号
 #   TCR_PASSWORD=...  不传则使用脚本内置腾讯云 TCR 默认密码
@@ -30,7 +31,13 @@ TARGET_SERVICE="${1:-}"
 TCR_USERNAME="${TCR_USERNAME:-100012995545}"
 TCR_PASSWORD="${TCR_PASSWORD:-@Junyao2025}"
 REMOTE_CACHE="${REMOTE_CACHE:-0}"
+BUILD_RETRIES="${BUILD_RETRIES:-3}"
 ALLOW_DIRTY="${ALLOW_DIRTY:-0}"
+
+if ! [[ "$BUILD_RETRIES" =~ ^[1-9][0-9]*$ ]]; then
+  echo "❌ BUILD_RETRIES 必须是正整数，当前值: ${BUILD_RETRIES}"
+  exit 1
+fi
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
@@ -153,11 +160,25 @@ for SERVICE_CONFIG in "${SERVICES[@]}"; do
   fi
   echo "------------------------------------------"
 
-  "${BUILD_CMD[@]}" || {
-      echo "❌ [${SERVICE_NAME}] 构建或推送失败"
-      echo "   如果日志里是 403 Forbidden，请检查 TCR 命名空间 ${NAMESPACE} 下是否存在 ${IMAGE_NAME} 仓库，以及当前账号是否有 pull/push 权限。"
-      exit 1
-    }
+  BUILD_SUCCEEDED=0
+  for ((ATTEMPT = 1; ATTEMPT <= BUILD_RETRIES; ATTEMPT++)); do
+    if "${BUILD_CMD[@]}"; then
+      BUILD_SUCCEEDED=1
+      break
+    fi
+    if [[ "$ATTEMPT" -lt "$BUILD_RETRIES" ]]; then
+      RETRY_DELAY=$((ATTEMPT * 2))
+      echo "⚠️  [${SERVICE_NAME}] 第 ${ATTEMPT}/${BUILD_RETRIES} 次构建失败，${RETRY_DELAY} 秒后重试..."
+      sleep "$RETRY_DELAY"
+    fi
+  done
+
+  if [[ "$BUILD_SUCCEEDED" != "1" ]]; then
+    echo "❌ [${SERVICE_NAME}] 连续 ${BUILD_RETRIES} 次构建或推送失败"
+    echo "   Docker Hub EOF/token 错误：检查 auth.docker.io、registry-1.docker.io 网络或配置镜像加速。"
+    echo "   TCR 403 Forbidden：检查命名空间 ${NAMESPACE}、仓库 ${IMAGE_NAME} 及账号 pull/push 权限。"
+    exit 1
+  fi
 
   echo "✅ [${SERVICE_NAME}] 推送成功"
   echo "🔎 [${SERVICE_NAME}] 镜像 Manifest 与 Digest"
