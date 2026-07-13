@@ -78,7 +78,7 @@ UPDATE rf_tenant
 SET
   tenant_name = '开发',
   status = 'ACTIVE',
-  description = 'make init-dev 初始化的本地开发工作空间',
+  description = 'make setup-dev 初始化的本地开发工作空间',
   default_parallelism = 1,
   savepoint_retention = 5,
   job_version_retention = 5,
@@ -103,7 +103,7 @@ SELECT
   '开发',
   'dev',
   'ACTIVE',
-  'make init-dev 初始化的本地开发工作空间',
+  'make setup-dev 初始化的本地开发工作空间',
   1,
   5,
   5,

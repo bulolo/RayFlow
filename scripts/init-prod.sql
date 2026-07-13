@@ -33,7 +33,7 @@ LIMIT 1
 UPDATE rf_tenant
 SET tenant_name = '生产',
     status = 'ACTIVE',
-    description = 'make init-prod 初始化的生产工作空间',
+    description = 'make setup-prod 初始化的生产工作空间',
     default_parallelism = 1,
     savepoint_retention = 10,
     job_version_retention = 10,
@@ -48,7 +48,7 @@ INSERT INTO rf_tenant (
   savepoint_retention, job_version_retention, job_execution_retention,
   failure_alert_enabled
 )
-SELECT '生产', 'prod', 'ACTIVE', 'make init-prod 初始化的生产工作空间',
+SELECT '生产', 'prod', 'ACTIVE', 'make setup-prod 初始化的生产工作空间',
        1, 10, 10, 30, TRUE
 WHERE NOT EXISTS (SELECT 1 FROM rf_tenant WHERE tenant_slug = 'prod');
 
@@ -204,7 +204,7 @@ SET
   pod_template = NULL,
   cluster_scope = 'TENANT',
   tenant_id = :prod_tenant_id,
-  description = 'make init-prod 初始化的生产 Standalone Session 运行时',
+  description = 'make setup-prod 初始化的生产 Standalone Session 运行时',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE cluster_name = :'runtime_name'
@@ -233,7 +233,7 @@ SELECT
   'RUNNING',
   :'flink_version',
   'TENANT',
-  'make init-prod 初始化的生产 Standalone Session 运行时',
+  'make setup-prod 初始化的生产 Standalone Session 运行时',
   :prod_tenant_id
 WHERE NOT EXISTS (
   SELECT 1

@@ -39,7 +39,7 @@ make dev-up
 ## 初始化开发数据
 
 ```bash
-make init-dev
+make setup-dev
 ```
 
 系统启动后已经具备：
@@ -51,7 +51,7 @@ make init-dev
 - `learning-paimon-insert-overwrite` Paimon `INSERT OVERWRITE` 对照作业。
 - `learning-paimon-ods-dwd-dws` 三节点 ODS -> DWD -> DWS 调度学习工作流。
 
-`make init-dev` 只用于继续写入本地调试运行时、测试连接和压测/迁移验证数据。
+`make setup-dev` 只用于继续写入本地调试运行时、测试连接和压测/迁移验证数据。
 
 开发默认账号：
 
@@ -100,7 +100,7 @@ deploy/docker/flink/custom-lib/rayflow
 | `make dev-up` | 启动开发环境，不启动官网 website。 |
 | `make dev-down` | 停止开发环境，保留数据卷。 |
 | `make dev-clean` | 停止并清理数据卷。 |
-| `make init-dev` | 初始化本地开发数据。 |
+| `make setup-dev` | 初始化本地开发数据。 |
 | `make gen-sdk` | 从 OpenAPI 生成 Admin TypeScript SDK。 |
 | `make format` | 统一格式化前后端代码。 |
 | `make check-all` | 执行后端、Admin、Website、Docs 和 Git 空白检查。 |

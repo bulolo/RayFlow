@@ -121,13 +121,13 @@ RAYFLOW_IMAGE_TAG=1.0.0
 
 ```bash
 make prod-up
-make init-prod
+make setup-prod
 ```
 
-`make init-prod` 是幂等操作，会初始化 `prod` 生产工作空间及管理员、站内通知、Paimon Catalog/变量、模型提供商和镜像仓库，并新增或更新名为 `standalone` 的 Standalone Session 运行时，默认 REST 地址为 `http://192.168.103.230:8081`。可按需覆盖：
+`make setup-prod` 是幂等操作，会初始化 `prod` 生产工作空间及管理员、站内通知、Paimon Catalog/变量、模型提供商和镜像仓库，并新增或更新名为 `standalone` 的 Standalone Session 运行时，默认 REST 地址为 `http://192.168.103.230:8081`。可按需覆盖：
 
 ```bash
-make init-prod \
+make setup-prod \
   PROD_FLINK_RUNTIME_NAME=standalone \
   PROD_FLINK_REST_URL=http://192.168.103.230:8081 \
   PROD_FLINK_VERSION=2.2.1
@@ -148,7 +148,7 @@ cp deploy/.env deploy/.env.before-upgrade
 make prod-upgrade
 ```
 
-`make prod-upgrade` 会拉取锁定版本、更新容器、清理孤立服务，并等待所有健康检查通过。数据库结构由后端启动时的 Flyway 自动升级；不要在生产执行 `make init-dev`。
+`make prod-upgrade` 会拉取锁定版本、更新容器、清理孤立服务，并等待所有健康检查通过。数据库结构由后端启动时的 Flyway 自动升级；不要在生产执行 `make setup-dev`。
 
 如果生产使用外部 S3/MinIO/RustFS，可以移除 Compose 内置 RustFS 服务，但 Bucket 需要提前创建。
 

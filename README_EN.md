@@ -126,10 +126,10 @@ Default Credentials:
 ### 5. Load Local Development Data
 
 ```bash
-make init-dev
+make setup-dev
 ```
 
-System startup already initializes the built-in runtime, Paimon Catalog, in-app notification channel, and Paimon learning examples. `make init-dev` is only for local development runtimes, test connections, and debugging data.
+System startup already initializes the built-in runtime, Paimon Catalog, in-app notification channel, and Paimon learning examples. `make setup-dev` is only for local development runtimes, test connections, and debugging data.
 
 ### 6. Production Deployment
 
@@ -137,10 +137,10 @@ System startup already initializes the built-in runtime, Paimon Catalog, in-app 
 make prod-init
 # Review image versions and generated secrets in deploy/.env
 make prod-up
-make init-prod
+make setup-prod
 ```
 
-`make init-prod` idempotently creates the `prod` workspace and its administrator, notification, Paimon, model-provider, image-registry resources, plus the `standalone` production runtime at `http://192.168.103.230:8081`. For later releases, update `RAYFLOW_IMAGE_TAG` and run `make prod-upgrade`.
+`make setup-prod` idempotently creates the `prod` workspace and its administrator, notification, Paimon, model-provider, image-registry resources, plus the `standalone` production runtime at `http://192.168.103.230:8081`. For later releases, update `RAYFLOW_IMAGE_TAG` and run `make prod-upgrade`.
 
 ---
 
@@ -157,7 +157,7 @@ make init-prod
 | `make prod-init` | Generate production configuration and secrets |
 | `make prod-up` | Pull pinned images and start production |
 | `make prod-upgrade` | Pull, update, and wait for healthy services |
-| `make init-prod` | Initialize the production Flink runtime |
+| `make setup-prod` | Initialize the production Flink runtime |
 | `make check-all` | Run full backend compiles and frontend lint checks |
 | `make gen-sdk` | Generate frontend TypeScript SDK client |
 

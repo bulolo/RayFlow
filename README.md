@@ -339,10 +339,10 @@ docker compose --env-file backend/.env -f docker-compose.dev.yml --profile websi
 ### 5. 初始化本地开发数据
 
 ```bash
-make init-dev
+make setup-dev
 ```
 
-系统启动后已经具备内置运行时、Paimon Catalog、站内通知、系统 JAR 资源、Paimon 与 Flink WordCount JAR 学习示例。`make init-dev` 只用于继续写入本地调试运行时、测试连接和压测/迁移验证数据。
+系统启动后已经具备内置运行时、Paimon Catalog、站内通知、系统 JAR 资源、Paimon 与 Flink WordCount JAR 学习示例。`make setup-dev` 只用于继续写入本地调试运行时、测试连接和压测/迁移验证数据。
 
 ### 6. 生产部署
 
@@ -350,10 +350,10 @@ make init-dev
 make prod-init
 # 检查 deploy/.env 中的镜像版本与生产密钥
 make prod-up
-make init-prod
+make setup-prod
 ```
 
-`make init-prod` 会幂等创建 `prod` 生产工作空间及管理员、站内通知、Paimon、模型提供商、镜像仓库等基础资源，并创建名为 `standalone` 的 Standalone Session 生产运行时 (`http://192.168.103.230:8081`)。后续升级先修改 `RAYFLOW_IMAGE_TAG`，再执行 `make prod-upgrade`；完整备份和安全说明见 [Docker 生产部署](./frontend/docs/docs/deployment/docker.md)。
+`make setup-prod` 会幂等创建 `prod` 生产工作空间及管理员、站内通知、Paimon、模型提供商、镜像仓库等基础资源，并创建名为 `standalone` 的 Standalone Session 生产运行时 (`http://192.168.103.230:8081`)。后续升级先修改 `RAYFLOW_IMAGE_TAG`，再执行 `make prod-upgrade`；完整备份和安全说明见 [Docker 生产部署](./frontend/docs/docs/deployment/docker.md)。
 
 ---
 
@@ -374,7 +374,7 @@ make init-prod
 | `make prod-init` | 生成生产配置并随机化敏感密钥 |
 | `make prod-up` | 拉取锁定版本并启动生产集群 |
 | `make prod-upgrade` | 拉取新版本、更新容器并等待健康 |
-| `make init-prod` | 幂等初始化生产 Flink 运行时 |
+| `make setup-prod` | 幂等初始化生产 Flink 运行时 |
 | `make run-backend` | 本机启动后端 |
 | `make run-admin` | 本机启动 Admin 前端 |
 | `make run-docs` | 本机启动文档站 |

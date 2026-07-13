@@ -13,7 +13,7 @@
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-worker check-all \
-	gen-swagger gen-sdk init init-system-artifacts init-dev init-prod migrate-reset migrate-streampark-jobs migration-verify sync-ce publish-ce-github publish-ee-images set-version
+	gen-swagger gen-sdk init init-system-artifacts setup-dev setup-prod migrate-reset migrate-streampark-jobs migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -113,8 +113,8 @@ help:
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
 	@echo "  make init                初始化系统必要资源"
 	@echo "  make init-system-artifacts 同步系统必要 Artifact 到对象存储"
-	@echo "  make init-dev           初始化开发工作空间数据"
-	@echo "  make init-prod          初始化生产工作空间、基础资源和运行时"
+	@echo "  make setup-dev          初始化开发工作空间数据"
+	@echo "  make setup-prod         初始化生产工作空间、基础资源和运行时"
 	@echo "  make migrate-streampark-jobs 迁移 StreamPark batch/stream 标签作业到开发作业 (默认真实写入；DRY_RUN=1 预览)"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
@@ -497,7 +497,7 @@ init: init-system-artifacts
 init-system-artifacts:
 	@bash scripts/init_system_artifacts.sh
 
-init-dev:
+setup-dev:
 	@echo "🧪 [RayFlow] 正在初始化开发工作空间数据..."
 	@if ! $(DEV_COMPOSE) ps --status running --services | grep -q '^postgres$$'; then \
 		echo "❌ [RayFlow] Postgres 未运行，请先执行 make dev-up 或 make dev-rebuild"; \
@@ -511,7 +511,7 @@ init-dev:
 	$(DEV_COMPOSE) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -U rayflow -d rayflow' < "$(DEV_SQL)"
 	@echo "✅ [RayFlow] 开发工作空间数据已初始化"
 
-init-prod: check-prod-env
+setup-prod: check-prod-env
 	@echo "🏭 [RayFlow] 正在初始化生产工作空间、基础资源和运行时..."
 	@if ! $(PROD_COMPOSE) ps --status running --services | grep -q '^postgres$$'; then \
 		echo "❌ [RayFlow] 生产 Postgres 未运行，请先执行 make prod-up 或 make prod-upgrade"; \
@@ -532,7 +532,7 @@ migrate-reset:
 		exit 1; \
 	fi
 	$(DEV_COMPOSE) exec -T postgres psql -q -U rayflow -d rayflow < "$(RESET_DEV_SQL)"
-	@$(MAKE) init-dev
+	@$(MAKE) setup-dev
 	@echo "✅ [RayFlow] Database reset completed"
 
 migrate-streampark-jobs:

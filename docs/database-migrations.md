@@ -42,8 +42,8 @@ RayFlow 的数据库结构变更统一通过 Flyway 管理，避免手工 SQL、
 ```bash
 make migration-new desc=add_tenant_indexes
 make migration-verify
-make init-dev
-make init-prod
+make setup-dev
+make setup-prod
 ```
 
 ## 校验项
