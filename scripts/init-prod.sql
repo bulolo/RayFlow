@@ -260,7 +260,34 @@ SET cluster_type = 'kubernetes',
     image_pull_policy = 'IfNotPresent',
     service_exposure_type = 'NODE_PORT',
     kube_config_ref = NULL,
-    pod_template = NULL,
+    pod_template = $pod_template$
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-template
+spec:
+  nodeSelector:
+    env: "prod"
+    flink: "true"
+    dwd: "true"
+  tolerations:
+    - key: "env"
+      operator: "Equal"
+      value: "prod"
+      effect: "NoSchedule"
+  containers:
+    - name: flink-main-container
+      imagePullPolicy: IfNotPresent
+      volumeMounts:
+        - mountPath: /tmp/points
+          name: flink-points-pvc
+  volumes:
+    - name: flink-points-pvc
+      persistentVolumeClaim:
+        claimName: flink-points-pvc
+  imagePullSecrets:
+    - name: image-registry-secret
+$pod_template$,
     default_parallelism = 1,
     default_job_manager_memory = '1024m',
     default_job_manager_cpu = 1,
@@ -288,7 +315,35 @@ INSERT INTO rf_flink_cluster (
 SELECT
   'k8s', 'kubernetes', 'application', NULL, NULL,
   'NOT_CONFIGURED', 'UNTESTED', :'flink_version', 'flink', 'flink',
-  '192.168.103.162:8088/rayflow/flink:2.2.1', 'IfNotPresent', 'NODE_PORT', NULL, NULL,
+  '192.168.103.162:8088/rayflow/flink:2.2.1', 'IfNotPresent', 'NODE_PORT', NULL,
+  $pod_template$
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-template
+spec:
+  nodeSelector:
+    env: "prod"
+    flink: "true"
+    dwd: "true"
+  tolerations:
+    - key: "env"
+      operator: "Equal"
+      value: "prod"
+      effect: "NoSchedule"
+  containers:
+    - name: flink-main-container
+      imagePullPolicy: IfNotPresent
+      volumeMounts:
+        - mountPath: /tmp/points
+          name: flink-points-pvc
+  volumes:
+    - name: flink-points-pvc
+      persistentVolumeClaim:
+        claimName: flink-points-pvc
+  imagePullSecrets:
+    - name: image-registry-secret
+$pod_template$,
   1, '1024m', 1, '1024m', 1, 1,
   's3://rayflow-artifacts/checkpoints/k8s',
   's3://rayflow-artifacts/savepoints/k8s',
