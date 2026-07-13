@@ -58,10 +58,20 @@ WITH dev_tenant AS (
   WHERE tenant_slug = 'dev'
     AND deleted = 0
 )
+DELETE FROM rf_paimon_catalog
+WHERE tenant_id IN (SELECT id FROM dev_tenant)
+  AND catalog_name = 'paimon';
+
+WITH dev_tenant AS (
+  SELECT id
+  FROM rf_tenant
+  WHERE tenant_slug = 'dev'
+    AND deleted = 0
+)
 UPDATE rf_flink_cluster
 SET
   deleted = 1,
   updated_at = CURRENT_TIMESTAMP
 WHERE cluster_scope = 'TENANT'
   AND tenant_id IN (SELECT id FROM dev_tenant)
-  AND cluster_name IN ('standalone', 'standalone-2.2.1', 'k8s');
+  AND cluster_name IN ('standalone', 'k8s');

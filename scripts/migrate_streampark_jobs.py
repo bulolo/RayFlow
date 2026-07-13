@@ -30,7 +30,6 @@ DEFAULT_STREAMPARK_PORT = "3306"
 DEFAULT_STREAMPARK_USER = "root"
 DEFAULT_STREAMPARK_PASSWORD = "@dakewe2022"
 DEFAULT_STREAMPARK_DATABASE = "streampark"
-DEFAULT_TARGET_CLUSTER_NAME = "内置"
 WAREHOUSE_LAYERS = ("cdc", "ods", "dim", "dwd", "dws", "dwm", "ads")
 IGNORED_FLINK_CONFIG_KEYS = {
     "kubernetes.service-account",
@@ -352,7 +351,7 @@ def resolve_target_context() -> TargetContext:
     tenant_id = int(tenant_rows[0]["id"])
 
     source_tag = env("SOURCE_TAG", "batch")
-    default_cluster = "standalone-2.2.1" if source_tag == "batch" else "k8s"
+    default_cluster = "standalone" if source_tag == "batch" else "k8s"
     cluster_id = resolve_cluster_id(tenant_id, "TARGET_CLUSTER_ID", "TARGET_CLUSTER_NAME", default_cluster)
     jar_cluster_id = resolve_cluster_id(tenant_id, "TARGET_JAR_CLUSTER_ID", "TARGET_JAR_CLUSTER_NAME", default_cluster)
 

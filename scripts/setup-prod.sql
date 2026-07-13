@@ -78,19 +78,6 @@ WHERE NOT EXISTS (
 );
 
 -- 从 default 工作空间复制系统预置的 Paimon 基础资源，使用独立生产目录。
-UPDATE rf_paimon_catalog target
-SET warehouse = regexp_replace(source.warehouse, '/lakehouse(/[^/]+)?$', '/lakehouse/prod'),
-    metastore_type = source.metastore_type,
-    options = source.options,
-    status = source.status,
-    description = source.description,
-    updated_at = CURRENT_TIMESTAMP,
-    deleted = 0
-FROM rf_paimon_catalog source
-WHERE source.tenant_id = :default_tenant_id
-  AND source.catalog_name = 'rayflow-paimon' AND source.deleted = 0
-  AND target.tenant_id = :prod_tenant_id AND target.catalog_name = 'rayflow-paimon';
-
 INSERT INTO rf_paimon_catalog (
   catalog_name, warehouse, metastore_type, options, status, description, tenant_id
 )
@@ -101,23 +88,13 @@ SELECT 'rayflow-paimon',
 FROM rf_paimon_catalog source
 WHERE source.tenant_id = :default_tenant_id
   AND source.catalog_name = 'rayflow-paimon' AND source.deleted = 0
-  AND NOT EXISTS (
-    SELECT 1 FROM rf_paimon_catalog target
-    WHERE target.tenant_id = :prod_tenant_id AND target.catalog_name = 'rayflow-paimon'
-  );
-
-UPDATE rf_variable target
-SET variable_value = regexp_replace(source.variable_value,
-      '''warehouse'' = ''s3://([^'']+)/lakehouse(/[^'']+)?''',
-      '''warehouse'' = ''s3://\1/lakehouse/prod'''),
-    description = source.description,
-    updated_at = CURRENT_TIMESTAMP,
-    deleted = 0
-FROM rf_variable source
-WHERE source.tenant_id = :default_tenant_id
-  AND source.variable_name = 'rayflow-paimon-catalog' AND source.deleted = 0
-  AND target.tenant_id = :prod_tenant_id
-  AND target.variable_name = 'rayflow-paimon-catalog';
+ON CONFLICT (tenant_id, catalog_name) WHERE deleted = 0 DO UPDATE
+SET warehouse = EXCLUDED.warehouse,
+    metastore_type = EXCLUDED.metastore_type,
+    options = EXCLUDED.options,
+    status = EXCLUDED.status,
+    description = EXCLUDED.description,
+    updated_at = CURRENT_TIMESTAMP;
 
 INSERT INTO rf_variable (variable_name, variable_value, description, tenant_id)
 SELECT 'rayflow-paimon-catalog',
@@ -128,11 +105,10 @@ SELECT 'rayflow-paimon-catalog',
 FROM rf_variable source
 WHERE source.tenant_id = :default_tenant_id
   AND source.variable_name = 'rayflow-paimon-catalog' AND source.deleted = 0
-  AND NOT EXISTS (
-    SELECT 1 FROM rf_variable target
-    WHERE target.tenant_id = :prod_tenant_id
-      AND target.variable_name = 'rayflow-paimon-catalog'
-  );
+ON CONFLICT (tenant_id, variable_name) WHERE deleted = 0 DO UPDATE
+SET variable_value = EXCLUDED.variable_value,
+    description = EXCLUDED.description,
+    updated_at = CURRENT_TIMESTAMP;
 
 -- ------------------------------------------------------------------------------
 -- 模型提供商

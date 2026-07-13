@@ -204,22 +204,6 @@ WHERE NOT EXISTS (
     AND name = '站内通知'
 );
 
-UPDATE rf_paimon_catalog target
-SET
-  warehouse = regexp_replace(source.warehouse, '/lakehouse(/[^/]+)?$', '/lakehouse/dev'),
-  metastore_type = source.metastore_type,
-  options = source.options,
-  status = source.status,
-  description = source.description,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
-FROM rf_paimon_catalog source
-WHERE source.tenant_id = :default_tenant_id
-  AND source.catalog_name = 'rayflow-paimon'
-  AND source.deleted = 0
-  AND target.tenant_id = :dev_tenant_id
-  AND target.catalog_name = 'rayflow-paimon';
-
 INSERT INTO rf_paimon_catalog (
   catalog_name,
   warehouse,
@@ -241,25 +225,14 @@ FROM rf_paimon_catalog source
 WHERE source.tenant_id = :default_tenant_id
   AND source.catalog_name = 'rayflow-paimon'
   AND source.deleted = 0
-  AND NOT EXISTS (
-    SELECT 1
-    FROM rf_paimon_catalog target
-    WHERE target.tenant_id = :dev_tenant_id
-      AND target.catalog_name = 'rayflow-paimon'
-  );
-
-UPDATE rf_variable target
+ON CONFLICT (tenant_id, catalog_name) WHERE deleted = 0 DO UPDATE
 SET
-  variable_value = regexp_replace(source.variable_value, '''warehouse'' = ''s3://([^'']+)/lakehouse(/[^'']+)?''', '''warehouse'' = ''s3://\1/lakehouse/dev'''),
-  description = source.description,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
-FROM rf_variable source
-WHERE source.tenant_id = :default_tenant_id
-  AND source.variable_name = 'rayflow-paimon-catalog'
-  AND source.deleted = 0
-  AND target.tenant_id = :dev_tenant_id
-  AND target.variable_name = 'rayflow-paimon-catalog';
+  warehouse = EXCLUDED.warehouse,
+  metastore_type = EXCLUDED.metastore_type,
+  options = EXCLUDED.options,
+  status = EXCLUDED.status,
+  description = EXCLUDED.description,
+  updated_at = CURRENT_TIMESTAMP;
 
 INSERT INTO rf_variable (
   variable_name,
@@ -276,38 +249,16 @@ FROM rf_variable source
 WHERE source.tenant_id = :default_tenant_id
   AND source.variable_name = 'rayflow-paimon-catalog'
   AND source.deleted = 0
-  AND NOT EXISTS (
-    SELECT 1
-    FROM rf_variable target
-    WHERE target.tenant_id = :dev_tenant_id
-      AND target.variable_name = 'rayflow-paimon-catalog'
-  );
+ON CONFLICT (tenant_id, variable_name) WHERE deleted = 0 DO UPDATE
+SET
+  variable_value = EXCLUDED.variable_value,
+  description = EXCLUDED.description,
+  updated_at = CURRENT_TIMESTAMP;
 
 -- ------------------------------------------------------------------------------
 -- 外部 Paimon 测试环境
 -- 与系统内置 rayflow-paimon Catalog 分离，供开发环境连接独立 S3 服务。
 -- ------------------------------------------------------------------------------
-
-UPDATE rf_paimon_catalog
-SET
-  warehouse = 's3://lakedata/paimon',
-  metastore_type = 'filesystem',
-  options = '{
-    "type": "paimon",
-    "s3.endpoint": "http://192.168.103.113:9000",
-    "s3.access-key": "yTaSTipLTvJY86qkJGEO",
-    "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
-    "s3.path.style.access": "true",
-    "s3.region": "us-east-1",
-    "fs.s3a.connection.timeout": "600",
-    "fs.s3a.connection.maximum": "800"
-  }',
-  status = 'ACTIVE',
-  description = '外部 Paimon 测试 Catalog（192.168.103.113:9000）',
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
-WHERE tenant_id = :dev_tenant_id
-  AND catalog_name = 'paimon';
 
 INSERT INTO rf_paimon_catalog (
   catalog_name,
@@ -318,7 +269,7 @@ INSERT INTO rf_paimon_catalog (
   description,
   tenant_id
 )
-SELECT
+VALUES (
   'paimon',
   's3://lakedata/paimon',
   'filesystem',
@@ -332,38 +283,17 @@ SELECT
     "fs.s3a.connection.timeout": "600",
     "fs.s3a.connection.maximum": "800"
   }',
-  'ACTIVE',
+  'UNREACHABLE',
   '外部 Paimon 测试 Catalog（192.168.103.113:9000）',
   :dev_tenant_id
-WHERE NOT EXISTS (
-  SELECT 1
-  FROM rf_paimon_catalog
-  WHERE tenant_id = :dev_tenant_id
-    AND catalog_name = 'paimon'
-);
-
-UPDATE rf_variable
+)
+ON CONFLICT (tenant_id, catalog_name) WHERE deleted = 0 DO UPDATE
 SET
-  variable_value = $paimon_catalog$
-CREATE CATALOG paimon WITH (
-  'type' = 'paimon',
-  'warehouse' = 's3://lakedata/paimon',
-  's3.endpoint' = 'http://192.168.103.113:9000',
-  's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
-  's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
-  's3.path.style.access' = 'true',
-  's3.region' = 'us-east-1',
-  'fs.s3a.connection.timeout' = '600',
-  'fs.s3a.connection.maximum' = '800'
-);
-
-USE CATALOG paimon;
-$paimon_catalog$,
-  description = '外部 Paimon 测试 Catalog 变量：连接 192.168.103.113:9000。',
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
-WHERE tenant_id = :dev_tenant_id
-  AND variable_name = 'paimon-catalog';
+  warehouse = EXCLUDED.warehouse,
+  metastore_type = EXCLUDED.metastore_type,
+  options = EXCLUDED.options,
+  description = EXCLUDED.description,
+  updated_at = CURRENT_TIMESTAMP;
 
 INSERT INTO rf_variable (
   variable_name,
@@ -371,7 +301,7 @@ INSERT INTO rf_variable (
   description,
   tenant_id
 )
-SELECT
+VALUES (
   'paimon-catalog',
   $paimon_catalog$
 CREATE CATALOG paimon WITH (
@@ -390,12 +320,12 @@ USE CATALOG paimon;
 $paimon_catalog$,
   '外部 Paimon 测试 Catalog 变量：连接 192.168.103.113:9000。',
   :dev_tenant_id
-WHERE NOT EXISTS (
-  SELECT 1
-  FROM rf_variable
-  WHERE tenant_id = :dev_tenant_id
-    AND variable_name = 'paimon-catalog'
-);
+)
+ON CONFLICT (tenant_id, variable_name) WHERE deleted = 0 DO UPDATE
+SET
+  variable_value = EXCLUDED.variable_value,
+  description = EXCLUDED.description,
+  updated_at = CURRENT_TIMESTAMP;
 
 -- ------------------------------------------------------------------------------
 -- 模型提供商
@@ -672,56 +602,6 @@ WHERE cluster_name = 'standalone'
   AND tenant_id = :dev_tenant_id
 LIMIT 1
 \gset
-
-UPDATE rf_flink_cluster
-SET
-  cluster_type = 'standalone',
-  deployment_mode = 'session',
-  address = 'http://192.168.103.151:8081',
-  gateway_address = 'http://192.168.103.151:8083',
-  status = 'RUNNING',
-  gateway_status = 'RUNNING',
-  flink_version = '2.2.1',
-  description = '开发 Flink Runtime standalone-2.2.1',
-  cluster_scope = 'TENANT',
-  tenant_id = :dev_tenant_id,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
-WHERE cluster_name = 'standalone-2.2.1'
-  AND tenant_id = :dev_tenant_id;
-
-INSERT INTO rf_flink_cluster (
-  cluster_name,
-  cluster_type,
-  deployment_mode,
-  address,
-  gateway_address,
-  status,
-  gateway_status,
-  flink_version,
-  description,
-  cluster_scope,
-  tenant_id
-)
-SELECT
-  'standalone-2.2.1',
-  'standalone',
-  'session',
-  'http://192.168.103.151:8081',
-  'http://192.168.103.151:8083',
-  'RUNNING',
-  'RUNNING',
-  '2.2.1',
-  '开发 Flink Runtime standalone-2.2.1',
-  'TENANT',
-  :dev_tenant_id
-WHERE NOT EXISTS (
-    SELECT 1
-    FROM rf_flink_cluster c
-    WHERE c.cluster_name = 'standalone-2.2.1'
-      AND c.tenant_id = :dev_tenant_id
-  );
-
 
 UPDATE rf_flink_cluster
 SET
