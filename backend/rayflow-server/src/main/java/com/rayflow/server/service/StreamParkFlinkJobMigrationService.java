@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.Variable;
@@ -93,7 +94,7 @@ public class StreamParkFlinkJobMigrationService {
                 return clusterId;
             }
         }
-        Long builtinClusterId = resolveDefaultClusterId("内置运行时", tenantId);
+        Long builtinClusterId = resolveDefaultClusterId(BuiltinResourceNames.FLINK_RUNTIME, tenantId);
         if (builtinClusterId != null) {
             return builtinClusterId;
         }

@@ -162,11 +162,19 @@ INSERT INTO rf_tenant_user (
   tenant_role
 )
 SELECT
-  :dev_tenant_id,
+  t.id,
   u.id,
   'ADMIN'
 FROM rf_user u
-WHERE u.username IN ('admin@rayflow.cn', 'chen_yigao', 'huang_jiabin')
+JOIN rf_tenant t
+  ON (
+    u.username = 'admin@rayflow.cn'
+    AND t.tenant_slug = 'dev'
+  ) OR (
+    u.username IN ('chen_yigao', 'huang_jiabin')
+    AND t.tenant_slug IN ('default', 'dev')
+  )
+WHERE t.deleted = 0
   AND u.deleted = 0
 ON CONFLICT (tenant_id, user_id) DO UPDATE
 SET
@@ -275,7 +283,7 @@ VALUES (
   'filesystem',
   '{
     "type": "paimon",
-    "s3.endpoint": "http://192.168.103.113:9000",
+    "s3.endpoint": "http://192.168.103.113:9010",
     "s3.access-key": "yTaSTipLTvJY86qkJGEO",
     "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
     "s3.path.style.access": "true",
@@ -283,8 +291,8 @@ VALUES (
     "fs.s3a.connection.timeout": "600",
     "fs.s3a.connection.maximum": "800"
   }',
-  'UNREACHABLE',
-  '外部 Paimon 测试 Catalog（192.168.103.113:9000）',
+  'ACTIVE',
+  '外部 Paimon 测试 Catalog（192.168.103.113:9010）',
   :dev_tenant_id
 )
 ON CONFLICT (tenant_id, catalog_name) WHERE deleted = 0 DO UPDATE
@@ -292,6 +300,7 @@ SET
   warehouse = EXCLUDED.warehouse,
   metastore_type = EXCLUDED.metastore_type,
   options = EXCLUDED.options,
+  status = EXCLUDED.status,
   description = EXCLUDED.description,
   updated_at = CURRENT_TIMESTAMP;
 
@@ -307,7 +316,7 @@ VALUES (
 CREATE CATALOG paimon WITH (
   'type' = 'paimon',
   'warehouse' = 's3://lakedata/paimon',
-  's3.endpoint' = 'http://192.168.103.113:9000',
+  's3.endpoint' = 'http://192.168.103.113:9010',
   's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
   's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
   's3.path.style.access' = 'true',
@@ -318,7 +327,7 @@ CREATE CATALOG paimon WITH (
 
 USE CATALOG paimon;
 $paimon_catalog$,
-  '外部 Paimon 测试 Catalog 变量：连接 192.168.103.113:9000。',
+  '外部 Paimon 测试 Catalog 变量：连接 192.168.103.113:9010。',
   :dev_tenant_id
 )
 ON CONFLICT (tenant_id, variable_name) WHERE deleted = 0 DO UPDATE
@@ -405,21 +414,6 @@ WHERE NOT EXISTS (
 -- ------------------------------------------------------------------------------
 -- StarRocks 连接
 -- ------------------------------------------------------------------------------
-UPDATE rf_starrocks_connection
-SET
-  fe_address = '192.168.103.201',
-  query_port = 9030,
-  username = 'root',
-  password = '@dakewe2022',
-  default_database = 'scm',
-  status = 'UNTESTED',
-  description = '测试 StarRocks 连接',
-  tenant_id = :dev_tenant_id,
-  updated_at = CURRENT_TIMESTAMP,
-  deleted = 0
-WHERE connection_name = 'starrocks'
-  AND tenant_id = :dev_tenant_id;
-
 INSERT INTO rf_starrocks_connection (
   connection_name,
   fe_address,
@@ -431,7 +425,7 @@ INSERT INTO rf_starrocks_connection (
   description,
   tenant_id
 )
-SELECT
+VALUES (
   'starrocks',
   '192.168.103.201',
   9030,
@@ -441,12 +435,16 @@ SELECT
   'UNTESTED',
   '测试 StarRocks 连接',
   :dev_tenant_id
-WHERE NOT EXISTS (
-  SELECT 1
-  FROM rf_starrocks_connection c
-  WHERE c.connection_name = 'starrocks'
-    AND c.tenant_id = :dev_tenant_id
-);
+)
+ON CONFLICT (tenant_id, connection_name) WHERE deleted = 0 DO UPDATE
+SET fe_address = EXCLUDED.fe_address,
+    query_port = EXCLUDED.query_port,
+    username = EXCLUDED.username,
+    password = EXCLUDED.password,
+    default_database = EXCLUDED.default_database,
+    status = EXCLUDED.status,
+    description = EXCLUDED.description,
+    updated_at = CURRENT_TIMESTAMP;
 
 -- ------------------------------------------------------------------------------
 -- Fluss 集群 / Topic

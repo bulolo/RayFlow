@@ -3,6 +3,7 @@ package com.rayflow.server.model.constants;
 public final class BuiltinResourceNames {
 
     public static final String DEFAULT_TENANT_SLUG = "default";
+    public static final String FLINK_RUNTIME = "内置";
     public static final String PAIMON_CATALOG = "rayflow-paimon";
     public static final String PAIMON_CATALOG_VARIABLE = "rayflow-paimon-catalog";
     public static final String LAKEHOUSE_WAREHOUSE_PREFIX = "lakehouse";

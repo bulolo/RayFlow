@@ -48,7 +48,6 @@ RAYFLOW_MYSQL_DRIVER_VERSION ?= 8.0.27
 RAYFLOW_FLINK_HADOOP_SHADED_VERSION ?= 2.8.3-10.0
 RAYFLOW_FLINK_LIB_DIR ?= deploy/docker/flink/custom-lib
 PREVIEW_CALLBACK_BASE_URL ?= http://host.docker.internal:3000
-PROD_FLINK_RUNTIME_NAME ?= standalone
 PROD_FLINK_REST_URL ?= http://192.168.103.230:8081
 PROD_FLINK_VERSION ?= 2.2.1
 AUTO_K8S_S3_ENDPOINT ?= 1
@@ -528,8 +527,8 @@ setup-prod: $(call setup_env_check,$(SETUP_PROD_TARGET))
 		exit 1; \
 	fi
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_PROD_TARGET)) | tail -n 1); \
-	$(call setup_compose,$(SETUP_PROD_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v runtime_name='"'"'$(PROD_FLINK_RUNTIME_NAME)'"'"' -v runtime_url='"'"'$(PROD_FLINK_REST_URL)'"'"' -v flink_version='"'"'$(PROD_FLINK_VERSION)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(PROD_SQL)"
-	@echo "✅ [RayFlow] 生产工作空间及资源已初始化 (目标: $(SETUP_PROD_TARGET))，运行时: $(PROD_FLINK_RUNTIME_NAME) ($(PROD_FLINK_REST_URL))"
+	$(call setup_compose,$(SETUP_PROD_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v runtime_url='"'"'$(PROD_FLINK_REST_URL)'"'"' -v flink_version='"'"'$(PROD_FLINK_VERSION)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(PROD_SQL)"
+	@echo "✅ [RayFlow] 生产工作空间及资源已初始化 (目标: $(SETUP_PROD_TARGET))，运行时: standalone ($(PROD_FLINK_REST_URL))"
 
 migrate-reset:
 	@echo "🧹 [RayFlow] Resetting dev workspace data..."

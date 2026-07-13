@@ -124,7 +124,7 @@ make prod-up
 make setup-prod
 ```
 
-`make setup-prod` 是幂等操作，会初始化 `prod` 生产工作空间及基础资源，并新增或更新 `standalone` Standalone Session 运行时和 `k8s` Kubernetes Application 运行时。`k8s` 运行时的 Namespace 与 ServiceAccount 均为 `flink`；Standalone 默认 REST 地址为 `http://192.168.103.230:8081`。可按需覆盖：
+`make setup-prod` 是幂等操作，会初始化 `prod` 生产工作空间及基础资源。生产环境固定包含平台级 `内置`、工作空间级 `standalone` 和 `k8s` 三个运行时。`k8s` 运行时的 Namespace 与 ServiceAccount 均为 `flink`；Standalone 默认 REST 地址为 `http://192.168.103.230:8081`，地址和版本可按需覆盖：
 
 两个 setup 命令均支持 `SETUP_TARGET=dev|prod`。例如，`make setup-prod SETUP_TARGET=dev` 会在开发数据库生成生产工作空间；`make setup-dev SETUP_TARGET=prod` 会在生产数据库生成开发调试数据。后者会污染生产业务数据，仅应在明确需要时执行。未指定目标时，`setup-dev` 默认使用开发环境，`setup-prod` 默认使用生产环境。
 
@@ -132,7 +132,6 @@ make setup-prod
 
 ```bash
 make setup-prod \
-  PROD_FLINK_RUNTIME_NAME=standalone \
   PROD_FLINK_REST_URL=http://192.168.103.230:8081 \
   PROD_FLINK_VERSION=2.2.1
 ```

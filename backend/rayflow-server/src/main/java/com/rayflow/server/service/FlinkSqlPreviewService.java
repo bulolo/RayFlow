@@ -6,6 +6,7 @@ import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.flink.client.FlinkErrorParser;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.config.properties.RayflowPreviewProperties;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.request.flink.FlinkSqlPreviewRequest;
 import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
@@ -27,7 +28,6 @@ public class FlinkSqlPreviewService {
 
     private static final int DEFAULT_PREVIEW_LIMIT = 50;
     private static final int MAX_PREVIEW_LIMIT = 200;
-    private static final String PREVIEW_CLUSTER_NAME = "内置运行时";
 
     private final ConcurrentHashMap<String, String> uploadedJarCache = new ConcurrentHashMap<>();
 
@@ -68,9 +68,9 @@ public class FlinkSqlPreviewService {
 
     private FlinkCluster resolvePreviewCluster() {
         try {
-            return flinkClusterService.getRequiredGlobalByName(PREVIEW_CLUSTER_NAME);
+            return flinkClusterService.getRequiredGlobalByName(BuiltinResourceNames.FLINK_RUNTIME);
         } catch (BusinessException e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到查询预览专用运行时: " + PREVIEW_CLUSTER_NAME);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到查询预览专用运行时: " + BuiltinResourceNames.FLINK_RUNTIME);
         }
     }
 

@@ -497,6 +497,7 @@ CREATE INDEX IF NOT EXISTS idx_flink_job_version_build_task
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_variable_tenant_name ON rf_variable(tenant_id, variable_name) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_paimon_catalog_tenant_name ON rf_paimon_catalog(tenant_id, catalog_name) WHERE deleted = 0;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_starrocks_connection_tenant_name ON rf_starrocks_connection(tenant_id, connection_name) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_node_key ON rf_scheduler_workflow_node(workflow_id, node_key) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_edge ON rf_scheduler_workflow_edge(workflow_id, from_node_key, to_node_key) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_variable ON rf_scheduler_workflow_variable(workflow_id, variable_key) WHERE deleted = 0;

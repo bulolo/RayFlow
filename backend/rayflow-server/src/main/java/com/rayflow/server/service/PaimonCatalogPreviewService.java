@@ -5,6 +5,7 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.config.properties.RayflowPaimonProperties;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.model.response.resource.PaimonTablePreviewResponse;
@@ -20,7 +21,6 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PaimonCatalogPreviewService {
 
-    private static final String BUILTIN_RUNTIME_NAME = "内置运行时";
     private static final int DEFAULT_PREVIEW_LIMIT = 100;
     private static final int MAX_PREVIEW_LIMIT = 200;
 
@@ -102,9 +102,9 @@ public class PaimonCatalogPreviewService {
 
     private FlinkCluster resolveGatewayRuntime() {
         try {
-            return flinkClusterService.getRequiredGlobalByName(BUILTIN_RUNTIME_NAME);
+            return flinkClusterService.getRequiredGlobalByName(BuiltinResourceNames.FLINK_RUNTIME);
         } catch (BusinessException e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到 Paimon 浏览专用内置运行时: " + BUILTIN_RUNTIME_NAME);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到 Paimon 浏览专用内置运行时: " + BuiltinResourceNames.FLINK_RUNTIME);
         }
     }
 

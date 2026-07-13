@@ -100,7 +100,6 @@ rayflow:
       initial-delay-ms: ${RAYFLOW_FLINK_K8S_CLEANUP_INITIAL_DELAY_MS:15000}
       scan-interval-ms: ${RAYFLOW_FLINK_K8S_CLEANUP_SCAN_INTERVAL_MS:10000}
     builtin-runtime:
-      name: ${RAYFLOW_BUILTIN_FLINK_RUNTIME_NAME:内置运行时}
       address: ${RAYFLOW_BUILTIN_FLINK_REST_URL:http://flink-jobmanager:8081}
       gateway-address: ${RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL:http://flink-sql-gateway:8083}
       version: ${RAYFLOW_BUILTIN_FLINK_VERSION:2.2.1}

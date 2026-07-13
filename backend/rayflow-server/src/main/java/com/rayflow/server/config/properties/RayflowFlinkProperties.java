@@ -29,7 +29,6 @@ public record RayflowFlinkProperties(
     }
 
     public record BuiltinRuntime(
-            String name,
             String address,
             String gatewayAddress,
             String version,

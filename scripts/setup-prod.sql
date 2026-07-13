@@ -111,6 +111,111 @@ SET variable_value = EXCLUDED.variable_value,
     updated_at = CURRENT_TIMESTAMP;
 
 -- ------------------------------------------------------------------------------
+-- 外部 Paimon 生产环境
+-- 与系统内置 rayflow-paimon Catalog 分离，连接独立生产 S3 服务。
+-- ------------------------------------------------------------------------------
+
+INSERT INTO rf_paimon_catalog (
+  catalog_name,
+  warehouse,
+  metastore_type,
+  options,
+  status,
+  description,
+  tenant_id
+)
+VALUES (
+  'paimon',
+  's3://lakedata/paimon',
+  'filesystem',
+  '{
+    "type": "paimon",
+    "s3.endpoint": "http://192.168.3.162:9010",
+    "s3.access-key": "Uz1iKeHi0sUpwbKpXHLc",
+    "s3.secret-key": "mGpL8vBvWmLfK8Z2mAUqPp70UQ4cozh5RrFFHqIK",
+    "s3.path.style.access": "true",
+    "fs.s3a.connection.timeout": "600",
+    "fs.s3a.connection.maximum": "800"
+  }',
+  'ACTIVE',
+  '外部 Paimon 生产 Catalog（192.168.3.162:9010）',
+  :prod_tenant_id
+)
+ON CONFLICT (tenant_id, catalog_name) WHERE deleted = 0 DO UPDATE
+SET warehouse = EXCLUDED.warehouse,
+    metastore_type = EXCLUDED.metastore_type,
+    options = EXCLUDED.options,
+    status = EXCLUDED.status,
+    description = EXCLUDED.description,
+    updated_at = CURRENT_TIMESTAMP;
+
+INSERT INTO rf_variable (
+  variable_name,
+  variable_value,
+  description,
+  tenant_id
+)
+VALUES (
+  'paimon-catalog',
+  $paimon_catalog$
+CREATE CATALOG paimon WITH (
+  'type' = 'paimon',
+  'warehouse' = 's3://lakedata/paimon',
+  's3.endpoint' = 'http://192.168.3.162:9010',
+  's3.access-key' = 'Uz1iKeHi0sUpwbKpXHLc',
+  's3.secret-key' = 'mGpL8vBvWmLfK8Z2mAUqPp70UQ4cozh5RrFFHqIK',
+  'fs.s3a.connection.timeout' = '600',
+  's3.path.style.access' = 'true',
+  'fs.s3a.connection.maximum' = '800'
+);
+
+USE CATALOG paimon;
+$paimon_catalog$,
+  '外部 Paimon 生产 Catalog 变量：连接 192.168.3.162:9010。',
+  :prod_tenant_id
+)
+ON CONFLICT (tenant_id, variable_name) WHERE deleted = 0 DO UPDATE
+SET variable_value = EXCLUDED.variable_value,
+    description = EXCLUDED.description,
+    updated_at = CURRENT_TIMESTAMP;
+
+-- ------------------------------------------------------------------------------
+-- StarRocks 生产连接
+-- ------------------------------------------------------------------------------
+
+INSERT INTO rf_starrocks_connection (
+  connection_name,
+  fe_address,
+  query_port,
+  username,
+  password,
+  default_database,
+  status,
+  description,
+  tenant_id
+)
+VALUES (
+  'starrocks',
+  '192.168.3.201',
+  19030,
+  'lab',
+  'oWqzD8G3md',
+  'scm',
+  'UNTESTED',
+  '生产 StarRocks 连接',
+  :prod_tenant_id
+)
+ON CONFLICT (tenant_id, connection_name) WHERE deleted = 0 DO UPDATE
+SET fe_address = EXCLUDED.fe_address,
+    query_port = EXCLUDED.query_port,
+    username = EXCLUDED.username,
+    password = EXCLUDED.password,
+    default_database = EXCLUDED.default_database,
+    status = EXCLUDED.status,
+    description = EXCLUDED.description,
+    updated_at = CURRENT_TIMESTAMP;
+
+-- ------------------------------------------------------------------------------
 -- 模型提供商
 -- ------------------------------------------------------------------------------
 
@@ -183,7 +288,7 @@ SET
   description = 'make setup-prod 初始化的生产 Standalone Session 运行时',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
-WHERE cluster_name = :'runtime_name'
+WHERE cluster_name = 'standalone'
   AND tenant_id = :prod_tenant_id;
 
 INSERT INTO rf_flink_cluster (
@@ -200,7 +305,7 @@ INSERT INTO rf_flink_cluster (
   tenant_id
 )
 SELECT
-  :'runtime_name',
+  'standalone',
   'standalone',
   'session',
   :'runtime_url',
@@ -214,7 +319,7 @@ SELECT
 WHERE NOT EXISTS (
   SELECT 1
   FROM rf_flink_cluster
-  WHERE cluster_name = :'runtime_name'
+  WHERE cluster_name = 'standalone'
     AND tenant_id = :prod_tenant_id
 );
 

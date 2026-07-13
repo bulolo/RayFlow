@@ -6,6 +6,7 @@ import com.rayflow.flink.client.FlinkErrorParser;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.config.properties.RayflowPreviewProperties;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.request.flink.FlinkSqlValidateRequest;
 import com.rayflow.server.model.response.flink.FlinkSqlValidateResponse;
@@ -64,7 +65,7 @@ public class FlinkSqlValidationService {
     }
 
     private FlinkCluster resolvePreviewCluster() {
-        return flinkClusterService.getRequiredGlobalByName("内置运行时");
+        return flinkClusterService.getRequiredGlobalByName(BuiltinResourceNames.FLINK_RUNTIME);
     }
 
     private FlinkSqlValidateResponse invalid(String message, int line, int column, int statementCount) {

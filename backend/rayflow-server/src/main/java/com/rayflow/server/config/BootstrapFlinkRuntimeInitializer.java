@@ -1,6 +1,7 @@
 package com.rayflow.server.config;
 
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.service.FlinkClusterService;
@@ -25,14 +26,14 @@ public class BootstrapFlinkRuntimeInitializer implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         RayflowFlinkProperties.BuiltinRuntime builtinRuntime = flinkProperties.builtinRuntime();
         FlinkCluster runtime = flinkClusterService.lambdaQuery()
-                .eq(FlinkCluster::getClusterName, builtinRuntime.name())
+                .eq(FlinkCluster::getClusterName, BuiltinResourceNames.FLINK_RUNTIME)
                 .eq(FlinkCluster::getClusterScope, PLATFORM_SCOPE)
                 .last("LIMIT 1")
                 .one();
 
         if (runtime == null) {
             runtime = new FlinkCluster();
-            runtime.setClusterName(builtinRuntime.name());
+            runtime.setClusterName(BuiltinResourceNames.FLINK_RUNTIME);
             runtime.setClusterScope(PLATFORM_SCOPE);
             runtime.setTenantId(null);
         }
@@ -56,7 +57,7 @@ public class BootstrapFlinkRuntimeInitializer implements ApplicationRunner {
 
         if (runtime.getId() == null) {
             flinkClusterService.save(runtime);
-            log.info("Built-in Flink runtime created: {}", builtinRuntime.name());
+            log.info("Built-in Flink runtime created: {}", BuiltinResourceNames.FLINK_RUNTIME);
         } else {
             flinkClusterService.updateById(runtime);
         }
