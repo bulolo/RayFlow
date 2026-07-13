@@ -11,6 +11,8 @@ services:
       - ./backend:/app
       - m2:/root/.m2
       - ${RAYFLOW_KUBECONFIG_DIR:-${HOME}/.kube}:/root/.kube:ro
+      # Reuse internal host mappings required by the mounted kubeconfig.
+      - /etc/hosts:/etc/hosts:ro
     environment:
       RAYFLOW_WORKER_URL: http://worker:8090
     env_file:
