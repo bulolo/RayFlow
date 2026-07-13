@@ -184,13 +184,20 @@ services:
       - "bash"
       - "-c"
       - |
-        find /opt/rayflow/flink-lib -type f -name '*.jar' -exec cp {} /opt/flink/lib/ \; &&
-        mkdir -p /opt/flink/plugins/s3-fs-hadoop &&
-        cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/ 2>/dev/null || true &&
+        set -e
+        find /opt/rayflow/flink-lib -type f -name '*.jar' -exec cp -t /opt/flink/lib/ {} +
+        mkdir -p /opt/flink/plugins/s3-fs-hadoop
+        cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/ 2>/dev/null || true
         /opt/flink/bin/jobmanager.sh start-foreground &
         /opt/flink/bin/taskmanager.sh start-foreground &
         /opt/flink/bin/sql-gateway.sh start-foreground &
         wait -n
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8081/overview >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     environment:
       - |
         FLINK_PROPERTIES=
