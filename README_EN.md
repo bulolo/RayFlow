@@ -142,14 +142,21 @@ make setup-prod
 
 `make setup-prod` idempotently creates the `prod` workspace and its base resources, the `standalone` runtime at `http://192.168.103.230:8081`, and the `k8s` Kubernetes Application runtime using `flink` for both Namespace and ServiceAccount. For later releases, update `RAYFLOW_IMAGE_TAG` and run `make prod-upgrade`.
 
-To create the same production workspace in the development PostgreSQL instance for debugging, start the development stack and explicitly select it:
+Both setup commands accept an explicit destination. By default, `setup-dev` writes to development PostgreSQL and `setup-prod` writes to production PostgreSQL:
 
 ```bash
+# Local debugging: write both data sets to development PostgreSQL
 make dev-up
+make setup-dev SETUP_TARGET=dev
 make setup-prod SETUP_TARGET=dev
+
+# Production deployment: write both data sets to production PostgreSQL
+make prod-up
+make setup-dev SETUP_TARGET=prod
+make setup-prod SETUP_TARGET=prod
 ```
 
-Without `SETUP_TARGET`, the command always uses `deploy/.env` and the production Compose stack.
+`setup-dev SETUP_TARGET=prod` writes debugging data to the production database and should only be used intentionally.
 
 ---
 

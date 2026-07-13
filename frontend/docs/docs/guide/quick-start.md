@@ -40,6 +40,7 @@ make dev-up
 
 ```bash
 make setup-dev
+make setup-prod SETUP_TARGET=dev
 ```
 
 系统启动后已经具备：
@@ -51,7 +52,7 @@ make setup-dev
 - `learning-paimon-insert-overwrite` Paimon `INSERT OVERWRITE` 对照作业。
 - `learning-paimon-ods-dwd-dws` 三节点 ODS -> DWD -> DWS 调度学习工作流。
 
-`make setup-dev` 只用于继续写入本地调试运行时、测试连接和压测/迁移验证数据。
+`make setup-dev` 用于写入本地调试运行时、测试连接和压测/迁移验证数据；`make setup-prod SETUP_TARGET=dev` 可在同一开发 PostgreSQL 中生成生产工作空间用于调试。
 
 开发默认账号：
 

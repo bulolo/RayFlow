@@ -126,7 +126,7 @@ make setup-prod
 
 `make setup-prod` 是幂等操作，会初始化 `prod` 生产工作空间及基础资源，并新增或更新 `standalone` Standalone Session 运行时和 `k8s` Kubernetes Application 运行时。`k8s` 运行时的 Namespace 与 ServiceAccount 均为 `flink`；Standalone 默认 REST 地址为 `http://192.168.103.230:8081`。可按需覆盖：
 
-需要在开发数据库中生成生产工作空间进行调试时，可执行 `make setup-prod SETUP_TARGET=dev`。该模式使用 `backend/.env` 和开发 Compose；默认模式仍只使用 `deploy/.env` 和生产 Compose。
+两个 setup 命令均支持 `SETUP_TARGET=dev|prod`。例如，`make setup-prod SETUP_TARGET=dev` 会在开发数据库生成生产工作空间；`make setup-dev SETUP_TARGET=prod` 会在生产数据库生成开发调试数据。后者会污染生产业务数据，仅应在明确需要时执行。未指定目标时，`setup-dev` 默认使用开发环境，`setup-prod` 默认使用生产环境。
 
 ```bash
 make setup-prod \
@@ -150,7 +150,7 @@ cp deploy/.env deploy/.env.before-upgrade
 make prod-upgrade
 ```
 
-`make prod-upgrade` 会拉取锁定版本、更新容器、清理孤立服务，并等待所有健康检查通过。数据库结构由后端启动时的 Flyway 自动升级；不要在生产执行 `make setup-dev`。
+`make prod-upgrade` 会拉取锁定版本、更新容器、清理孤立服务，并等待所有健康检查通过。数据库结构由后端启动时的 Flyway 自动升级；生产环境默认不要写入开发调试数据，只有明确需要时才执行 `make setup-dev SETUP_TARGET=prod`。
 
 如果生产使用外部 S3/MinIO/RustFS，可以移除 Compose 内置 RustFS 服务，但 Bucket 需要提前创建。
 

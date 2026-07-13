@@ -21,18 +21,18 @@
 DEV_COMPOSE := docker compose --env-file backend/.env -f docker-compose.dev.yml
 PROD_COMPOSE := docker compose --env-file deploy/.env -f deploy/docker-compose.yml
 STATIC_COMPOSE := docker compose --env-file deploy/.env -f deploy/docker-compose.static.yml
-SETUP_TARGET ?= prod
-ifeq ($(SETUP_TARGET),dev)
-SETUP_PROD_COMPOSE := $(DEV_COMPOSE)
-SETUP_PROD_ENV_FILE := backend/.env
-SETUP_PROD_ENV_CHECK := check-dev-env
-else ifeq ($(SETUP_TARGET),prod)
-SETUP_PROD_COMPOSE := $(PROD_COMPOSE)
-SETUP_PROD_ENV_FILE := deploy/.env
-SETUP_PROD_ENV_CHECK := check-prod-env
-else
+SETUP_TARGET ?=
+ifneq ($(strip $(SETUP_TARGET)),)
+ifeq ($(filter $(SETUP_TARGET),dev prod),)
 $(error SETUP_TARGET 仅支持 dev 或 prod，当前值: $(SETUP_TARGET))
 endif
+endif
+setup_target = $(if $(strip $(SETUP_TARGET)),$(strip $(SETUP_TARGET)),$(1))
+setup_compose = $(if $(filter dev,$(1)),$(DEV_COMPOSE),$(PROD_COMPOSE))
+setup_env_file = $(if $(filter dev,$(1)),backend/.env,deploy/.env)
+setup_env_check = $(if $(filter dev,$(1)),check-dev-env,check-prod-env)
+SETUP_DEV_TARGET = $(call setup_target,dev)
+SETUP_PROD_TARGET = $(call setup_target,prod)
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 DEV_SQL ?= scripts/setup-dev.sql
 PROD_SQL ?= scripts/setup-prod.sql
@@ -127,7 +127,7 @@ help:
 	@echo "  make init-system-artifacts 同步系统必要 Artifact 到对象存储"
 	@echo "  make setup-dev          初始化开发工作空间数据"
 	@echo "  make setup-prod         初始化生产工作空间、基础资源和运行时"
-	@echo "  make setup-prod SETUP_TARGET=dev 在开发数据库中生成生产数据用于调试"
+	@echo "  make setup-{dev,prod} SETUP_TARGET={dev,prod} 指定数据写入目标"
 	@echo "  make migrate-streampark-jobs 迁移 StreamPark batch/stream 标签作业到开发作业 (默认真实写入；DRY_RUN=1 预览)"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
@@ -510,24 +510,28 @@ init: init-system-artifacts
 init-system-artifacts:
 	@bash scripts/init_system_artifacts.sh
 
-setup-dev:
-	@echo "🧪 [RayFlow] 正在初始化开发工作空间数据..."
-	@if ! $(DEV_COMPOSE) ps --status running --services | grep -q '^postgres$$'; then \
-		echo "❌ [RayFlow] Postgres 未运行，请先执行 make dev-up 或 make dev-rebuild"; \
+setup-dev: $(call setup_env_check,$(SETUP_DEV_TARGET))
+	@echo "🧪 [RayFlow] 正在初始化开发工作空间数据 (目标: $(SETUP_DEV_TARGET))..."
+	@if ! $(call setup_compose,$(SETUP_DEV_TARGET)) ps --status running --services | grep -q '^postgres$$'; then \
+		if [ "$(SETUP_DEV_TARGET)" = "dev" ]; then \
+			echo "❌ [RayFlow] 开发 Postgres 未运行，请先执行 make dev-up 或 make dev-rebuild"; \
+		else \
+			echo "❌ [RayFlow] 生产 Postgres 未运行，请先执行 make prod-up 或 make prod-upgrade"; \
+		fi; \
 		exit 1; \
 	fi
 	@if [ ! -f "$(DEV_SQL)" ]; then \
 		echo "❌ [RayFlow] 未找到 SQL 文件: $(DEV_SQL)"; \
 		exit 1; \
 	fi
-	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' backend/.env | tail -n 1); \
-	$(DEV_COMPOSE) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -U rayflow -d rayflow' < "$(DEV_SQL)"
-	@echo "✅ [RayFlow] 开发工作空间数据已初始化"
+	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_DEV_TARGET)) | tail -n 1); \
+	$(call setup_compose,$(SETUP_DEV_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(DEV_SQL)"
+	@echo "✅ [RayFlow] 开发工作空间数据已初始化 (目标: $(SETUP_DEV_TARGET))"
 
-setup-prod: $(SETUP_PROD_ENV_CHECK)
-	@echo "🏭 [RayFlow] 正在初始化生产工作空间、基础资源和运行时 (目标: $(SETUP_TARGET))..."
-	@if ! $(SETUP_PROD_COMPOSE) ps --status running --services | grep -q '^postgres$$'; then \
-		if [ "$(SETUP_TARGET)" = "dev" ]; then \
+setup-prod: $(call setup_env_check,$(SETUP_PROD_TARGET))
+	@echo "🏭 [RayFlow] 正在初始化生产工作空间、基础资源和运行时 (目标: $(SETUP_PROD_TARGET))..."
+	@if ! $(call setup_compose,$(SETUP_PROD_TARGET)) ps --status running --services | grep -q '^postgres$$'; then \
+		if [ "$(SETUP_PROD_TARGET)" = "dev" ]; then \
 			echo "❌ [RayFlow] 开发 Postgres 未运行，请先执行 make dev-up 或 make dev-rebuild"; \
 		else \
 			echo "❌ [RayFlow] 生产 Postgres 未运行，请先执行 make prod-up 或 make prod-upgrade"; \
@@ -538,9 +542,9 @@ setup-prod: $(SETUP_PROD_ENV_CHECK)
 		echo "❌ [RayFlow] 未找到 SQL 文件: $(PROD_SQL)"; \
 		exit 1; \
 	fi
-	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(SETUP_PROD_ENV_FILE) | tail -n 1); \
-	$(SETUP_PROD_COMPOSE) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v runtime_name='"'"'$(PROD_FLINK_RUNTIME_NAME)'"'"' -v runtime_url='"'"'$(PROD_FLINK_REST_URL)'"'"' -v flink_version='"'"'$(PROD_FLINK_VERSION)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(PROD_SQL)"
-	@echo "✅ [RayFlow] 生产工作空间及资源已初始化 (目标: $(SETUP_TARGET))，运行时: $(PROD_FLINK_RUNTIME_NAME) ($(PROD_FLINK_REST_URL))"
+	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_PROD_TARGET)) | tail -n 1); \
+	$(call setup_compose,$(SETUP_PROD_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v runtime_name='"'"'$(PROD_FLINK_RUNTIME_NAME)'"'"' -v runtime_url='"'"'$(PROD_FLINK_REST_URL)'"'"' -v flink_version='"'"'$(PROD_FLINK_VERSION)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(PROD_SQL)"
+	@echo "✅ [RayFlow] 生产工作空间及资源已初始化 (目标: $(SETUP_PROD_TARGET))，运行时: $(PROD_FLINK_RUNTIME_NAME) ($(PROD_FLINK_REST_URL))"
 
 migrate-reset:
 	@echo "🧹 [RayFlow] Resetting dev workspace data..."
