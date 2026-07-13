@@ -17,6 +17,7 @@ rayflow-server
         +-- Paimon Java API   Catalog、库表、Schema、表定义、文件浏览
         +-- StarRocks JDBC    库表浏览、预览、分区和物化视图操作
         +-- Fluss             集群和 Topic 资源管理
+        +-- worker (DinD)     K8s Application 镜像构建，http://worker:8090
 ```
 
 ## 前端
@@ -44,8 +45,8 @@ RayFlow 使用 Flyway 管理数据库结构。
 
 规则：
 
-- `V0.0.2__init_schema.sql` 作为初始化 schema。
-- `V0.0.3__changes.sql` 等版本文件承载对应分支的结构变更。
+- `V0.0.1__init_schema.sql` 作为初始化 schema。
+- `V0.0.2__changes.sql` 等版本文件承载对应分支的结构变更。
 - `scripts/setup-dev.sql` 只维护本地开发数据，不承载 DDL。
 - `make migration-verify` 校验迁移规范。
 

@@ -2,22 +2,25 @@
 
 # RayFlow
 
-**企业级 Flink SQL/JAR 流批一体开发、资源管理与任务调度平台**
+**下一代湖流平台 · Streaming Lakehouse 控制层**
 
-RayFlow 面向 Flink 作业研发与运维场景，提供开发作业、运行时托管、资源中心、配置中心、Paimon/StarRocks 浏览、工作流编排和执行审计能力。当前主线聚焦 Flink `2.x`，支持 Standalone Session 与 K8s Operator Application 两类运行闭环。项目内置 Docker 开发环境，默认集成 PostgreSQL、Redis、RustFS、Flink、Admin 控制台、Docs 文档站和 Nginx 网关。
+实时流入湖，毫秒可查，全链路可治。
 
+RayFlow 是以 **Apache Flink + Apache Paimon + Apache Fluss + Flink Kubernetes Operator** 为核心的湖流（Streaming Lakehouse）控制层，让数据在流入湖的瞬间即可被查询、被编排、被治理。平台提供 Flink SQL/JAR 开发运维、湖仓深度浏览、资源中心、工作流编排和执行审计的一体化能力，支持 Standalone Session 与 K8s Operator Application 两类运行闭环，内置 Docker-in-Docker Worker 完成 K8s 镜像构建全流程。
+
+[![Flink](https://img.shields.io/badge/Flink-2.2.1-E6522E?logo=apache-flink)](https://flink.apache.org/)
+[![Paimon](https://img.shields.io/badge/Paimon-1.4.2-0B7285)](https://paimon.apache.org/)
+[![Fluss](https://img.shields.io/badge/Fluss-Incubating-FF6B35)](https://fluss.apache.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3.6-6DB33F?logo=spring-boot)](https://spring.io/)
 [![Java](https://img.shields.io/badge/Java-17-007396?logo=openjdk)](https://openjdk.org/)
 [![Next.js](https://img.shields.io/badge/Next.js-16.1.6-000000?logo=next.js)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.2-61DAFB?logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript)](https://www.typescriptlang.org/)
-[![Flink](https://img.shields.io/badge/Flink-2.2.1-E6522E?logo=apache-flink)](https://flink.apache.org/)
-[![Paimon](https://img.shields.io/badge/Paimon-1.4.2-0B7285)](https://paimon.apache.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql)](https://www.postgresql.org/)
 
 [English](./README_EN.md) | 简体中文
 
-[控制台](http://localhost:8080) | [文档中心](http://localhost:8003) | [Flink UI](http://localhost:8081) | [RustFS Console](http://localhost:9001)
+[官网](https://rayflow.bulolo.cn) | [控制台](http://localhost:8080) | [文档中心](http://localhost:8003)
 
 <p>
   <a href="https://github.com/bulolo/RayFlow">
@@ -28,6 +31,27 @@ RayFlow 面向 Flink 作业研发与运维场景，提供开发作业、运行�
 **如果 RayFlow 对你有帮助，请点击右上角 Star 支持一下。**
 
 </div>
+
+---
+
+## 品牌故事
+
+### 定义：什么是湖流平台
+
+> **湖流（Lake-Stream）**：以 Streaming Lakehouse 为核心范式，将实时流处理的速度与数据湖的规模深度融合，使数据在流入湖的瞬间即可被查询、被治理、被编排的新一代数据基础设施形态。
+
+RayFlow 是为这个范式而生的控制层。
+
+### 起源：一条光线穿透湖面
+
+**Ray** 是一束穿透的光——有方向，有速度，可追踪。  
+**Flow** 是湖面下的水流——有深度，有规模，有持续性。
+
+当光线（实时流）穿透湖面（Lakehouse），发生的不是冲突，而是折射与融合：流在湖里留下轨迹，湖因流而获得了实时的生命力。
+
+这就是 RayFlow 的核心意象——
+
+**光速的流，湖量的存，一体的治。**
 
 ---
 

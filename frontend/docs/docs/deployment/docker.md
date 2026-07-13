@@ -4,7 +4,7 @@ RayFlow 提供开发 Compose 和生产 Compose 两套入口。
 
 | 文件 | 用途 |
 | --- | --- |
-| `docker-compose.dev.yml` | 本地开发环境。默认启动 backend、admin、docs、nginx、postgres、redis、rustfs、flink。 |
+| `docker-compose.dev.yml` | 本地开发环境。默认启动 backend、worker、admin、docs、nginx、postgres、redis、rustfs、flink。 |
 | `deploy/docker-compose.yml` | 生产部署模板。 |
 
 ## 开发环境
@@ -29,6 +29,7 @@ make dev-up-website
 | Backend | `rayflow_backend_dev` | `http://localhost:3000` |
 | Admin | `rayflow_admin_dev` | 通过 Nginx 访问 |
 | Docs | `rayflow_docs_dev` | `http://localhost:8003` |
+| Worker（内部） | `rayflow_worker_dev` | `http://localhost:8090`（仅 Backend 调用） |
 | PostgreSQL | `rayflow_postgres_dev` | `localhost:5433` |
 | Redis | `rayflow_redis_dev` | `localhost:6379` |
 | RustFS | `rayflow_rustfs_dev` | API `localhost:9000` / Console `localhost:9001` |

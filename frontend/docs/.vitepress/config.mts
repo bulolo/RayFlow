@@ -4,7 +4,7 @@ import pkg from '../package.json' with { type: 'json' }
 export default defineConfig({
   srcDir: 'docs',
   title: 'RayFlow 文档',
-  description: 'RayFlow 企业级 Flink 流批一体开发运维、资源管理与任务调度平台文档',
+  description: 'RayFlow 下一代湖流平台 · Flink + Paimon + Fluss + Flink Kubernetes Operator 流批一体开发运维控制层文档',
   lang: 'zh-CN',
   head: [['link', { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }]],
 
@@ -79,7 +79,7 @@ export default defineConfig({
     ],
 
     footer: {
-      message: 'Released under the Apache 2.0 License.',
+      message: 'Released under the RayFlow License (Apache 2.0 with brand restrictions).',
       copyright: 'Copyright © 2026 RayFlow Team',
     },
 

@@ -3,7 +3,7 @@ layout: home
 
 hero:
   name: "RayFlow"
-  text: "企业级 Flink 流批一体开发运维平台"
+  text: "下一代湖流平台 · Streaming Lakehouse 控制层"
   tagline: 面向 Apache Flink、Apache Paimon、StarRocks 与 Apache Fluss，提供作业开发、运行运维、资源浏览、任务编排、配置中心和执行审计的一体化控制台。
   image:
     src: /logo.svg
@@ -20,27 +20,102 @@ hero:
       link: /deployment/docker
 
 features:
-  - icon: 🧩
-    title: 开发运维闭环
+  - title: 开发运维闭环
     details: Flink SQL/JAR 作业开发、变量替换、SQL 校验、格式化、预览、提交、状态追踪与 Flink UI 跳转在同一页面完成。
-  - icon: 🗂️
-    title: 资源中心
+  - title: 资源中心
     details: 统一管理 Flink 运行时、Paimon Catalog、StarRocks 数据源、Fluss 集群和 Flink JAR 资源。
-  - icon: 🧭
-    title: 任务调度
+  - title: 任务调度
     details: 以开发运维中的 Flink 作业为原子节点，使用 DAG 串行编排批处理链路，并提供执行记录和日志审计。
-  - icon: 🔎
-    title: 湖仓与数仓浏览
+  - title: 湖仓与数仓浏览
     details: Paimon 支持库表、Schema、表定义、快照、manifest、index 和文件浏览；StarRocks 支持库表、分区、预览和物化视图操作。
-  - icon: 🛡️
-    title: 多租户管理
+  - title: 多租户管理
     details: 超级管理员跨租户管理，租户管理员维护组织内用户、资源、配置和权限边界。
-  - icon: 🛠️
-    title: 工程规范
+  - title: 工程规范
     details: Flyway 管理数据库迁移，OpenAPI 生成前端 SDK，Makefile 收口启动、检查、格式化、依赖准备和测试数据初始化。
 ---
 
+<script setup>
+import { ref, onMounted } from 'vue'
+
+const links = ref({
+  admin: 'https://rayflow.bulolo.cn',
+  docs: 'https://docs.rayflow.bulolo.cn',
+  github: 'https://github.com/bulolo/RayFlow'
+})
+
+onMounted(() => {
+  if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+    links.value = {
+      admin: 'http://localhost:8080',
+      docs: 'http://localhost:8003',
+      github: 'https://github.com/bulolo/RayFlow'
+    }
+  }
+})
+</script>
+
 <div class="home-content">
+
+## 快速启动
+
+<div class="code-block-wrapper">
+
+::: code-group
+
+```bash [开发环境]
+git clone https://github.com/bulolo/RayFlow.git
+cd RayFlow
+
+# 准备 Flink/Paimon 依赖（首次）
+make setup-flink-paimon
+
+# 启动全栈开发环境
+make dev-up
+```
+
+```bash [生产部署]
+git clone https://github.com/bulolo/RayFlow.git
+cd RayFlow
+
+make prod-init
+# 检查 deploy/.env 中的镜像版本与密钥
+make prod-up
+make setup-prod
+```
+
+:::
+
+</div>
+
+<div class="service-grid">
+  <a :href="links.admin" class="service-item" target="_blank">
+    <div class="icon-box">
+      <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>
+    </div>
+    <div class="service-info">
+      <strong>Admin 控制台</strong>
+      <span>{{ links.admin.replace('https://', '').replace('http://', '') }}</span>
+    </div>
+  </a>
+  <a :href="links.docs" class="service-item" target="_blank">
+    <div class="icon-box">
+      <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
+    </div>
+    <div class="service-info">
+      <strong>文档中心</strong>
+      <span>{{ links.docs.replace('https://', '').replace('http://', '') }}</span>
+    </div>
+  </a>
+  <a :href="links.github" class="service-item" target="_blank">
+    <div class="icon-box">
+      <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+    </div>
+    <div class="service-info">
+      <strong>GitHub</strong>
+      <span>bulolo/RayFlow</span>
+    </div>
+  </a>
+</div>
 
 ## 技术栈
 
@@ -64,6 +139,11 @@ features:
     <img class="no-zoom" src="/tech-logos/fluss-icon.svg" alt="Apache Fluss">
     <strong>Apache Fluss</strong>
     <span>湖流一体实时数据通道方向，提供集群登记与 Topic 管理入口。</span>
+  </a>
+  <a class="tech-stack-card" href="https://github.com/apache/flink-kubernetes-operator" target="_blank">
+    <img class="no-zoom" src="/tech-logos/kubernetes.svg" alt="Flink Kubernetes Operator">
+    <strong>Flink K8s Operator</strong>
+    <span>K8s Application 运行闭环，支持镜像发布、FlinkDeployment、Savepoint、诊断和资源回收。</span>
   </a>
 </div>
 
@@ -144,14 +224,6 @@ features:
   </figure>
 </div>
 
-## 建议阅读路径
-
-1. 从 [快速开始](/guide/quick-start) 启动本地环境并初始化测试数据。
-2. 阅读 [控制台总览](/guide/admin-console)，了解页面入口和基础操作。
-3. 阅读 [开发运维](/guide/flink-submission)，掌握 SQL/JAR 作业生命周期。
-4. 阅读 [资源中心](/guide/resource-center)，配置 Paimon、StarRocks、Flink 和 JAR 资源。
-5. 阅读 [任务调度](/guide/scheduler)，用 DAG 编排多个 Flink 批任务。
-
 </div>
 
 <style>
@@ -170,9 +242,72 @@ features:
   padding-bottom: 0.55rem;
 }
 
+.code-block-wrapper {
+  margin-bottom: 1.5rem;
+}
+
+.service-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.service-item {
+  display: flex;
+  align-items: center;
+  padding: 1rem;
+  background: var(--vp-c-bg-soft);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  text-decoration: none !important;
+  transition: all 0.2s ease;
+}
+
+.service-item:hover {
+  transform: translateY(-2px);
+  background: var(--vp-c-bg-elv);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+}
+
+.icon-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--vp-c-brand-soft);
+  border-radius: 8px;
+  margin-right: 0.75rem;
+  color: var(--vp-c-brand-1);
+  flex-shrink: 0;
+}
+
+.service-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.service-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.service-info strong {
+  color: var(--vp-c-text-1);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.service-info span {
+  color: var(--vp-c-text-2);
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.8rem;
+}
+
 .tech-stack-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(5, 1fr);
   gap: 1rem;
 }
 
@@ -180,7 +315,7 @@ features:
   display: flex;
   min-height: 210px;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 0.85rem;
   padding: 1.25rem;
   border: 1px solid var(--vp-c-divider);
@@ -205,6 +340,7 @@ features:
 }
 
 .tech-stack-card span {
+  flex: 1;
   color: var(--vp-c-text-2);
   font-size: 0.92rem;
   line-height: 1.65;

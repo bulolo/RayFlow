@@ -62,7 +62,7 @@ const dashboardTabs: DashboardTab[] = [
     id: 'overview',
     label: '控制台看板',
     screenshot: '/screenshots/8.png',
-    url: 'http://localhost:8080/overview',
+    url: siteConfig.adminBaseUrl,
     icon: Monitor,
     caption: '一站式汇总作业运行状态、集群资源水位以及近期的工作流调度实例。',
     highlights: ['作业状态分布仪表盘', 'CPU/内存健康状态雷达', '近期调度链路追踪'],
@@ -89,7 +89,7 @@ const dashboardTabs: DashboardTab[] = [
     id: 'paimon',
     label: 'Paimon 湖仓浏览',
     screenshot: '/screenshots/4.png',
-    url: 'http://localhost:8080/resources/paimon',
+    url: `${siteConfig.adminBaseUrl}/resource-center`,
     icon: Database,
     caption: '免 SQL 可视化探照。直观展开 Catalog 元数据、查看快照 (Snapshots)、Manifest 文件及具体数据。',
     highlights: ['Catalog 挂载与分层结构', '快照及文件索引物理分析', '数据内容秒级检索'],
@@ -98,7 +98,7 @@ const dashboardTabs: DashboardTab[] = [
     id: 'starrocks',
     label: 'StarRocks 浏览',
     screenshot: '/screenshots/6.png',
-    url: 'http://localhost:8080/resources/starrocks',
+    url: `${siteConfig.adminBaseUrl}/resource-center`,
     icon: Layers,
     caption: 'StarRocks 实时数仓浏览。查看表 Schema 结构、分区冷热状态以及即席查询调试。',
     highlights: ['分区状态透视', '即席 SQL 命令执行窗口', '物化视图健康检查'],
@@ -109,14 +109,14 @@ const dashboardTabs: DashboardTab[] = [
     screenshot: '/screenshots/5.png',
     url: 'http://localhost:8080/scheduler',
     icon: GitBranch,
-    caption: '专为 Flink 任务构建 of DAG 任务调度层。按依赖异步串行调度，具备执行记录与审计。',
+    caption: '专为 Flink 任务构建的 DAG 任务调度层。按依赖异步串行调度，具备执行记录与审计。',
     highlights: ['DAG 工作流有向无环图', '节点执行日志抓取', '错误回溯与状态审计'],
   },
   {
     id: 'resources',
     label: '资源中心',
     screenshot: '/screenshots/3.png',
-    url: 'http://localhost:8080/resources',
+    url: `${siteConfig.adminBaseUrl}/resource-center`,
     icon: Server,
     caption: '集中托管 Flink 运行时、Paimon Catalog、StarRocks 实例、JAR 资源等核心外部资产。',
     highlights: ['Flink 运行时热插拔', '外部 JAR 资源统一同步', '连接池连通性一键测试'],
@@ -125,7 +125,7 @@ const dashboardTabs: DashboardTab[] = [
     id: 'settings',
     label: '配置与多租户',
     screenshot: '/screenshots/7.png',
-    url: 'http://localhost:8080/settings',
+    url: `${siteConfig.adminBaseUrl}/config-center`,
     icon: Settings,
     caption: '全局环境配置。支持多租户空间隔离、用户 RBAC 权限划分、大模型对接及多通道通知。',
     highlights: ['细粒度多租户 RBAC', '飞书/钉钉报警绑定', 'LLM 大模型服务商注册'],
@@ -145,8 +145,44 @@ const techEcoItems: TechEcoItem[] = [
   { name: 'Apache Paimon', logo: '/tech-logos/paimon-icon.svg', version: 'v1.4.2', category: '湖仓存储', description: '流式湖仓存储格式，支持 Catalog、表快照及数据文件免 SQL 可视化浏览与分析。' },
   { name: 'StarRocks', logo: '/tech-logos/starrocks-icon.svg', version: 'v3.x', category: '极速 OLAP', description: '极速极简实时 OLAP 数仓，支持表 Schema、分区查询、即席分析及物化视图透视。' },
   { name: 'Apache Fluss', logo: '/tech-logos/fluss-icon.svg', version: 'Incubating', category: '流存储通道', description: '流存储与事件管道底座，已实现集群连接绑定、元数据同步与 Topic 状态追踪。' },
-  { name: 'Kubernetes', logo: '/tech-logos/kubernetes.svg', version: 'v1.28+', category: '资源调度与编排', description: '云原生资源管理底座，深度对接 K8s Application 任务提交、诊断事件与日志轮询。' },
+  { name: 'Flink K8s Operator', logo: '/tech-logos/kubernetes.svg', version: 'v1.15.0', category: '资源调度与编排', description: '基于 Flink Kubernetes Operator 管理 Application 作业提交、诊断事件与日志轮询。' },
 ];
+
+const workbenchSqlSamples = {
+  orders: [
+    '-- 映射 Paimon 湖仓结算表',
+    'CREATE TABLE paimon_orders (',
+    '  order_id INT,',
+    '  amount DOUBLE,',
+    '  dt STRING,',
+    '  PRIMARY KEY (order_id) NOT ENFORCED',
+    ') WITH (',
+    "  'connector' = 'paimon',",
+    "  'warehouse' = 's3://trade/warehouse',",
+    "  'database' = 'ods'",
+    ');',
+    '',
+    'INSERT INTO paimon_orders',
+    'SELECT id, amount, dt FROM kafka_orders;',
+  ],
+  logs: [
+    '-- 写入 StarRocks 进行实时查询',
+    'CREATE TABLE starrocks_logs (',
+    '  log_id BIGINT,',
+    '  level STRING,',
+    '  msg STRING',
+    ') WITH (',
+    "  'connector' = 'starrocks',",
+    "  'jdbc-url' = 'jdbc:mysql://sr:9030',",
+    "  'load-url' = 'sr:8030',",
+    "  'database-name' = 'dwd',",
+    "  'table-name' = 'logs'",
+    ');',
+    '',
+    'INSERT INTO starrocks_logs',
+    'SELECT id, lvl, info FROM source_stream;',
+  ],
+};
 
 export default function Home() {
   const [formSubmitted, setFormSubmitted] = useState(false);
@@ -181,7 +217,7 @@ export default function Home() {
         '➤ Target Matrix Line: Flink 2.2.1 ➔ Paimon 1.4.2 ➔ Flink CDC 3.5.0',
         '➤ Fetching remote Maven artifacts (retrying secondary mirrors)...',
         '✔ [CLI] Loaded paimon-flink-2.2-runtime-1.4.2.jar (42.1MB)',
-        '✔ [CLI] Loaded flink-connector-kafka-5.0.0-2.2.jar (11.5MB)',
+        '✔ [CLI] Loaded flink-sql-connector-kafka-5.0.0-2.2.jar (11.5MB)',
         '✔ Target libs compiled to deploy/docker/flink/custom-lib/rayflow.',
       ],
     },
@@ -193,8 +229,8 @@ export default function Home() {
         '✔ Container rayflow_redis     - Healthy (State cache ready, Port: 6379)',
         '✔ Container rayflow_rustfs    - Healthy (Object storage ready, Port: 9001)',
         '✔ Container rayflow_flink     - Healthy (JobManager active, Port: 8081)',
-        '✔ Container rayflow_admin     - Running (Admin Console loaded, Port: 8080)',
-        '✔ Container rayflow_docs      - Running (Documentation hub online, Port: 8003)',
+        '✔ Container rayflow_admin_dev - Running (Admin Console loaded, Port: 8080)',
+        '✔ Container rayflow_docs_dev  - Running (Documentation hub online, Port: 8003)',
         '🎉 All services up! Please visit: http://localhost:8080',
       ],
     },
@@ -253,7 +289,7 @@ export default function Home() {
               href={link.href}
               onClick={'action' in link && link.action === 'scrollToForm' ? handleScrollToForm : undefined}
               className="nav-item"
-              {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              {...('external' in link && link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
             >
               {link.label}
             </a>
@@ -261,7 +297,7 @@ export default function Home() {
         </nav>
         <div className="nav-actions">
           <a
-            href="https://docs.catwiki.cn"
+            href={siteConfig.docsUrl}
             target="_blank"
             rel="noopener"
             className="btn-docs-nav"
@@ -321,7 +357,7 @@ export default function Home() {
               </span>
               <span className="bullet-item">
                 <Cpu size={16} className="bullet-icon" />
-                零依赖 `make` 装配
+                一条 `make` 命令装配
               </span>
             </div>
           </div>
@@ -329,9 +365,9 @@ export default function Home() {
           {/* Right: offset stats cards */}
           <div className="hero-stats">
             <div className="stat-card">
-              <div className="stat-val text-brand-gradient">0秒</div>
+              <div className="stat-val text-brand-gradient">秒级</div>
               <div className="stat-desc">
-                Flink/Paimon 运行依赖交互式装配，全托管依赖隔离。
+                Flink/Paimon/Fluss 运行配置快速接入，统一托管依赖隔离。
               </div>
             </div>
             
@@ -357,7 +393,7 @@ export default function Home() {
         <div className="section-header">
           <div className="section-pre">LAKEHOUSE WORKBENCH</div>
           <h2>一站式流湖仓一体化数据链</h2>
-          <p>RayFlow 作为大脑，实时提报、装载并编排底层物理数据流向，将流处理源源不断地汇聚进入 cold/hot 混合湖仓中</p>
+          <p>RayFlow 作为统一控制面，实时提交、装载并编排底层物理数据流向，将流处理源源不断地汇聚进入 cold/hot 混合湖仓中</p>
         </div>
 
         {/* Workbench Container Mockup (Clean, Light) */}
@@ -399,35 +435,14 @@ export default function Home() {
                   <span className="panel-tag">Flink SQL 2.2</span>
                 </div>
                 <div className="code-text">
-                  {workbenchTopic === 'orders' ? (
-                    <>
-                      <span className="c-comment">-- 映射 Paimon 湖仓结算表</span>{"\n"}
-                      <span className="c-kw">CREATE TABLE</span> paimon_orders ({"\n"}
-                      {"  "}order_id <span className="c-type">INT</span> PRIMARY KEY,{"\n"}
-                      {"  "}amount <span className="c-type">DOUBLE</span>,{"\n"}
-                      {"  "}dt <span className="c-type">STRING</span>{"\n"}
-                      ) <span className="c-kw">WITH</span> ({"\n"}
-                      {"  "}<span className="c-str">&apos;connector&apos;</span> = <span className="c-str">&apos;paimon&apos;</span>,{"\n"}
-                      {"  "}<span className="c-str">&apos;path&apos;</span> = <span className="c-str">&apos;s3://trade/orders&apos;</span>{"\n"}
-                      );{"\n"}{"\n"}
-                      <span className="c-kw">INSERT INTO</span> paimon_orders{"\n"}
-                      <span className="c-kw">SELECT</span> id, amount, dt <span className="c-kw">FROM</span> kafka_orders;
-                    </>
-                  ) : (
-                    <>
-                      <span className="c-comment">-- 写入 StarRocks 进行实时查询</span>{"\n"}
-                      <span className="c-kw">CREATE TABLE</span> starrocks_logs ({"\n"}
-                      {"  "}log_id <span className="c-type">BIGINT</span>,{"\n"}
-                      {"  "}level <span className="c-type">STRING</span>,{"\n"}
-                      {"  "}msg <span className="c-type">STRING</span>{"\n"}
-                      ) <span className="c-kw">WITH</span> ({"\n"}
-                      {"  "}<span className="c-str">&apos;connector&apos;</span> = <span className="c-str">&apos;starrocks&apos;</span>,{"\n"}
-                      {"  "}<span className="c-str">&apos;jdbc-url&apos;</span> = <span className="c-str">&apos;jdbc:mysql://sr:9030&apos;</span>{"\n"}
-                      );{"\n"}{"\n"}
-                      <span className="c-kw">INSERT INTO</span> starrocks_logs{"\n"}
-                      <span className="c-kw">SELECT</span> id, lvl, info <span className="c-kw">FROM</span> source_stream;
-                    </>
-                  )}
+                  {workbenchSqlSamples[workbenchTopic].map((line, index) => (
+                    <div className={`sql-line ${line === '' ? 'is-empty' : ''}`} key={`${workbenchTopic}-${index}`}>
+                      <span className="sql-line-number">{String(index + 1).padStart(2, '0')}</span>
+                      <code className={line.startsWith('--') ? 'sql-code is-comment' : 'sql-code'}>
+                        {line || ' '}
+                      </code>
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -453,12 +468,14 @@ export default function Home() {
                       </div>
                       <div className="meta-node child">
                         <span className="tree-dot-line" />
-                        📂 db_settle
+                        <span className="meta-node-token">DB</span>
+                        db_settle
                       </div>
                       <div className="meta-node leaf selected">
                         <span className="tree-dot-line" />
                         <span className="tree-dot-line sub" />
-                        📊 paimon_orders
+                        <span className="meta-node-token">TB</span>
+                        paimon_orders
                       </div>
                       <div className="leaf-info-box">
                         <div className="info-item">
@@ -471,7 +488,7 @@ export default function Home() {
                         </div>
                         <div className="info-item">
                           <span>Manifest 状态:</span>
-                          <span className="badge-green">Verified ✔</span>
+                          <span className="badge-green">Verified</span>
                         </div>
                       </div>
                     </div>
@@ -483,12 +500,14 @@ export default function Home() {
                       </div>
                       <div className="meta-node child">
                         <span className="tree-dot-line" />
-                        📂 raw_logs
+                        <span className="meta-node-token">DB</span>
+                        raw_logs
                       </div>
                       <div className="meta-node leaf selected-purple">
                         <span className="tree-dot-line" />
                         <span className="tree-dot-line sub" />
-                        📊 starrocks_logs
+                        <span className="meta-node-token">TB</span>
+                        starrocks_logs
                       </div>
                       <div className="leaf-info-box">
                         <div className="info-item">
@@ -544,11 +563,11 @@ export default function Home() {
             <h3>流存储与湖存储物理融合</h3>
             <p>
               传统 Kappa 架构中 Kafka（消息流）与 Data Lake（文件湖）相互独立，造成存储冗余与元数据断层。
-              RayFlow 拥抱下一代「流湖一体」理念（如 Fluss/Paimon 整合），让实时数据流和历史文件块在底层共享统一的主键索引与事务机制，大幅降低系统复杂度。
+              RayFlow 面向下一代「流湖一体」理念演进，当前提供 Fluss 集群与 Topic 元数据管理，并与 Flink/Paimon 作业编排能力协同，减少多组件切换成本。
             </p>
             <div className="concept-footer">
-              <span className="concept-metric">数据零拷贝</span>
-              <span className="concept-metric">统一事务日志</span>
+              <span className="concept-metric">Topic 元数据同步</span>
+              <span className="concept-metric">统一控制入口</span>
             </div>
           </div>
 
@@ -559,7 +578,7 @@ export default function Home() {
             <h3>批流同源与 ACID 事务保障</h3>
             <p>
               基于 Apache Paimon 开放湖仓格式与 Flink 计算底座，实现秒级高并发实时写入的同时，保障 ACID 事务隔离。
-              RayFlow 深度编排快照 (Snapshot) 与元数据缓存，让分析师通过 StarRocks 极速 OLAP 引擎直查最新数据状态。
+              RayFlow 提供 Paimon 快照 (Snapshot) 与元数据缓存浏览能力，并接入 StarRocks 极速 OLAP 引擎完成库表查询与数据预览。
             </p>
             <div className="concept-footer">
               <span className="concept-metric">ACID 事务隔离</span>
@@ -574,11 +593,11 @@ export default function Home() {
             <h3>全链路元数据透视与智能编排</h3>
             <p>
               以往的大数据组件如同散落的黑盒，RayFlow 作为统一的大脑，直观透视从 Flink 实时计算任务到物理 Lakehouse 数据目录的流向拓扑。
-              集成 DAG 有向无环图智能调度引擎，根据数据落盘的物理 Snapshot 变更自动触发下游任务链，实现真正意义上的流式驱动编排。
+              集成 DAG 有向无环图调度引擎，基于上游任务状态和依赖关系推进下游任务链，保留执行记录、日志抓取与状态审计。
             </p>
             <div className="concept-footer">
               <span className="concept-metric">全链路拓扑追踪</span>
-              <span className="concept-metric">事件触发式 DAG</span>
+              <span className="concept-metric">依赖驱动 DAG</span>
             </div>
           </div>
         </div>
@@ -652,7 +671,7 @@ export default function Home() {
                     </div>
                     <div className="mockup-browser-actions">
                       <a
-                        href={siteConfig.adminBaseUrl}
+                        href={tab.url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="mockup-go-btn"
@@ -698,7 +717,7 @@ export default function Home() {
       <section id="tech-stack" className="section-wrapper section-divider-top">
         <div className="section-header">
           <div className="section-pre">ECOSYSTEM INTEGRATION</div>
-          <h2>基于主流流计算与湖仓底座</h2>
+          <h2 className="tech-stack-title">基于主流流计算与湖仓底座</h2>
           <p>RayFlow 对接融合大数据前沿的计算与流湖仓标准，无缝兼容，拒绝技术选型断层</p>
         </div>
 
@@ -736,7 +755,7 @@ export default function Home() {
                 <span className="dot dot-minimize" />
                 <span className="dot dot-expand" />
               </div>
-              <span className="terminal-title">junyao@rayflow-mac: ~/RayFlow (zsh)</span>
+              <span className="terminal-title">developer@rayflow: ~/RayFlow (zsh)</span>
             </div>
 
             <div className="terminal-tabs">
@@ -840,12 +859,12 @@ export default function Home() {
           <div className="badge-tag">
             <span /> Demo Booking
           </div>
-          <h2>开启您的实时湖仓之旅</h2>
+          <h2>开启您的流湖仓一体化之旅</h2>
           <p>
-            如果您正在为企业内部构建流计算作业的托管管控台，或者推进 Apache Paimon 湖仓架构的落地，欢迎与我们沟通。
+            如果您正在构建流计算作业托管控制面，推进 Apache Paimon 湖仓架构落地，或探索 Fluss 驱动的流湖一体化链路，欢迎与我们沟通。
           </p>
           <p className="demo-sub-copy">
-            RayFlow 的技术方案架构师将在 24 小时内与您排期，并在本地或专有 VPC 网络拉起一站式专享演示环境。
+            RayFlow 团队会根据您的部署环境和使用场景安排技术沟通，并提供本地或专有 VPC 网络下的演示方案。
           </p>
         </div>
         
@@ -897,7 +916,7 @@ export default function Home() {
                   onChange={(event) => setPlan(event.target.value)}
                 >
                   <option value="企业私有部署版">企业私有部署版 (VPC 专有网络专属演示)</option>
-                  <option value="开源社区版">开源社区版 (自建自研架构交流)</option>
+                  <option value="开源社区版">开源社区版 (本地部署与架构交流)</option>
                 </select>
               </div>
               <button type="submit" className="btn-form-submit">
