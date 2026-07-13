@@ -165,7 +165,7 @@ WHERE NOT EXISTS (
 
 UPDATE rf_image_registry_config
 SET registry_url = 'http://192.168.103.162:8088',
-    namespace_name = 'rayflow',
+    namespace_name = 'rayflow-prod',
     username = 'share',
     password = 'Share2026',
     enabled = 1,
@@ -176,7 +176,7 @@ WHERE tenant_id = :prod_tenant_id;
 INSERT INTO rf_image_registry_config (
   registry_url, namespace_name, username, password, enabled, tenant_id
 )
-SELECT 'http://192.168.103.162:8088', 'rayflow', 'share', 'Share2026', 1,
+SELECT 'http://192.168.103.162:8088', 'rayflow-prod', 'share', 'Share2026', 1,
        :prod_tenant_id
 WHERE NOT EXISTS (
   SELECT 1 FROM rf_image_registry_config WHERE tenant_id = :prod_tenant_id

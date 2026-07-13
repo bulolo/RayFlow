@@ -371,6 +371,8 @@ make setup-prod SETUP_TARGET=prod
 
 `setup-dev SETUP_TARGET=prod` 会向生产数据库写入调试数据，仅应在明确需要时执行。
 
+初始化的作业镜像仓库 Namespace 按数据类型隔离：`setup-dev` 使用 `rayflow-dev`，`setup-prod` 使用 `rayflow-prod`，避免同名作业和版本在共用镜像仓库中相互覆盖。
+
 ---
 
 ## 常用命令
@@ -387,7 +389,7 @@ make setup-prod SETUP_TARGET=prod
 | `make dev-down` | 停止开发环境 |
 | `make dev-clean` | 清理业务数据卷，保留 Maven 缓存 |
 | `make dev-purge` | 清理业务数据卷和 Maven 缓存 |
-| `make prod-init` | 生成生产配置并随机化敏感密钥 |
+| `make prod-init` | 从模板生成生产配置，不覆盖已有凭据 |
 | `make prod-up` | 拉取锁定版本并启动生产集群 |
 | `make prod-upgrade` | 拉取新版本、更新容器并等待健康 |
 | `make setup-prod` | 幂等初始化生产 Flink 运行时 |

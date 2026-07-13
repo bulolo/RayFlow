@@ -8,6 +8,7 @@ set -euo pipefail
 #   make publish-ee-images
 #   make publish-ee-images v=1.0.0
 #   make publish-ee-images s=backend v=1.0.0
+#   ALLOW_DIRTY=1 make publish-ee-images v=1.0.0  # 显式允许发布未提交内容
 #
 # 可选环境变量:
 #   REGISTRY=ccr.ccs.tencentyun.com
@@ -15,6 +16,7 @@ set -euo pipefail
 #   VERSION=1.0.0
 #   PLATFORMS=linux/amd64,linux/arm64
 #   REMOTE_CACHE=0  设为 1 时启用 registry build cache
+#   ALLOW_DIRTY=0   设为 1 时允许从存在未提交修改的工作区发布
 #   TCR_USERNAME=...  不传则使用脚本内置腾讯云 TCR 默认账号
 #   TCR_PASSWORD=...  不传则使用脚本内置腾讯云 TCR 默认密码
 # ==============================================================================
@@ -28,6 +30,7 @@ TARGET_SERVICE="${1:-}"
 TCR_USERNAME="${TCR_USERNAME:-100012995545}"
 TCR_PASSWORD="${TCR_PASSWORD:-@Junyao2025}"
 REMOTE_CACHE="${REMOTE_CACHE:-0}"
+ALLOW_DIRTY="${ALLOW_DIRTY:-0}"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
@@ -37,6 +40,26 @@ if [[ "$CURRENT_BRANCH" == "ce" ]]; then
   echo "❌ 当前处于 ce 分支，禁止发布 EE 镜像。"
   exit 1
 fi
+
+WORKTREE_DIRTY=0
+if {
+  ! git diff --quiet ||
+  ! git diff --cached --quiet ||
+  [[ -n "$(git ls-files --others --exclude-standard)" ]]
+}; then
+  WORKTREE_DIRTY=1
+fi
+
+if [[ "$ALLOW_DIRTY" != "1" && "$WORKTREE_DIRTY" == "1" ]]; then
+  echo "❌ 工作区存在未提交修改，禁止发布镜像。"
+  git status --short
+  echo "如确需发布当前工作区内容，请显式设置 ALLOW_DIRTY=1。"
+  exit 1
+fi
+
+GIT_SHA="$(git rev-parse HEAD)"
+BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+SOURCE_URL="$(git config --get remote.origin.url || true)"
 
 # 格式: 服务名:构建上下文:Dockerfile:镜像名
 SERVICES=(
@@ -65,6 +88,9 @@ echo "✅ 分支安全校验通过: ${CURRENT_BRANCH:-unknown}"
 echo "🌐 镜像仓库: ${REGISTRY}/${NAMESPACE}"
 echo "🏷️  镜像版本: ${VERSION}"
 echo "🧱 目标架构: ${PLATFORMS}"
+echo "🔖 Git 提交: ${GIT_SHA}"
+echo "🕐 构建时间: ${BUILD_DATE}"
+echo "🧹 工作区修改: $([[ "$WORKTREE_DIRTY" == "1" ]] && echo yes || echo no)"
 
 export DOCKER_CLI_EXPERIMENTAL=enabled
 if ! docker buildx inspect "$BUILDER_NAME" >/dev/null 2>&1; then
@@ -100,9 +126,16 @@ for SERVICE_CONFIG in "${SERVICES[@]}"; do
     "${BUILD_TAGS[@]}"
     -f "${CONTEXT_DIR}/${DOCKERFILE}"
     "${CONTEXT_DIR}"
+    --label "org.opencontainers.image.revision=${GIT_SHA}"
+    --label "org.opencontainers.image.version=${VERSION}"
+    --label "org.opencontainers.image.created=${BUILD_DATE}"
+    --label "com.rayflow.build.dirty=$([[ "$WORKTREE_DIRTY" == "1" ]] && echo true || echo false)"
     --provenance=false
     --push
   )
+  if [[ -n "$SOURCE_URL" ]]; then
+    BUILD_CMD+=("--label" "org.opencontainers.image.source=${SOURCE_URL}")
+  fi
   if [[ "$REMOTE_CACHE" == "1" ]]; then
     CACHE_REF="${REGISTRY}/${NAMESPACE}/${IMAGE_NAME}:buildcache"
     BUILD_CMD+=("--cache-from" "type=registry,ref=${CACHE_REF}" "--cache-to" "type=registry,ref=${CACHE_REF},mode=max")
@@ -127,6 +160,8 @@ for SERVICE_CONFIG in "${SERVICES[@]}"; do
     }
 
   echo "✅ [${SERVICE_NAME}] 推送成功"
+  echo "🔎 [${SERVICE_NAME}] 镜像 Manifest 与 Digest"
+  docker buildx imagetools inspect "$FULL_IMAGE_NAME"
 done
 
 echo ""

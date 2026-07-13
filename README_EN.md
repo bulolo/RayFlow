@@ -135,7 +135,7 @@ System startup already initializes the built-in runtime, Paimon Catalog, in-app 
 
 ```bash
 make prod-init
-# Review image versions and generated secrets in deploy/.env
+# Review image versions and configuration in deploy/.env
 make prod-up
 make setup-prod
 ```
@@ -158,6 +158,8 @@ make setup-prod SETUP_TARGET=prod
 
 `setup-dev SETUP_TARGET=prod` writes debugging data to the production database and should only be used intentionally.
 
+The initialized job-image namespaces are isolated by data type: `setup-dev` uses `rayflow-dev`, while `setup-prod` uses `rayflow-prod`, preventing jobs with the same name and version from overwriting each other in a shared registry.
+
 ---
 
 ## Common Makefile Commands
@@ -170,7 +172,7 @@ make setup-prod SETUP_TARGET=prod
 | `make verify-flink-libs` | Validate custom-lib files are readable |
 | `make dev-up` | Start development stack in foreground |
 | `make dev-down` | Stop development stack |
-| `make prod-init` | Generate production configuration and secrets |
+| `make prod-init` | Generate production configuration without overriding credentials |
 | `make prod-up` | Pull pinned images and start production |
 | `make prod-upgrade` | Pull, update, and wait for healthy services |
 | `make setup-prod` | Initialize the production Flink runtime |

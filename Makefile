@@ -138,7 +138,7 @@ help:
 	@echo " 🚀 [开源同步]"
 	@echo "  make sync-ce             将本地开发代码同步至开源 ce 分支"
 	@echo "  make publish-ce-github   同步 origin/ce 代码到 GitHub 官方库"
-	@echo "  make publish-ee-images   构建并推送 EE 镜像 (backend/admin/worker，可选 s=backend v=1.0.0)"
+	@echo "  make publish-ee-images   从干净工作区构建并推送 EE 镜像 (可选 s=backend v=1.0.0)"
 	@echo ""
 # ee-only:end
 
@@ -217,23 +217,8 @@ prod-init:
 			echo "$${key}=$${value}" >> deploy/.env; \
 		fi; \
 	}; \
-	rotate_default_secret() { \
-		key="$$1"; default_value="$$2"; bytes="$$3"; value="$$(openssl rand -hex "$$bytes")"; \
-		if grep -q "^$${key}=$${default_value}$$" deploy/.env; then \
-			set_env "$$key" "$$value"; \
-		elif ! grep -q "^$${key}=" deploy/.env; then \
-			echo "$${key}=$${value}" >> deploy/.env; \
-		fi; \
-	}; \
-	set_env SPRING_PROFILES_ACTIVE prod; \
-	rotate_default_secret RAYFLOW_DB_PASSWORD rayflow123 24; \
-	rotate_default_secret RAYFLOW_JWT_SECRET change-this-to-a-random-secret-at-least-32-bytes 32; \
-	rotate_default_secret RAYFLOW_SECRET_ENCRYPTION_KEY change-this-to-a-random-secret-encryption-key 32; \
-	rotate_default_secret RAYFLOW_SUPER_ADMIN_PASSWORD superadmin123 16; \
-	rotate_default_secret RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD admin123 16; \
-	rotate_default_secret RAYFLOW_ARTIFACT_S3_ACCESS_KEY rustfsadmin 12; \
-	rotate_default_secret RAYFLOW_ARTIFACT_S3_SECRET_KEY rustfsadmin 24
-	@echo "✅ 生产环境密钥和 Flink 配置已校验。"
+	set_env SPRING_PROFILES_ACTIVE prod
+	@echo "✅ 生产环境配置已生成，模板及现有凭据均保持不变。"
 	@echo "💡 RustFS 使用官方端口 9000/9001，生产默认只监听 127.0.0.1；可通过对应 *_BIND 调整。"
 
 # ------------------------------------------------------------------------------

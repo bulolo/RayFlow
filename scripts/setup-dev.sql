@@ -295,7 +295,7 @@ WHERE NOT EXISTS (
 UPDATE rf_image_registry_config
 SET
   registry_url = 'http://192.168.103.162:8088',
-  namespace_name = 'rayflow',
+  namespace_name = 'rayflow-dev',
   username = 'share',
   password = 'Share2026',
   enabled = 1,
@@ -313,7 +313,7 @@ INSERT INTO rf_image_registry_config (
 )
 SELECT
   'http://192.168.103.162:8088',
-  'rayflow',
+  'rayflow-dev',
   'share',
   'Share2026',
   1,

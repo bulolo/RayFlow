@@ -110,7 +110,7 @@ make dev-clean
 
 ## 生产部署要点
 
-执行 `make prod-init` 会生成 `deploy/.env`，并把模板中的 JWT、加密密钥、数据库密码、初始化管理员密码和内置 RustFS 凭证替换为随机生产值。初始化后先确认应用镜像仓库与版本：
+执行 `make prod-init` 会生成 `deploy/.env`，并保留模板或现有配置中的数据库密码、初始化管理员密码、内置 RustFS 凭证、JWT 与加密密钥，不会自动覆盖这些值。初始化后先确认应用镜像仓库与版本：
 
 ```dotenv
 RAYFLOW_IMAGE_REGISTRY=ccr.ccs.tencentyun.com/rayflow
@@ -127,6 +127,8 @@ make setup-prod
 `make setup-prod` 是幂等操作，会初始化 `prod` 生产工作空间及基础资源，并新增或更新 `standalone` Standalone Session 运行时和 `k8s` Kubernetes Application 运行时。`k8s` 运行时的 Namespace 与 ServiceAccount 均为 `flink`；Standalone 默认 REST 地址为 `http://192.168.103.230:8081`。可按需覆盖：
 
 两个 setup 命令均支持 `SETUP_TARGET=dev|prod`。例如，`make setup-prod SETUP_TARGET=dev` 会在开发数据库生成生产工作空间；`make setup-dev SETUP_TARGET=prod` 会在生产数据库生成开发调试数据。后者会污染生产业务数据，仅应在明确需要时执行。未指定目标时，`setup-dev` 默认使用开发环境，`setup-prod` 默认使用生产环境。
+
+两类初始化数据使用独立的作业镜像 Namespace：开发为 `rayflow-dev`，生产为 `rayflow-prod`。即使共用同一个镜像仓库，同名作业的相同版本也不会互相覆盖。共享的 Flink 基础镜像仍可保留在 `rayflow/flink`，无需重复存储。
 
 ```bash
 make setup-prod \
