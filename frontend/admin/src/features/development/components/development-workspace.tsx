@@ -23,6 +23,7 @@ import { Tooltip } from '@/components/ui';
 import {
   DevelopmentContextMenus,
   DevelopmentJobSidebar,
+  JobTransferModals,
   DevelopmentMainContent,
   DevelopmentModals,
   LeftPanelTabs,
@@ -45,6 +46,7 @@ import {
 import {
   useRuntimeIndex,
   useDevelopmentJobActions,
+  useDevelopmentJobTransfer,
   useDevelopmentJobGroups,
   useDevelopmentLayoutState,
   useDevelopmentOpsState,
@@ -380,6 +382,13 @@ export function DevelopmentWorkspace({
     triggerSavepoint,
     updateJob,
   });
+  const jobTransfer = useDevelopmentJobTransfer({
+    clusterList,
+    jobsRefetch: async () => {
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
+    },
+    setSelectedJobId,
+  });
   const {
     collapsedGroups,
     createGroupOpen,
@@ -420,6 +429,7 @@ export function DevelopmentWorkspace({
     setEditGroupParent,
     setNewGroupName,
     setNewGroupParent,
+    setJobContextMenu,
     toggleGroup,
   } = useDevelopmentJobGroups({
     confirmDialog,
@@ -650,6 +660,7 @@ export function DevelopmentWorkspace({
                 onGroupContextMenu={openGroupContextMenu}
                 onJobContextMenu={openJobContextMenu}
                 onJobSearchChange={setJobSearch}
+                onImportJobs={jobTransfer.openImport}
                 onRefresh={() => void handleRefreshJobs()}
                 onRootDragOver={() => {
                   if (draggingJobId || draggingGroupKey) {
@@ -719,6 +730,7 @@ export function DevelopmentWorkspace({
           onCollapsePreview={() => setPreviewHeight(36)}
           onCreateGroup={() => openCreateGroup()}
           onCreateJob={() => openCreateJob()}
+          onCopyJob={jobTransfer.openCopy}
           onDeleteJob={handleDelete}
           onEditJob={(job) => handleEditJob(job, onViewModeChange)}
           onExpandPreview={() => setPreviewHeight(224)}
@@ -727,6 +739,7 @@ export function DevelopmentWorkspace({
           onTagKeywordChange={handleOpsTagSearchChange}
           onUpdateJobTags={handleUpdateJobTags}
           onOpsBatchCancel={handleBatchCancelJobs}
+          onOpsBatchExport={(rows) => void jobTransfer.exportJobs(rows)}
           onOpsBatchRun={handleBatchRunJobs}
           onOpsBatchSavepoint={openBatchSavepoint}
           onOpsPageChange={(nextPage) => {
@@ -816,10 +829,42 @@ export function DevelopmentWorkspace({
         groupContextMenu={groupContextMenu}
         jobContextMenu={jobContextMenu}
         onContextDelete={handleContextDelete}
+        onCopyJob={() => {
+          if (!jobContextMenu) return;
+          const job = jobContextMenu.job;
+          setJobContextMenu(null);
+          jobTransfer.openCopy(job);
+        }}
+        onExportJob={() => {
+          if (!jobContextMenu) return;
+          const job = jobContextMenu.job;
+          setJobContextMenu(null);
+          void jobTransfer.exportJobs([job]);
+        }}
         onCreateJobInGroup={handleCreateJobInGroup}
         onCreateSubGroup={handleCreateSubGroup}
         onDeleteGroup={handleDeleteGroup}
         onOpenEditGroup={handleOpenEditGroup}
+      />
+
+      <JobTransferModals
+        clusterList={jobTransfer.clusterList}
+        copyDraft={jobTransfer.copyDraft}
+        copyOpen={jobTransfer.copyOpen}
+        copyPending={jobTransfer.copyPending}
+        copySource={jobTransfer.copySource}
+        importError={jobTransfer.importError}
+        importFileName={jobTransfer.importFileName}
+        importOpen={jobTransfer.importOpen}
+        importPending={jobTransfer.importPending}
+        importValidation={jobTransfer.importValidation}
+        onCopyDraftChange={jobTransfer.setCopyDraft}
+        onCopyOpenChange={jobTransfer.setCopyOpen}
+        onCopySubmit={jobTransfer.submitCopy}
+        onImportFile={jobTransfer.selectImportFile}
+        onImportOpenChange={jobTransfer.setImportOpen}
+        onImportSubmit={jobTransfer.submitImport}
+        validateImportPending={jobTransfer.validateImportPending}
       />
 
       <DevelopmentModals

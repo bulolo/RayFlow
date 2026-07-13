@@ -881,6 +881,97 @@ export interface FlinkJobResponse {
   updatedAt?: string;
 }
 
+export interface AlertReference {
+  name: string;
+  type?: string;
+}
+
+export interface RuntimeReference {
+  name: string;
+  clusterType?: string;
+  deploymentMode?: string;
+}
+
+export interface ResourceReference {
+  name: string;
+  version?: string;
+  checksum?: string;
+}
+
+export interface JobDefinition {
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  jobName: string;
+  jobGroup?: string;
+  jobType?: string;
+  runtimeMode?: string;
+  submitType?: string;
+  executionMode?: string;
+  content?: string;
+  mainClass?: string;
+  args?: string;
+  flinkConfig?: string;
+  parallelism?: number;
+  jobManagerMemory?: string;
+  jobManagerCpu?: number;
+  taskManagerMemory?: string;
+  taskManagerCpu?: number;
+  taskSlots?: number;
+  jarUri?: string;
+  description?: string;
+  jobTags?: string;
+  docUrl?: string;
+  alertRule?: string;
+  runtime: RuntimeReference;
+  dependencies?: ResourceReference[];
+  alertChannel?: AlertReference;
+}
+
+export interface FlinkJobExportDocument {
+  schemaVersion: number;
+  kind: string;
+  exportedAt?: string;
+  /**
+     * @minItems 0
+     * @maxItems 100
+     */
+  jobs: JobDefinition[];
+}
+
+export interface FlinkJobImportRequest {
+  document: FlinkJobExportDocument;
+}
+
+export interface FlinkJobImportResponse {
+  importedCount?: number;
+  jobs?: FlinkJobResponse[];
+}
+
+export interface Item {
+  index?: number;
+  jobName?: string;
+  resolvedJobName?: string;
+  clusterId?: number;
+  clusterName?: string;
+  errors?: string[];
+  warnings?: string[];
+}
+
+export interface FlinkJobImportValidationResponse {
+  valid?: boolean;
+  items?: Item[];
+}
+
+export interface FlinkJobExportRequest {
+  /**
+     * @minItems 0
+     * @maxItems 100
+     */
+  ids: number[];
+}
+
 export interface SavepointRequest {
   targetDirectory?: string;
   cancelJob?: boolean;
@@ -912,6 +1003,20 @@ export interface FlinkJobVersionResponse {
   imagePublishLog?: string;
   imageBuildTaskId?: string;
   createdAt?: string;
+}
+
+export interface FlinkJobCopyRequest {
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  jobName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  jobGroup?: string;
+  clusterId?: number;
 }
 
 export interface StreamParkMigrateRequest {
@@ -2144,6 +2249,24 @@ export type CreateFlinkJob404 = { [key: string]: unknown };
 
 export type CreateFlinkJob500 = { [key: string]: unknown };
 
+export type ImportFlinkJobs400 = { [key: string]: unknown };
+
+export type ImportFlinkJobs404 = { [key: string]: unknown };
+
+export type ImportFlinkJobs500 = { [key: string]: unknown };
+
+export type ValidateFlinkJobImport400 = { [key: string]: unknown };
+
+export type ValidateFlinkJobImport404 = { [key: string]: unknown };
+
+export type ValidateFlinkJobImport500 = { [key: string]: unknown };
+
+export type ExportFlinkJobs400 = { [key: string]: unknown };
+
+export type ExportFlinkJobs404 = { [key: string]: unknown };
+
+export type ExportFlinkJobs500 = { [key: string]: unknown };
+
 export type TriggerFlinkSavepoint400 = { [key: string]: unknown };
 
 export type TriggerFlinkSavepoint404 = { [key: string]: unknown };
@@ -2167,6 +2290,12 @@ export type DebugFlinkJob400 = { [key: string]: unknown };
 export type DebugFlinkJob404 = { [key: string]: unknown };
 
 export type DebugFlinkJob500 = { [key: string]: unknown };
+
+export type CopyFlinkJob400 = { [key: string]: unknown };
+
+export type CopyFlinkJob404 = { [key: string]: unknown };
+
+export type CopyFlinkJob500 = { [key: string]: unknown };
 
 export type CancelFlinkJob200 = { [key: string]: unknown };
 

@@ -9,6 +9,7 @@ export * from './job-group-node';
 export * from './job-ops-view';
 export * from './job-side-panels';
 export * from './job-tree-item';
+export * from './job-transfer-modals';
 export * from './panel-rails';
 export * from './preview-panel';
 export * from './sql-editor';

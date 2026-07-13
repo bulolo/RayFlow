@@ -132,12 +132,13 @@ export function useDevelopmentJobGroups({
 
   function openJobContextMenu(event: React.MouseEvent, job: ExtendedFlinkJob) {
     event.preventDefault();
+    event.stopPropagation();
     setGroupContextMenu(null);
     if (job.id) setSelectedJobId(job.id);
     setJobContextMenu({
       job,
-      x: event.clientX,
-      y: event.clientY,
+      x: Math.max(8, Math.min(event.clientX, window.innerWidth - 184)),
+      y: Math.max(8, Math.min(event.clientY, window.innerHeight - 136)),
     });
   }
 
@@ -648,6 +649,7 @@ export function useDevelopmentJobGroups({
     setEditGroupParent,
     setNewGroupName,
     setNewGroupParent,
+    setJobContextMenu,
     toggleGroup,
   };
 }

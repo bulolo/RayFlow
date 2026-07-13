@@ -14,7 +14,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:3000",
+      "url": "http://localhost:3001",
       "description": "Generated server url"
     }
   ],
@@ -5253,7 +5253,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "default": "updatedAt"
+              "default": "jobName"
             }
           },
           {
@@ -5262,7 +5262,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "default": "desc"
+              "default": "asc"
             }
           }
         ],
@@ -5362,6 +5362,189 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/FlinkJobResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/jobs:import": {
+      "post": {
+        "tags": [
+          "Flink Job Management"
+        ],
+        "summary": "导入作业",
+        "operationId": "importFlinkJobs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlinkJobImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobImportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/jobs:import/validate": {
+      "post": {
+        "tags": [
+          "Flink Job Management"
+        ],
+        "summary": "校验导入作业",
+        "operationId": "validateFlinkJobImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlinkJobImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobImportValidationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/jobs:export": {
+      "post": {
+        "tags": [
+          "Flink Job Management"
+        ],
+        "summary": "导出作业",
+        "operationId": "exportFlinkJobs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlinkJobExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobExportDocument"
                 }
               }
             }
@@ -5592,6 +5775,77 @@
             }
           }
         ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/jobs/{id}:copy": {
+      "post": {
+        "tags": [
+          "Flink Job Management"
+        ],
+        "summary": "复制作业",
+        "operationId": "copyFlinkJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlinkJobCopyRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "400": {
             "description": "Bad Request",
@@ -10694,6 +10948,264 @@
           }
         }
       },
+      "AlertReference": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "FlinkJobExportDocument": {
+        "required": [
+          "jobs",
+          "kind",
+          "schemaVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "exportedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "jobs": {
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobDefinition"
+            }
+          }
+        }
+      },
+      "FlinkJobImportRequest": {
+        "required": [
+          "document"
+        ],
+        "type": "object",
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/FlinkJobExportDocument"
+          }
+        }
+      },
+      "JobDefinition": {
+        "required": [
+          "jobName",
+          "runtime"
+        ],
+        "type": "object",
+        "properties": {
+          "jobName": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobGroup": {
+            "type": "string"
+          },
+          "jobType": {
+            "type": "string"
+          },
+          "runtimeMode": {
+            "type": "string"
+          },
+          "submitType": {
+            "type": "string"
+          },
+          "executionMode": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "mainClass": {
+            "type": "string"
+          },
+          "args": {
+            "type": "string"
+          },
+          "flinkConfig": {
+            "type": "string"
+          },
+          "parallelism": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobManagerMemory": {
+            "type": "string"
+          },
+          "jobManagerCpu": {
+            "type": "number",
+            "format": "double"
+          },
+          "taskManagerMemory": {
+            "type": "string"
+          },
+          "taskManagerCpu": {
+            "type": "number",
+            "format": "double"
+          },
+          "taskSlots": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jarUri": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "jobTags": {
+            "type": "string"
+          },
+          "docUrl": {
+            "type": "string"
+          },
+          "alertRule": {
+            "type": "string"
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/RuntimeReference"
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceReference"
+            }
+          },
+          "alertChannel": {
+            "$ref": "#/components/schemas/AlertReference"
+          }
+        }
+      },
+      "ResourceReference": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "checksum": {
+            "type": "string"
+          }
+        }
+      },
+      "RuntimeReference": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "clusterType": {
+            "type": "string"
+          },
+          "deploymentMode": {
+            "type": "string"
+          }
+        }
+      },
+      "FlinkJobImportResponse": {
+        "type": "object",
+        "properties": {
+          "importedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlinkJobResponse"
+            }
+          }
+        }
+      },
+      "FlinkJobImportValidationResponse": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
+          }
+        }
+      },
+      "Item": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "resolvedJobName": {
+            "type": "string"
+          },
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "clusterName": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "FlinkJobExportRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
       "SavepointRequest": {
         "type": "object",
         "properties": {
@@ -10779,6 +11291,25 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "FlinkJobCopyRequest": {
+        "type": "object",
+        "properties": {
+          "jobName": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          },
+          "jobGroup": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Activity, ArrowDown, ArrowUp, BookOpen, Camera, Check, CheckSquare, ChevronDown, ChevronsUpDown, Download, ExternalLink, Layers3, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
+import { Activity, ArrowDown, ArrowUp, BookOpen, Camera, Check, CheckSquare, ChevronDown, ChevronsUpDown, Copy, Download, ExternalLink, Layers3, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
   type FlinkRuntimeResponse,
@@ -355,9 +355,11 @@ export function JobOpsView({
   loading,
   operatingJobIds,
   onBatchCancel,
+  onBatchExport,
   onBatchRun,
   onBatchSavepoint,
   onCancel,
+  onCopy,
   onDelete,
   onEdit,
   onJobNameKeywordChange,
@@ -402,9 +404,11 @@ export function JobOpsView({
   loading: boolean;
   operatingJobIds: Record<number, 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | boolean>;
   onBatchCancel: (jobs: ExtendedFlinkJob[]) => void;
+  onBatchExport: (jobs: ExtendedFlinkJob[]) => void;
   onBatchRun: (jobs: ExtendedFlinkJob[]) => void;
   onBatchSavepoint: (jobs: ExtendedFlinkJob[]) => void;
   onCancel: (job: FlinkJobResponse) => void;
+  onCopy: (job: FlinkJobResponse) => void;
   onDelete: (job: FlinkJobResponse) => void;
   onEdit: (job: FlinkJobResponse) => void;
   onJobNameKeywordChange: (value: string) => void;
@@ -937,6 +941,17 @@ export function JobOpsView({
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
                         </Tooltip>
+                        <Tooltip content="复制作业">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className={`${actionButtonClass(true, 'slate')} h-7 w-7 p-0 flex items-center justify-center`}
+                            aria-label="复制作业"
+                            onClick={() => onCopy(job)}
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                        </Tooltip>
                         <Tooltip content={actionTooltip('删除', canDelete, isRunningJob ? '作业正在运行' : '当前正在处理其他操作')}>
                           <Button
                             size="sm"
@@ -993,6 +1008,16 @@ export function JobOpsView({
               清空
             </Button>
             <div className="mx-1 h-5 w-px bg-slate-200" />
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 px-2.5 text-slate-600"
+              disabled={loading || !selectedJobs.length}
+              onClick={() => onBatchExport(selectedJobs)}
+            >
+              <Download className="h-3.5 w-3.5" />
+              导出作业
+            </Button>
             <Button
               size="sm"
               variant="ghost"

@@ -1,6 +1,6 @@
 'use client';
 
-import { Folder, FolderPlus, Plus, Trash2 } from 'lucide-react';
+import { Copy, Download, Folder, FolderPlus, Plus, Trash2 } from 'lucide-react';
 import type {
   DevelopmentGroupContextMenuState,
   DevelopmentJobContextMenuState,
@@ -11,6 +11,8 @@ export function DevelopmentContextMenus({
   groupContextMenu,
   jobContextMenu,
   onContextDelete,
+  onCopyJob,
+  onExportJob,
   onCreateJobInGroup,
   onCreateSubGroup,
   onDeleteGroup,
@@ -19,6 +21,8 @@ export function DevelopmentContextMenus({
   groupContextMenu: DevelopmentGroupContextMenuState | null;
   jobContextMenu: DevelopmentJobContextMenuState | null;
   onContextDelete: () => void;
+  onCopyJob: () => void;
+  onExportJob: () => void;
   onCreateJobInGroup: () => void;
   onCreateSubGroup: () => void;
   onDeleteGroup: () => void;
@@ -34,9 +38,25 @@ export function DevelopmentContextMenus({
         >
           <button
             type="button"
+            onClick={onCopyJob}
+            className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-foreground transition hover:bg-zinc-50"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            复制作业
+          </button>
+          <button
+            type="button"
+            onClick={onExportJob}
+            className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-foreground transition hover:bg-zinc-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            导出作业
+          </button>
+          <button
+            type="button"
             onClick={onContextDelete}
             disabled={jobContextMenu.job.status === 'RUNNING'}
-            className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+            className="mt-1 flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
           >
             <Trash2 className="h-3.5 w-3.5" />
             删除作业

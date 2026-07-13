@@ -4,12 +4,18 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.converter.FlinkJobConverter;
 import com.rayflow.server.model.request.flink.FlinkJobRequest;
+import com.rayflow.server.model.request.flink.FlinkJobCopyRequest;
+import com.rayflow.server.model.request.flink.FlinkJobExportRequest;
+import com.rayflow.server.model.request.flink.FlinkJobImportRequest;
 import com.rayflow.server.model.request.flink.FlinkJobVersionRequest;
 import com.rayflow.server.model.request.flink.SavepointRequest;
 import com.rayflow.server.model.request.flink.StreamParkMigrateRequest;
 import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
 import com.rayflow.server.model.response.flink.FlinkJobExecutionResponse;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
+import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
+import com.rayflow.server.model.response.flink.FlinkJobImportResponse;
+import com.rayflow.server.model.response.flink.FlinkJobImportValidationResponse;
 import com.rayflow.server.model.response.flink.FlinkJobVersionResponse;
 import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointRecordResponse;
@@ -19,6 +25,7 @@ import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.FlinkSavepointService;
 import com.rayflow.server.service.FlinkJobService;
+import com.rayflow.server.service.FlinkJobTransferService;
 import com.rayflow.server.service.FlinkJobRuntimeService;
 import com.rayflow.server.service.FlinkJobVersionService;
 import com.rayflow.server.service.StreamParkFlinkJobMigrationService;
@@ -48,6 +55,7 @@ import java.util.List;
 public class FlinkJobController {
 
     private final FlinkJobService flinkJobService;
+    private final FlinkJobTransferService flinkJobTransferService;
     private final FlinkJobRuntimeService flinkJobRuntimeService;
     private final FlinkJobVersionService flinkJobVersionService;
     private final FlinkSavepointService flinkSavepointService;
@@ -87,6 +95,32 @@ public class FlinkJobController {
     @PostMapping("/jobs")
     public R<FlinkJobResponse> submit(@Valid @RequestBody FlinkJobRequest request) {
         return R.ok(FlinkJobResponse.from(flinkJobService.createJob(FlinkJobConverter.toEntity(request))));
+    }
+
+    @Operation(summary = "复制作业", operationId = "copyFlinkJob")
+    @PostMapping("/jobs/{id}:copy")
+    public R<FlinkJobResponse> copy(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) FlinkJobCopyRequest request) {
+        return R.ok(FlinkJobResponse.from(flinkJobTransferService.copy(id, request)));
+    }
+
+    @Operation(summary = "导出作业", operationId = "exportFlinkJobs")
+    @PostMapping("/jobs:export")
+    public R<FlinkJobExportDocument> exportJobs(@Valid @RequestBody FlinkJobExportRequest request) {
+        return R.ok(flinkJobTransferService.exportJobs(request.getIds()));
+    }
+
+    @Operation(summary = "校验导入作业", operationId = "validateFlinkJobImport")
+    @PostMapping("/jobs:import/validate")
+    public R<FlinkJobImportValidationResponse> validateImport(@Valid @RequestBody FlinkJobImportRequest request) {
+        return R.ok(flinkJobTransferService.validateImport(request.getDocument()));
+    }
+
+    @Operation(summary = "导入作业", operationId = "importFlinkJobs")
+    @PostMapping("/jobs:import")
+    public R<FlinkJobImportResponse> importJobs(@Valid @RequestBody FlinkJobImportRequest request) {
+        return R.ok(flinkJobTransferService.importJobs(request.getDocument()));
     }
 
     @Operation(summary = "从 StreamPark 迁移/同步作业", operationId = "migrateStreamParkJob")

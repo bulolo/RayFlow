@@ -54,12 +54,14 @@ interface DevelopmentMainContentProps {
   onCollapsePreview: () => void;
   onCreateGroup: () => void;
   onCreateJob: () => void;
+  onCopyJob: (job: FlinkJobResponse) => void;
   onDeleteJob: (job: FlinkJobResponse) => void;
   onEditJob: (job: FlinkJobResponse) => void;
   onExpandPreview: () => void;
   onFormatSql: () => void;
   onJobNameKeywordChange: (value: string) => void;
   onOpsBatchCancel: (jobs: ExtendedFlinkJob[]) => void;
+  onOpsBatchExport: (jobs: ExtendedFlinkJob[]) => void;
   onOpsBatchRun: (jobs: ExtendedFlinkJob[]) => void;
   onOpsBatchSavepoint: (jobs: ExtendedFlinkJob[]) => void;
   onOpsPageChange: (page: number) => void;
@@ -149,12 +151,14 @@ export function DevelopmentMainContent({
   onCollapsePreview,
   onCreateGroup,
   onCreateJob,
+  onCopyJob,
   onDeleteJob,
   onEditJob,
   onExpandPreview,
   onFormatSql,
   onJobNameKeywordChange,
   onOpsBatchCancel,
+  onOpsBatchExport,
   onOpsBatchRun,
   onOpsBatchSavepoint,
   onOpsPageChange,
@@ -354,9 +358,11 @@ export function DevelopmentMainContent({
           loading={opsLoading}
           operatingJobIds={operatingJobIds}
           onCancel={onCancelJob}
+          onCopy={onCopyJob}
           onDelete={onDeleteJob}
           onEdit={onEditJob}
           onBatchCancel={onOpsBatchCancel}
+          onBatchExport={onOpsBatchExport}
           onBatchRun={onOpsBatchRun}
           onBatchSavepoint={onOpsBatchSavepoint}
           onJobNameKeywordChange={onJobNameKeywordChange}

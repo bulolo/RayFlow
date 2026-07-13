@@ -1,6 +1,6 @@
 'use client';
 
-import { FolderPlus, Plus, RefreshCw, Search } from 'lucide-react';
+import { FolderPlus, Plus, RefreshCw, Search, Upload } from 'lucide-react';
 import { Button, Tooltip } from '@/components/ui';
 import { JobGroupNode } from '@/features/development/components/job-group-node';
 import { JobTreeItem } from '@/features/development/components/job-tree-item';
@@ -29,6 +29,7 @@ interface DevelopmentJobSidebarProps {
   onGroupContextMenu: (event: React.MouseEvent, group: string, rows: ExtendedFlinkJob[]) => void;
   onJobContextMenu: (event: React.MouseEvent, job: ExtendedFlinkJob) => void;
   onJobSearchChange: (value: string) => void;
+  onImportJobs: () => void;
   onRefresh: () => void;
   onRootDragOver: () => void;
   onRootDragLeave: (event: React.DragEvent<HTMLDivElement>) => void;
@@ -62,6 +63,7 @@ export function DevelopmentJobSidebar({
   onGroupContextMenu,
   onJobContextMenu,
   onJobSearchChange,
+  onImportJobs,
   onRefresh,
   onRootDragOver,
   onRootDragLeave,
@@ -106,6 +108,15 @@ export function DevelopmentJobSidebar({
               aria-label="新建目录"
             >
               <FolderPlus className="h-4 w-4" />
+            </Button>
+          </Tooltip>
+          <Tooltip content="导入作业">
+            <Button
+              onClick={onImportJobs}
+              className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 bg-white p-0 text-slate-650 shadow-sm transition-all hover:bg-slate-50 active:scale-95"
+              aria-label="导入作业"
+            >
+              <Upload className="h-4 w-4" />
             </Button>
           </Tooltip>
           <Tooltip content="新建作业">

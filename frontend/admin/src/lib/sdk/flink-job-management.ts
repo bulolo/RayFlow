@@ -29,6 +29,9 @@ import type {
   CancelFlinkJob400,
   CancelFlinkJob404,
   CancelFlinkJob500,
+  CopyFlinkJob400,
+  CopyFlinkJob404,
+  CopyFlinkJob500,
   CreateFlinkJob400,
   CreateFlinkJob404,
   CreateFlinkJob500,
@@ -39,8 +42,17 @@ import type {
   DeleteFlinkJob400,
   DeleteFlinkJob404,
   DeleteFlinkJob500,
+  ExportFlinkJobs400,
+  ExportFlinkJobs404,
+  ExportFlinkJobs500,
   FlinkCheckpointResponse,
+  FlinkJobCopyRequest,
   FlinkJobExecutionResponse,
+  FlinkJobExportDocument,
+  FlinkJobExportRequest,
+  FlinkJobImportRequest,
+  FlinkJobImportResponse,
+  FlinkJobImportValidationResponse,
   FlinkJobRequest,
   FlinkJobResponse,
   FlinkJobVersionRequest,
@@ -58,6 +70,9 @@ import type {
   GetFlinkK8sDiagnostics404,
   GetFlinkK8sDiagnostics500,
   GetFlinkK8sDiagnosticsParams,
+  ImportFlinkJobs400,
+  ImportFlinkJobs404,
+  ImportFlinkJobs500,
   ListFlinkJobExecutions400,
   ListFlinkJobExecutions404,
   ListFlinkJobExecutions500,
@@ -92,7 +107,10 @@ import type {
   UpdateFlinkJob200,
   UpdateFlinkJob400,
   UpdateFlinkJob404,
-  UpdateFlinkJob500
+  UpdateFlinkJob500,
+  ValidateFlinkJobImport400,
+  ValidateFlinkJobImport404,
+  ValidateFlinkJobImport500
 } from './sdk.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -534,6 +552,216 @@ export const useCreateFlinkJob = <TError = CreateFlinkJob400 | CreateFlinkJob404
       > => {
       return useMutation(getCreateFlinkJobMutationOptions(options), queryClient);
     }
+    export const getImportFlinkJobsUrl = () => {
+
+
+
+
+  return `/api/flink/jobs:import`
+}
+
+/**
+ * @summary 导入作业
+ */
+export const importFlinkJobs = async (flinkJobImportRequest: FlinkJobImportRequest, options?: RequestInit): Promise<FlinkJobImportResponse> => {
+
+  return customFetch<FlinkJobImportResponse>(getImportFlinkJobsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(flinkJobImportRequest)
+  }
+);}
+
+
+
+
+
+export const getImportFlinkJobsMutationOptions = <TError = ImportFlinkJobs400 | ImportFlinkJobs404 | ImportFlinkJobs500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importFlinkJobs>>, TError,{data: FlinkJobImportRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof importFlinkJobs>>, TError,{data: FlinkJobImportRequest}, TContext> => {
+
+const mutationKey = ['importFlinkJobs'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importFlinkJobs>>, {data: FlinkJobImportRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importFlinkJobs(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportFlinkJobsMutationResult = NonNullable<Awaited<ReturnType<typeof importFlinkJobs>>>
+    export type ImportFlinkJobsMutationBody = FlinkJobImportRequest
+    export type ImportFlinkJobsMutationError = ImportFlinkJobs400 | ImportFlinkJobs404 | ImportFlinkJobs500
+
+    /**
+ * @summary 导入作业
+ */
+export const useImportFlinkJobs = <TError = ImportFlinkJobs400 | ImportFlinkJobs404 | ImportFlinkJobs500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importFlinkJobs>>, TError,{data: FlinkJobImportRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importFlinkJobs>>,
+        TError,
+        {data: FlinkJobImportRequest},
+        TContext
+      > => {
+      return useMutation(getImportFlinkJobsMutationOptions(options), queryClient);
+    }
+    export const getValidateFlinkJobImportUrl = () => {
+
+
+
+
+  return `/api/flink/jobs:import/validate`
+}
+
+/**
+ * @summary 校验导入作业
+ */
+export const validateFlinkJobImport = async (flinkJobImportRequest: FlinkJobImportRequest, options?: RequestInit): Promise<FlinkJobImportValidationResponse> => {
+
+  return customFetch<FlinkJobImportValidationResponse>(getValidateFlinkJobImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(flinkJobImportRequest)
+  }
+);}
+
+
+
+
+
+export const getValidateFlinkJobImportMutationOptions = <TError = ValidateFlinkJobImport400 | ValidateFlinkJobImport404 | ValidateFlinkJobImport500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateFlinkJobImport>>, TError,{data: FlinkJobImportRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof validateFlinkJobImport>>, TError,{data: FlinkJobImportRequest}, TContext> => {
+
+const mutationKey = ['validateFlinkJobImport'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof validateFlinkJobImport>>, {data: FlinkJobImportRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  validateFlinkJobImport(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ValidateFlinkJobImportMutationResult = NonNullable<Awaited<ReturnType<typeof validateFlinkJobImport>>>
+    export type ValidateFlinkJobImportMutationBody = FlinkJobImportRequest
+    export type ValidateFlinkJobImportMutationError = ValidateFlinkJobImport400 | ValidateFlinkJobImport404 | ValidateFlinkJobImport500
+
+    /**
+ * @summary 校验导入作业
+ */
+export const useValidateFlinkJobImport = <TError = ValidateFlinkJobImport400 | ValidateFlinkJobImport404 | ValidateFlinkJobImport500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateFlinkJobImport>>, TError,{data: FlinkJobImportRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof validateFlinkJobImport>>,
+        TError,
+        {data: FlinkJobImportRequest},
+        TContext
+      > => {
+      return useMutation(getValidateFlinkJobImportMutationOptions(options), queryClient);
+    }
+    export const getExportFlinkJobsUrl = () => {
+
+
+
+
+  return `/api/flink/jobs:export`
+}
+
+/**
+ * @summary 导出作业
+ */
+export const exportFlinkJobs = async (flinkJobExportRequest: FlinkJobExportRequest, options?: RequestInit): Promise<FlinkJobExportDocument> => {
+
+  return customFetch<FlinkJobExportDocument>(getExportFlinkJobsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(flinkJobExportRequest)
+  }
+);}
+
+
+
+
+
+export const getExportFlinkJobsMutationOptions = <TError = ExportFlinkJobs400 | ExportFlinkJobs404 | ExportFlinkJobs500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportFlinkJobs>>, TError,{data: FlinkJobExportRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof exportFlinkJobs>>, TError,{data: FlinkJobExportRequest}, TContext> => {
+
+const mutationKey = ['exportFlinkJobs'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exportFlinkJobs>>, {data: FlinkJobExportRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  exportFlinkJobs(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExportFlinkJobsMutationResult = NonNullable<Awaited<ReturnType<typeof exportFlinkJobs>>>
+    export type ExportFlinkJobsMutationBody = FlinkJobExportRequest
+    export type ExportFlinkJobsMutationError = ExportFlinkJobs400 | ExportFlinkJobs404 | ExportFlinkJobs500
+
+    /**
+ * @summary 导出作业
+ */
+export const useExportFlinkJobs = <TError = ExportFlinkJobs400 | ExportFlinkJobs404 | ExportFlinkJobs500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportFlinkJobs>>, TError,{data: FlinkJobExportRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof exportFlinkJobs>>,
+        TError,
+        {data: FlinkJobExportRequest},
+        TContext
+      > => {
+      return useMutation(getExportFlinkJobsMutationOptions(options), queryClient);
+    }
     export const getTriggerFlinkSavepointUrl = (id: number,) => {
 
 
@@ -815,6 +1043,77 @@ export const useDebugFlinkJob = <TError = DebugFlinkJob400 | DebugFlinkJob404 | 
         TContext
       > => {
       return useMutation(getDebugFlinkJobMutationOptions(options), queryClient);
+    }
+    export const getCopyFlinkJobUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/jobs/${id}:copy`
+}
+
+/**
+ * @summary 复制作业
+ */
+export const copyFlinkJob = async (id: number,
+    flinkJobCopyRequest?: FlinkJobCopyRequest, options?: RequestInit): Promise<FlinkJobResponse> => {
+
+  return customFetch<FlinkJobResponse>(getCopyFlinkJobUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(flinkJobCopyRequest)
+  }
+);}
+
+
+
+
+
+export const getCopyFlinkJobMutationOptions = <TError = CopyFlinkJob400 | CopyFlinkJob404 | CopyFlinkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof copyFlinkJob>>, TError,{id: number;data?: FlinkJobCopyRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof copyFlinkJob>>, TError,{id: number;data?: FlinkJobCopyRequest}, TContext> => {
+
+const mutationKey = ['copyFlinkJob'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof copyFlinkJob>>, {id: number;data?: FlinkJobCopyRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  copyFlinkJob(id,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CopyFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof copyFlinkJob>>>
+    export type CopyFlinkJobMutationBody = FlinkJobCopyRequest | undefined
+    export type CopyFlinkJobMutationError = CopyFlinkJob400 | CopyFlinkJob404 | CopyFlinkJob500
+
+    /**
+ * @summary 复制作业
+ */
+export const useCopyFlinkJob = <TError = CopyFlinkJob400 | CopyFlinkJob404 | CopyFlinkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof copyFlinkJob>>, TError,{id: number;data?: FlinkJobCopyRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof copyFlinkJob>>,
+        TError,
+        {id: number;data?: FlinkJobCopyRequest},
+        TContext
+      > => {
+      return useMutation(getCopyFlinkJobMutationOptions(options), queryClient);
     }
     export const getCancelFlinkJobUrl = (id: number,) => {
 

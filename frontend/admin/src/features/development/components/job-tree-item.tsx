@@ -1,4 +1,4 @@
-import { Activity, FileCode2, Layers3 } from 'lucide-react';
+import { Activity, FileCode2, Layers3, MoreHorizontal } from 'lucide-react';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { jobTypeLabel, runtimeModeLabel } from '@/features/development/lib/job-labels';
 
@@ -29,44 +29,64 @@ export function JobTreeItem({
     : active ? 'border-white/35 bg-white/15 text-white' : 'border-sky-200 bg-sky-50 text-sky-700';
 
   return (
-    <button
-      type="button"
-      draggable={Boolean(job.id)}
-      onClick={() => onSelect(job)}
+    <div
+      className="group relative min-w-0"
       onContextMenu={(event) => onContextMenu(event, job)}
-      onDragStart={(event) => onDragStart(event, job)}
-      onDragEnd={onDragEnd}
-      title={job.description || job.jobName || ''}
-      className={`group flex w-full min-w-0 items-start gap-2 overflow-hidden rounded-lg border py-1.5 pr-3 text-left transition ${
-        active ? 'border-primary bg-primary text-white shadow-sm' : 'border-border-subtle bg-white hover:border-primary/20 hover:shadow-sm'
-      }`}
-      style={{ paddingLeft: `${12 + level * 14}px` }}
     >
-      <FileCode2 className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${active ? 'text-white' : 'text-primary'}`} />
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center justify-between gap-2">
-          <span className="block min-w-0 flex-1 truncate text-[12px] font-bold leading-5">{job.jobName || '-'}</span>
-          <span className={`inline-flex shrink-0 items-center gap-1.5 text-[10px] font-semibold ${active ? 'text-white/80' : 'text-muted-foreground'}`}>
-            <span className="truncate">{jobTypeLabel(job.jobType)}</span>
-            {runtimeMode !== '-' ? (
+      <button
+        type="button"
+        draggable={Boolean(job.id)}
+        onClick={() => onSelect(job)}
+        onDragStart={(event) => onDragStart(event, job)}
+        onDragEnd={onDragEnd}
+        title={job.description || job.jobName || ''}
+        className={`flex w-full min-w-0 items-start gap-2 overflow-hidden rounded-lg border py-1.5 pr-9 text-left transition ${
+          active ? 'border-primary bg-primary text-white shadow-sm' : 'border-border-subtle bg-white hover:border-primary/20 hover:shadow-sm'
+        }`}
+        style={{ paddingLeft: `${12 + level * 14}px` }}
+      >
+        <FileCode2 className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${active ? 'text-white' : 'text-primary'}`} />
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 items-center justify-between gap-2">
+            <span className="block min-w-0 flex-1 truncate text-[12px] font-bold leading-5">{job.jobName || '-'}</span>
+            <span className={`inline-flex shrink-0 items-center gap-1.5 text-[10px] font-semibold ${active ? 'text-white/80' : 'text-muted-foreground'}`}>
+              <span className="truncate">{jobTypeLabel(job.jobType)}</span>
+              {runtimeMode !== '-' ? (
+                <span
+                  className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${runtimeModeClass}`}
+                  title={runtimeModeLabel(job.runtimeMode, 'long')}
+                >
+                  <RuntimeModeIcon className="h-3 w-3" />
+                </span>
+              ) : null}
               <span
-                className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${runtimeModeClass}`}
-                title={runtimeModeLabel(job.runtimeMode, 'long')}
-              >
-                <RuntimeModeIcon className="h-3 w-3" />
-              </span>
-            ) : null}
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${active ? statusMeta.activeDotClass : statusMeta.dotClass}`}
-              title={statusMeta.label}
-            />
+                className={`h-1.5 w-1.5 rounded-full ${active ? statusMeta.activeDotClass : statusMeta.dotClass}`}
+                title={statusMeta.label}
+              />
+            </span>
+          </span>
+          <span className={`block truncate text-[10px] leading-4 ${active ? 'text-white/75' : 'text-muted-foreground'}`}>
+            {job.description || '暂无描述'}
           </span>
         </span>
-        <span className={`block truncate text-[10px] leading-4 ${active ? 'text-white/75' : 'text-muted-foreground'}`}>
-          {job.description || '暂无描述'}
-        </span>
-      </span>
-    </button>
+      </button>
+      <button
+        type="button"
+        aria-label={`打开${job.jobName || ''}作业操作`}
+        title="作业操作"
+        onClick={(event) => {
+          event.stopPropagation();
+          onContextMenu(event, job);
+        }}
+        className={`absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-md transition ${
+          active
+            ? 'bg-white/15 text-white hover:bg-white/25'
+            : 'bg-white text-slate-500 hover:bg-slate-100 hover:text-foreground'
+        }`}
+      >
+        <MoreHorizontal className="h-4 w-4" />
+      </button>
+    </div>
   );
 }
 
