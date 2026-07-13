@@ -127,7 +127,9 @@ help:
 	@echo "  make setup-dev          初始化开发工作空间数据"
 	@echo "  make setup-prod         初始化生产工作空间、基础资源和运行时"
 	@echo "  make setup-{dev,prod} SETUP_TARGET={dev,prod} 指定数据写入目标"
-	@echo "  make migrate-streampark-jobs 迁移 StreamPark batch/stream 标签作业到开发作业 (默认真实写入；DRY_RUN=1 预览)"
+	@echo "  make migrate-streampark-jobs 迁移 StreamPark batch/stream 标签作业 (默认连接开发容器并写入 dev 工作空间)"
+	@echo "    生产部署中写入 dev 工作空间: make migrate-streampark-jobs RAYFLOW_PG_CONTAINER=rayflow_postgres TARGET_TENANT_SLUG=dev"
+	@echo "    只预览不写入: 在上述命令后添加 DRY_RUN=1"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
 	@echo " 🚀 [版本管理]"
@@ -541,6 +543,7 @@ migrate-reset:
 	@echo "✅ [RayFlow] Database reset completed"
 
 migrate-streampark-jobs:
+	@echo "[StreamPark] Target PostgreSQL container: $${RAYFLOW_PG_CONTAINER:-rayflow_postgres_dev}; target workspace slug: $${TARGET_TENANT_SLUG:-dev}"
 	@echo "[StreamPark] Migrating batch tagged jobs to RayFlow warehouse groups..."
 	@SOURCE_TAG=batch \
 		TARGET_TENANT_SLUG=$${TARGET_TENANT_SLUG:-dev} \
