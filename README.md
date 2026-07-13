@@ -355,6 +355,15 @@ make setup-prod
 
 `make setup-prod` 会幂等创建 `prod` 生产工作空间及基础资源，并创建 `standalone` Standalone Session 运行时 (`http://192.168.103.230:8081`) 和 `k8s` Kubernetes Application 运行时（Namespace/ServiceAccount 均为 `flink`）。后续升级先修改 `RAYFLOW_IMAGE_TAG`，再执行 `make prod-upgrade`；完整备份和安全说明见 [Docker 生产部署](./frontend/docs/docs/deployment/docker.md)。
 
+如需在开发 PostgreSQL 中生成同样的生产工作空间用于调试，先启动开发环境，再显式指定目标：
+
+```bash
+make dev-up
+make setup-prod SETUP_TARGET=dev
+```
+
+未指定 `SETUP_TARGET` 时始终使用 `deploy/.env` 和生产 Compose。
+
 ---
 
 ## 常用命令
@@ -473,7 +482,7 @@ RayFlow 使用 Flyway 管理结构变更：
 
 - migration 文件位于 `backend/rayflow-server/src/main/resources/db/migration`。
 - 当前基线文件为 `V0.0.1__init_schema.sql`。
-- `scripts/init-dev.sql` 只维护本地开发数据，不承载结构变更。
+- `scripts/setup-dev.sql` 只维护本地开发数据，不承载结构变更。
 - `scripts/init-db.sql` 已废弃，不作为升级依据。
 - 新增结构变更使用 `make migration-new desc=add_xxx` 创建模板。
 
