@@ -140,7 +140,7 @@ make prod-up
 make setup-prod
 ```
 
-`make setup-prod` idempotently creates the `prod` workspace and its administrator, notification, Paimon, model-provider, image-registry resources, plus the `standalone` production runtime at `http://192.168.103.230:8081`. For later releases, update `RAYFLOW_IMAGE_TAG` and run `make prod-upgrade`.
+`make setup-prod` idempotently creates the `prod` workspace and its base resources, the `standalone` runtime at `http://192.168.103.230:8081`, and the `k8s` Kubernetes Application runtime using `flink` for both Namespace and ServiceAccount. For later releases, update `RAYFLOW_IMAGE_TAG` and run `make prod-upgrade`.
 
 ---
 

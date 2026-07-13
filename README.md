@@ -353,7 +353,7 @@ make prod-up
 make setup-prod
 ```
 
-`make setup-prod` 会幂等创建 `prod` 生产工作空间及管理员、站内通知、Paimon、模型提供商、镜像仓库等基础资源，并创建名为 `standalone` 的 Standalone Session 生产运行时 (`http://192.168.103.230:8081`)。后续升级先修改 `RAYFLOW_IMAGE_TAG`，再执行 `make prod-upgrade`；完整备份和安全说明见 [Docker 生产部署](./frontend/docs/docs/deployment/docker.md)。
+`make setup-prod` 会幂等创建 `prod` 生产工作空间及基础资源，并创建 `standalone` Standalone Session 运行时 (`http://192.168.103.230:8081`) 和 `k8s` Kubernetes Application 运行时（Namespace/ServiceAccount 均为 `flink`）。后续升级先修改 `RAYFLOW_IMAGE_TAG`，再执行 `make prod-upgrade`；完整备份和安全说明见 [Docker 生产部署](./frontend/docs/docs/deployment/docker.md)。
 
 ---
 

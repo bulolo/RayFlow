@@ -124,7 +124,7 @@ make prod-up
 make setup-prod
 ```
 
-`make setup-prod` 是幂等操作，会初始化 `prod` 生产工作空间及管理员、站内通知、Paimon Catalog/变量、模型提供商和镜像仓库，并新增或更新名为 `standalone` 的 Standalone Session 运行时，默认 REST 地址为 `http://192.168.103.230:8081`。可按需覆盖：
+`make setup-prod` 是幂等操作，会初始化 `prod` 生产工作空间及基础资源，并新增或更新 `standalone` Standalone Session 运行时和 `k8s` Kubernetes Application 运行时。`k8s` 运行时的 Namespace 与 ServiceAccount 均为 `flink`；Standalone 默认 REST 地址为 `http://192.168.103.230:8081`。可按需覆盖：
 
 ```bash
 make setup-prod \

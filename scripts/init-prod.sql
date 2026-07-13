@@ -241,3 +241,61 @@ WHERE NOT EXISTS (
   WHERE cluster_name = :'runtime_name'
     AND tenant_id = :prod_tenant_id
 );
+
+-- ------------------------------------------------------------------------------
+-- 生产 Kubernetes Application 运行时
+-- ------------------------------------------------------------------------------
+
+UPDATE rf_flink_cluster
+SET cluster_type = 'kubernetes',
+    deployment_mode = 'application',
+    address = NULL,
+    gateway_address = NULL,
+    gateway_status = 'NOT_CONFIGURED',
+    status = 'UNTESTED',
+    flink_version = :'flink_version',
+    namespace_name = 'flink',
+    service_account = 'flink',
+    image = '192.168.103.162:8088/rayflow/flink:2.2.1',
+    image_pull_policy = 'IfNotPresent',
+    service_exposure_type = 'NODE_PORT',
+    kube_config_ref = NULL,
+    pod_template = NULL,
+    default_parallelism = 1,
+    default_job_manager_memory = '1024m',
+    default_job_manager_cpu = 1,
+    default_task_manager_memory = '1024m',
+    default_task_manager_cpu = 1,
+    default_task_slots = 1,
+    checkpoint_dir = 's3://rayflow-artifacts/checkpoints/k8s',
+    savepoint_dir = 's3://rayflow-artifacts/savepoints/k8s',
+    cluster_scope = 'TENANT',
+    tenant_id = :prod_tenant_id,
+    description = 'make setup-prod 初始化的生产 Kubernetes Application 运行时',
+    updated_at = CURRENT_TIMESTAMP,
+    deleted = 0
+WHERE cluster_name = 'k8s'
+  AND tenant_id = :prod_tenant_id;
+
+INSERT INTO rf_flink_cluster (
+  cluster_name, cluster_type, deployment_mode, address, gateway_address,
+  gateway_status, status, flink_version, namespace_name, service_account,
+  image, image_pull_policy, service_exposure_type, kube_config_ref, pod_template,
+  default_parallelism, default_job_manager_memory, default_job_manager_cpu,
+  default_task_manager_memory, default_task_manager_cpu, default_task_slots,
+  checkpoint_dir, savepoint_dir, cluster_scope, description, tenant_id
+)
+SELECT
+  'k8s', 'kubernetes', 'application', NULL, NULL,
+  'NOT_CONFIGURED', 'UNTESTED', :'flink_version', 'flink', 'flink',
+  '192.168.103.162:8088/rayflow/flink:2.2.1', 'IfNotPresent', 'NODE_PORT', NULL, NULL,
+  1, '1024m', 1, '1024m', 1, 1,
+  's3://rayflow-artifacts/checkpoints/k8s',
+  's3://rayflow-artifacts/savepoints/k8s',
+  'TENANT',
+  'make setup-prod 初始化的生产 Kubernetes Application 运行时',
+  :prod_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1 FROM rf_flink_cluster
+  WHERE cluster_name = 'k8s' AND tenant_id = :prod_tenant_id
+);
