@@ -115,7 +115,7 @@ public class BuiltinPaimonCatalogProvisioner {
 
     private static String toCatalogSql(String warehouse, String endpoint, String accessKey, String secretKey, String region, String pathStyle) {
         return """
-                CREATE CATALOG paimon WITH (
+                CREATE CATALOG `rayflow-paimon` WITH (
                   'type' = 'paimon',
                   'warehouse' = '%s',
                   's3.endpoint' = '%s',
@@ -127,7 +127,7 @@ public class BuiltinPaimonCatalogProvisioner {
                   'fs.s3a.connection.maximum' = '800'
                 );
 
-                USE CATALOG paimon;
+                USE CATALOG `rayflow-paimon`;
                 """.formatted(warehouse, endpoint, accessKey, secretKey, pathStyle, region);
     }
 

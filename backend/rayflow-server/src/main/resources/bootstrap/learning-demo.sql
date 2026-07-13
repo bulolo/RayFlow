@@ -72,7 +72,7 @@ BEGIN
   SELECT warehouse INTO v_paimon_warehouse
   FROM rf_paimon_catalog
   WHERE tenant_id = v_tenant_id
-    AND catalog_name = 'paimon'
+    AND catalog_name = 'rayflow-paimon'
     AND deleted = 0
   LIMIT 1;
 

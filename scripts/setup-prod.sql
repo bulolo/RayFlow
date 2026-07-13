@@ -88,22 +88,22 @@ SET warehouse = regexp_replace(source.warehouse, '/lakehouse(/[^/]+)?$', '/lakeh
     deleted = 0
 FROM rf_paimon_catalog source
 WHERE source.tenant_id = :default_tenant_id
-  AND source.catalog_name = 'paimon' AND source.deleted = 0
-  AND target.tenant_id = :prod_tenant_id AND target.catalog_name = 'paimon';
+  AND source.catalog_name = 'rayflow-paimon' AND source.deleted = 0
+  AND target.tenant_id = :prod_tenant_id AND target.catalog_name = 'rayflow-paimon';
 
 INSERT INTO rf_paimon_catalog (
   catalog_name, warehouse, metastore_type, options, status, description, tenant_id
 )
-SELECT 'paimon',
+SELECT 'rayflow-paimon',
        regexp_replace(source.warehouse, '/lakehouse(/[^/]+)?$', '/lakehouse/prod'),
        source.metastore_type, source.options, source.status, source.description,
        :prod_tenant_id
 FROM rf_paimon_catalog source
 WHERE source.tenant_id = :default_tenant_id
-  AND source.catalog_name = 'paimon' AND source.deleted = 0
+  AND source.catalog_name = 'rayflow-paimon' AND source.deleted = 0
   AND NOT EXISTS (
     SELECT 1 FROM rf_paimon_catalog target
-    WHERE target.tenant_id = :prod_tenant_id AND target.catalog_name = 'paimon'
+    WHERE target.tenant_id = :prod_tenant_id AND target.catalog_name = 'rayflow-paimon'
   );
 
 UPDATE rf_variable target

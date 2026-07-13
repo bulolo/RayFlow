@@ -48,7 +48,7 @@ BEGIN
     SELECT 1
     FROM rf_paimon_catalog
     WHERE tenant_id = v_tenant_id
-      AND catalog_name = 'paimon'
+      AND catalog_name = 'rayflow-paimon'
       AND status = 'ACTIVE'
       AND deleted = 0
   ) THEN
@@ -122,6 +122,40 @@ WHERE tenant_slug = 'dev'
 LIMIT 1
 \gset
 
+INSERT INTO rf_user (
+  username,
+  password,
+  nickname,
+  email,
+  role,
+  status
+)
+VALUES
+  (
+    'chen_yigao',
+    '$2a$10$JPt4MrD3TtbpJj29U2wKw.xD8omEAap/lo.QA6n3KgZbHfJfSzAJy',
+    '陈逸皋',
+    'chen_yigao@dakewe.com',
+    'USER',
+    1
+  ),
+  (
+    'huang_jiabin',
+    '$2a$10$fsreWk8Np.UcldCvsmjQeeq1NiRtcw2637iu30dFd7Z/kN17iOgtS',
+    '黄佳彬',
+    'huang_jiabin@dakewe.com',
+    'USER',
+    1
+  )
+ON CONFLICT (username) DO UPDATE
+SET
+  nickname = EXCLUDED.nickname,
+  email = EXCLUDED.email,
+  role = EXCLUDED.role,
+  status = EXCLUDED.status,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0;
+
 INSERT INTO rf_tenant_user (
   tenant_id,
   user_id,
@@ -132,7 +166,7 @@ SELECT
   u.id,
   'ADMIN'
 FROM rf_user u
-WHERE u.username = 'admin@rayflow.cn'
+WHERE u.username IN ('admin@rayflow.cn', 'chen_yigao', 'huang_jiabin')
   AND u.deleted = 0
 ON CONFLICT (tenant_id, user_id) DO UPDATE
 SET
@@ -181,10 +215,10 @@ SET
   deleted = 0
 FROM rf_paimon_catalog source
 WHERE source.tenant_id = :default_tenant_id
-  AND source.catalog_name = 'paimon'
+  AND source.catalog_name = 'rayflow-paimon'
   AND source.deleted = 0
   AND target.tenant_id = :dev_tenant_id
-  AND target.catalog_name = 'paimon';
+  AND target.catalog_name = 'rayflow-paimon';
 
 INSERT INTO rf_paimon_catalog (
   catalog_name,
@@ -196,7 +230,7 @@ INSERT INTO rf_paimon_catalog (
   tenant_id
 )
 SELECT
-  'paimon',
+  'rayflow-paimon',
   regexp_replace(source.warehouse, '/lakehouse(/[^/]+)?$', '/lakehouse/dev'),
   source.metastore_type,
   source.options,
@@ -205,13 +239,13 @@ SELECT
   :dev_tenant_id
 FROM rf_paimon_catalog source
 WHERE source.tenant_id = :default_tenant_id
-  AND source.catalog_name = 'paimon'
+  AND source.catalog_name = 'rayflow-paimon'
   AND source.deleted = 0
   AND NOT EXISTS (
     SELECT 1
     FROM rf_paimon_catalog target
     WHERE target.tenant_id = :dev_tenant_id
-      AND target.catalog_name = 'paimon'
+      AND target.catalog_name = 'rayflow-paimon'
   );
 
 UPDATE rf_variable target
@@ -248,6 +282,120 @@ WHERE source.tenant_id = :default_tenant_id
     WHERE target.tenant_id = :dev_tenant_id
       AND target.variable_name = 'rayflow-paimon-catalog'
   );
+
+-- ------------------------------------------------------------------------------
+-- 外部 Paimon 测试环境
+-- 与系统内置 rayflow-paimon Catalog 分离，供开发环境连接独立 S3 服务。
+-- ------------------------------------------------------------------------------
+
+UPDATE rf_paimon_catalog
+SET
+  warehouse = 's3://lakedata/paimon',
+  metastore_type = 'filesystem',
+  options = '{
+    "type": "paimon",
+    "s3.endpoint": "http://192.168.103.113:9000",
+    "s3.access-key": "yTaSTipLTvJY86qkJGEO",
+    "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
+    "s3.path.style.access": "true",
+    "s3.region": "us-east-1",
+    "fs.s3a.connection.timeout": "600",
+    "fs.s3a.connection.maximum": "800"
+  }',
+  status = 'ACTIVE',
+  description = '外部 Paimon 测试 Catalog（192.168.103.113:9000）',
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE tenant_id = :dev_tenant_id
+  AND catalog_name = 'paimon';
+
+INSERT INTO rf_paimon_catalog (
+  catalog_name,
+  warehouse,
+  metastore_type,
+  options,
+  status,
+  description,
+  tenant_id
+)
+SELECT
+  'paimon',
+  's3://lakedata/paimon',
+  'filesystem',
+  '{
+    "type": "paimon",
+    "s3.endpoint": "http://192.168.103.113:9000",
+    "s3.access-key": "yTaSTipLTvJY86qkJGEO",
+    "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
+    "s3.path.style.access": "true",
+    "s3.region": "us-east-1",
+    "fs.s3a.connection.timeout": "600",
+    "fs.s3a.connection.maximum": "800"
+  }',
+  'ACTIVE',
+  '外部 Paimon 测试 Catalog（192.168.103.113:9000）',
+  :dev_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_paimon_catalog
+  WHERE tenant_id = :dev_tenant_id
+    AND catalog_name = 'paimon'
+);
+
+UPDATE rf_variable
+SET
+  variable_value = $paimon_catalog$
+CREATE CATALOG paimon WITH (
+  'type' = 'paimon',
+  'warehouse' = 's3://lakedata/paimon',
+  's3.endpoint' = 'http://192.168.103.113:9000',
+  's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
+  's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
+  's3.path.style.access' = 'true',
+  's3.region' = 'us-east-1',
+  'fs.s3a.connection.timeout' = '600',
+  'fs.s3a.connection.maximum' = '800'
+);
+
+USE CATALOG paimon;
+$paimon_catalog$,
+  description = '外部 Paimon 测试 Catalog 变量：连接 192.168.103.113:9000。',
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE tenant_id = :dev_tenant_id
+  AND variable_name = 'paimon-catalog';
+
+INSERT INTO rf_variable (
+  variable_name,
+  variable_value,
+  description,
+  tenant_id
+)
+SELECT
+  'paimon-catalog',
+  $paimon_catalog$
+CREATE CATALOG paimon WITH (
+  'type' = 'paimon',
+  'warehouse' = 's3://lakedata/paimon',
+  's3.endpoint' = 'http://192.168.103.113:9000',
+  's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
+  's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
+  's3.path.style.access' = 'true',
+  's3.region' = 'us-east-1',
+  'fs.s3a.connection.timeout' = '600',
+  'fs.s3a.connection.maximum' = '800'
+);
+
+USE CATALOG paimon;
+$paimon_catalog$,
+  '外部 Paimon 测试 Catalog 变量：连接 192.168.103.113:9000。',
+  :dev_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_variable
+  WHERE tenant_id = :dev_tenant_id
+    AND variable_name = 'paimon-catalog'
+);
 
 -- ------------------------------------------------------------------------------
 -- 模型提供商
