@@ -1,0 +1,243 @@
+-- ==============================================================================
+-- RayFlow 生产基础数据初始化脚本
+-- 约束:
+--   1. 幂等初始化生产工作空间、基础资源和 Flink 运行时
+--   2. 禁止维护表结构，所有 DDL 必须通过 Flyway migration 管理
+-- ==============================================================================
+
+\set ON_ERROR_STOP on
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM rf_tenant
+    WHERE tenant_slug = 'default'
+      AND deleted = 0
+  ) THEN
+    RAISE EXCEPTION '默认组织不存在，请先启动生产后端完成系统初始化';
+  END IF;
+END $$;
+
+SELECT id AS default_tenant_id
+FROM rf_tenant
+WHERE tenant_slug = 'default'
+  AND deleted = 0
+LIMIT 1
+\gset
+
+-- ------------------------------------------------------------------------------
+-- 生产工作空间
+-- ------------------------------------------------------------------------------
+
+UPDATE rf_tenant
+SET tenant_name = '生产',
+    status = 'ACTIVE',
+    description = 'make init-prod 初始化的生产工作空间',
+    default_parallelism = 1,
+    savepoint_retention = 10,
+    job_version_retention = 10,
+    job_execution_retention = 30,
+    failure_alert_enabled = TRUE,
+    updated_at = CURRENT_TIMESTAMP,
+    deleted = 0
+WHERE tenant_slug = 'prod';
+
+INSERT INTO rf_tenant (
+  tenant_name, tenant_slug, status, description, default_parallelism,
+  savepoint_retention, job_version_retention, job_execution_retention,
+  failure_alert_enabled
+)
+SELECT '生产', 'prod', 'ACTIVE', 'make init-prod 初始化的生产工作空间',
+       1, 10, 10, 30, TRUE
+WHERE NOT EXISTS (SELECT 1 FROM rf_tenant WHERE tenant_slug = 'prod');
+
+SELECT id AS prod_tenant_id
+FROM rf_tenant
+WHERE tenant_slug = 'prod' AND deleted = 0
+LIMIT 1
+\gset
+
+INSERT INTO rf_tenant_user (tenant_id, user_id, tenant_role)
+SELECT :prod_tenant_id, u.id, 'ADMIN'
+FROM rf_user u
+WHERE u.username = 'admin@rayflow.cn' AND u.deleted = 0
+ON CONFLICT (tenant_id, user_id) DO UPDATE
+SET tenant_role = 'ADMIN', updated_at = CURRENT_TIMESTAMP, deleted = 0;
+
+UPDATE rf_notification_channel
+SET type = 'inapp', config_json = '{}', enabled = 1,
+    updated_at = CURRENT_TIMESTAMP, deleted = 0
+WHERE tenant_id = :prod_tenant_id AND name = '站内通知';
+
+INSERT INTO rf_notification_channel (name, type, config_json, enabled, tenant_id)
+SELECT '站内通知', 'inapp', '{}', 1, :prod_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1 FROM rf_notification_channel
+  WHERE tenant_id = :prod_tenant_id AND name = '站内通知'
+);
+
+-- 从 default 工作空间复制系统预置的 Paimon 基础资源，使用独立生产目录。
+UPDATE rf_paimon_catalog target
+SET warehouse = regexp_replace(source.warehouse, '/lakehouse(/[^/]+)?$', '/lakehouse/prod'),
+    metastore_type = source.metastore_type,
+    options = source.options,
+    status = source.status,
+    description = source.description,
+    updated_at = CURRENT_TIMESTAMP,
+    deleted = 0
+FROM rf_paimon_catalog source
+WHERE source.tenant_id = :default_tenant_id
+  AND source.catalog_name = 'paimon' AND source.deleted = 0
+  AND target.tenant_id = :prod_tenant_id AND target.catalog_name = 'paimon';
+
+INSERT INTO rf_paimon_catalog (
+  catalog_name, warehouse, metastore_type, options, status, description, tenant_id
+)
+SELECT 'paimon',
+       regexp_replace(source.warehouse, '/lakehouse(/[^/]+)?$', '/lakehouse/prod'),
+       source.metastore_type, source.options, source.status, source.description,
+       :prod_tenant_id
+FROM rf_paimon_catalog source
+WHERE source.tenant_id = :default_tenant_id
+  AND source.catalog_name = 'paimon' AND source.deleted = 0
+  AND NOT EXISTS (
+    SELECT 1 FROM rf_paimon_catalog target
+    WHERE target.tenant_id = :prod_tenant_id AND target.catalog_name = 'paimon'
+  );
+
+UPDATE rf_variable target
+SET variable_value = regexp_replace(source.variable_value,
+      '''warehouse'' = ''s3://([^'']+)/lakehouse(/[^'']+)?''',
+      '''warehouse'' = ''s3://\1/lakehouse/prod'''),
+    description = source.description,
+    updated_at = CURRENT_TIMESTAMP,
+    deleted = 0
+FROM rf_variable source
+WHERE source.tenant_id = :default_tenant_id
+  AND source.variable_name = 'rayflow-paimon-catalog' AND source.deleted = 0
+  AND target.tenant_id = :prod_tenant_id
+  AND target.variable_name = 'rayflow-paimon-catalog';
+
+INSERT INTO rf_variable (variable_name, variable_value, description, tenant_id)
+SELECT 'rayflow-paimon-catalog',
+       regexp_replace(source.variable_value,
+         '''warehouse'' = ''s3://([^'']+)/lakehouse(/[^'']+)?''',
+         '''warehouse'' = ''s3://\1/lakehouse/prod'''),
+       source.description, :prod_tenant_id
+FROM rf_variable source
+WHERE source.tenant_id = :default_tenant_id
+  AND source.variable_name = 'rayflow-paimon-catalog' AND source.deleted = 0
+  AND NOT EXISTS (
+    SELECT 1 FROM rf_variable target
+    WHERE target.tenant_id = :prod_tenant_id
+      AND target.variable_name = 'rayflow-paimon-catalog'
+  );
+
+-- ------------------------------------------------------------------------------
+-- 模型提供商
+-- ------------------------------------------------------------------------------
+
+UPDATE rf_model_provider_config
+SET provider = 'openai_compatible',
+    base_url = 'https://ai-gateway.dakewe.cn/v1',
+    api_key = 'sk-jsB3VEmrnneMsb3OVhf9m6UMuC54xzT33ysQy6lSlZvMlUDL',
+    default_model = 'Dakewe-Chat',
+    models = 'Dakewe-Chat',
+    enabled = 1,
+    updated_at = CURRENT_TIMESTAMP,
+    deleted = 0
+WHERE tenant_id = :prod_tenant_id;
+
+INSERT INTO rf_model_provider_config (
+  provider, base_url, api_key, default_model, models, enabled, tenant_id
+)
+SELECT 'openai_compatible', 'https://ai-gateway.dakewe.cn/v1',
+       'sk-jsB3VEmrnneMsb3OVhf9m6UMuC54xzT33ysQy6lSlZvMlUDL',
+       'Dakewe-Chat', 'Dakewe-Chat', 1, :prod_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1 FROM rf_model_provider_config WHERE tenant_id = :prod_tenant_id
+);
+
+-- ------------------------------------------------------------------------------
+-- 镜像仓库
+-- ------------------------------------------------------------------------------
+
+UPDATE rf_image_registry_config
+SET registry_url = 'http://192.168.103.162:8088',
+    namespace_name = 'rayflow',
+    username = 'share',
+    password = 'Share2026',
+    enabled = 1,
+    updated_at = CURRENT_TIMESTAMP,
+    deleted = 0
+WHERE tenant_id = :prod_tenant_id;
+
+INSERT INTO rf_image_registry_config (
+  registry_url, namespace_name, username, password, enabled, tenant_id
+)
+SELECT 'http://192.168.103.162:8088', 'rayflow', 'share', 'Share2026', 1,
+       :prod_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1 FROM rf_image_registry_config WHERE tenant_id = :prod_tenant_id
+);
+
+-- ------------------------------------------------------------------------------
+-- 生产 Standalone Session 运行时
+-- ------------------------------------------------------------------------------
+
+UPDATE rf_flink_cluster
+SET
+  cluster_type = 'standalone',
+  deployment_mode = 'session',
+  address = :'runtime_url',
+  gateway_address = NULL,
+  gateway_status = 'NOT_CONFIGURED',
+  status = 'RUNNING',
+  flink_version = :'flink_version',
+  namespace_name = NULL,
+  service_account = NULL,
+  image = NULL,
+  image_pull_policy = NULL,
+  service_exposure_type = NULL,
+  kube_config_ref = NULL,
+  pod_template = NULL,
+  cluster_scope = 'TENANT',
+  tenant_id = :prod_tenant_id,
+  description = 'make init-prod 初始化的生产 Standalone Session 运行时',
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE cluster_name = :'runtime_name'
+  AND tenant_id = :prod_tenant_id;
+
+INSERT INTO rf_flink_cluster (
+  cluster_name,
+  cluster_type,
+  deployment_mode,
+  address,
+  gateway_address,
+  gateway_status,
+  status,
+  flink_version,
+  cluster_scope,
+  description,
+  tenant_id
+)
+SELECT
+  :'runtime_name',
+  'standalone',
+  'session',
+  :'runtime_url',
+  NULL,
+  'NOT_CONFIGURED',
+  'RUNNING',
+  :'flink_version',
+  'TENANT',
+  'make init-prod 初始化的生产 Standalone Session 运行时',
+  :prod_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_flink_cluster
+  WHERE cluster_name = :'runtime_name'
+    AND tenant_id = :prod_tenant_id
+);

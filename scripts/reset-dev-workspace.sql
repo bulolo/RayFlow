@@ -64,4 +64,4 @@ SET
   updated_at = CURRENT_TIMESTAMP
 WHERE cluster_scope = 'TENANT'
   AND tenant_id IN (SELECT id FROM dev_tenant)
-  AND cluster_name IN ('standalone-dev', 'project1-flink2.2.1', 'k8s-app-dev');
+  AND cluster_name IN ('standalone', 'standalone-2.2.1', 'k8s-app-dev');

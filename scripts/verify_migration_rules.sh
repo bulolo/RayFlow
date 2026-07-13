@@ -5,6 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MIGRATION_DIR="$ROOT_DIR/backend/rayflow-server/src/main/resources/db/migration"
 INIT_DB="$ROOT_DIR/scripts/init-db.sql"
 INIT_DEV="$ROOT_DIR/scripts/init-dev.sql"
+INIT_PROD="$ROOT_DIR/scripts/init-prod.sql"
 TMP_VERSIONS="$(mktemp)"
 trap 'rm -f "$TMP_VERSIONS"' EXIT
 
@@ -61,6 +62,11 @@ fi
 
 if has_forbidden_ddl "$INIT_DEV"; then
   echo "[ERROR] scripts/init-dev.sql is dev-data-only and must not contain DDL."
+  exit 1
+fi
+
+if has_forbidden_ddl "$INIT_PROD"; then
+  echo "[ERROR] scripts/init-prod.sql is production-data-only and must not contain executable DDL."
   exit 1
 fi
 

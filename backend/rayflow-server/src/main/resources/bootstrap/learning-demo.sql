@@ -38,13 +38,13 @@ BEGIN
 
   SELECT id INTO v_cluster_id
   FROM rf_flink_cluster
-  WHERE cluster_name = '内置运行时'
-    AND cluster_scope = 'PLATFORM'
+  WHERE cluster_scope = 'PLATFORM'
     AND deleted = 0
+  ORDER BY id
   LIMIT 1;
 
   IF v_cluster_id IS NULL THEN
-    RAISE EXCEPTION '内置运行时不存在，无法初始化学习示例';
+    RAISE EXCEPTION '平台运行时不存在，无法初始化学习示例';
   END IF;
 
   SELECT id INTO v_channel_id

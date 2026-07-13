@@ -110,7 +110,45 @@ make dev-clean
 
 ## 生产部署要点
 
-执行 `make prod-init` 会生成 `deploy/.env`，并把模板中的 JWT、加密密钥、数据库密码、初始化管理员密码和内置 RustFS 凭证替换为随机生产值。初始化后可直接 `make prod-up` 启动；如需对接外部数据库或外部 S3/MinIO/RustFS，再修改 `deploy/.env` 中对应地址、账号和 Bucket。
+执行 `make prod-init` 会生成 `deploy/.env`，并把模板中的 JWT、加密密钥、数据库密码、初始化管理员密码和内置 RustFS 凭证替换为随机生产值。初始化后先确认应用镜像仓库与版本：
+
+```dotenv
+RAYFLOW_IMAGE_REGISTRY=ccr.ccs.tencentyun.com/rayflow
+RAYFLOW_IMAGE_TAG=1.0.0
+```
+
+生产部署固定使用该版本，不使用 `latest`。确认配置并登录镜像仓库后启动：
+
+```bash
+make prod-up
+make init-prod
+```
+
+`make init-prod` 是幂等操作，会初始化 `prod` 生产工作空间及管理员、站内通知、Paimon Catalog/变量、模型提供商和镜像仓库，并新增或更新名为 `standalone` 的 Standalone Session 运行时，默认 REST 地址为 `http://192.168.103.230:8081`。可按需覆盖：
+
+```bash
+make init-prod \
+  PROD_FLINK_RUNTIME_NAME=standalone \
+  PROD_FLINK_REST_URL=http://192.168.103.230:8081 \
+  PROD_FLINK_VERSION=2.2.1
+```
+
+运行时的 Flink UI 通过 RayFlow 后端代理打开，浏览器不需要直接访问 Flink 内部地址。如需对接外部数据库或外部 S3/MinIO/RustFS，再修改 `deploy/.env` 中对应地址、账号和 Bucket。
+
+### 生产升级
+
+升级前先备份 PostgreSQL 和 `deploy/.env`，然后把 `RAYFLOW_IMAGE_TAG` 修改为已发布且不可变的新版本：
+
+```bash
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml \
+  exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  > rayflow-before-upgrade.sql
+
+cp deploy/.env deploy/.env.before-upgrade
+make prod-upgrade
+```
+
+`make prod-upgrade` 会拉取锁定版本、更新容器、清理孤立服务，并等待所有健康检查通过。数据库结构由后端启动时的 Flyway 自动升级；不要在生产执行 `make init-dev`。
 
 如果生产使用外部 S3/MinIO/RustFS，可以移除 Compose 内置 RustFS 服务，但 Bucket 需要提前创建。
 
@@ -124,6 +162,8 @@ RAYFLOW_RUSTFS_CONSOLE_BIND=<受控内网IP>
 ```
 
 `0.0.0.0` 表示监听所有网卡；如果只希望内网访问，也可以填具体内网 IP。
+
+生产环境建议在 RayFlow Nginx 前再部署 HTTPS 入口，仅向可信网络开放控制台；PostgreSQL、Redis、Flink 和 RustFS 管理端口保持默认的非公网暴露配置。
 
 ## 健康检查
 

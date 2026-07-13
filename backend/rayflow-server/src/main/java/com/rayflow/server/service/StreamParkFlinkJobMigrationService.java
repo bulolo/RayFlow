@@ -88,7 +88,7 @@ public class StreamParkFlinkJobMigrationService {
             return requestedClusterId;
         }
         if (isBatchJob(sourceJob)) {
-            Long clusterId = resolveDefaultClusterId("project1-flink2.2.1", tenantId);
+            Long clusterId = resolveDefaultClusterId("standalone-2.2.1", tenantId);
             if (clusterId != null) {
                 return clusterId;
             }

@@ -456,21 +456,23 @@ WHERE NOT EXISTS (
 
 SELECT id AS platform_cluster_id
 FROM rf_flink_cluster
-WHERE cluster_name = '内置运行时'
-  AND cluster_scope = 'PLATFORM'
+WHERE cluster_scope = 'PLATFORM'
+  AND deleted = 0
+ORDER BY id
 LIMIT 1
 \gset
 
 -- ------------------------------------------------------------------------------
 -- 本地开发/调试 Flink 运行时
 -- 说明:
---   系统启动只预置 PLATFORM 范围的“内置运行时”。
+--   系统启动会预置 PLATFORM 范围的平台运行时。
 --   以下 TENANT 范围运行时仅用于本地调试和开发数据初始化。
 -- ------------------------------------------------------------------------------
 
 UPDATE rf_flink_cluster
 SET
   cluster_type = 'standalone',
+  deployment_mode = 'session',
   address = 'http://192.168.103.232:8081',
   gateway_address = NULL,
   status = 'UNTESTED',
@@ -481,12 +483,13 @@ SET
   tenant_id = :dev_tenant_id,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
-WHERE cluster_name = 'standalone-dev'
+WHERE cluster_name = 'standalone'
   AND tenant_id = :dev_tenant_id;
 
 INSERT INTO rf_flink_cluster (
   cluster_name,
   cluster_type,
+  deployment_mode,
   address,
   gateway_address,
   status,
@@ -497,8 +500,9 @@ INSERT INTO rf_flink_cluster (
   tenant_id
 )
 SELECT
-  'standalone-dev',
   'standalone',
+  'standalone',
+  'session',
   'http://192.168.103.232:8081',
   NULL,
   'UNTESTED',
@@ -510,13 +514,13 @@ SELECT
 WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_cluster c
-    WHERE c.cluster_name = 'standalone-dev'
+    WHERE c.cluster_name = 'standalone'
       AND c.tenant_id = :dev_tenant_id
   );
 
 SELECT id AS flink_dev_cluster_id
 FROM rf_flink_cluster
-WHERE cluster_name = 'standalone-dev'
+WHERE cluster_name = 'standalone'
   AND tenant_id = :dev_tenant_id
 LIMIT 1
 \gset
@@ -530,12 +534,12 @@ SET
   status = 'RUNNING',
   gateway_status = 'RUNNING',
   flink_version = '2.2.1',
-  description = '开发 Flink Runtime project1-flink2.2.1',
+  description = '开发 Flink Runtime standalone-2.2.1',
   cluster_scope = 'TENANT',
   tenant_id = :dev_tenant_id,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
-WHERE cluster_name = 'project1-flink2.2.1'
+WHERE cluster_name = 'standalone-2.2.1'
   AND tenant_id = :dev_tenant_id;
 
 INSERT INTO rf_flink_cluster (
@@ -552,7 +556,7 @@ INSERT INTO rf_flink_cluster (
   tenant_id
 )
 SELECT
-  'project1-flink2.2.1',
+  'standalone-2.2.1',
   'standalone',
   'session',
   'http://192.168.103.151:8081',
@@ -560,13 +564,13 @@ SELECT
   'RUNNING',
   'RUNNING',
   '2.2.1',
-  '开发 Flink Runtime project1-flink2.2.1',
+  '开发 Flink Runtime standalone-2.2.1',
   'TENANT',
   :dev_tenant_id
 WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_cluster c
-    WHERE c.cluster_name = 'project1-flink2.2.1'
+    WHERE c.cluster_name = 'standalone-2.2.1'
       AND c.tenant_id = :dev_tenant_id
   );
 

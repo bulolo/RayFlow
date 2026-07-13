@@ -7,13 +7,13 @@
 
 .PHONY: help \
 	check-dev-env dev-init dev-up dev-down dev-build dev-rebuild dev-restart dev-restart-backend dev-logs dev-logs-backend dev-clean dev-purge \
-	check-prod-env prod-init prod-up prod-up-build prod-down prod-rebuild prod-restart prod-logs prod-clean \
+	check-prod-env prod-init prod-up prod-upgrade prod-up-build prod-down prod-rebuild prod-restart prod-logs prod-clean \
 	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
 	setup-flink-paimon verify-flink-libs verify-flink-paimon-matrix mirror-flink-base-image \
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-worker check-all \
-	gen-swagger gen-sdk init init-system-artifacts init-dev migrate-reset migrate-streampark-jobs migration-verify sync-ce publish-ce-github publish-ee-images set-version
+	gen-swagger gen-sdk init init-system-artifacts init-dev init-prod migrate-reset migrate-streampark-jobs migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -23,6 +23,7 @@ PROD_COMPOSE := docker compose --env-file deploy/.env -f deploy/docker-compose.y
 STATIC_COMPOSE := docker compose --env-file deploy/.env -f deploy/docker-compose.static.yml
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 DEV_SQL ?= scripts/init-dev.sql
+PROD_SQL ?= scripts/init-prod.sql
 RESET_DEV_SQL ?= scripts/reset-dev-workspace.sql
 MAVEN ?= mvn
 BACKEND_JAVA_HOME ?= $(shell /usr/libexec/java_home -v 17 2>/dev/null || true)
@@ -35,6 +36,9 @@ RAYFLOW_MYSQL_DRIVER_VERSION ?= 8.0.27
 RAYFLOW_FLINK_HADOOP_SHADED_VERSION ?= 2.8.3-10.0
 RAYFLOW_FLINK_LIB_DIR ?= deploy/docker/flink/custom-lib
 PREVIEW_CALLBACK_BASE_URL ?= http://host.docker.internal:3000
+PROD_FLINK_RUNTIME_NAME ?= standalone
+PROD_FLINK_REST_URL ?= http://192.168.103.230:8081
+PROD_FLINK_VERSION ?= 2.2.1
 AUTO_K8S_S3_ENDPOINT ?= 1
 FORCE ?= 0
 CLEAN_STALE ?= 1
@@ -72,6 +76,7 @@ help:
 	@echo " 🚀 [生产环境]"
 	@echo "  make prod-init           初始化生产环境配置"
 	@echo "  make prod-up             启动生产集群 (拉取远端镜像)"
+	@echo "  make prod-upgrade        拉取锁定版本、滚动更新并等待健康"
 	@echo "  make prod-up-build       本地构建并启动生产集群"
 	@echo "  make prod-rebuild        无缓存重新构建并启动生产环境"
 	@echo "  make prod-down           停止生产集群"
@@ -109,6 +114,7 @@ help:
 	@echo "  make init                初始化系统必要资源"
 	@echo "  make init-system-artifacts 同步系统必要 Artifact 到对象存储"
 	@echo "  make init-dev           初始化开发工作空间数据"
+	@echo "  make init-prod          初始化生产工作空间、基础资源和运行时"
 	@echo "  make migrate-streampark-jobs 迁移 StreamPark batch/stream 标签作业到开发作业 (默认真实写入；DRY_RUN=1 预览)"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
@@ -175,6 +181,10 @@ dev-init:
 check-prod-env:
 	@if [ ! -f "deploy/.env" ]; then \
 		echo "❌ [RayFlow] 未找到 deploy/.env，请先执行: make prod-init"; \
+		exit 1; \
+	fi
+	@if ! grep -Eq '^RAYFLOW_DB_PASSWORD=.+$$' deploy/.env; then \
+		echo "❌ [RayFlow] deploy/.env 缺少 RAYFLOW_DB_PASSWORD，请先执行: make prod-init"; \
 		exit 1; \
 	fi
 
@@ -294,18 +304,24 @@ dev-purge:
 prod-up: check-prod-env
 	@echo "🚀 [PROD] 正在启动 RayFlow 生产集群..."
 	$(PROD_COMPOSE) pull
-	$(PROD_COMPOSE) up -d
+	$(PROD_COMPOSE) up -d --remove-orphans --wait
 	@echo "✅ RayFlow 生产集群已启动"
+
+prod-upgrade: check-prod-env
+	@echo "⬆️  [PROD] 正在升级 RayFlow 生产集群..."
+	$(PROD_COMPOSE) pull
+	$(PROD_COMPOSE) up -d --remove-orphans --wait
+	@echo "✅ RayFlow 生产集群升级完成，所有服务已通过健康检查"
 
 prod-up-build: check-prod-env
 	@echo "🚀 [PROD] 本地构建并启动 RayFlow 生产集群..."
-	$(PROD_COMPOSE) up -d --build
+	$(PROD_COMPOSE) up -d --build --remove-orphans --wait
 	@echo "✅ RayFlow 生产集群已启动"
 
 prod-rebuild: check-prod-env
 	@echo "🔧 [PROD] 无缓存重新构建 RayFlow 生产环境..."
 	$(PROD_COMPOSE) build --no-cache
-	$(PROD_COMPOSE) up -d
+	$(PROD_COMPOSE) up -d --remove-orphans --wait
 
 prod-down: check-prod-env
 	@echo "🛑 [PROD] 正在停止 RayFlow 生产集群..."
@@ -495,6 +511,20 @@ init-dev:
 	$(DEV_COMPOSE) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -U rayflow -d rayflow' < "$(DEV_SQL)"
 	@echo "✅ [RayFlow] 开发工作空间数据已初始化"
 
+init-prod: check-prod-env
+	@echo "🏭 [RayFlow] 正在初始化生产工作空间、基础资源和运行时..."
+	@if ! $(PROD_COMPOSE) ps --status running --services | grep -q '^postgres$$'; then \
+		echo "❌ [RayFlow] 生产 Postgres 未运行，请先执行 make prod-up 或 make prod-upgrade"; \
+		exit 1; \
+	fi
+	@if [ ! -f "$(PROD_SQL)" ]; then \
+		echo "❌ [RayFlow] 未找到 SQL 文件: $(PROD_SQL)"; \
+		exit 1; \
+	fi
+	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' deploy/.env | tail -n 1); \
+	$(PROD_COMPOSE) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v runtime_name='"'"'$(PROD_FLINK_RUNTIME_NAME)'"'"' -v runtime_url='"'"'$(PROD_FLINK_REST_URL)'"'"' -v flink_version='"'"'$(PROD_FLINK_VERSION)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(PROD_SQL)"
+	@echo "✅ [RayFlow] 生产工作空间及资源已初始化，运行时: $(PROD_FLINK_RUNTIME_NAME) ($(PROD_FLINK_REST_URL))"
+
 migrate-reset:
 	@echo "🧹 [RayFlow] Resetting dev workspace data..."
 	@if ! $(DEV_COMPOSE) ps --status running --services | grep -q '^postgres$$'; then \
@@ -510,7 +540,7 @@ migrate-streampark-jobs:
 	@SOURCE_TAG=batch \
 		TARGET_TENANT_SLUG=$${TARGET_TENANT_SLUG:-dev} \
 		TARGET_JOB_GROUP_PREFIX=$${TARGET_BATCH_JOB_GROUP_PREFIX:-} \
-		TARGET_CLUSTER_NAME=$${TARGET_BATCH_CLUSTER_NAME:-project1-flink2.2.1} \
+		TARGET_CLUSTER_NAME=$${TARGET_BATCH_CLUSTER_NAME:-standalone-2.2.1} \
 		TARGET_RUNTIME_MODE=BATCH \
 		TARGET_SUBMIT_TYPE=$${TARGET_BATCH_SUBMIT_TYPE:-SQL_GATEWAY} \
 		TARGET_EXECUTION_MODE=$${TARGET_BATCH_EXECUTION_MODE:-standalone} \
