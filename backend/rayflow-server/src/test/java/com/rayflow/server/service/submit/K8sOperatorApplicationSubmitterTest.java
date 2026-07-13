@@ -91,17 +91,17 @@ class K8sOperatorApplicationSubmitterTest {
         job.setId(4L);
         job.setJobName("Flink K8s SQL/Datagen Demo");
         FlinkCluster cluster = new FlinkCluster();
-        cluster.setCheckpointDir("s3://rayflow-artifacts/checkpoints/k8s-app-dev/");
-        cluster.setSavepointDir("s3://rayflow-artifacts/savepoints/k8s-app-dev");
+        cluster.setCheckpointDir("s3://rayflow-artifacts/checkpoints/k8s/");
+        cluster.setSavepointDir("s3://rayflow-artifacts/savepoints/k8s");
         Map<String, Object> configuration = new LinkedHashMap<>();
 
         K8sOperatorJobPolicy.appendJobStorageDirectories(configuration, job, cluster);
 
         assertEquals(
-                "s3://rayflow-artifacts/checkpoints/k8s-app-dev/flink-k8s-sql-datagen-demo-j4",
+                "s3://rayflow-artifacts/checkpoints/k8s/flink-k8s-sql-datagen-demo-j4",
                 configuration.get("execution.checkpointing.dir"));
         assertEquals(
-                "s3://rayflow-artifacts/savepoints/k8s-app-dev/flink-k8s-sql-datagen-demo-j4",
+                "s3://rayflow-artifacts/savepoints/k8s/flink-k8s-sql-datagen-demo-j4",
                 configuration.get("execution.checkpointing.savepoint-dir"));
     }
 

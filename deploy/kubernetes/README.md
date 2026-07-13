@@ -354,15 +354,15 @@ kubectl exec -n data-center deployment/flink-kubernetes-operator \
 RayFlow 会在运行时配置的 checkpoint/savepoint 根目录下自动追加可读的作业目录：
 
 ```text
-checkpoints/k8s-app-dev/<规范化作业名>-j<RayFlow作业ID>/<Flink Job ID>/chk-N
-savepoints/k8s-app-dev/<规范化作业名>-j<RayFlow作业ID>/savepoint-...
+checkpoints/k8s/<规范化作业名>-j<RayFlow作业ID>/<Flink Job ID>/chk-N
+savepoints/k8s/<规范化作业名>-j<RayFlow作业ID>/savepoint-...
 ```
 
 例如：
 
 ```text
-s3://rayflow-artifacts/checkpoints/k8s-app-dev/flink-k8s-sql-datagen-demo-j4/<Flink Job ID>/chk-1
-s3://rayflow-artifacts/savepoints/k8s-app-dev/flink-k8s-sql-datagen-demo-j4/savepoint-...
+s3://rayflow-artifacts/checkpoints/k8s/flink-k8s-sql-datagen-demo-j4/<Flink Job ID>/chk-1
+s3://rayflow-artifacts/savepoints/k8s/flink-k8s-sql-datagen-demo-j4/savepoint-...
 ```
 
 作业 `flinkConfig` 中显式设置的 `execution.checkpointing.dir` 或

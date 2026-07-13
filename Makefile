@@ -547,11 +547,11 @@ migrate-streampark-jobs:
 		REPORT_PATH=tmp/streampark-batch-migration-report.json \
 		DRY_RUN=$${DRY_RUN:-0} \
 		python3 scripts/migrate_streampark_jobs.py
-	@echo "[StreamPark] Migrating stream tagged jobs to RayFlow warehouse groups with k8s-app-dev runtime..."
+	@echo "[StreamPark] Migrating stream tagged jobs to RayFlow warehouse groups with k8s runtime..."
 	@SOURCE_TAG=stream \
 		TARGET_TENANT_SLUG=$${TARGET_TENANT_SLUG:-dev} \
 		TARGET_JOB_GROUP_PREFIX=$${TARGET_STREAM_JOB_GROUP_PREFIX:-} \
-		TARGET_CLUSTER_NAME=$${TARGET_STREAM_CLUSTER_NAME:-k8s-app-dev} \
+		TARGET_CLUSTER_NAME=$${TARGET_STREAM_CLUSTER_NAME:-k8s} \
 		TARGET_RUNTIME_MODE=STREAMING \
 		TARGET_SUBMIT_TYPE=$${TARGET_STREAM_SUBMIT_TYPE:-K8S_APPLICATION} \
 		TARGET_EXECUTION_MODE=$${TARGET_STREAM_EXECUTION_MODE:-k8s-application} \

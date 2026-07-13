@@ -352,7 +352,7 @@ def resolve_target_context() -> TargetContext:
     tenant_id = int(tenant_rows[0]["id"])
 
     source_tag = env("SOURCE_TAG", "batch")
-    default_cluster = "standalone-2.2.1" if source_tag == "batch" else "k8s-app-dev"
+    default_cluster = "standalone-2.2.1" if source_tag == "batch" else "k8s"
     cluster_id = resolve_cluster_id(tenant_id, "TARGET_CLUSTER_ID", "TARGET_CLUSTER_NAME", default_cluster)
     jar_cluster_id = resolve_cluster_id(tenant_id, "TARGET_JAR_CLUSTER_ID", "TARGET_JAR_CLUSTER_NAME", default_cluster)
 

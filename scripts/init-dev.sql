@@ -623,15 +623,15 @@ $pod_template$,
   default_task_manager_memory = '1024m',
   default_task_manager_cpu = 1,
   default_task_slots = 1,
-  checkpoint_dir = 's3://rayflow-artifacts/checkpoints/k8s-app-dev',
-  savepoint_dir = 's3://rayflow-artifacts/savepoints/k8s-app-dev',
+  checkpoint_dir = 's3://rayflow-artifacts/checkpoints/k8s',
+  savepoint_dir = 's3://rayflow-artifacts/savepoints/k8s',
   description = '开发 Kubernetes Application Flink Runtime，Kube Config 留空时使用容器 /root/.kube/config',
   gateway_status = 'NOT_CONFIGURED',
   cluster_scope = 'TENANT',
   tenant_id = :dev_tenant_id,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
-WHERE cluster_name = 'k8s-app-dev'
+WHERE cluster_name = 'k8s'
   AND tenant_id = :dev_tenant_id;
 
 INSERT INTO rf_flink_cluster (
@@ -663,7 +663,7 @@ INSERT INTO rf_flink_cluster (
   tenant_id
 )
 SELECT
-  'k8s-app-dev',
+  'k8s',
   'kubernetes',
   'application',
   NULL,
@@ -710,8 +710,8 @@ $pod_template$,
   '1024m',
   1,
   1,
-  's3://rayflow-artifacts/checkpoints/k8s-app-dev',
-  's3://rayflow-artifacts/savepoints/k8s-app-dev',
+  's3://rayflow-artifacts/checkpoints/k8s',
+  's3://rayflow-artifacts/savepoints/k8s',
   '开发 Kubernetes Application Flink Runtime，Kube Config 留空时使用容器 /root/.kube/config',
   'NOT_CONFIGURED',
   'TENANT',
@@ -719,13 +719,13 @@ $pod_template$,
 WHERE NOT EXISTS (
     SELECT 1
     FROM rf_flink_cluster c
-    WHERE c.cluster_name = 'k8s-app-dev'
+    WHERE c.cluster_name = 'k8s'
       AND c.tenant_id = :dev_tenant_id
   );
 
 SELECT id AS flink_k8s_application_cluster_id
 FROM rf_flink_cluster
-WHERE cluster_name = 'k8s-app-dev'
+WHERE cluster_name = 'k8s'
   AND tenant_id = :dev_tenant_id
 LIMIT 1
 \gset
