@@ -8,9 +8,11 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.Variable;
 import com.rayflow.server.model.enums.FlinkJobStatus;
+import com.rayflow.server.model.enums.ResourceStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +21,7 @@ import org.springframework.util.StringUtils;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,12 +30,15 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class StreamParkFlinkJobMigrationService {
 
+    private static final String PAIMON_ACTION_MAIN_CLASS = "org.apache.paimon.flink.action.FlinkActions";
+
     private final FlinkJobMapper flinkJobMapper;
     private final FlinkClusterService flinkClusterService;
     private final TenantAccessService tenantAccessService;
     private final VariableService variableService;
     private final StreamParkSourceRepository streamParkSourceRepository;
     private final ObjectMapper objectMapper;
+    private final FlinkJarResourceService flinkJarResourceService;
 
     @Transactional
     public FlinkJob migrate(String jobName, Long clusterId) {
@@ -70,6 +76,7 @@ public class StreamParkFlinkJobMigrationService {
         job.setArgs(sourceJob.getArgs());
         job.setFlinkConfig(buildFlinkConfig(sourceJob));
         job.setParallelism(sourceJob.getParallelism() != null ? sourceJob.getParallelism() : 1);
+        job.setDependencyRefs(resolveDependencyRefsForMigration(sourceJob, sqlJob, job.getDependencyRefs()));
         job.setDescription(sourceJob.getDescription());
         job.setJobTags(buildJobTags(sourceJob.getTags()));
         job.setTenantId(tenantId);
@@ -82,6 +89,40 @@ public class StreamParkFlinkJobMigrationService {
             flinkJobMapper.updateById(job);
         }
         return job;
+    }
+
+    String resolveDependencyRefsForMigration(
+            StreamParkSourceRepository.SourceJob sourceJob,
+            boolean sqlJob,
+            String existingDependencyRefs) {
+        if (sqlJob
+                || !"cdc".equals(buildJobGroup(sourceJob.getJobName(), sourceJob.getTags()))
+                || !PAIMON_ACTION_MAIN_CLASS.equals(sourceJob.getMainClass())) {
+            return existingDependencyRefs;
+        }
+
+        FlinkJarResource resource = flinkJarResourceService.getOne(
+                new LambdaQueryWrapper<FlinkJarResource>()
+                        .eq(FlinkJarResource::getResourceScope, "PLATFORM")
+                        .eq(FlinkJarResource::getResourceName, BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE)
+                        .eq(FlinkJarResource::getResourceVersion, BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION)
+                        .eq(FlinkJarResource::getStatus, ResourceStatus.ACTIVE.value())
+                        .last("LIMIT 1"));
+        if (resource == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon Flink Action JAR 资源不存在或未启用");
+        }
+
+        Set<String> dependencyRefs = new LinkedHashSet<>();
+        if (StringUtils.hasText(existingDependencyRefs)) {
+            for (String dependencyRef : existingDependencyRefs.split(",")) {
+                String normalized = dependencyRef.trim();
+                if (!normalized.isEmpty()) {
+                    dependencyRefs.add(normalized);
+                }
+            }
+        }
+        dependencyRefs.add(String.valueOf(resource.getId()));
+        return String.join(",", dependencyRefs);
     }
 
     private Long resolveClusterId(StreamParkSourceRepository.SourceJob sourceJob, Long requestedClusterId, Long tenantId) {
