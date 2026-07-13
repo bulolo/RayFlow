@@ -370,6 +370,7 @@ export function JobOpsView({
   onSortChange,
   onStatusFilterChange,
   onTagKeywordChange,
+  onUpdateJobTags,
   page,
   pageCount,
   pageSize,
@@ -416,6 +417,7 @@ export function JobOpsView({
   onSortChange: (field: OpsSortField) => void;
   onStatusFilterChange: (value: string) => void;
   onTagKeywordChange: (value: string) => void;
+  onUpdateJobTags: (job: FlinkJobResponse, tags: string) => Promise<void>;
   page: number;
   pageCount: number;
   pageSize: number;
@@ -442,6 +444,9 @@ export function JobOpsView({
   const [showMigrateModal, setShowMigrateModal] = useState(false);
   const [migrateJobName, setMigrateJobName] = useState('');
   const [migrateClusterId, setMigrateClusterId] = useState<number | undefined>(undefined);
+  const [editingTagJobId, setEditingTagJobId] = useState<number | null>(null);
+  const [tagDraft, setTagDraft] = useState('');
+  const [savingTagJobId, setSavingTagJobId] = useState<number | null>(null);
 
   const migrateMutation = useMutation({
     mutationFn: (variables: { jobName: string; clusterId?: number }) =>
@@ -473,6 +478,35 @@ export function JobOpsView({
       jobName: migrateJobName.trim(),
       clusterId: migrateClusterId,
     });
+  };
+
+  const startEditingTags = (job: FlinkJobResponse) => {
+    if (!job.id) return;
+    setEditingTagJobId(job.id);
+    setTagDraft(splitJobTags(job.jobTags).join(','));
+  };
+
+  const cancelEditingTags = () => {
+    if (savingTagJobId !== null) return;
+    setEditingTagJobId(null);
+    setTagDraft('');
+  };
+
+  const saveTags = async (job: FlinkJobResponse) => {
+    if (!job.id || savingTagJobId !== null) return;
+    const normalizedTags = Array.from(new Set(splitJobTags(tagDraft))).join(',');
+    if (normalizedTags === Array.from(new Set(splitJobTags(job.jobTags))).join(',')) {
+      cancelEditingTags();
+      return;
+    }
+    setSavingTagJobId(job.id);
+    try {
+      await onUpdateJobTags(job, normalizedTags);
+      setEditingTagJobId(null);
+      setTagDraft('');
+    } finally {
+      setSavingTagJobId(null);
+    }
   };
 
   const clusterOptions = useMemo(() => {
@@ -683,7 +717,68 @@ export function JobOpsView({
                         </Tooltip>
                       ) : null}
                       <div className="mt-1">
-                        <JobTags tags={job.jobTags} onSelect={onTagKeywordChange} />
+                        {jobId && editingTagJobId === jobId ? (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              autoFocus
+                              value={tagDraft}
+                              onChange={(event) => setTagDraft(event.target.value)}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault();
+                                  void saveTags(job);
+                                }
+                                if (event.key === 'Escape') {
+                                  event.preventDefault();
+                                  cancelEditingTags();
+                                }
+                              }}
+                              placeholder="标签以逗号分隔"
+                              className="h-7 min-w-0 flex-1 rounded-md border border-primary/40 bg-white px-2 text-xs outline-none ring-2 ring-primary/10 placeholder:text-slate-300"
+                              aria-label={`${job.jobName ?? '作业'}标签`}
+                              disabled={savingTagJobId === jobId}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void saveTags(job)}
+                              disabled={savingTagJobId === jobId}
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-emerald-600 transition hover:bg-emerald-100 disabled:opacity-50"
+                              aria-label="保存标签"
+                            >
+                              {savingTagJobId === jobId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelEditingTags}
+                              disabled={savingTagJobId === jobId}
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 disabled:opacity-50"
+                              aria-label="取消修改标签"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="group/tags flex min-h-6 items-start gap-1.5">
+                            <JobTags tags={job.jobTags} onSelect={onTagKeywordChange} />
+                            {jobId ? (
+                              <Tooltip content={job.jobTags ? '编辑标签' : '添加标签'}>
+                                <button
+                                  type="button"
+                                  onClick={() => startEditingTags(job)}
+                                  disabled={!canEdit}
+                                  className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-dashed transition ${
+                                    job.jobTags
+                                      ? 'border-transparent text-slate-300 opacity-0 hover:border-slate-200 hover:bg-white hover:text-primary group-hover/tags:opacity-100 focus:opacity-100'
+                                      : 'border-slate-200 bg-white text-slate-400 hover:border-primary/30 hover:text-primary'
+                                  } disabled:cursor-not-allowed disabled:opacity-40`}
+                                  aria-label={`${job.jobName ?? '作业'}快速编辑标签`}
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                </button>
+                              </Tooltip>
+                            ) : null}
+                          </div>
+                        )}
                       </div>
                     </td>
                     <td className="px-5 py-2 text-xs font-semibold text-slate-600">{jobTypeLabel(job.jobType)}</td>

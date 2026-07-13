@@ -72,6 +72,7 @@ interface DevelopmentMainContentProps {
   onOpsTypeFilterChange: (value: string) => void;
   onOpsModeFilterChange: (value: string) => void;
   onTagKeywordChange: (value: string) => void;
+  onUpdateJobTags: (job: FlinkJobResponse, tags: string) => Promise<void>;
   onPreview: () => void;
   onPreviewResizeStart: (event: React.MouseEvent) => void;
   onPublish: () => void;
@@ -166,6 +167,7 @@ export function DevelopmentMainContent({
   onOpsTypeFilterChange,
   onOpsModeFilterChange,
   onTagKeywordChange,
+  onUpdateJobTags,
   onPreview,
   onPreviewResizeStart,
   onPublish,
@@ -362,6 +364,7 @@ export function DevelopmentMainContent({
           onTypeFilterChange={onOpsTypeFilterChange}
           onModeFilterChange={onOpsModeFilterChange}
           onTagKeywordChange={onTagKeywordChange}
+          onUpdateJobTags={onUpdateJobTags}
           onRun={onRunJob}
           onPublish={onOpsPublish}
           onRefresh={onOpsRefresh}

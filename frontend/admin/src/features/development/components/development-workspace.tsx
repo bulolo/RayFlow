@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
 import {
   type FlinkSqlValidateResponse,
+  type FlinkJobResponse,
   type FlinkJobRequest,
   useCancelFlinkJob,
   useCreateFlinkJob,
@@ -566,6 +567,29 @@ export function DevelopmentWorkspace({
     }
   }
 
+  async function handleUpdateJobTags(job: FlinkJobResponse, tags: string) {
+    if (!job.id) return;
+    try {
+      await updateJob.mutateAsync({
+        id: job.id,
+        data: {
+          ...formFromJob(job, firstClusterId),
+          jobTags: tags,
+          alertChannelId: job.alertChannelId,
+          alertRule: job.alertRule ?? 'FAILED',
+        },
+      });
+      if (job.id === selectedJobId) {
+        setDraft((current) => ({ ...current, jobTags: tags }));
+      }
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
+      toast.success(tags ? '标签已更新' : '标签已清空');
+    } catch (error) {
+      toast.error(getErrorMessage(error, '标签更新失败'));
+      throw error;
+    }
+  }
+
   return (
     <>
       <div className="flex h-[calc(100vh-112px)] min-h-[720px] overflow-hidden rounded-lg border border-border-subtle bg-white shadow-card max-lg:h-[760px]">
@@ -701,6 +725,7 @@ export function DevelopmentWorkspace({
           onFormatSql={handleFormatSql}
           onJobNameKeywordChange={handleOpsJobNameSearchChange}
           onTagKeywordChange={handleOpsTagSearchChange}
+          onUpdateJobTags={handleUpdateJobTags}
           onOpsBatchCancel={handleBatchCancelJobs}
           onOpsBatchRun={handleBatchRunJobs}
           onOpsBatchSavepoint={openBatchSavepoint}
