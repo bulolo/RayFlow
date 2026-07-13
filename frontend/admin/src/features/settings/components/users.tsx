@@ -104,7 +104,7 @@ export function Users() {
             }
           : {
               username: form.username.trim(),
-              password: form.password?.trim(),
+              password: form.password,
               nickname: form.nickname,
               email: form.email,
               role: form.role,
@@ -142,7 +142,13 @@ export function Users() {
   const total = users.data?.pagination?.total ?? rows.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const usernameError = !form.username.trim() ? (memberMode === 'existing' ? '用户名或邮箱不能为空' : '用户名不能为空') : '';
-  const passwordError = !editing && memberMode === 'new' && (form.password?.length ?? 0) < 8 ? '新账号密码至少 8 位' : '';
+  const passwordError = !editing && memberMode === 'new'
+    ? !form.password?.trim()
+      ? '新账号密码不能为空'
+      : form.password.length < 8
+        ? '新账号密码至少 8 位'
+        : ''
+    : '';
   const confirmPasswordError = !editing && memberMode === 'new' && form.password !== form.confirmPassword ? '两次密码输入不一致' : '';
   const emailError = form.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ? '请输入合法的邮箱地址' : '';
   const canSubmit = editing

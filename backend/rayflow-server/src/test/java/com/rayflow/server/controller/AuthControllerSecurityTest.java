@@ -100,6 +100,28 @@ class AuthControllerSecurityTest {
     }
 
     @Test
+    void marksAuthCookieSecureBehindHttpsProxy() throws Exception {
+        User user = new User();
+        user.setId(3L);
+        user.setUsername("secure-user");
+        user.setPassword("encoded-secret");
+        user.setRole("USER");
+        user.setStatus(1);
+        when(userService.findActiveByUsernameOrEmail("secure-user")).thenReturn(user);
+        when(passwordEncoder.matches("secret", "encoded-secret")).thenReturn(true);
+        when(jwtService.generateToken("secure-user", "USER")).thenReturn("secure-token");
+        when(jwtService.getExpirationMs()).thenReturn(3600000L);
+
+        mockMvc.perform(post("/api/auth/login")
+                        .with(csrf())
+                        .header("X-Forwarded-Proto", "https")
+                        .contentType("application/json")
+                        .content("{\"username\":\"secure-user\",\"password\":\"secret\"}"))
+                .andExpect(status().isOk())
+                .andExpect(cookie().secure("rf_token", true));
+    }
+
+    @Test
     void authenticatesBrowserRequestsFromAuthCookie() throws Exception {
         Claims claims = mock(Claims.class);
         when(claims.getSubject()).thenReturn("cookie-user");

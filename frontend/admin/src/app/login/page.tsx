@@ -1,36 +1,37 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { LockKeyhole, UserRound, Waypoints } from 'lucide-react';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui';
-import { useAuthStore } from '@/stores/auth-store';
 import { useLogin } from '@/shared/api/generated';
 import { getErrorMessage } from '@/lib/error-message';
 import { safeLoginRedirect } from '@/shared/auth/redirect';
 
 export default function LoginPage() {
-  const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const submittingRef = useRef(false);
   const login = useLogin();
-  const { setSession } = useAuthStore();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     try {
-      const response = await login.mutateAsync({
+      await login.mutateAsync({
         data: {
           username: username.trim(),
           password,
         },
       });
-      setSession(response.user);
       const redirect = new URLSearchParams(window.location.search).get('redirect');
-      router.replace(safeLoginRedirect(redirect));
+      // Force a fresh document request after Set-Cookie. A client-side route
+      // transition can reuse the login redirect prefetched before authentication.
+      window.location.replace(safeLoginRedirect(redirect));
     } catch (error) {
+      submittingRef.current = false;
       toast.error(getErrorMessage(error, '登录失败，请稍后重试'));
     }
   }
@@ -41,7 +42,7 @@ export default function LoginPage() {
         <div className="grid min-h-[620px] lg:grid-cols-[0.92fr_1.08fr]">
           <section className="flex flex-col justify-between border-b border-border-subtle bg-slate-950 p-10 text-white lg:border-b-0 lg:border-r">
             <div>
-              <Link href="/" className="inline-flex items-center gap-3">
+              <Link href="/" prefetch={false} className="inline-flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary shadow-sm">
                   <Waypoints className="h-5 w-5 text-white" />
                 </div>
@@ -113,7 +114,12 @@ export default function LoginPage() {
                   </div>
                 </label>
 
-                <Button className="h-10 w-full rounded-lg text-sm font-semibold shadow-sm mt-2" type="submit" variant="primary">
+                <Button
+                  className="h-10 w-full rounded-lg text-sm font-semibold shadow-sm mt-2"
+                  type="submit"
+                  variant="primary"
+                  disabled={login.isPending}
+                >
                   {login.isPending ? '登录中...' : '安全登录'}
                 </Button>
 

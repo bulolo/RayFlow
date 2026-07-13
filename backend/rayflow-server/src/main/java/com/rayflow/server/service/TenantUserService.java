@@ -52,7 +52,7 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
         if (user == null) {
             user = new User();
             user.setUsername(request.getUsername().trim());
-            user.setPassword(passwordEncoder.encode(normalizeNewUserPassword(request.getPassword())));
+            user.setPassword(passwordEncoder.encode(validateNewUserPassword(request.getPassword())));
             user.setNickname(request.getNickname());
             user.setEmail(request.getEmail());
             user.setRole(PlatformRole.USER);
@@ -119,15 +119,14 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
         }
     }
 
-    private static String normalizeNewUserPassword(String password) {
+    static String validateNewUserPassword(String password) {
         if (password == null || password.isBlank()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "创建新用户时密码不能为空");
         }
-        String normalized = password.trim();
-        if (normalized.length() < 8) {
+        if (password.length() < 8) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "创建新用户时密码至少 8 位");
         }
-        return normalized;
+        return password;
     }
 
     private User resolveUserForCreate(UserCreateRequest request) {
