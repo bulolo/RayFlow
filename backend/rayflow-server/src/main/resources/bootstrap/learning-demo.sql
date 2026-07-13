@@ -473,7 +473,7 @@ $job$;
   INSERT INTO rf_flink_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
     cluster_id, status, publish_status, content, main_class, args, flink_config,
-    parallelism, jar_uri, description, job_tags, alert_channel_id, alert_rule,
+    parallelism, jar_uri, description, doc_url, job_tags, alert_channel_id, alert_rule,
     tenant_id, created_by
   )
   SELECT
@@ -493,6 +493,7 @@ $job$;
     1,
     v_word_count_jar_uri,
     '学习示例 - Flink 官方 WordCount JAR：演示资源中心 JAR 作业的 REST 提交流程。',
+    'https://nightlies.apache.org/flink/flink-docs-release-2.2/api/java/org/apache/flink/streaming/examples/wordcount/WordCount.html',
     'learning,flink,batch,jar,wordcount',
     v_channel_id,
     'FAILED',
@@ -520,6 +521,7 @@ $job$;
       parallelism = 1,
       jar_uri = v_word_count_jar_uri,
       description = '学习示例 - Flink 官方 WordCount JAR：演示资源中心 JAR 作业的 REST 提交流程。',
+      doc_url = 'https://nightlies.apache.org/flink/flink-docs-release-2.2/api/java/org/apache/flink/streaming/examples/wordcount/WordCount.html',
       job_tags = 'learning,flink,batch,jar,wordcount',
       alert_channel_id = v_channel_id,
       alert_rule = 'FAILED',
@@ -751,6 +753,7 @@ $job$;
       'jarUri', j.jar_uri,
       'dependencyRefs', j.dependency_refs,
       'description', j.description,
+      'docUrl', j.doc_url,
       'jobTags', j.job_tags,
       'alertChannelId', j.alert_channel_id,
       'alertRule', j.alert_rule,
