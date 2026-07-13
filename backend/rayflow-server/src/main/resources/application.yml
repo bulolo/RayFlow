@@ -84,12 +84,6 @@ rayflow:
     admin:
       username: ${RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME:}
       password: ${RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD:}
-    image-registry:
-      registry-url: ${RAYFLOW_DEFAULT_TENANT_IMAGE_REGISTRY_URL:http://192.168.103.162:8088}
-      namespace-name: ${RAYFLOW_DEFAULT_TENANT_IMAGE_REGISTRY_NAMESPACE:rayflow}
-      username: ${RAYFLOW_DEFAULT_TENANT_IMAGE_REGISTRY_USERNAME:share}
-      password: ${RAYFLOW_DEFAULT_TENANT_IMAGE_REGISTRY_PASSWORD:Share2026}
-      enabled: ${RAYFLOW_DEFAULT_TENANT_IMAGE_REGISTRY_ENABLED:true}
   flink:
     default-parallelism: 1
     savepoint-dir: /tmp/rayflow/savepoints
