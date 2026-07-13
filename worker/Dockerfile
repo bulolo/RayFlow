@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1.7
 # ── Stage 1: Build the Go HTTP server ──────────────────────────────────────
 FROM --platform=$BUILDPLATFORM golang:1.22-alpine AS builder
 
