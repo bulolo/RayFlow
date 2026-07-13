@@ -449,6 +449,7 @@ export function JobOpsView({
   const [migrateJobName, setMigrateJobName] = useState('');
   const [migrateClusterId, setMigrateClusterId] = useState<number | undefined>(undefined);
   const [editingTagJobId, setEditingTagJobId] = useState<number | null>(null);
+  const [actionMenuJobId, setActionMenuJobId] = useState<number | null>(null);
   const [tagDraft, setTagDraft] = useState('');
   const [savingTagJobId, setSavingTagJobId] = useState<number | null>(null);
 
@@ -594,6 +595,16 @@ export function JobOpsView({
             <Download className="h-3.5 w-3.5" />
             StreamPark 迁移
           </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => onBatchExport(jobs)}
+            disabled={loading || !jobs.length}
+            className="h-9 px-3 gap-1.5 font-semibold text-xs border border-border bg-white text-slate-700 hover:bg-slate-50 transition disabled:text-slate-300"
+          >
+            <Download className="h-3.5 w-3.5" />
+            导出作业
+          </Button>
           <label className="relative w-full max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -672,6 +683,7 @@ export function JobOpsView({
                 const canSavepoint = !loading && isRunningJob && !isOperating;
                 const canEdit = !isOperating;
                 const canDelete = !loading && !isRunningJob && !isOperating;
+                const actionMenuOpen = Boolean(jobId && actionMenuJobId === jobId);
                 const runDisabledReason = isRunningJob ? '作业正在运行' : job.publishStatus !== 'PUBLISHED' ? '请先发布版本' : '当前正在处理其他操作';
                 const publishNeedsAttention = job.publishStatus !== 'PUBLISHED';
                 return (
@@ -913,22 +925,6 @@ export function JobOpsView({
                             )}
                           </Button>
                         </Tooltip>
-                        <Tooltip content={actionTooltip('保存点', canSavepoint, isRunningJob ? '当前正在处理其他操作' : '作业未运行')}>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className={`${actionButtonClass(canSavepoint, 'blue')} h-7 w-7 p-0 flex items-center justify-center`}
-                            disabled={!canSavepoint}
-                            aria-label="保存点"
-                            onClick={() => onSavepoint(job)}
-                          >
-                            {currentOperation === 'savepoint' ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Camera className="h-3.5 w-3.5" />
-                            )}
-                          </Button>
-                        </Tooltip>
                         <Tooltip content={actionTooltip('编辑', canEdit, '当前正在处理其他操作')}>
                           <Button
                             size="sm"
@@ -941,33 +937,70 @@ export function JobOpsView({
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
                         </Tooltip>
-                        <Tooltip content="复制作业">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className={`${actionButtonClass(true, 'slate')} h-7 w-7 p-0 flex items-center justify-center`}
-                            aria-label="复制作业"
-                            onClick={() => onCopy(job)}
+                        <div className="relative">
+                          <button
+                            type="button"
+                            className="inline-flex h-7 min-w-9 items-center justify-center rounded-md border border-slate-300 bg-white px-2 text-base font-black leading-none text-slate-700 shadow-sm transition hover:bg-slate-100 hover:text-slate-950"
+                            aria-label="更多操作"
+                            aria-expanded={actionMenuOpen}
+                            title="更多操作"
+                            onClick={() => setActionMenuJobId(actionMenuOpen ? null : jobId ?? null)}
                           >
-                            <Copy className="h-3.5 w-3.5" />
-                          </Button>
-                        </Tooltip>
-                        <Tooltip content={actionTooltip('删除', canDelete, isRunningJob ? '作业正在运行' : '当前正在处理其他操作')}>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className={`${actionButtonClass(canDelete, 'red')} h-7 w-7 p-0 flex items-center justify-center`}
-                            disabled={!canDelete}
-                            aria-label="删除"
-                            onClick={() => onDelete(job)}
-                          >
-                            {currentOperation === 'delete' ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Trash2 className="h-3.5 w-3.5" />
-                            )}
-                          </Button>
-                        </Tooltip>
+                            ⋮
+                          </button>
+                          {actionMenuOpen ? (
+                            <div className="absolute right-0 top-8 z-30 w-32 rounded-lg border border-slate-200 bg-white p-1.5 text-left shadow-lg">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActionMenuJobId(null);
+                                  onCopy(job);
+                                }}
+                                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                              >
+                                <Copy className="h-3.5 w-3.5" />
+                                复制
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActionMenuJobId(null);
+                                  onBatchExport([job]);
+                                }}
+                                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                                导出
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!canSavepoint}
+                                onClick={() => {
+                                  setActionMenuJobId(null);
+                                  onSavepoint(job);
+                                }}
+                                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+                                title={!canSavepoint ? (isRunningJob ? '当前正在处理其他操作' : '作业未运行，不能触发保存点') : undefined}
+                              >
+                                {currentOperation === 'savepoint' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+                                保存点
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!canDelete}
+                                onClick={() => {
+                                  setActionMenuJobId(null);
+                                  onDelete(job);
+                                }}
+                                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+                                title={!canDelete ? (isRunningJob ? '作业正在运行，不能删除' : '当前正在处理其他操作') : undefined}
+                              >
+                                {currentOperation === 'delete' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                                删除
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
                       </div>
                     </td>
                   </tr>

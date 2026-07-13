@@ -1,4 +1,4 @@
-import { Activity, FileCode2, Layers3, MoreHorizontal } from 'lucide-react';
+import { Activity, FileCode2, Layers3 } from 'lucide-react';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { jobTypeLabel, runtimeModeLabel } from '@/features/development/lib/job-labels';
 
@@ -84,7 +84,7 @@ export function JobTreeItem({
             : 'bg-white text-slate-500 hover:bg-slate-100 hover:text-foreground'
         }`}
       >
-        <MoreHorizontal className="h-4 w-4" />
+        <span className="text-base font-black leading-none">⋮</span>
       </button>
     </div>
   );
