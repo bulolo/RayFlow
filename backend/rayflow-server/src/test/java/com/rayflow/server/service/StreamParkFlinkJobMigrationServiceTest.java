@@ -7,6 +7,7 @@ import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.NotificationChannel;
+import com.rayflow.server.model.entity.User;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -199,6 +200,31 @@ class StreamParkFlinkJobMigrationServiceTest {
                 () -> service(mock(FlinkJarResourceService.class), channelService).resolveAlertChannelId(2L));
     }
 
+    @Test
+    void mapsKnownStreamParkCreatorsAndFallsBackToDefaultAdministrator() {
+        UserService userService = mock(UserService.class);
+        when(userService.findActiveByUsername("chen_yigao")).thenReturn(user(11L));
+        when(userService.findActiveByUsername("huang_jiabin")).thenReturn(user(12L));
+        when(userService.findActiveByUsername("huang_chuanyun")).thenReturn(user(13L));
+        when(userService.findActiveByUsername("admin@rayflow.cn")).thenReturn(user(1L));
+        StreamParkFlinkJobMigrationService service = service(
+                mock(FlinkJarResourceService.class), mock(NotificationChannelService.class), userService);
+
+        StreamParkSourceRepository.SourceJob yigo = sourceJob("a", "batch", "");
+        yigo.setSourceCreator("yigo");
+        StreamParkSourceRepository.SourceJob huangJiabin = sourceJob("b", "batch", "");
+        huangJiabin.setSourceCreator("黄佳彬");
+        StreamParkSourceRepository.SourceJob huangChuanyun = sourceJob("c", "batch", "");
+        huangChuanyun.setSourceCreator("huangchuanyun");
+        StreamParkSourceRepository.SourceJob other = sourceJob("d", "batch", "");
+        other.setSourceCreator("other");
+
+        assertEquals(11L, service.resolveCreatedBy(yigo));
+        assertEquals(12L, service.resolveCreatedBy(huangJiabin));
+        assertEquals(13L, service.resolveCreatedBy(huangChuanyun));
+        assertEquals(1L, service.resolveCreatedBy(other));
+    }
+
     private static StreamParkFlinkJobMigrationService service(FlinkJarResourceService resourceService) {
         return service(resourceService, mock(NotificationChannelService.class));
     }
@@ -206,6 +232,13 @@ class StreamParkFlinkJobMigrationServiceTest {
     private static StreamParkFlinkJobMigrationService service(
             FlinkJarResourceService resourceService,
             NotificationChannelService channelService) {
+        return service(resourceService, channelService, mock(UserService.class));
+    }
+
+    private static StreamParkFlinkJobMigrationService service(
+            FlinkJarResourceService resourceService,
+            NotificationChannelService channelService,
+            UserService userService) {
         return new StreamParkFlinkJobMigrationService(
                 mock(FlinkJobMapper.class),
                 mock(FlinkClusterService.class),
@@ -214,7 +247,14 @@ class StreamParkFlinkJobMigrationServiceTest {
                 mock(StreamParkSourceRepository.class),
                 new ObjectMapper(),
                 resourceService,
-                channelService);
+                channelService,
+                userService);
+    }
+
+    private static User user(Long id) {
+        User user = new User();
+        user.setId(id);
+        return user;
     }
 
     private static StreamParkSourceRepository.SourceJob sourceJob(String name, String tags, String mainClass) {

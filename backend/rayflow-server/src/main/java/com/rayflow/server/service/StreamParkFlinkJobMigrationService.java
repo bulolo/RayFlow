@@ -13,6 +13,7 @@ import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.NotificationChannel;
 import com.rayflow.server.model.entity.Variable;
+import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.FlinkJobStatus;
 import com.rayflow.server.model.enums.ResourceStatus;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,13 @@ public class StreamParkFlinkJobMigrationService {
     private static final String RAYFLOW_PAIMON_WAREHOUSE = "s3://lakedata/rayflow-paimon";
     private static final String STREAM_PARK_ALERT_CHANNEL = "企业微信测试";
     private static final String CDC_K8S_RUNTIME = "k8s-cdc";
+    private static final String DEFAULT_MIGRATION_CREATOR = "admin@rayflow.cn";
+    private static final Map<String, String> STREAM_PARK_CREATOR_USERNAMES = Map.of(
+            "yigo", "chen_yigao",
+            "huangjiabin", "huang_jiabin",
+            "黄佳彬", "huang_jiabin",
+            "huangchuanyun", "huang_chuanyun",
+            "黄传运", "huang_chuanyun");
     private static final Set<String> K8S_RESOURCE_CONFIG_KEYS = Set.of(
             "kubernetes.jobmanager.cpu.amount",
             "kubernetes.taskmanager.cpu.amount",
@@ -69,11 +77,12 @@ public class StreamParkFlinkJobMigrationService {
     private final ObjectMapper objectMapper;
     private final FlinkJarResourceService flinkJarResourceService;
     private final NotificationChannelService notificationChannelService;
+    private final UserService userService;
 
     @Transactional
     public FlinkJob migrate(String jobName, Long clusterId) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        Long userId = tenantAccessService.requireCurrentUser().getId();
+        tenantAccessService.requireCurrentUser();
 
         StreamParkSourceRepository.SourceJob sourceJob = streamParkSourceRepository.fetchJob(jobName);
         if (sourceJob == null) {
@@ -85,7 +94,7 @@ public class StreamParkFlinkJobMigrationService {
                 resolveClusterId(sourceJob, clusterId, tenantId),
                 resolveAlertChannelId(tenantId),
                 tenantId,
-                userId);
+                resolveCreatedBy(sourceJob));
         migrateVariablesForJob(sourceJob, tenantId);
         return job;
     }
@@ -141,15 +150,28 @@ public class StreamParkFlinkJobMigrationService {
         job.setAlertChannelId(alertChannelId);
         job.setAlertRule("FAILED");
         job.setTenantId(tenantId);
+        job.setCreatedBy(userId);
 
         if (existing == null) {
             job.setStatus(FlinkJobStatus.CREATED.value());
-            job.setCreatedBy(userId);
             flinkJobMapper.insert(job);
         } else {
             flinkJobMapper.updateById(job);
         }
         return job;
+    }
+
+    Long resolveCreatedBy(StreamParkSourceRepository.SourceJob sourceJob) {
+        String sourceCreator = normalizeText(sourceJob.getSourceCreator()).toLowerCase(java.util.Locale.ROOT);
+        String username = STREAM_PARK_CREATOR_USERNAMES.getOrDefault(sourceCreator, DEFAULT_MIGRATION_CREATOR);
+        User user = userService.findActiveByUsername(username);
+        if (user == null && !DEFAULT_MIGRATION_CREATOR.equals(username)) {
+            user = userService.findActiveByUsername(DEFAULT_MIGRATION_CREATOR);
+        }
+        if (user == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "迁移作业创建人不存在: " + username);
+        }
+        return user.getId();
     }
 
     String resolveDependencyRefsForMigration(

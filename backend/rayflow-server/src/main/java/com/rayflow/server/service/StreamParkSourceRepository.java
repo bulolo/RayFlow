@@ -34,6 +34,7 @@ public class StreamParkSourceRepository {
               a.job_name,
               a.tags,
               a.description,
+              COALESCE(NULLIF(TRIM(u.username), ''), NULLIF(TRIM(u.nick_name), '')) AS source_creator,
               COALESCE(NULLIF(a.total_task, 0), NULLIF(a.total_slot, 0), 1) AS parallelism,
               a.jar,
               a.main_class,
@@ -45,6 +46,7 @@ public class StreamParkSourceRepository {
               a.dependency AS app_dependency,
               s.dependency AS sql_dependency
             FROM t_flink_app a
+            LEFT JOIN t_user u ON u.user_id = a.user_id
             LEFT JOIN t_flink_effective e
               ON e.id = (
                 SELECT e2.id
@@ -127,6 +129,7 @@ public class StreamParkSourceRepository {
         job.setJobName(rs.getString("job_name"));
         job.setTags(rs.getString("tags"));
         job.setDescription(rs.getString("description"));
+        job.setSourceCreator(rs.getString("source_creator"));
         job.setParallelism(rs.getInt("parallelism"));
         job.setJar(rs.getString("jar"));
         job.setMainClass(rs.getString("main_class"));
@@ -191,6 +194,7 @@ public class StreamParkSourceRepository {
         private String jobName;
         private String tags;
         private String description;
+        private String sourceCreator;
         private Integer parallelism;
         private String jar;
         private String mainClass;

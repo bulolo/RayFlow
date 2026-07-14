@@ -146,6 +146,14 @@ VALUES
     'huang_jiabin@dakewe.com',
     'USER',
     1
+  ),
+  (
+    'huang_chuanyun',
+    '$2a$10$2oQqr2kp50mcRfdFkBJtMOUHSeirQbGezh/u.W9XrwZ/1cdoY7QNi',
+    '黄传运',
+    'huang_chuanyun@dakewe.com',
+    'USER',
+    1
   )
 ON CONFLICT (username) DO UPDATE
 SET
@@ -171,7 +179,7 @@ JOIN rf_tenant t
     u.username = 'admin@rayflow.cn'
     AND t.tenant_slug = 'dev'
   ) OR (
-    u.username IN ('chen_yigao', 'huang_jiabin')
+    u.username IN ('chen_yigao', 'huang_jiabin', 'huang_chuanyun')
     AND t.tenant_slug IN ('default', 'dev')
   )
 WHERE t.deleted = 0

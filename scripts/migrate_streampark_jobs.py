@@ -84,6 +84,13 @@ PAIMON_CDC_CONNECTORS = {
     "kafka_sync_database": ("flink-sql-connector-kafka", False),
     "kafka_sync_table": ("flink-sql-connector-kafka", False),
 }
+STREAMPARK_CREATOR_USERNAMES = {
+    "yigo": "chen_yigao",
+    "huangjiabin": "huang_jiabin",
+    "黄佳彬": "huang_jiabin",
+    "huangchuanyun": "huang_chuanyun",
+    "黄传运": "huang_chuanyun",
+}
 
 
 @dataclass
@@ -93,6 +100,7 @@ class SourceJob:
     job_name: str
     tags: str
     description: str | None
+    source_creator: str
     parallelism: int | None
     streampark_version_id: int | None
     sql_id: int | None
@@ -122,7 +130,8 @@ class TargetContext:
     cluster_id: int
     jar_cluster_id: int
     cdc_cluster_id: int | None
-    created_by: int | None
+    created_by: int
+    creator_user_ids: dict[str, int]
     alert_channel_id: int
 
 
@@ -288,6 +297,7 @@ SELECT
   a.job_name,
   a.tags,
   a.description,
+  COALESCE(NULLIF(TRIM(u.username), ''), NULLIF(TRIM(u.nick_name), '')) AS source_creator,
   COALESCE(NULLIF(a.total_task, 0), NULLIF(a.total_slot, 0), 1) AS parallelism,
   a.version_id AS streampark_version_id,
   a.jar,
@@ -302,6 +312,7 @@ SELECT
   REPLACE(TO_BASE64(COALESCE(a.dependency, '')), '\\n', '') AS app_dependency_base64,
   REPLACE(TO_BASE64(COALESCE(s.dependency, '')), '\\n', '') AS sql_dependency_base64
 FROM t_flink_app a
+LEFT JOIN t_user u ON u.user_id = a.user_id
 LEFT JOIN t_flink_effective e
   ON e.id = (
     SELECT e2.id
@@ -349,6 +360,7 @@ ORDER BY a.id
                 job_name=row["job_name"],
                 tags=mysql_nullable(row.get("tags")) or "",
                 description=mysql_nullable(row.get("description")),
+                source_creator=mysql_nullable(row.get("source_creator")) or "",
                 parallelism=int(row["parallelism"]) if mysql_nullable(row.get("parallelism")) else None,
                 streampark_version_id=int(row["streampark_version_id"])
                 if mysql_nullable(row.get("streampark_version_id"))
@@ -442,15 +454,33 @@ def resolve_target_context(jobs: list[SourceJob]) -> TargetContext:
         else None
     )
 
-    user_rows = psql_query(
-        "SELECT tu.user_id AS id FROM rf_tenant_user tu "
-        "JOIN rf_user u ON u.id = tu.user_id AND u.deleted = 0 "
-        f"WHERE tu.deleted = 0 AND tu.tenant_id = {tenant_id} "
-        "ORDER BY CASE WHEN tu.tenant_role = 'ADMIN' THEN 0 ELSE 1 END, tu.user_id LIMIT 1"
+    target_user_id = os.getenv("TARGET_USER_ID")
+    if target_user_id:
+        created_by = int(target_user_id)
+    else:
+        default_creator_username = env("TARGET_DEFAULT_CREATOR_USERNAME", "admin@rayflow.cn")
+        user_rows = psql_query(
+            "SELECT tu.user_id AS id FROM rf_tenant_user tu "
+            "JOIN rf_user u ON u.id = tu.user_id AND u.deleted = 0 "
+            f"WHERE tu.deleted = 0 AND tu.tenant_id = {tenant_id} "
+            f"AND u.status = 1 AND u.username = {sql_literal(default_creator_username)} "
+            "ORDER BY tu.user_id LIMIT 1"
+        )
+        if not user_rows:
+            raise SystemExit(
+                f"Default migration creator is not an active member of {tenant_slug}: {default_creator_username}"
+            )
+        created_by = int(user_rows[0]["id"])
+
+    mapped_usernames = sorted(set(STREAMPARK_CREATOR_USERNAMES.values()))
+    mapped_username_values = ",".join(sql_literal(username) for username in mapped_usernames)
+    mapped_user_rows = psql_query(
+        "SELECT u.username, u.id FROM rf_user u "
+        "JOIN rf_tenant_user tu ON tu.user_id = u.id "
+        f"WHERE u.deleted = 0 AND u.status = 1 AND tu.deleted = 0 AND tu.tenant_id = {tenant_id} "
+        f"AND u.username IN ({mapped_username_values})"
     )
-    created_by = int(user_rows[0]["id"]) if user_rows else None
-    if os.getenv("TARGET_USER_ID"):
-        created_by = int(os.getenv("TARGET_USER_ID", "0"))
+    creator_user_ids = {row["username"]: int(row["id"]) for row in mapped_user_rows}
 
     alert_channel_name = env("TARGET_ALERT_CHANNEL_NAME", "企业微信测试")
     alert_channel_rows = psql_query(
@@ -472,8 +502,16 @@ def resolve_target_context(jobs: list[SourceJob]) -> TargetContext:
         jar_cluster_id=jar_cluster_id,
         cdc_cluster_id=cdc_cluster_id,
         created_by=created_by,
+        creator_user_ids=creator_user_ids,
         alert_channel_id=int(alert_channel_rows[0]["id"]),
     )
+
+
+def resolve_job_created_by(job: SourceJob, context: TargetContext) -> int:
+    if os.getenv("TARGET_USER_ID"):
+        return context.created_by
+    target_username = STREAMPARK_CREATOR_USERNAMES.get(job.source_creator.strip().lower())
+    return context.creator_user_ids.get(target_username, context.created_by)
 
 
 def resolve_cluster_id(tenant_id: int, id_env: str, name_env: str, default_name: str) -> int:
@@ -878,6 +916,7 @@ def build_upsert_sql(
             "task_slots": None,
             "parallelism": job.parallelism or 1,
         }
+        job_created_by = resolve_job_created_by(job, context)
         common = {
             "job_name": job.job_name,
             "job_group": job_group,
@@ -905,7 +944,7 @@ def build_upsert_sql(
             "alert_channel_id": context.alert_channel_id,
             "alert_rule": "FAILED",
             "tenant_id": context.tenant_id,
-            "created_by": context.created_by,
+            "created_by": job_created_by,
             "updated_at": now,
         }
         existing_id = existing.get(job.job_name)
@@ -934,6 +973,7 @@ def build_upsert_sql(
                 f"job_tags = {sql_literal(common['job_tags'])}",
                 f"alert_channel_id = {sql_literal(common['alert_channel_id'])}",
                 f"alert_rule = {sql_literal(common['alert_rule'])}",
+                f"created_by = {sql_literal(common['created_by'])}",
                 f"updated_at = {sql_literal(now)}",
             ]
             if job_type == "SQL" or paimon_action:
@@ -1032,6 +1072,8 @@ def build_job_report(
     runtime = target_job_runtime(job, context, runtime_mode, submit_type, execution_mode)
     return {
         "source_id": job.source_id,
+        "source_creator": job.source_creator,
+        "target_created_by": resolve_job_created_by(job, context),
         "job_name": job.job_name,
         "tags": job.tags,
         "sql_id": job.sql_id,

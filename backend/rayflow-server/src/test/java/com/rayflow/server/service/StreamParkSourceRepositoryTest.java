@@ -17,6 +17,8 @@ class StreamParkSourceRepositoryTest {
         assertTrue(query.contains("NULLIF(TRIM(s2.sql), '') IS NOT NULL"));
         assertTrue(query.contains("ORDER BY s2.version DESC, s2.create_time DESC, s2.id DESC"));
         assertTrue(query.indexOf("SELECT s2.id") < query.indexOf("e.target_id"));
+        assertTrue(query.contains("LEFT JOIN t_user u ON u.user_id = a.user_id"));
+        assertTrue(query.contains("AS source_creator"));
     }
 
     @Test

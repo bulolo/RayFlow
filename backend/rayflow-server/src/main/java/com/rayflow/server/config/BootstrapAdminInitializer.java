@@ -44,7 +44,7 @@ public class BootstrapAdminInitializer implements ApplicationRunner {
         ensureBootstrapUser(
                 defaultTenantProperties.admin().username(),
                 defaultTenantProperties.admin().password(),
-                "Default Tenant Admin",
+                "admin",
                 PlatformRole.USER,
                 "RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME",
                 "RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD"
