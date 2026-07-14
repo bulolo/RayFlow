@@ -1,3 +1,9 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: 3
+
 services:
   # Backend (Spring Boot)
   backend:
@@ -5,8 +11,10 @@ services:
       context: ./backend
       dockerfile: Dockerfile.dev
     container_name: rayflow_backend_dev
+    logging: *default-logging
+    restart: unless-stopped
     ports:
-      - "${RAYFLOW_BACKEND_PORT:-3000}:3000"
+      - "127.0.0.1:${RAYFLOW_BACKEND_PORT:-3000}:3000"
     volumes:
       - ./backend:/app
       # Source catalog used by backend bootstrap; Flink mounts the generated runtime directory below.
@@ -38,7 +46,7 @@ services:
       flink:
         condition: service_started
       rustfs:
-        condition: service_started
+        condition: service_healthy
       worker:
         condition: service_healthy
 
@@ -49,6 +57,8 @@ services:
       context: ./worker
       dockerfile: Dockerfile
     container_name: rayflow_worker_dev
+    logging: *default-logging
+    restart: unless-stopped
     privileged: true
     environment:
       - DOCKER_TLS_CERTDIR=
@@ -81,6 +91,8 @@ services:
       context: ./frontend/admin
       dockerfile: Dockerfile.dev
     container_name: rayflow_admin_dev
+    logging: *default-logging
+    restart: unless-stopped
     command: sh -c "pnpm config set registry https://registry.npmmirror.com && pnpm install && pnpm dev"
     volumes:
       - ./frontend/admin:/app
@@ -92,8 +104,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: 0.5
-          memory: 1g
+          cpus: 1.0
+          memory: 2g
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://localhost:8001/login').then(r=>process.exit(r.status < 500 ? 0 : 1)).catch(()=>process.exit(1))\""]
       interval: 10s
@@ -108,6 +120,8 @@ services:
   nginx:
     image: nginx:alpine
     container_name: rayflow_nginx_dev
+    logging: *default-logging
+    restart: unless-stopped
     ports:
       - "${RAYFLOW_NGINX_PORT:-8080}:80"
     volumes:
@@ -117,6 +131,12 @@ services:
         limits:
           cpus: 0.1
           memory: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1/api/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
     depends_on:
       backend:
         condition: service_healthy
@@ -129,6 +149,7 @@ services:
       context: ./frontend/docs
       dockerfile: Dockerfile.dev
     container_name: rayflow_docs_dev
+    logging: *default-logging
     restart: unless-stopped
     ports:
       - "${RAYFLOW_DOCS_PORT:-8003}:8003"
@@ -140,18 +161,26 @@ services:
         limits:
           cpus: 0.25
           memory: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8003/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   # PostgreSQL
   postgres:
     image: postgres:16-alpine
     container_name: rayflow_postgres_dev
+    logging: *default-logging
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${RAYFLOW_DB_NAME:-rayflow}
       POSTGRES_USER: ${RAYFLOW_DB_USER:-rayflow}
       POSTGRES_PASSWORD: ${RAYFLOW_DB_PASSWORD:-rayflow123}
     command: ["postgres", "-c", "timezone=UTC"]
     ports:
-      - "${RAYFLOW_POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${RAYFLOW_POSTGRES_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     deploy:
@@ -169,8 +198,10 @@ services:
   redis:
     image: redis:7-alpine
     container_name: rayflow_redis_dev
+    logging: *default-logging
+    restart: unless-stopped
     ports:
-      - "${RAYFLOW_REDIS_HOST_PORT:-6379}:6379"
+      - "127.0.0.1:${RAYFLOW_REDIS_HOST_PORT:-6379}:6379"
     deploy:
       resources:
         limits:
@@ -187,10 +218,11 @@ services:
   rustfs:
     image: rustfs/rustfs:1.0.0-beta.8
     container_name: rayflow_rustfs_dev
+    logging: *default-logging
     restart: unless-stopped
     ports:
       - "${RAYFLOW_RUSTFS_API_BIND:-0.0.0.0}:${RAYFLOW_RUSTFS_API_PORT:-9000}:9000"
-      - "${RAYFLOW_RUSTFS_CONSOLE_BIND:-0.0.0.0}:${RAYFLOW_RUSTFS_CONSOLE_PORT:-9001}:9001"
+      - "${RAYFLOW_RUSTFS_CONSOLE_BIND:-127.0.0.1}:${RAYFLOW_RUSTFS_CONSOLE_PORT:-9001}:9001"
     environment:
       RUSTFS_ACCESS_KEY: ${RAYFLOW_ARTIFACT_S3_ACCESS_KEY:-rustfsadmin}
       RUSTFS_SECRET_KEY: ${RAYFLOW_ARTIFACT_S3_SECRET_KEY:-rustfsadmin}
@@ -203,15 +235,23 @@ services:
         limits:
           cpus: 0.5
           memory: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   # Flink all-in-one: JobManager + TaskManager + SQL Gateway
   flink:
     image: flink:2.2.1
     platform: linux/amd64
     container_name: rayflow_flink_dev
+    logging: *default-logging
+    restart: unless-stopped
     ports:
-      - "${RAYFLOW_FLINK_REST_PORT:-8081}:8081"
-      - "${RAYFLOW_FLINK_SQL_GATEWAY_PORT:-8083}:8083"
+      - "127.0.0.1:${RAYFLOW_FLINK_REST_PORT:-8081}:8081"
+      - "127.0.0.1:${RAYFLOW_FLINK_SQL_GATEWAY_PORT:-8083}:8083"
     environment:
       ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-hadoop-2.2.1.jar
       FLINK_PROPERTIES: |
@@ -257,7 +297,7 @@ services:
           - flink-sql-gateway
     depends_on:
       rustfs:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   pgdata:

@@ -118,7 +118,7 @@ services:
           cpus: 0.25
           memory: 256m
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://localhost/api/health >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1/api/health >/dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -193,7 +193,7 @@ services:
     volumes:
       - rustfs_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/health >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health >/dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10

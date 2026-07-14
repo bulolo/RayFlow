@@ -15,8 +15,12 @@ make dev-up
 
 该命令会自动执行 `make dev-init`，在缺少 `backend/.env` 时从 `backend/.env.example` 生成本地配置。
 
-开发 Compose 内置轻量资源上限，9 个服务合计约 `6.1C/11.9G`；生产 Compose
-使用独立的生产标准。两套固定值分别维护在各自 Compose 文件中。
+开发 Compose 内置轻量资源上限，9 个服务合计约 `6.6C/12.9G`；生产 Compose
+使用独立的生产标准。两套固定值分别维护在各自 Compose 文件中。开发容器
+使用固定的 `json-file` 日志轮转：单文件最大 `10m`，保留 `3` 个文件；所有
+开发服务均配置 Docker 健康检查和 `unless-stopped` 重启策略。Backend、Flink、
+PostgreSQL、Redis 等调试端口默认只绑定 `127.0.0.1`；Nginx 是统一访问入口，
+RustFS API 按 K8s 可访问的内网 IP 绑定。
 
 开发环境默认不启动 website，如需官网单独启动：
 

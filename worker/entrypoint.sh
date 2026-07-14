@@ -1,8 +1,9 @@
 #!/bin/sh
 set -e
 
-# Start dockerd in background (DinD)
-dockerd-entrypoint.sh &
+# Start dockerd in background (DinD). The worker uses the local Unix socket;
+# do not expose the unauthenticated Docker API on the Compose network.
+TINI_SUBREAPER=1 dockerd-entrypoint.sh dockerd --host=unix:///var/run/docker.sock &
 DOCKERD_PID=$!
 
 echo "[entrypoint] waiting for dockerd to be ready..."
