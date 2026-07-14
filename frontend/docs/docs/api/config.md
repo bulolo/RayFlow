@@ -60,13 +60,13 @@ K8s Application 会在运行时的 checkpoint/savepoint 根目录后追加 `<规
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `RAYFLOW_FLINK_VERSION` | `2.2.1` | `make setup-flink-paimon` 使用的 Flink 精确版本。交互式输入 `2.2` 时会解析为该版本线最新 patch。 |
-| `RAYFLOW_PAIMON_VERSION` | `1.4.2` | `make setup-flink-paimon` 下载的 Paimon 版本。 |
-| `RAYFLOW_FLINK_CDC_VERSION` | `3.6.0-2.2` | Flink CDC Maven 版本，后缀必须与 Flink 版本线一致。 |
-| `RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION` | `5.0.0-2.2` | Flink Kafka SQL Connector 版本。Kafka 这里指 Flink connector 版本，不是 Kafka broker 版本。 |
-| `RAYFLOW_MYSQL_DRIVER_VERSION` | `8.0.27` | MySQL JDBC 驱动版本。 |
-| `RAYFLOW_FLINK_HADOOP_SHADED_VERSION` | `2.8.3-10.0` | Flink shaded Hadoop filesystem 依赖版本。 |
-| `RAYFLOW_FLINK_IMAGE` | `flink:2.2.1` | 生产 Compose 使用的 Flink 镜像；必须与 `RAYFLOW_FLINK_VERSION` 保持精确版本一致。开发 Compose 固定使用官方 `flink:2.2.1`。 |
+| `RAYFLOW_FLINK_VERSION` | runtime manifest | `make dev-init` / `make prod-init` 从统一 manifest 写入的 Flink 精确版本。 |
+| `RAYFLOW_PAIMON_VERSION` | runtime manifest | 从统一 manifest 写入的 Paimon 版本。 |
+| `RAYFLOW_FLINK_CDC_VERSION` | runtime manifest | 从统一 manifest 写入的 Flink CDC Maven 版本。 |
+| `RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION` | runtime manifest | 从统一 manifest 写入的 Flink Kafka SQL Connector 版本。 |
+| `RAYFLOW_MYSQL_DRIVER_VERSION` | runtime manifest | 从统一 manifest 写入的 MySQL JDBC 驱动版本。 |
+| `RAYFLOW_FLINK_HADOOP_SHADED_VERSION` | runtime manifest | 从统一 manifest 写入的 Flink shaded Hadoop filesystem 依赖版本。 |
+| `RAYFLOW_FLINK_IMAGE` | runtime manifest 对应官方镜像 | 生产 Compose 使用的 Flink 镜像，由初始化命令写入。 |
 | `RAYFLOW_FLINK_LIB_DIR` | Compose 默认值 | JAR 下载、分类和后端初始化资源的源目录。开发默认 `./deploy/docker/flink/custom-lib`，生产默认 `./docker/flink/custom-lib`；Flink 实际加载的是由此生成的 `build/flink-runtime/lib/rayflow/`，一般不需要写入 `.env`。 |
 | `RAYFLOW_FLINK_REST_PORT` | `8081` | 生产 Compose 暴露 Flink REST 端口。 |
 | `RAYFLOW_FLINK_SQL_GATEWAY_PORT` | `8083` | 生产 Compose 暴露 SQL Gateway 端口。 |
@@ -74,8 +74,8 @@ K8s Application 会在运行时的 checkpoint/savepoint 根目录后追加 `<规
 | `RAYFLOW_FLINK_SQL_GATEWAY_BIND` | `127.0.0.1` | 生产 Compose 暴露 SQL Gateway 的监听地址；需要外部访问时设为 `0.0.0.0` 或内网 IP。 |
 | `RAYFLOW_BUILTIN_FLINK_REST_URL` | `http://flink-jobmanager:8081` | 后端访问内置 Flink REST API 的地址。 |
 | `RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL` | `http://flink-sql-gateway:8083` | 后端访问内置 SQL Gateway 的地址。 |
-| `RAYFLOW_BUILTIN_FLINK_VERSION` | `2.2.1` | 内置运行时 Flink 版本。 |
-| `RAYFLOW_BUILTIN_FLINK_IMAGE` | `flink:2.2.1` | 内置运行时镜像。 |
+| `RAYFLOW_BUILTIN_FLINK_VERSION` | runtime manifest | 内置运行时 Flink 版本，由初始化命令写入。 |
+| `RAYFLOW_BUILTIN_FLINK_IMAGE` | runtime manifest 对应官方镜像 | 内置运行时镜像，由初始化命令写入。 |
 | `RAYFLOW_FLINK_WATCHER_INTERVAL_SECONDS` | `5` | K8s Application 与 Flink REST 作业状态同步周期。 |
 | `RAYFLOW_FLINK_K8S_FINISHED_RETENTION_SECONDS` | `300` | K8s Application 正常完成后保留 FlinkDeployment 和诊断现场的秒数。 |
 | `RAYFLOW_FLINK_K8S_FAILED_RETENTION_SECONDS` | `1800` | K8s Application 失败后保留诊断现场的秒数。 |

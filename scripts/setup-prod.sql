@@ -341,7 +341,7 @@ SET cluster_type = 'kubernetes',
     flink_version = :'flink_version',
     namespace_name = 'flink',
     service_account = 'flink',
-    image = '192.168.103.162:8088/rayflow/flink:2.2.1',
+    image = '192.168.103.162:8088/rayflow/flink:' || :'flink_version',
     image_pull_policy = 'IfNotPresent',
     service_exposure_type = 'NODE_PORT',
     kube_config_ref = NULL,
@@ -400,7 +400,7 @@ INSERT INTO rf_flink_cluster (
 SELECT
   'k8s', 'kubernetes', 'application', NULL, NULL,
   'NOT_CONFIGURED', 'UNTESTED', :'flink_version', 'flink', 'flink',
-  '192.168.103.162:8088/rayflow/flink:2.2.1', 'IfNotPresent', 'NODE_PORT', NULL,
+  '192.168.103.162:8088/rayflow/flink:' || :'flink_version', 'IfNotPresent', 'NODE_PORT', NULL,
   $pod_template$
 apiVersion: v1
 kind: Pod

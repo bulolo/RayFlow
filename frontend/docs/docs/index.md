@@ -66,10 +66,8 @@ onMounted(() => {
 git clone https://github.com/bulolo/RayFlow.git
 cd RayFlow
 
-# 准备 Flink/Paimon 依赖（首次）
-make setup-flink-paimon
-
-# 启动全栈开发环境
+# 初始化配置并启动全栈开发环境
+make dev-init
 make dev-up
 ```
 

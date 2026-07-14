@@ -1,18 +1,24 @@
 name: rayflow-static
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: ${RAYFLOW_LOG_MAX_SIZE:-20m}
+    max-file: ${RAYFLOW_LOG_MAX_FILE:-3}
+
 services:
   # 文档站点服务
   docs:
     build:
       context: ../frontend/docs
       dockerfile: Dockerfile.prod
-    image: ccr.ccs.tencentyun.com/rayflow/rayflow-docs:${RAYFLOW_STATIC_IMAGE_TAG:-1.0.0}
+    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-docs:${RAYFLOW_STATIC_IMAGE_TAG:-1.0.0}
     container_name: rayflow_docs
     restart: unless-stopped
     ports:
       - "${RAYFLOW_DOCS_PORT:-8003}:80"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost/"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -24,11 +30,7 @@ services:
         reservations:
           cpus: '0.05'
           memory: 64M
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "20m"
-        max-file: "3"
+    logging: *default-logging
 
   # 官网服务
   website:
@@ -37,13 +39,13 @@ services:
       dockerfile: Dockerfile.prod
       args:
         - NEXT_PUBLIC_DOCS_URL=${RAYFLOW_WEBSITE_DOCS_URL:-http://localhost:8003}
-    image: ccr.ccs.tencentyun.com/rayflow/rayflow-website:${RAYFLOW_STATIC_IMAGE_TAG:-1.0.0}
+    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-website:${RAYFLOW_STATIC_IMAGE_TAG:-1.0.0}
     container_name: rayflow_website
     restart: unless-stopped
     ports:
       - "${RAYFLOW_WEBSITE_PORT:-8004}:80"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost/"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -55,8 +57,4 @@ services:
         reservations:
           cpus: '0.05'
           memory: 64M
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "20m"
-        max-file: "3"
+    logging: *default-logging

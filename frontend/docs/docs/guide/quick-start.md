@@ -19,9 +19,10 @@ git clone https://github.com/bulolo/RayFlow.git
 cd RayFlow
 
 make dev-init
-make setup-flink-paimon
 make dev-up
 ```
+
+`make dev-up` 会按 runtime manifest 自动补齐本地 Flink/Paimon JAR，无需提前手动下载。
 
 启动完成后访问：
 
@@ -32,7 +33,7 @@ make dev-up
 | 后端 API | `http://localhost:3000` |
 | Flink Web UI | `http://localhost:8081` |
 | Flink SQL Gateway | `http://localhost:8083` |
-| RustFS S3 API | `http://localhost:9000` |
+| RustFS S3 API | `http://<本机内网IP>:9000`（以 `make dev-init` 输出为准） |
 | RustFS Console | `http://localhost:9001` |
 | PostgreSQL | `localhost:5433` |
 | Redis | `localhost:6379` |
@@ -67,7 +68,7 @@ make setup-prod SETUP_TARGET=dev
 
 ## 更新 Flink/Paimon 运行依赖
 
-内置 Flink 的系统 JAR 源文件通过 `deploy/docker/flink/custom-lib` 管理。首次启动前应准备这些文件；仓库已包含目标矩阵时无需重复下载。它们会由后端 Bootstrap 注册到资源中心，并不代表全部进入 Standalone 全局 classpath。
+内置 Flink 的系统 JAR 源文件通过 `deploy/docker/flink/custom-lib` 管理，启动时会按 runtime manifest 自动补齐。它们会由后端 Bootstrap 注册到资源中心，并不代表全部进入 Standalone 全局 classpath。需要预下载或验证其他版本时可显式执行：
 
 ```bash
 make setup-flink-paimon

@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${ENV_FILE:-$ROOT_DIR/backend/.env}"
+RUNTIME_MANIFEST="$ROOT_DIR/backend/rayflow-server/src/main/resources/flink-runtime-manifest.properties"
 
 if [[ -f "$ENV_FILE" ]]; then
   set -a
@@ -11,7 +12,8 @@ if [[ -f "$ENV_FILE" ]]; then
   set +a
 fi
 
-RAYFLOW_FLINK_VERSION="${RAYFLOW_FLINK_VERSION:-${RAYFLOW_BUILTIN_FLINK_VERSION:-2.2.1}}"
+MANIFEST_FLINK_VERSION="$(awk -F= '$1 == "flink.version" { print substr($0, length($1) + 2); exit }' "$RUNTIME_MANIFEST")"
+RAYFLOW_FLINK_VERSION="${RAYFLOW_FLINK_VERSION:-${RAYFLOW_BUILTIN_FLINK_VERSION:-$MANIFEST_FLINK_VERSION}}"
 SOURCE_IMAGE="${SOURCE_IMAGE:-flink:${RAYFLOW_FLINK_VERSION}}"
 TARGET_IMAGE="${TARGET_IMAGE:-${RAYFLOW_BUILTIN_FLINK_IMAGE:-}}"
 PLATFORM="${PLATFORM:-linux/amd64}"

@@ -13,7 +13,7 @@ RayFlow 提供开发 Compose 和生产 Compose 两套入口。
 make dev-up
 ```
 
-该命令会自动执行 `make dev-init`，在缺少 `backend/.env` 时从 `backend/.env.example` 生成本地配置。
+首次启动前先执行 `make dev-init`，从 `backend/.env.example` 生成并补齐本地配置。
 
 开发 Compose 内置轻量资源上限，9 个服务合计约 `6.6C/12.9G`；生产 Compose
 使用独立的生产标准。两套固定值分别维护在各自 Compose 文件中。开发容器
@@ -39,7 +39,7 @@ make dev-up-website
 | Worker（内部） | `rayflow_worker_dev` | `http://localhost:8090`（仅 Backend 调用） |
 | PostgreSQL | `rayflow_postgres_dev` | `localhost:5433` |
 | Redis | `rayflow_redis_dev` | `localhost:6379` |
-| RustFS | `rayflow_rustfs_dev` | API `localhost:9000` / Console `localhost:9001` |
+| RustFS | `rayflow_rustfs_dev` | API `<本机内网IP>:9000` / Console `localhost:9001` |
 | Flink | `rayflow_flink_dev` | REST `localhost:8081` / SQL Gateway `localhost:8083` |
 
 ## Flink/Paimon 依赖
@@ -65,6 +65,8 @@ Compose 不会把分类源目录直接放进 Flink `lib`。`make prepare-flink-r
 ```bash
 make setup-flink-paimon
 ```
+
+下载的 JAR 不进入 Git。Compose 启动命令会按 manifest 自动补齐，也可以先执行该命令预下载。
 
 验证依赖：
 
@@ -98,10 +100,10 @@ secret key: rustfsadmin
 http://rustfs:9000
 ```
 
-宿主机访问 RustFS：
+宿主机或外部 K8s 访问 RustFS（地址以 `make dev-init` 输出为准）：
 
 ```text
-http://localhost:9000
+http://<本机内网IP>:9000
 ```
 
 ## 停止和清理

@@ -6,19 +6,22 @@ RUNTIME_MANIFEST="$ROOT_DIR/backend/rayflow-server/src/main/resources/flink-runt
 
 manifest_value() {
   local key="$1"
-  local fallback="$2"
   local value
   value="$(awk -F= -v key="$key" '$1 == key { print substr($0, length(key) + 2); exit }' "$RUNTIME_MANIFEST")"
-  printf '%s' "${value:-$fallback}"
+  if [[ -z "$value" ]]; then
+    echo "运行时清单缺少配置: $key" >&2
+    exit 1
+  fi
+  printf '%s' "$value"
 }
 
 RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION_PROVIDED="${RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION+x}"
-RAYFLOW_FLINK_VERSION="${RAYFLOW_FLINK_VERSION:-$(manifest_value flink.version 2.2.1)}"
-RAYFLOW_PAIMON_VERSION="${RAYFLOW_PAIMON_VERSION:-$(manifest_value paimon.version 1.4.2)}"
-RAYFLOW_FLINK_CDC_VERSION="${RAYFLOW_FLINK_CDC_VERSION:-$(manifest_value flink-cdc.version 3.6.0-2.2)}"
-RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION="${RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION:-$(manifest_value flink-kafka.version 5.0.0-2.2)}"
-RAYFLOW_MYSQL_DRIVER_VERSION="${RAYFLOW_MYSQL_DRIVER_VERSION:-$(manifest_value mysql-driver.version 8.0.27)}"
-RAYFLOW_FLINK_HADOOP_SHADED_VERSION="${RAYFLOW_FLINK_HADOOP_SHADED_VERSION:-$(manifest_value flink-hadoop-shaded.version 2.8.3-10.0)}"
+RAYFLOW_FLINK_VERSION="${RAYFLOW_FLINK_VERSION:-$(manifest_value flink.version)}"
+RAYFLOW_PAIMON_VERSION="${RAYFLOW_PAIMON_VERSION:-$(manifest_value paimon.version)}"
+RAYFLOW_FLINK_CDC_VERSION="${RAYFLOW_FLINK_CDC_VERSION:-$(manifest_value flink-cdc.version)}"
+RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION="${RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION:-$(manifest_value flink-kafka.version)}"
+RAYFLOW_MYSQL_DRIVER_VERSION="${RAYFLOW_MYSQL_DRIVER_VERSION:-$(manifest_value mysql-driver.version)}"
+RAYFLOW_FLINK_HADOOP_SHADED_VERSION="${RAYFLOW_FLINK_HADOOP_SHADED_VERSION:-$(manifest_value flink-hadoop-shaded.version)}"
 RAYFLOW_FLINK_LIB_DIR="${RAYFLOW_FLINK_LIB_DIR:-deploy/docker/flink/custom-lib}"
 MAVEN_BASE_URL="${MAVEN_BASE_URL:-https://repo.maven.apache.org/maven2}"
 MAVEN_FALLBACK_BASE_URLS="${MAVEN_FALLBACK_BASE_URLS:-https://repo1.maven.org/maven2 https://maven.aliyun.com/repository/public}"
@@ -134,7 +137,7 @@ validate_version_matrix() {
 
   if [[ "$RAYFLOW_FLINK_CDC_VERSION" != *-"$flink_line" ]]; then
     echo "Flink CDC Maven 版本必须匹配 Flink ${flink_line}，当前为 ${RAYFLOW_FLINK_CDC_VERSION}。" >&2
-    echo "Flink 2.2 推荐使用 RAYFLOW_FLINK_CDC_VERSION=3.6.0-2.2。" >&2
+    echo "请使用 runtime manifest 中与 Flink ${flink_line} 匹配的 CDC 版本。" >&2
     exit 1
   fi
 
@@ -189,15 +192,6 @@ ensure_env_value() {
   fi
 }
 
-remove_env_value() {
-  local key="$1"
-
-  [[ "$WRITE_ENV" == "1" ]] || return 0
-  [[ -f "$ENV_FILE" ]] || return 0
-  sed -i.bak "/^${key}=/d" "$ENV_FILE"
-  rm -f "${ENV_FILE}.bak"
-}
-
 validate_jar() {
   local jar_path="$1"
   local name
@@ -248,7 +242,6 @@ clean_stale_managed_libs() {
   clean_stale_by_name "$PAIMON_LIB_DIR" "paimon-flink-[0-9]*.jar" "$expected_paimon_flink"
   clean_stale_by_name "$PAIMON_LIB_DIR" "paimon-flink-action-*.jar" "$expected_paimon_action"
   clean_stale_by_name "$PAIMON_LIB_DIR" "paimon-flink-cdc-*.jar" "$expected_paimon_cdc"
-  clean_stale_by_name "$PAIMON_LIB_DIR" "paimon-s3-*.jar" ""
   if [[ "$INSTALL_HADOOP" == "1" ]]; then
     clean_stale_by_name "$FILESYSTEM_LIB_DIR" "flink-shaded-hadoop-2-uber-*.jar" "$expected_hadoop"
   fi
@@ -339,7 +332,6 @@ ensure_env_value "RAYFLOW_FLINK_VERSION" "$RAYFLOW_FLINK_VERSION"
 ensure_env_value "RAYFLOW_FLINK_LIB_DIR" "./${RAYFLOW_FLINK_LIB_DIR#./}"
 ensure_env_value "RAYFLOW_PAIMON_VERSION" "$RAYFLOW_PAIMON_VERSION"
 ensure_env_value "RAYFLOW_FLINK_CDC_VERSION" "$RAYFLOW_FLINK_CDC_VERSION"
-remove_env_value "RAYFLOW_PAIMON_FLINK_MINOR"
 ensure_env_value "RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION" "$RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION"
 ensure_env_value "RAYFLOW_MYSQL_DRIVER_VERSION" "$RAYFLOW_MYSQL_DRIVER_VERSION"
 ensure_env_value "RAYFLOW_FLINK_HADOOP_SHADED_VERSION" "$RAYFLOW_FLINK_HADOOP_SHADED_VERSION"

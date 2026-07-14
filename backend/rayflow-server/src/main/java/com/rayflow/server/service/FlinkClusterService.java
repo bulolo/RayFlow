@@ -20,8 +20,6 @@ import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -289,22 +287,6 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         if (cluster != null && StringUtils.hasText(cluster.getKubeConfigRef())) {
             cluster.setKubeConfigRef(secretCipher.encrypt(cluster.getKubeConfigRef().trim()));
         }
-    }
-
-    @EventListener(ApplicationReadyEvent.class)
-    public void encryptLegacyKubeConfigs() {
-        lambdaQuery()
-                .isNotNull(FlinkCluster::getKubeConfigRef)
-                .list()
-                .forEach(cluster -> {
-                    String encrypted = secretCipher.encrypt(cluster.getKubeConfigRef());
-                    if (!encrypted.equals(cluster.getKubeConfigRef())) {
-                        lambdaUpdate()
-                                .eq(FlinkCluster::getId, cluster.getId())
-                                .set(FlinkCluster::getKubeConfigRef, encrypted)
-                                .update();
-                    }
-                });
     }
 
     public FlinkClusterOverviewResponse getClusterOverview(Long id) {

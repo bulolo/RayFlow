@@ -25,6 +25,9 @@ Use the project command to prepare the default local runtime dependencies:
 make setup-flink-paimon
 ```
 
+Downloaded JARs are local build inputs and are not committed to Git. Compose startup
+ensures the manifest dependencies exist automatically; this command can prefetch them.
+
 Build the exact cluster-wide baseline directory for an external Standalone cluster:
 
 ```bash
@@ -41,9 +44,9 @@ their original entrypoint is retained; other deployments copy the JAR to `plugin
 In an interactive terminal, the command prompts for versions and lets you press Enter
 to use defaults. In CI or non-interactive shells, it uses defaults automatically.
 
-The default profile pins the verified matrix: Flink `2.2.1`, Paimon `1.4.2`, and
-Flink CDC `3.6.0-2.2`. Override versions non-interactively only when validating a
-different compatible matrix:
+The default profile reads the verified matrix from
+`backend/rayflow-server/src/main/resources/flink-runtime-manifest.properties`.
+Override versions non-interactively only when validating a different compatible matrix:
 
 ```bash
 make setup-flink-paimon RAYFLOW_FLINK_VERSION=2.2.1 RAYFLOW_PAIMON_VERSION=1.4.2 RAYFLOW_FLINK_CDC_VERSION=3.6.0-2.2

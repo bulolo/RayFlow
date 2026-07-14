@@ -200,13 +200,13 @@ services:
       start_period: 20s
 
   flink:
-    image: ${RAYFLOW_FLINK_IMAGE:-flink:2.2.1}
+    image: ${RAYFLOW_FLINK_IMAGE:?RAYFLOW_FLINK_IMAGE is required; run make prod-init}
     container_name: rayflow_flink
     ports:
       - "${RAYFLOW_FLINK_REST_BIND:-127.0.0.1}:${RAYFLOW_FLINK_REST_PORT:-8081}:8081"
       - "${RAYFLOW_FLINK_SQL_GATEWAY_BIND:-127.0.0.1}:${RAYFLOW_FLINK_SQL_GATEWAY_PORT:-8083}:8083"
     environment:
-      ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-hadoop-${RAYFLOW_FLINK_VERSION:-2.2.1}.jar
+      ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-hadoop-${RAYFLOW_FLINK_VERSION:?RAYFLOW_FLINK_VERSION is required; run make prod-init}.jar
       FLINK_PROPERTIES: |
         jobmanager.rpc.address: flink-jobmanager
         rest.address: flink-jobmanager

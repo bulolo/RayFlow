@@ -2,6 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+RUNTIME_MANIFEST="$ROOT_DIR/backend/rayflow-server/src/main/resources/flink-runtime-manifest.properties"
+FLINK_VERSION="$(awk -F= '$1 == "flink.version" { print substr($0, length($1) + 2); exit }' "$RUNTIME_MANIFEST")"
 SOURCE_DIR="${RAYFLOW_FLINK_LIB_DIR:-$ROOT_DIR/deploy/docker/flink/custom-lib}"
 OUTPUT_DIR="$ROOT_DIR/build/flink-runtime"
 case "$OUTPUT_DIR" in
@@ -70,9 +72,9 @@ echo "   rsync -av --delete $TARGET_LIB_DIR/ root@<主机>:/opt/flink/lib/rayflo
 echo ""
 echo "使用 S3 时，按外部 Flink 的部署方式启用其自带 Plugin（二选一）："
 echo "   官方 Docker 镜像且保留入口脚本：在 Flink 容器中增加环境变量"
-echo "   （先查看 <FLINK_HOME>/opt/，使用其中 JAR 的完整文件名；以下以 2.2.1 为例）"
+echo "   （先查看 <FLINK_HOME>/opt/，确认其中 JAR 的完整文件名）"
 echo "   environment:"
-echo "     ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-hadoop-2.2.1.jar"
+echo "     ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-hadoop-${FLINK_VERSION}.jar"
 echo ""
 echo "   裸机、自建服务或自定义入口（每个节点执行）："
 echo "   rm -rf /opt/flink/plugins/s3-fs-hadoop"

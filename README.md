@@ -270,7 +270,9 @@ make dev-init
 
 该命令会从 [backend/.env.example](./backend/.env.example) 生成 `backend/.env`，并填充开发环境默认值。已有 `backend/.env` 时不会覆盖。
 
-### 3. 准备 Flink/Paimon 运行依赖
+### 3. 运行依赖（可选）
+
+`make dev-up` 会按 runtime manifest 自动补齐 Flink/Paimon 依赖。需要预下载或验证其他版本时可显式执行：
 
 ```bash
 make setup-flink-paimon
@@ -318,7 +320,7 @@ make mirror-flink-base-image
 ```text
 deploy/docker/flink/custom-lib/
   rayflow/      RayFlow 托管依赖，由 make setup-flink-paimon 管理
-    paimon/     Paimon runtime/action/S3
+    paimon/     Paimon runtime/action/CDC action
     cdc/        MySQL/Postgres/MongoDB/SQL Server CDC connector
     messaging/  Kafka SQL connector
     jdbc/       JDBC driver
@@ -341,7 +343,7 @@ make dev-up
 | API Health | http://localhost:3000/api/health |
 | Flink Web UI | http://localhost:8081 |
 | Flink SQL Gateway | http://localhost:8083 |
-| RustFS S3 API | http://localhost:9000 |
+| RustFS S3 API | `http://<本机内网IP>:9000`（以 `make dev-init` 输出为准） |
 | RustFS Console | http://localhost:9001 |
 | Docs 文档站 | http://localhost:8003 |
 | PostgreSQL | localhost:5433 |

@@ -27,111 +27,18 @@ DO UPDATE SET
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0;
 
--- 将所有作业中的旧 CDC 资源引用原位替换为 Flink 2.2 对应的 3.6 资源，且保持原顺序和去重。
-WITH replacements AS (
-  SELECT old_resource.id AS old_id, current_resource.id AS new_id
-  FROM rf_flink_jar_resource AS old_resource
-  JOIN rf_flink_jar_resource AS current_resource
-    ON current_resource.resource_name = old_resource.resource_name
-   AND current_resource.resource_version = :'flink_cdc_version'
-   AND current_resource.deleted = 0
-   AND current_resource.resource_scope = 'PLATFORM'
-  WHERE old_resource.resource_name IN (
-    'flink-sql-connector-mysql-cdc',
-    'flink-sql-connector-postgres-cdc',
-    'flink-sql-connector-mongodb-cdc',
-    'flink-sql-connector-sqlserver-cdc'
-  )
-    AND old_resource.resource_version = '3.5.0'
-    AND old_resource.deleted = 0
-    AND old_resource.resource_scope = 'PLATFORM'
-), rewritten AS (
-  SELECT job.id,
-         STRING_AGG(mapped.mapped_id, ',' ORDER BY mapped.first_position) AS dependency_refs
-  FROM rf_flink_job AS job
-  CROSS JOIN LATERAL (
-    SELECT COALESCE(replacement.new_id::text, dependency.item) AS mapped_id,
-           MIN(dependency.position) AS first_position
-    FROM UNNEST(STRING_TO_ARRAY(job.dependency_refs, ','))
-      WITH ORDINALITY AS dependency(item, position)
-    LEFT JOIN replacements AS replacement ON replacement.old_id::text = dependency.item
-    GROUP BY COALESCE(replacement.new_id::text, dependency.item)
-  ) AS mapped
-  WHERE job.deleted = 0
-    AND NULLIF(BTRIM(job.dependency_refs), '') IS NOT NULL
-    AND EXISTS (
-      SELECT 1
-      FROM replacements AS replacement
-      WHERE replacement.old_id::text = ANY(STRING_TO_ARRAY(job.dependency_refs, ','))
-    )
-  GROUP BY job.id
-)
-UPDATE rf_flink_job AS job
-SET dependency_refs = rewritten.dependency_refs,
-    application_image = NULL,
-    publish_status = 'UNPUBLISHED',
-    updated_at = CURRENT_TIMESTAMP
-FROM rewritten
-WHERE job.id = rewritten.id;
-
-UPDATE rf_flink_jar_resource
-SET status = 'INACTIVE', updated_at = CURRENT_TIMESTAMP
-WHERE resource_name IN (
-    'flink-sql-connector-mysql-cdc',
-    'flink-sql-connector-postgres-cdc',
-    'flink-sql-connector-mongodb-cdc',
-    'flink-sql-connector-sqlserver-cdc'
-  )
-  AND resource_version = '3.5.0'
-  AND resource_scope = 'PLATFORM'
-  AND deleted = 0;
-
--- 当前运行时已统一使用 Flink 的 S3 FileSystem 插件，移除历史 paimon-s3 作业依赖。
-WITH obsolete AS (
-  SELECT id
-  FROM rf_flink_jar_resource
-  WHERE resource_name = 'paimon-s3'
-    AND resource_scope = 'PLATFORM'
-    AND deleted = 0
-), rewritten AS (
-  SELECT job.id,
-         STRING_AGG(dependency.item, ',' ORDER BY dependency.position)
-           FILTER (WHERE obsolete.id IS NULL) AS dependency_refs
-  FROM rf_flink_job AS job
-  CROSS JOIN LATERAL UNNEST(STRING_TO_ARRAY(job.dependency_refs, ','))
-    WITH ORDINALITY AS dependency(item, position)
-  LEFT JOIN obsolete ON obsolete.id::text = dependency.item
-  WHERE job.deleted = 0
-    AND NULLIF(BTRIM(job.dependency_refs), '') IS NOT NULL
-  GROUP BY job.id
-  HAVING BOOL_OR(obsolete.id IS NOT NULL)
-)
-UPDATE rf_flink_job AS job
-SET dependency_refs = rewritten.dependency_refs,
-    application_image = NULL,
-    publish_status = 'UNPUBLISHED',
-    updated_at = CURRENT_TIMESTAMP
-FROM rewritten
-WHERE job.id = rewritten.id;
-
-UPDATE rf_flink_jar_resource
-SET status = 'INACTIVE', updated_at = CURRENT_TIMESTAMP
-WHERE resource_name = 'paimon-s3'
-  AND resource_scope = 'PLATFORM'
-  AND deleted = 0;
-
 DO $$
 DECLARE
   invalid_action TEXT;
 BEGIN
-  SELECT SPLIT_PART(BTRIM(args), ' ', 1)
+  SELECT SPLIT_PART(REGEXP_REPLACE(BTRIM(args), '\s+', ' ', 'g'), ' ', 1)
   INTO invalid_action
   FROM rf_flink_job
   WHERE deleted = 0
     AND job_type = 'JAR'
     AND BTRIM(main_class) = 'org.apache.paimon.flink.action.FlinkActions'
-    AND SPLIT_PART(BTRIM(args), ' ', 1) ~ '^(mysql|mongodb|postgres|kafka)_sync_'
-    AND SPLIT_PART(BTRIM(args), ' ', 1) NOT IN (
+    AND SPLIT_PART(REGEXP_REPLACE(BTRIM(args), '\s+', ' ', 'g'), ' ', 1) ~ '^(mysql|mongodb|postgres|kafka)_sync_'
+    AND SPLIT_PART(REGEXP_REPLACE(BTRIM(args), '\s+', ' ', 'g'), ' ', 1) NOT IN (
       'mysql_sync_database', 'mysql_sync_table',
       'mongodb_sync_database', 'mongodb_sync_table',
       'postgres_sync_table',
@@ -167,25 +74,24 @@ SET jar_uri = resources.action_uri,
         FROM UNNEST(STRING_TO_ARRAY(CONCAT_WS(',',
           NULLIF(BTRIM(job.dependency_refs), ''),
           resources.paimon_id::text,
-          CASE WHEN SPLIT_PART(BTRIM(job.args), ' ', 1) IN (
+          CASE WHEN SPLIT_PART(REGEXP_REPLACE(BTRIM(job.args), '\s+', ' ', 'g'), ' ', 1) IN (
             'mysql_sync_database', 'mysql_sync_table',
             'mongodb_sync_database', 'mongodb_sync_table',
             'postgres_sync_table',
             'kafka_sync_database', 'kafka_sync_table'
           ) THEN resources.paimon_cdc_id::text END,
           CASE
-            WHEN SPLIT_PART(BTRIM(job.args), ' ', 1) IN ('mysql_sync_database', 'mysql_sync_table') THEN resources.mysql_cdc_id::text
-            WHEN SPLIT_PART(BTRIM(job.args), ' ', 1) = 'postgres_sync_table' THEN resources.postgres_cdc_id::text
-            WHEN SPLIT_PART(BTRIM(job.args), ' ', 1) IN ('mongodb_sync_database', 'mongodb_sync_table') THEN resources.mongodb_cdc_id::text
-            WHEN SPLIT_PART(BTRIM(job.args), ' ', 1) IN ('kafka_sync_database', 'kafka_sync_table') THEN resources.kafka_connector_id::text
+            WHEN SPLIT_PART(REGEXP_REPLACE(BTRIM(job.args), '\s+', ' ', 'g'), ' ', 1) IN ('mysql_sync_database', 'mysql_sync_table') THEN resources.mysql_cdc_id::text
+            WHEN SPLIT_PART(REGEXP_REPLACE(BTRIM(job.args), '\s+', ' ', 'g'), ' ', 1) = 'postgres_sync_table' THEN resources.postgres_cdc_id::text
+            WHEN SPLIT_PART(REGEXP_REPLACE(BTRIM(job.args), '\s+', ' ', 'g'), ' ', 1) IN ('mongodb_sync_database', 'mongodb_sync_table') THEN resources.mongodb_cdc_id::text
+            WHEN SPLIT_PART(REGEXP_REPLACE(BTRIM(job.args), '\s+', ' ', 'g'), ' ', 1) IN ('kafka_sync_database', 'kafka_sync_table') THEN resources.kafka_connector_id::text
           END,
-          CASE WHEN SPLIT_PART(BTRIM(job.args), ' ', 1) IN ('mysql_sync_database', 'mysql_sync_table') THEN resources.mysql_driver_id::text END
+          CASE WHEN SPLIT_PART(REGEXP_REPLACE(BTRIM(job.args), '\s+', ' ', 'g'), ' ', 1) IN ('mysql_sync_database', 'mysql_sync_table') THEN resources.mysql_driver_id::text END
         ), ',')) WITH ORDINALITY AS dependency(item, position)
         WHERE item <> resources.action_id::text
         GROUP BY item
       ) deduplicated
     ),
-    args = REPLACE(job.args, 's3://lakedata/paimon', 's3://lakedata/rayflow-paimon'),
     flink_config = CASE
       WHEN job.execution_mode = 'k8s-application' AND NULLIF(BTRIM(job.flink_config), '') IS NOT NULL
         THEN ((job.flink_config::jsonb

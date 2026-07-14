@@ -244,7 +244,7 @@ services:
 
   # Flink all-in-one: JobManager + TaskManager + SQL Gateway
   flink:
-    image: flink:2.2.1
+    image: ${RAYFLOW_BUILTIN_FLINK_IMAGE:?RAYFLOW_BUILTIN_FLINK_IMAGE is required; run make dev-init}
     platform: linux/amd64
     container_name: rayflow_flink_dev
     logging: *default-logging
@@ -253,7 +253,7 @@ services:
       - "127.0.0.1:${RAYFLOW_FLINK_REST_PORT:-8081}:8081"
       - "127.0.0.1:${RAYFLOW_FLINK_SQL_GATEWAY_PORT:-8083}:8083"
     environment:
-      ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-hadoop-2.2.1.jar
+      ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-hadoop-${RAYFLOW_FLINK_VERSION:?RAYFLOW_FLINK_VERSION is required; run make dev-init}.jar
       FLINK_PROPERTIES: |
         jobmanager.rpc.address: flink-jobmanager
         rest.address: flink-jobmanager

@@ -55,14 +55,13 @@ PREVIEW_CALLBACK_BASE_URL ?= http://host.docker.internal:3000
 PROD_FLINK_REST_URL ?= http://192.168.103.230:8081
 PROD_FLINK_SQL_GATEWAY_URL ?= $(patsubst %:8081,%:8083,$(PROD_FLINK_REST_URL))
 AUTO_K8S_S3_ENDPOINT ?= 1
-PROD_FLINK_VERSION ?= 2.2.1
-DEFAULT_FLINK_VERSION ?= 2.2.1
-DEFAULT_K8S_IMAGE ?= 192.168.103.162:8088/rayflow/flink:2.2.1
+PROD_FLINK_VERSION ?= $(RAYFLOW_FLINK_VERSION)
+DEFAULT_FLINK_VERSION ?= $(RAYFLOW_FLINK_VERSION)
+DEFAULT_K8S_IMAGE ?= 192.168.103.162:8088/rayflow/flink:$(RAYFLOW_FLINK_VERSION)
 DEFAULT_IMAGE_REGISTRY_URL ?= http://192.168.103.162:8088
 DEFAULT_IMAGE_REGISTRY_NAMESPACE ?= rayflow
 DEFAULT_IMAGE_REGISTRY_USERNAME ?= share
 DEFAULT_IMAGE_REGISTRY_PASSWORD ?= Share2026
-AUTO_K8S_S3_ENDPOINT ?= 1
 FORCE ?= 0
 CLEAN_STALE ?= 1
 SETUP_FLINK_PAIMON_INTERACTIVE ?= auto
@@ -175,43 +174,7 @@ dev-init:
 	else \
 		echo "💡 backend/.env 已存在，跳过拷贝。"; \
 	fi
-	@if grep -q '^RAYFLOW_JWT_SECRET=change-this-to-a-random-secret-at-least-32-bytes' backend/.env; then \
-		sed -i.bak 's|^RAYFLOW_JWT_SECRET=.*|RAYFLOW_JWT_SECRET=rayflow-dev-jwt-secret-at-least-32-bytes|' backend/.env && rm -f backend/.env.bak; \
-	fi
-	@if [ "$(AUTO_K8S_S3_ENDPOINT)" = "1" ]; then \
-		LOCAL_IP=""; \
-		if command -v ip >/dev/null 2>&1; then \
-			LOCAL_IP=$$(ip route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($$i == "src") {print $$(i + 1); exit}}'); \
-		fi; \
-		if [ -z "$$LOCAL_IP" ] && command -v route >/dev/null 2>&1 && command -v ipconfig >/dev/null 2>&1; then \
-			IFACE=$$(route -n get default 2>/dev/null | awk '/interface:/{print $$2; exit}'); \
-			if [ -n "$$IFACE" ]; then \
-				LOCAL_IP=$$(ipconfig getifaddr "$$IFACE" 2>/dev/null || true); \
-			fi; \
-		fi; \
-		if [ -z "$$LOCAL_IP" ] && command -v hostname >/dev/null 2>&1; then \
-			LOCAL_IP=$$(hostname -I 2>/dev/null | awk '{print $$1}'); \
-		fi; \
-		if [ -n "$$LOCAL_IP" ]; then \
-			if grep -q '^RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=' backend/.env; then \
-				sed -i.bak "s|^RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=.*|RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9000|" backend/.env && rm -f backend/.env.bak; \
-			elif grep -q '^# RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=' backend/.env; then \
-				sed -i.bak "s|^# RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=.*|RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9000|" backend/.env && rm -f backend/.env.bak; \
-			else \
-				echo "RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9000" >> backend/.env; \
-			fi; \
-			if grep -q '^RAYFLOW_RUSTFS_API_BIND=' backend/.env; then \
-				sed -i.bak "s|^RAYFLOW_RUSTFS_API_BIND=.*|RAYFLOW_RUSTFS_API_BIND=$$LOCAL_IP|" backend/.env && rm -f backend/.env.bak; \
-			elif grep -q '^# RAYFLOW_RUSTFS_API_BIND=' backend/.env; then \
-				sed -i.bak "s|^# RAYFLOW_RUSTFS_API_BIND=.*|RAYFLOW_RUSTFS_API_BIND=$$LOCAL_IP|" backend/.env && rm -f backend/.env.bak; \
-			else \
-				echo "RAYFLOW_RUSTFS_API_BIND=$$LOCAL_IP" >> backend/.env; \
-			fi; \
-			echo "💡 已设置 K8s Pod 访问内置 RustFS 的开发地址和监听 IP: http://$$LOCAL_IP:9000"; \
-		else \
-			echo "⚠️  未能自动识别本机 IP，跳过 RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT。"; \
-		fi; \
-	fi
+	@AUTO_K8S_S3_ENDPOINT="$(AUTO_K8S_S3_ENDPOINT)" bash scripts/init_compose_env.sh backend/.env dev
 
 check-prod-env:
 	@if [ ! -f "deploy/.env" ]; then \
@@ -231,49 +194,7 @@ prod-init:
 	else \
 		echo "💡 deploy/.env 已存在，跳过拷贝。"; \
 	fi
-	@set_env() { \
-		key="$$1"; value="$$2"; \
-		if grep -q "^$${key}=" deploy/.env; then \
-			sed -i.bak "s|^$${key}=.*|$${key}=$${value}|" deploy/.env && rm -f deploy/.env.bak; \
-		else \
-			echo "$${key}=$${value}" >> deploy/.env; \
-		fi; \
-	}; \
-	set_env SPRING_PROFILES_ACTIVE prod
-	@if [ "$(AUTO_K8S_S3_ENDPOINT)" = "1" ]; then \
-		LOCAL_IP=""; \
-		if command -v ip >/dev/null 2>&1; then \
-			LOCAL_IP=$$(ip route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($$i == "src") {print $$(i + 1); exit}}'); \
-		fi; \
-		if [ -z "$$LOCAL_IP" ] && command -v route >/dev/null 2>&1 && command -v ipconfig >/dev/null 2>&1; then \
-			IFACE=$$(route -n get default 2>/dev/null | awk '/interface:/{print $$2; exit}'); \
-			if [ -n "$$IFACE" ]; then \
-				LOCAL_IP=$$(ipconfig getifaddr "$$IFACE" 2>/dev/null || true); \
-			fi; \
-		fi; \
-		if [ -z "$$LOCAL_IP" ] && command -v hostname >/dev/null 2>&1; then \
-			LOCAL_IP=$$(hostname -I 2>/dev/null | awk '{print $$1}'); \
-		fi; \
-		if [ -n "$$LOCAL_IP" ]; then \
-			if grep -q '^RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=' deploy/.env; then \
-				sed -i.bak "s|^RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=.*|RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9000|" deploy/.env && rm -f deploy/.env.bak; \
-			elif grep -q '^# RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=' deploy/.env; then \
-				sed -i.bak "s|^# RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=.*|RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9000|" deploy/.env && rm -f deploy/.env.bak; \
-			else \
-				echo "RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://$$LOCAL_IP:9000" >> deploy/.env; \
-			fi; \
-			if grep -q '^RAYFLOW_RUSTFS_API_BIND=' deploy/.env; then \
-				sed -i.bak "s|^RAYFLOW_RUSTFS_API_BIND=.*|RAYFLOW_RUSTFS_API_BIND=$$LOCAL_IP|" deploy/.env && rm -f deploy/.env.bak; \
-			elif grep -q '^# RAYFLOW_RUSTFS_API_BIND=' deploy/.env; then \
-				sed -i.bak "s|^# RAYFLOW_RUSTFS_API_BIND=.*|RAYFLOW_RUSTFS_API_BIND=$$LOCAL_IP|" deploy/.env && rm -f deploy/.env.bak; \
-			else \
-				echo "RAYFLOW_RUSTFS_API_BIND=$$LOCAL_IP" >> deploy/.env; \
-			fi; \
-			echo "💡 已设置 K8s Pod 访问内置 RustFS 的生产地址和监听 IP: http://$$LOCAL_IP:9000"; \
-		else \
-			echo "⚠️  未能自动识别本机 IP，跳过 RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT。"; \
-		fi; \
-	fi
+	@AUTO_K8S_S3_ENDPOINT="$(AUTO_K8S_S3_ENDPOINT)" bash scripts/init_compose_env.sh deploy/.env prod
 	@echo "✅ 生产环境配置已生成，模板及现有凭据均保持不变。"
 	@echo "💡 RustFS 使用官方端口 9000/9001；默认自动配置 API 内网监听，Console 仅监听 127.0.0.1。"
 
@@ -285,6 +206,7 @@ setup-flink-paimon:
 	@RAYFLOW_FLINK_LIB_DIR="$(RAYFLOW_FLINK_LIB_DIR)" bash scripts/prepare_flink_runtime.sh
 
 prepare-flink-runtime:
+	@WRITE_ENV=0 FORCE=0 CLEAN_STALE=1 SETUP_FLINK_PAIMON_INTERACTIVE=0 RAYFLOW_FLINK_LIB_DIR="$(RAYFLOW_FLINK_LIB_DIR)" bash scripts/setup_flink_paimon_libs.sh
 	@RAYFLOW_FLINK_LIB_DIR="$(RAYFLOW_FLINK_LIB_DIR)" bash scripts/prepare_flink_runtime.sh
 
 verify-flink-libs:
@@ -302,7 +224,10 @@ dev-up: check-dev-env prepare-flink-runtime
 	@echo "    - 后端 API (Spring):  http://localhost:3000"
 	@echo "    - Flink 控制台 (REST): http://localhost:8081"
 	@echo "    - Flink SQL Gateway:  http://localhost:8083"
-	@echo "    - 对象存储 API (S3):   http://localhost:9000 (控制台: http://localhost:9001)"
+	@RUSTFS_API_BIND=$$(awk -F= '/^RAYFLOW_RUSTFS_API_BIND=/{print $$2}' backend/.env | tail -n 1); \
+	 RUSTFS_API_PORT=$$(awk -F= '/^RAYFLOW_RUSTFS_API_PORT=/{print $$2}' backend/.env | tail -n 1); \
+	 RUSTFS_CONSOLE_PORT=$$(awk -F= '/^RAYFLOW_RUSTFS_CONSOLE_PORT=/{print $$2}' backend/.env | tail -n 1); \
+	 echo "    - 对象存储 API (S3):   http://$${RUSTFS_API_BIND:-127.0.0.1}:$${RUSTFS_API_PORT:-9000} (控制台: http://localhost:$${RUSTFS_CONSOLE_PORT:-9001})"
 	@echo "    - 文档站点 (Docs):     http://localhost:8003"
 	@echo "    - 官网门户 (Website):  http://localhost:8004 (需要使用: make dev-up-website 启动)"
 	@echo "    - 数据库 (Postgres):   localhost:5433"
@@ -339,7 +264,7 @@ dev-clean:
 	@read -p "您确定要继续吗？[y/N] " ans && [ $${ans:-N} = y ] || (echo "❌ 操作已取消"; exit 1)
 	@volumes="$$(docker inspect rayflow_postgres_dev rayflow_rustfs_dev rayflow_worker_dev --format '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{end}}{{end}}' 2>/dev/null | tr '\n' ' ')"; \
 	if [ -z "$$volumes" ]; then \
-		volumes="rayflow_pgdata rayflow_rustfs_data rayflow_worker_docker_data rayflow_worker_state_data rayflow_rayflow_pgdata rayflow_rayflow_rustfs_data rayflow_rayflow_worker_docker_data rayflow_rayflow_worker_state_data"; \
+		volumes="rayflow_pgdata rayflow_rustfs_data rayflow_worker_docker_data rayflow_worker_state_data"; \
 	fi; \
 	$(DEV_COMPOSE) down --remove-orphans; \
 	for volume in $$volumes; do \
@@ -353,7 +278,6 @@ dev-purge:
 	@echo "⚠️  警告：此操作将删除开发环境容器、业务数据卷和 Maven 依赖缓存。"
 	@read -p "您确定要继续吗？[y/N] " ans && [ $${ans:-N} = y ] || (echo "❌ 操作已取消"; exit 1)
 	$(DEV_COMPOSE) down -v --remove-orphans
-	@docker volume rm rayflow_m2 2>/dev/null || true
 	@echo "✅ 开发环境已彻底清理"
 
 # ------------------------------------------------------------------------------
@@ -594,7 +518,7 @@ setup-dev: $(call setup_env_check,$(SETUP_DEV_TARGET))
 		exit 1; \
 	fi
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_DEV_TARGET)) | tail -n 1); \
-	$(call setup_compose,$(SETUP_DEV_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(DEV_SQL)"
+	$(call setup_compose,$(SETUP_DEV_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v flink_version='"'"'$(DEFAULT_FLINK_VERSION)'"'"' -v k8s_image='"'"'$(DEFAULT_K8S_IMAGE)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(DEV_SQL)"
 	@echo "✅ [RayFlow] 开发工作空间数据已初始化 (目标: $(SETUP_DEV_TARGET))；外部 standalone 已登记为公共 JAR 已安装"
 
 setup-prod: $(call setup_env_check,$(SETUP_PROD_TARGET))
