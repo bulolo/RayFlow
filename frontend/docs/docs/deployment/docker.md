@@ -15,6 +15,9 @@ make dev-up
 
 该命令会自动执行 `make dev-init`，在缺少 `backend/.env` 时从 `backend/.env.example` 生成本地配置。
 
+开发 Compose 内置轻量资源上限，9 个服务合计约 `6.1C/11.9G`；生产 Compose
+使用独立的生产标准。两套固定值分别维护在各自 Compose 文件中。
+
 开发环境默认不启动 website，如需官网单独启动：
 
 ```bash
@@ -127,7 +130,7 @@ RayFlow 删除旧作业版本时会删除镜像 Manifest，但 OCI Registry 是�
 
 ## 生产部署要点
 
-执行 `make prod-init` 会生成 `deploy/.env`，并保留模板或现有配置中的数据库密码、初始化管理员密码、内置 RustFS 凭证、JWT 与加密密钥，不会自动覆盖这些值。初始化后先确认应用镜像仓库与版本：
+执行 `make prod-init` 会生成 `deploy/.env`，并保留模板或现有配置中的数据库密码、初始化管理员密码、内置 RustFS 凭证、JWT 与加密密钥，不会自动覆盖这些值。该命令还会探测本机默认网卡 IP，将 `RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT` 更新为 `http://<本机IP>:9000`，并把 `RAYFLOW_RUSTFS_API_BIND` 设置为同一 IP，确保外部 Kubernetes Pod 可以连接 RustFS API；可用 `make prod-init AUTO_K8S_S3_ENDPOINT=0` 关闭此行为。初始化后先确认应用镜像仓库与版本：
 
 ```dotenv
 RAYFLOW_IMAGE_REGISTRY=ccr.ccs.tencentyun.com/rayflow
@@ -150,8 +153,12 @@ make setup-prod
 ```bash
 make setup-prod \
   PROD_FLINK_REST_URL=http://192.168.103.230:8081 \
+  PROD_FLINK_SQL_GATEWAY_URL=http://192.168.103.230:8083 \
   PROD_FLINK_VERSION=2.2.1
 ```
+
+未显式设置 `PROD_FLINK_SQL_GATEWAY_URL` 时，如果 REST 地址使用标准 `8081`
+端口，`make setup-prod` 会自动使用同一主机的 `8083` 端口。
 
 运行时的 Flink UI 通过 RayFlow 后端代理打开，浏览器不需要直接访问 Flink 内部地址。如需对接外部数据库或外部 S3/MinIO/RustFS，再修改 `deploy/.env` 中对应地址、账号和 Bucket。
 
@@ -187,10 +194,22 @@ RAYFLOW_RUSTFS_CONSOLE_BIND=<受控内网IP>
 
 ## 健康检查
 
-后端健康检查通过：
+生产 Compose 为后端、Worker、Admin、PostgreSQL、Redis、RustFS、Flink 和
+Nginx 配置了健康检查。Nginx 通过代理后的后端接口检查完整入口链路：
 
 ```text
 /api/health
 ```
 
 不再建议把 `/health` 直接暴露为 Nginx 根路径代理，避免和前端路由混淆。
+
+所有生产服务默认使用 Docker `json-file` 日志轮转：每个文件最大 `20m`，
+最多保留 `3` 个文件。可在 `deploy/.env` 中调整：
+
+```dotenv
+RAYFLOW_LOG_MAX_SIZE=20m
+RAYFLOW_LOG_MAX_FILE=3
+```
+
+主生产 Compose 的固定资源上限按约 `10C/20G` 宿主机规划：容器 CPU 上限
+合计 `8.5` 核，内存上限约 `15.75G`，其余留给操作系统、Docker 和文件缓存。

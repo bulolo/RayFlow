@@ -1,3 +1,9 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: ${RAYFLOW_LOG_MAX_SIZE:-20m}
+    max-file: ${RAYFLOW_LOG_MAX_FILE:-3}
+
 services:
   backend:
     build:
@@ -16,6 +22,12 @@ services:
     environment:
       - RAYFLOW_WORKER_URL=http://worker:8090
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: 1.5
+          memory: 2g
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://localhost:3000/api/health >/dev/null || exit 1"]
       interval: 10s
@@ -30,7 +42,7 @@ services:
       flink:
         condition: service_started
       rustfs:
-        condition: service_started
+        condition: service_healthy
       worker:
         condition: service_healthy
 
@@ -56,6 +68,12 @@ services:
       - worker_docker_data:/var/lib/docker
       - worker_state_data:/var/lib/rayflow-worker
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: 1.5
+          memory: 3g
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://localhost:8090/api/health > /dev/null || exit 1"]
       interval: 15s
@@ -73,6 +91,12 @@ services:
       CI: "true"
       RAYFLOW_API_PROXY_TARGET: http://backend:3000
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: 0.25
+          memory: 512m
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://localhost:8001/login').then(r=>process.exit(r.status < 500 ? 0 : 1)).catch(()=>process.exit(1))\""]
       interval: 10s
@@ -87,6 +111,18 @@ services:
     image: nginx:alpine
     container_name: rayflow_nginx
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: 0.25
+          memory: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost/api/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
     ports:
       - "${RAYFLOW_NGINX_PORT:-8080}:80"
     volumes:
@@ -108,6 +144,12 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: 1.25
+          memory: 2g
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${RAYFLOW_DB_USER:-rayflow} -d ${RAYFLOW_DB_NAME:-rayflow}"]
       interval: 10s
@@ -118,6 +160,12 @@ services:
     image: redis:7-alpine
     container_name: rayflow_redis
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: 0.5
+          memory: 1g
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -128,6 +176,12 @@ services:
     image: rustfs/rustfs:1.0.0-beta.8
     container_name: rayflow_rustfs
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: 1.0
+          memory: 2g
     ports:
       - "${RAYFLOW_RUSTFS_API_BIND:-127.0.0.1}:${RAYFLOW_RUSTFS_API_PORT:-9000}:9000"
       - "${RAYFLOW_RUSTFS_CONSOLE_BIND:-127.0.0.1}:${RAYFLOW_RUSTFS_CONSOLE_PORT:-9001}:9001"
@@ -138,6 +192,12 @@ services:
       TZ: ${RAYFLOW_TIMEZONE:-Asia/Shanghai}
     volumes:
       - rustfs_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   flink:
     image: ${RAYFLOW_FLINK_IMAGE:-flink:2.2.1}
@@ -184,9 +244,15 @@ services:
           - flink-jobmanager
           - flink-sql-gateway
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: 2.25
+          memory: 5g
     depends_on:
       rustfs:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   pgdata:

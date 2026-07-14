@@ -337,6 +337,10 @@ RayFlow 后端必须配置一个 Kubernetes Pod 可以访问的对象存储地�
 RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://<K8S可访问的宿主机IP>:9000
 ```
 
+`make prod-init` 默认会用本机默认网卡 IP 自动写入该变量，并将 RustFS API
+绑定到相同 IP；部署前仍需确认该地址可由 Kubernetes 节点访问。需要保留手工配置时，可执行
+`make prod-init AUTO_K8S_S3_ENDPOINT=0`。
+
 可以从 Operator Pod 验证 TCP 连通性：
 
 ```bash

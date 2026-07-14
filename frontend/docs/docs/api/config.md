@@ -29,7 +29,7 @@ Flink JAR 资源和作业依赖统一存储在 S3 兼容对象存储中。
 | 变量 | 开发默认值 | 说明 |
 | --- | --- | --- |
 | `RAYFLOW_ARTIFACT_S3_ENDPOINT` | `http://rustfs:9000` | 后端访问 S3 的 Endpoint。 |
-| `RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT` | 空 | 可选。仅当 RayFlow 用 Compose 部署、但 Flink Application 作业跑在外部 K8s 集群，并且 K8s Pod 需要读取同一个内置 RustFS 中的 JAR/依赖时配置；开发环境执行 `make dev-init` 会尝试自动写入当前本机 IP。 |
+| `RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT` | 自动探测 | 可选。仅当 RayFlow 用 Compose 部署、但 Flink Application 作业跑在外部 K8s 集群，并且 K8s Pod 需要读取同一个内置 RustFS 中的 JAR/依赖时使用；`make dev-init` 和 `make prod-init` 会尝试自动写入当前本机 IP。 |
 | `RAYFLOW_ARTIFACT_S3_ACCESS_KEY` | `rustfsadmin` | S3 Access Key。`make prod-init` 保留模板或现有配置值。 |
 | `RAYFLOW_ARTIFACT_S3_SECRET_KEY` | `rustfsadmin` | S3 Secret Key。`make prod-init` 保留模板或现有配置值。 |
 | `RAYFLOW_ARTIFACT_S3_BUCKET` | `rayflow-artifacts` | JAR 资源 Bucket。 |
@@ -41,7 +41,7 @@ RustFS 默认使用官方端口：S3 API 为 `9000`，Console 为 `9001`。生�
 `RAYFLOW_RUSTFS_CONSOLE_BIND` 以及对应的 `*_PORT` 变量调整。对外开放时应优先
 绑定受控内网 IP，并通过防火墙限制访问来源。
 
-`RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT` 的典型场景是“控制面在 Compose，计算作业在 K8s”：后端和 Compose 内置 Flink 可以通过 `http://rustfs:9000` 访问 RustFS，但 K8s Pod 不在 Compose 网络内，不能解析 `rustfs` 这个服务名。此时需要把 RustFS 官方 S3 API 端口 `9000` 通过 NodePort、LoadBalancer、Ingress 或宿主机可达地址暴露给 K8s，再把该地址填到 `RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT`。开发环境 `make dev-init` 会自动探测本机默认网卡 IP 并写入 `http://<本机IP>:9000`；如果切换网络导致 IP 变化，重新执行 `make dev-init` 即可刷新。生产环境不会自动写入该变量。如果 RayFlow、Flink 和 RustFS 都在同一个 Compose 内，或都在同一个 K8s 集群内且使用集群内 Service，就不需要配置该变量。
+`RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT` 的典型场景是“控制面在 Compose，计算作业在 K8s”：后端和 Compose 内置 Flink 可以通过 `http://rustfs:9000` 访问 RustFS，但 K8s Pod 不在 Compose 网络内，不能解析 `rustfs` 这个服务名。此时需要把 RustFS 官方 S3 API 端口 `9000` 通过 NodePort、LoadBalancer、Ingress 或宿主机可达地址暴露给 K8s，再把该地址填到 `RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT`。`make dev-init` 和 `make prod-init` 都会自动探测本机默认网卡 IP，将 Endpoint 写为 `http://<本机IP>:9000`，同时把 `RAYFLOW_RUSTFS_API_BIND` 设置为相同 IP；Console 端口不会自动开放。如果切换网络导致 IP 变化，重新执行相应初始化命令即可刷新。可通过 `AUTO_K8S_S3_ENDPOINT=0` 关闭这两项自动处理。如果 RayFlow、Flink 和 RustFS 都在同一个 Compose 内，或都在同一个 K8s 集群内且使用集群内 Service，就不需要配置该变量。
 
 K8s Application 会在运行时的 checkpoint/savepoint 根目录后追加 `<规范化作业名>-j<RayFlow作业ID>`。Checkpoint 仍由 Flink 自动追加 Flink Job ID，因此既方便在对象存储中按作业查找，也能隔离同一作业的多次执行。作业级 `flinkConfig` 显式路径优先于自动目录。
 
