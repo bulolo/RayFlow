@@ -279,7 +279,7 @@ INSERT INTO rf_paimon_catalog (
 )
 VALUES (
   'paimon',
-  's3://lakedata/paimon',
+  's3://lakedata/rayflow-paimon',
   'filesystem',
   '{
     "type": "paimon",
@@ -315,7 +315,7 @@ VALUES (
   $paimon_catalog$
 CREATE CATALOG paimon WITH (
   'type' = 'paimon',
-  'warehouse' = 's3://lakedata/paimon',
+  'warehouse' = 's3://lakedata/rayflow-paimon',
   's3.endpoint' = 'http://192.168.103.113:9010',
   's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
   's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',

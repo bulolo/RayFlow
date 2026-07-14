@@ -61,6 +61,13 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
         return maskCatalogSecrets(getRequiredStorage(id));
     }
 
+    public PaimonCatalog getRequiredForEdit(Long id) {
+        PaimonCatalog catalog = getRequiredStorage(id);
+        PaimonCatalog copy = copyCatalog(catalog);
+        copy.setOptions(writeOptions(readOptions(catalog)));
+        return copy;
+    }
+
     public PaimonCatalog getRequiredRuntimeCatalog(Long id) {
         return getRequiredStorage(id);
     }
@@ -239,17 +246,7 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
         if (catalog == null) {
             return null;
         }
-        PaimonCatalog copy = new PaimonCatalog();
-        copy.setId(catalog.getId());
-        copy.setCatalogName(catalog.getCatalogName());
-        copy.setWarehouse(catalog.getWarehouse());
-        copy.setMetastoreType(catalog.getMetastoreType());
-        copy.setStatus(catalog.getStatus());
-        copy.setDescription(catalog.getDescription());
-        copy.setTenantId(catalog.getTenantId());
-        copy.setCreatedAt(catalog.getCreatedAt());
-        copy.setUpdatedAt(catalog.getUpdatedAt());
-        copy.setDeleted(catalog.getDeleted());
+        PaimonCatalog copy = copyCatalog(catalog);
         Map<String, String> options = readOptions(catalog);
         for (String key : secretOptionKeys()) {
             if (options.containsKey(key) && options.get(key) != null && !options.get(key).isBlank()) {
@@ -257,6 +254,22 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
             }
         }
         copy.setOptions(writeOptions(options));
+        return copy;
+    }
+
+    private static PaimonCatalog copyCatalog(PaimonCatalog catalog) {
+        PaimonCatalog copy = new PaimonCatalog();
+        copy.setId(catalog.getId());
+        copy.setCatalogName(catalog.getCatalogName());
+        copy.setWarehouse(catalog.getWarehouse());
+        copy.setMetastoreType(catalog.getMetastoreType());
+        copy.setOptions(catalog.getOptions());
+        copy.setStatus(catalog.getStatus());
+        copy.setDescription(catalog.getDescription());
+        copy.setTenantId(catalog.getTenantId());
+        copy.setCreatedAt(catalog.getCreatedAt());
+        copy.setUpdatedAt(catalog.getUpdatedAt());
+        copy.setDeleted(catalog.getDeleted());
         return copy;
     }
 

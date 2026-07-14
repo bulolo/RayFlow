@@ -7,6 +7,7 @@ import {
   type PaimonTableFileContentResponse,
   type PaimonTableDefinitionResponse,
   type PaimonTableFilesResponse,
+  getPaimonCatalog,
   useGetPaimonTableFileContent,
   useGetPaimonTableDefinition,
   useGetPaimonTableSchema,
@@ -30,11 +31,13 @@ import {
   type PaimonCatalogFormState,
   connectionStatusLabel,
   emptyPaimonForm,
+  formatJsonObject,
   getPaimonEndpoint,
   getStringOption,
   normalizePaimonForm,
   parseJsonObject,
   toPaimonForm,
+  validateJsonObject,
 } from '@/features/resource-center/lib/resource-center-forms';
 import { formatBytes, formatDateTime } from '@/features/resource-center/lib/resource-format';
 import { getErrorMessage } from '@/lib/error-message';
@@ -80,10 +83,16 @@ export function PaimonConnectionsPanel() {
     setCreateOpen(true);
   }
 
-  function openEdit(catalog: PaimonCatalogResponse) {
+  async function openEdit(catalog: PaimonCatalogResponse) {
     if (catalog.systemBuiltIn) return;
-    setForm(toPaimonForm(catalog));
-    setEditingCatalog(catalog);
+    if (!catalog.id) return;
+    try {
+      const detail = await getPaimonCatalog(catalog.id);
+      setForm(toPaimonForm(detail));
+      setEditingCatalog(catalog);
+    } catch (error) {
+      toast.error(getErrorMessage(error, '读取 Paimon Catalog 详情失败'));
+    }
   }
 
   async function handleCreate() {
@@ -257,7 +266,7 @@ export function PaimonConnectionsPanel() {
             size="sm"
             disabled={!selectedCatalog || selectedCatalogBuiltIn}
             title={selectedCatalogBuiltIn ? '系统内置 Catalog 不可编辑' : '编辑'}
-            onClick={() => selectedCatalog && openEdit(selectedCatalog)}
+            onClick={() => selectedCatalog && void openEdit(selectedCatalog)}
           >
             编辑
           </Button>
@@ -836,7 +845,17 @@ function PaimonFormModal({
   submitLabel: string;
   title: string;
 }) {
-  const canSubmit = Boolean(form.catalogName.trim() && form.metastoreType?.trim() && form.warehouse.trim());
+  const advancedOptionsError = validateJsonObject(form.advancedOptions);
+  const canSubmit = Boolean(
+    form.catalogName.trim()
+    && form.metastoreType?.trim()
+    && form.warehouse.trim()
+    && !advancedOptionsError,
+  );
+  const formatAdvancedOptions = () => {
+    if (advancedOptionsError) return;
+    onFormChange({ ...form, advancedOptions: formatJsonObject(form.advancedOptions) });
+  };
 
   return (
     <Modal disabled={disabled} submitDisabled={disabled || !canSubmit} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
@@ -887,7 +906,7 @@ function PaimonFormModal({
         />
         <Field
           label="S3 Secret Key"
-          type="password"
+          type="text"
           value={form.s3SecretKey}
           onChange={(event) => onFormChange({ ...form, s3SecretKey: event.target.value })}
           placeholder="secret key"
@@ -921,14 +940,29 @@ function PaimonFormModal({
           />
         </div>
         <div className="md:col-span-2">
-          <Textarea
-            className="min-h-32 resize-y font-mono text-[13px]"
-            label="高级 Options(JSON)"
-            value={form.advancedOptions}
-            onChange={(event) => onFormChange({ ...form, advancedOptions: event.target.value })}
-            placeholder={'{\n  "fs.s3a.connection.timeout": "600"\n}'}
-            spellCheck={false}
-          />
+          <div className="relative">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="absolute right-0 top-0 z-10 h-6 px-2 text-[11px]"
+              disabled={!form.advancedOptions.trim() || Boolean(advancedOptionsError)}
+              onClick={formatAdvancedOptions}
+            >
+              格式化 JSON
+            </Button>
+            <Textarea
+              className="min-h-40 resize-y font-mono text-[13px]"
+              label="高级 Options(JSON)"
+              value={form.advancedOptions}
+              onBlur={formatAdvancedOptions}
+              onChange={(event) => onFormChange({ ...form, advancedOptions: event.target.value })}
+              placeholder={'{\n  "fs.s3a.connection.timeout": "600"\n}'}
+              spellCheck={false}
+              error={advancedOptionsError}
+              hint="输入 JSON 对象，失焦后自动格式化。"
+            />
+          </div>
         </div>
       </div>
     </Modal>

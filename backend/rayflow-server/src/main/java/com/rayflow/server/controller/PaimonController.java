@@ -66,7 +66,7 @@ public class PaimonController {
     @Operation(summary = "获取 Catalog 详情", operationId = "getPaimonCatalog")
     @GetMapping("/{id}")
     public R<PaimonCatalogDetailResponse> detail(@PathVariable Long id) {
-        return R.ok(PaimonCatalogDetailResponse.from(paimonCatalogService.getRequired(id)));
+        return R.ok(PaimonCatalogDetailResponse.from(paimonCatalogService.getRequiredForEdit(id)));
     }
 
     @Operation(summary = "创建 Catalog", operationId = "createPaimonCatalog")

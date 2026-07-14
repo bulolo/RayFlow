@@ -5,6 +5,7 @@ import type {
   FlussClusterRequest,
   FlussTopicRequest,
   PaimonCatalogRequest,
+  PaimonCatalogDetailResponse,
   PaimonCatalogResponse,
   StarRocksConnectionRequest,
 } from '@/shared/api/generated';
@@ -81,6 +82,30 @@ export function parseJsonObject(value?: string) {
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
   } catch {
     return {};
+  }
+}
+
+export function formatJsonObject(value?: string) {
+  if (!value?.trim()) return '';
+  try {
+    const parsed = JSON.parse(value);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return value;
+    return JSON.stringify(parsed, null, 2);
+  } catch {
+    return value;
+  }
+}
+
+export function validateJsonObject(value?: string) {
+  if (!value?.trim()) return undefined;
+  try {
+    const parsed = JSON.parse(value);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return '请输入 JSON 对象';
+    }
+    return undefined;
+  } catch {
+    return 'JSON 格式不正确';
   }
 }
 
@@ -247,11 +272,11 @@ export function normalizeFlussTopicForm(form: FlussTopicRequest): FlussTopicRequ
   };
 }
 
-export function toPaimonForm(catalog: PaimonCatalogResponse): PaimonCatalogFormState {
+export function toPaimonForm(catalog: PaimonCatalogResponse | PaimonCatalogDetailResponse): PaimonCatalogFormState {
   const options = parseJsonObject(catalog.options);
   const s3Endpoint = getStringOption(options, 's3.endpoint') || getStringOption(options, 'fs.s3a.endpoint');
   return {
-    advancedOptions: catalog.options ?? '',
+    advancedOptions: formatJsonObject(catalog.options),
     catalogName: catalog.catalogName ?? '',
     description: catalog.description ?? '',
     metastoreType: catalog.metastoreType ?? 'filesystem',
