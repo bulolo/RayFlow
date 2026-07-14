@@ -31,6 +31,9 @@ import java.util.Set;
 public class StreamParkFlinkJobMigrationService {
 
     private static final String PAIMON_ACTION_MAIN_CLASS = "org.apache.paimon.flink.action.FlinkActions";
+    private static final Set<String> PAIMON_CATALOG_VARIABLES = Set.of("paimon-catalog", "paimon-prod-catalog");
+    private static final String LEGACY_PAIMON_WAREHOUSE = "s3://lakedata/paimon";
+    private static final String RAYFLOW_PAIMON_WAREHOUSE = "s3://lakedata/rayflow-paimon";
 
     private final FlinkJobMapper flinkJobMapper;
     private final FlinkClusterService flinkClusterService;
@@ -257,12 +260,20 @@ public class StreamParkFlinkJobMigrationService {
             if (existing == null) {
                 Variable target = new Variable();
                 target.setVariableName(variable.getVariableName());
-                target.setVariableValue(variable.getVariableValue());
+                target.setVariableValue(normalizeMigratedVariableValue(
+                        variable.getVariableName(), variable.getVariableValue()));
                 target.setDescription(variable.getDescription());
                 target.setTenantId(tenantId);
                 variableService.save(target);
             }
         }
+    }
+
+    static String normalizeMigratedVariableValue(String variableName, String variableValue) {
+        if (!PAIMON_CATALOG_VARIABLES.contains(variableName) || variableValue == null) {
+            return variableValue;
+        }
+        return variableValue.replace(LEGACY_PAIMON_WAREHOUSE, RAYFLOW_PAIMON_WAREHOUSE);
     }
 
     private Set<String> extractVariableNames(StreamParkSourceRepository.SourceJob job) {

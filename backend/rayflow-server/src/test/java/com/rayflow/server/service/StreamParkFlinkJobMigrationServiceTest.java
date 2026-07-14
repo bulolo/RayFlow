@@ -46,6 +46,21 @@ class StreamParkFlinkJobMigrationServiceTest {
         verify(resourceService, never()).getOne(any());
     }
 
+    @Test
+    void rewritesLegacyWarehouseOnlyForPaimonCatalogVariable() {
+        String value = "'warehouse' = 's3://lakedata/paimon',";
+
+        assertEquals(
+                "'warehouse' = 's3://lakedata/rayflow-paimon',",
+                StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("paimon-catalog", value));
+        assertEquals(
+                "'warehouse' = 's3://lakedata/rayflow-paimon',",
+                StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("paimon-prod-catalog", value));
+        assertEquals(
+                value,
+                StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("other-variable", value));
+    }
+
     private static StreamParkFlinkJobMigrationService service(FlinkJarResourceService resourceService) {
         return new StreamParkFlinkJobMigrationService(
                 mock(FlinkJobMapper.class),

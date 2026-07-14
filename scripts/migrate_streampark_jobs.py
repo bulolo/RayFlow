@@ -34,6 +34,9 @@ WAREHOUSE_LAYERS = ("cdc", "ods", "dim", "dwd", "dws", "dwm", "ads")
 IGNORED_FLINK_CONFIG_KEYS = {
     "kubernetes.service-account",
 }
+PAIMON_CATALOG_VARIABLES = {"paimon-catalog", "paimon-prod-catalog"}
+LEGACY_PAIMON_WAREHOUSE = "s3://lakedata/paimon"
+RAYFLOW_PAIMON_WAREHOUSE = "s3://lakedata/rayflow-paimon"
 
 
 @dataclass
@@ -213,6 +216,12 @@ def mysql_nullable(value: str | None) -> str | None:
     return value
 
 
+def normalize_migrated_variable_value(variable_name: str, variable_value: str) -> str:
+    if variable_name not in PAIMON_CATALOG_VARIABLES:
+        return variable_value
+    return variable_value.replace(LEGACY_PAIMON_WAREHOUSE, RAYFLOW_PAIMON_WAREHOUSE)
+
+
 def read_source_jobs(tag: str) -> list[SourceJob]:
     # target_type=2 is StreamPark SQL content. Some StreamPark JAR/Paimon Action
     # jobs have no effective SQL row; keep them as JAR metadata without migrating
@@ -312,7 +321,7 @@ def read_source_variables(variable_names: list[str]) -> list[SourceVariable]:
         variables.append(
             SourceVariable(
                 variable_name=variable_name,
-                variable_value=variable_value,
+                variable_value=normalize_migrated_variable_value(variable_name, variable_value),
                 description=description.strip(),
             )
         )
