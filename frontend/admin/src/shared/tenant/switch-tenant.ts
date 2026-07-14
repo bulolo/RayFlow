@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { TenantResponse } from '@/shared/api/generated';
+import type { TenantResponse } from '@/shared/api';
 
 export async function switchTenant(
   tenant: TenantResponse,

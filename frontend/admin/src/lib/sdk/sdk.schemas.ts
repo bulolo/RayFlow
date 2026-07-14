@@ -700,9 +700,9 @@ export interface FlinkJarResourceRequest {
   /** @pattern USER_LIB|FLINK_LIB|PLUGIN */
   loadTarget?: string;
   /**
-   * @minLength 0
-   * @maxLength 128
-   */
+     * @minLength 0
+     * @maxLength 128
+     */
   pluginDirectory?: string;
 }
 

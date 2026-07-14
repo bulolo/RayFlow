@@ -102,7 +102,9 @@ K8s Application 会在运行时的 checkpoint/savepoint 根目录后追加 `<规
 | `RAYFLOW_STATIC_IMAGE_TAG` | `1.0.0` | 静态站点 Compose 使用的 Docs/Website 镜像标签。 |
 | `RAYFLOW_DOCS_PORT` | `8003` | 静态 Docs 站点宿主机端口。 |
 | `RAYFLOW_WEBSITE_PORT` | `8004` | 静态 Website 站点宿主机端口。 |
+| `RAYFLOW_WEBSITE_ADMIN_URL` | `http://localhost:8080` | Website 构建时注入的 Admin 控制台访问地址。 |
 | `RAYFLOW_WEBSITE_DOCS_URL` | `http://localhost:8003` | Website 构建时注入的 Docs 访问地址。 |
+| `RAYFLOW_WEBSITE_REPOSITORY_URL` | `https://github.com/bulolo/RayFlow` | Website 构建时注入的源码仓库地址。 |
 
 ## SDK 生成
 

@@ -17,7 +17,7 @@ import {
   type FlinkJobResponse,
   useListFlinkRuntimes,
   useListFlinkJobs,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { Badge, Button, Card } from '@/components/ui';
 import { useAuthStore } from '@/stores/auth-store';
 import { getErrorMessage } from '@/lib/error-message';

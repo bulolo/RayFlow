@@ -18,7 +18,7 @@ import {
   useTriggerFlinkSavepoint,
   useUpdateFlinkJob,
   useValidateFlinkSql,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { Tooltip } from '@/components/ui';
 import {
   DevelopmentContextMenus,

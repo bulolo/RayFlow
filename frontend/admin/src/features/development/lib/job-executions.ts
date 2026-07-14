@@ -1,4 +1,4 @@
-import type { FlinkJobExecutionResponse } from '@/shared/api/generated';
+import type { FlinkJobExecutionResponse } from '@/shared/api';
 import { formatBackendUtcDateTime } from '@/lib/date';
 import type { ExtendedFlinkJob } from '@/types/extended';
 

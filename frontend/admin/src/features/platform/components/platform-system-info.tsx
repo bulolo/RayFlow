@@ -8,7 +8,7 @@ import {
   type SystemInfoConnectionStatus,
   type SystemInfoResourceTypeCount,
   useGetPlatformSystemInfo,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 
 function statusText(ok?: boolean) {
   return ok ? '连接正常' : '连接失败';

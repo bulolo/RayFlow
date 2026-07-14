@@ -3,7 +3,7 @@
 import { ArrowRight, BookOpen, Bug, FileCode2, PackagePlus, Rocket, Save, Square } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo } from 'react';
-import { type FlinkJobRequest, useListFlinkJarResources } from '@/shared/api/generated';
+import { type FlinkJobRequest, useListFlinkJarResources } from '@/shared/api';
 import { Button, SelectField, Tooltip } from '@/components/ui';
 import { EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';

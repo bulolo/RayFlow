@@ -1,4 +1,4 @@
-import type { UserProfile } from '@/shared/api/generated';
+import type { UserProfile } from '@/shared/api';
 
 export const PLATFORM_ROLE_SUPER_ADMIN = 'SUPER_ADMIN';
 

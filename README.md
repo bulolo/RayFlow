@@ -478,7 +478,7 @@ make gen-sdk
 生成入口：
 
 ```text
-frontend/admin/src/shared/api/generated/
+frontend/admin/src/lib/sdk/
 ```
 
 后端 API 响应结构统一为：

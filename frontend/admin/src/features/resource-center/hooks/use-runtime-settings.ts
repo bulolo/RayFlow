@@ -6,7 +6,7 @@ import {
   type FlinkRuntimeRequest,
   useCreateFlinkRuntime,
   useListFlinkRuntimes,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { toast } from 'sonner';
 

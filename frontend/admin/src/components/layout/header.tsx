@@ -17,7 +17,7 @@ import {
   UserRound,
   Waypoints,
 } from 'lucide-react';
-import { useGetCurrentUser, useListMyTenants, useLogout } from '@/shared/api/generated';
+import { useGetCurrentUser, useListMyTenants, useLogout } from '@/shared/api';
 import { getPlatformRoleLabel, isPlatformSuperAdmin } from '@/shared/auth/roles';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';

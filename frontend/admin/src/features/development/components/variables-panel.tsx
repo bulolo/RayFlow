@@ -5,7 +5,7 @@ import { Braces, Copy, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Badge, Button, Modal, Field, Textarea } from '@/components/ui';
 import { normalizeVariableName } from '@/features/development/lib/variables';
 import type { VariableDraft } from '@/features/development/types';
-import type { VariableResponse } from '@/shared/api/generated';
+import type { VariableResponse } from '@/shared/api';
 import { toast } from 'sonner';
 
 const EMPTY_DRAFT: VariableDraft = {

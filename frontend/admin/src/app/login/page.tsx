@@ -5,7 +5,7 @@ import { LockKeyhole, UserRound, Waypoints } from 'lucide-react';
 import { FormEvent, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui';
-import { useLogin } from '@/shared/api/generated';
+import { useLogin } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { safeLoginRedirect } from '@/shared/auth/redirect';
 

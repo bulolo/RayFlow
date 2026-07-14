@@ -6,7 +6,7 @@ import {
   getListSchedulerWorkflowsQueryKey,
   useListSchedulerWorkflowVersions,
   usePublishSchedulerWorkflow,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { toVersionSnapshot } from '@/features/scheduler/api-adapters';
 import { getErrorMessage } from '@/lib/error-message';

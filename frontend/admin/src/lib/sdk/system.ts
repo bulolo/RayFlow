@@ -39,9 +39,11 @@ import type {
   UpdateSystemDefaults500
 } from './sdk.schemas';
 
-import { customFetch } from '../custom-fetch';
+import { customFetch } from '../../shared/api/client';
 
 
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
@@ -93,16 +95,16 @@ export const getGetSystemDefaultsQueryKey = () => {
     }
 
 
-export const getGetSystemDefaultsQueryOptions = <TData = Awaited<ReturnType<typeof getSystemDefaults>>, TError = GetSystemDefaults400 | GetSystemDefaults404 | GetSystemDefaults500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemDefaults>>, TError, TData>>, }
+export const getGetSystemDefaultsQueryOptions = <TData = Awaited<ReturnType<typeof getSystemDefaults>>, TError = GetSystemDefaults400 | GetSystemDefaults404 | GetSystemDefaults500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemDefaults>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getGetSystemDefaultsQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSystemDefaults>>> = ({ signal }) => getSystemDefaults({ signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSystemDefaults>>> = ({ signal }) => getSystemDefaults({ signal, ...requestOptions });
 
 
 
@@ -122,7 +124,7 @@ export function useGetSystemDefaults<TData = Awaited<ReturnType<typeof getSystem
           TError,
           Awaited<ReturnType<typeof getSystemDefaults>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetSystemDefaults<TData = Awaited<ReturnType<typeof getSystemDefaults>>, TError = GetSystemDefaults400 | GetSystemDefaults404 | GetSystemDefaults500>(
@@ -132,11 +134,11 @@ export function useGetSystemDefaults<TData = Awaited<ReturnType<typeof getSystem
           TError,
           Awaited<ReturnType<typeof getSystemDefaults>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetSystemDefaults<TData = Awaited<ReturnType<typeof getSystemDefaults>>, TError = GetSystemDefaults400 | GetSystemDefaults404 | GetSystemDefaults500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemDefaults>>, TError, TData>>, }
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemDefaults>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -144,7 +146,7 @@ export function useGetSystemDefaults<TData = Awaited<ReturnType<typeof getSystem
  */
 
 export function useGetSystemDefaults<TData = Awaited<ReturnType<typeof getSystemDefaults>>, TError = GetSystemDefaults400 | GetSystemDefaults404 | GetSystemDefaults500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemDefaults>>, TError, TData>>, }
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemDefaults>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -187,15 +189,15 @@ export const updateSystemDefaults = async (systemDefaultsRequest: SystemDefaults
 
 
 export const getUpdateSystemDefaultsMutationOptions = <TError = UpdateSystemDefaults400 | UpdateSystemDefaults404 | UpdateSystemDefaults500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSystemDefaults>>, TError,{data: SystemDefaultsRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSystemDefaults>>, TError,{data: SystemDefaultsRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateSystemDefaults>>, TError,{data: SystemDefaultsRequest}, TContext> => {
 
 const mutationKey = ['updateSystemDefaults'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -203,7 +205,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSystemDefaults>>, {data: SystemDefaultsRequest}> = (props) => {
           const {data} = props ?? {};
 
-          return  updateSystemDefaults(data,)
+          return  updateSystemDefaults(data,requestOptions)
         }
 
 
@@ -221,7 +223,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 更新系统默认设置
  */
 export const useUpdateSystemDefaults = <TError = UpdateSystemDefaults400 | UpdateSystemDefaults404 | UpdateSystemDefaults500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSystemDefaults>>, TError,{data: SystemDefaultsRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSystemDefaults>>, TError,{data: SystemDefaultsRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateSystemDefaults>>,
         TError,
@@ -263,16 +265,16 @@ export const getGetHealthQueryKey = () => {
     }
 
 
-export const getGetHealthQueryOptions = <TData = Awaited<ReturnType<typeof getHealth>>, TError = GetHealth400 | GetHealth404 | GetHealth500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>>, }
+export const getGetHealthQueryOptions = <TData = Awaited<ReturnType<typeof getHealth>>, TError = GetHealth400 | GetHealth404 | GetHealth500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getGetHealthQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHealth>>> = ({ signal }) => getHealth({ signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHealth>>> = ({ signal }) => getHealth({ signal, ...requestOptions });
 
 
 
@@ -292,7 +294,7 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
           TError,
           Awaited<ReturnType<typeof getHealth>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = GetHealth400 | GetHealth404 | GetHealth500>(
@@ -302,11 +304,11 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
           TError,
           Awaited<ReturnType<typeof getHealth>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = GetHealth400 | GetHealth404 | GetHealth500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>>, }
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -314,7 +316,7 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  */
 
 export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TError = GetHealth400 | GetHealth404 | GetHealth500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>>, }
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHealth>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 

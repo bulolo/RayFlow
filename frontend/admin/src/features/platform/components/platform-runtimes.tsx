@@ -11,7 +11,7 @@ import {
   type FlinkRuntimeResponse,
   useCheckFlinkRuntime,
   useListFlinkRuntimes,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 
 function statusTone(status?: string): 'success' | 'danger' | 'warning' | 'neutral' {
   if (status === 'RUNNING') return 'success';

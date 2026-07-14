@@ -9,7 +9,7 @@ import {
   type SystemDefaultsRequest,
   useGetSystemDefaults,
   useUpdateSystemDefaults,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 
 const fallbackDefaults: Required<SystemDefaultsRequest> = {

@@ -10,7 +10,7 @@ import {
   type FlinkJobRequest,
   type FlinkJobVersionRequest,
   type FlinkJobVersionResponse,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { defaultSql, emptyJobForm } from '@/features/development/lib/job-forms';
 import { getErrorMessage } from '@/lib/error-message';

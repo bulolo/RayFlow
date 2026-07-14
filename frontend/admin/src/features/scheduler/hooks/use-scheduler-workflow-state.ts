@@ -8,7 +8,7 @@ import {
   useDeleteSchedulerWorkflow,
   useListSchedulerWorkflows,
   useUpdateSchedulerWorkflow,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { toWorkflow, toWorkflowRequest } from '@/features/scheduler/api-adapters';
 import { getErrorMessage } from '@/lib/error-message';
 import type { Workflow } from '@/features/scheduler/types';

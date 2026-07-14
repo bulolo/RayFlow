@@ -12,7 +12,7 @@ import {
   useGetImageRegistryConfig,
   useTestImageRegistryConfig,
   useUpdateImageRegistryConfig,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 
 type ImageRegistryConfig = Required<Omit<ImageRegistryConfigRequest, 'password'>> & {

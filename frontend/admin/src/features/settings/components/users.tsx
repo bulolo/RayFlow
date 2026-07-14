@@ -11,7 +11,7 @@ import {
   useDeleteUser,
   useListUsers,
   useUpdateUser,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { useTenantStore } from '@/stores/tenant-store';
 import { Badge, Button, ConfirmModal, Field, Modal, SelectField, SectionHeader } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';

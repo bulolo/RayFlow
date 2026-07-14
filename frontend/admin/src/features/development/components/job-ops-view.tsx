@@ -7,7 +7,7 @@ import {
   type FlinkRuntimeResponse,
   useGetFlinkK8sDiagnostics,
   useListNotificationChannels,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { TableEmpty, TablePagination, TableShell } from '@/components/data-display/table-shell';
 import { useAuthStore } from '@/stores/auth-store';
 import { Badge, Button, Tooltip, Modal, Field, SelectField } from '@/components/ui';
@@ -18,7 +18,7 @@ import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
 import { formatBackendUtcDateTime } from '@/lib/date';
 import { useMutation } from '@tanstack/react-query';
-import { customFetch } from '@/lib/custom-fetch';
+import { customFetch } from '@/shared/api/client';
 import { toast } from 'sonner';
 
 export type OpsColumnFilterOption = {

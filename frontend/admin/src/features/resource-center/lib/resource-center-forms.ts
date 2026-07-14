@@ -8,7 +8,7 @@ import type {
   PaimonCatalogDetailResponse,
   PaimonCatalogResponse,
   StarRocksConnectionRequest,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 
 export type ConnectionTab = 'paimon' | 'fluss' | 'starrocks' | 'flink' | 'flink-jars';
 

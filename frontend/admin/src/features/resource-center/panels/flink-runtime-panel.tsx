@@ -13,7 +13,7 @@ import {
   useDeleteFlinkRuntime,
   useUpdateFlinkRuntime,
   useGetFlinkRuntimeOverview,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { Badge, Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';

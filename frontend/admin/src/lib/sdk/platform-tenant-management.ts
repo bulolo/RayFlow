@@ -44,9 +44,11 @@ import type {
   UpdatePlatformTenant500
 } from './sdk.schemas';
 
-import { customFetch } from '../custom-fetch';
+import { customFetch } from '../../shared/api/client';
 
 
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
@@ -93,15 +95,15 @@ export const updatePlatformTenant = async (id: number,
 
 
 export const getUpdatePlatformTenantMutationOptions = <TError = UpdatePlatformTenant400 | UpdatePlatformTenant404 | UpdatePlatformTenant500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformTenant>>, TError,{id: number;data: TenantRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformTenant>>, TError,{id: number;data: TenantRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updatePlatformTenant>>, TError,{id: number;data: TenantRequest}, TContext> => {
 
 const mutationKey = ['updatePlatformTenant'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -109,7 +111,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePlatformTenant>>, {id: number;data: TenantRequest}> = (props) => {
           const {id,data} = props ?? {};
 
-          return  updatePlatformTenant(id,data,)
+          return  updatePlatformTenant(id,data,requestOptions)
         }
 
 
@@ -127,7 +129,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 更新平台工作空间
  */
 export const useUpdatePlatformTenant = <TError = UpdatePlatformTenant400 | UpdatePlatformTenant404 | UpdatePlatformTenant500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformTenant>>, TError,{id: number;data: TenantRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformTenant>>, TError,{id: number;data: TenantRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updatePlatformTenant>>,
         TError,
@@ -163,15 +165,15 @@ export const deletePlatformTenant = async (id: number, options?: RequestInit): P
 
 
 export const getDeletePlatformTenantMutationOptions = <TError = DeletePlatformTenant400 | DeletePlatformTenant404 | DeletePlatformTenant500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformTenant>>, TError,{id: number}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformTenant>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deletePlatformTenant>>, TError,{id: number}, TContext> => {
 
 const mutationKey = ['deletePlatformTenant'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -179,7 +181,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePlatformTenant>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
-          return  deletePlatformTenant(id,)
+          return  deletePlatformTenant(id,requestOptions)
         }
 
 
@@ -197,7 +199,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 删除平台工作空间
  */
 export const useDeletePlatformTenant = <TError = DeletePlatformTenant400 | DeletePlatformTenant404 | DeletePlatformTenant500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformTenant>>, TError,{id: number}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformTenant>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deletePlatformTenant>>,
         TError,
@@ -246,16 +248,16 @@ export const getListPlatformTenantsQueryKey = (params?: ListPlatformTenantsParam
     }
 
 
-export const getListPlatformTenantsQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants404 | ListPlatformTenants500>(params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, }
+export const getListPlatformTenantsQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants404 | ListPlatformTenants500>(params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListPlatformTenantsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlatformTenants>>> = ({ signal }) => listPlatformTenants(params, { signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlatformTenants>>> = ({ signal }) => listPlatformTenants(params, { signal, ...requestOptions });
 
 
 
@@ -275,7 +277,7 @@ export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPla
           TError,
           Awaited<ReturnType<typeof listPlatformTenants>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants404 | ListPlatformTenants500>(
@@ -285,11 +287,11 @@ export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPla
           TError,
           Awaited<ReturnType<typeof listPlatformTenants>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants404 | ListPlatformTenants500>(
- params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, }
+ params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -297,7 +299,7 @@ export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPla
  */
 
 export function useListPlatformTenants<TData = Awaited<ReturnType<typeof listPlatformTenants>>, TError = ListPlatformTenants400 | ListPlatformTenants404 | ListPlatformTenants500>(
- params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, }
+ params?: ListPlatformTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -340,15 +342,15 @@ export const createPlatformTenant = async (tenantRequest: TenantRequest, options
 
 
 export const getCreatePlatformTenantMutationOptions = <TError = CreatePlatformTenant400 | CreatePlatformTenant404 | CreatePlatformTenant500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlatformTenant>>, TError,{data: TenantRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlatformTenant>>, TError,{data: TenantRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createPlatformTenant>>, TError,{data: TenantRequest}, TContext> => {
 
 const mutationKey = ['createPlatformTenant'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -356,7 +358,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPlatformTenant>>, {data: TenantRequest}> = (props) => {
           const {data} = props ?? {};
 
-          return  createPlatformTenant(data,)
+          return  createPlatformTenant(data,requestOptions)
         }
 
 
@@ -374,7 +376,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 开通平台工作空间
  */
 export const useCreatePlatformTenant = <TError = CreatePlatformTenant400 | CreatePlatformTenant404 | CreatePlatformTenant500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlatformTenant>>, TError,{data: TenantRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlatformTenant>>, TError,{data: TenantRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createPlatformTenant>>,
         TError,

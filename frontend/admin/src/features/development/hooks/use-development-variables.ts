@@ -6,7 +6,7 @@ import {
   useDeleteVariable,
   useListVariables,
   useUpdateVariable,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import type { VariableDraft } from '@/features/development/types';
 import { getErrorMessage } from '@/lib/error-message';
 import { useTenantStore } from '@/stores/tenant-store';

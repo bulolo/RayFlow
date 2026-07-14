@@ -2,7 +2,7 @@
 
 import { HelpCircle, ShieldAlert, Sliders, Trash2 } from 'lucide-react';
 import { Badge, Button, Modal, Select, Field, Textarea } from '@/components/ui';
-import type { NotificationChannelResponse } from '@/shared/api/generated';
+import type { NotificationChannelResponse } from '@/shared/api';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
 
 const CRON_PRESETS = [

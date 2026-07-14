@@ -7,7 +7,7 @@ import {
   type FlinkJobResponse,
   type FlinkK8sDiagnosticsResponse,
   useGetFlinkK8sDiagnostics,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { Button, Modal } from '@/components/ui';
 import { Badge } from '@/features/development/components/job-editor-shared';
 import { statusTone } from '@/shared/ui/status-tone';

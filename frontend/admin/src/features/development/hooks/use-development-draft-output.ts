@@ -5,7 +5,7 @@ import {
   type FlinkJobExecutionResponse,
   type FlinkJobResponse,
   useListFlinkJobExecutions,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import {
   buildExecutionOutputText,
   buildFallbackExecutionOutputText,

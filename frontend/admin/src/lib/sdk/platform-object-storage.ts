@@ -50,9 +50,11 @@ import type {
   PreviewPlatformObjectStorageObjectParams
 } from './sdk.schemas';
 
-import { customFetch } from '../custom-fetch';
+import { customFetch } from '../../shared/api/client';
 
 
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
@@ -111,16 +113,16 @@ export const getListPlatformObjectStorageObjectsQueryKey = (params?: ListPlatfor
     }
 
 
-export const getListPlatformObjectStorageObjectsQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>, TError = ListPlatformObjectStorageObjects400 | ListPlatformObjectStorageObjects404 | ListPlatformObjectStorageObjects500>(params?: ListPlatformObjectStorageObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>, TError, TData>>, }
+export const getListPlatformObjectStorageObjectsQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>, TError = ListPlatformObjectStorageObjects400 | ListPlatformObjectStorageObjects404 | ListPlatformObjectStorageObjects500>(params?: ListPlatformObjectStorageObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListPlatformObjectStorageObjectsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>> = ({ signal }) => listPlatformObjectStorageObjects(params, { signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>> = ({ signal }) => listPlatformObjectStorageObjects(params, { signal, ...requestOptions });
 
 
 
@@ -140,7 +142,7 @@ export function useListPlatformObjectStorageObjects<TData = Awaited<ReturnType<t
           TError,
           Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListPlatformObjectStorageObjects<TData = Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>, TError = ListPlatformObjectStorageObjects400 | ListPlatformObjectStorageObjects404 | ListPlatformObjectStorageObjects500>(
@@ -150,11 +152,11 @@ export function useListPlatformObjectStorageObjects<TData = Awaited<ReturnType<t
           TError,
           Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListPlatformObjectStorageObjects<TData = Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>, TError = ListPlatformObjectStorageObjects400 | ListPlatformObjectStorageObjects404 | ListPlatformObjectStorageObjects500>(
- params?: ListPlatformObjectStorageObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>, TError, TData>>, }
+ params?: ListPlatformObjectStorageObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -162,7 +164,7 @@ export function useListPlatformObjectStorageObjects<TData = Awaited<ReturnType<t
  */
 
 export function useListPlatformObjectStorageObjects<TData = Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>, TError = ListPlatformObjectStorageObjects400 | ListPlatformObjectStorageObjects404 | ListPlatformObjectStorageObjects500>(
- params?: ListPlatformObjectStorageObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>, TError, TData>>, }
+ params?: ListPlatformObjectStorageObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformObjectStorageObjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -212,15 +214,15 @@ export const deletePlatformObjectStorageObject = async (params: DeletePlatformOb
 
 
 export const getDeletePlatformObjectStorageObjectMutationOptions = <TError = DeletePlatformObjectStorageObject400 | DeletePlatformObjectStorageObject404 | DeletePlatformObjectStorageObject500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformObjectStorageObject>>, TError,{params: DeletePlatformObjectStorageObjectParams}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformObjectStorageObject>>, TError,{params: DeletePlatformObjectStorageObjectParams}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deletePlatformObjectStorageObject>>, TError,{params: DeletePlatformObjectStorageObjectParams}, TContext> => {
 
 const mutationKey = ['deletePlatformObjectStorageObject'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -228,7 +230,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePlatformObjectStorageObject>>, {params: DeletePlatformObjectStorageObjectParams}> = (props) => {
           const {params} = props ?? {};
 
-          return  deletePlatformObjectStorageObject(params,)
+          return  deletePlatformObjectStorageObject(params,requestOptions)
         }
 
 
@@ -246,7 +248,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 删除平台对象存储文件
  */
 export const useDeletePlatformObjectStorageObject = <TError = DeletePlatformObjectStorageObject400 | DeletePlatformObjectStorageObject404 | DeletePlatformObjectStorageObject500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformObjectStorageObject>>, TError,{params: DeletePlatformObjectStorageObjectParams}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformObjectStorageObject>>, TError,{params: DeletePlatformObjectStorageObjectParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deletePlatformObjectStorageObject>>,
         TError,
@@ -295,16 +297,16 @@ export const getPreviewPlatformObjectStorageObjectQueryKey = (params?: PreviewPl
     }
 
 
-export const getPreviewPlatformObjectStorageObjectQueryOptions = <TData = Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>, TError = PreviewPlatformObjectStorageObject400 | PreviewPlatformObjectStorageObject404 | PreviewPlatformObjectStorageObject500>(params: PreviewPlatformObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>, TError, TData>>, }
+export const getPreviewPlatformObjectStorageObjectQueryOptions = <TData = Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>, TError = PreviewPlatformObjectStorageObject400 | PreviewPlatformObjectStorageObject404 | PreviewPlatformObjectStorageObject500>(params: PreviewPlatformObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getPreviewPlatformObjectStorageObjectQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>> = ({ signal }) => previewPlatformObjectStorageObject(params, { signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>> = ({ signal }) => previewPlatformObjectStorageObject(params, { signal, ...requestOptions });
 
 
 
@@ -324,7 +326,7 @@ export function usePreviewPlatformObjectStorageObject<TData = Awaited<ReturnType
           TError,
           Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function usePreviewPlatformObjectStorageObject<TData = Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>, TError = PreviewPlatformObjectStorageObject400 | PreviewPlatformObjectStorageObject404 | PreviewPlatformObjectStorageObject500>(
@@ -334,11 +336,11 @@ export function usePreviewPlatformObjectStorageObject<TData = Awaited<ReturnType
           TError,
           Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function usePreviewPlatformObjectStorageObject<TData = Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>, TError = PreviewPlatformObjectStorageObject400 | PreviewPlatformObjectStorageObject404 | PreviewPlatformObjectStorageObject500>(
- params: PreviewPlatformObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>, TError, TData>>, }
+ params: PreviewPlatformObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -346,7 +348,7 @@ export function usePreviewPlatformObjectStorageObject<TData = Awaited<ReturnType
  */
 
 export function usePreviewPlatformObjectStorageObject<TData = Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>, TError = PreviewPlatformObjectStorageObject400 | PreviewPlatformObjectStorageObject404 | PreviewPlatformObjectStorageObject500>(
- params: PreviewPlatformObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>, TError, TData>>, }
+ params: PreviewPlatformObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewPlatformObjectStorageObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -402,16 +404,16 @@ export const getDownloadPlatformObjectStorageObjectQueryKey = (params?: Download
     }
 
 
-export const getDownloadPlatformObjectStorageObjectQueryOptions = <TData = Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>, TError = DownloadPlatformObjectStorageObject400 | DownloadPlatformObjectStorageObject404 | DownloadPlatformObjectStorageObject500>(params: DownloadPlatformObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>, TError, TData>>, }
+export const getDownloadPlatformObjectStorageObjectQueryOptions = <TData = Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>, TError = DownloadPlatformObjectStorageObject400 | DownloadPlatformObjectStorageObject404 | DownloadPlatformObjectStorageObject500>(params: DownloadPlatformObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getDownloadPlatformObjectStorageObjectQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>> = ({ signal }) => downloadPlatformObjectStorageObject(params, { signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>> = ({ signal }) => downloadPlatformObjectStorageObject(params, { signal, ...requestOptions });
 
 
 
@@ -431,7 +433,7 @@ export function useDownloadPlatformObjectStorageObject<TData = Awaited<ReturnTyp
           TError,
           Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useDownloadPlatformObjectStorageObject<TData = Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>, TError = DownloadPlatformObjectStorageObject400 | DownloadPlatformObjectStorageObject404 | DownloadPlatformObjectStorageObject500>(
@@ -441,11 +443,11 @@ export function useDownloadPlatformObjectStorageObject<TData = Awaited<ReturnTyp
           TError,
           Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useDownloadPlatformObjectStorageObject<TData = Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>, TError = DownloadPlatformObjectStorageObject400 | DownloadPlatformObjectStorageObject404 | DownloadPlatformObjectStorageObject500>(
- params: DownloadPlatformObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>, TError, TData>>, }
+ params: DownloadPlatformObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -453,7 +455,7 @@ export function useDownloadPlatformObjectStorageObject<TData = Awaited<ReturnTyp
  */
 
 export function useDownloadPlatformObjectStorageObject<TData = Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>, TError = DownloadPlatformObjectStorageObject400 | DownloadPlatformObjectStorageObject404 | DownloadPlatformObjectStorageObject500>(
- params: DownloadPlatformObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>, TError, TData>>, }
+ params: DownloadPlatformObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPlatformObjectStorageObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -502,16 +504,16 @@ export const getListPlatformObjectStorageBucketsQueryKey = () => {
     }
 
 
-export const getListPlatformObjectStorageBucketsQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>, TError = ListPlatformObjectStorageBuckets400 | ListPlatformObjectStorageBuckets404 | ListPlatformObjectStorageBuckets500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>, TError, TData>>, }
+export const getListPlatformObjectStorageBucketsQueryOptions = <TData = Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>, TError = ListPlatformObjectStorageBuckets400 | ListPlatformObjectStorageBuckets404 | ListPlatformObjectStorageBuckets500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListPlatformObjectStorageBucketsQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>> = ({ signal }) => listPlatformObjectStorageBuckets({ signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>> = ({ signal }) => listPlatformObjectStorageBuckets({ signal, ...requestOptions });
 
 
 
@@ -531,7 +533,7 @@ export function useListPlatformObjectStorageBuckets<TData = Awaited<ReturnType<t
           TError,
           Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListPlatformObjectStorageBuckets<TData = Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>, TError = ListPlatformObjectStorageBuckets400 | ListPlatformObjectStorageBuckets404 | ListPlatformObjectStorageBuckets500>(
@@ -541,11 +543,11 @@ export function useListPlatformObjectStorageBuckets<TData = Awaited<ReturnType<t
           TError,
           Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListPlatformObjectStorageBuckets<TData = Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>, TError = ListPlatformObjectStorageBuckets400 | ListPlatformObjectStorageBuckets404 | ListPlatformObjectStorageBuckets500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>, TError, TData>>, }
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -553,7 +555,7 @@ export function useListPlatformObjectStorageBuckets<TData = Awaited<ReturnType<t
  */
 
 export function useListPlatformObjectStorageBuckets<TData = Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>, TError = ListPlatformObjectStorageBuckets400 | ListPlatformObjectStorageBuckets404 | ListPlatformObjectStorageBuckets500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>, TError, TData>>, }
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlatformObjectStorageBuckets>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 

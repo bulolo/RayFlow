@@ -135,4 +135,6 @@ export async function apiClient<T>(url: string, init?: RequestInit): Promise<T> 
   return body as T;
 }
 
+export const customFetch = apiClient;
+
 export default apiClient;

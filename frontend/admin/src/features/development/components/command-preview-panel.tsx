@@ -2,8 +2,8 @@
 
 import { Check, Copy } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { FlinkJobRequest } from '@/shared/api/generated';
-import { useListFlinkJarResources } from '@/shared/api/generated';
+import type { FlinkJobRequest } from '@/shared/api';
+import { useListFlinkJarResources } from '@/shared/api';
 import { Button } from '@/components/ui';
 import {
   buildFlinkRunCommand,

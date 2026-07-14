@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { TenantResponse } from '@/shared/api/generated';
+import type { TenantResponse } from '@/shared/api';
 import {
   getStoredTenantName,
   getStoredTenantSlug,

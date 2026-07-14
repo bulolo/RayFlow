@@ -10,7 +10,7 @@ import {
   useDeleteFlinkJobTemplate,
   useListFlinkJobTemplates,
   useUpdateFlinkJobTemplate,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { Badge, Button, ConfirmModal, Field, SelectField, SectionCard, SectionHeader, SqlCodeEditor } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { getErrorMessage } from '@/lib/error-message';

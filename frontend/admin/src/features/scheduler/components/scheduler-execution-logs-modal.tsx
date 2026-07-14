@@ -9,7 +9,7 @@ import type {
   SchedulerExecutionLogResponse,
   SchedulerExecutionResponse,
   SchedulerNodeExecutionResponse,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 
 function logColorClass(log: SchedulerExecutionLogResponse) {
   if (log.level === 'ERROR') return 'text-rose-400 font-bold';

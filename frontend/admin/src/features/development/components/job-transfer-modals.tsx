@@ -6,7 +6,7 @@ import type {
   FlinkJobCopyRequest,
   FlinkJobImportValidationResponse,
   FlinkJobResponse,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { Field, Modal, SelectField } from '@/components/ui';
 import { isRuntimeAvailableForExecutionMode } from '@/features/development/lib/execution-mode';
 

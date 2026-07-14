@@ -12,7 +12,7 @@ import {
   useExportFlinkJobs,
   useImportFlinkJobs,
   useValidateFlinkJobImport,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;

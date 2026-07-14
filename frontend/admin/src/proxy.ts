@@ -22,9 +22,9 @@ export const config = {
    * - doc.html, v3/api-docs, swagger-ui, webjars (API 文档路径)
    * - _next/static (编译生成的静态页面 CSS/JS)
    * - _next/image (Next.js 优化图片)
-   * - favicon.ico, logo.png 等各种后缀的静态文件资产
+   * - favicon.ico, logo.svg 等各种后缀的静态文件资产
    */
   matcher: [
-    '/((?!api|doc.html|v3/api-docs|swagger-ui|webjars|_next/static|_next/image|favicon.ico|.*\\.png$|.*\\.ico$).*)',
+    '/((?!api|doc.html|v3/api-docs|swagger-ui|webjars|_next/static|_next/image|favicon.ico|.*\\.(?:css|gif|ico|jpg|jpeg|js|png|svg|txt|webp|xml)$).*)',
   ],
 };

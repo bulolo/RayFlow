@@ -37,9 +37,11 @@ import type {
   PreviewWorkspaceObjectStorageObjectParams
 } from './sdk.schemas';
 
-import { customFetch } from '../custom-fetch';
+import { customFetch } from '../../shared/api/client';
 
 
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
@@ -98,16 +100,16 @@ export const getListWorkspaceObjectStorageObjectsQueryKey = (params?: ListWorksp
     }
 
 
-export const getListWorkspaceObjectStorageObjectsQueryOptions = <TData = Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>, TError = ListWorkspaceObjectStorageObjects400 | ListWorkspaceObjectStorageObjects404 | ListWorkspaceObjectStorageObjects500>(params?: ListWorkspaceObjectStorageObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>, TError, TData>>, }
+export const getListWorkspaceObjectStorageObjectsQueryOptions = <TData = Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>, TError = ListWorkspaceObjectStorageObjects400 | ListWorkspaceObjectStorageObjects404 | ListWorkspaceObjectStorageObjects500>(params?: ListWorkspaceObjectStorageObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListWorkspaceObjectStorageObjectsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>> = ({ signal }) => listWorkspaceObjectStorageObjects(params, { signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>> = ({ signal }) => listWorkspaceObjectStorageObjects(params, { signal, ...requestOptions });
 
 
 
@@ -127,7 +129,7 @@ export function useListWorkspaceObjectStorageObjects<TData = Awaited<ReturnType<
           TError,
           Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListWorkspaceObjectStorageObjects<TData = Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>, TError = ListWorkspaceObjectStorageObjects400 | ListWorkspaceObjectStorageObjects404 | ListWorkspaceObjectStorageObjects500>(
@@ -137,11 +139,11 @@ export function useListWorkspaceObjectStorageObjects<TData = Awaited<ReturnType<
           TError,
           Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListWorkspaceObjectStorageObjects<TData = Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>, TError = ListWorkspaceObjectStorageObjects400 | ListWorkspaceObjectStorageObjects404 | ListWorkspaceObjectStorageObjects500>(
- params?: ListWorkspaceObjectStorageObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>, TError, TData>>, }
+ params?: ListWorkspaceObjectStorageObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -149,7 +151,7 @@ export function useListWorkspaceObjectStorageObjects<TData = Awaited<ReturnType<
  */
 
 export function useListWorkspaceObjectStorageObjects<TData = Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>, TError = ListWorkspaceObjectStorageObjects400 | ListWorkspaceObjectStorageObjects404 | ListWorkspaceObjectStorageObjects500>(
- params?: ListWorkspaceObjectStorageObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>, TError, TData>>, }
+ params?: ListWorkspaceObjectStorageObjectsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWorkspaceObjectStorageObjects>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -205,16 +207,16 @@ export const getPreviewWorkspaceObjectStorageObjectQueryKey = (params?: PreviewW
     }
 
 
-export const getPreviewWorkspaceObjectStorageObjectQueryOptions = <TData = Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>, TError = PreviewWorkspaceObjectStorageObject400 | PreviewWorkspaceObjectStorageObject404 | PreviewWorkspaceObjectStorageObject500>(params: PreviewWorkspaceObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>, TError, TData>>, }
+export const getPreviewWorkspaceObjectStorageObjectQueryOptions = <TData = Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>, TError = PreviewWorkspaceObjectStorageObject400 | PreviewWorkspaceObjectStorageObject404 | PreviewWorkspaceObjectStorageObject500>(params: PreviewWorkspaceObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getPreviewWorkspaceObjectStorageObjectQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>> = ({ signal }) => previewWorkspaceObjectStorageObject(params, { signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>> = ({ signal }) => previewWorkspaceObjectStorageObject(params, { signal, ...requestOptions });
 
 
 
@@ -234,7 +236,7 @@ export function usePreviewWorkspaceObjectStorageObject<TData = Awaited<ReturnTyp
           TError,
           Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function usePreviewWorkspaceObjectStorageObject<TData = Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>, TError = PreviewWorkspaceObjectStorageObject400 | PreviewWorkspaceObjectStorageObject404 | PreviewWorkspaceObjectStorageObject500>(
@@ -244,11 +246,11 @@ export function usePreviewWorkspaceObjectStorageObject<TData = Awaited<ReturnTyp
           TError,
           Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function usePreviewWorkspaceObjectStorageObject<TData = Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>, TError = PreviewWorkspaceObjectStorageObject400 | PreviewWorkspaceObjectStorageObject404 | PreviewWorkspaceObjectStorageObject500>(
- params: PreviewWorkspaceObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>, TError, TData>>, }
+ params: PreviewWorkspaceObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -256,7 +258,7 @@ export function usePreviewWorkspaceObjectStorageObject<TData = Awaited<ReturnTyp
  */
 
 export function usePreviewWorkspaceObjectStorageObject<TData = Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>, TError = PreviewWorkspaceObjectStorageObject400 | PreviewWorkspaceObjectStorageObject404 | PreviewWorkspaceObjectStorageObject500>(
- params: PreviewWorkspaceObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>, TError, TData>>, }
+ params: PreviewWorkspaceObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewWorkspaceObjectStorageObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -312,16 +314,16 @@ export const getDownloadWorkspaceObjectStorageObjectQueryKey = (params?: Downloa
     }
 
 
-export const getDownloadWorkspaceObjectStorageObjectQueryOptions = <TData = Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>, TError = DownloadWorkspaceObjectStorageObject400 | DownloadWorkspaceObjectStorageObject404 | DownloadWorkspaceObjectStorageObject500>(params: DownloadWorkspaceObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>, TError, TData>>, }
+export const getDownloadWorkspaceObjectStorageObjectQueryOptions = <TData = Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>, TError = DownloadWorkspaceObjectStorageObject400 | DownloadWorkspaceObjectStorageObject404 | DownloadWorkspaceObjectStorageObject500>(params: DownloadWorkspaceObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getDownloadWorkspaceObjectStorageObjectQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>> = ({ signal }) => downloadWorkspaceObjectStorageObject(params, { signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>> = ({ signal }) => downloadWorkspaceObjectStorageObject(params, { signal, ...requestOptions });
 
 
 
@@ -341,7 +343,7 @@ export function useDownloadWorkspaceObjectStorageObject<TData = Awaited<ReturnTy
           TError,
           Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useDownloadWorkspaceObjectStorageObject<TData = Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>, TError = DownloadWorkspaceObjectStorageObject400 | DownloadWorkspaceObjectStorageObject404 | DownloadWorkspaceObjectStorageObject500>(
@@ -351,11 +353,11 @@ export function useDownloadWorkspaceObjectStorageObject<TData = Awaited<ReturnTy
           TError,
           Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useDownloadWorkspaceObjectStorageObject<TData = Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>, TError = DownloadWorkspaceObjectStorageObject400 | DownloadWorkspaceObjectStorageObject404 | DownloadWorkspaceObjectStorageObject500>(
- params: DownloadWorkspaceObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>, TError, TData>>, }
+ params: DownloadWorkspaceObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -363,7 +365,7 @@ export function useDownloadWorkspaceObjectStorageObject<TData = Awaited<ReturnTy
  */
 
 export function useDownloadWorkspaceObjectStorageObject<TData = Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>, TError = DownloadWorkspaceObjectStorageObject400 | DownloadWorkspaceObjectStorageObject404 | DownloadWorkspaceObjectStorageObject500>(
- params: DownloadWorkspaceObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>, TError, TData>>, }
+ params: DownloadWorkspaceObjectStorageObjectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadWorkspaceObjectStorageObject>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 

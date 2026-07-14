@@ -1,4 +1,4 @@
-import type { SettingsTab } from '@/features/settings/components/shell';
+import type { SettingsTab } from '@/components/layout/settings-shell';
 import {
   Activity,
   Bell,

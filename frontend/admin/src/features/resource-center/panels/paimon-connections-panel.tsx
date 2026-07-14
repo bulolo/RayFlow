@@ -23,7 +23,7 @@ import {
   useListPaimonTableSnapshots,
   usePreviewPaimonTable,
   useUpdatePaimonCatalog,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { Badge, Button, ConfirmModal, Field, Modal, SelectField, Textarea, Tooltip } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';

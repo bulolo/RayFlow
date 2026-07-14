@@ -1,4 +1,4 @@
-import type { FlinkJobRequest } from '@/shared/api/generated';
+import type { FlinkJobRequest } from '@/shared/api';
 
 export const K8S_RESOURCE_FLINK_CONFIG_LABELS = {
   'kubernetes.jobmanager.cpu.amount': 'JM CPU',

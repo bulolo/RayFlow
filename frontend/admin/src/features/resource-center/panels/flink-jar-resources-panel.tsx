@@ -10,7 +10,7 @@ import {
   useListFlinkJarResources,
   useUpdateFlinkJarResource,
   useUploadFlinkJarResource,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { Badge, Button, ConfirmModal, Field, Modal, SelectField, Tooltip } from '@/components/ui';
 import { TablePagination } from '@/components/data-display/table-shell';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';

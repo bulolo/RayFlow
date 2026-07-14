@@ -357,7 +357,7 @@ build-admin:
 	cd frontend/admin && pnpm install && pnpm build
 
 build-docs:
-	cd frontend/docs && pnpm install && pnpm docs:build
+	cd frontend/docs && pnpm install && pnpm build
 
 build-website:
 	cd frontend/website && pnpm install && pnpm build
@@ -394,7 +394,7 @@ check-website:
 
 check-docs:
 	@echo "[Docs] Building docs..."
-	cd frontend/docs && pnpm docs:build
+	cd frontend/docs && pnpm build
 
 check-backend:
 	@echo "[Backend] Compiling and testing backend..."
@@ -460,7 +460,7 @@ run-admin:
 	cd frontend/admin && pnpm dev
 
 run-docs:
-	cd frontend/docs && pnpm docs:dev --host 0.0.0.0 --port 8003
+	cd frontend/docs && pnpm dev --host 0.0.0.0 --port 8003
 
 run-website:
 	cd frontend/website && pnpm dev

@@ -11,7 +11,7 @@ import {
   type ObjectStorageContentResponse,
   type ObjectStorageEntryResponse,
   useListWorkspaceObjectStorageObjects,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { formatBytes, formatDateTime } from '@/features/resource-center/lib/resource-format';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';

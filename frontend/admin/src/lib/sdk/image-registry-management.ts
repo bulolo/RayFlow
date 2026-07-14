@@ -38,9 +38,11 @@ import type {
   UpdateImageRegistryConfig500
 } from './sdk.schemas';
 
-import { customFetch } from '../custom-fetch';
+import { customFetch } from '../../shared/api/client';
 
 
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
@@ -92,16 +94,16 @@ export const getGetImageRegistryConfigQueryKey = () => {
     }
 
 
-export const getGetImageRegistryConfigQueryOptions = <TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>>, }
+export const getGetImageRegistryConfigQueryOptions = <TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getGetImageRegistryConfigQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getImageRegistryConfig>>> = ({ signal }) => getImageRegistryConfig({ signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getImageRegistryConfig>>> = ({ signal }) => getImageRegistryConfig({ signal, ...requestOptions });
 
 
 
@@ -121,7 +123,7 @@ export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getI
           TError,
           Awaited<ReturnType<typeof getImageRegistryConfig>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig500>(
@@ -131,11 +133,11 @@ export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getI
           TError,
           Awaited<ReturnType<typeof getImageRegistryConfig>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>>, }
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -143,7 +145,7 @@ export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getI
  */
 
 export function useGetImageRegistryConfig<TData = Awaited<ReturnType<typeof getImageRegistryConfig>>, TError = GetImageRegistryConfig400 | GetImageRegistryConfig404 | GetImageRegistryConfig500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>>, }
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getImageRegistryConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -186,15 +188,15 @@ export const updateImageRegistryConfig = async (imageRegistryConfigRequest: Imag
 
 
 export const getUpdateImageRegistryConfigMutationOptions = <TError = UpdateImageRegistryConfig400 | UpdateImageRegistryConfig404 | UpdateImageRegistryConfig500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext> => {
 
 const mutationKey = ['updateImageRegistryConfig'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -202,7 +204,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateImageRegistryConfig>>, {data: ImageRegistryConfigRequest}> = (props) => {
           const {data} = props ?? {};
 
-          return  updateImageRegistryConfig(data,)
+          return  updateImageRegistryConfig(data,requestOptions)
         }
 
 
@@ -220,7 +222,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 保存当前工作空间镜像仓库配置
  */
 export const useUpdateImageRegistryConfig = <TError = UpdateImageRegistryConfig400 | UpdateImageRegistryConfig404 | UpdateImageRegistryConfig500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateImageRegistryConfig>>,
         TError,
@@ -256,15 +258,15 @@ export const testImageRegistryConfig = async (imageRegistryConfigRequest: ImageR
 
 
 export const getTestImageRegistryConfigMutationOptions = <TError = TestImageRegistryConfig400 | TestImageRegistryConfig404 | TestImageRegistryConfig500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof testImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext> => {
 
 const mutationKey = ['testImageRegistryConfig'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -272,7 +274,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof testImageRegistryConfig>>, {data: ImageRegistryConfigRequest}> = (props) => {
           const {data} = props ?? {};
 
-          return  testImageRegistryConfig(data,)
+          return  testImageRegistryConfig(data,requestOptions)
         }
 
 
@@ -290,7 +292,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 测试镜像仓库配置
  */
 export const useTestImageRegistryConfig = <TError = TestImageRegistryConfig400 | TestImageRegistryConfig404 | TestImageRegistryConfig500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testImageRegistryConfig>>, TError,{data: ImageRegistryConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof testImageRegistryConfig>>,
         TError,

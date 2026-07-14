@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import type { ColumnInfo, FlinkJobRequest, FlinkSqlPreviewRequest } from '@/shared/api/generated';
+import type { ColumnInfo, FlinkJobRequest, FlinkSqlPreviewRequest } from '@/shared/api';
 import type { PreviewData } from '@/features/development/components/job-editor-panels';
 import { SQL_PREVIEW_LIMIT } from '@/features/development/lib/job-forms';
 import { getErrorMessage } from '@/lib/error-message';

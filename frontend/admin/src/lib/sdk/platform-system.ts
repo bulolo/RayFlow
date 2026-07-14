@@ -27,9 +27,11 @@ import type {
   SystemInfoResponse
 } from './sdk.schemas';
 
-import { customFetch } from '../custom-fetch';
+import { customFetch } from '../../shared/api/client';
 
 
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
@@ -81,16 +83,16 @@ export const getGetPlatformSystemInfoQueryKey = () => {
     }
 
 
-export const getGetPlatformSystemInfoQueryOptions = <TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>>, }
+export const getGetPlatformSystemInfoQueryOptions = <TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getGetPlatformSystemInfoQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlatformSystemInfo>>> = ({ signal }) => getPlatformSystemInfo({ signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlatformSystemInfo>>> = ({ signal }) => getPlatformSystemInfo({ signal, ...requestOptions });
 
 
 
@@ -110,7 +112,7 @@ export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPl
           TError,
           Awaited<ReturnType<typeof getPlatformSystemInfo>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo500>(
@@ -120,11 +122,11 @@ export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPl
           TError,
           Awaited<ReturnType<typeof getPlatformSystemInfo>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>>, }
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -132,7 +134,7 @@ export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPl
  */
 
 export function useGetPlatformSystemInfo<TData = Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError = GetPlatformSystemInfo400 | GetPlatformSystemInfo404 | GetPlatformSystemInfo500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>>, }
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSystemInfo>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 

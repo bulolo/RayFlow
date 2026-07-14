@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { toast } from 'sonner';
-import type { FlinkJobRequest } from '@/shared/api/generated';
+import type { FlinkJobRequest } from '@/shared/api';
 import type {
   DevelopmentConfirmDialogState,
   DevelopmentGroupContextMenuState,

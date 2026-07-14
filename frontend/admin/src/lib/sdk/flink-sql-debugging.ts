@@ -28,9 +28,11 @@ import type {
   ValidateFlinkSql500
 } from './sdk.schemas';
 
-import { customFetch } from '../custom-fetch';
+import { customFetch } from '../../shared/api/client';
 
 
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
@@ -61,15 +63,15 @@ export const validateFlinkSql = async (flinkSqlValidateRequest: FlinkSqlValidate
 
 
 export const getValidateFlinkSqlMutationOptions = <TError = ValidateFlinkSql400 | ValidateFlinkSql404 | ValidateFlinkSql500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateFlinkSql>>, TError,{data: FlinkSqlValidateRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateFlinkSql>>, TError,{data: FlinkSqlValidateRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof validateFlinkSql>>, TError,{data: FlinkSqlValidateRequest}, TContext> => {
 
 const mutationKey = ['validateFlinkSql'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -77,7 +79,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof validateFlinkSql>>, {data: FlinkSqlValidateRequest}> = (props) => {
           const {data} = props ?? {};
 
-          return  validateFlinkSql(data,)
+          return  validateFlinkSql(data,requestOptions)
         }
 
 
@@ -95,7 +97,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 校验 Flink SQL
  */
 export const useValidateFlinkSql = <TError = ValidateFlinkSql400 | ValidateFlinkSql404 | ValidateFlinkSql500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateFlinkSql>>, TError,{data: FlinkSqlValidateRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateFlinkSql>>, TError,{data: FlinkSqlValidateRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof validateFlinkSql>>,
         TError,
@@ -131,15 +133,15 @@ export const executeFlinkSqlPreview = async (flinkSqlPreviewRequest: FlinkSqlPre
 
 
 export const getExecuteFlinkSqlPreviewMutationOptions = <TError = ExecuteFlinkSqlPreview400 | ExecuteFlinkSqlPreview404 | ExecuteFlinkSqlPreview500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeFlinkSqlPreview>>, TError,{data: FlinkSqlPreviewRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeFlinkSqlPreview>>, TError,{data: FlinkSqlPreviewRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof executeFlinkSqlPreview>>, TError,{data: FlinkSqlPreviewRequest}, TContext> => {
 
 const mutationKey = ['executeFlinkSqlPreview'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -147,7 +149,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof executeFlinkSqlPreview>>, {data: FlinkSqlPreviewRequest}> = (props) => {
           const {data} = props ?? {};
 
-          return  executeFlinkSqlPreview(data,)
+          return  executeFlinkSqlPreview(data,requestOptions)
         }
 
 
@@ -165,7 +167,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 提交 SQL 调试预览
  */
 export const useExecuteFlinkSqlPreview = <TError = ExecuteFlinkSqlPreview400 | ExecuteFlinkSqlPreview404 | ExecuteFlinkSqlPreview500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeFlinkSqlPreview>>, TError,{data: FlinkSqlPreviewRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeFlinkSqlPreview>>, TError,{data: FlinkSqlPreviewRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof executeFlinkSqlPreview>>,
         TError,

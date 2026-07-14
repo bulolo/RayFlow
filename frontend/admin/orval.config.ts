@@ -10,7 +10,7 @@ export default defineConfig({
       clean: true,
       override: {
         mutator: {
-          path: './src/lib/custom-fetch.ts',
+          path: './src/shared/api/client.ts',
           name: 'customFetch',
         },
         fetch: {

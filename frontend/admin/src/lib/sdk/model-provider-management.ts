@@ -38,9 +38,11 @@ import type {
   UpdateModelProviderConfig500
 } from './sdk.schemas';
 
-import { customFetch } from '../custom-fetch';
+import { customFetch } from '../../shared/api/client';
 
 
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
@@ -92,16 +94,16 @@ export const getGetModelProviderConfigQueryKey = () => {
     }
 
 
-export const getGetModelProviderConfigQueryOptions = <TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>>, }
+export const getGetModelProviderConfigQueryOptions = <TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getGetModelProviderConfigQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getModelProviderConfig>>> = ({ signal }) => getModelProviderConfig({ signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getModelProviderConfig>>> = ({ signal }) => getModelProviderConfig({ signal, ...requestOptions });
 
 
 
@@ -121,7 +123,7 @@ export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getM
           TError,
           Awaited<ReturnType<typeof getModelProviderConfig>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig500>(
@@ -131,11 +133,11 @@ export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getM
           TError,
           Awaited<ReturnType<typeof getModelProviderConfig>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>>, }
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -143,7 +145,7 @@ export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getM
  */
 
 export function useGetModelProviderConfig<TData = Awaited<ReturnType<typeof getModelProviderConfig>>, TError = GetModelProviderConfig400 | GetModelProviderConfig404 | GetModelProviderConfig500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>>, }
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelProviderConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -186,15 +188,15 @@ export const updateModelProviderConfig = async (modelProviderConfigRequest: Mode
 
 
 export const getUpdateModelProviderConfigMutationOptions = <TError = UpdateModelProviderConfig400 | UpdateModelProviderConfig404 | UpdateModelProviderConfig500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext> => {
 
 const mutationKey = ['updateModelProviderConfig'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -202,7 +204,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateModelProviderConfig>>, {data: ModelProviderConfigRequest}> = (props) => {
           const {data} = props ?? {};
 
-          return  updateModelProviderConfig(data,)
+          return  updateModelProviderConfig(data,requestOptions)
         }
 
 
@@ -220,7 +222,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 保存当前工作空间模型提供商配置
  */
 export const useUpdateModelProviderConfig = <TError = UpdateModelProviderConfig400 | UpdateModelProviderConfig404 | UpdateModelProviderConfig500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateModelProviderConfig>>,
         TError,
@@ -256,15 +258,15 @@ export const testModelProviderConfig = async (modelProviderConfigRequest: ModelP
 
 
 export const getTestModelProviderConfigMutationOptions = <TError = TestModelProviderConfig400 | TestModelProviderConfig404 | TestModelProviderConfig500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof testModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext> => {
 
 const mutationKey = ['testModelProviderConfig'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -272,7 +274,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof testModelProviderConfig>>, {data: ModelProviderConfigRequest}> = (props) => {
           const {data} = props ?? {};
 
-          return  testModelProviderConfig(data,)
+          return  testModelProviderConfig(data,requestOptions)
         }
 
 
@@ -290,7 +292,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 测试模型提供商配置
  */
 export const useTestModelProviderConfig = <TError = TestModelProviderConfig400 | TestModelProviderConfig404 | TestModelProviderConfig500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testModelProviderConfig>>, TError,{data: ModelProviderConfigRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof testModelProviderConfig>>,
         TError,

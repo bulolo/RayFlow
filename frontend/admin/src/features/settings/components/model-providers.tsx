@@ -11,7 +11,7 @@ import {
   useGetModelProviderConfig,
   useTestModelProviderConfig,
   useUpdateModelProviderConfig,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { getErrorMessage } from '@/lib/error-message';
 

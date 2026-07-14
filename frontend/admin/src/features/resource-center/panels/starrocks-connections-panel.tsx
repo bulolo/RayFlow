@@ -18,7 +18,7 @@ import {
   useListStarRocksObjects,
   usePreviewStarRocksObject,
   useUpdateStarRocksConnection,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { Button, ConfirmModal, Field, Modal, Tooltip } from '@/components/ui';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';

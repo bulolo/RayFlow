@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { FlinkRuntimeResponse } from '@/shared/api/generated';
+import type { FlinkRuntimeResponse } from '@/shared/api';
 
 export function useRuntimeIndex(clusterList: FlinkRuntimeResponse[]) {
   const clusterNameById = useMemo(

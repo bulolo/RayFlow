@@ -1,4 +1,4 @@
-import type { ColumnInfo } from '@/shared/api/generated';
+import type { ColumnInfo } from '@/shared/api';
 
 export type PreviewData = {
   previewType?: string;

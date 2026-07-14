@@ -1,4 +1,4 @@
-import type { TenantResponse } from '@/shared/api/generated';
+import type { TenantResponse } from '@/shared/api';
 
 export const TENANT_SLUG_KEY = 'rf_tenant_slug';
 export const TENANT_NAME_KEY = 'rf_tenant_name';

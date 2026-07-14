@@ -15,7 +15,7 @@ import {
   useListFlinkJarResources,
   useListFlinkSavepoints,
   useRetryFlinkJobVersionImageBuild,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { Button, Field, Modal, SelectField, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
 import { type FlinkConfigEntry, parseFlinkConfigEntries, stringifyFlinkConfigEntries } from '@/features/development/lib/job-command-preview';

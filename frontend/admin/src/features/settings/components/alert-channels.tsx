@@ -13,7 +13,7 @@ import {
   useListNotificationChannels,
   useTestNotificationChannel,
   useUpdateNotificationChannel,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { cn } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/error-message';
 

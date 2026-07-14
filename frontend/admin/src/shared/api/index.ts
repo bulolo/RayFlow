@@ -1,2 +1,2 @@
-export { ApiError, apiClient } from '@/shared/api/client';
-export * as generatedApi from '@/shared/api/generated';
+export { ApiError, apiClient, customFetch } from '@/shared/api/client';
+export * from '@/lib/sdk';

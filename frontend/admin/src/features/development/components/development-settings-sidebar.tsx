@@ -1,6 +1,6 @@
 'use client';
 
-import type { FlinkRuntimeResponse, FlinkJobResponse, FlinkJobRequest } from '@/shared/api/generated';
+import type { FlinkRuntimeResponse, FlinkJobResponse, FlinkJobRequest } from '@/shared/api';
 import {
   AlertSettingsPanel,
   CommandPreviewPanel,

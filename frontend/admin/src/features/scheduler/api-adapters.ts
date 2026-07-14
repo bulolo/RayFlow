@@ -7,7 +7,7 @@ import type {
   SchedulerVersionResponse,
   SchedulerWorkflowRequest,
   SchedulerWorkflowResponse,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import type { VersionSnapshot, Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import { formatBackendUtcDateTime } from '@/lib/date';
 

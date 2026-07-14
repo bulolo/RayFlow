@@ -6,7 +6,7 @@ import {
   type FlinkJobResponse,
   type FlinkJobRequest,
   useListFlinkJobVersions,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { Button, Tooltip } from '@/components/ui';
 import { DevelopmentSettingsSidebar } from '@/features/development/components/development-settings-sidebar';
 import {

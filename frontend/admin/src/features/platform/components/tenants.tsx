@@ -9,7 +9,7 @@ import {
   useDeletePlatformTenant,
   useListPlatformTenants,
   useUpdatePlatformTenant,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { isPlatformSuperAdmin } from '@/shared/auth/roles';
 import { useAuthStore } from '@/stores/auth-store';
 import { Badge, Button, Card as UiCard, ConfirmModal, Field, SelectField, Textarea, SectionCard, SectionHeader } from '@/components/ui';

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { UserProfile } from '@/shared/api/generated';
+import type { UserProfile } from '@/shared/api';
 
 interface AuthState {
   sessionHydrated: boolean;

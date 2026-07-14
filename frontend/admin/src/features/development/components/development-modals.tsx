@@ -10,7 +10,7 @@ import {
   type FlinkJobTemplateResponse,
   useListFlinkJobTemplates,
   useListNotificationChannels,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import type { ExtendedFlinkJob } from '@/types/extended';

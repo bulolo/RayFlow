@@ -6,10 +6,7 @@
   "scripts": {
     "dev": "vitepress dev",
     "build": "vitepress build",
-    "preview": "vitepress preview",
-    "docs:dev": "vitepress dev",
-    "docs:build": "vitepress build",
-    "docs:preview": "vitepress preview"
+    "preview": "vitepress preview"
   },
   "devDependencies": {
     "medium-zoom": "^1.1.0",

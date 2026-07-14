@@ -17,7 +17,7 @@ import {
   useCancelSchedulerExecution,
   useRunSchedulerWorkflow,
   useUpdateSchedulerWorkflowDefinition,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 import { toAtomicJob, toDefinitionRequest, toEdge, toNode, toWorkflowFromDefinition } from '@/features/scheduler/api-adapters';
 import {
   CreateWorkflowModal,
@@ -43,7 +43,7 @@ import type {
   SchedulerExecutionLogResponse,
   SchedulerExecutionResponse,
   SchedulerNodeExecutionResponse,
-} from '@/shared/api/generated';
+} from '@/shared/api';
 
 function formatTime() {
   return new Date().toTimeString().split(' ')[0];

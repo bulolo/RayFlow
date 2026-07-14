@@ -52,9 +52,11 @@ import type {
   UpdateFlussCluster500
 } from './sdk.schemas';
 
-import { customFetch } from '../custom-fetch';
+import { customFetch } from '../../shared/api/client';
 
 
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
@@ -106,16 +108,16 @@ export const getGetFlussClusterQueryKey = (id: number,) => {
     }
 
 
-export const getGetFlussClusterQueryOptions = <TData = Awaited<ReturnType<typeof getFlussCluster>>, TError = GetFlussCluster400 | GetFlussCluster404 | GetFlussCluster500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussCluster>>, TError, TData>>, }
+export const getGetFlussClusterQueryOptions = <TData = Awaited<ReturnType<typeof getFlussCluster>>, TError = GetFlussCluster400 | GetFlussCluster404 | GetFlussCluster500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussCluster>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getGetFlussClusterQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlussCluster>>> = ({ signal }) => getFlussCluster(id, { signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlussCluster>>> = ({ signal }) => getFlussCluster(id, { signal, ...requestOptions });
 
 
 
@@ -135,7 +137,7 @@ export function useGetFlussCluster<TData = Awaited<ReturnType<typeof getFlussClu
           TError,
           Awaited<ReturnType<typeof getFlussCluster>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetFlussCluster<TData = Awaited<ReturnType<typeof getFlussCluster>>, TError = GetFlussCluster400 | GetFlussCluster404 | GetFlussCluster500>(
@@ -145,11 +147,11 @@ export function useGetFlussCluster<TData = Awaited<ReturnType<typeof getFlussClu
           TError,
           Awaited<ReturnType<typeof getFlussCluster>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetFlussCluster<TData = Awaited<ReturnType<typeof getFlussCluster>>, TError = GetFlussCluster400 | GetFlussCluster404 | GetFlussCluster500>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussCluster>>, TError, TData>>, }
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussCluster>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -157,7 +159,7 @@ export function useGetFlussCluster<TData = Awaited<ReturnType<typeof getFlussClu
  */
 
 export function useGetFlussCluster<TData = Awaited<ReturnType<typeof getFlussCluster>>, TError = GetFlussCluster400 | GetFlussCluster404 | GetFlussCluster500>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussCluster>>, TError, TData>>, }
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussCluster>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -201,15 +203,15 @@ export const updateFlussCluster = async (id: number,
 
 
 export const getUpdateFlussClusterMutationOptions = <TError = UpdateFlussCluster400 | UpdateFlussCluster404 | UpdateFlussCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlussCluster>>, TError,{id: number;data: FlussClusterRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlussCluster>>, TError,{id: number;data: FlussClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateFlussCluster>>, TError,{id: number;data: FlussClusterRequest}, TContext> => {
 
 const mutationKey = ['updateFlussCluster'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -217,7 +219,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFlussCluster>>, {id: number;data: FlussClusterRequest}> = (props) => {
           const {id,data} = props ?? {};
 
-          return  updateFlussCluster(id,data,)
+          return  updateFlussCluster(id,data,requestOptions)
         }
 
 
@@ -235,7 +237,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 更新 Fluss 集群
  */
 export const useUpdateFlussCluster = <TError = UpdateFlussCluster400 | UpdateFlussCluster404 | UpdateFlussCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlussCluster>>, TError,{id: number;data: FlussClusterRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlussCluster>>, TError,{id: number;data: FlussClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateFlussCluster>>,
         TError,
@@ -271,15 +273,15 @@ export const deleteFlussCluster = async (id: number, options?: RequestInit): Pro
 
 
 export const getDeleteFlussClusterMutationOptions = <TError = DeleteFlussCluster400 | DeleteFlussCluster404 | DeleteFlussCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlussCluster>>, TError,{id: number}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlussCluster>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteFlussCluster>>, TError,{id: number}, TContext> => {
 
 const mutationKey = ['deleteFlussCluster'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -287,7 +289,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteFlussCluster>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
-          return  deleteFlussCluster(id,)
+          return  deleteFlussCluster(id,requestOptions)
         }
 
 
@@ -305,7 +307,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 删除 Fluss 集群
  */
 export const useDeleteFlussCluster = <TError = DeleteFlussCluster400 | DeleteFlussCluster404 | DeleteFlussCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlussCluster>>, TError,{id: number}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlussCluster>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteFlussCluster>>,
         TError,
@@ -354,16 +356,16 @@ export const getListFlussClustersQueryKey = (params?: ListFlussClustersParams,) 
     }
 
 
-export const getListFlussClustersQueryOptions = <TData = Awaited<ReturnType<typeof listFlussClusters>>, TError = ListFlussClusters400 | ListFlussClusters404 | ListFlussClusters500>(params?: ListFlussClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussClusters>>, TError, TData>>, }
+export const getListFlussClustersQueryOptions = <TData = Awaited<ReturnType<typeof listFlussClusters>>, TError = ListFlussClusters400 | ListFlussClusters404 | ListFlussClusters500>(params?: ListFlussClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
-const {query: queryOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListFlussClustersQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlussClusters>>> = ({ signal }) => listFlussClusters(params, { signal });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlussClusters>>> = ({ signal }) => listFlussClusters(params, { signal, ...requestOptions });
 
 
 
@@ -383,7 +385,7 @@ export function useListFlussClusters<TData = Awaited<ReturnType<typeof listFluss
           TError,
           Awaited<ReturnType<typeof listFlussClusters>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListFlussClusters<TData = Awaited<ReturnType<typeof listFlussClusters>>, TError = ListFlussClusters400 | ListFlussClusters404 | ListFlussClusters500>(
@@ -393,11 +395,11 @@ export function useListFlussClusters<TData = Awaited<ReturnType<typeof listFluss
           TError,
           Awaited<ReturnType<typeof listFlussClusters>>
         > , 'initialData'
-      >, }
+      >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListFlussClusters<TData = Awaited<ReturnType<typeof listFlussClusters>>, TError = ListFlussClusters400 | ListFlussClusters404 | ListFlussClusters500>(
- params?: ListFlussClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussClusters>>, TError, TData>>, }
+ params?: ListFlussClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -405,7 +407,7 @@ export function useListFlussClusters<TData = Awaited<ReturnType<typeof listFluss
  */
 
 export function useListFlussClusters<TData = Awaited<ReturnType<typeof listFlussClusters>>, TError = ListFlussClusters400 | ListFlussClusters404 | ListFlussClusters500>(
- params?: ListFlussClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussClusters>>, TError, TData>>, }
+ params?: ListFlussClustersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussClusters>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -448,15 +450,15 @@ export const createFlussCluster = async (flussClusterRequest: FlussClusterReques
 
 
 export const getCreateFlussClusterMutationOptions = <TError = CreateFlussCluster400 | CreateFlussCluster404 | CreateFlussCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlussCluster>>, TError,{data: FlussClusterRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlussCluster>>, TError,{data: FlussClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createFlussCluster>>, TError,{data: FlussClusterRequest}, TContext> => {
 
 const mutationKey = ['createFlussCluster'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -464,7 +466,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFlussCluster>>, {data: FlussClusterRequest}> = (props) => {
           const {data} = props ?? {};
 
-          return  createFlussCluster(data,)
+          return  createFlussCluster(data,requestOptions)
         }
 
 
@@ -482,7 +484,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 创建 Fluss 集群
  */
 export const useCreateFlussCluster = <TError = CreateFlussCluster400 | CreateFlussCluster404 | CreateFlussCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlussCluster>>, TError,{data: FlussClusterRequest}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlussCluster>>, TError,{data: FlussClusterRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createFlussCluster>>,
         TError,
@@ -518,15 +520,15 @@ export const checkFlussCluster = async (id: number, options?: RequestInit): Prom
 
 
 export const getCheckFlussClusterMutationOptions = <TError = CheckFlussCluster400 | CheckFlussCluster404 | CheckFlussCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFlussCluster>>, TError,{id: number}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFlussCluster>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof checkFlussCluster>>, TError,{id: number}, TContext> => {
 
 const mutationKey = ['checkFlussCluster'];
-const {mutation: mutationOptions} = options ?
+const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
       : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
+      : {mutation: { mutationKey, }, request: undefined};
 
 
 
@@ -534,7 +536,7 @@ const {mutation: mutationOptions} = options ?
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkFlussCluster>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
-          return  checkFlussCluster(id,)
+          return  checkFlussCluster(id,requestOptions)
         }
 
 
@@ -552,7 +554,7 @@ const {mutation: mutationOptions} = options ?
  * @summary 检查 Fluss 集群连通性
  */
 export const useCheckFlussCluster = <TError = CheckFlussCluster400 | CheckFlussCluster404 | CheckFlussCluster500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFlussCluster>>, TError,{id: number}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFlussCluster>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof checkFlussCluster>>,
         TError,

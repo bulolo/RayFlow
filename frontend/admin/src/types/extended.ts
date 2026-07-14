@@ -1,4 +1,4 @@
-import type { FlinkJobResponse } from '@/shared/api/generated';
+import type { FlinkJobResponse } from '@/shared/api';
 
 /**
  * 扩展的 FlinkJobResponse 实体类型

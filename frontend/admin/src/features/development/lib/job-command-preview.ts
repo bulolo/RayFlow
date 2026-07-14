@@ -1,4 +1,4 @@
-import type { FlinkJobRequest } from '@/shared/api/generated';
+import type { FlinkJobRequest } from '@/shared/api';
 
 export type FlinkConfigEntry = {
   key: string;

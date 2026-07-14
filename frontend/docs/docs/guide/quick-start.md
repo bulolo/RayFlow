@@ -122,7 +122,7 @@ deploy/docker/flink/custom-lib/rayflow
 
 ```bash
 pnpm --dir frontend/docs install
-pnpm --dir frontend/docs docs:dev
+pnpm --dir frontend/docs dev
 ```
 
 默认监听 `http://localhost:8003`。

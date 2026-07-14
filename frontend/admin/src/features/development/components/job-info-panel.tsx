@@ -1,6 +1,6 @@
 'use client';
 
-import type { FlinkJobResponse } from '@/shared/api/generated';
+import type { FlinkJobResponse } from '@/shared/api';
 import { Badge } from '@/features/development/components/job-editor-shared';
 import { getJobStatusMeta, InfoRow } from '@/features/development/components/job-editor-shared';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';

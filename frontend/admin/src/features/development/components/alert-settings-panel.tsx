@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo } from 'react';
-import type { FlinkJobRequest } from '@/shared/api/generated';
-import { useListNotificationChannels } from '@/shared/api/generated';
+import type { FlinkJobRequest } from '@/shared/api';
+import { useListNotificationChannels } from '@/shared/api';
 import { SelectField } from '@/components/ui';
 import { InfoRow } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';

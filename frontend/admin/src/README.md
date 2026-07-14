@@ -11,7 +11,7 @@
 
 ## Import Rules
 
-- Prefer `@/shared/api/generated` for generated contracts and hooks.
+- Prefer `@/shared/api` for the API client plus generated contracts and hooks.
 - Prefer `@/shared/*` for cross-feature request infrastructure and browser-safe utilities.
 - Prefer `@/features/<domain>/*` for feature-local utilities instead of adding new generic helpers under `lib/`.
 - Do not import feature internals across domains unless the target is intentionally shared.
@@ -27,7 +27,7 @@
 
 - Extract components when a single file starts mixing page orchestration and detailed table/editor rendering.
 - Extract hooks when the logic is reusable or obscures the primary UI flow.
-- Keep generated SDK imports routed through `@/shared/api/generated` so generator changes do not cascade through features.
+- Keep generated SDK imports routed through `@/shared/api` so `@/lib/sdk` can be regenerated without cascading through features.
 
 ## Production Baseline
 
