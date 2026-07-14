@@ -556,6 +556,8 @@ export interface FlinkRuntimeRequest {
      * @maxLength 512
      */
   savepointDir?: string;
+  /** @pattern UNKNOWN|RAYFLOW_MANAGED */
+  jarBaseline?: string;
   description?: string;
 }
 
@@ -695,6 +697,13 @@ export interface FlinkJarResourceRequest {
   checksum?: string;
   /** @pattern ACTIVE|INACTIVE */
   status?: string;
+  /** @pattern USER_LIB|FLINK_LIB|PLUGIN */
+  loadTarget?: string;
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  pluginDirectory?: string;
 }
 
 export interface UserCreateRequest {
@@ -820,6 +829,7 @@ export interface FlinkSqlPreviewRequest {
   clusterId: number;
   sql: string;
   jobName?: string;
+  dependencyRefs?: string;
   limit?: number;
 }
 
@@ -877,6 +887,8 @@ export interface FlinkJobResponse {
   docUrl?: string;
   alertChannelId?: number;
   alertRule?: string;
+  createdBy?: number;
+  creatorName?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -1032,6 +1044,8 @@ export interface FlinkJarResourceResponse {
   storageUri?: string;
   checksum?: string;
   status?: string;
+  loadTarget?: string;
+  pluginDirectory?: string;
   resourceScope?: string;
   systemBuiltIn?: boolean;
   createdAt?: string;
@@ -1480,6 +1494,7 @@ export interface FlinkRuntimeResponse {
   defaultTaskSlots?: number;
   checkpointDir?: string;
   savepointDir?: string;
+  jarBaseline?: string;
   clusterScope?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -2344,6 +2359,7 @@ export type CreateFlinkJobTemplate500 = { [key: string]: unknown };
 
 export type ListFlinkJarResourcesParams = {
 isPager?: number;
+keyword?: string;
 page?: number;
 size?: number;
 };
@@ -2367,6 +2383,8 @@ resourceName?: string;
 resourceVersion?: string;
 compatibleFlinkVersion?: string;
 status?: string;
+loadTarget?: string;
+pluginDirectory?: string;
 };
 
 export type UploadFlinkJarResourceBody = {

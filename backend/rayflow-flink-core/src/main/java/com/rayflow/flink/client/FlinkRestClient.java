@@ -301,17 +301,25 @@ public class FlinkRestClient {
     }
 
     /**
+     * 删除通过 REST 上传的 JAR 包
+     * DELETE /jars/:jarId
+     */
+    public void deleteJar(String jarId) {
+        if (jarId == null || jarId.isBlank()) {
+            return;
+        }
+        String url = baseUrl + "/jars/{jarId}";
+        log.info("Flink REST: DELETE {}/jars/{}", baseUrl, jarId);
+        restTemplate.delete(url, jarId);
+    }
+
+    /**
      * 运行已上传的 JAR 包
      * POST /jars/:jarId/run
      */
     @SuppressWarnings("unchecked")
     public String runJar(String jarId, String entryClass, String programArgs, Integer parallelism, String savepointPath) {
-        return runJar(jarId, entryClass, programArgs, parallelism, savepointPath, List.of());
-    }
-
-    @SuppressWarnings("unchecked")
-    public String runJar(String jarId, String entryClass, String programArgs, Integer parallelism, String savepointPath, List<String> classpaths) {
-        return runJar(jarId, entryClass, programArgs, parallelism, savepointPath, classpaths, Map.of());
+        return runJar(jarId, entryClass, programArgs, parallelism, savepointPath, Map.of());
     }
 
     @SuppressWarnings("unchecked")
@@ -321,7 +329,6 @@ public class FlinkRestClient {
             String programArgs,
             Integer parallelism,
             String savepointPath,
-            List<String> classpaths,
             Map<String, String> flinkConfiguration
     ) {
         String url = baseUrl + "/jars/" + jarId + "/run";
@@ -338,9 +345,6 @@ public class FlinkRestClient {
         }
         if (savepointPath != null && !savepointPath.isBlank()) {
             body.put("savepointPath", savepointPath);
-        }
-        if (classpaths != null && !classpaths.isEmpty()) {
-            body.put("classpaths", classpaths);
         }
         if (flinkConfiguration != null && !flinkConfiguration.isEmpty()) {
             body.put("flinkConfiguration", flinkConfiguration);

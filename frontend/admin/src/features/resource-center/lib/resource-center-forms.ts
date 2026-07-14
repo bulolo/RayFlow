@@ -32,6 +32,7 @@ export const emptyFlinkRuntimeForm: FlinkRuntimeRequest = {
   defaultTaskSlots: undefined,
   gatewayAddress: '',
   imagePullPolicy: 'IfNotPresent',
+  jarBaseline: 'UNKNOWN',
   serviceExposureType: 'CLUSTER_IP',
   status: 'UNREACHABLE',
 };
@@ -42,6 +43,8 @@ export const emptyFlinkJarForm: FlinkJarResourceRequest = {
   resourceVersion: '1.0.0',
   status: 'ACTIVE',
   storageUri: '',
+  loadTarget: 'USER_LIB',
+  pluginDirectory: '',
 };
 
 export const emptyFlussClusterForm: FlussClusterRequest = {
@@ -164,6 +167,7 @@ export function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: 
       ? (extractVersionFromImageTag(form.image) || '2.2.1')
       : existing?.flinkVersion,
     gatewayAddress: isK8sApp ? undefined : form.gatewayAddress?.trim() || undefined,
+    jarBaseline: isK8sApp ? 'UNKNOWN' : form.jarBaseline || 'UNKNOWN',
     savepointDir: form.savepointDir?.trim() || undefined,
     status: existing?.status || 'UNREACHABLE',
   };
@@ -205,6 +209,7 @@ export function formFromFlinkRuntime(runtime?: FlinkRuntimeResponse | null): Fli
     gatewayAddress: runtime.gatewayAddress ?? '',
     image: runtime.image ?? '',
     imagePullPolicy: runtime.imagePullPolicy ?? 'IfNotPresent',
+    jarBaseline: runtime.jarBaseline ?? 'UNKNOWN',
     kubeConfigRef: runtime.kubeConfigRef ?? '',
     namespaceName: runtime.namespaceName ?? '',
     podTemplate: runtime.podTemplate ?? '',
@@ -223,6 +228,8 @@ export function normalizeFlinkJarForm(form: FlinkJarResourceRequest): FlinkJarRe
     resourceVersion: form.resourceVersion?.trim() || '1.0.0',
     status: form.status || 'ACTIVE',
     storageUri: form.storageUri.trim(),
+    loadTarget: form.loadTarget || 'USER_LIB',
+    pluginDirectory: form.loadTarget === 'PLUGIN' ? form.pluginDirectory?.trim() || undefined : undefined,
   };
 }
 

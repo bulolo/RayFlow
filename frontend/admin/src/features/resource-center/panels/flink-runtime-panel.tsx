@@ -209,7 +209,7 @@ function FlinkRuntimeContent({
     const normalizedKeyword = keyword.trim().toLowerCase();
     if (!normalizedKeyword) return runtimes;
     return runtimes.filter((runtime) =>
-      [runtime.clusterName, runtime.clusterType, runtime.deploymentMode, runtime.address, runtime.gatewayAddress, runtime.serviceExposureType, runtime.flinkVersion, runtime.status]
+      [runtime.clusterName, runtime.clusterType, runtime.deploymentMode, runtime.address, runtime.gatewayAddress, runtime.serviceExposureType, runtime.flinkVersion, runtime.jarBaseline, runtime.status]
         .join(' ')
         .toLowerCase()
         .includes(normalizedKeyword),
@@ -269,6 +269,12 @@ function FlinkRuntimeContent({
         0,
         ['SQL Gateway', selectedRuntime.gatewayAddress ?? '-'],
         ['Gateway 状态', selectedRuntime.gatewayStatus ?? '-'],
+        [
+          '公共 JAR',
+          selectedRuntime.jarBaseline === 'RAYFLOW_MANAGED'
+            ? '管理员已按 RayFlow 标准安装'
+            : '未确认，按作业提交依赖',
+        ],
       );
     }
     return items;
@@ -568,6 +574,44 @@ function FlinkRuntimeFormModal({
           <>
             <Field label="REST 地址" value={form.address ?? ''} onChange={(event) => onFormChange({ ...form, address: event.target.value })} placeholder="http://flink-jobmanager:8081" required error={open && !form.address?.trim() ? '请输入 REST 地址' : undefined} />
             <Field label="SQL Gateway" value={form.gatewayAddress ?? ''} onChange={(event) => onFormChange({ ...form, gatewayAddress: event.target.value })} placeholder="http://flink-sql-gateway:8083" />
+            <div className="md:col-span-2">
+              <SelectField
+                label="Standalone 公共 JAR 安装状态"
+                value={form.jarBaseline ?? 'UNKNOWN'}
+                onValueChange={(value) => onFormChange({ ...form, jarBaseline: value })}
+                options={[
+                  { label: '未确认（按作业提交依赖）', value: 'UNKNOWN' },
+                  { label: '管理员已按 RayFlow 标准安装', value: 'RAYFLOW_MANAGED' },
+                ]}
+              />
+              <div className="mt-2 space-y-3 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-3 text-[11px] leading-5 text-sky-950">
+                <div>
+                  <div className="font-bold">如何选择</div>
+                  <div>尚未安装或不确定：选择“未确认”。SQL Gateway（如独立部署）、JM 和全部 TM 安装完成并重启后：选择“管理员已按 RayFlow 标准安装”。</div>
+                  <div className="text-sky-800">该字段只记录安装状态，不会复制文件。</div>
+                </div>
+
+                <div className="border-t border-sky-200 pt-2">
+                  <div className="font-bold">1. 安装公共 JAR</div>
+                  <code className="mt-1 block break-all rounded bg-white/70 px-2 py-1">make prepare-flink-runtime</code>
+                  <div className="mt-1">将生成的 <code>build/flink-runtime/lib/rayflow/</code> 复制到 SQL Gateway（如独立部署）、JM 和全部 TM 的 <code>&lt;FLINK_HOME&gt;/lib/rayflow/</code>。</div>
+                </div>
+
+                <div className="border-t border-sky-200 pt-2">
+                  <div className="font-bold">2. 启用 S3 Plugin（使用 S3 时）</div>
+                  <div>Flink 将未启用的可选组件放在 <code>&lt;FLINK_HOME&gt;/opt/</code>。按部署方式二选一：</div>
+                  <div className="mt-1">官方 Docker 镜像且保留其入口脚本：在 Flink 容器的环境变量中增加：</div>
+                  <code className="mt-1 block break-all rounded bg-white/70 px-2 py-1">
+                    <span className="block">environment:</span>
+                    <span className="block pl-3">ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-hadoop-{form.flinkVersion || '2.2.1'}.jar</span>
+                  </code>
+                  <div className="mt-1">裸机、自建服务或未使用官方入口脚本：在每台节点执行：</div>
+                  <code className="mt-1 block break-all rounded bg-white/70 px-2 py-1">rm -rf &lt;FLINK_HOME&gt;/plugins/s3-fs-hadoop &amp;&amp; mkdir -p &lt;FLINK_HOME&gt;/plugins/s3-fs-hadoop &amp;&amp; cp &lt;FLINK_HOME&gt;/opt/flink-s3-fs-hadoop-*.jar &lt;FLINK_HOME&gt;/plugins/s3-fs-hadoop/</code>
+                </div>
+
+                <div className="border-t border-sky-200 pt-2 text-sky-800">最后重建 Docker 容器，或重启裸机上的 SQL Gateway、JM 和全部 TM。CDC、Kafka 和数据库驱动仍按作业选择。</div>
+              </div>
+            </div>
           </>
         ) : (
           <SelectField

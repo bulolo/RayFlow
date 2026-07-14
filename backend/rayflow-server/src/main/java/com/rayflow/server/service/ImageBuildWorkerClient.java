@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -33,7 +34,8 @@ public class ImageBuildWorkerClient {
     private final ObjectMapper objectMapper;
     private final RayflowWorkerProperties workerProperties;
 
-    private static final int SUBMIT_TIMEOUT_SECONDS = 10;
+    // Paimon + S3 + CDC 的 Base64 构建上下文可超过 200 MiB，提交发生在同一部署内网。
+    private static final int SUBMIT_TIMEOUT_SECONDS = 120;
 
     /**
      * 提交构建任务给 worker，立即返回（非阻塞）。
@@ -56,7 +58,7 @@ public class ImageBuildWorkerClient {
             body.put("flinkBaseImage", payload.flinkBaseImage());
             body.put("runnerJarBase64", payload.runnerJarBase64());
             body.put("mainJarBase64", payload.mainJarBase64());
-            body.put("dependencyJarsBase64", payload.dependencyJarsBase64());
+            body.put("dependencyJars", payload.dependencyJars());
             body.put("insecureRegistry", payload.insecureRegistry());
             body.put("buildProxy", StringUtils.hasText(payload.buildProxy()) ? payload.buildProxy() : "");
 
@@ -173,8 +175,15 @@ public class ImageBuildWorkerClient {
             String flinkBaseImage,
             String runnerJarBase64,
             String mainJarBase64,
-            Map<String, String> dependencyJarsBase64,
+            List<DependencyJarPayload> dependencyJars,
             boolean insecureRegistry,
             String buildProxy
+    ) {}
+
+    public record DependencyJarPayload(
+            String fileName,
+            String loadTarget,
+            String pluginDirectory,
+            String contentBase64
     ) {}
 }

@@ -63,13 +63,14 @@ class K8sOperatorApplicationSubmitterTest {
                         "access",
                         "secret",
                         "rayflow-artifacts",
+                        "rayflow-lake",
                         "us-east-1",
                         true)));
         FlinkJob job = new FlinkJob();
         job.setId(9L);
         job.setJobName("demo");
         job.setApplicationImage("registry/rayflow/demo:1");
-        job.setJarUri("local:///opt/rayflow/usrlib/job.jar");
+        job.setJarUri("local:///opt/flink/usrlib/job.jar");
         job.setMainClass("com.example.Main");
         FlinkCluster cluster = new FlinkCluster();
         cluster.setFlinkVersion("2.2.1");

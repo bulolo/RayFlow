@@ -42,7 +42,8 @@ public class StreamParkSourceRepository {
               a.options,
               a.hot_params,
               a.dynamic_properties,
-              a.dependency
+              a.dependency AS app_dependency,
+              s.dependency AS sql_dependency
             FROM t_flink_app a
             LEFT JOIN t_flink_effective e
               ON e.id = (
@@ -123,7 +124,8 @@ public class StreamParkSourceRepository {
         job.setOptions(rs.getString("options"));
         job.setHotParams(rs.getString("hot_params"));
         job.setDynamicProperties(rs.getString("dynamic_properties"));
-        job.setDependency(rs.getString("dependency"));
+        job.setDependency(rs.getString("app_dependency"));
+        job.setSqlDependency(rs.getString("sql_dependency"));
         return job;
     }
 
@@ -179,6 +181,7 @@ public class StreamParkSourceRepository {
         private String hotParams;
         private String dynamicProperties;
         private String dependency;
+        private String sqlDependency;
     }
 
     @Data

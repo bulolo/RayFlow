@@ -12,6 +12,7 @@ import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.Tenant;
+import com.rayflow.server.model.enums.FlinkJarLoadTarget;
 import com.rayflow.server.model.enums.ResourceStatus;
 import io.minio.BucketExistsArgs;
 import io.minio.MakeBucketArgs;
@@ -50,8 +51,18 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         return buildTenantResourceQuery().list();
     }
 
-    public IPage<FlinkJarResource> pageCurrentTenantResources(Page<FlinkJarResource> page) {
-        return buildTenantResourceQuery().page(page);
+    public IPage<FlinkJarResource> pageCurrentTenantResources(Page<FlinkJarResource> page, String keyword) {
+        var query = buildTenantResourceQuery();
+        if (StringUtils.hasText(keyword)) {
+            String normalized = keyword.trim();
+            query.and(filter -> filter
+                    .like(FlinkJarResource::getResourceName, normalized)
+                    .or().like(FlinkJarResource::getResourceVersion, normalized)
+                    .or().like(FlinkJarResource::getCompatibleFlinkVersion, normalized)
+                    .or().like(FlinkJarResource::getStorageUri, normalized)
+                    .or().like(FlinkJarResource::getLoadTarget, normalized));
+        }
+        return query.page(page);
     }
 
     private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<FlinkJarResource> buildTenantResourceQuery() {
@@ -138,6 +149,12 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     }
 
     public List<String> resolveActiveStorageUrisForTenant(String dependencyRefs, Long tenantId) {
+        return resolveActiveResourcesForTenant(dependencyRefs, tenantId).stream()
+                .map(FlinkJarResource::getStorageUri)
+                .toList();
+    }
+
+    public List<FlinkJarResource> resolveActiveResourcesForTenant(String dependencyRefs, Long tenantId) {
         Set<Long> resourceIds = parseDependencyRefs(dependencyRefs);
         if (resourceIds.isEmpty()) {
             return List.of();
@@ -154,14 +171,36 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         if (resources.size() != resourceIds.size()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "依赖 JAR 资源不存在或未启用");
         }
-        Map<Long, String> uriById = new LinkedHashMap<>();
+        Map<Long, FlinkJarResource> resourceById = new LinkedHashMap<>();
         for (FlinkJarResource resource : resources) {
-            uriById.put(resource.getId(), resource.getStorageUri());
+            resourceById.put(resource.getId(), resource);
         }
         return resourceIds.stream()
-                .map(uriById::get)
-                .filter(StringUtils::hasText)
+                .map(resourceById::get)
                 .toList();
+    }
+
+    public void validateFlinkCompatibility(List<FlinkJarResource> resources, String runtimeVersion) {
+        for (FlinkJarResource resource : resources) {
+            if (!isCompatibleFlinkVersion(resource.getCompatibleFlinkVersion(), runtimeVersion)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "JAR 资源与 Flink " + runtimeVersion + " 不兼容: "
+                                + resource.getResourceName() + ":" + resource.getResourceVersion()
+                                + " (兼容范围 " + resource.getCompatibleFlinkVersion() + ")");
+            }
+        }
+    }
+
+    static boolean isCompatibleFlinkVersion(String compatible, String runtimeVersion) {
+        if (!StringUtils.hasText(compatible) || !StringUtils.hasText(runtimeVersion)) {
+            return false;
+        }
+        String expected = compatible.trim();
+        String runtime = runtimeVersion.trim();
+        if (expected.endsWith(".x")) {
+            return runtime.startsWith(expected.substring(0, expected.length() - 1));
+        }
+        return runtime.equals(expected) || runtime.startsWith(expected + ".");
     }
 
     private static Set<Long> parseDependencyRefs(String dependencyRefs) {
@@ -253,6 +292,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         if (!ResourceStatus.isActiveInactive(resource.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源状态不合法");
         }
+        normalizeLoadTarget(resource);
     }
 
     private static String stripJarVersion(String filename) {
@@ -339,6 +379,28 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         resource.setStatus(resource.getStatus().trim());
         if (!ResourceStatus.isActiveInactive(resource.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "资源状态不合法");
+        }
+        normalizeLoadTarget(resource);
+    }
+
+    private static void normalizeLoadTarget(FlinkJarResource resource) {
+        try {
+            FlinkJarLoadTarget target = FlinkJarLoadTarget.from(resource.getLoadTarget());
+            resource.setLoadTarget(target.name());
+            if (target != FlinkJarLoadTarget.PLUGIN) {
+                resource.setPluginDirectory(null);
+                return;
+            }
+            if (!StringUtils.hasText(resource.getPluginDirectory())) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "插件类型 JAR 必须配置插件目录");
+            }
+            String directory = resource.getPluginDirectory().trim();
+            if (!directory.matches("[A-Za-z0-9._-]+")) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "插件目录只能包含字母、数字、点、下划线和连字符");
+            }
+            resource.setPluginDirectory(directory);
+        } catch (IllegalArgumentException exception) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 加载位置不合法");
         }
     }
 

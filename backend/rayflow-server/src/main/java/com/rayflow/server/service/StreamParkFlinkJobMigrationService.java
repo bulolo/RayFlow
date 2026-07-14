@@ -7,9 +7,11 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.constants.BuiltinResourceNames;
+import com.rayflow.server.model.constants.PaimonCdcActions;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.NotificationChannel;
 import com.rayflow.server.model.entity.Variable;
 import com.rayflow.server.model.enums.FlinkJobStatus;
 import com.rayflow.server.model.enums.ResourceStatus;
@@ -34,6 +36,17 @@ public class StreamParkFlinkJobMigrationService {
     private static final Set<String> PAIMON_CATALOG_VARIABLES = Set.of("paimon-catalog", "paimon-prod-catalog");
     private static final String LEGACY_PAIMON_WAREHOUSE = "s3://lakedata/paimon";
     private static final String RAYFLOW_PAIMON_WAREHOUSE = "s3://lakedata/rayflow-paimon";
+    private static final String STREAM_PARK_ALERT_CHANNEL = "企业微信测试";
+    private static final Map<String, String> PLATFORM_DEPENDENCY_VERSIONS = Map.ofEntries(
+            Map.entry(BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE, BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION),
+            Map.entry(BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE, BuiltinResourceNames.PAIMON_FLINK_JAR_VERSION),
+            Map.entry(BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_RESOURCE, BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_VERSION),
+            Map.entry(BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
+            Map.entry(BuiltinResourceNames.POSTGRES_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
+            Map.entry(BuiltinResourceNames.MONGODB_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
+            Map.entry(BuiltinResourceNames.SQLSERVER_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
+            Map.entry(BuiltinResourceNames.KAFKA_CONNECTOR_JAR_RESOURCE, BuiltinResourceNames.KAFKA_CONNECTOR_JAR_VERSION),
+            Map.entry(BuiltinResourceNames.MYSQL_DRIVER_JAR_RESOURCE, BuiltinResourceNames.MYSQL_DRIVER_JAR_VERSION));
 
     private final FlinkJobMapper flinkJobMapper;
     private final FlinkClusterService flinkClusterService;
@@ -42,6 +55,7 @@ public class StreamParkFlinkJobMigrationService {
     private final StreamParkSourceRepository streamParkSourceRepository;
     private final ObjectMapper objectMapper;
     private final FlinkJarResourceService flinkJarResourceService;
+    private final NotificationChannelService notificationChannelService;
 
     @Transactional
     public FlinkJob migrate(String jobName, Long clusterId) {
@@ -53,12 +67,22 @@ public class StreamParkFlinkJobMigrationService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "在 StreamPark 中未找到作业: " + jobName);
         }
 
-        FlinkJob job = upsertJob(sourceJob, resolveClusterId(sourceJob, clusterId, tenantId), tenantId, userId);
+        FlinkJob job = upsertJob(
+                sourceJob,
+                resolveClusterId(sourceJob, clusterId, tenantId),
+                resolveAlertChannelId(tenantId),
+                tenantId,
+                userId);
         migrateVariablesForJob(sourceJob, tenantId);
         return job;
     }
 
-    private FlinkJob upsertJob(StreamParkSourceRepository.SourceJob sourceJob, Long clusterId, Long tenantId, Long userId) {
+    private FlinkJob upsertJob(
+            StreamParkSourceRepository.SourceJob sourceJob,
+            Long clusterId,
+            Long alertChannelId,
+            Long tenantId,
+            Long userId) {
         FlinkJob existing = flinkJobMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
                 .eq(FlinkJob::getJobName, sourceJob.getJobName())
                 .eq(FlinkJob::getTenantId, tenantId)
@@ -70,18 +94,25 @@ public class StreamParkFlinkJobMigrationService {
         job.setJobName(sourceJob.getJobName());
         job.setJobGroup(buildJobGroup(sourceJob.getJobName(), sourceJob.getTags()));
         job.setJobType(sqlJob ? "SQL" : "JAR");
-        job.setRuntimeMode("STREAMING");
+        job.setRuntimeMode(isBatchJob(sourceJob) ? "BATCH" : "STREAMING");
         job.setClusterId(clusterId);
         job.setContent(decodedSql);
         job.setSubmitType(sqlJob ? "SQL_GATEWAY" : "REST");
         job.setExecutionMode("standalone");
         job.setMainClass(sqlJob ? "com.rayflow.flink.sqlrunner.RayFlowSqlRunner" : sourceJob.getMainClass());
-        job.setArgs(sourceJob.getArgs());
+        job.setArgs(normalizePaimonActionArgs(sourceJob.getMainClass(), sourceJob.getArgs()));
+        if (!sqlJob && PAIMON_ACTION_MAIN_CLASS.equals(normalizeText(sourceJob.getMainClass()))) {
+            job.setJarUri(requirePlatformResource(
+                    BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE,
+                    BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION).getStorageUri());
+        }
         job.setFlinkConfig(buildFlinkConfig(sourceJob));
         job.setParallelism(sourceJob.getParallelism() != null ? sourceJob.getParallelism() : 1);
         job.setDependencyRefs(resolveDependencyRefsForMigration(sourceJob, sqlJob, job.getDependencyRefs()));
         job.setDescription(sourceJob.getDescription());
         job.setJobTags(buildJobTags(sourceJob.getTags()));
+        job.setAlertChannelId(alertChannelId);
+        job.setAlertRule("FAILED");
         job.setTenantId(tenantId);
 
         if (existing == null) {
@@ -98,23 +129,18 @@ public class StreamParkFlinkJobMigrationService {
             StreamParkSourceRepository.SourceJob sourceJob,
             boolean sqlJob,
             String existingDependencyRefs) {
-        if (sqlJob
-                || !"cdc".equals(buildJobGroup(sourceJob.getJobName(), sourceJob.getTags()))
-                || !PAIMON_ACTION_MAIN_CLASS.equals(sourceJob.getMainClass() == null ? null : sourceJob.getMainClass().trim())) {
+        boolean paimonAction = !sqlJob
+                && PAIMON_ACTION_MAIN_CLASS.equals(normalizeText(sourceJob.getMainClass()));
+        Set<String> desiredResourceNames = sqlJob
+                ? inferSqlDependencyNames(normalizeText(sourceJob.getDecodedSql()) + "\n"
+                        + normalizeText(sourceJob.getDependency()) + "\n"
+                        + normalizeText(sourceJob.getSqlDependency()))
+                : new LinkedHashSet<>();
+        if (!sqlJob && !paimonAction) {
             return existingDependencyRefs;
         }
 
-        FlinkJarResource resource = flinkJarResourceService.getOne(
-                new LambdaQueryWrapper<FlinkJarResource>()
-                        .eq(FlinkJarResource::getResourceScope, "PLATFORM")
-                        .eq(FlinkJarResource::getResourceName, BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE)
-                        .eq(FlinkJarResource::getResourceVersion, BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION)
-                        .eq(FlinkJarResource::getStatus, ResourceStatus.ACTIVE.value())
-                        .last("LIMIT 1"));
-        if (resource == null) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon Flink Action JAR 资源不存在或未启用");
-        }
-
+        Map<String, FlinkJarResource> platformResources = loadPlatformDependencyResources();
         Set<String> dependencyRefs = new LinkedHashSet<>();
         if (StringUtils.hasText(existingDependencyRefs)) {
             for (String dependencyRef : existingDependencyRefs.split(",")) {
@@ -124,8 +150,134 @@ public class StreamParkFlinkJobMigrationService {
                 }
             }
         }
-        dependencyRefs.add(String.valueOf(resource.getId()));
+        platformResources.values().stream()
+                .map(FlinkJarResource::getId)
+                .map(String::valueOf)
+                .forEach(dependencyRefs::remove);
+
+        if (sqlJob) {
+            desiredResourceNames.forEach(name -> dependencyRefs.add(String.valueOf(
+                    requirePlatformResource(platformResources, name).getId())));
+            return String.join(",", dependencyRefs);
+        }
+
+        desiredResourceNames.add(BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE);
+        String args = normalizeText(sourceJob.getArgs());
+        PaimonCdcActions.ConnectorDependency connector = PaimonCdcActions.resolve(args);
+        if (connector == null && PaimonCdcActions.looksLikeCdcAction(args)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "不支持的 Paimon CDC Action: " + PaimonCdcActions.actionName(args));
+        }
+        if (connector != null) {
+            desiredResourceNames.add(BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_RESOURCE);
+            desiredResourceNames.add(connector.resourceName());
+            if (connector.mysqlDriverRequired()) {
+                desiredResourceNames.add(BuiltinResourceNames.MYSQL_DRIVER_JAR_RESOURCE);
+            }
+        }
+        desiredResourceNames.forEach(name -> dependencyRefs.add(String.valueOf(
+                requirePlatformResource(platformResources, name).getId())));
         return String.join(",", dependencyRefs);
+    }
+
+    static Set<String> inferSqlDependencyNames(String sql) {
+        String normalized = normalizeText(sql).toLowerCase(java.util.Locale.ROOT);
+        Set<String> names = new LinkedHashSet<>();
+        if (normalized.contains("paimon")) {
+            names.add(BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE);
+        }
+        addSqlConnectorDependency(normalized, "mysql-cdc", BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE, names);
+        if (names.contains(BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE)) {
+            names.add(BuiltinResourceNames.MYSQL_DRIVER_JAR_RESOURCE);
+        }
+        addSqlConnectorDependency(normalized, "postgres-cdc", BuiltinResourceNames.POSTGRES_CDC_JAR_RESOURCE, names);
+        addSqlConnectorDependency(normalized, "mongodb-cdc", BuiltinResourceNames.MONGODB_CDC_JAR_RESOURCE, names);
+        addSqlConnectorDependency(normalized, "sqlserver-cdc", BuiltinResourceNames.SQLSERVER_CDC_JAR_RESOURCE, names);
+        if (normalized.contains("'kafka'") || normalized.contains("\"kafka\"")
+                || normalized.contains("upsert-kafka")
+                || normalized.contains("flink-sql-connector-kafka")
+                || normalized.contains("connector-kafka")) {
+            names.add(BuiltinResourceNames.KAFKA_CONNECTOR_JAR_RESOURCE);
+        }
+        return names;
+    }
+
+    private static void addSqlConnectorDependency(
+            String normalizedSql, String connector, String resourceName, Set<String> names) {
+        if (normalizedSql.contains(connector)) {
+            names.add(resourceName);
+        }
+    }
+
+    private Map<String, FlinkJarResource> loadPlatformDependencyResources() {
+        Map<String, FlinkJarResource> resources = new HashMap<>();
+        for (FlinkJarResource resource : flinkJarResourceService.list(
+                new LambdaQueryWrapper<FlinkJarResource>()
+                        .eq(FlinkJarResource::getResourceScope, "PLATFORM")
+                        .eq(FlinkJarResource::getStatus, ResourceStatus.ACTIVE.value())
+                        .in(FlinkJarResource::getResourceName, PLATFORM_DEPENDENCY_VERSIONS.keySet()))) {
+            if (PLATFORM_DEPENDENCY_VERSIONS.get(resource.getResourceName()).equals(resource.getResourceVersion())) {
+                resources.put(resource.getResourceName(), resource);
+            }
+        }
+        return resources;
+    }
+
+    private FlinkJarResource requirePlatformResource(
+            Map<String, FlinkJarResource> resources, String resourceName) {
+        FlinkJarResource resource = resources.get(resourceName);
+        if (resource == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "平台 JAR 资源不存在或未启用: " + resourceName + ":"
+                            + PLATFORM_DEPENDENCY_VERSIONS.get(resourceName));
+        }
+        return resource;
+    }
+
+    private FlinkJarResource requirePlatformResource(String resourceName, String resourceVersion) {
+        FlinkJarResource resource = findPlatformResource(resourceName, resourceVersion);
+        if (resource == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "平台 JAR 资源不存在或未启用: " + resourceName + ":" + resourceVersion);
+        }
+        return resource;
+    }
+
+    private FlinkJarResource findPlatformResource(String resourceName, String resourceVersion) {
+        return flinkJarResourceService.getOne(
+                new LambdaQueryWrapper<FlinkJarResource>()
+                        .eq(FlinkJarResource::getResourceScope, "PLATFORM")
+                        .eq(FlinkJarResource::getResourceName, resourceName)
+                        .eq(FlinkJarResource::getResourceVersion, resourceVersion)
+                        .eq(FlinkJarResource::getStatus, ResourceStatus.ACTIVE.value())
+                        .last("LIMIT 1"));
+    }
+
+    static String normalizePaimonActionArgs(String mainClass, String args) {
+        if (!PAIMON_ACTION_MAIN_CLASS.equals(normalizeText(mainClass)) || args == null) {
+            return args;
+        }
+        return args.replace(LEGACY_PAIMON_WAREHOUSE, RAYFLOW_PAIMON_WAREHOUSE);
+    }
+
+    private static String normalizeText(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    Long resolveAlertChannelId(Long tenantId) {
+        NotificationChannel channel = notificationChannelService.getOne(
+                new LambdaQueryWrapper<NotificationChannel>()
+                        .eq(NotificationChannel::getTenantId, tenantId)
+                        .eq(NotificationChannel::getName, STREAM_PARK_ALERT_CHANNEL)
+                        .eq(NotificationChannel::getType, "wecom")
+                        .eq(NotificationChannel::getEnabled, 1)
+                        .last("LIMIT 1"));
+        if (channel == null) {
+            throw new BusinessException(
+                    ResultCode.BAD_REQUEST.getCode(),
+                    "目标工作空间缺少已启用的企业微信测试告警渠道，请先执行 make setup-dev");
+        }
+        return channel.getId();
     }
 
     private Long resolveClusterId(StreamParkSourceRepository.SourceJob sourceJob, Long requestedClusterId, Long tenantId) {
@@ -165,7 +317,7 @@ public class StreamParkFlinkJobMigrationService {
         }
     }
 
-    private boolean isBatchJob(StreamParkSourceRepository.SourceJob sourceJob) {
+    boolean isBatchJob(StreamParkSourceRepository.SourceJob sourceJob) {
         if (!StringUtils.hasText(sourceJob.getTags())) {
             return false;
         }
@@ -257,14 +409,19 @@ public class StreamParkFlinkJobMigrationService {
                     .eq(Variable::getTenantId, tenantId)
                     .last("LIMIT 1")
                     .one();
+            String variableValue = normalizeMigratedVariableValue(
+                    variable.getVariableName(), variable.getVariableValue());
             if (existing == null) {
                 Variable target = new Variable();
                 target.setVariableName(variable.getVariableName());
-                target.setVariableValue(normalizeMigratedVariableValue(
-                        variable.getVariableName(), variable.getVariableValue()));
+                target.setVariableValue(variableValue);
                 target.setDescription(variable.getDescription());
                 target.setTenantId(tenantId);
                 variableService.save(target);
+            } else {
+                existing.setVariableValue(variableValue);
+                existing.setDescription(variable.getDescription());
+                variableService.updateById(existing);
             }
         }
     }

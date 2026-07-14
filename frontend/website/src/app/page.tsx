@@ -214,9 +214,9 @@ export default function Home() {
       cmd: 'make setup-flink-paimon',
       output: [
         '➤ [CLI] Resolving version dependency matrix...',
-        '➤ Target Matrix Line: Flink 2.2.1 ➔ Paimon 1.4.2 ➔ Flink CDC 3.5.0',
+        '➤ Target Matrix Line: Flink 2.2.1 ➔ Paimon 1.4.2 ➔ Flink CDC 3.6.0-2.2',
         '➤ Fetching remote Maven artifacts (retrying secondary mirrors)...',
-        '✔ [CLI] Loaded paimon-flink-2.2-runtime-1.4.2.jar (42.1MB)',
+        '✔ [CLI] Loaded paimon-flink-2.2-1.4.2.jar',
         '✔ [CLI] Loaded flink-sql-connector-kafka-5.0.0-2.2.jar (11.5MB)',
         '✔ Target libs compiled to deploy/docker/flink/custom-lib/rayflow.',
       ],

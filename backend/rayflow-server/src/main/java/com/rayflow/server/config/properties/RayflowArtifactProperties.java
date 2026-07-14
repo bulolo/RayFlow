@@ -10,6 +10,7 @@ public record RayflowArtifactProperties(S3 s3) {
             String accessKey,
             String secretKey,
             String bucket,
+            String lakeBucket,
             String region,
             boolean pathStyle
     ) {

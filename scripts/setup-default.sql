@@ -212,3 +212,399 @@ WHERE NOT EXISTS (
   WHERE cluster_name = 'k8s'
     AND tenant_id = :default_tenant_id
 );
+
+-- ------------------------------------------------------------------------------
+-- Learning / K8s Application SQL 示例
+-- 首次运行前需要在界面发布版本，由 RayFlow 构建并推送作业镜像。
+-- ------------------------------------------------------------------------------
+
+-- 迁移早期示例名称，作业名只表达用途，不暴露 DataGen 实现细节。
+UPDATE rf_flink_job
+SET job_name = 'k8s-sql-stream-demo',
+    updated_at = CURRENT_TIMESTAMP
+WHERE tenant_id = :default_tenant_id
+  AND job_name = 'learning-k8s-sql-datagen'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_job existing
+    WHERE existing.tenant_id = :default_tenant_id
+      AND existing.job_name = 'k8s-sql-stream-demo'
+  );
+
+UPDATE rf_flink_job
+SET job_name = 'k8s-sql-batch-demo',
+    updated_at = CURRENT_TIMESTAMP
+WHERE tenant_id = :default_tenant_id
+  AND job_name = 'learning-k8s-sql-datagen-batch'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_job existing
+    WHERE existing.tenant_id = :default_tenant_id
+      AND existing.job_name = 'k8s-sql-batch-demo'
+  );
+
+UPDATE rf_flink_job
+SET
+  job_group = 'learning/k8s',
+  job_type = 'SQL',
+  runtime_mode = 'STREAMING',
+  submit_type = 'K8S_APPLICATION',
+  execution_mode = 'k8s-application',
+  cluster_id = (
+    SELECT id
+    FROM rf_flink_cluster
+    WHERE cluster_name = 'k8s'
+      AND tenant_id = :default_tenant_id
+      AND deleted = 0
+    ORDER BY id
+    LIMIT 1
+  ),
+  status = 'CREATED',
+  publish_status = 'UNPUBLISHED',
+  content = $job$
+-- K8s 流任务示例：random DataGen 是无限数据源，会持续生成数据，不会自行结束。
+CREATE TEMPORARY TABLE k8s_learning_source (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '100',
+  'fields.id.kind' = 'random',
+  'fields.id.min' = '1',
+  'fields.id.max' = '1000000',
+  'fields.name.length' = '8'
+);
+
+CREATE TEMPORARY TABLE k8s_learning_sink (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO k8s_learning_sink
+SELECT id, name
+FROM k8s_learning_source;
+$job$,
+  main_class = 'com.rayflow.flink.sqlrunner.RayFlowSqlRunner',
+  args = '',
+  flink_config = $config$
+{
+  "pipeline.name": "k8s-sql-stream-demo",
+  "execution.checkpointing.interval": "30s"
+}
+$config$,
+  parallelism = 1,
+  savepoint_path = NULL,
+  application_image = NULL,
+  jar_uri = NULL,
+  dependency_refs = NULL,
+  description = 'K8s SQL 流任务示例：持续生成随机数据并写入 BlackHole。',
+  job_tags = 'learning,k8s,sql,streaming,demo',
+  alert_channel_id = (
+    SELECT id
+    FROM rf_notification_channel
+    WHERE tenant_id = :default_tenant_id
+      AND name = '站内通知'
+      AND type = 'inapp'
+      AND deleted = 0
+    ORDER BY id
+    LIMIT 1
+  ),
+  alert_rule = 'FAILED',
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE tenant_id = :default_tenant_id
+  AND job_name = 'k8s-sql-stream-demo'
+  AND (
+    deleted <> 0
+    OR content LIKE '%''fields.id.kind'' = ''sequence''%'
+    OR content NOT LIKE '%K8s 流任务示例%'
+    OR flink_config LIKE '%learning-k8s-sql-datagen%'
+    OR description = '学习示例 - K8s Application SQL：发布时构建作业镜像，通过 Flink Kubernetes Operator 运行 Datagen 流任务。'
+  );
+
+INSERT INTO rf_flink_job (
+  job_name,
+  job_group,
+  job_type,
+  runtime_mode,
+  submit_type,
+  execution_mode,
+  cluster_id,
+  status,
+  publish_status,
+  content,
+  main_class,
+  args,
+  flink_config,
+  parallelism,
+  description,
+  job_tags,
+  alert_channel_id,
+  alert_rule,
+  tenant_id,
+  created_by
+)
+SELECT
+  'k8s-sql-stream-demo',
+  'learning/k8s',
+  'SQL',
+  'STREAMING',
+  'K8S_APPLICATION',
+  'k8s-application',
+  (
+    SELECT id
+    FROM rf_flink_cluster
+    WHERE cluster_name = 'k8s'
+      AND tenant_id = :default_tenant_id
+      AND deleted = 0
+    ORDER BY id
+    LIMIT 1
+  ),
+  'CREATED',
+  'UNPUBLISHED',
+  $job$
+-- K8s 流任务示例：random DataGen 是无限数据源，会持续生成数据，不会自行结束。
+CREATE TEMPORARY TABLE k8s_learning_source (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '100',
+  'fields.id.kind' = 'random',
+  'fields.id.min' = '1',
+  'fields.id.max' = '1000000',
+  'fields.name.length' = '8'
+);
+
+CREATE TEMPORARY TABLE k8s_learning_sink (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO k8s_learning_sink
+SELECT id, name
+FROM k8s_learning_source;
+$job$,
+  'com.rayflow.flink.sqlrunner.RayFlowSqlRunner',
+  '',
+  $config$
+{
+  "pipeline.name": "k8s-sql-stream-demo",
+  "execution.checkpointing.interval": "30s"
+}
+$config$,
+  1,
+  'K8s SQL 流任务示例：持续生成随机数据并写入 BlackHole。',
+  'learning,k8s,sql,streaming,demo',
+  (
+    SELECT id
+    FROM rf_notification_channel
+    WHERE tenant_id = :default_tenant_id
+      AND name = '站内通知'
+      AND type = 'inapp'
+      AND deleted = 0
+    ORDER BY id
+    LIMIT 1
+  ),
+  'FAILED',
+  :default_tenant_id,
+  (
+    SELECT id
+    FROM rf_user
+    WHERE username = 'admin@rayflow.cn'
+      AND deleted = 0
+    ORDER BY id
+    LIMIT 1
+  )
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_flink_job
+  WHERE tenant_id = :default_tenant_id
+    AND job_name = 'k8s-sql-stream-demo'
+);
+
+-- 有限 DataGen 批任务：生成固定数量的数据后正常结束。
+UPDATE rf_flink_job
+SET
+  job_group = 'learning/k8s',
+  job_type = 'SQL',
+  runtime_mode = 'BATCH',
+  submit_type = 'K8S_APPLICATION',
+  execution_mode = 'k8s-application',
+  cluster_id = (
+    SELECT id
+    FROM rf_flink_cluster
+    WHERE cluster_name = 'k8s'
+      AND tenant_id = :default_tenant_id
+      AND deleted = 0
+    ORDER BY id
+    LIMIT 1
+  ),
+  status = 'CREATED',
+  publish_status = 'UNPUBLISHED',
+  content = $job$
+-- K8s 批任务示例：number-of-rows 限制总量为 10,000 条，处理完成后任务会正常结束。
+CREATE TEMPORARY TABLE k8s_learning_batch_source (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'datagen',
+  'number-of-rows' = '10000',
+  'fields.id.kind' = 'sequence',
+  'fields.id.start' = '1',
+  'fields.id.end' = '10000',
+  'fields.name.length' = '8'
+);
+
+CREATE TEMPORARY TABLE k8s_learning_batch_sink (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO k8s_learning_batch_sink
+SELECT id, name
+FROM k8s_learning_batch_source;
+$job$,
+  main_class = 'com.rayflow.flink.sqlrunner.RayFlowSqlRunner',
+  args = '',
+  flink_config = $config$
+{
+  "pipeline.name": "k8s-sql-batch-demo"
+}
+$config$,
+  parallelism = 1,
+  savepoint_path = NULL,
+  application_image = NULL,
+  jar_uri = NULL,
+  dependency_refs = NULL,
+  description = 'K8s SQL 批任务示例：生成 10,000 条数据并写入 BlackHole，完成后自动结束。',
+  job_tags = 'learning,k8s,sql,batch,demo',
+  alert_channel_id = (
+    SELECT id
+    FROM rf_notification_channel
+    WHERE tenant_id = :default_tenant_id
+      AND name = '站内通知'
+      AND type = 'inapp'
+      AND deleted = 0
+    ORDER BY id
+    LIMIT 1
+  ),
+  alert_rule = 'FAILED',
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE tenant_id = :default_tenant_id
+  AND job_name = 'k8s-sql-batch-demo'
+  AND (
+    deleted <> 0
+    OR content NOT LIKE '%K8s 批任务示例%'
+    OR flink_config LIKE '%learning-k8s-sql-datagen-batch%'
+    OR description = '学习示例 - K8s Application SQL：使用有限 DataGen 生成 10,000 条数据，处理完成后批任务正常结束。'
+  );
+
+INSERT INTO rf_flink_job (
+  job_name,
+  job_group,
+  job_type,
+  runtime_mode,
+  submit_type,
+  execution_mode,
+  cluster_id,
+  status,
+  publish_status,
+  content,
+  main_class,
+  args,
+  flink_config,
+  parallelism,
+  description,
+  job_tags,
+  alert_channel_id,
+  alert_rule,
+  tenant_id,
+  created_by
+)
+SELECT
+  'k8s-sql-batch-demo',
+  'learning/k8s',
+  'SQL',
+  'BATCH',
+  'K8S_APPLICATION',
+  'k8s-application',
+  (
+    SELECT id
+    FROM rf_flink_cluster
+    WHERE cluster_name = 'k8s'
+      AND tenant_id = :default_tenant_id
+      AND deleted = 0
+    ORDER BY id
+    LIMIT 1
+  ),
+  'CREATED',
+  'UNPUBLISHED',
+  $job$
+-- K8s 批任务示例：number-of-rows 限制总量为 10,000 条，处理完成后任务会正常结束。
+CREATE TEMPORARY TABLE k8s_learning_batch_source (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'datagen',
+  'number-of-rows' = '10000',
+  'fields.id.kind' = 'sequence',
+  'fields.id.start' = '1',
+  'fields.id.end' = '10000',
+  'fields.name.length' = '8'
+);
+
+CREATE TEMPORARY TABLE k8s_learning_batch_sink (
+  id BIGINT,
+  name STRING
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO k8s_learning_batch_sink
+SELECT id, name
+FROM k8s_learning_batch_source;
+$job$,
+  'com.rayflow.flink.sqlrunner.RayFlowSqlRunner',
+  '',
+  $config$
+{
+  "pipeline.name": "k8s-sql-batch-demo"
+}
+$config$,
+  1,
+  'K8s SQL 批任务示例：生成 10,000 条数据并写入 BlackHole，完成后自动结束。',
+  'learning,k8s,sql,batch,demo',
+  (
+    SELECT id
+    FROM rf_notification_channel
+    WHERE tenant_id = :default_tenant_id
+      AND name = '站内通知'
+      AND type = 'inapp'
+      AND deleted = 0
+    ORDER BY id
+    LIMIT 1
+  ),
+  'FAILED',
+  :default_tenant_id,
+  (
+    SELECT id
+    FROM rf_user
+    WHERE username = 'admin@rayflow.cn'
+      AND deleted = 0
+    ORDER BY id
+    LIMIT 1
+  )
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_flink_job
+  WHERE tenant_id = :default_tenant_id
+    AND job_name = 'k8s-sql-batch-demo'
+);

@@ -32,6 +32,7 @@ public final class FlinkClusterConverter {
         cluster.setDefaultTaskSlots(request.getDefaultTaskSlots());
         cluster.setCheckpointDir(request.getCheckpointDir());
         cluster.setSavepointDir(request.getSavepointDir());
+        cluster.setJarBaseline(request.getJarBaseline());
         cluster.setDescription(request.getDescription());
         cluster.setStatus(request.getStatus() == null ? ResourceStatus.UNREACHABLE.value() : request.getStatus());
         return cluster;

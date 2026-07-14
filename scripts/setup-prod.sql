@@ -265,6 +265,7 @@ WHERE NOT EXISTS (
 
 -- ------------------------------------------------------------------------------
 -- 生产 Standalone Session 运行时
+-- jar_baseline=RAYFLOW_MANAGED 是部署约定，不会触发 RayFlow 远程复制文件。
 -- ------------------------------------------------------------------------------
 
 UPDATE rf_flink_cluster
@@ -276,6 +277,7 @@ SET
   gateway_status = 'NOT_CONFIGURED',
   status = 'RUNNING',
   flink_version = :'flink_version',
+  jar_baseline = 'RAYFLOW_MANAGED',
   namespace_name = NULL,
   service_account = NULL,
   image = NULL,
@@ -300,6 +302,7 @@ INSERT INTO rf_flink_cluster (
   gateway_status,
   status,
   flink_version,
+  jar_baseline,
   cluster_scope,
   description,
   tenant_id
@@ -313,6 +316,7 @@ SELECT
   'NOT_CONFIGURED',
   'RUNNING',
   :'flink_version',
+  'RAYFLOW_MANAGED',
   'TENANT',
   'make setup-prod 初始化的生产 Standalone Session 运行时',
   :prod_tenant_id

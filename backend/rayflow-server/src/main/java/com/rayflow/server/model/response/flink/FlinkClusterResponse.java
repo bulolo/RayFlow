@@ -39,6 +39,7 @@ public class FlinkClusterResponse {
     private Integer defaultTaskSlots;
     private String checkpointDir;
     private String savepointDir;
+    private String jarBaseline;
     private String clusterScope;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -70,6 +71,7 @@ public class FlinkClusterResponse {
                 .defaultTaskSlots(cluster.getDefaultTaskSlots())
                 .checkpointDir(cluster.getCheckpointDir())
                 .savepointDir(cluster.getSavepointDir())
+                .jarBaseline(cluster.getJarBaseline())
                 .clusterScope(cluster.getClusterScope())
                 .createdAt(cluster.getCreatedAt())
                 .updatedAt(cluster.getUpdatedAt())

@@ -24,6 +24,24 @@ from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 REPORT_PATH = ROOT_DIR / "tmp" / "streampark-job-migration-report.json"
+RUNTIME_MANIFEST_PATH = (
+    ROOT_DIR / "backend" / "rayflow-server" / "src" / "main" / "resources"
+    / "flink-runtime-manifest.properties"
+)
+
+
+def load_runtime_manifest() -> dict[str, str]:
+    values: dict[str, str] = {}
+    for line in RUNTIME_MANIFEST_PATH.read_text(encoding="utf-8").splitlines():
+        normalized = line.strip()
+        if not normalized or normalized.startswith("#") or "=" not in normalized:
+            continue
+        key, value = normalized.split("=", 1)
+        values[key.strip()] = value.strip()
+    return values
+
+
+RUNTIME_MANIFEST = load_runtime_manifest()
 
 DEFAULT_STREAMPARK_HOST = "192.168.103.113"
 DEFAULT_STREAMPARK_PORT = "3306"
@@ -37,6 +55,27 @@ IGNORED_FLINK_CONFIG_KEYS = {
 PAIMON_CATALOG_VARIABLES = {"paimon-catalog", "paimon-prod-catalog"}
 LEGACY_PAIMON_WAREHOUSE = "s3://lakedata/paimon"
 RAYFLOW_PAIMON_WAREHOUSE = "s3://lakedata/rayflow-paimon"
+PAIMON_ACTION_MAIN_CLASS = "org.apache.paimon.flink.action.FlinkActions"
+PLATFORM_JAR_VERSIONS = {
+    "paimon-flink": RUNTIME_MANIFEST["paimon.version"],
+    "paimon-flink-cdc": RUNTIME_MANIFEST["paimon.version"],
+    "paimon-flink-action": RUNTIME_MANIFEST["paimon.version"],
+    "flink-sql-connector-mysql-cdc": RUNTIME_MANIFEST["flink-cdc.version"],
+    "flink-sql-connector-postgres-cdc": RUNTIME_MANIFEST["flink-cdc.version"],
+    "flink-sql-connector-mongodb-cdc": RUNTIME_MANIFEST["flink-cdc.version"],
+    "flink-sql-connector-sqlserver-cdc": RUNTIME_MANIFEST["flink-cdc.version"],
+    "flink-sql-connector-kafka": RUNTIME_MANIFEST["flink-kafka.version"],
+    "mysql-connector-java": RUNTIME_MANIFEST["mysql-driver.version"],
+}
+PAIMON_CDC_CONNECTORS = {
+    "mysql_sync_database": ("flink-sql-connector-mysql-cdc", True),
+    "mysql_sync_table": ("flink-sql-connector-mysql-cdc", True),
+    "mongodb_sync_database": ("flink-sql-connector-mongodb-cdc", False),
+    "mongodb_sync_table": ("flink-sql-connector-mongodb-cdc", False),
+    "postgres_sync_table": ("flink-sql-connector-postgres-cdc", False),
+    "kafka_sync_database": ("flink-sql-connector-kafka", False),
+    "kafka_sync_table": ("flink-sql-connector-kafka", False),
+}
 
 
 @dataclass
@@ -75,6 +114,13 @@ class TargetContext:
     cluster_id: int
     jar_cluster_id: int
     created_by: int | None
+    alert_channel_id: int
+
+
+@dataclass(frozen=True)
+class PlatformJarResource:
+    resource_id: int
+    storage_uri: str
 
 
 def env(name: str, default: str | None = None) -> str:
@@ -374,12 +420,26 @@ def resolve_target_context() -> TargetContext:
     if os.getenv("TARGET_USER_ID"):
         created_by = int(os.getenv("TARGET_USER_ID", "0"))
 
+    alert_channel_name = env("TARGET_ALERT_CHANNEL_NAME", "企业微信测试")
+    alert_channel_rows = psql_query(
+        "SELECT id FROM rf_notification_channel "
+        f"WHERE deleted = 0 AND enabled = 1 AND tenant_id = {tenant_id} "
+        f"AND type = 'wecom' AND name = {sql_literal(alert_channel_name)} "
+        "ORDER BY id LIMIT 1"
+    )
+    if not alert_channel_rows:
+        raise SystemExit(
+            f"Target alert channel not found or disabled: {alert_channel_name}. "
+            "Run make setup-dev first or set TARGET_ALERT_CHANNEL_NAME."
+        )
+
     return TargetContext(
         tenant_id=tenant_id,
         tenant_slug=tenant_slug,
         cluster_id=cluster_id,
         jar_cluster_id=jar_cluster_id,
         created_by=created_by,
+        alert_channel_id=int(alert_channel_rows[0]["id"]),
     )
 
 
@@ -416,6 +476,17 @@ def existing_jobs(context: TargetContext, names: list[str]) -> dict[str, int]:
     return {row["job_name"]: int(row["id"]) for row in rows}
 
 
+def existing_job_dependency_refs(context: TargetContext, names: list[str]) -> dict[str, str]:
+    if not names:
+        return {}
+    values = ",".join(sql_literal(name) for name in names)
+    rows = psql_query(
+        "SELECT job_name, COALESCE(dependency_refs, '') AS dependency_refs FROM rf_flink_job "
+        f"WHERE deleted = 0 AND tenant_id = {context.tenant_id} AND job_name IN ({values})"
+    )
+    return {row["job_name"]: row["dependency_refs"] for row in rows}
+
+
 def existing_variables(context: TargetContext, names: list[str]) -> dict[str, int]:
     if not names:
         return {}
@@ -425,6 +496,126 @@ def existing_variables(context: TargetContext, names: list[str]) -> dict[str, in
         f"WHERE deleted = 0 AND tenant_id = {context.tenant_id} AND variable_name IN ({values})"
     )
     return {row["variable_name"]: int(row["id"]) for row in rows}
+
+
+def is_paimon_action_job(job: SourceJob) -> bool:
+    return target_job_type(job) == "JAR" and job.main_class.strip() == PAIMON_ACTION_MAIN_CLASS
+
+
+def resolve_platform_jar_resources(jobs: list[SourceJob]) -> dict[str, PlatformJarResource]:
+    required: set[str] = set()
+    reconcile_managed_dependencies = False
+    for job in jobs:
+        if is_paimon_action_job(job):
+            reconcile_managed_dependencies = True
+            required.update(paimon_action_dependency_names(job))
+            required.add("paimon-flink-action")
+        elif target_job_type(job) == "SQL":
+            reconcile_managed_dependencies = True
+            required.update(sql_job_dependency_names(job))
+    if not reconcile_managed_dependencies:
+        return {}
+    names = ",".join(sql_literal(name) for name in PLATFORM_JAR_VERSIONS)
+    rows = psql_query(
+        "SELECT id, resource_name, resource_version, storage_uri FROM rf_flink_jar_resource "
+        "WHERE deleted = 0 AND status = 'ACTIVE' AND resource_scope = 'PLATFORM' "
+        f"AND resource_name IN ({names})"
+    )
+    resources = {
+        row["resource_name"]: PlatformJarResource(int(row["id"]), row["storage_uri"])
+        for row in rows
+        if PLATFORM_JAR_VERSIONS.get(row["resource_name"]) == row["resource_version"]
+    }
+    missing = sorted(required - resources.keys())
+    if missing:
+        raise SystemExit(
+            "Missing active platform JAR resources: " + ", ".join(missing)
+            + ". Run make init-system-artifacts first."
+        )
+    return resources
+
+
+def normalize_paimon_action_args(args: str) -> str:
+    return args.replace(LEGACY_PAIMON_WAREHOUSE, RAYFLOW_PAIMON_WAREHOUSE)
+
+
+def paimon_action_connector_resource(action: str) -> str | None:
+    dependency = PAIMON_CDC_CONNECTORS.get(action)
+    if dependency is None and re.match(r"^(mysql|mongodb|postgres|kafka)_sync_", action):
+        raise SystemExit(f"Unsupported Paimon CDC action: {action}")
+    return dependency[0] if dependency else None
+
+
+def paimon_action_requires_mysql_driver(action: str) -> bool:
+    dependency = PAIMON_CDC_CONNECTORS.get(action)
+    return bool(dependency and dependency[1])
+
+
+def paimon_action_dependency_names(job: SourceJob) -> list[str]:
+    action = normalize_paimon_action_args(job.args).split(maxsplit=1)[0] if job.args.strip() else ""
+    names = ["paimon-flink"]
+    connector = paimon_action_connector_resource(action)
+    if connector:
+        names.append("paimon-flink-cdc")
+        names.append(connector)
+    if paimon_action_requires_mysql_driver(action):
+        names.append("mysql-connector-java")
+    return names
+
+
+def sql_dependency_names(sql: str) -> list[str]:
+    normalized = (sql or "").lower()
+    names: list[str] = []
+
+    def add(name: str) -> None:
+        if name not in names:
+            names.append(name)
+
+    if "paimon" in normalized:
+        add("paimon-flink")
+    if "mysql-cdc" in normalized:
+        add("flink-sql-connector-mysql-cdc")
+        add("mysql-connector-java")
+    if "postgres-cdc" in normalized:
+        add("flink-sql-connector-postgres-cdc")
+    if "mongodb-cdc" in normalized:
+        add("flink-sql-connector-mongodb-cdc")
+    if "sqlserver-cdc" in normalized:
+        add("flink-sql-connector-sqlserver-cdc")
+    if ("'kafka'" in normalized or '"kafka"' in normalized or "upsert-kafka" in normalized
+            or "flink-sql-connector-kafka" in normalized or "connector-kafka" in normalized):
+        add("flink-sql-connector-kafka")
+    return names
+
+
+def sql_job_dependency_names(job: SourceJob) -> list[str]:
+    return sql_dependency_names("\n".join((
+        job.decoded_sql or "",
+        job.app_dependency or "",
+        job.sql_dependency or "",
+    )))
+
+
+def job_dependencies(
+    job: SourceJob,
+    resources: dict[str, PlatformJarResource],
+    existing_refs: str = "",
+) -> str | None:
+    if is_paimon_action_job(job):
+        names = paimon_action_dependency_names(job)
+    elif target_job_type(job) == "SQL":
+        names = sql_job_dependency_names(job)
+    else:
+        return existing_refs or None
+
+    managed_ids = {str(resource.resource_id) for resource in resources.values()}
+    refs = [
+        ref.strip()
+        for ref in (existing_refs or "").split(",")
+        if ref.strip() and ref.strip() not in managed_ids
+    ]
+    refs.extend(str(resources[name].resource_id) for name in names)
+    return ",".join(dict.fromkeys(refs)) or None
 
 
 def build_description(job: SourceJob) -> str:
@@ -489,13 +680,16 @@ def parse_dynamic_properties(raw: str) -> dict[str, str]:
     return config
 
 
-def build_flink_config(job: SourceJob) -> str:
+def build_flink_config(job: SourceJob, k8s_application: bool = False) -> str:
     config: dict[str, Any] = {}
     config.update(parse_json_object(job.options, "options"))
     config.update(parse_json_object(job.hot_params, "hot_params"))
     config.update(parse_dynamic_properties(job.dynamic_properties))
     for key in IGNORED_FLINK_CONFIG_KEYS:
         config.pop(key, None)
+    if k8s_application:
+        config.pop("state.checkpoints.dir", None)
+        config.pop("state.savepoints.dir", None)
     if "pipeline.name" not in config:
         config["pipeline.name"] = job.job_name
     return json.dumps(config, ensure_ascii=False, indent=2, sort_keys=True)
@@ -522,9 +716,11 @@ def build_upsert_sql(
     variables: list[SourceVariable],
     context: TargetContext,
     existing: dict[str, int],
+    existing_dependency_refs: dict[str, str],
     existing_variable_rows: dict[str, int],
     on_conflict: str,
     source_tag: str,
+    platform_resources: dict[str, PlatformJarResource],
 ) -> str:
     submit_type = env("TARGET_SUBMIT_TYPE", "SQL_GATEWAY")
     execution_mode = env("TARGET_EXECUTION_MODE", "standalone")
@@ -566,6 +762,15 @@ def build_upsert_sql(
         runtime = target_job_runtime(job, context, runtime_mode, submit_type, execution_mode)
         job_type = runtime["job_type"]
         job_main_class = job.main_class if job_type == "JAR" else main_class
+        paimon_action = is_paimon_action_job(job)
+        job_args = normalize_paimon_action_args(job.args) if paimon_action else job.args
+        jar_uri = platform_resources["paimon-flink-action"].storage_uri if paimon_action else None
+        dependency_refs = job_dependencies(
+            job,
+            platform_resources,
+            existing_dependency_refs.get(job.job_name, ""),
+        )
+        k8s_application = runtime["submit_type"] == "K8S_APPLICATION"
         common = {
             "job_name": job.job_name,
             "job_group": job_group,
@@ -577,12 +782,16 @@ def build_upsert_sql(
             "status": "CREATED",
             "content": job.decoded_sql if job_type == "SQL" else "",
             "main_class": job_main_class,
-            "args": job.args or None,
-            "flink_config": build_flink_config(job),
+            "args": job_args or None,
+            "flink_config": build_flink_config(job, k8s_application),
+            "jar_uri": jar_uri,
+            "dependency_refs": dependency_refs,
             "parallelism": job.parallelism or 1,
             "savepoint_path": None,
             "description": build_description(job),
             "job_tags": build_job_tags(job, source_tag),
+            "alert_channel_id": context.alert_channel_id,
+            "alert_rule": "FAILED",
             "tenant_id": context.tenant_id,
             "created_by": context.created_by,
             "updated_at": now,
@@ -606,8 +815,18 @@ def build_upsert_sql(
                 f"savepoint_path = {sql_literal(common['savepoint_path'])}",
                 f"description = {sql_literal(common['description'])}",
                 f"job_tags = {sql_literal(common['job_tags'])}",
+                f"alert_channel_id = {sql_literal(common['alert_channel_id'])}",
+                f"alert_rule = {sql_literal(common['alert_rule'])}",
                 f"updated_at = {sql_literal(now)}",
             ]
+            if job_type == "SQL" or paimon_action:
+                assignments.append(f"dependency_refs = {sql_literal(common['dependency_refs'])}")
+            if paimon_action:
+                assignments.extend([
+                    f"jar_uri = {sql_literal(common['jar_uri'])}",
+                    "application_image = NULL",
+                    "publish_status = 'UNPUBLISHED'",
+                ])
             statements.append(
                 "UPDATE rf_flink_job SET "
                 + ", ".join(assignments)
@@ -627,10 +846,14 @@ def build_upsert_sql(
                 "main_class",
                 "args",
                 "flink_config",
+                "jar_uri",
+                "dependency_refs",
                 "parallelism",
                 "savepoint_path",
                 "description",
                 "job_tags",
+                "alert_channel_id",
+                "alert_rule",
                 "tenant_id",
                 "created_by",
                 "created_at",
@@ -721,7 +944,10 @@ def main() -> int:
     found_variable_names = {variable.variable_name for variable in variables}
     missing_variable_names = [name for name in source_variable_names if name not in found_variable_names]
     context = resolve_target_context()
-    existing = existing_jobs(context, [job.job_name for job in jobs])
+    platform_resources = resolve_platform_jar_resources(jobs)
+    job_names = [job.job_name for job in jobs]
+    existing = existing_jobs(context, job_names)
+    existing_dependency_refs = existing_job_dependency_refs(context, job_names)
     existing_variable_rows = existing_variables(context, [variable.variable_name for variable in variables])
     to_update = [job for job in jobs if job.job_name in existing]
     to_insert = [job for job in jobs if job.job_name not in existing]
@@ -742,6 +968,7 @@ def main() -> int:
             "cluster_id": context.cluster_id,
             "jar_cluster_id": context.jar_cluster_id,
             "created_by": context.created_by,
+            "alert_channel_id": context.alert_channel_id,
             "runtime_mode": report_runtime_mode,
             "submit_type": report_submit_type,
             "execution_mode": report_execution_mode,
@@ -783,7 +1010,17 @@ def main() -> int:
         print("DRY_RUN=1, no changes written.")
         return 0
 
-    sql = build_upsert_sql(jobs, variables, context, existing, existing_variable_rows, on_conflict, tag)
+    sql = build_upsert_sql(
+        jobs,
+        variables,
+        context,
+        existing,
+        existing_dependency_refs,
+        existing_variable_rows,
+        on_conflict,
+        tag,
+        platform_resources,
+    )
     psql_execute(sql)
     print("Migration completed.")
     return 0

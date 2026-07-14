@@ -21,4 +21,4 @@ The current Flink execution model is:
 RayFlow -> Flink REST API / SQL Gateway -> existing Flink runtime
 ```
 
-Flink JAR resources are stored in S3-compatible object storage. JAR jobs use the selected S3 JAR as the main artifact; SQL REST jobs pass selected JARs via Flink REST `classpaths`; SQL Gateway jobs load selected JARs through `ADD JAR`.
+Flink JAR resources are stored in S3-compatible object storage. JAR jobs use the selected S3 JAR as the main artifact; REST jobs pass selected JARs through Flink's `pipeline.jars` configuration; SQL Gateway jobs load selected JARs through `ADD JAR`.

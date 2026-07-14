@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SOURCE_DIR="${RAYFLOW_FLINK_LIB_DIR:-$ROOT_DIR/deploy/docker/flink/custom-lib}"
+OUTPUT_DIR="$ROOT_DIR/build/flink-runtime"
+case "$OUTPUT_DIR" in
+  /|"$ROOT_DIR"|"$HOME"|"$SOURCE_DIR")
+    echo "Unsafe Flink runtime output directory: $OUTPUT_DIR" >&2
+    exit 1
+    ;;
+esac
+TARGET_LIB_DIR="$OUTPUT_DIR/lib/rayflow"
+
+if [[ ! -d "$SOURCE_DIR/rayflow/paimon" || ! -d "$SOURCE_DIR/rayflow/filesystem" ]]; then
+  echo "Flink JAR source directory is incomplete: $SOURCE_DIR" >&2
+  exit 1
+fi
+
+mkdir -p "$TARGET_LIB_DIR"
+find "$TARGET_LIB_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
+copy_unique_jar() {
+  local source="$1"
+  local target="$TARGET_LIB_DIR/$(basename "$source")"
+  if [[ -e "$target" ]]; then
+    echo "Duplicate RayFlow runtime JAR filename: $(basename "$source")" >&2
+    exit 1
+  fi
+  cp "$source" "$target"
+}
+
+paimon_count=0
+while IFS= read -r -d '' jar; do
+  copy_unique_jar "$jar"
+  paimon_count=$((paimon_count + 1))
+done < <(find "$SOURCE_DIR/rayflow/paimon" -type f -name 'paimon-flink-[0-9]*.[0-9]*-*.jar' -print0)
+
+hadoop_count=0
+while IFS= read -r -d '' jar; do
+  copy_unique_jar "$jar"
+  hadoop_count=$((hadoop_count + 1))
+done < <(find "$SOURCE_DIR/rayflow/filesystem" -type f -name 'flink-shaded-hadoop-*.jar' -print0)
+
+if [[ "$paimon_count" -ne 1 || "$hadoop_count" -ne 1 ]]; then
+  echo "Expected exactly one Paimon runtime and one shaded Hadoop JAR; found paimon=$paimon_count hadoop=$hadoop_count" >&2
+  exit 1
+fi
+
+if [[ -d "$SOURCE_DIR/custom" ]]; then
+  while IFS= read -r -d '' jar; do
+    copy_unique_jar "$jar"
+  done < <(find "$SOURCE_DIR/custom" -type f -name '*.jar' -print0)
+fi
+
+(
+  cd "$TARGET_LIB_DIR"
+  shasum -a 256 ./*.jar > SHA256SUMS
+)
+
+echo "✅ 已生成 RayFlow 公共运行 JAR 目录："
+echo "   $OUTPUT_DIR"
+echo ""
+echo "待复制的 JAR："
+echo "   $TARGET_LIB_DIR"
+echo ""
+echo "以下远端路径以 FLINK_HOME=/opt/flink 为例；安装目录不同时请替换。"
+echo "下一步：把该目录同步到 SQL Gateway（如独立部署）、每个 JobManager 和 TaskManager 节点："
+echo "   rsync -av --delete $TARGET_LIB_DIR/ root@<主机>:/opt/flink/lib/rayflow/"
+echo ""
+echo "使用 S3 时，按外部 Flink 的部署方式启用其自带 Plugin（二选一）："
+echo "   官方 Docker 镜像且保留入口脚本：在 Flink 容器中增加环境变量"
+echo "   （先查看 <FLINK_HOME>/opt/，使用其中 JAR 的完整文件名；以下以 2.2.1 为例）"
+echo "   environment:"
+echo "     ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-hadoop-2.2.1.jar"
+echo ""
+echo "   裸机、自建服务或自定义入口（每个节点执行）："
+echo "   rm -rf /opt/flink/plugins/s3-fs-hadoop"
+echo "   mkdir -p /opt/flink/plugins/s3-fs-hadoop"
+echo "   cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/"
+echo ""
+echo "完成所有节点同步后，官方 Docker 重建容器，其他部署整体重启 Flink；本命令不会自动连接或修改外部机器。"

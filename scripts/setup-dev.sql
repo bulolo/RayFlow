@@ -212,6 +212,36 @@ WHERE NOT EXISTS (
     AND name = '站内通知'
 );
 
+UPDATE rf_notification_channel
+SET
+  type = 'wecom',
+  config_json = '{"webhook_url":"https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=58043c4d-2c16-41db-a80b-dccb8bb829c5"}',
+  enabled = 1,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+WHERE tenant_id = :dev_tenant_id
+  AND name = '企业微信测试';
+
+INSERT INTO rf_notification_channel (
+  name,
+  type,
+  config_json,
+  enabled,
+  tenant_id
+)
+SELECT
+  '企业微信测试',
+  'wecom',
+  '{"webhook_url":"https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=58043c4d-2c16-41db-a80b-dccb8bb829c5"}',
+  1,
+  :dev_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM rf_notification_channel
+  WHERE tenant_id = :dev_tenant_id
+    AND name = '企业微信测试'
+);
+
 INSERT INTO rf_paimon_catalog (
   catalog_name,
   warehouse,
@@ -543,6 +573,7 @@ LIMIT 1
 -- 说明:
 --   系统启动会预置 PLATFORM 范围的平台运行时。
 --   以下 TENANT 范围运行时仅用于本地调试和开发数据初始化。
+--   standalone 标记 RAYFLOW_MANAGED，表示运维已按文档把公共 JAR 安装到 SQL Gateway/JM/TM。
 -- ------------------------------------------------------------------------------
 
 UPDATE rf_flink_cluster
@@ -553,6 +584,7 @@ SET
   gateway_address = 'http://192.168.103.232:8083',
   status = 'UNTESTED',
   flink_version = '2.2.1',
+  jar_baseline = 'RAYFLOW_MANAGED',
   description = '开发 Flink Runtime',
   gateway_status = 'UNREACHABLE',
   cluster_scope = 'TENANT',
@@ -570,6 +602,7 @@ INSERT INTO rf_flink_cluster (
   gateway_address,
   status,
   flink_version,
+  jar_baseline,
   description,
   gateway_status,
   cluster_scope,
@@ -583,6 +616,7 @@ SELECT
   'http://192.168.103.232:8083',
   'UNTESTED',
   '2.2.1',
+  'RAYFLOW_MANAGED',
   '开发 Flink Runtime',
   'UNREACHABLE',
   'TENANT',

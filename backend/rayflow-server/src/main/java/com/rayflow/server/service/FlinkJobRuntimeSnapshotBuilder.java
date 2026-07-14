@@ -42,6 +42,7 @@ public class FlinkJobRuntimeSnapshotBuilder {
         payload.put("clusterName", cluster.getClusterName());
         payload.put("clusterAddress", cluster.getAddress());
         payload.put("gatewayAddress", cluster.getGatewayAddress());
+        payload.put("jarBaseline", cluster.getJarBaseline());
         payload.put("kubernetesNamespace", cluster.getNamespaceName());
         payload.put("kubernetesServiceAccount", cluster.getServiceAccount());
         payload.put("kubernetesImage", cluster.getImage());
@@ -60,7 +61,7 @@ public class FlinkJobRuntimeSnapshotBuilder {
         payload.put("jarUri", job.getJarUri());
         payload.put("mainClass", job.getMainClass());
         payload.put("dependencyRefs", job.getDependencyRefs());
-        payload.put("resolvedClasspaths", flinkJarResourceService.resolveActiveStorageUrisForTenant(job.getDependencyRefs(), job.getTenantId()));
+        payload.put("resolvedDependencyJars", flinkJarResourceService.resolveActiveStorageUrisForTenant(job.getDependencyRefs(), job.getTenantId()));
         payload.put("applicationImage", job.getApplicationImage());
         payload.put("sql", "SQL".equalsIgnoreCase(job.getJobType()) ? job.getContent() : null);
         try {

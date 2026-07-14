@@ -1,49 +1,145 @@
 package com.rayflow.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkJarResource;
+import com.rayflow.server.model.entity.NotificationChannel;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.Set;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class StreamParkFlinkJobMigrationServiceTest {
 
     @Test
-    void selectsPaimonActionResourceForCdcJarJob() {
+    void selectsExactPaimonRuntimeAndMysqlDependenciesForCdcJarJob() {
         FlinkJarResourceService resourceService = mock(FlinkJarResourceService.class);
-        FlinkJarResource resource = new FlinkJarResource();
-        resource.setId(1L);
-        when(resourceService.getOne(any())).thenReturn(resource);
+        when(resourceService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(platformResources());
         StreamParkFlinkJobMigrationService service = service(resourceService);
         StreamParkSourceRepository.SourceJob sourceJob = sourceJob(
                 "paimon-mysql-cdc-user",
                 "cdc,stream",
                 " org.apache.paimon.flink.action.FlinkActions ");
+        sourceJob.setArgs("mysql_sync_database --warehouse s3://lakedata/paimon");
 
-        String dependencyRefs = service.resolveDependencyRefsForMigration(sourceJob, false, "7");
+        String dependencyRefs = service.resolveDependencyRefsForMigration(sourceJob, false, "99,1");
 
-        assertEquals("7,1", dependencyRefs);
+        assertEquals("99,2,3,4,5", dependencyRefs);
     }
 
     @Test
-    void preservesDependenciesForNonCdcJarJob() {
+    void rewritesLegacyWarehouseForPaimonActionArguments() {
+        assertEquals(
+                "mysql_sync_database --warehouse s3://lakedata/rayflow-paimon",
+                StreamParkFlinkJobMigrationService.normalizePaimonActionArgs(
+                        "org.apache.paimon.flink.action.FlinkActions",
+                        "mysql_sync_database --warehouse s3://lakedata/paimon"));
+    }
+
+    @Test
+    void selectsExactPaimonRuntimeAndKafkaDependenciesForCdcJarJob() {
         FlinkJarResourceService resourceService = mock(FlinkJarResourceService.class);
+        when(resourceService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(platformResources());
+        StreamParkSourceRepository.SourceJob sourceJob = sourceJob(
+                "paimon-kafka-cdc-wms",
+                "cdc,stream",
+                "org.apache.paimon.flink.action.FlinkActions");
+        sourceJob.setArgs("kafka_sync_database --warehouse s3://lakedata/paimon");
+
+        String dependencyRefs = service(resourceService)
+                .resolveDependencyRefsForMigration(sourceJob, false, "1");
+
+        assertEquals("2,3,6", dependencyRefs);
+    }
+
+    @Test
+    void rejectsUnsupportedPostgresDatabaseAction() {
+        FlinkJarResourceService resourceService = mock(FlinkJarResourceService.class);
+        when(resourceService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(platformResources());
+        StreamParkSourceRepository.SourceJob sourceJob = sourceJob(
+                "unsupported-postgres-database",
+                "cdc,stream",
+                "org.apache.paimon.flink.action.FlinkActions");
+        sourceJob.setArgs("postgres_sync_database --warehouse s3://lakedata/rayflow-paimon");
+
+        assertThrows(
+                BusinessException.class,
+                () -> service(resourceService).resolveDependencyRefsForMigration(sourceJob, false, ""));
+    }
+
+    @Test
+    void addsPaimonRuntimeForNonCdcPaimonActionJob() {
+        FlinkJarResourceService resourceService = mock(FlinkJarResourceService.class);
+        when(resourceService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(platformResources());
         StreamParkFlinkJobMigrationService service = service(resourceService);
         StreamParkSourceRepository.SourceJob sourceJob = sourceJob(
                 "remove-orphan-files-jar",
                 "test,batch",
                 "org.apache.paimon.flink.action.FlinkActions");
 
-        String dependencyRefs = service.resolveDependencyRefsForMigration(sourceJob, false, "7");
+        String dependencyRefs = service.resolveDependencyRefsForMigration(sourceJob, false, "99");
 
-        assertEquals("7", dependencyRefs);
-        verify(resourceService, never()).getOne(any());
+        assertEquals("99,2", dependencyRefs);
+    }
+
+    @Test
+    void infersSqlConnectorDependenciesAndRemovesStalePlatformRefs() {
+        FlinkJarResourceService resourceService = mock(FlinkJarResourceService.class);
+        when(resourceService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(platformResources());
+        StreamParkSourceRepository.SourceJob sourceJob = sourceJob("mysql-source", "cdc,batch", "");
+        sourceJob.setDecodedSql("CREATE TABLE src (id BIGINT) WITH ('connector' = 'mysql-cdc');\n"
+                + "CREATE TABLE sink (id BIGINT) WITH ('connector' = 'paimon');");
+
+        String dependencyRefs = service(resourceService)
+                .resolveDependencyRefsForMigration(sourceJob, true, "99,6");
+
+        assertEquals("99,2,4,5", dependencyRefs);
+        assertEquals(Set.of(
+                        BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE,
+                        BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE,
+                        BuiltinResourceNames.MYSQL_DRIVER_JAR_RESOURCE),
+                StreamParkFlinkJobMigrationService.inferSqlDependencyNames(sourceJob.getDecodedSql()));
+    }
+
+    @Test
+    void includesDependencyDeclaredOnEffectiveSqlVersion() {
+        FlinkJarResourceService resourceService = mock(FlinkJarResourceService.class);
+        when(resourceService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(platformResources());
+        StreamParkSourceRepository.SourceJob sourceJob = sourceJob("kafka-source", "stream", "");
+        sourceJob.setDecodedSql("SELECT 1");
+        sourceJob.setSqlDependency("flink-sql-connector-kafka");
+
+        assertEquals("6", service(resourceService)
+                .resolveDependencyRefsForMigration(sourceJob, true, null));
+    }
+
+    @Test
+    void removesStalePlatformDependenciesButKeepsCustomRefsForSqlJob() {
+        FlinkJarResourceService resourceService = mock(FlinkJarResourceService.class);
+        when(resourceService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(platformResources());
+        StreamParkSourceRepository.SourceJob sourceJob = sourceJob("plain-sql", "batch", "");
+        sourceJob.setDecodedSql("SELECT 1");
+
+        assertEquals("99", service(resourceService)
+                .resolveDependencyRefsForMigration(sourceJob, true, "99,2,6"));
+    }
+
+    @Test
+    void recognizesBatchTagForMigratedRuntimeMode() {
+        StreamParkFlinkJobMigrationService service = service(mock(FlinkJarResourceService.class));
+
+        assertTrue(service.isBatchJob(sourceJob("dim-bpm-office", "dim,batch", "")));
+        assertFalse(service.isBatchJob(sourceJob("cdc-user", "cdc,stream", "")));
     }
 
     @Test
@@ -61,7 +157,32 @@ class StreamParkFlinkJobMigrationServiceTest {
                 StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("other-variable", value));
     }
 
+    @Test
+    void resolvesEnabledWecomAlertChannel() {
+        NotificationChannelService channelService = mock(NotificationChannelService.class);
+        NotificationChannel channel = new NotificationChannel();
+        channel.setId(9L);
+        when(channelService.getOne(any())).thenReturn(channel);
+
+        assertEquals(9L, service(mock(FlinkJarResourceService.class), channelService).resolveAlertChannelId(2L));
+    }
+
+    @Test
+    void rejectsMigrationWhenWecomAlertChannelIsMissing() {
+        NotificationChannelService channelService = mock(NotificationChannelService.class);
+
+        assertThrows(
+                BusinessException.class,
+                () -> service(mock(FlinkJarResourceService.class), channelService).resolveAlertChannelId(2L));
+    }
+
     private static StreamParkFlinkJobMigrationService service(FlinkJarResourceService resourceService) {
+        return service(resourceService, mock(NotificationChannelService.class));
+    }
+
+    private static StreamParkFlinkJobMigrationService service(
+            FlinkJarResourceService resourceService,
+            NotificationChannelService channelService) {
         return new StreamParkFlinkJobMigrationService(
                 mock(FlinkJobMapper.class),
                 mock(FlinkClusterService.class),
@@ -69,7 +190,8 @@ class StreamParkFlinkJobMigrationServiceTest {
                 mock(VariableService.class),
                 mock(StreamParkSourceRepository.class),
                 new ObjectMapper(),
-                resourceService);
+                resourceService,
+                channelService);
     }
 
     private static StreamParkSourceRepository.SourceJob sourceJob(String name, String tags, String mainClass) {
@@ -78,5 +200,26 @@ class StreamParkFlinkJobMigrationServiceTest {
         sourceJob.setTags(tags);
         sourceJob.setMainClass(mainClass);
         return sourceJob;
+    }
+
+    private static List<FlinkJarResource> platformResources() {
+        return List.of(
+                resource(1L, BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE, BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION),
+                resource(2L, BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE, BuiltinResourceNames.PAIMON_FLINK_JAR_VERSION),
+                resource(3L, BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_RESOURCE, BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_VERSION),
+                resource(4L, BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
+                resource(5L, BuiltinResourceNames.MYSQL_DRIVER_JAR_RESOURCE, BuiltinResourceNames.MYSQL_DRIVER_JAR_VERSION),
+                resource(6L, BuiltinResourceNames.KAFKA_CONNECTOR_JAR_RESOURCE, BuiltinResourceNames.KAFKA_CONNECTOR_JAR_VERSION),
+                resource(7L, BuiltinResourceNames.POSTGRES_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
+                resource(8L, BuiltinResourceNames.MONGODB_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
+                resource(9L, BuiltinResourceNames.SQLSERVER_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION));
+    }
+
+    private static FlinkJarResource resource(Long id, String name, String version) {
+        FlinkJarResource resource = new FlinkJarResource();
+        resource.setId(id);
+        resource.setResourceName(name);
+        resource.setResourceVersion(version);
+        return resource;
     }
 }

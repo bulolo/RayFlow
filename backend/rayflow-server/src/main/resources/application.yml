@@ -129,6 +129,7 @@ rayflow:
       access-key: ${RAYFLOW_ARTIFACT_S3_ACCESS_KEY:rustfsadmin}
       secret-key: ${RAYFLOW_ARTIFACT_S3_SECRET_KEY:rustfsadmin}
       bucket: ${RAYFLOW_ARTIFACT_S3_BUCKET:rayflow-artifacts}
+      lake-bucket: ${RAYFLOW_LAKE_S3_BUCKET:rayflow-lake}
       region: ${RAYFLOW_ARTIFACT_S3_REGION:us-east-1}
       path-style: ${RAYFLOW_ARTIFACT_S3_PATH_STYLE:true}
   # Worker 容器配置（镜像构建服务）

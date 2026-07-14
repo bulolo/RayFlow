@@ -112,6 +112,10 @@ public class FlinkJob {
     /** 创建人 */
     private Long createdBy;
 
+    /** 创建人显示名称（列表查询时填充，不写入数据库） */
+    @TableField(exist = false)
+    private String creatorName;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 

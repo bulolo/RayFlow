@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Package, Search, Upload } from 'lucide-react';
+import { HelpCircle, Package, Search, Upload } from 'lucide-react';
 import {
   type FlinkJarResourceRequest,
   type FlinkJarResourceResponse,
@@ -11,7 +11,8 @@ import {
   useUpdateFlinkJarResource,
   useUploadFlinkJarResource,
 } from '@/shared/api/generated';
-import { Badge, Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
+import { Badge, Button, ConfirmModal, Field, Modal, SelectField, Tooltip } from '@/components/ui';
+import { TablePagination } from '@/components/data-display/table-shell';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {
@@ -26,13 +27,18 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
 export function FlinkJarResourcesPanel() {
-  const resources = useListFlinkJarResources(undefined, { query: { refetchOnMount: 'always' } });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [keyword, setKeyword] = useState('');
+  const resources = useListFlinkJarResources(
+    { isPager: 1, keyword: keyword.trim() || undefined, page, size: pageSize },
+    { query: { refetchOnMount: 'always' } },
+  );
   const createResource = useCreateFlinkJarResource();
   const updateResource = useUpdateFlinkJarResource();
   const deleteResource = useDeleteFlinkJarResource();
   const uploadResource = useUploadFlinkJarResource();
   const rows = useMemo(() => resources.data?.list ?? [], [resources.data?.list]);
-  const [keyword, setKeyword] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -41,17 +47,9 @@ export function FlinkJarResourcesPanel() {
   const [editingResource, setEditingResource] = useState<FlinkJarResourceResponse | null>(null);
   const [pendingDeleteResource, setPendingDeleteResource] = useState<FlinkJarResourceResponse | null>(null);
   const [form, setForm] = useState<FlinkJarResourceRequest>(emptyFlinkJarForm);
-  const filteredRows = useMemo(() => {
-    const normalizedKeyword = keyword.trim().toLowerCase();
-    if (!normalizedKeyword) return rows;
-    return rows.filter((row) =>
-      [row.resourceName, row.resourceVersion, row.compatibleFlinkVersion, row.storageUri, row.status]
-        .join(' ')
-        .toLowerCase()
-        .includes(normalizedKeyword),
-    );
-  }, [keyword, rows]);
-  const selectedResource = filteredRows.find((row) => row.id === selectedId) ?? filteredRows[0];
+  const total = resources.data?.pagination?.total ?? rows.length;
+  const pageCount = Math.max(1, resources.data?.pagination?.pages ?? Math.ceil(total / pageSize));
+  const selectedResource = rows.find((row) => row.id === selectedId) ?? rows[0];
   const saving = uploading || uploadResource.isPending || createResource.isPending || updateResource.isPending || deleteResource.isPending;
   const initialLoading = !resources.data && (resources.isLoading || resources.isFetching);
   const selectedPlatformResource = selectedResource?.resourceScope === 'PLATFORM';
@@ -92,6 +90,8 @@ export function FlinkJarResourcesPanel() {
       resourceVersion: resource.resourceVersion ?? '1.0.0',
       status: resource.status ?? 'ACTIVE',
       storageUri: resource.storageUri ?? '',
+      loadTarget: resource.loadTarget ?? 'USER_LIB',
+      pluginDirectory: resource.pluginDirectory ?? '',
     });
     setEditingResource(resource);
   }
@@ -123,6 +123,8 @@ export function FlinkJarResourcesPanel() {
           resourceName: payload.resourceName || inferJarResourceName(uploadFile.name),
           resourceVersion: payload.resourceVersion || inferJarResourceVersion(uploadFile.name),
           status: payload.status ?? 'ACTIVE',
+          loadTarget: payload.loadTarget ?? 'USER_LIB',
+          pluginDirectory: payload.pluginDirectory,
         },
       });
       toast.success(`Flink JAR「${uploaded.resourceName ?? payload.resourceName}」已上传`);
@@ -185,8 +187,8 @@ export function FlinkJarResourcesPanel() {
         </div>
         <div className="grid gap-3 border-b border-border-subtle p-5 md:grid-cols-2">
           {[
-            ['JAR', String(rows.length)],
-            ['启用', String(rows.filter((row) => row.status === 'ACTIVE').length)],
+            ['JAR', String(total)],
+            ['当前页启用', String(rows.filter((row) => row.status === 'ACTIVE').length)],
           ].map(([label, value]) => (
             <div key={label} className="bg-slate-50 px-4 py-3">
               <div className="text-[11px] font-bold text-muted-foreground">{label}</div>
@@ -199,23 +201,44 @@ export function FlinkJarResourcesPanel() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
+              onChange={(event) => {
+                setKeyword(event.target.value);
+                setPage(1);
+              }}
               placeholder="搜索 JAR 资源"
               className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </div>
         </div>
         <div className="overflow-x-auto">
-          <div className="min-w-[920px]">
-            <div className="grid grid-cols-[1.1fr_0.7fr_0.8fr_2fr_6rem] bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+          <div className="min-w-[1280px]">
+            <div className="grid grid-cols-[minmax(16rem,1.2fr)_8rem_8rem_8rem_minmax(28rem,2fr)_6rem] bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
               <span>名称</span>
               <span>版本</span>
               <span>兼容</span>
+              <span className="flex items-center gap-1.5">
+                加载位置
+                <Tooltip
+                  side="bottom"
+                  tooltipClassName="w-80 whitespace-normal text-left leading-5"
+                  content={(
+                    <div className="space-y-1">
+                      <div className="font-semibold text-amber-200">以下目录用于 K8s Application 发布作业镜像。</div>
+                      <div><strong>Flink Lib</strong>：写入 <code>/opt/flink/lib</code>，由 Flink 全局类加载器加载，适合运行时、Connector 和 JDBC 驱动。</div>
+                      <div><strong>User Lib</strong>：写入 <code>/opt/flink/usrlib</code>，适合作业主 JAR 和作业级附加依赖。</div>
+                      <div><strong>Plugin</strong>：写入 <code>/opt/flink/plugins/&lt;目录&gt;</code>，适合文件系统等 Flink 插件。</div>
+                      <div className="pt-1 text-slate-300">Standalone REST 使用 pipeline.jars 按作业分发；SQL Gateway 使用 ADD JAR，不会修改集群目录。内置运行时已知的基础 JAR 会自动去重。</div>
+                    </div>
+                  )}
+                >
+                  <HelpCircle className="h-3.5 w-3.5 cursor-help text-slate-400" aria-label="加载位置说明" />
+                </Tooltip>
+              </span>
               <span>S3 地址</span>
               <span className="text-right">状态</span>
             </div>
-            {filteredRows.length > 0 ? (
-              filteredRows.map((row) => {
+            {rows.length > 0 ? (
+              rows.map((row) => {
                 const selected = selectedResource?.id === row.id;
                 return (
                   <button
@@ -223,28 +246,47 @@ export function FlinkJarResourcesPanel() {
                     type="button"
                     onClick={() => setSelectedId(row.id ?? null)}
                     className={cn(
-                      'grid w-full grid-cols-[1.1fr_0.7fr_0.8fr_2fr_6rem] border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
+                      'grid w-full grid-cols-[minmax(16rem,1.2fr)_8rem_8rem_8rem_minmax(28rem,2fr)_6rem] items-center border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                     )}
-                  >
-                    <span className="min-w-0 truncate font-bold text-slate-900">
-                      {row.resourceName}
-                      {row.resourceScope === 'PLATFORM' ? <Badge tone="info" className="ml-2 shrink-0 text-[10px]">系统</Badge> : null}
+                    >
+                    <span className="flex min-w-0 items-center gap-2 font-bold text-slate-900">
+                      {row.resourceScope === 'PLATFORM' ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
+                      <span className="min-w-0 break-all">{row.resourceName}</span>
                     </span>
                     <span className="min-w-0 truncate text-slate-600">{row.resourceVersion}</span>
                     <span className="min-w-0 truncate text-slate-600">{row.compatibleFlinkVersion}</span>
-                    <span className="min-w-0 truncate text-slate-600">{row.storageUri}</span>
+                    <span className="min-w-0 truncate text-slate-600">{jarLoadTargetLabel(row.loadTarget)}</span>
+                    <span className="min-w-0 break-all pr-4 text-slate-600">{row.storageUri}</span>
                     <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
                   </button>
                 );
               })
             ) : (
               <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">
-                {rows.length === 0 ? '暂无 Flink JAR 资源，请添加依赖资源。' : '没有匹配的 JAR 资源'}
+                {keyword.trim() ? '没有匹配的 JAR 资源' : '暂无 Flink JAR 资源，请添加依赖资源。'}
               </div>
             )}
           </div>
         </div>
+        <TablePagination
+          disabled={resources.isLoading || resources.isFetching}
+          end={Math.min(page * pageSize, total)}
+          onPageChange={(nextPage) => {
+            setSelectedId(null);
+            setPage(nextPage);
+          }}
+          onPageSizeChange={(size) => {
+            setSelectedId(null);
+            setPage(1);
+            setPageSize(size);
+          }}
+          page={page}
+          pageCount={pageCount}
+          pageSize={pageSize}
+          start={(page - 1) * pageSize + 1}
+          total={total}
+        />
       </div>
 
       <div className="border border-border-subtle bg-white p-5">
@@ -263,6 +305,8 @@ export function FlinkJarResourcesPanel() {
             ['版本', selectedResource?.resourceVersion ?? '-'],
             ['作用域', selectedResource?.resourceScope === 'PLATFORM' ? '平台级' : '工作空间'],
             ['兼容 Flink', selectedResource?.compatibleFlinkVersion ?? '-'],
+            ['加载位置', jarLoadTargetLabel(selectedResource?.loadTarget)],
+            ...(selectedResource?.loadTarget === 'PLUGIN' ? [['插件目录', selectedResource.pluginDirectory ?? '-']] : []),
             ['Checksum', selectedResource?.checksum ?? '-'],
             ['S3 地址', selectedResource?.storageUri ?? '-'],
           ].map(([label, value]) => (
@@ -346,7 +390,7 @@ function FlinkJarUploadModal({
           {file ? <span className="mt-1.5 block truncate text-xs font-semibold text-muted-foreground">{file.name}</span> : null}
           {!file && open ? <span className="mt-1.5 block text-[11px] font-medium text-rose-600">请选择 JAR 文件</span> : null}
         </label>
-        <Field label="资源名称" value={form.resourceName} onChange={(event) => onFormChange({ ...form, resourceName: event.target.value })} placeholder={inferredName || 'paimon-s3-bundle'} required error={open && !form.resourceName.trim() && !inferredName ? '请输入资源名称' : undefined} />
+        <Field label="资源名称" value={form.resourceName} onChange={(event) => onFormChange({ ...form, resourceName: event.target.value })} placeholder={inferredName || 'custom-flink-connector'} required error={open && !form.resourceName.trim() && !inferredName ? '请输入资源名称' : undefined} />
         <Field label="版本" value={form.resourceVersion ?? ''} onChange={(event) => onFormChange({ ...form, resourceVersion: event.target.value })} placeholder="1.0.0" required />
         <Field label="兼容 Flink 版本" value={form.compatibleFlinkVersion ?? ''} onChange={(event) => onFormChange({ ...form, compatibleFlinkVersion: event.target.value })} placeholder="2.x" />
         <SelectField
@@ -359,6 +403,7 @@ function FlinkJarUploadModal({
             { label: '停用', value: 'INACTIVE' },
           ]}
         />
+        <JarLoadTargetFields form={form} onFormChange={onFormChange} />
       </div>
     </Modal>
   );
@@ -388,7 +433,7 @@ function FlinkJarFormModal({
   return (
     <Modal disabled={disabled} submitDisabled={disabled || !canSubmit} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="资源名称" value={form.resourceName} onChange={(event) => onFormChange({ ...form, resourceName: event.target.value })} placeholder="paimon-s3-bundle" required error={open && !form.resourceName.trim() ? '请输入资源名称' : undefined} />
+        <Field label="资源名称" value={form.resourceName} onChange={(event) => onFormChange({ ...form, resourceName: event.target.value })} placeholder="custom-flink-connector" required error={open && !form.resourceName.trim() ? '请输入资源名称' : undefined} />
         <Field label="版本" value={form.resourceVersion ?? ''} onChange={(event) => onFormChange({ ...form, resourceVersion: event.target.value })} placeholder="1.0.0" required />
         <Field label="兼容 Flink 版本" value={form.compatibleFlinkVersion ?? ''} onChange={(event) => onFormChange({ ...form, compatibleFlinkVersion: event.target.value })} placeholder="2.x" />
         <SelectField
@@ -401,6 +446,7 @@ function FlinkJarFormModal({
             { label: '停用', value: 'INACTIVE' },
           ]}
         />
+        <JarLoadTargetFields form={form} onFormChange={onFormChange} />
         <div className="md:col-span-2">
           <Field label="S3 地址" value={form.storageUri} onChange={(event) => onFormChange({ ...form, storageUri: event.target.value })} placeholder="s3://rayflow-artifacts/flink-jars/test/connector-1.0.0.jar" required error={open && !form.storageUri.trim() ? '请输入 S3 地址' : undefined} />
         </div>
@@ -409,5 +455,44 @@ function FlinkJarFormModal({
         </div>
       </div>
     </Modal>
+  );
+}
+
+function jarLoadTargetLabel(value?: string) {
+  if (value === 'FLINK_LIB') return 'Flink Lib';
+  if (value === 'PLUGIN') return 'Plugin';
+  return 'User Lib';
+}
+
+function JarLoadTargetFields({
+  form,
+  onFormChange,
+}: {
+  form: FlinkJarResourceRequest;
+  onFormChange: (form: FlinkJarResourceRequest) => void;
+}) {
+  return (
+    <>
+      <SelectField
+        label="加载位置"
+        value={form.loadTarget ?? 'USER_LIB'}
+        onValueChange={(value) => onFormChange({ ...form, loadTarget: value, pluginDirectory: value === 'PLUGIN' ? form.pluginDirectory : '' })}
+        required
+        options={[
+          { label: 'User Lib（作业依赖）', value: 'USER_LIB' },
+          { label: 'Flink Lib（运行依赖）', value: 'FLINK_LIB' },
+          { label: 'Plugin（插件）', value: 'PLUGIN' },
+        ]}
+      />
+      {form.loadTarget === 'PLUGIN' ? (
+        <Field
+          label="插件目录"
+          value={form.pluginDirectory ?? ''}
+          onChange={(event) => onFormChange({ ...form, pluginDirectory: event.target.value })}
+          placeholder="例如：s3-fs-hadoop"
+          required
+        />
+      ) : null}
+    </>
   );
 }

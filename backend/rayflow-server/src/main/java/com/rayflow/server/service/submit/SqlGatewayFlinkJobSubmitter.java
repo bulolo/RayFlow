@@ -6,8 +6,9 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
-import com.rayflow.server.service.FlinkJarResourceService;
+import com.rayflow.server.service.FlinkJobDependencyValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -22,7 +23,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
 
-    private final FlinkJarResourceService flinkJarResourceService;
+    private final FlinkJobDependencyValidator dependencyValidator;
     private final RayflowFlinkProperties flinkProperties;
 
     @Override
@@ -40,7 +41,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         FlinkSqlGatewayClient client = new FlinkSqlGatewayClient(cluster.getGatewayAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
         String sessionHandle = client.openSession("rayflow-submit-session-" + job.getId());
         try {
-            executeDependencyJars(client, sessionHandle, job);
+            executeDependencyJars(client, sessionHandle, job, cluster);
             executePipelineNameSet(client, sessionHandle, job.getJobName());
             FlinkSqlStatementInspector.SqlAnalysis sqlAnalysis = FlinkSqlStatementInspector.analyze(job.getContent());
             List<String> ddlOrSetStatements = new ArrayList<>();
@@ -103,9 +104,11 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         }
     }
 
-    private void executeDependencyJars(FlinkSqlGatewayClient client, String sessionHandle, FlinkJob job) {
-        List<String> jarUris = flinkJarResourceService.resolveActiveStorageUrisForTenant(job.getDependencyRefs(), job.getTenantId());
-        for (String jarUri : jarUris) {
+    private void executeDependencyJars(
+            FlinkSqlGatewayClient client, String sessionHandle, FlinkJob job, FlinkCluster cluster) {
+        List<FlinkJarResource> resources = dependencyValidator.validateStandaloneJobResources(job, cluster);
+        for (FlinkJarResource resource : resources) {
+            String jarUri = resource.getStorageUri();
             String statement = "ADD JAR '" + escapeSqlLiteral(jarUri) + "'";
             String opHandle = client.executeStatement(sessionHandle, statement);
             waitOperationFinished(client, sessionHandle, opHandle, 30000);

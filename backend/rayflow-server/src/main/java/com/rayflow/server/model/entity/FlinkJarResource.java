@@ -29,6 +29,12 @@ public class FlinkJarResource {
 
     private String status;
 
+    /** K8s 镜像加载位置: USER_LIB / FLINK_LIB / PLUGIN */
+    private String loadTarget;
+
+    /** loadTarget=PLUGIN 时使用的插件子目录 */
+    private String pluginDirectory;
+
     /** 资源作用域: PLATFORM / TENANT */
     private String resourceScope;
 

@@ -49,6 +49,7 @@ final class FlinkClusterRuntimePolicy {
                 cluster.setFlinkVersion(extractVersionFromImage(cluster.getImage()));
             }
             applyKubernetesDefaults(cluster);
+            cluster.setJarBaseline("UNKNOWN");
         } else {
             cluster.setClusterType("standalone");
             cluster.setDeploymentMode("session");
@@ -62,6 +63,9 @@ final class FlinkClusterRuntimePolicy {
             cluster.setDefaultTaskManagerMemory(null);
             cluster.setDefaultTaskManagerCpu(null);
             cluster.setDefaultTaskSlots(null);
+            if (!"RAYFLOW_MANAGED".equalsIgnoreCase(cluster.getJarBaseline())) {
+                cluster.setJarBaseline("UNKNOWN");
+            }
         }
         if (cluster.getImagePullPolicy() == null || cluster.getImagePullPolicy().isBlank()) {
             cluster.setImagePullPolicy("IfNotPresent");

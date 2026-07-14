@@ -6,8 +6,9 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
-import com.rayflow.server.service.FlinkJarResourceService;
+import com.rayflow.server.service.FlinkJobDependencyValidator;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +33,7 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
 
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
     private final S3JarResolver s3JarResolver;
-    private final FlinkJarResourceService flinkJarResourceService;
+    private final FlinkJobDependencyValidator dependencyValidator;
     private final ObjectMapper objectMapper;
     private final RayflowFlinkProperties flinkProperties;
 
@@ -45,26 +47,25 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
 
         if ("JAR".equalsIgnoreCase(job.getJobType())) {
             JarFileRef jarFileRef = resolveJobJar(job);
+            String jarId = null;
             try {
                 log.info("REST Submitter: Submitting real JAR job to Flink: id={}, name={}, file={}", job.getId(), job.getJobName(), jarFileRef.file().getAbsolutePath());
-                String jarId = restClient.uploadJar(jarFileRef.file());
-                List<String> classpaths = flinkJarResourceService.resolveActiveStorageUrisForTenant(job.getDependencyRefs(), job.getTenantId());
-                if (!classpaths.isEmpty()) {
-                    log.info("REST Submitter: adding JAR job dependency classpaths, jobId={}, count={}", job.getId(), classpaths.size());
-                }
-                String flinkJobId = restClient.runJar(jarId, job.getMainClass(), job.getArgs(), job.getParallelism(), job.getSavepointPath(), classpaths, parseFlinkConfiguration(job));
+                jarId = restClient.uploadJar(jarFileRef.file());
+                Map<String, String> flinkConfiguration = buildFlinkConfiguration(job, cluster);
+                String flinkJobId = restClient.runJar(jarId, job.getMainClass(), job.getArgs(), job.getParallelism(), job.getSavepointPath(), flinkConfiguration);
                 return FlinkJobSubmissionResult.running(flinkJobId);
             } catch (Exception e) {
                 log.error("Failed to upload/run JAR job on Flink cluster: {}", e.getMessage());
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 物理提交 JAR 失败: " + FlinkErrorParser.parse(e), e);
             } finally {
+                deleteUploadedJarQuietly(restClient, jarId);
                 jarFileRef.cleanup();
             }
         } else if ("SQL".equalsIgnoreCase(job.getJobType())) {
             if (isBlank(job.getContent())) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 作业内容不能为空");
             }
-            return FlinkJobSubmissionResult.running(submitSqlJob(restClient, job));
+            return FlinkJobSubmissionResult.running(submitSqlJob(restClient, job, cluster));
         } else {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持的 Flink 作业类型: " + job.getJobType());
         }
@@ -82,10 +83,14 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
         return new JarFileRef(tempFile.toFile(), true);
     }
 
-    private String submitSqlJob(FlinkRestClient restClient, FlinkJob job) {
+    private String submitSqlJob(FlinkRestClient restClient, FlinkJob job, FlinkCluster cluster) {
         Set<String> existingJobIds = restClient.listJobIdsByName(job.getJobName());
+        String jarId = null;
         try {
-            return runSqlRunner(restClient, job);
+            File runnerJar = sqlRunnerJarResolver.resolve();
+            log.info("REST Submitter: Submitting SQL job to Flink via RayFlow SQL runner: id={}, name={}, runner={}", job.getId(), job.getJobName(), runnerJar.getAbsolutePath());
+            jarId = restClient.uploadJar(runnerJar);
+            return runSqlRunner(restClient, job, cluster, jarId);
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
@@ -95,13 +100,12 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
             }
             log.error("Failed to submit SQL job on Flink cluster: {}", e.getMessage());
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行作业提交失败: " + FlinkErrorParser.parse(e), e);
+        } finally {
+            deleteUploadedJarQuietly(restClient, jarId);
         }
     }
 
-    private String runSqlRunner(FlinkRestClient restClient, FlinkJob job) {
-        File runnerJar = sqlRunnerJarResolver.resolve();
-        log.info("REST Submitter: Submitting SQL job to Flink via RayFlow SQL runner: id={}, name={}, runner={}", job.getId(), job.getJobName(), runnerJar.getAbsolutePath());
-        String jarId = restClient.uploadJar(runnerJar);
+    private String runSqlRunner(FlinkRestClient restClient, FlinkJob job, FlinkCluster cluster, String jarId) {
         String sqlBase64 = Base64.getUrlEncoder()
                 .withoutPadding()
                 .encodeToString(job.getContent().getBytes(StandardCharsets.UTF_8));
@@ -114,19 +118,38 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
         if (!isBlank(job.getArgs())) {
             programArgs += " " + job.getArgs().trim();
         }
-        List<String> classpaths = flinkJarResourceService.resolveActiveStorageUrisForTenant(job.getDependencyRefs(), job.getTenantId());
-        if (!classpaths.isEmpty()) {
-            log.info("REST Submitter: adding SQL job dependency classpaths, jobId={}, count={}", job.getId(), classpaths.size());
-        }
+        Map<String, String> flinkConfiguration = buildFlinkConfiguration(job, cluster);
         return restClient.runJar(
                 jarId,
                 "com.rayflow.flink.sqlrunner.RayFlowSqlRunner",
                 programArgs,
                 job.getParallelism(),
                 job.getSavepointPath(),
-                classpaths,
-                parseFlinkConfiguration(job)
+                flinkConfiguration
         );
+    }
+
+    private Map<String, String> buildFlinkConfiguration(FlinkJob job, FlinkCluster cluster) {
+        Map<String, String> configuration = new LinkedHashMap<>(parseFlinkConfiguration(job));
+        List<FlinkJarResource> resources = dependencyValidator.validateStandaloneJobResources(job, cluster);
+        if (resources.isEmpty()) {
+            return configuration;
+        }
+
+        LinkedHashSet<String> pipelineJars = new LinkedHashSet<>();
+        String configuredJars = configuration.get("pipeline.jars");
+        if (configuredJars != null && !configuredJars.isBlank()) {
+            for (String jar : configuredJars.split(";")) {
+                if (!jar.isBlank()) {
+                    pipelineJars.add(jar.trim());
+                }
+            }
+        }
+        resources.stream().map(FlinkJarResource::getStorageUri).forEach(pipelineJars::add);
+        configuration.put("pipeline.jars", String.join(";", pipelineJars));
+        log.info("REST Submitter: distributing job dependency JARs via pipeline.jars, jobId={}, count={}",
+                job.getId(), resources.size());
+        return configuration;
     }
 
     private Map<String, String> parseFlinkConfiguration(FlinkJob job) {
@@ -151,6 +174,18 @@ public class RestFlinkJobSubmitter implements FlinkJobSubmitter {
 
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    private void deleteUploadedJarQuietly(FlinkRestClient restClient, String jarId) {
+        if (jarId == null || jarId.isBlank()) {
+            return;
+        }
+        try {
+            restClient.deleteJar(jarId);
+        } catch (Exception exception) {
+            log.warn("Failed to delete uploaded JAR from Flink JobManager: jarId={}, error={}",
+                    jarId, FlinkErrorParser.parse(exception));
+        }
     }
 
     private record JarFileRef(File file, boolean temporary) {

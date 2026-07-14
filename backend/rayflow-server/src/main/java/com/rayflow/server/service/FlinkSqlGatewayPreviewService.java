@@ -7,6 +7,7 @@ import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.config.properties.RayflowPreviewProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
 import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +28,8 @@ public class FlinkSqlGatewayPreviewService {
     public FlinkSqlPreviewResponse execute(
             FlinkCluster cluster,
             FlinkSqlStatementInspector.SqlAnalysis analysis,
-            int targetLimit
+            int targetLimit,
+            List<FlinkJarResource> dependencies
     ) {
         if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该运行时未配置 SQL Gateway，当前语句无法进行查询预览");
@@ -44,6 +46,12 @@ public class FlinkSqlGatewayPreviewService {
         String sessionHandle = client.openSession("rayflow-preview-session-" + System.currentTimeMillis());
         String previewOpHandle = null;
         try {
+            for (FlinkJarResource dependency : dependencies) {
+                String addJarHandle = client.executeStatement(
+                        sessionHandle,
+                        "ADD JAR '" + escapeSqlLiteral(dependency.getStorageUri()) + "'");
+                waitOperationFinished(client, sessionHandle, addJarHandle, previewProperties.waitTimeoutMs());
+            }
             List<String> statements = analysis.statements();
             for (int i = 0; i < statements.size(); i++) {
                 String statement = statements.get(i);
@@ -154,4 +162,7 @@ public class FlinkSqlGatewayPreviewService {
         }
     }
 
+    private static String escapeSqlLiteral(String value) {
+        return value.replace("'", "''");
+    }
 }

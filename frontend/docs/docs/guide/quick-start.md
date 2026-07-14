@@ -19,6 +19,7 @@ git clone https://github.com/bulolo/RayFlow.git
 cd RayFlow
 
 make dev-init
+make setup-flink-paimon
 make dev-up
 ```
 
@@ -44,7 +45,7 @@ make setup-dev
 make setup-prod SETUP_TARGET=dev
 ```
 
-系统启动后已经具备：
+首次启动会由后端 Bootstrap 自动将 `deploy/docker/flink/custom-lib/rayflow` 中的托管 JAR 上传到 Artifact S3 并注册系统资源，无需维护额外的初始化容器。系统启动后已经具备：
 
 - 系统必要 Artifact。
 - Paimon Catalog。
@@ -52,6 +53,8 @@ make setup-prod SETUP_TARGET=dev
 - `learning-paimon-quickstart` Paimon `INSERT INTO` 快速上手作业。
 - `learning-paimon-insert-overwrite` Paimon `INSERT OVERWRITE` 对照作业。
 - `learning-paimon-ods-dwd-dws` 三节点 ODS -> DWD -> DWS 调度学习工作流。
+
+`make init-system-artifacts` 仅用于版本升级、对象存储文件丢失或数据库资源记录需要重新校准的场景。首次启动不需要额外执行。
 
 `make setup-default` 按需为默认工作空间添加 K8s Application 运行时和镜像仓库；`make setup-dev` 用于写入本地调试运行时、测试连接和压测/迁移验证数据；`make setup-prod SETUP_TARGET=dev` 可在同一开发 PostgreSQL 中生成生产工作空间用于调试。
 
@@ -62,9 +65,9 @@ make setup-prod SETUP_TARGET=dev
 | 超级管理员 | `superadmin@rayflow.cn` | `superadmin123` |
 | 默认租户管理员 | `admin@rayflow.cn` | `admin123` |
 
-## 准备 Flink/Paimon 运行依赖
+## 更新 Flink/Paimon 运行依赖
 
-内置 Flink 的扩展 JAR 通过 `deploy/docker/flink/custom-lib` 管理。
+内置 Flink 的系统 JAR 源文件通过 `deploy/docker/flink/custom-lib` 管理。首次启动前应准备这些文件；仓库已包含目标矩阵时无需重复下载。它们会由后端 Bootstrap 注册到资源中心，并不代表全部进入 Standalone 全局 classpath。
 
 ```bash
 make setup-flink-paimon
@@ -73,15 +76,15 @@ make setup-flink-paimon
 交互式默认值：
 
 ```text
-Flink 版本或版本线 [2.2]
+Flink 版本或版本线 [2.2.1]
 Paimon 版本 [1.4.2]
-Flink CDC Connector 版本 [3.5.0]
+Flink CDC Maven 版本 [3.6.0-2.2]
 Flink Kafka Connector 版本 [5.0.0-2.2]
 MySQL 驱动版本 [8.0.27]
 Flink Shaded Hadoop 版本 [2.8.3-10.0]
 ```
 
-用户自定义 JAR 放在：
+确实需要所有内置 Standalone 作业共享、并由管理员负责版本兼容的自定义 JAR 放在：
 
 ```text
 deploy/docker/flink/custom-lib/custom
@@ -94,6 +97,10 @@ deploy/docker/flink/custom-lib/rayflow
 ```
 
 `make setup-flink-paimon` 只清理 `rayflow` 目录，不清理 `custom`。
+
+普通连接器、驱动和业务依赖应上传到资源中心，并在作业的“附加 JAR 依赖”中选择。内置 Standalone 只全局加载 Paimon runtime、shaded Hadoop 和 `custom/`；S3 Plugin 从 Flink 的 `opt` 目录启用。其他系统资源按作业分发，K8s Application 则按加载位置打入作业镜像。
+
+`make setup-flink-paimon` 会同步生成 `build/flink-runtime/lib/rayflow/`，内置 Flink 与外部 Flink 都使用这一个公共运行 JAR 成品目录。
 
 ## 常用命令
 

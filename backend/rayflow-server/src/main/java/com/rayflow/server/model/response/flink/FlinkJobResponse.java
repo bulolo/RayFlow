@@ -45,6 +45,8 @@ public class FlinkJobResponse {
     private String docUrl;
     private Long alertChannelId;
     private String alertRule;
+    private Long createdBy;
+    private String creatorName;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -81,6 +83,8 @@ public class FlinkJobResponse {
                 .docUrl(job.getDocUrl())
                 .alertChannelId(job.getAlertChannelId())
                 .alertRule(job.getAlertRule())
+                .createdBy(job.getCreatedBy())
+                .creatorName(job.getCreatorName())
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
                 .build();

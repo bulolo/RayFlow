@@ -21,22 +21,29 @@ import (
 // ──────────────────────────────────────────────
 
 type BuildRequest struct {
-	TaskID            string            `json:"taskId"`
-	RegistryURL       string            `json:"registryUrl"`
-	RegistryAuthority string            `json:"registryAuthority"`
-	NamespaceName     string            `json:"namespaceName"`
-	Username          string            `json:"username"`
-	Password          string            `json:"password"`
-	JobType           string            `json:"jobType"`
-	SQLContent        string            `json:"sqlContent"`
-	JobName           string            `json:"jobName"`
-	VersionNo         int               `json:"versionNo"`
-	FlinkBaseImage    string            `json:"flinkBaseImage"`
-	RunnerJarBase64   string            `json:"runnerJarBase64"`
-	MainJarBase64     string            `json:"mainJarBase64"`
-	DependencyJars    map[string]string `json:"dependencyJarsBase64"`
-	InsecureRegistry  bool              `json:"insecureRegistry"`
-	BuildProxy        string            `json:"buildProxy"`
+	TaskID            string          `json:"taskId"`
+	RegistryURL       string          `json:"registryUrl"`
+	RegistryAuthority string          `json:"registryAuthority"`
+	NamespaceName     string          `json:"namespaceName"`
+	Username          string          `json:"username"`
+	Password          string          `json:"password"`
+	JobType           string          `json:"jobType"`
+	SQLContent        string          `json:"sqlContent"`
+	JobName           string          `json:"jobName"`
+	VersionNo         int             `json:"versionNo"`
+	FlinkBaseImage    string          `json:"flinkBaseImage"`
+	RunnerJarBase64   string          `json:"runnerJarBase64"`
+	MainJarBase64     string          `json:"mainJarBase64"`
+	DependencyJars    []DependencyJar `json:"dependencyJars"`
+	InsecureRegistry  bool            `json:"insecureRegistry"`
+	BuildProxy        string          `json:"buildProxy"`
+}
+
+type DependencyJar struct {
+	FileName        string `json:"fileName"`
+	LoadTarget      string `json:"loadTarget"`
+	PluginDirectory string `json:"pluginDirectory"`
+	ContentBase64   string `json:"contentBase64"`
 }
 
 type TaskStatus struct {
@@ -49,6 +56,8 @@ type TaskStatus struct {
 	FinishedAt  string `json:"finishedAt,omitempty"`
 	mu          sync.RWMutex
 }
+
+const maxBuildRequestBytes int64 = 512 * 1024 * 1024
 
 // ──────────────────────────────────────────────
 // In-memory task store
@@ -213,9 +222,13 @@ func handleBuild(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, 64*1024*1024))
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxBuildRequestBytes+1))
 	if err != nil {
 		http.Error(w, "failed to read body: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if int64(len(body)) > maxBuildRequestBytes {
+		http.Error(w, "build request exceeds 512 MiB", http.StatusRequestEntityTooLarge)
 		return
 	}
 	var req BuildRequest
@@ -299,20 +312,29 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 	if jobType == "" {
 		jobType = "SQL"
 	}
-	dependencyNames := make([]string, 0, len(req.DependencyJars))
+	dependencies := make([]DependencyJar, 0, len(req.DependencyJars))
+	for _, dependency := range req.DependencyJars {
+		safeName := safeJarName(dependency.FileName)
+		dependency.FileName = safeName
+		dependency.LoadTarget = normalizeLoadTarget(dependency.LoadTarget)
+		if dependency.LoadTarget == "PLUGIN" {
+			dependency.PluginDirectory = safeDirectoryName(dependency.PluginDirectory)
+			if dependency.PluginDirectory == "" {
+				fail(task, &logBuf, "plugin dependency is missing pluginDirectory: "+safeName)
+				return
+			}
+		}
+		if err := writeBase64File(filepath.Join(workDir, safeName), dependency.ContentBase64); err != nil {
+			fail(task, &logBuf, "failed to write dependency jar "+safeName+": "+err.Error())
+			return
+		}
+		dependencies = append(dependencies, dependency)
+	}
 
 	if jobType == "JAR" {
 		if err := writeBase64File(filepath.Join(workDir, "job.jar"), req.MainJarBase64); err != nil {
 			fail(task, &logBuf, "failed to write job jar: "+err.Error())
 			return
-		}
-		for name, encoded := range req.DependencyJars {
-			safeName := safeJarName(name)
-			if err := writeBase64File(filepath.Join(workDir, safeName), encoded); err != nil {
-				fail(task, &logBuf, "failed to write dependency jar "+safeName+": "+err.Error())
-				return
-			}
-			dependencyNames = append(dependencyNames, safeName)
 		}
 	} else {
 		if err := writeBase64File(filepath.Join(workDir, "rayflow-flink-sql-runner.jar"), req.RunnerJarBase64); err != nil {
@@ -330,7 +352,7 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 	if flinkBase == "" {
 		flinkBase = "flink:2.2.1"
 	}
-	dockerfile := buildDockerfile(flinkBase, jobType, dependencyNames)
+	dockerfile := buildDockerfile(flinkBase, jobType, dependencies)
 	if err := os.WriteFile(filepath.Join(workDir, "Dockerfile"), []byte(dockerfile), 0644); err != nil {
 		fail(task, &logBuf, "failed to write Dockerfile: "+err.Error())
 		return
@@ -490,31 +512,67 @@ func buildImageRef(req BuildRequest) string {
 		req.RegistryAuthority, ns, slugify(req.JobName), req.VersionNo)
 }
 
-func buildDockerfile(flinkBase, jobType string, dependencyNames []string) string {
+func buildDockerfile(flinkBase, jobType string, dependencies []DependencyJar) string {
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf(`ARG FLINK_BASE_IMAGE=%s
 FROM ${FLINK_BASE_IMAGE}
 USER root
-RUN mkdir -p /opt/rayflow/usrlib /opt/rayflow/jobs
-RUN mkdir -p /opt/flink/plugins/s3-fs-hadoop \
-    && cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/
+RUN mkdir -p /opt/flink/usrlib /opt/rayflow/jobs
+RUN set -eu; \
+    plugin_count="$(find /opt/flink/opt -maxdepth 1 -type f -name 'flink-s3-fs-hadoop-*.jar' | wc -l | tr -d ' ')"; \
+    if [ "$plugin_count" -ne 1 ]; then echo "Expected exactly one Flink S3 Hadoop plugin; found $plugin_count" >&2; exit 1; fi; \
+    mkdir -p /opt/flink/plugins/s3-fs-hadoop; \
+    cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/
 `, flinkBase))
-	if jobType == "JAR" {
-		b.WriteString("COPY job.jar /opt/rayflow/usrlib/job.jar\n")
-		for _, name := range dependencyNames {
-			b.WriteString(fmt.Sprintf("COPY %s /opt/rayflow/usrlib/%s\n", name, name))
+	for _, dependency := range dependencies {
+		switch dependency.LoadTarget {
+		case "FLINK_LIB":
+			b.WriteString(fmt.Sprintf("COPY %s /opt/flink/lib/%s\n", dependency.FileName, dependency.FileName))
+		case "PLUGIN":
+			b.WriteString(fmt.Sprintf("RUN mkdir -p /opt/flink/plugins/%s\n", dependency.PluginDirectory))
+			b.WriteString(fmt.Sprintf("COPY %s /opt/flink/plugins/%s/%s\n", dependency.FileName, dependency.PluginDirectory, dependency.FileName))
+		default:
+			b.WriteString(fmt.Sprintf("COPY %s /opt/flink/usrlib/%s\n", dependency.FileName, dependency.FileName))
 		}
+	}
+	if jobType == "JAR" {
+		b.WriteString("COPY job.jar /opt/flink/usrlib/job.jar\n")
 		b.WriteString(`LABEL org.opencontainers.image.vendor="RayFlow"
 LABEL com.rayflow.job.type="flink-jar"
 `)
 		return b.String()
 	}
-	b.WriteString(`COPY rayflow-flink-sql-runner.jar /opt/rayflow/usrlib/rayflow-flink-sql-runner.jar
+	b.WriteString(`COPY rayflow-flink-sql-runner.jar /opt/flink/usrlib/rayflow-flink-sql-runner.jar
 COPY job.sql /opt/rayflow/jobs/job.sql
 LABEL org.opencontainers.image.vendor="RayFlow"
 LABEL com.rayflow.job.type="flink-sql"
 `)
 	return b.String()
+}
+
+func normalizeLoadTarget(value string) string {
+	switch strings.ToUpper(strings.TrimSpace(value)) {
+	case "FLINK_LIB":
+		return "FLINK_LIB"
+	case "PLUGIN":
+		return "PLUGIN"
+	default:
+		return "USER_LIB"
+	}
+}
+
+func safeDirectoryName(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" || filepath.Base(value) != value {
+		return ""
+	}
+	for _, r := range value {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-' {
+			continue
+		}
+		return ""
+	}
+	return value
 }
 
 func writeBase64File(path, encoded string) error {

@@ -8,6 +8,8 @@ import { Button, SelectField, Tooltip } from '@/components/ui';
 import { EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';
 import { jobArgsPlaceholder } from '@/features/development/lib/job-command-preview';
+import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
+import { useDevelopmentEditorShortcuts } from '@/features/development/hooks/use-development-editor-shortcuts';
 
 interface JarConfigPanelProps {
   cancelDisabled: boolean;
@@ -65,6 +67,13 @@ export function JarConfigPanel({
     [draft.jarUri, jarResourceOptions],
   );
 
+  useDevelopmentEditorShortcuts({
+    save: { run: onSave, disabled: saveDisabled },
+    publish: { run: onPublish, disabled: publishDisabled },
+    run: { run: onRun, disabled: runDisabled || status === 'RUNNING' },
+    stop: { run: onCancel, disabled: cancelDisabled || status !== 'RUNNING' },
+  });
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-white">
       <div className="flex min-h-[48px] shrink-0 items-center justify-between border-b border-slate-100 bg-zinc-50/50 px-4 py-1.5">
@@ -115,7 +124,7 @@ export function JarConfigPanel({
             onClick={onSave}
             disabled={saveDisabled}
             className="flex h-7 w-7 items-center justify-center p-0 text-slate-500 transition-all hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30"
-            tooltip="保存"
+            tooltip={editorShortcutTooltip('保存', 'save')}
           >
             <Save className="h-4 w-4" />
           </EditorToolButton>
@@ -125,7 +134,7 @@ export function JarConfigPanel({
             onClick={onPublish}
             disabled={publishDisabled}
             className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 transition-all hover:bg-violet-50 hover:text-violet-700 disabled:opacity-30"
-            tooltip="发布最新版本"
+            tooltip={editorShortcutTooltip('发布最新版本', 'publish')}
           >
             <Rocket className="h-4 w-4" />
           </EditorToolButton>
@@ -134,7 +143,7 @@ export function JarConfigPanel({
               onClick={onCancel}
               disabled={cancelDisabled}
               className="flex h-7 w-7 items-center justify-center p-0 text-rose-500 transition-all hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
-              tooltip="停止运行"
+              tooltip={editorShortcutTooltip('停止运行', 'stop')}
             >
               <Square className="h-4 w-4 fill-current" />
             </EditorToolButton>
@@ -143,7 +152,7 @@ export function JarConfigPanel({
               onClick={onRun}
               disabled={runDisabled}
               className="flex h-7 w-7 items-center justify-center p-0 text-emerald-500 transition-all hover:bg-emerald-50 hover:text-emerald-600 disabled:opacity-30"
-              tooltip={runTooltip}
+              tooltip={editorShortcutTooltip(runTooltip, 'run')}
             >
               <Bug className="h-4 w-4" />
             </EditorToolButton>

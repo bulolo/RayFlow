@@ -904,7 +904,7 @@ export function SettingsPanel({
   groupOptions,
   onChange,
 }: {
-  clusterList: Array<{ id?: number; clusterName?: string; clusterScope?: string; clusterType?: string; deploymentMode?: string }>;
+  clusterList: Array<{ id?: number; clusterName?: string; clusterScope?: string; clusterType?: string; deploymentMode?: string; jarBaseline?: string }>;
   draft: FlinkJobRequest;
   groupOptions: string[];
   onChange: (value: FlinkJobRequest) => void;
@@ -918,10 +918,38 @@ export function SettingsPanel({
     () => (jarResources.data?.list ?? []).filter((resource) => resource.status === 'ACTIVE' && resource.id),
     [jarResources.data?.list],
   );
+  const dependencyJarResources = useMemo(
+    () => activeJarResources.filter((resource) => !draft.jarUri || resource.storageUri !== draft.jarUri),
+    [activeJarResources, draft.jarUri],
+  );
   const selectedDependencyIds = useMemo(
     () => new Set((draft.dependencyRefs ?? '').split(',').map((value) => value.trim()).filter(Boolean)),
     [draft.dependencyRefs],
   );
+  const selectedCluster = useMemo(
+    () => clusterList.find((cluster) => cluster.id === draft.clusterId),
+    [clusterList, draft.clusterId],
+  );
+  const isManagedStandaloneRuntime = draft.executionMode === 'standalone'
+    && selectedCluster?.jarBaseline === 'RAYFLOW_MANAGED';
+  const isManagedBaselineResource = (resource: (typeof dependencyJarResources)[number]) =>
+    resource.resourceScope === 'PLATFORM'
+    && resource.loadTarget === 'FLINK_LIB'
+    && (resource.resourceName === 'paimon-flink' || resource.resourceName === 'flink-shaded-hadoop-2-uber');
+  const managedBaselineResources = isManagedStandaloneRuntime
+    ? dependencyJarResources.filter(isManagedBaselineResource)
+    : [];
+  const selectableDependencyJarResources = (isManagedStandaloneRuntime
+    ? dependencyJarResources.filter((resource) => !isManagedBaselineResource(resource))
+    : [...dependencyJarResources])
+    .sort((left, right) =>
+      Number(selectedDependencyIds.has(String(right.id)))
+      - Number(selectedDependencyIds.has(String(left.id))));
+  const dependencyUsageHint = draft.executionMode === 'k8s-application'
+      ? 'K8s Application：选中的依赖会按“加载位置”打入当前作业镜像。S3 Plugin 由 Flink 基础镜像提供并在构建时启用，不属于附加 JAR。'
+      : isManagedStandaloneRuntime
+      ? 'Standalone 公共 JAR 已由管理员安装：RayFlow 会跳过集群已有的 Paimon、Hadoop；CDC、Kafka、数据库驱动仍按作业选择。S3 Plugin 不属于公共 JAR，使用 S3 时仍需管理员按运行时说明从 Flink 的 opt 目录启用。'
+      : 'Standalone 公共 JAR 未确认：所选依赖随作业提交。S3 Plugin 不能作为附加 JAR，使用 S3 时请让管理员按运行时说明从 Flink 的 opt 目录启用。';
 
   function toggleDependency(resourceId: number) {
     const nextIds = new Set(selectedDependencyIds);
@@ -931,6 +959,49 @@ export function SettingsPanel({
     } else {
       nextIds.add(idValue);
     }
+    onChange({ ...draft, dependencyRefs: Array.from(nextIds).join(',') });
+  }
+
+  const paimonCdcPreset = useMemo(() => {
+    if (draft.jobType !== 'JAR'
+      || draft.mainClass?.trim() !== 'org.apache.paimon.flink.action.FlinkActions') return null;
+    const args = draft.args?.trim() ?? '';
+    const presets = [
+      { action: 'mysql_sync_database', label: 'MySQL CDC', resources: [['flink-sql-connector-mysql-cdc', '3.6.0-2.2'], ['mysql-connector-java', '8.0.27']] },
+      { action: 'mysql_sync_table', label: 'MySQL CDC', resources: [['flink-sql-connector-mysql-cdc', '3.6.0-2.2'], ['mysql-connector-java', '8.0.27']] },
+      { action: 'mongodb_sync_database', label: 'MongoDB CDC', resources: [['flink-sql-connector-mongodb-cdc', '3.6.0-2.2']] },
+      { action: 'mongodb_sync_table', label: 'MongoDB CDC', resources: [['flink-sql-connector-mongodb-cdc', '3.6.0-2.2']] },
+      { action: 'postgres_sync_table', label: 'PostgreSQL CDC', resources: [['flink-sql-connector-postgres-cdc', '3.6.0-2.2']] },
+      { action: 'kafka_sync_database', label: 'Kafka CDC', resources: [['flink-sql-connector-kafka', '5.0.0-2.2']] },
+      { action: 'kafka_sync_table', label: 'Kafka CDC', resources: [['flink-sql-connector-kafka', '5.0.0-2.2']] },
+    ];
+    const action = args.split(/\s+/, 1)[0];
+    const preset = presets.find((candidate) => action === candidate.action);
+    if (!preset) return null;
+    const resources = [
+      ['paimon-flink', '1.4.2'],
+      ['paimon-flink-cdc', '1.4.2'],
+      ...preset.resources,
+    ];
+    return {
+      label: preset.label,
+      resourceNames: new Set(resources.map(([name]) => name)),
+      resourceKeys: new Set(resources.map(([name, version]) => `${name}:${version}`)),
+    };
+  }, [draft.args, draft.jobType, draft.mainClass]);
+
+  function applyPaimonCdcDependencies() {
+    if (!paimonCdcPreset) return;
+    const nextIds = new Set(selectedDependencyIds);
+    dependencyJarResources.forEach((resource) => {
+      if (resource.id && paimonCdcPreset.resourceNames.has(resource.resourceName ?? '')) {
+        nextIds.delete(String(resource.id));
+      }
+      const resourceKey = `${resource.resourceName ?? ''}:${resource.resourceVersion ?? ''}`;
+      if (resource.id && paimonCdcPreset.resourceKeys.has(resourceKey)) {
+        nextIds.add(String(resource.id));
+      }
+    });
     onChange({ ...draft, dependencyRefs: Array.from(nextIds).join(',') });
   }
 
@@ -1187,14 +1258,35 @@ export function SettingsPanel({
         {draft.jobType === 'SQL' || draft.jobType === 'JAR' ? (
           <div>
             <FieldLabelWithHelp
-              label="JAR 依赖资源"
+              label="附加 JAR 依赖"
               content={draft.jobType === 'JAR'
-                ? '附加到 Flink run classpaths 的依赖 JAR。主程序 JAR 请在上方 JAR 资源中选择，不要放到依赖里。'
-                : 'SQL Gateway 会在会话中 ADD JAR；REST SQL Runner 会作为 classpath 提交。'}
+                ? '主程序 JAR 请在作业定义中选择；这里仅声明连接器、驱动和扩展依赖。S3 等 Flink 文件系统 Plugin 属于运行时能力，不在这里选择。'
+                : '这里声明 SQL 使用的连接器、驱动、Catalog 和 UDF 等依赖。S3 等 Flink 文件系统 Plugin 属于运行时能力，不在这里选择。'}
             />
+            <div className="mb-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 text-[11px] font-medium leading-5 text-sky-900">
+              {dependencyUsageHint}
+            </div>
+            {paimonCdcPreset ? (
+                <Button type="button" size="sm" variant="secondary" className="mb-2 h-7 text-xs" onClick={applyPaimonCdcDependencies}>
+                  应用 Paimon {paimonCdcPreset.label} 依赖
+                </Button>
+              ) : null}
+            {managedBaselineResources.length > 0 ? (
+              <div className="mb-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2">
+                <div className="text-[11px] font-bold text-emerald-900">运行时公共 JAR（自动加载，不随作业提交）</div>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {managedBaselineResources.map((resource) => (
+                    <span key={resource.id} className="rounded bg-white px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                      {resource.resourceName} {resource.resourceVersion ?? ''}
+                      {selectedDependencyIds.has(String(resource.id)) ? ' · 本作业使用' : ''}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border bg-white p-2">
-              {activeJarResources.length > 0 ? (
-                activeJarResources.map((resource) => {
+              {selectableDependencyJarResources.length > 0 ? (
+                selectableDependencyJarResources.map((resource) => {
                   const idValue = String(resource.id);
                   const checked = selectedDependencyIds.has(idValue);
                   return (
@@ -1206,6 +1298,9 @@ export function SettingsPanel({
                         onChange={() => resource.id && toggleDependency(resource.id)}
                       />
                       <span className="min-w-0 flex-1 truncate">{resource.resourceName}</span>
+                      <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
+                        {resource.loadTarget === 'FLINK_LIB' ? 'Flink Lib' : resource.loadTarget === 'PLUGIN' ? 'Plugin' : 'User Lib'}
+                      </span>
                       <span className="shrink-0 text-slate-400">{resource.resourceVersion ?? '1.0.0'}</span>
                     </label>
                   );

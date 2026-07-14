@@ -10,6 +10,8 @@ import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.request.flink.FlinkSqlPreviewRequest;
 import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.entity.FlinkJarResource;
+import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
 import com.rayflow.server.service.submit.SqlRunnerJarResolver;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +21,9 @@ import org.springframework.stereotype.Service;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -29,13 +33,13 @@ public class FlinkSqlPreviewService {
     private static final int DEFAULT_PREVIEW_LIMIT = 50;
     private static final int MAX_PREVIEW_LIMIT = 200;
 
-    private final ConcurrentHashMap<String, String> uploadedJarCache = new ConcurrentHashMap<>();
-
     private final FlinkClusterService flinkClusterService;
     private final VariableService variableService;
     private final FlinkSqlValidationService flinkSqlValidationService;
     private final FlinkSqlGatewayPreviewService flinkSqlGatewayPreviewService;
     private final FlinkSqlPreviewResultStore previewResultStore;
+    private final FlinkJobDependencyValidator dependencyValidator;
+    private final TenantAccessService tenantAccessService;
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
     private final PreviewCallbackTokenProvider previewCallbackTokenProvider;
     private final RayflowFlinkProperties flinkProperties;
@@ -45,6 +49,7 @@ public class FlinkSqlPreviewService {
         flinkClusterService.getRequired(request.getClusterId());
         FlinkCluster cluster = resolvePreviewCluster();
         request.setSql(variableService.renderSqlForCurrentTenant(request.getSql()));
+        List<FlinkJarResource> dependencies = resolvePreviewDependencies(request, cluster);
 
         FlinkSqlStatementInspector.SqlAnalysis analysis = FlinkSqlStatementInspector.analyze(request.getSql());
         if (analysis.statements().isEmpty()) {
@@ -55,10 +60,10 @@ public class FlinkSqlPreviewService {
         String lastStmt = analysis.statements().get(analysis.statements().size() - 1);
         if (analysis.hasInsert()) {
             flinkSqlValidationService.ensurePreviewSqlValid(cluster, analysis.statements());
-            return executeRunnerPreview(cluster, request, analysis, limit);
+            return executeRunnerPreview(cluster, request, analysis, limit, dependencies);
         }
         if (isRunnerPreviewQueryLike(lastStmt) || isGatewayPreviewQueryLike(lastStmt)) {
-            return flinkSqlGatewayPreviewService.execute(cluster, analysis, limit);
+            return flinkSqlGatewayPreviewService.execute(cluster, analysis, limit, dependencies);
         }
         throw new BusinessException(
                 ResultCode.BAD_REQUEST.getCode(),
@@ -78,7 +83,8 @@ public class FlinkSqlPreviewService {
             FlinkCluster cluster,
             FlinkSqlPreviewRequest request,
             FlinkSqlStatementInspector.SqlAnalysis analysis,
-            int targetLimit
+            int targetLimit,
+            List<FlinkJarResource> dependencies
     ) {
         String lastStmt = analysis.statements().get(analysis.statements().size() - 1);
         if (analysis.hasInsert() && !analysis.singleInsert()) {
@@ -101,34 +107,31 @@ public class FlinkSqlPreviewService {
 
         String previewId = previewResultStore.createPendingSession();
         String jobId = null;
+        String jarId = null;
         try {
             File runnerJar = sqlRunnerJarResolver.resolve();
-            String clusterKey = cluster.getAddress();
-            String jarId = uploadedJarCache.get(clusterKey);
-            boolean firstTrySuccess = false;
-
-            if (jarId != null) {
-                try {
-                    jobId = runJarWithArgs(restClient, jarId, request, previewId, targetLimit);
-                    firstTrySuccess = true;
-                } catch (Exception e) {
-                    log.warn("Failed to run cached jar {} on cluster {}, invalidating cache and retrying. Error: {}", 
-                            jarId, clusterKey, e.getMessage());
-                    uploadedJarCache.remove(clusterKey);
-                }
-            }
-
-            if (!firstTrySuccess) {
-                jarId = restClient.uploadJar(runnerJar);
-                uploadedJarCache.put(clusterKey, jarId);
-                jobId = runJarWithArgs(restClient, jarId, request, previewId, targetLimit);
-            }
+            jarId = restClient.uploadJar(runnerJar);
+            jobId = runJarWithArgs(restClient, jarId, request, previewId, targetLimit, dependencies);
 
             return waitPreviewResult(previewId, jobId, restClient);
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "查询预览提交失败: " + FlinkErrorParser.parse(e), e);
+        } finally {
+            deleteUploadedJarQuietly(restClient, jarId);
+        }
+    }
+
+    private void deleteUploadedJarQuietly(FlinkRestClient restClient, String jarId) {
+        if (jarId == null || jarId.isBlank()) {
+            return;
+        }
+        try {
+            restClient.deleteJar(jarId);
+        } catch (Exception exception) {
+            log.warn("Failed to delete preview runner JAR from Flink JobManager: jarId={}, error={}",
+                    jarId, FlinkErrorParser.parse(exception));
         }
     }
 
@@ -137,7 +140,8 @@ public class FlinkSqlPreviewService {
             String jarId,
             FlinkSqlPreviewRequest request,
             String previewId,
-            int targetLimit
+            int targetLimit,
+            List<FlinkJarResource> dependencies
     ) {
         String sqlBase64 = Base64.getUrlEncoder()
                 .withoutPadding()
@@ -155,13 +159,31 @@ public class FlinkSqlPreviewService {
                 + " --preview-callback-url " + buildCallbackUrl(previewId)
                 + " --preview-callback-token " + previewCallbackTokenProvider.token();
 
+        LinkedHashSet<String> pipelineJars = new LinkedHashSet<>();
+        dependencies.stream().map(FlinkJarResource::getStorageUri).forEach(pipelineJars::add);
+        Map<String, String> flinkConfiguration = pipelineJars.isEmpty()
+                ? Map.of()
+                : Map.of("pipeline.jars", String.join(";", pipelineJars));
+
         return restClient.runJar(
                 jarId,
                 "com.rayflow.flink.sqlrunner.RayFlowSqlRunner",
                 programArgs,
                 1,
-                null
+                null,
+                flinkConfiguration
         );
+    }
+
+    private List<FlinkJarResource> resolvePreviewDependencies(
+            FlinkSqlPreviewRequest request, FlinkCluster cluster) {
+        FlinkJob previewJob = new FlinkJob();
+        previewJob.setJobType("SQL");
+        previewJob.setJobName(request.getJobName());
+        previewJob.setContent(request.getSql());
+        previewJob.setDependencyRefs(request.getDependencyRefs());
+        previewJob.setTenantId(tenantAccessService.requireCurrentTenantId());
+        return dependencyValidator.validateStandaloneJobResources(previewJob, cluster);
     }
 
     private FlinkSqlPreviewResponse waitPreviewResult(String previewId, String jobId, FlinkRestClient restClient) {

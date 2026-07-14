@@ -9,7 +9,7 @@
 	check-dev-env dev-init dev-up dev-down dev-build dev-rebuild dev-restart dev-restart-backend dev-logs dev-logs-backend dev-clean dev-purge \
 	check-prod-env prod-init prod-up prod-upgrade prod-up-build prod-down prod-rebuild prod-restart prod-logs prod-clean \
 	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
-	setup-flink-paimon verify-flink-libs verify-flink-paimon-matrix mirror-flink-base-image \
+	setup-flink-paimon prepare-flink-runtime verify-flink-libs verify-flink-paimon-matrix mirror-flink-base-image \
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-worker check-all \
@@ -34,6 +34,7 @@ setup_env_check = $(if $(filter dev,$(1)),check-dev-env,check-prod-env)
 SETUP_DEV_TARGET = $(call setup_target,dev)
 SETUP_DEFAULT_TARGET = $(call setup_target,dev)
 SETUP_PROD_TARGET = $(call setup_target,prod)
+INIT_SYSTEM_TARGET = $(call setup_target,dev)
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 DEV_SQL ?= scripts/setup-dev.sql
 DEFAULT_SQL ?= scripts/setup-default.sql
@@ -41,13 +42,14 @@ PROD_SQL ?= scripts/setup-prod.sql
 RESET_DEV_SQL ?= scripts/reset-dev-workspace.sql
 MAVEN ?= mvn
 BACKEND_JAVA_HOME ?= $(shell /usr/libexec/java_home -v 17 2>/dev/null || true)
-RAYFLOW_FLINK_VERSION ?= 2.2
-RAYFLOW_PAIMON_VERSION ?= 1.4.2
-RAYFLOW_PAIMON_FLINK_MINOR ?= 2.2
-RAYFLOW_FLINK_CDC_VERSION ?= 3.5.0
-RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION ?= 5.0.0-2.2
-RAYFLOW_MYSQL_DRIVER_VERSION ?= 8.0.27
-RAYFLOW_FLINK_HADOOP_SHADED_VERSION ?= 2.8.3-10.0
+RUNTIME_MANIFEST = backend/rayflow-server/src/main/resources/flink-runtime-manifest.properties
+runtime_manifest_value = $(shell awk -F= '$$1 == "$(1)" { print substr($$0, length("$(1)") + 2); exit }' $(RUNTIME_MANIFEST))
+RAYFLOW_FLINK_VERSION ?= $(call runtime_manifest_value,flink.version)
+RAYFLOW_PAIMON_VERSION ?= $(call runtime_manifest_value,paimon.version)
+RAYFLOW_FLINK_CDC_VERSION ?= $(call runtime_manifest_value,flink-cdc.version)
+RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION ?= $(call runtime_manifest_value,flink-kafka.version)
+RAYFLOW_MYSQL_DRIVER_VERSION ?= $(call runtime_manifest_value,mysql-driver.version)
+RAYFLOW_FLINK_HADOOP_SHADED_VERSION ?= $(call runtime_manifest_value,flink-hadoop-shaded.version)
 RAYFLOW_FLINK_LIB_DIR ?= deploy/docker/flink/custom-lib
 PREVIEW_CALLBACK_BASE_URL ?= http://host.docker.internal:3000
 PROD_FLINK_REST_URL ?= http://192.168.103.230:8081
@@ -62,7 +64,7 @@ AUTO_K8S_S3_ENDPOINT ?= 1
 FORCE ?= 0
 CLEAN_STALE ?= 1
 SETUP_FLINK_PAIMON_INTERACTIVE ?= auto
-SETUP_FLINK_PAIMON_HAS_VERSION_ARG := $(filter command line,$(origin RAYFLOW_FLINK_VERSION) $(origin RAYFLOW_PAIMON_VERSION) $(origin RAYFLOW_PAIMON_FLINK_MINOR) $(origin RAYFLOW_FLINK_CDC_VERSION) $(origin RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION) $(origin RAYFLOW_MYSQL_DRIVER_VERSION) $(origin RAYFLOW_FLINK_HADOOP_SHADED_VERSION))
+SETUP_FLINK_PAIMON_HAS_VERSION_ARG := $(filter command line,$(origin RAYFLOW_FLINK_VERSION) $(origin RAYFLOW_PAIMON_VERSION) $(origin RAYFLOW_FLINK_CDC_VERSION) $(origin RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION) $(origin RAYFLOW_MYSQL_DRIVER_VERSION) $(origin RAYFLOW_FLINK_HADOOP_SHADED_VERSION))
 
 # ------------------------------------------------------------------------------
 # 帮助信息
@@ -76,6 +78,7 @@ help:
 	@echo "  make dev-init            初始化开发环境配置 (复制 .env.example)"
 	@echo "  make prod-init           初始化生产环境配置"
 	@echo "  make setup-flink-paimon  下载并校验内置 Flink/Paimon 运行依赖"
+	@echo "  make prepare-flink-runtime 生成可复制到 Flink 的 RayFlow 公共运行 JAR 目录"
 	@echo "  make mirror-flink-base-image 同步 Flink 基础镜像到内部镜像仓库"
 	@echo "  make verify-flink-libs   校验 deploy/docker/flink/custom-lib 下的 JAR"
 	@echo "  make verify-flink-paimon-matrix 校验 Flink 2.x + Paimon 1.x 可用矩阵"
@@ -130,9 +133,9 @@ help:
 	@echo "  make run-website         本地启动 Website"
 	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
-	@echo "  make init                初始化系统必要资源"
-	@echo "  make init-system-artifacts 同步系统必要 Artifact 到对象存储"
-	@echo "  make setup-default      为默认工作空间初始化 K8s 运行时和镜像仓库"
+	@echo "  make init                重新校验并修复系统必要 Artifact"
+	@echo "  make init-system-artifacts 重新同步系统 Artifact（首次启动会自动处理）"
+	@echo "  make setup-default      为默认工作空间初始化 K8s 运行时、镜像仓库和 Learning 示例"
 	@echo "  make setup-dev          初始化开发工作空间数据"
 	@echo "  make setup-prod         初始化生产工作空间、基础资源和运行时"
 	@echo "  make setup-{default,dev,prod} SETUP_TARGET={dev,prod} 指定数据写入目标"
@@ -235,10 +238,14 @@ prod-init:
 # 开发环境 (Docker Compose)
 # ------------------------------------------------------------------------------
 setup-flink-paimon:
-	@SETUP_FLINK_PAIMON_INTERACTIVE="$(if $(SETUP_FLINK_PAIMON_HAS_VERSION_ARG),0,$(SETUP_FLINK_PAIMON_INTERACTIVE))" FORCE="$(FORCE)" CLEAN_STALE="$(CLEAN_STALE)" $(if $(filter command line,$(origin RAYFLOW_FLINK_VERSION)),RAYFLOW_FLINK_VERSION="$(RAYFLOW_FLINK_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_PAIMON_VERSION)),RAYFLOW_PAIMON_VERSION="$(RAYFLOW_PAIMON_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_PAIMON_FLINK_MINOR)),RAYFLOW_PAIMON_FLINK_MINOR="$(RAYFLOW_PAIMON_FLINK_MINOR)",) $(if $(filter command line,$(origin RAYFLOW_FLINK_CDC_VERSION)),RAYFLOW_FLINK_CDC_VERSION="$(RAYFLOW_FLINK_CDC_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION)),RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION="$(RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_MYSQL_DRIVER_VERSION)),RAYFLOW_MYSQL_DRIVER_VERSION="$(RAYFLOW_MYSQL_DRIVER_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_FLINK_HADOOP_SHADED_VERSION)),RAYFLOW_FLINK_HADOOP_SHADED_VERSION="$(RAYFLOW_FLINK_HADOOP_SHADED_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_FLINK_LIB_DIR)),RAYFLOW_FLINK_LIB_DIR="$(RAYFLOW_FLINK_LIB_DIR)",) bash scripts/setup_flink_paimon_libs.sh
+	@SETUP_FLINK_PAIMON_INTERACTIVE="$(if $(SETUP_FLINK_PAIMON_HAS_VERSION_ARG),0,$(SETUP_FLINK_PAIMON_INTERACTIVE))" FORCE="$(FORCE)" CLEAN_STALE="$(CLEAN_STALE)" $(if $(filter command line,$(origin RAYFLOW_FLINK_VERSION)),RAYFLOW_FLINK_VERSION="$(RAYFLOW_FLINK_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_PAIMON_VERSION)),RAYFLOW_PAIMON_VERSION="$(RAYFLOW_PAIMON_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_FLINK_CDC_VERSION)),RAYFLOW_FLINK_CDC_VERSION="$(RAYFLOW_FLINK_CDC_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION)),RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION="$(RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_MYSQL_DRIVER_VERSION)),RAYFLOW_MYSQL_DRIVER_VERSION="$(RAYFLOW_MYSQL_DRIVER_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_FLINK_HADOOP_SHADED_VERSION)),RAYFLOW_FLINK_HADOOP_SHADED_VERSION="$(RAYFLOW_FLINK_HADOOP_SHADED_VERSION)",) $(if $(filter command line,$(origin RAYFLOW_FLINK_LIB_DIR)),RAYFLOW_FLINK_LIB_DIR="$(RAYFLOW_FLINK_LIB_DIR)",) bash scripts/setup_flink_paimon_libs.sh
+	@RAYFLOW_FLINK_LIB_DIR="$(RAYFLOW_FLINK_LIB_DIR)" bash scripts/prepare_flink_runtime.sh
+
+prepare-flink-runtime:
+	@RAYFLOW_FLINK_LIB_DIR="$(RAYFLOW_FLINK_LIB_DIR)" bash scripts/prepare_flink_runtime.sh
 
 verify-flink-libs:
-	@WRITE_ENV=0 FORCE=0 CLEAN_STALE=0 RAYFLOW_FLINK_VERSION="$(RAYFLOW_FLINK_VERSION)" RAYFLOW_PAIMON_VERSION="$(RAYFLOW_PAIMON_VERSION)" RAYFLOW_PAIMON_FLINK_MINOR="$(RAYFLOW_PAIMON_FLINK_MINOR)" RAYFLOW_FLINK_CDC_VERSION="$(RAYFLOW_FLINK_CDC_VERSION)" RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION="$(RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION)" RAYFLOW_MYSQL_DRIVER_VERSION="$(RAYFLOW_MYSQL_DRIVER_VERSION)" RAYFLOW_FLINK_HADOOP_SHADED_VERSION="$(RAYFLOW_FLINK_HADOOP_SHADED_VERSION)" RAYFLOW_FLINK_LIB_DIR="$(RAYFLOW_FLINK_LIB_DIR)" bash scripts/setup_flink_paimon_libs.sh
+	@WRITE_ENV=0 FORCE=0 CLEAN_STALE=0 RAYFLOW_FLINK_VERSION="$(RAYFLOW_FLINK_VERSION)" RAYFLOW_PAIMON_VERSION="$(RAYFLOW_PAIMON_VERSION)" RAYFLOW_FLINK_CDC_VERSION="$(RAYFLOW_FLINK_CDC_VERSION)" RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION="$(RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION)" RAYFLOW_MYSQL_DRIVER_VERSION="$(RAYFLOW_MYSQL_DRIVER_VERSION)" RAYFLOW_FLINK_HADOOP_SHADED_VERSION="$(RAYFLOW_FLINK_HADOOP_SHADED_VERSION)" RAYFLOW_FLINK_LIB_DIR="$(RAYFLOW_FLINK_LIB_DIR)" bash scripts/setup_flink_paimon_libs.sh
 
 verify-flink-paimon-matrix:
 	@bash scripts/verify_flink_paimon_matrix.sh
@@ -246,7 +253,7 @@ verify-flink-paimon-matrix:
 mirror-flink-base-image:
 	@bash scripts/mirror_flink_base_image.sh
 
-dev-up: check-dev-env
+dev-up: check-dev-env prepare-flink-runtime
 	@echo "🐳 [DEV] 正在启动 RayFlow 开发环境..."
 	@echo "    - 统一控制台 (Nginx): http://localhost:8080"
 	@echo "    - 后端 API (Spring):  http://localhost:3000"
@@ -267,11 +274,11 @@ dev-build: check-dev-env
 	@echo "🐳 [DEV] 正在构建 RayFlow 开发镜像..."
 	$(DEV_COMPOSE) build
 
-dev-rebuild: check-dev-env
+dev-rebuild: check-dev-env prepare-flink-runtime
 	@echo "🔧 [DEV] 正在重建并后台启动 RayFlow 开发环境..."
 	$(DEV_COMPOSE) up -d --build
 
-dev-restart:
+dev-restart: prepare-flink-runtime
 	$(DEV_COMPOSE) restart
 
 dev-restart-backend:
@@ -309,24 +316,24 @@ dev-purge:
 # ------------------------------------------------------------------------------
 # 生产环境 (Docker Compose)
 # ------------------------------------------------------------------------------
-prod-up: check-prod-env
+prod-up: check-prod-env prepare-flink-runtime
 	@echo "🚀 [PROD] 正在启动 RayFlow 生产集群..."
 	$(PROD_COMPOSE) pull
 	$(PROD_COMPOSE) up -d --remove-orphans --wait
 	@echo "✅ RayFlow 生产集群已启动"
 
-prod-upgrade: check-prod-env
+prod-upgrade: check-prod-env prepare-flink-runtime
 	@echo "⬆️  [PROD] 正在升级 RayFlow 生产集群..."
 	$(PROD_COMPOSE) pull
 	$(PROD_COMPOSE) up -d --remove-orphans --wait
 	@echo "✅ RayFlow 生产集群升级完成，所有服务已通过健康检查"
 
-prod-up-build: check-prod-env
+prod-up-build: check-prod-env prepare-flink-runtime
 	@echo "🚀 [PROD] 本地构建并启动 RayFlow 生产集群..."
 	$(PROD_COMPOSE) up -d --build --remove-orphans --wait
 	@echo "✅ RayFlow 生产集群已启动"
 
-prod-rebuild: check-prod-env
+prod-rebuild: check-prod-env prepare-flink-runtime
 	@echo "🔧 [PROD] 无缓存重新构建 RayFlow 生产环境..."
 	$(PROD_COMPOSE) build --no-cache
 	$(PROD_COMPOSE) up -d --remove-orphans --wait
@@ -335,7 +342,7 @@ prod-down: check-prod-env
 	@echo "🛑 [PROD] 正在停止 RayFlow 生产集群..."
 	$(PROD_COMPOSE) down --remove-orphans
 
-prod-restart: check-prod-env
+prod-restart: check-prod-env prepare-flink-runtime
 	$(PROD_COMPOSE) restart
 
 prod-logs: check-prod-env
@@ -503,10 +510,10 @@ gen-sdk:
 init: init-system-artifacts
 
 init-system-artifacts:
-	@bash scripts/init_system_artifacts.sh
+	@SETUP_TARGET="$(INIT_SYSTEM_TARGET)" bash scripts/init_system_artifacts.sh
 
 setup-default: $(call setup_env_check,$(SETUP_DEFAULT_TARGET))
-	@echo "🏠 [RayFlow] 正在初始化默认工作空间 K8s 运行时和镜像仓库 (目标: $(SETUP_DEFAULT_TARGET))..."
+	@echo "🏠 [RayFlow] 正在初始化默认工作空间 K8s 运行时、镜像仓库和 Learning 示例 (目标: $(SETUP_DEFAULT_TARGET))..."
 	@if ! $(call setup_compose,$(SETUP_DEFAULT_TARGET)) ps --status running --services | grep -q '^postgres$$'; then \
 		if [ "$(SETUP_DEFAULT_TARGET)" = "dev" ]; then \
 			echo "❌ [RayFlow] 开发 Postgres 未运行，请先执行 make dev-up 或 make dev-rebuild"; \
@@ -527,7 +534,7 @@ setup-default: $(call setup_env_check,$(SETUP_DEFAULT_TARGET))
 		-v registry_username="$(DEFAULT_IMAGE_REGISTRY_USERNAME)" \
 		-v registry_password="$(DEFAULT_IMAGE_REGISTRY_PASSWORD)" \
 		-U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(DEFAULT_SQL)"
-	@echo "✅ [RayFlow] 默认工作空间 K8s 运行时和镜像仓库已初始化 (目标: $(SETUP_DEFAULT_TARGET))"
+	@echo "✅ [RayFlow] 默认工作空间 K8s 运行时、镜像仓库和 Learning 示例已初始化 (目标: $(SETUP_DEFAULT_TARGET))"
 
 setup-dev: $(call setup_env_check,$(SETUP_DEV_TARGET))
 	@echo "🧪 [RayFlow] 正在初始化开发工作空间数据 (目标: $(SETUP_DEV_TARGET))..."
@@ -545,7 +552,7 @@ setup-dev: $(call setup_env_check,$(SETUP_DEV_TARGET))
 	fi
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_DEV_TARGET)) | tail -n 1); \
 	$(call setup_compose,$(SETUP_DEV_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(DEV_SQL)"
-	@echo "✅ [RayFlow] 开发工作空间数据已初始化 (目标: $(SETUP_DEV_TARGET))"
+	@echo "✅ [RayFlow] 开发工作空间数据已初始化 (目标: $(SETUP_DEV_TARGET))；外部 standalone 已登记为公共 JAR 已安装"
 
 setup-prod: $(call setup_env_check,$(SETUP_PROD_TARGET))
 	@echo "🏭 [RayFlow] 正在初始化生产工作空间、基础资源和运行时 (目标: $(SETUP_PROD_TARGET))..."
@@ -563,7 +570,7 @@ setup-prod: $(call setup_env_check,$(SETUP_PROD_TARGET))
 	fi
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_PROD_TARGET)) | tail -n 1); \
 	$(call setup_compose,$(SETUP_PROD_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v runtime_url='"'"'$(PROD_FLINK_REST_URL)'"'"' -v flink_version='"'"'$(PROD_FLINK_VERSION)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(PROD_SQL)"
-	@echo "✅ [RayFlow] 生产工作空间及资源已初始化 (目标: $(SETUP_PROD_TARGET))，运行时: standalone ($(PROD_FLINK_REST_URL))"
+	@echo "✅ [RayFlow] 生产工作空间及资源已初始化 (目标: $(SETUP_PROD_TARGET))，运行时: standalone ($(PROD_FLINK_REST_URL))，公共 JAR: RAYFLOW_MANAGED"
 
 migrate-reset:
 	@echo "🧹 [RayFlow] Resetting dev workspace data..."

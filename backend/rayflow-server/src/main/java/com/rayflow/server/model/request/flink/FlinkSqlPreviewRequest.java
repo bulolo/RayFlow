@@ -19,6 +19,9 @@ public class FlinkSqlPreviewRequest {
     /** 用作 Flink pipeline.name，控制 Flink UI 中的作业名称 */
     private String jobName;
 
+    /** 当前作业选择的附加 JAR 资源 ID，逗号分隔 */
+    private String dependencyRefs;
+
     /** 最大预览条数，默认 50 */
     private Integer limit = 50;
 }

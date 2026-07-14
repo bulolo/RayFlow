@@ -37,6 +37,7 @@ class BuiltinPaimonCatalogProvisionerTest {
                         "access-key",
                         "secret-key",
                         "rayflow-artifacts",
+                        "rayflow-lake",
                         "us-east-1",
                         true));
         BuiltinPaimonCatalogProvisioner provisioner = new BuiltinPaimonCatalogProvisioner(

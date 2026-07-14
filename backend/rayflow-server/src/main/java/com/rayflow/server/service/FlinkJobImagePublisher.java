@@ -6,6 +6,7 @@ import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.config.properties.RayflowImagePublishProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.service.submit.S3JarResolver;
 import com.rayflow.server.service.submit.SqlRunnerJarResolver;
 import lombok.RequiredArgsConstructor;
@@ -18,10 +19,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -44,14 +44,14 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class FlinkJobImagePublisher {
 
-    public static final String SQL_RUNNER_JAR_URI = "local:///opt/rayflow/usrlib/rayflow-flink-sql-runner.jar";
-    public static final String JOB_JAR_URI = "local:///opt/rayflow/usrlib/job.jar";
+    public static final String SQL_RUNNER_JAR_URI = "local:///opt/flink/usrlib/rayflow-flink-sql-runner.jar";
+    public static final String JOB_JAR_URI = "local:///opt/flink/usrlib/job.jar";
     public static final String SQL_FILE_PATH = "/opt/rayflow/jobs/job.sql";
 
     private final ImageRegistryConfigService imageRegistryConfigService;
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
     private final S3JarResolver s3JarResolver;
-    private final FlinkJarResourceService flinkJarResourceService;
+    private final FlinkJobDependencyValidator dependencyValidator;
     private final ImageBuildWorkerClient workerClient;
     private final FlinkClusterService flinkClusterService;
     private final RayflowFlinkProperties flinkProperties;
@@ -86,9 +86,7 @@ public class FlinkJobImagePublisher {
 
         String runnerJarBase64 = "SQL".equalsIgnoreCase(job.getJobType()) ? encodeFile(sqlRunnerJarResolver.resolve(), "读取 SQL Runner JAR 失败") : "";
         String mainJarBase64 = "JAR".equalsIgnoreCase(job.getJobType()) ? encodeS3Jar(job.getJarUri()) : "";
-        Map<String, String> dependencyJarsBase64 = "JAR".equalsIgnoreCase(job.getJobType())
-                ? encodeDependencyJars(job)
-                : Map.of();
+        List<ImageBuildWorkerClient.DependencyJarPayload> dependencyJars = encodeDependencyJars(job);
 
         boolean insecure = registry.registryUrl().toLowerCase(Locale.ROOT).startsWith("http://");
 
@@ -108,7 +106,7 @@ public class FlinkJobImagePublisher {
                 resolveFlinkBaseImage(job),
                 runnerJarBase64,
                 mainJarBase64,
-                dependencyJarsBase64,
+                dependencyJars,
                 insecure,
                 imagePublishProperties.proxy()
         );
@@ -143,13 +141,37 @@ public class FlinkJobImagePublisher {
         }
     }
 
-    private Map<String, String> encodeDependencyJars(FlinkJob job) {
-        List<String> jarUris = flinkJarResourceService.resolveActiveStorageUrisForTenant(job.getDependencyRefs(), job.getTenantId());
-        Map<String, String> jars = new LinkedHashMap<>();
-        for (int i = 0; i < jarUris.size(); i++) {
-            jars.put("dependency-" + (i + 1) + ".jar", encodeS3Jar(jarUris.get(i)));
+    private List<ImageBuildWorkerClient.DependencyJarPayload> encodeDependencyJars(FlinkJob job) {
+        List<FlinkJarResource> resources = dependencyValidator.validate(job, resolveFlinkRuntimeVersion(job));
+        List<ImageBuildWorkerClient.DependencyJarPayload> jars = new ArrayList<>();
+        for (FlinkJarResource resource : resources) {
+            jars.add(new ImageBuildWorkerClient.DependencyJarPayload(
+                    dependencyFileName(resource),
+                    resource.getLoadTarget(),
+                    resource.getPluginDirectory(),
+                    encodeS3Jar(resource.getStorageUri())));
         }
         return jars;
+    }
+
+    private String resolveFlinkRuntimeVersion(FlinkJob job) {
+        if (job.getClusterId() != null) {
+            FlinkCluster cluster = flinkClusterService.getById(job.getClusterId());
+            if (cluster != null && StringUtils.hasText(cluster.getFlinkVersion())) {
+                return cluster.getFlinkVersion().trim();
+            }
+        }
+        return flinkProperties.builtinRuntime().version();
+    }
+
+
+    private String dependencyFileName(FlinkJarResource resource) {
+        String uri = resource.getStorageUri();
+        String fileName = uri.substring(uri.lastIndexOf('/') + 1);
+        if (!StringUtils.hasText(fileName) || !fileName.toLowerCase(Locale.ROOT).endsWith(".jar")) {
+            fileName = resource.getResourceName() + "-" + resource.getResourceVersion() + ".jar";
+        }
+        return resource.getId() + "-" + fileName;
     }
 
     private String resolveFlinkBaseImage(FlinkJob job) {

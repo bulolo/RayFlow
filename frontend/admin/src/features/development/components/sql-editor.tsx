@@ -5,13 +5,15 @@ import { autocompletion, type CompletionContext } from '@codemirror/autocomplete
 import { linter } from '@codemirror/lint';
 import { sql } from '@codemirror/lang-sql';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { EditorView, keymap } from '@codemirror/view';
+import { EditorView } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
 import { BookOpen, Bug, FileCheck2, FileCode2, Rocket, Save, Search, Square, Wand2 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
 import type { SqlSchemaMap } from '@/features/development/lib/job-forms';
 import { buildSqlDiagnostics, type SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
 import { EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
+import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
+import { useDevelopmentEditorShortcuts } from '@/features/development/hooks/use-development-editor-shortcuts';
 
 const SQL_KEYWORDS = [
   'SELECT',
@@ -133,6 +135,16 @@ export function SqlEditor({
     return [...keywordOptions, ...tableOptions, ...columnOptions, ...placeholderOptions];
   }, [placeholders, sqlSchema]);
 
+  useDevelopmentEditorShortcuts({
+    save: { run: onSave, disabled: saveDisabled },
+    format: { run: onFormat },
+    validate: { run: onValidate, disabled: validateDisabled },
+    preview: { run: onQuery, disabled: queryDisabled },
+    publish: { run: onPublish, disabled: publishDisabled },
+    run: { run: onRun, disabled: runDisabled || status === 'RUNNING' },
+    stop: { run: onCancel, disabled: cancelDisabled || status !== 'RUNNING' },
+  });
+
   const editorExtensions = useMemo(
     () => [
       sql({ schema: sqlSchema, upperCaseKeywords: true }),
@@ -196,24 +208,8 @@ export function SqlEditor({
           backgroundColor: 'rgba(59, 130, 246, 0.28) !important',
         },
       }),
-      keymap.of([
-        {
-          key: 'Mod-s',
-          run: () => {
-            if (!saveDisabled) onSave();
-            return true;
-          },
-        },
-        {
-          key: 'Mod-Enter',
-          run: () => {
-            if (!queryDisabled) onQuery();
-            return true;
-          },
-        },
-      ]),
     ],
-    [completionOptions, content, onQuery, onSave, queryDisabled, saveDisabled, sqlSchema, unresolvedPlaceholders, validationDiagnostic],
+    [completionOptions, content, sqlSchema, unresolvedPlaceholders, validationDiagnostic],
   );
 
   return (
@@ -273,14 +269,14 @@ export function SqlEditor({
             onClick={onSave}
             disabled={saveDisabled}
             className="flex h-7 w-7 items-center justify-center p-0 text-slate-500 transition-all hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30"
-            tooltip="保存 (Ctrl+S)"
+            tooltip={editorShortcutTooltip('保存', 'save')}
           >
             <Save className="h-4 w-4" />
           </EditorToolButton>
           <EditorToolButton
             onClick={onFormat}
             className="flex h-7 w-7 items-center justify-center p-0 text-slate-500 transition-all hover:bg-slate-100 hover:text-slate-900"
-            tooltip="格式化 SQL"
+            tooltip={editorShortcutTooltip('格式化 SQL', 'format')}
           >
             <Wand2 className="h-4 w-4 text-primary" />
           </EditorToolButton>
@@ -288,7 +284,7 @@ export function SqlEditor({
             onClick={onValidate}
             disabled={validateDisabled}
             className="flex h-7 w-7 items-center justify-center p-0 text-cyan-600 transition-all hover:bg-cyan-50 hover:text-cyan-700 disabled:opacity-30"
-            tooltip="校验 SQL"
+            tooltip={editorShortcutTooltip('校验 SQL', 'validate')}
           >
             <FileCheck2 className={`h-4 w-4 ${validating ? 'animate-pulse' : ''}`} />
           </EditorToolButton>
@@ -297,7 +293,7 @@ export function SqlEditor({
             onClick={onQuery}
             disabled={queryDisabled}
             className="flex h-7 w-7 items-center justify-center p-0 text-blue-500 transition-all hover:bg-blue-50 hover:text-blue-600 disabled:opacity-30"
-            tooltip="调试预览 (Ctrl+Enter)"
+            tooltip={editorShortcutTooltip('调试预览', 'preview')}
           >
             <Search className="h-4 w-4" />
           </EditorToolButton>
@@ -306,7 +302,7 @@ export function SqlEditor({
             onClick={onPublish}
             disabled={publishDisabled}
             className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 transition-all hover:bg-violet-50 hover:text-violet-700 disabled:opacity-30"
-            tooltip="发布最新版本"
+            tooltip={editorShortcutTooltip('发布最新版本', 'publish')}
           >
             <Rocket className="h-4 w-4" />
           </EditorToolButton>
@@ -315,7 +311,7 @@ export function SqlEditor({
               onClick={onCancel}
               disabled={cancelDisabled}
               className="flex h-7 w-7 items-center justify-center p-0 text-rose-500 transition-all hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
-              tooltip="停止运行"
+              tooltip={editorShortcutTooltip('停止运行', 'stop')}
             >
               <Square className="h-4 w-4 fill-current" />
             </EditorToolButton>
@@ -324,7 +320,7 @@ export function SqlEditor({
               onClick={onRun}
               disabled={runDisabled}
               className="flex h-7 w-7 items-center justify-center p-0 text-emerald-500 transition-all hover:bg-emerald-50 hover:text-emerald-600 disabled:opacity-30"
-              tooltip={runTooltip}
+              tooltip={editorShortcutTooltip(runTooltip, 'run')}
             >
               <Bug className="h-4 w-4" />
             </EditorToolButton>

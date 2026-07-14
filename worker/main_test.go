@@ -6,9 +6,39 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestBuildDockerfilePlacesDependenciesByLoadTarget(t *testing.T) {
+	dockerfile := buildDockerfile("flink:2.2.1", "JAR", []DependencyJar{
+		{FileName: "paimon-flink.jar", LoadTarget: "FLINK_LIB"},
+		{FileName: "action.jar", LoadTarget: "USER_LIB"},
+		{FileName: "metrics.jar", LoadTarget: "PLUGIN", PluginDirectory: "metrics"},
+	})
+
+	for _, expected := range []string{
+		"COPY paimon-flink.jar /opt/flink/lib/paimon-flink.jar",
+		"COPY action.jar /opt/flink/usrlib/action.jar",
+		"COPY metrics.jar /opt/flink/plugins/metrics/metrics.jar",
+		"COPY job.jar /opt/flink/usrlib/job.jar",
+		"Expected exactly one Flink S3 Hadoop plugin",
+	} {
+		if !strings.Contains(dockerfile, expected) {
+			t.Fatalf("Dockerfile missing %q:\n%s", expected, dockerfile)
+		}
+	}
+}
+
+func TestBuildDockerfileIncludesSqlDependencies(t *testing.T) {
+	dockerfile := buildDockerfile("flink:2.2.1", "SQL", []DependencyJar{
+		{FileName: "paimon-flink.jar", LoadTarget: "FLINK_LIB"},
+	})
+	if !strings.Contains(dockerfile, "COPY paimon-flink.jar /opt/flink/lib/paimon-flink.jar") {
+		t.Fatalf("SQL Dockerfile missing dependency:\n%s", dockerfile)
+	}
+}
 
 func TestTaskStatePersistsUpdates(t *testing.T) {
 	t.Setenv("WORKER_STATE_DIR", t.TempDir())

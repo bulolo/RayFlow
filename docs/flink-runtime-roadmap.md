@@ -19,7 +19,7 @@ RayFlow 的定位不是 StreamPark 式多版本发行包管理平台，而是面
 - 当前默认内置版本是 Flink `2.2.1`。
 - 当前主闭环仍然是 Standalone Session。
 - K8s Application 已完成第一阶段提交闭环，但高级治理还不完整。
-- 不采用 `FLINK_HOME` 模型；未来即使支持 Flink `2.1.x` / `2.2.x` 双线，也不依赖 `FLINK_HOME`。
+- RayFlow 后端不依赖本机 `FLINK_HOME` 环境变量；部署文档中的 `<FLINK_HOME>` 仅表示目标 Flink 集群的安装根目录。
 
 ### 当前已落地
 
@@ -31,7 +31,7 @@ RayFlow 的定位不是 StreamPark 式多版本发行包管理平台，而是面
   - SQL -> SQL Gateway
   - SQL -> REST + SQL Runner
 - 已支持作业级依赖：
-  - REST 路径通过 `classpaths`
+  - REST 路径通过 `pipeline.jars`
   - SQL Gateway 路径通过 `ADD JAR`
 - 已支持 Flink JAR 资源中心。
 - 已支持 Savepoint 触发、Savepoint 记录、Checkpoint 当前状态查询。

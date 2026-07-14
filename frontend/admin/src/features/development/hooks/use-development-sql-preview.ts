@@ -51,6 +51,7 @@ export function useDevelopmentSqlPreview({
           clusterId: draft.clusterId,
           sql: draft.content,
           jobName: draft.jobName,
+          dependencyRefs: draft.dependencyRefs,
           limit: SQL_PREVIEW_LIMIT,
         },
       });

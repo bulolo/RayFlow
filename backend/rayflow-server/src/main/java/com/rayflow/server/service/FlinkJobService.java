@@ -13,6 +13,7 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobExecution;
 import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.FlinkJobStatus;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
@@ -24,7 +25,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Flink 作业服务
@@ -43,6 +48,8 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     private final FlinkJobVersionService flinkJobVersionService;
     private final SystemDefaultsService systemDefaultsService;
     private final ImageRegistryConfigService imageRegistryConfigService;
+    private final UserService userService;
+    private final FlinkJobDependencyValidator dependencyValidator;
     private final ObjectMapper objectMapper;
 
     private static final Set<String> JOB_SORT_FIELDS = Set.of("updatedAt", "jobName", "id");
@@ -61,8 +68,10 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             String runtimeMode,
             String sort,
             String order) {
-        return buildJobQuery(keyword, jobName, jobTags, status, jobType, runtimeMode, sort, order)
+        IPage<FlinkJob> result = buildJobQuery(keyword, jobName, jobTags, status, jobType, runtimeMode, sort, order)
                 .page(page);
+        enrichCreatorNames(result.getRecords());
+        return result;
     }
 
     public List<FlinkJob> listJobs(
@@ -74,8 +83,30 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             String runtimeMode,
             String sort,
             String order) {
-        return buildJobQuery(keyword, jobName, jobTags, status, jobType, runtimeMode, sort, order)
+        List<FlinkJob> jobs = buildJobQuery(keyword, jobName, jobTags, status, jobType, runtimeMode, sort, order)
                 .list();
+        enrichCreatorNames(jobs);
+        return jobs;
+    }
+
+    private void enrichCreatorNames(List<FlinkJob> jobs) {
+        Set<Long> creatorIds = jobs.stream()
+                .map(FlinkJob::getCreatedBy)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (creatorIds.isEmpty()) {
+            return;
+        }
+        Map<Long, User> usersById = userService.listByIds(creatorIds).stream()
+                .collect(Collectors.toMap(User::getId, Function.identity()));
+        jobs.forEach(job -> {
+            User creator = usersById.get(job.getCreatedBy());
+            if (creator != null) {
+                job.setCreatorName(StringUtils.hasText(creator.getNickname())
+                        ? creator.getNickname()
+                        : creator.getUsername());
+            }
+        });
     }
 
     private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<FlinkJob> buildJobQuery(
@@ -226,6 +257,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         FlinkJobDefinitionPolicy.validateRuntimeCompatibility(job, cluster);
         job.setClusterId(cluster.getId());
         job.setTenantId(tenantAccessService.requireCurrentTenantId());
+        dependencyValidator.validate(job, cluster.getFlinkVersion());
         job.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         job.setStatus(FlinkJobStatus.CREATED.value());
         job.setPublishStatus(PublishStatus.UNPUBLISHED.value());
@@ -297,6 +329,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         FlinkJobDefinitionPolicy.normalize(nextJob);
         FlinkCluster cluster = flinkClusterService.getRequiredForTenant(nextJob.getClusterId(), existing.getTenantId());
         FlinkJobDefinitionPolicy.validateRuntimeCompatibility(nextJob, cluster);
+        dependencyValidator.validate(nextJob, cluster.getFlinkVersion());
         nextJob.setPublishStatus(flinkJobVersionService.resolvePublishStatusAfterUpdate(existing, nextJob));
         updateById(nextJob);
     }

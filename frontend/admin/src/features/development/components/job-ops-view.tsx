@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Activity, ArrowDown, ArrowUp, BookOpen, Camera, Check, CheckSquare, ChevronDown, ChevronsUpDown, Copy, Download, ExternalLink, Layers3, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
+import { Activity, ArrowDown, ArrowUp, BookOpen, Camera, Check, CheckSquare, ChevronDown, ChevronsUpDown, Copy, Download, ExternalLink, Layers3, Loader2, Pencil, Play, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
   type FlinkRuntimeResponse,
@@ -557,23 +557,11 @@ export function JobOpsView({
 
   return (
     <section className="relative flex min-h-0 flex-1 flex-col bg-zinc-50/60">
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4">
+      <div className="flex h-12 shrink-0 items-center border-b border-slate-200 bg-white px-4">
         <div>
           <div className="text-sm font-bold text-slate-900">作业运维列表</div>
           <div className="text-xs font-medium text-slate-400">面向巡检、发布、运行版本、保存点和快速编辑</div>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="h-8 px-2.5 text-xs"
-          onClick={onRefresh}
-          disabled={loading}
-          aria-busy={loading}
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin [animation-duration:1.8s]' : ''}`} />
-          {loading ? '同步中' : '刷新'}
-        </Button>
       </div>
       <div className={`min-h-0 flex-1 overflow-auto p-4 ${selectionMode ? 'pb-24' : ''}`}>
         <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -595,16 +583,6 @@ export function JobOpsView({
             <Download className="h-3.5 w-3.5" />
             StreamPark 迁移
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => onBatchExport(jobs)}
-            disabled={loading || !jobs.length}
-            className="h-9 px-3 gap-1.5 font-semibold text-xs border border-border bg-white text-slate-700 hover:bg-slate-50 transition disabled:text-slate-300"
-          >
-            <Download className="h-3.5 w-3.5" />
-            导出作业
-          </Button>
           <label className="relative w-full max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -616,7 +594,7 @@ export function JobOpsView({
           </label>
         </div>
         <TableShell className="min-h-[240px] flex flex-col justify-between">
-          <table className="w-full min-w-[1000px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[1120px] border-collapse text-left text-sm">
             <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
               <tr>
                 {selectionMode ? (
@@ -667,6 +645,7 @@ export function JobOpsView({
                   <SortHeader field="updatedAt" label="更新时间" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>
                 <th className="px-5 py-2 font-semibold">Flink UI</th>
+                <th className="px-5 py-2 font-semibold">创建人</th>
                 <th className="px-5 py-2 text-right font-semibold">操作</th>
               </tr>
             </thead>
@@ -872,6 +851,13 @@ export function JobOpsView({
                         </td>
                       );
                     })()}
+                    <td className="max-w-[160px] px-5 py-2 text-xs font-semibold text-slate-500">
+                      <Tooltip content={job.creatorName || (job.createdBy ? `用户 #${job.createdBy}` : '未知')}>
+                        <div className="truncate">
+                          {job.creatorName || (job.createdBy ? `用户 #${job.createdBy}` : '-')}
+                        </div>
+                      </Tooltip>
+                    </td>
                     <td className="px-5 py-2">
                       <div className="flex justify-end gap-1.5">
                         <Tooltip content={publishActionTooltip(job, canPublish, isRunningJob ? '作业正在运行' : '当前正在处理其他操作')}>
@@ -925,18 +911,6 @@ export function JobOpsView({
                             )}
                           </Button>
                         </Tooltip>
-                        <Tooltip content={actionTooltip('编辑', canEdit, '当前正在处理其他操作')}>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className={`${actionButtonClass(canEdit, 'slate')} h-7 w-7 p-0 flex items-center justify-center`}
-                            disabled={!canEdit}
-                            aria-label="编辑"
-                            onClick={() => onEdit(job)}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                        </Tooltip>
                         <div className="relative">
                           <button
                             type="button"
@@ -950,6 +924,18 @@ export function JobOpsView({
                           </button>
                           {actionMenuOpen ? (
                             <div className="absolute right-0 top-8 z-30 w-32 rounded-lg border border-slate-200 bg-white p-1.5 text-left shadow-lg">
+                              <button
+                                type="button"
+                                disabled={!canEdit}
+                                onClick={() => {
+                                  setActionMenuJobId(null);
+                                  onEdit(job);
+                                }}
+                                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                                编辑
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1007,7 +993,7 @@ export function JobOpsView({
                 );
               })}
               {!jobs.length ? (
-                <TableEmpty colSpan={selectionMode ? 13 : 12} message="当前筛选暂无作业，可调整表头筛选或搜索条件" />
+                <TableEmpty colSpan={selectionMode ? 14 : 13} message="当前筛选暂无作业，可调整表头筛选或搜索条件" />
               ) : null}
             </tbody>
           </table>

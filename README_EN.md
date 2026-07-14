@@ -62,7 +62,7 @@ RayFlow integrates standard components to form the stream-batch data lakehouse c
 - **Frontend Admin**: Next.js 16.1.6, React 19.2, TypeScript 5.9, React Query, Orval SDK, Tailwind CSS, CodeMirror
 - **Documentation**: VitePress 2.0 alpha
 - **Data Layer**: PostgreSQL 16, Redis 7, RustFS
-- **Engine & Storage**: Flink 2.2.1, Paimon 1.4.2, Flink CDC 3.5.0, Kafka SQL Connector 5.0.0-2.2
+- **Engine & Storage**: Flink 2.2.1, Paimon 1.4.2, Flink CDC 3.6.0-2.2, Kafka SQL Connector 5.0.0-2.2
 - **Gateway**: Nginx (Nginx reverse proxies all local endpoints under `http://localhost:8080`)
 
 ---
@@ -96,7 +96,7 @@ make setup-flink-paimon
 Press Enter to accept defaults when prompted. For non-interactive settings:
 
 ```bash
-make setup-flink-paimon RAYFLOW_FLINK_VERSION=2.2 RAYFLOW_PAIMON_VERSION=1.4.2
+make setup-flink-paimon RAYFLOW_FLINK_VERSION=2.2.1 RAYFLOW_PAIMON_VERSION=1.4.2 RAYFLOW_FLINK_CDC_VERSION=3.6.0-2.2
 ```
 
 ### 4. Start Development Environment
@@ -130,7 +130,7 @@ make setup-default
 make setup-dev
 ```
 
-System startup already initializes the built-in runtime, Paimon Catalog, in-app notification channel, and Paimon learning examples. `make setup-default` optionally adds the K8s Application runtime and image registry to the default workspace; `make setup-dev` is only for local development runtimes, test connections, and debugging data.
+On first startup, the backend Bootstrap uploads the RayFlow-managed Flink, Paimon, and CDC JARs to Artifact S3, registers those system resources, and initializes the built-in runtime, Paimon Catalog, in-app notification channel, and learning examples. No separate initialization container is required. `make init-system-artifacts` remains a repair and upgrade command. `make setup-default` optionally adds the K8s Application runtime and image registry to the default workspace; `make setup-dev` is only for local development runtimes, test connections, and debugging data.
 
 ### 6. Production Deployment
 
@@ -173,6 +173,7 @@ The initialized job-image namespaces are isolated by data type: `setup-dev` uses
 | `make dev-init` | Initialize local development configurations |
 | `make setup-flink-paimon` | Download Flink/Paimon/CDC/Kafka jars |
 | `make verify-flink-libs` | Validate custom-lib files are readable |
+| `make prepare-flink-runtime` | Build the RayFlow runtime JAR directory for a Flink cluster |
 | `make dev-up` | Start development stack in foreground |
 | `make dev-down` | Stop development stack |
 | `make prod-init` | Generate production configuration without overriding credentials |

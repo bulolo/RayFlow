@@ -27,4 +27,10 @@ public class FlinkJarResourceRequest {
 
     @Pattern(regexp = "ACTIVE|INACTIVE", message = "资源状态不合法")
     private String status = "ACTIVE";
+
+    @Pattern(regexp = "USER_LIB|FLINK_LIB|PLUGIN", message = "JAR 加载位置不合法")
+    private String loadTarget = "USER_LIB";
+
+    @Size(max = 128, message = "插件目录不能超过 128 字符")
+    private String pluginDirectory;
 }
