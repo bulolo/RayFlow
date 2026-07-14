@@ -1,5 +1,7 @@
 package com.rayflow.server.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.FlinkCluster;
@@ -7,7 +9,26 @@ import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.enums.FlinkJobStatus;
 import org.springframework.util.StringUtils;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 final class FlinkJobDefinitionPolicy {
+
+    private static final Map<String, String> K8S_STRUCTURED_RESOURCE_KEYS = new LinkedHashMap<>();
+
+    static {
+        K8S_STRUCTURED_RESOURCE_KEYS.put("kubernetes.jobmanager.cpu.amount", "JM CPU");
+        K8S_STRUCTURED_RESOURCE_KEYS.put("kubernetes.taskmanager.cpu.amount", "TM CPU");
+        K8S_STRUCTURED_RESOURCE_KEYS.put("jobmanager.memory.process.size", "JM 内存");
+        K8S_STRUCTURED_RESOURCE_KEYS.put("taskmanager.memory.process.size", "TM 内存");
+        K8S_STRUCTURED_RESOURCE_KEYS.put("taskmanager.numberOfTaskSlots", "TM Slots");
+        K8S_STRUCTURED_RESOURCE_KEYS.put("parallelism.default", "作业并行度");
+        K8S_STRUCTURED_RESOURCE_KEYS.put("state.checkpoints.dir", "旧版 Checkpoint 目录");
+        K8S_STRUCTURED_RESOURCE_KEYS.put("state.savepoints.dir", "旧版 Savepoint 目录");
+        K8S_STRUCTURED_RESOURCE_KEYS.put("execution.checkpointing.dir", "Checkpoint 目录");
+        K8S_STRUCTURED_RESOURCE_KEYS.put("execution.checkpointing.savepoint-dir", "Savepoint 目录");
+    }
 
     private FlinkJobDefinitionPolicy() {
     }
@@ -58,6 +79,33 @@ final class FlinkJobDefinitionPolicy {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), jobUsesK8sApplication
                     ? "K8s Application 必须选择 Kubernetes Application 运行时"
                     : "Standalone Session 不能选择 Kubernetes Application 运行时");
+        }
+    }
+
+    static void validateK8sResourceConfigOwnership(FlinkJob job, ObjectMapper objectMapper) {
+        if (!"k8s-application".equalsIgnoreCase(job.getExecutionMode())
+                || !StringUtils.hasText(job.getFlinkConfig())) {
+            return;
+        }
+        try {
+            JsonNode config = objectMapper.readTree(job.getFlinkConfig());
+            if (config == null || !config.isObject()) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 配置必须是 JSON 对象");
+            }
+            List<String> duplicates = K8S_STRUCTURED_RESOURCE_KEYS.entrySet().stream()
+                    .filter(entry -> config.has(entry.getKey()))
+                    .map(entry -> entry.getValue() + "（" + entry.getKey() + "）")
+                    .toList();
+            if (!duplicates.isEmpty()) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "检测到 K8s 结构化或运行时管理项，请先使用“运行资源”迁移或改用运行时目录: "
+                                + String.join("、", duplicates));
+            }
+        } catch (BusinessException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "Flink 配置 JSON 解析失败: " + exception.getMessage());
         }
     }
 

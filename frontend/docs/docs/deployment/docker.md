@@ -111,6 +111,20 @@ make dev-clean
 
 停止并清理数据卷。PostgreSQL 与 RustFS 数据都会丢失。
 
+## 镜像构建容量
+
+K8s Application 镜像由 Worker 串行构建，等待队列默认最多 20 个任务。作业 JAR 通过短期预签名地址流式下载并校验 SHA-256，不会作为 Base64 大对象写进构建请求。可按机器资源覆盖以下变量：
+
+```dotenv
+RAYFLOW_WORKER_BUILD_CONCURRENCY=1
+RAYFLOW_WORKER_BUILD_QUEUE_SIZE=20
+RAYFLOW_WORKER_BUILDKIT_MAX_USED_SPACE=20gb
+```
+
+`RAYFLOW_WORKER_BUILDKIT_MAX_USED_SPACE` 约束 Worker 持久化 BuildKit 缓存；提高并发会同时增加 CPU、内存、网络和临时构建空间占用，通常先保持 1。
+
+RayFlow 删除旧作业版本时会删除镜像 Manifest，但 OCI Registry 是否立即回收 Blob 取决于仓库自身的垃圾回收策略。生产仓库必须单独配置保留周期和 GC；这不是 Worker 本地 BuildKit 清理可以替代的。
+
 ## 生产部署要点
 
 执行 `make prod-init` 会生成 `deploy/.env`，并保留模板或现有配置中的数据库密码、初始化管理员密码、内置 RustFS 凭证、JWT 与加密密钥，不会自动覆盖这些值。初始化后先确认应用镜像仓库与版本：

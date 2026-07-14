@@ -188,7 +188,11 @@ SET jar_uri = resources.action_uri,
     args = REPLACE(job.args, 's3://lakedata/paimon', 's3://lakedata/rayflow-paimon'),
     flink_config = CASE
       WHEN job.execution_mode = 'k8s-application' AND NULLIF(BTRIM(job.flink_config), '') IS NOT NULL
-        THEN ((job.flink_config::jsonb - 'state.checkpoints.dir' - 'state.savepoints.dir')::text)
+        THEN ((job.flink_config::jsonb
+          - 'state.checkpoints.dir'
+          - 'state.savepoints.dir'
+          - 'execution.checkpointing.dir'
+          - 'execution.checkpointing.savepoint-dir')::text)
       ELSE job.flink_config
     END,
     application_image = NULL,

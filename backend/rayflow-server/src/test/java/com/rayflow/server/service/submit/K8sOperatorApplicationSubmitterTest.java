@@ -107,6 +107,20 @@ class K8sOperatorApplicationSubmitterTest {
     }
 
     @Test
+    void preservesPvcFileUriWhenAddingPerJobStorageDirectory() {
+        FlinkJob job = new FlinkJob();
+        job.setId(90L);
+        job.setJobName("dwd-wms-sku-prodcatalog");
+
+        assertEquals(
+                "file:///tmp/points/checkpoints/dwd-wms-sku-prodcatalog-j90",
+                K8sOperatorJobPolicy.jobStorageDirectory("file:///tmp/points/checkpoints", job));
+        assertEquals(
+                "file:///tmp/points/savepoints/dwd-wms-sku-prodcatalog-j90",
+                K8sOperatorJobPolicy.jobStorageDirectory("file:///tmp/points/savepoints/", job));
+    }
+
+    @Test
     void preservesExplicitJobStorageDirectoryOverrides() {
         FlinkJob job = new FlinkJob();
         job.setId(4L);

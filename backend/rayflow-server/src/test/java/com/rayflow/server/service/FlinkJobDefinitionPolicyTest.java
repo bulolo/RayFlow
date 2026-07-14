@@ -1,5 +1,6 @@
 package com.rayflow.server.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.model.entity.FlinkJob;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,45 @@ class FlinkJobDefinitionPolicyTest {
                 () -> FlinkJobDefinitionPolicy.normalize(job("SQL", "k8s-application", "REST")));
         assertThrows(BusinessException.class,
                 () -> FlinkJobDefinitionPolicy.normalize(job("JAR", "standalone", "SQL_GATEWAY")));
+    }
+
+    @Test
+    void rejectsK8sResourceKeysInAdvancedFlinkConfig() {
+        FlinkJob job = job("SQL", "k8s-application", "K8S_APPLICATION");
+        job.setFlinkConfig("""
+                {
+                  "execution.checkpointing.interval": "30s",
+                  "kubernetes.jobmanager.cpu.amount": "0.5",
+                  "taskmanager.memory.process.size": "2048m"
+                }
+                """);
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> FlinkJobDefinitionPolicy.validateK8sResourceConfigOwnership(job, new ObjectMapper()));
+        assertTrue(exception.getMessage().contains("运行资源"));
+        assertTrue(exception.getMessage().contains("kubernetes.jobmanager.cpu.amount"));
+        assertTrue(exception.getMessage().contains("taskmanager.memory.process.size"));
+    }
+
+    @Test
+    void allowsBehaviorConfigForK8sAndNativeResourceConfigForStandalone() {
+        FlinkJob k8sJob = job("SQL", "k8s-application", "K8S_APPLICATION");
+        k8sJob.setFlinkConfig("{\"execution.checkpointing.interval\":\"30s\"}");
+        FlinkJobDefinitionPolicy.validateK8sResourceConfigOwnership(k8sJob, new ObjectMapper());
+
+        FlinkJob standaloneJob = job("SQL", "standalone", "REST");
+        standaloneJob.setFlinkConfig("{\"jobmanager.memory.process.size\":\"2048m\"}");
+        FlinkJobDefinitionPolicy.validateK8sResourceConfigOwnership(standaloneJob, new ObjectMapper());
+    }
+
+    @Test
+    void rejectsK8sJobStorageDirectoryOverrides() {
+        FlinkJob job = job("SQL", "k8s-application", "K8S_APPLICATION");
+        job.setFlinkConfig("{\"execution.checkpointing.dir\":\"file:///tmp/custom\"}");
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> FlinkJobDefinitionPolicy.validateK8sResourceConfigOwnership(job, new ObjectMapper()));
+        assertTrue(exception.getMessage().contains("改用运行时目录"));
     }
 
     private static FlinkJob job(String jobType, String executionMode, String submitType) {

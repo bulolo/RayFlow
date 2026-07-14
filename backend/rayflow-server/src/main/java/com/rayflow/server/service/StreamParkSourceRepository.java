@@ -27,7 +27,7 @@ import java.util.zip.Inflater;
 @RequiredArgsConstructor
 public class StreamParkSourceRepository {
 
-    private static final String STREAM_PARK_JOB_QUERY = """
+    static final String STREAM_PARK_JOB_QUERY = """
             SELECT
               a.id AS source_id,
               a.job_type AS source_job_type,
@@ -53,7 +53,19 @@ public class StreamParkSourceRepository {
                 ORDER BY e2.create_time DESC, e2.id DESC
                 LIMIT 1
               )
-            LEFT JOIN t_flink_sql s ON s.id = e.target_id
+            LEFT JOIN t_flink_sql s
+              ON s.id = COALESCE(
+                (
+                  SELECT s2.id
+                  FROM t_flink_sql s2
+                  WHERE s2.app_id = a.id
+                    AND s2.candidate = 1
+                    AND NULLIF(TRIM(s2.sql), '') IS NOT NULL
+                  ORDER BY s2.version DESC, s2.create_time DESC, s2.id DESC
+                  LIMIT 1
+                ),
+                e.target_id
+              )
             WHERE a.job_name = ? LIMIT 1
             """;
 
@@ -119,6 +131,7 @@ public class StreamParkSourceRepository {
         job.setJar(rs.getString("jar"));
         job.setMainClass(rs.getString("main_class"));
         job.setSql(rs.getString("encoded_sql"));
+        validateSelectedSql(job.getSourceJobType(), job.getJobName(), job.getSql());
         job.setDecodedSql(decodeStreamParkSql(job.getSql()));
         job.setArgs(rs.getString("args"));
         job.setOptions(rs.getString("options"));
@@ -127,6 +140,13 @@ public class StreamParkSourceRepository {
         job.setDependency(rs.getString("app_dependency"));
         job.setSqlDependency(rs.getString("sql_dependency"));
         return job;
+    }
+
+    static void validateSelectedSql(Integer sourceJobType, String jobName, String encodedSql) {
+        if (Integer.valueOf(2).equals(sourceJobType) && !StringUtils.hasText(encodedSql)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "StreamPark Flink SQL 作业没有 candidate 或 effective SQL: " + jobName);
+        }
     }
 
     private Connection getStreamParkConnection() throws SQLException {

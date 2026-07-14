@@ -23,6 +23,9 @@ import org.springframework.util.StringUtils;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 
 @Slf4j
 @Component
@@ -88,6 +91,7 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
     }
 
     private void ensureBuiltinJar(MinioClient client, BuiltinJarSpec spec) {
+        String checksum = calculateChecksum(spec);
         FlinkJarResource resource = flinkJarResourceService.lambdaQuery()
                 .eq(FlinkJarResource::getResourceScope, PLATFORM_SCOPE)
                 .eq(FlinkJarResource::getResourceName, spec.resourceName())
@@ -101,11 +105,12 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
                 && BuiltinResourceNames.FLINK_LINE.equals(resource.getCompatibleFlinkVersion())
                 && spec.loadTarget().name().equals(resource.getLoadTarget())
                 && !StringUtils.hasText(resource.getPluginDirectory())
+                && checksum.equals(resource.getChecksum())
                 && objectExists(client, spec.objectKey())) {
             return;
         }
 
-        if (!objectExists(client, spec.objectKey())) {
+        if (!objectExists(client, spec.objectKey()) || resource == null || !checksum.equals(resource.getChecksum())) {
             uploadJar(client, spec);
         }
         if (resource == null) {
@@ -118,9 +123,7 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
         resource.setTenantId(null);
         resource.setCompatibleFlinkVersion(BuiltinResourceNames.FLINK_LINE);
         resource.setStorageUri(storageUri);
-        if (spec.checksum() != null) {
-            resource.setChecksum(spec.checksum());
-        }
+        resource.setChecksum(checksum);
         resource.setStatus(ResourceStatus.ACTIVE.value());
         resource.setLoadTarget(spec.loadTarget().name());
         resource.setPluginDirectory(null);
@@ -159,6 +162,22 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
             log.info("Built-in Flink JAR uploaded: s3://{}/{}", s3.bucket(), spec.objectKey());
         } catch (Exception e) {
             throw new IllegalStateException("Failed to upload built-in Flink JAR to Artifact Bucket: " + spec.resourceName(), e);
+        }
+    }
+
+    private String calculateChecksum(BuiltinJarSpec spec) {
+        try (JarInput jar = openJar(spec)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (DigestInputStream input = new DigestInputStream(jar.inputStream(), digest)) {
+                input.transferTo(java.io.OutputStream.nullOutputStream());
+            }
+            String checksum = HexFormat.of().formatHex(digest.digest());
+            if (StringUtils.hasText(spec.checksum()) && !spec.checksum().equalsIgnoreCase(checksum)) {
+                throw new IllegalStateException("Built-in Flink JAR checksum mismatch: " + spec.resourceName());
+            }
+            return "sha256:" + checksum;
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to calculate built-in Flink JAR checksum: " + spec.resourceName(), e);
         }
     }
 

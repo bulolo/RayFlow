@@ -49,6 +49,9 @@ services:
       - WORKER_PORT=8090
       - WORKER_STATE_DIR=/var/lib/rayflow-worker/tasks
       - WORKER_TASK_RETENTION_HOURS=${RAYFLOW_WORKER_TASK_RETENTION_HOURS:-168}
+      - WORKER_BUILD_CONCURRENCY=${RAYFLOW_WORKER_BUILD_CONCURRENCY:-1}
+      - WORKER_BUILD_QUEUE_SIZE=${RAYFLOW_WORKER_BUILD_QUEUE_SIZE:-20}
+      - WORKER_BUILDKIT_MAX_USED_SPACE=${RAYFLOW_WORKER_BUILDKIT_MAX_USED_SPACE:-20gb}
     volumes:
       - worker_docker_data:/var/lib/docker
       - worker_state_data:/var/lib/rayflow-worker

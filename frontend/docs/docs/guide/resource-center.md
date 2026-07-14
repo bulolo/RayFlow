@@ -68,6 +68,8 @@ K8s Application 默认面向 Flink `2.2.x`，目标集群需要安装支持 `v2_
 
 JAR 资源用于管理作业主包和 SQL 作业依赖。
 
+单个上传文件上限为 256 MB。后端会校验 JAR 结构并计算 SHA-256；删除未被作业引用的上传资源时，会同步删除对应 S3 对象。
+
 推荐流程：
 
 1. 上传 JAR 到资源中心。
@@ -80,7 +82,7 @@ JAR 资源用于管理作业主包和 SQL 作业依赖。
 - Standalone REST 作业：通过 Flink 2.2 的 `pipeline.jars` 随作业分发。
 - SQL Gateway 作业：通过 `ADD JAR 's3://...'` 加载。
 - JAR 作业主包：RayFlow 后端从 S3 下载临时文件，再上传到 Flink JobManager；提交完成后清理 JobManager 上传目录。
-- K8s Application：按资源的“加载位置”写入当前作业镜像。
+- K8s Application：Worker 通过短期预签名地址流式下载并校验 SHA-256，再按资源的“加载位置”写入当前作业镜像。
 
 内置 Standalone 仅全局加载 Paimon runtime、shaded Hadoop，以及管理员显式放入 `custom/` 的公共 JAR；S3 Plugin 从 Flink 自带的 `opt` 目录启用。RayFlow 会对已知公共 JAR 自动去重；CDC、Kafka、数据库驱动和其他 User Lib 应在作业中选择“附加 JAR 依赖”。外部 Standalone 的全局 `lib` 无法通过标准 REST API 可靠枚举，如果管理员已经全局安装同一 JAR，请勿在作业中重复选择不同版本。
 

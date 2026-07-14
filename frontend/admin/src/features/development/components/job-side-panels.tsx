@@ -7,6 +7,7 @@ import {
   type FlinkJobResponse,
   type FlinkJobRequest,
   type FlinkJobExecutionResponse,
+  type FlinkRuntimeResponse,
   useGetFlinkCheckpoints,
   useGetSystemDefaults,
   useListFlinkJobVersions,
@@ -33,6 +34,12 @@ import { useAuthStore } from '@/stores/auth-store';
 import { statusTone } from '@/shared/ui/status-tone';
 import { K8sDiagnosticsModal } from '@/features/development/components/k8s-diagnostics-modal';
 import { buildSubmitTypeOptions, isK8sApplicationJob, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
+import {
+  findK8sResourceFlinkConfig,
+  findK8sRuntimeStorageConfig,
+  migrateK8sResourceFlinkConfig,
+  removeK8sRuntimeStorageConfig,
+} from '@/features/development/lib/flink-resource-config';
 
 export { JarConfigPanel } from '@/features/development/components/jar-config-panel';
 export { CommandPreviewPanel } from '@/features/development/components/command-preview-panel';
@@ -904,7 +911,7 @@ export function SettingsPanel({
   groupOptions,
   onChange,
 }: {
-  clusterList: Array<{ id?: number; clusterName?: string; clusterScope?: string; clusterType?: string; deploymentMode?: string; jarBaseline?: string }>;
+  clusterList: FlinkRuntimeResponse[];
   draft: FlinkJobRequest;
   groupOptions: string[];
   onChange: (value: FlinkJobRequest) => void;
@@ -1011,6 +1018,21 @@ export function SettingsPanel({
   );
   const submitTypeOptions = buildSubmitTypeOptions(draft.jobType ?? 'SQL', draft.executionMode ?? 'standalone');
   const flinkConfigState = useMemo(() => parseFlinkConfigEntries(draft.flinkConfig), [draft.flinkConfig]);
+  const reservedK8sResourceEntries = useMemo(
+    () => draft.executionMode === 'k8s-application' ? findK8sResourceFlinkConfig(draft.flinkConfig) : [],
+    [draft.executionMode, draft.flinkConfig],
+  );
+  const reservedK8sStorageEntries = useMemo(
+    () => draft.executionMode === 'k8s-application' ? findK8sRuntimeStorageConfig(draft.flinkConfig) : [],
+    [draft.executionMode, draft.flinkConfig],
+  );
+  const effectiveK8sResources = useMemo(() => ({
+    jobManagerMemory: draft.jobManagerMemory?.trim() || selectedCluster?.defaultJobManagerMemory || '1024m',
+    jobManagerCpu: draft.jobManagerCpu || selectedCluster?.defaultJobManagerCpu || 1,
+    taskManagerMemory: draft.taskManagerMemory?.trim() || selectedCluster?.defaultTaskManagerMemory || '1024m',
+    taskManagerCpu: draft.taskManagerCpu || selectedCluster?.defaultTaskManagerCpu || 1,
+    taskSlots: draft.taskSlots || selectedCluster?.defaultTaskSlots || 1,
+  }), [draft.jobManagerCpu, draft.jobManagerMemory, draft.taskManagerCpu, draft.taskManagerMemory, draft.taskSlots, selectedCluster]);
 
   useEffect(() => {
     if (draft.flinkConfig === lastSyncedFlinkConfigRef.current) return;
@@ -1033,6 +1055,21 @@ export function SettingsPanel({
 
   function addFlinkConfigEntry() {
     updateFlinkConfigEntries([...visualFlinkConfigEntries, { key: '', value: '' }]);
+  }
+
+  function migrateReservedK8sResources() {
+    const result = migrateK8sResourceFlinkConfig(draft);
+    onChange(result.draft);
+    if (result.invalidKeys.length) {
+      toast.error('部分运行资源值格式不正确，请修正后重新迁移');
+      return;
+    }
+    toast.success(`已将 ${result.migratedKeys.length} 项配置迁移到运行资源`);
+  }
+
+  function useK8sRuntimeStorage() {
+    onChange(removeK8sRuntimeStorageConfig(draft));
+    toast.success('已改为使用 K8s 运行时的作业独立存储目录');
   }
 
   return (
@@ -1152,16 +1189,32 @@ export function SettingsPanel({
             </div>
             <div>
               <FieldLabelWithHelp
-                label="资源覆盖"
-                content="留空时继承 Flink 运行时的默认资源规格。发布版本会快照这些配置，保证运行使用发布时的规格。"
+                label="运行资源"
+                content="统一管理本作业的 CPU、总内存和 Slots；留空时继承所选 K8s 运行时。不要在高级 Flink 配置中重复填写同类参数。"
               />
+              <div className="mb-2 space-y-1.5 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 text-[11px] font-medium leading-5 text-sky-900">
+                <div>
+                  <span className="font-bold">运行时默认</span>
+                  <span className="ml-1 text-sky-700">{selectedCluster?.clusterName || '未选择运行时'}</span>
+                  <div className="text-sky-800">
+                    JM {selectedCluster?.defaultJobManagerMemory || '1024m'} / {selectedCluster?.defaultJobManagerCpu || 1} CPU · TM {selectedCluster?.defaultTaskManagerMemory || '1024m'} / {selectedCluster?.defaultTaskManagerCpu || 1} CPU · Slots {selectedCluster?.defaultTaskSlots || 1}
+                  </div>
+                </div>
+                <div className="border-t border-sky-200 pt-1.5">
+                  <span className="font-bold">当前作业生效</span>
+                  <div className="text-sky-800">
+                    JM {effectiveK8sResources.jobManagerMemory} / {effectiveK8sResources.jobManagerCpu} CPU · TM {effectiveK8sResources.taskManagerMemory} / {effectiveK8sResources.taskManagerCpu} CPU · Slots {effectiveK8sResources.taskSlots}
+                  </div>
+                </div>
+                <div className="text-sky-700">留空项继承运行时；填写后仅覆盖当前作业。</div>
+              </div>
               <div className="grid grid-cols-2 gap-2">
-                <Field label="JM 内存" value={draft.jobManagerMemory ?? ''} onChange={(event) => onChange({ ...draft, jobManagerMemory: event.target.value })} placeholder="继承运行时" />
-                <Field label="JM CPU" type="number" value={draft.jobManagerCpu ? String(draft.jobManagerCpu) : ''} onChange={(event) => onChange({ ...draft, jobManagerCpu: Number(event.target.value) || undefined })} placeholder="继承" />
-                <Field label="TM 内存" value={draft.taskManagerMemory ?? ''} onChange={(event) => onChange({ ...draft, taskManagerMemory: event.target.value })} placeholder="继承运行时" />
-                <Field label="TM CPU" type="number" value={draft.taskManagerCpu ? String(draft.taskManagerCpu) : ''} onChange={(event) => onChange({ ...draft, taskManagerCpu: Number(event.target.value) || undefined })} placeholder="继承" />
+                <Field label="JM 内存" value={draft.jobManagerMemory ?? ''} onChange={(event) => onChange({ ...draft, jobManagerMemory: event.target.value })} placeholder={`继承 ${selectedCluster?.defaultJobManagerMemory || '1024m'}`} />
+                <Field label="JM CPU" type="number" value={draft.jobManagerCpu ? String(draft.jobManagerCpu) : ''} onChange={(event) => onChange({ ...draft, jobManagerCpu: Number(event.target.value) || undefined })} placeholder={`继承 ${selectedCluster?.defaultJobManagerCpu || 1}`} />
+                <Field label="TM 内存" value={draft.taskManagerMemory ?? ''} onChange={(event) => onChange({ ...draft, taskManagerMemory: event.target.value })} placeholder={`继承 ${selectedCluster?.defaultTaskManagerMemory || '1024m'}`} />
+                <Field label="TM CPU" type="number" value={draft.taskManagerCpu ? String(draft.taskManagerCpu) : ''} onChange={(event) => onChange({ ...draft, taskManagerCpu: Number(event.target.value) || undefined })} placeholder={`继承 ${selectedCluster?.defaultTaskManagerCpu || 1}`} />
                 <div className="col-span-2">
-                  <Field label="TM Slots" type="number" value={draft.taskSlots ? String(draft.taskSlots) : ''} onChange={(event) => onChange({ ...draft, taskSlots: Number(event.target.value) || undefined })} placeholder="继承运行时" />
+                  <Field label="TM Slots" type="number" value={draft.taskSlots ? String(draft.taskSlots) : ''} onChange={(event) => onChange({ ...draft, taskSlots: Number(event.target.value) || undefined })} placeholder={`继承 ${selectedCluster?.defaultTaskSlots || 1}`} />
                 </div>
               </div>
             </div>
@@ -1170,8 +1223,8 @@ export function SettingsPanel({
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <FieldLabelWithHelp
-              label="Flink 配置"
-              content="作业级 Flink configuration，提交时会转换为 flinkConfiguration 或 flink run 的 -D 参数。适合 checkpoint、restart strategy、pipeline.name、state 路径等运行治理配置；SQL 语义相关配置建议写在 SQL SET 中。"
+              label="高级 Flink 配置"
+              content="管理 Checkpoint、状态后端、RocksDB、网络、重启策略等运行行为。K8s 作业的 CPU、总内存、并行度和 Slots 请在运行资源中配置。"
             />
             <div className="flex rounded-lg border border-border bg-slate-50 p-0.5">
               {[
@@ -1190,17 +1243,41 @@ export function SettingsPanel({
             </div>
           </div>
           <div className="space-y-2 rounded-lg border border-border bg-white p-2.5">
+            {reservedK8sResourceEntries.length ? (
+              <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <div className="font-bold">检测到重复的运行资源参数</div>
+                <div className="mt-1 leading-5">
+                  {reservedK8sResourceEntries.map((entry) => `${entry.label}（${entry.key}）`).join('、')}
+                </div>
+                <div className="mt-1 text-amber-800">这些参数由“运行资源”统一管理，迁移后会从高级配置中删除。</div>
+                <Button type="button" size="sm" variant="secondary" className="mt-2 h-7 px-2 text-xs" onClick={migrateReservedK8sResources}>
+                  迁移到运行资源
+                </Button>
+              </div>
+            ) : null}
+            {reservedK8sStorageEntries.length ? (
+              <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <div className="font-bold">检测到作业自定义 points 目录</div>
+                <div className="mt-1 leading-5">
+                  {reservedK8sStorageEntries.map((entry) => `${entry.label}（${entry.key}）`).join('、')}
+                </div>
+                <div className="mt-1 text-amber-800">K8s 作业由运行时基础目录自动生成作业独立路径。</div>
+                <Button type="button" size="sm" variant="secondary" className="mt-2 h-7 px-2 text-xs" onClick={useK8sRuntimeStorage}>
+                  使用运行时目录
+                </Button>
+              </div>
+            ) : null}
             {flinkConfigMode === 'json' ? (
               <>
                 <textarea
                   value={draft.flinkConfig ?? '{}'}
                   onChange={(event) => onChange({ ...draft, flinkConfig: event.target.value })}
-                  placeholder={'{\n  "execution.checkpointing.interval": "30s",\n  "execution.checkpointing.dir": "s3://rayflow-artifacts/checkpoints/demo",\n  "pipeline.operator-chaining": "true"\n}'}
+                  placeholder={'{\n  "execution.checkpointing.interval": "30s",\n  "state.backend.type": "rocksdb",\n  "pipeline.operator-chaining": "true"\n}'}
                   rows={8}
                   className="min-h-40 w-full rounded-lg border border-border bg-white px-3 py-2.5 font-mono text-xs leading-5 outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
                 />
                 <div className="text-[11px] leading-5 text-muted-foreground">
-                  JSON 会原样保存到作业配置，并在 REST 提交时作为 Flink `flinkConfiguration` 传入。
+                  配置会保存为作业级 `flinkConfiguration`。K8s CPU、总内存、并行度和 Slots 由“运行资源”统一管理。
                 </div>
               </>
             ) : (

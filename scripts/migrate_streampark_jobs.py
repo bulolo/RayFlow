@@ -52,6 +52,14 @@ WAREHOUSE_LAYERS = ("cdc", "ods", "dim", "dwd", "dws", "dwm", "ads")
 IGNORED_FLINK_CONFIG_KEYS = {
     "kubernetes.service-account",
 }
+K8S_STRUCTURED_RESOURCE_KEYS = {
+    "kubernetes.jobmanager.cpu.amount",
+    "kubernetes.taskmanager.cpu.amount",
+    "jobmanager.memory.process.size",
+    "taskmanager.memory.process.size",
+    "taskmanager.numberOfTaskSlots",
+    "parallelism.default",
+}
 PAIMON_CATALOG_VARIABLES = {"paimon-catalog", "paimon-prod-catalog"}
 LEGACY_PAIMON_WAREHOUSE = "s3://lakedata/paimon"
 RAYFLOW_PAIMON_WAREHOUSE = "s3://lakedata/rayflow-paimon"
@@ -113,6 +121,7 @@ class TargetContext:
     tenant_slug: str
     cluster_id: int
     jar_cluster_id: int
+    cdc_cluster_id: int | None
     created_by: int | None
     alert_channel_id: int
 
@@ -269,9 +278,9 @@ def normalize_migrated_variable_value(variable_name: str, variable_value: str) -
 
 
 def read_source_jobs(tag: str) -> list[SourceJob]:
-    # target_type=2 is StreamPark SQL content. Some StreamPark JAR/Paimon Action
-    # jobs have no effective SQL row; keep them as JAR metadata without migrating
-    # the actual JAR resource.
+    # target_type=2 is StreamPark SQL content. Match StreamPark's own build rule:
+    # migrate the newest candidate SQL first, then fall back to the effective SQL.
+    # Real JAR/Paimon Action jobs have source job_type != 2 and no SQL row.
     sql = f"""
 SELECT
   a.id AS source_id,
@@ -301,7 +310,19 @@ LEFT JOIN t_flink_effective e
     ORDER BY e2.create_time DESC, e2.id DESC
     LIMIT 1
   )
-LEFT JOIN t_flink_sql s ON s.id = e.target_id
+LEFT JOIN t_flink_sql s
+  ON s.id = COALESCE(
+    (
+      SELECT s2.id
+      FROM t_flink_sql s2
+      WHERE s2.app_id = a.id
+        AND s2.candidate = 1
+        AND NULLIF(TRIM(s2.sql), '') IS NOT NULL
+      ORDER BY s2.version DESC, s2.create_time DESC, s2.id DESC
+      LIMIT 1
+    ),
+    e.target_id
+  )
 WHERE FIND_IN_SET({sql_literal(tag)}, a.tags) > 0
 ORDER BY a.id
 """
@@ -309,6 +330,12 @@ ORDER BY a.id
     jobs: list[SourceJob] = []
     for row in rows:
         encoded_sql = mysql_nullable(row.get("encoded_sql"))
+        source_job_type = int(row["source_job_type"]) if mysql_nullable(row.get("source_job_type")) else None
+        if source_job_type == 2 and not encoded_sql:
+            raise RuntimeError(
+                f"StreamPark Flink SQL job has neither candidate nor effective SQL: "
+                f"app_id={row['source_id']} job_name={row['job_name']}"
+            )
         decoded = ""
         if encoded_sql:
             try:
@@ -318,7 +345,7 @@ ORDER BY a.id
         jobs.append(
             SourceJob(
                 source_id=int(row["source_id"]),
-                source_job_type=int(row["source_job_type"]) if mysql_nullable(row.get("source_job_type")) else None,
+                source_job_type=source_job_type,
                 job_name=row["job_name"],
                 tags=mysql_nullable(row.get("tags")) or "",
                 description=mysql_nullable(row.get("description")),
@@ -395,7 +422,7 @@ def extract_variable_names(jobs: list[SourceJob]) -> list[str]:
     return sorted(names)
 
 
-def resolve_target_context() -> TargetContext:
+def resolve_target_context(jobs: list[SourceJob]) -> TargetContext:
     tenant_slug = env("TARGET_TENANT_SLUG", "dev")
     tenant_rows = psql_query(
         "SELECT id FROM rf_tenant "
@@ -409,6 +436,11 @@ def resolve_target_context() -> TargetContext:
     default_cluster = "standalone" if source_tag == "batch" else "k8s"
     cluster_id = resolve_cluster_id(tenant_id, "TARGET_CLUSTER_ID", "TARGET_CLUSTER_NAME", default_cluster)
     jar_cluster_id = resolve_cluster_id(tenant_id, "TARGET_JAR_CLUSTER_ID", "TARGET_JAR_CLUSTER_NAME", default_cluster)
+    cdc_cluster_id = (
+        resolve_cluster_id(tenant_id, "TARGET_CDC_CLUSTER_ID", "TARGET_CDC_CLUSTER_NAME", "k8s-cdc")
+        if any(is_paimon_cdc_action_job(job) for job in jobs)
+        else None
+    )
 
     user_rows = psql_query(
         "SELECT tu.user_id AS id FROM rf_tenant_user tu "
@@ -438,6 +470,7 @@ def resolve_target_context() -> TargetContext:
         tenant_slug=tenant_slug,
         cluster_id=cluster_id,
         jar_cluster_id=jar_cluster_id,
+        cdc_cluster_id=cdc_cluster_id,
         created_by=created_by,
         alert_channel_id=int(alert_channel_rows[0]["id"]),
     )
@@ -500,6 +533,13 @@ def existing_variables(context: TargetContext, names: list[str]) -> dict[str, in
 
 def is_paimon_action_job(job: SourceJob) -> bool:
     return target_job_type(job) == "JAR" and job.main_class.strip() == PAIMON_ACTION_MAIN_CLASS
+
+
+def is_paimon_cdc_action_job(job: SourceJob) -> bool:
+    if not is_paimon_action_job(job) or not job.args.strip():
+        return False
+    action = normalize_paimon_action_args(job.args).split(maxsplit=1)[0]
+    return action in PAIMON_CDC_CONNECTORS
 
 
 def resolve_platform_jar_resources(jobs: list[SourceJob]) -> dict[str, PlatformJarResource]:
@@ -680,19 +720,68 @@ def parse_dynamic_properties(raw: str) -> dict[str, str]:
     return config
 
 
-def build_flink_config(job: SourceJob, k8s_application: bool = False) -> str:
+def merged_streampark_flink_config(job: SourceJob) -> dict[str, Any]:
     config: dict[str, Any] = {}
     config.update(parse_json_object(job.options, "options"))
     config.update(parse_json_object(job.hot_params, "hot_params"))
     config.update(parse_dynamic_properties(job.dynamic_properties))
     for key in IGNORED_FLINK_CONFIG_KEYS:
         config.pop(key, None)
+    return config
+
+
+def build_flink_config(job: SourceJob, k8s_application: bool = False) -> str:
+    config = merged_streampark_flink_config(job)
     if k8s_application:
         config.pop("state.checkpoints.dir", None)
         config.pop("state.savepoints.dir", None)
+        config.pop("execution.checkpointing.dir", None)
+        config.pop("execution.checkpointing.savepoint-dir", None)
+        for key in K8S_STRUCTURED_RESOURCE_KEYS:
+            config.pop(key, None)
     if "pipeline.name" not in config:
         config["pipeline.name"] = job.job_name
     return json.dumps(config, ensure_ascii=False, indent=2, sort_keys=True)
+
+
+def positive_number(value: Any) -> float | None:
+    try:
+        parsed = float(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed > 0 else None
+
+
+def positive_integer(value: Any) -> int | None:
+    parsed = positive_number(value)
+    return int(parsed) if parsed is not None and parsed.is_integer() else None
+
+
+def k8s_resource_overrides(job: SourceJob) -> dict[str, Any]:
+    config = merged_streampark_flink_config(job)
+    job_manager_memory = str(config.get("jobmanager.memory.process.size", "")).strip() or None
+    task_manager_memory = str(config.get("taskmanager.memory.process.size", "")).strip() or None
+    overrides = {
+        "job_manager_memory": job_manager_memory,
+        "job_manager_cpu": positive_number(config.get("kubernetes.jobmanager.cpu.amount")),
+        "task_manager_memory": task_manager_memory,
+        "task_manager_cpu": positive_number(config.get("kubernetes.taskmanager.cpu.amount")),
+        "task_slots": positive_integer(config.get("taskmanager.numberOfTaskSlots")),
+        "parallelism": positive_integer(config.get("parallelism.default")) or job.parallelism or 1,
+    }
+    key_to_field = {
+        "jobmanager.memory.process.size": "job_manager_memory",
+        "kubernetes.jobmanager.cpu.amount": "job_manager_cpu",
+        "taskmanager.memory.process.size": "task_manager_memory",
+        "kubernetes.taskmanager.cpu.amount": "task_manager_cpu",
+        "taskmanager.numberOfTaskSlots": "task_slots",
+    }
+    invalid = [key for key, field in key_to_field.items() if key in config and overrides[field] is None]
+    if "parallelism.default" in config and positive_integer(config.get("parallelism.default")) is None:
+        invalid.append("parallelism.default")
+    if invalid:
+        raise RuntimeError(f"Invalid K8s resource config for {job.job_name}: {', '.join(invalid)}")
+    return overrides
 
 
 def target_job_type(job: SourceJob) -> str:
@@ -701,6 +790,16 @@ def target_job_type(job: SourceJob) -> str:
 
 def target_job_runtime(job: SourceJob, context: TargetContext, runtime_mode: str, submit_type: str, execution_mode: str) -> dict[str, Any]:
     job_type = target_job_type(job)
+    if is_paimon_cdc_action_job(job):
+        if context.cdc_cluster_id is None:
+            raise SystemExit("Target CDC Flink runtime not found. Run make setup-dev or set TARGET_CDC_CLUSTER_ID.")
+        return {
+            "job_type": job_type,
+            "submit_type": "K8S_APPLICATION",
+            "execution_mode": "k8s-application",
+            "runtime_mode": "STREAMING",
+            "cluster_id": context.cdc_cluster_id,
+        }
     jar_uses_target_runtime = job_type == "JAR" and runtime_mode == "STREAMING" and submit_type == "K8S_APPLICATION"
     return {
         "job_type": job_type,
@@ -771,6 +870,14 @@ def build_upsert_sql(
             existing_dependency_refs.get(job.job_name, ""),
         )
         k8s_application = runtime["submit_type"] == "K8S_APPLICATION"
+        resource_overrides = k8s_resource_overrides(job) if k8s_application else {
+            "job_manager_memory": None,
+            "job_manager_cpu": None,
+            "task_manager_memory": None,
+            "task_manager_cpu": None,
+            "task_slots": None,
+            "parallelism": job.parallelism or 1,
+        }
         common = {
             "job_name": job.job_name,
             "job_group": job_group,
@@ -786,7 +893,12 @@ def build_upsert_sql(
             "flink_config": build_flink_config(job, k8s_application),
             "jar_uri": jar_uri,
             "dependency_refs": dependency_refs,
-            "parallelism": job.parallelism or 1,
+            "parallelism": resource_overrides["parallelism"],
+            "job_manager_memory": resource_overrides["job_manager_memory"],
+            "job_manager_cpu": resource_overrides["job_manager_cpu"],
+            "task_manager_memory": resource_overrides["task_manager_memory"],
+            "task_manager_cpu": resource_overrides["task_manager_cpu"],
+            "task_slots": resource_overrides["task_slots"],
             "savepoint_path": None,
             "description": build_description(job),
             "job_tags": build_job_tags(job, source_tag),
@@ -812,6 +924,11 @@ def build_upsert_sql(
                 f"args = {sql_literal(common['args'])}",
                 f"flink_config = {sql_literal(common['flink_config'])}",
                 f"parallelism = {sql_literal(common['parallelism'])}",
+                f"job_manager_memory = {sql_literal(common['job_manager_memory'])}",
+                f"job_manager_cpu = {sql_literal(common['job_manager_cpu'])}",
+                f"task_manager_memory = {sql_literal(common['task_manager_memory'])}",
+                f"task_manager_cpu = {sql_literal(common['task_manager_cpu'])}",
+                f"task_slots = {sql_literal(common['task_slots'])}",
                 f"savepoint_path = {sql_literal(common['savepoint_path'])}",
                 f"description = {sql_literal(common['description'])}",
                 f"job_tags = {sql_literal(common['job_tags'])}",
@@ -849,6 +966,11 @@ def build_upsert_sql(
                 "jar_uri",
                 "dependency_refs",
                 "parallelism",
+                "job_manager_memory",
+                "job_manager_cpu",
+                "task_manager_memory",
+                "task_manager_cpu",
+                "task_slots",
                 "savepoint_path",
                 "description",
                 "job_tags",
@@ -943,7 +1065,7 @@ def main() -> int:
     variables = read_source_variables(source_variable_names)
     found_variable_names = {variable.variable_name for variable in variables}
     missing_variable_names = [name for name in source_variable_names if name not in found_variable_names]
-    context = resolve_target_context()
+    context = resolve_target_context(jobs)
     platform_resources = resolve_platform_jar_resources(jobs)
     job_names = [job.job_name for job in jobs]
     existing = existing_jobs(context, job_names)
@@ -967,6 +1089,7 @@ def main() -> int:
             "tenant_id": context.tenant_id,
             "cluster_id": context.cluster_id,
             "jar_cluster_id": context.jar_cluster_id,
+            "cdc_cluster_id": context.cdc_cluster_id,
             "created_by": context.created_by,
             "alert_channel_id": context.alert_channel_id,
             "runtime_mode": report_runtime_mode,

@@ -50,6 +50,9 @@ K8s Application 会在运行时的 checkpoint/savepoint 根目录后追加 `<规
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `RAYFLOW_WORKER_TASK_RETENTION_HOURS` | `168` | Worker 已完成任务状态在内存和持久化卷中的保留时长。运行中的任务不会被清理。 |
+| `RAYFLOW_WORKER_BUILD_CONCURRENCY` | `1` | 同时执行的镜像构建数。提高后会同步增加 CPU、内存和磁盘压力。 |
+| `RAYFLOW_WORKER_BUILD_QUEUE_SIZE` | `20` | 运行中与等待中的镜像构建任务总上限。 |
+| `RAYFLOW_WORKER_BUILDKIT_MAX_USED_SPACE` | `20gb` | 每次构建结束后执行 BuildKit GC 时保留的最大本地缓存空间。 |
 | `RAYFLOW_IMAGE_BUILD_TIMEOUT_SECONDS` | `900` | 后端等待镜像构建任务完成的最长时间。 |
 | `RAYFLOW_IMAGE_BUILD_PROXY` | 空 | Worker 执行 Docker Buildx 时使用的 HTTP/HTTPS 代理。 |
 

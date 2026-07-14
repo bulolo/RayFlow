@@ -1,7 +1,9 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -13,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -21,29 +24,30 @@ import (
 // ──────────────────────────────────────────────
 
 type BuildRequest struct {
-	TaskID            string          `json:"taskId"`
-	RegistryURL       string          `json:"registryUrl"`
-	RegistryAuthority string          `json:"registryAuthority"`
-	NamespaceName     string          `json:"namespaceName"`
-	Username          string          `json:"username"`
-	Password          string          `json:"password"`
-	JobType           string          `json:"jobType"`
-	SQLContent        string          `json:"sqlContent"`
-	JobName           string          `json:"jobName"`
-	VersionNo         int             `json:"versionNo"`
-	FlinkBaseImage    string          `json:"flinkBaseImage"`
-	RunnerJarBase64   string          `json:"runnerJarBase64"`
-	MainJarBase64     string          `json:"mainJarBase64"`
-	DependencyJars    []DependencyJar `json:"dependencyJars"`
-	InsecureRegistry  bool            `json:"insecureRegistry"`
-	BuildProxy        string          `json:"buildProxy"`
+	TaskID             string          `json:"taskId"`
+	RegistryAuthority  string          `json:"registryAuthority"`
+	NamespaceName      string          `json:"namespaceName"`
+	Username           string          `json:"username"`
+	Password           string          `json:"password"`
+	JobType            string          `json:"jobType"`
+	SQLContent         string          `json:"sqlContent"`
+	JobName            string          `json:"jobName"`
+	VersionNo          int             `json:"versionNo"`
+	FlinkBaseImage     string          `json:"flinkBaseImage"`
+	RunnerJarBase64    string          `json:"runnerJarBase64"`
+	MainJarDownloadURL string          `json:"mainJarDownloadUrl"`
+	MainJarChecksum    string          `json:"mainJarChecksum"`
+	DependencyJars     []DependencyJar `json:"dependencyJars"`
+	InsecureRegistry   bool            `json:"insecureRegistry"`
+	BuildProxy         string          `json:"buildProxy"`
 }
 
 type DependencyJar struct {
 	FileName        string `json:"fileName"`
 	LoadTarget      string `json:"loadTarget"`
 	PluginDirectory string `json:"pluginDirectory"`
-	ContentBase64   string `json:"contentBase64"`
+	DownloadURL     string `json:"downloadUrl"`
+	Checksum        string `json:"checksum"`
 }
 
 type TaskStatus struct {
@@ -54,16 +58,49 @@ type TaskStatus struct {
 	Log         string `json:"log,omitempty"`
 	StartedAt   string `json:"startedAt,omitempty"`
 	FinishedAt  string `json:"finishedAt,omitempty"`
-	mu          sync.RWMutex
+	mu          *sync.RWMutex
 }
 
-const maxBuildRequestBytes int64 = 512 * 1024 * 1024
+const (
+	maxBuildRequestBytes int64 = 32 * 1024 * 1024
+	maxJarBytes          int64 = 256 * 1024 * 1024
+)
 
 // ──────────────────────────────────────────────
 // In-memory task store
 // ──────────────────────────────────────────────
 
 var tasks sync.Map // taskId -> *TaskStatus
+var buildSlots = make(chan struct{}, positiveEnvInt("WORKER_BUILD_CONCURRENCY", 1))
+var queuedBuilds atomic.Int64
+var dockerAuthMu sync.Mutex
+
+func positiveEnvInt(name string, fallback int) int {
+	if parsed, err := strconv.Atoi(strings.TrimSpace(os.Getenv(name))); err == nil && parsed > 0 {
+		return parsed
+	}
+	return fallback
+}
+
+func tryQueueBuild(req BuildRequest, task *TaskStatus) (queued bool, duplicate bool) {
+	maxQueued := int64(positiveEnvInt("WORKER_BUILD_QUEUE_SIZE", 20))
+	if queuedBuilds.Add(1) > maxQueued {
+		queuedBuilds.Add(-1)
+		return false, false
+	}
+	if _, loaded := tasks.LoadOrStore(task.TaskID, task); loaded {
+		queuedBuilds.Add(-1)
+		return false, true
+	}
+	persistTaskSnapshot(snapshotTask(task))
+	go func() {
+		defer queuedBuilds.Add(-1)
+		buildSlots <- struct{}{}
+		defer func() { <-buildSlots }()
+		runBuild(req, task)
+	}()
+	return true, false
+}
 
 func taskStateDir() string {
 	if value := strings.TrimSpace(os.Getenv("WORKER_STATE_DIR")); value != "" {
@@ -97,11 +134,18 @@ func taskRetention() time.Duration {
 }
 
 func snapshotTask(t *TaskStatus) TaskStatus {
+	ensureTaskMutex(t)
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	return TaskStatus{
 		TaskID: t.TaskID, Status: t.Status, ImageURI: t.ImageURI, ImageDigest: t.ImageDigest,
 		Log: t.Log, StartedAt: t.StartedAt, FinishedAt: t.FinishedAt,
+	}
+}
+
+func ensureTaskMutex(t *TaskStatus) {
+	if t.mu == nil {
+		t.mu = &sync.RWMutex{}
 	}
 }
 
@@ -127,11 +171,13 @@ func persistTaskSnapshot(task TaskStatus) {
 }
 
 func storeTask(t *TaskStatus) {
+	ensureTaskMutex(t)
 	tasks.Store(t.TaskID, t)
 	persistTaskSnapshot(snapshotTask(t))
 }
 
 func updateTask(t *TaskStatus, update func(*TaskStatus)) {
+	ensureTaskMutex(t)
 	t.mu.Lock()
 	update(t)
 	snapshot := TaskStatus{
@@ -174,6 +220,7 @@ func loadPersistedTasks() {
 		if json.Unmarshal(payload, &task) != nil || task.TaskID == "" {
 			continue
 		}
+		ensureTaskMutex(&task)
 		if task.Status == "PENDING" || task.Status == "RUNNING" {
 			task.Status = "FAILED"
 			task.FinishedAt = time.Now().UTC().Format(time.RFC3339)
@@ -228,7 +275,7 @@ func handleBuild(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if int64(len(body)) > maxBuildRequestBytes {
-		http.Error(w, "build request exceeds 512 MiB", http.StatusRequestEntityTooLarge)
+		http.Error(w, "build request exceeds 32 MiB", http.StatusRequestEntityTooLarge)
 		return
 	}
 	var req BuildRequest
@@ -247,13 +294,20 @@ func handleBuild(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "missing sql build fields", http.StatusBadRequest)
 		return
 	}
-	if strings.EqualFold(req.JobType, "JAR") && req.MainJarBase64 == "" {
+	if strings.EqualFold(req.JobType, "JAR") && req.MainJarDownloadURL == "" {
 		http.Error(w, "missing jar build fields", http.StatusBadRequest)
 		return
 	}
 	task := &TaskStatus{TaskID: req.TaskID, Status: "PENDING", StartedAt: time.Now().UTC().Format(time.RFC3339)}
-	storeTask(task)
-	go runBuild(req, task)
+	queued, duplicate := tryQueueBuild(req, task)
+	if duplicate {
+		http.Error(w, "task already exists", http.StatusConflict)
+		return
+	}
+	if !queued {
+		http.Error(w, "build queue is full", http.StatusTooManyRequests)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
 	snapshot := snapshotTask(task)
@@ -324,16 +378,16 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 				return
 			}
 		}
-		if err := writeBase64File(filepath.Join(workDir, safeName), dependency.ContentBase64); err != nil {
-			fail(task, &logBuf, "failed to write dependency jar "+safeName+": "+err.Error())
+		if err := downloadJar(dependency.DownloadURL, filepath.Join(workDir, safeName), dependency.Checksum); err != nil {
+			fail(task, &logBuf, "failed to download dependency jar "+safeName+": "+err.Error())
 			return
 		}
 		dependencies = append(dependencies, dependency)
 	}
 
 	if jobType == "JAR" {
-		if err := writeBase64File(filepath.Join(workDir, "job.jar"), req.MainJarBase64); err != nil {
-			fail(task, &logBuf, "failed to write job jar: "+err.Error())
+		if err := downloadJar(req.MainJarDownloadURL, filepath.Join(workDir, "job.jar"), req.MainJarChecksum); err != nil {
+			fail(task, &logBuf, "failed to download job jar: "+err.Error())
 			return
 		}
 	} else {
@@ -371,13 +425,15 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 	}
 
 	// ── Buildx builder ────────────────────────────────────────────────────
-	// For insecure (HTTP) registries we need a task-specific builder so
-	// that buildkitd.toml with "http=true" is applied. The persistent
-	// default builder cannot be reconfigured per-task.
+	// Insecure registries need a dedicated persistent builder because the
+	// registry transport is part of buildkitd configuration.
 	builderName := "rayflow-worker-builder"
-	customBuilder := false
 
 	if req.InsecureRegistry {
+		if !validRegistryAuthority(req.RegistryAuthority) {
+			fail(task, &logBuf, "invalid registry authority")
+			return
+		}
 		// Write buildkitd.toml for this insecure registry
 		toml := fmt.Sprintf(`[registry."%s"]
   http = true
@@ -389,9 +445,8 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 			return
 		}
 
-		// Create a task-specific builder with this config
-		builderName = "rayflow-insecure-" + req.TaskID[:8]
-		customBuilder = true
+		registryHash := sha256.Sum256([]byte(req.RegistryAuthority + "\x00" + req.BuildProxy))
+		builderName = "rayflow-insecure-" + hex.EncodeToString(registryHash[:6])
 
 		createArgs := []string{
 			"buildx", "create",
@@ -406,26 +461,18 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 				"--driver-opt", "env.no_proxy="+req.RegistryAuthority,
 			)
 		}
-		appendLog("[worker] creating insecure-registry builder: " + builderName)
-		out, err := runCmd(workDir, append([]string{"docker"}, createArgs...)...)
-		appendLog(out)
-		if err != nil {
-			// fall back to default builder
-			appendLog("[worker] WARN: builder creation failed, falling back to default builder")
-			builderName = "default"
-			customBuilder = false
+		if _, err := runCmd(workDir, "docker", "buildx", "inspect", builderName); err != nil {
+			appendLog("[worker] creating persistent insecure-registry builder: " + builderName)
+			out, createErr := runCmd(workDir, append([]string{"docker"}, createArgs...)...)
+			appendLog(out)
+			if createErr != nil {
+				fail(task, &logBuf, "failed to create insecure-registry builder: "+createErr.Error())
+				return
+			}
 		}
 	}
 
-	// Clean up task-specific builder when done
-	if customBuilder {
-		defer func() {
-			out, _ := runCmd(workDir, "docker", "buildx", "rm", "--force", builderName)
-			if out != "" {
-				log.Printf("[worker] builder cleanup %s: %s", builderName, out)
-			}
-		}()
-	}
+	defer pruneBuilderCache(workDir, builderName)
 
 	// ── docker buildx build --push ────────────────────────────────────────
 	metadataFile := filepath.Join(workDir, "metadata.json")
@@ -466,6 +513,8 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 // BuildKit reads auth from this file without going through the docker daemon,
 // so this works even for insecure (HTTP) registries.
 func writeDockerAuth(registry, username, password string) error {
+	dockerAuthMu.Lock()
+	defer dockerAuthMu.Unlock()
 	auth := base64.StdEncoding.EncodeToString([]byte(username + ":" + password))
 
 	homeDir, err := os.UserHomeDir()
@@ -494,7 +543,11 @@ func writeDockerAuth(registry, username, password string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(configPath, data, 0600)
+	tempPath := configPath + ".tmp"
+	if err := os.WriteFile(tempPath, data, 0600); err != nil {
+		return err
+	}
+	return os.Rename(tempPath, configPath)
 }
 
 // ──────────────────────────────────────────────
@@ -581,6 +634,78 @@ func writeBase64File(path, encoded string) error {
 		return err
 	}
 	return os.WriteFile(path, bytes, 0644)
+}
+
+func downloadJar(downloadURL, path, expectedChecksum string) error {
+	if !strings.HasPrefix(downloadURL, "http://") && !strings.HasPrefix(downloadURL, "https://") {
+		return fmt.Errorf("download URL must use http or https")
+	}
+	client := &http.Client{Timeout: 30 * time.Minute}
+	response, err := client.Get(downloadURL)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return fmt.Errorf("download returned HTTP %d", response.StatusCode)
+	}
+	if response.ContentLength > maxJarBytes {
+		return fmt.Errorf("JAR exceeds 256 MiB")
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0644)
+	if err != nil {
+		return err
+	}
+	hash := sha256.New()
+	written, copyErr := io.Copy(io.MultiWriter(file, hash), io.LimitReader(response.Body, maxJarBytes+1))
+	closeErr := file.Close()
+	if copyErr != nil {
+		_ = os.Remove(path)
+		return copyErr
+	}
+	if closeErr != nil {
+		_ = os.Remove(path)
+		return closeErr
+	}
+	if written > maxJarBytes {
+		_ = os.Remove(path)
+		return fmt.Errorf("JAR exceeds 256 MiB")
+	}
+	actual := hex.EncodeToString(hash.Sum(nil))
+	expected := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(expectedChecksum)), "sha256:")
+	if expected != "" && actual != expected {
+		_ = os.Remove(path)
+		return fmt.Errorf("SHA-256 checksum mismatch")
+	}
+	return nil
+}
+
+func validRegistryAuthority(value string) bool {
+	if value == "" {
+		return false
+	}
+	for _, r := range value {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') ||
+			r == '.' || r == '-' || r == ':' || r == '[' || r == ']' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func pruneBuilderCache(workDir, builderName string) {
+	maxUsedSpace := strings.TrimSpace(os.Getenv("WORKER_BUILDKIT_MAX_USED_SPACE"))
+	if maxUsedSpace == "" {
+		maxUsedSpace = "20gb"
+	}
+	out, err := runCmd(workDir, "docker", "buildx", "prune", "--builder", builderName,
+		"--force", "--max-used-space", maxUsedSpace)
+	if err != nil {
+		log.Printf("[worker] build cache prune failed for %s: %v", builderName, err)
+	} else if strings.TrimSpace(out) != "" {
+		log.Printf("[worker] build cache pruned for %s: %s", builderName, strings.TrimSpace(out))
+	}
 }
 
 func safeJarName(name string) string {

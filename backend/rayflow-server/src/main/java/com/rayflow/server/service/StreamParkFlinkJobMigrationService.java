@@ -37,6 +37,19 @@ public class StreamParkFlinkJobMigrationService {
     private static final String LEGACY_PAIMON_WAREHOUSE = "s3://lakedata/paimon";
     private static final String RAYFLOW_PAIMON_WAREHOUSE = "s3://lakedata/rayflow-paimon";
     private static final String STREAM_PARK_ALERT_CHANNEL = "企业微信测试";
+    private static final String CDC_K8S_RUNTIME = "k8s-cdc";
+    private static final Set<String> K8S_RESOURCE_CONFIG_KEYS = Set.of(
+            "kubernetes.jobmanager.cpu.amount",
+            "kubernetes.taskmanager.cpu.amount",
+            "jobmanager.memory.process.size",
+            "taskmanager.memory.process.size",
+            "taskmanager.numberOfTaskSlots",
+            "parallelism.default");
+    private static final Set<String> K8S_RUNTIME_STORAGE_CONFIG_KEYS = Set.of(
+            "state.checkpoints.dir",
+            "state.savepoints.dir",
+            "execution.checkpointing.dir",
+            "execution.checkpointing.savepoint-dir");
     private static final Map<String, String> PLATFORM_DEPENDENCY_VERSIONS = Map.ofEntries(
             Map.entry(BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE, BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION),
             Map.entry(BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE, BuiltinResourceNames.PAIMON_FLINK_JAR_VERSION),
@@ -91,14 +104,15 @@ public class StreamParkFlinkJobMigrationService {
         FlinkJob job = existing != null ? existing : new FlinkJob();
         String decodedSql = sourceJob.getDecodedSql();
         boolean sqlJob = StringUtils.hasText(decodedSql);
+        boolean cdcJarJob = isPaimonCdcActionJob(sourceJob);
         job.setJobName(sourceJob.getJobName());
         job.setJobGroup(buildJobGroup(sourceJob.getJobName(), sourceJob.getTags()));
         job.setJobType(sqlJob ? "SQL" : "JAR");
-        job.setRuntimeMode(isBatchJob(sourceJob) ? "BATCH" : "STREAMING");
+        job.setRuntimeMode(cdcJarJob ? "STREAMING" : (isBatchJob(sourceJob) ? "BATCH" : "STREAMING"));
         job.setClusterId(clusterId);
         job.setContent(decodedSql);
-        job.setSubmitType(sqlJob ? "SQL_GATEWAY" : "REST");
-        job.setExecutionMode("standalone");
+        job.setSubmitType(cdcJarJob ? "K8S_APPLICATION" : (sqlJob ? "SQL_GATEWAY" : "REST"));
+        job.setExecutionMode(cdcJarJob ? "k8s-application" : "standalone");
         job.setMainClass(sqlJob ? "com.rayflow.flink.sqlrunner.RayFlowSqlRunner" : sourceJob.getMainClass());
         job.setArgs(normalizePaimonActionArgs(sourceJob.getMainClass(), sourceJob.getArgs()));
         if (!sqlJob && PAIMON_ACTION_MAIN_CLASS.equals(normalizeText(sourceJob.getMainClass()))) {
@@ -106,8 +120,21 @@ public class StreamParkFlinkJobMigrationService {
                     BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE,
                     BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION).getStorageUri());
         }
-        job.setFlinkConfig(buildFlinkConfig(sourceJob));
         job.setParallelism(sourceJob.getParallelism() != null ? sourceJob.getParallelism() : 1);
+        Map<String, Object> flinkConfig = buildFlinkConfig(sourceJob);
+        if (cdcJarJob) {
+            applyK8sResourceOverrides(job, flinkConfig);
+            K8S_RESOURCE_CONFIG_KEYS.forEach(flinkConfig::remove);
+            K8S_RUNTIME_STORAGE_CONFIG_KEYS.forEach(flinkConfig::remove);
+            flinkConfig.remove("kubernetes.service-account");
+        } else {
+            job.setJobManagerMemory(null);
+            job.setJobManagerCpu(null);
+            job.setTaskManagerMemory(null);
+            job.setTaskManagerCpu(null);
+            job.setTaskSlots(null);
+        }
+        job.setFlinkConfig(writeFlinkConfig(flinkConfig));
         job.setDependencyRefs(resolveDependencyRefsForMigration(sourceJob, sqlJob, job.getDependencyRefs()));
         job.setDescription(sourceJob.getDescription());
         job.setJobTags(buildJobTags(sourceJob.getTags()));
@@ -281,6 +308,14 @@ public class StreamParkFlinkJobMigrationService {
     }
 
     private Long resolveClusterId(StreamParkSourceRepository.SourceJob sourceJob, Long requestedClusterId, Long tenantId) {
+        if (isPaimonCdcActionJob(sourceJob)) {
+            Long clusterId = resolveDefaultClusterId(CDC_K8S_RUNTIME, tenantId);
+            if (clusterId == null) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "目标工作空间缺少 k8s-cdc 运行时，请先执行 make setup-dev");
+            }
+            return clusterId;
+        }
         if (requestedClusterId != null) {
             return requestedClusterId;
         }
@@ -354,17 +389,78 @@ public class StreamParkFlinkJobMigrationService {
         return String.join(",", list);
     }
 
-    private String buildFlinkConfig(StreamParkSourceRepository.SourceJob job) {
+    private Map<String, Object> buildFlinkConfig(StreamParkSourceRepository.SourceJob job) {
         Map<String, Object> config = new HashMap<>();
         mergeJsonConfig(config, job.getOptions(), "streampark.options");
         mergeJsonConfig(config, job.getHotParams(), "streampark.hot_params");
         mergeDynamicProperties(config, job.getDynamicProperties());
         config.putIfAbsent("pipeline.name", job.getJobName());
+        return config;
+    }
+
+    private String writeFlinkConfig(Map<String, Object> config) {
         try {
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(config);
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StreamPark 作业配置序列化失败");
         }
+    }
+
+    static void applyK8sResourceOverrides(FlinkJob job, Map<String, Object> config) {
+        String jobManagerMemory = nonBlankText(config.get("jobmanager.memory.process.size"));
+        Double jobManagerCpu = positiveNumber(config.get("kubernetes.jobmanager.cpu.amount"));
+        String taskManagerMemory = nonBlankText(config.get("taskmanager.memory.process.size"));
+        Double taskManagerCpu = positiveNumber(config.get("kubernetes.taskmanager.cpu.amount"));
+        Integer taskSlots = positiveInteger(config.get("taskmanager.numberOfTaskSlots"));
+        Integer parallelism = positiveInteger(config.get("parallelism.default"));
+        requireValidResource(config, "jobmanager.memory.process.size", jobManagerMemory);
+        requireValidResource(config, "kubernetes.jobmanager.cpu.amount", jobManagerCpu);
+        requireValidResource(config, "taskmanager.memory.process.size", taskManagerMemory);
+        requireValidResource(config, "kubernetes.taskmanager.cpu.amount", taskManagerCpu);
+        requireValidResource(config, "taskmanager.numberOfTaskSlots", taskSlots);
+        requireValidResource(config, "parallelism.default", parallelism);
+        job.setJobManagerMemory(jobManagerMemory);
+        job.setJobManagerCpu(jobManagerCpu);
+        job.setTaskManagerMemory(taskManagerMemory);
+        job.setTaskManagerCpu(taskManagerCpu);
+        job.setTaskSlots(taskSlots);
+        if (parallelism != null) {
+            job.setParallelism(parallelism);
+        }
+    }
+
+    private static void requireValidResource(Map<String, Object> config, String key, Object parsed) {
+        if (config.containsKey(key) && parsed == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "StreamPark K8s 资源配置不合法: " + key);
+        }
+    }
+
+    private static Double positiveNumber(Object value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            double parsed = Double.parseDouble(String.valueOf(value).trim());
+            return Double.isFinite(parsed) && parsed > 0 ? parsed : null;
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    private static Integer positiveInteger(Object value) {
+        Double parsed = positiveNumber(value);
+        return parsed != null && parsed == Math.rint(parsed) ? parsed.intValue() : null;
+    }
+
+    private static String nonBlankText(Object value) {
+        String normalized = value == null ? "" : String.valueOf(value).trim();
+        return normalized.isEmpty() ? null : normalized;
+    }
+
+    static boolean isPaimonCdcActionJob(StreamParkSourceRepository.SourceJob sourceJob) {
+        return PAIMON_ACTION_MAIN_CLASS.equals(normalizeText(sourceJob.getMainClass()))
+                && PaimonCdcActions.resolve(normalizeText(sourceJob.getArgs())) != null;
     }
 
     private void mergeJsonConfig(Map<String, Object> config, String json, String fallbackKey) {

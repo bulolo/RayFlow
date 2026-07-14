@@ -1,8 +1,11 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -10,6 +13,39 @@ import (
 	"testing"
 	"time"
 )
+
+func TestDownloadJarStreamsAndVerifiesChecksum(t *testing.T) {
+	content := []byte("valid jar bytes")
+	digest := sha256.Sum256(content)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(content)
+	}))
+	defer server.Close()
+
+	target := filepath.Join(t.TempDir(), "dependency.jar")
+	if err := downloadJar(server.URL, target, "sha256:"+hex.EncodeToString(digest[:])); err != nil {
+		t.Fatal(err)
+	}
+	actual, err := os.ReadFile(target)
+	if err != nil || string(actual) != string(content) {
+		t.Fatalf("unexpected downloaded content: %q, err=%v", actual, err)
+	}
+}
+
+func TestDownloadJarRejectsChecksumMismatchAndRemovesFile(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("corrupted"))
+	}))
+	defer server.Close()
+
+	target := filepath.Join(t.TempDir(), "dependency.jar")
+	if err := downloadJar(server.URL, target, "sha256:0000"); err == nil {
+		t.Fatal("expected checksum mismatch")
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatalf("invalid download remained on disk: %v", err)
+	}
+}
 
 func TestBuildDockerfilePlacesDependenciesByLoadTarget(t *testing.T) {
 	dockerfile := buildDockerfile("flink:2.2.1", "JAR", []DependencyJar{

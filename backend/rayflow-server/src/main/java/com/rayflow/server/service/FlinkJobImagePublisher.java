@@ -17,7 +17,6 @@ import org.springframework.util.StringUtils;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Base64;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,6 +50,7 @@ public class FlinkJobImagePublisher {
     private final ImageRegistryConfigService imageRegistryConfigService;
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
     private final S3JarResolver s3JarResolver;
+    private final FlinkJarResourceService flinkJarResourceService;
     private final FlinkJobDependencyValidator dependencyValidator;
     private final ImageBuildWorkerClient workerClient;
     private final FlinkClusterService flinkClusterService;
@@ -85,8 +85,12 @@ public class FlinkJobImagePublisher {
                 imageRegistryConfigService.requireEnabledCredential(job.getTenantId());
 
         String runnerJarBase64 = "SQL".equalsIgnoreCase(job.getJobType()) ? encodeFile(sqlRunnerJarResolver.resolve(), "读取 SQL Runner JAR 失败") : "";
-        String mainJarBase64 = "JAR".equalsIgnoreCase(job.getJobType()) ? encodeS3Jar(job.getJarUri()) : "";
-        List<ImageBuildWorkerClient.DependencyJarPayload> dependencyJars = encodeDependencyJars(job);
+        FlinkJarResource mainJar = "JAR".equalsIgnoreCase(job.getJobType())
+                ? flinkJarResourceService.findActiveByStorageUriForTenant(job.getJarUri(), job.getTenantId())
+                : null;
+        String mainJarDownloadUrl = mainJar == null ? "" : s3JarResolver.presignDownloadUrl(mainJar.getStorageUri());
+        String mainJarChecksum = mainJar == null ? "" : mainJar.getChecksum();
+        List<ImageBuildWorkerClient.DependencyJarPayload> dependencyJars = resolveDependencyJars(job);
 
         boolean insecure = registry.registryUrl().toLowerCase(Locale.ROOT).startsWith("http://");
 
@@ -94,7 +98,6 @@ public class FlinkJobImagePublisher {
 
         ImageBuildWorkerClient.BuildPayload payload = new ImageBuildWorkerClient.BuildPayload(
                 taskId,
-                registry.registryUrl(),
                 registry.registryAuthority(),
                 registry.namespaceName(),
                 registry.username(),
@@ -105,7 +108,8 @@ public class FlinkJobImagePublisher {
                 versionNo,
                 resolveFlinkBaseImage(job),
                 runnerJarBase64,
-                mainJarBase64,
+                mainJarDownloadUrl,
+                mainJarChecksum,
                 dependencyJars,
                 insecure,
                 imagePublishProperties.proxy()
@@ -128,20 +132,7 @@ public class FlinkJobImagePublisher {
         }
     }
 
-    private String encodeS3Jar(String jarUri) {
-        Path tempFile = s3JarResolver.downloadToTempFile(jarUri);
-        try {
-            return encodeFile(tempFile.toFile(), "读取 JAR 资源失败");
-        } finally {
-            try {
-                Files.deleteIfExists(tempFile);
-            } catch (IOException e) {
-                log.warn("Failed to delete temp jar file: {}", tempFile);
-            }
-        }
-    }
-
-    private List<ImageBuildWorkerClient.DependencyJarPayload> encodeDependencyJars(FlinkJob job) {
+    private List<ImageBuildWorkerClient.DependencyJarPayload> resolveDependencyJars(FlinkJob job) {
         List<FlinkJarResource> resources = dependencyValidator.validate(job, resolveFlinkRuntimeVersion(job));
         List<ImageBuildWorkerClient.DependencyJarPayload> jars = new ArrayList<>();
         for (FlinkJarResource resource : resources) {
@@ -149,7 +140,8 @@ public class FlinkJobImagePublisher {
                     dependencyFileName(resource),
                     resource.getLoadTarget(),
                     resource.getPluginDirectory(),
-                    encodeS3Jar(resource.getStorageUri())));
+                    s3JarResolver.presignDownloadUrl(resource.getStorageUri()),
+                    resource.getChecksum()));
         }
         return jars;
     }

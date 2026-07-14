@@ -3,14 +3,18 @@ package com.rayflow.server.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowArtifactProperties;
 import com.rayflow.server.mapper.FlinkJarResourceMapper;
 import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.mapper.FlinkJobVersionMapper;
 import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.FlinkJobVersion;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.enums.FlinkJarLoadTarget;
 import com.rayflow.server.model.enums.ResourceStatus;
@@ -18,12 +22,14 @@ import io.minio.BucketExistsArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
+import io.minio.RemoveObjectArgs;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
+import java.net.URI;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -34,6 +40,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.jar.JarEntry;
+import java.util.jar.JarInputStream;
 
 @Service
 @RequiredArgsConstructor
@@ -41,11 +49,14 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
 
     private static final String SCOPE_PLATFORM = "PLATFORM";
     private static final String SCOPE_TENANT = "TENANT";
+    private static final long MAX_UPLOAD_BYTES = 256L * 1024 * 1024;
     private static final Pattern JAR_VERSION_PATTERN = Pattern.compile("[-_.](v?\\d+(?:\\.\\d+){1,3}(?:[-_.]?(?:SNAPSHOT|RELEASE|FINAL|RC\\d*|BETA\\d*|ALPHA\\d*))?)$", Pattern.CASE_INSENSITIVE);
 
     private final TenantAccessService tenantAccessService;
     private final FlinkJobMapper flinkJobMapper;
+    private final FlinkJobVersionMapper flinkJobVersionMapper;
     private final RayflowArtifactProperties artifactProperties;
+    private final ObjectMapper objectMapper;
 
     public List<FlinkJarResource> listCurrentTenantResources() {
         return buildTenantResourceQuery().list();
@@ -119,6 +130,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         FlinkJarResource resource = getRequired(id);
         assertMutable(resource);
         assertNotReferenced(resource);
+        deleteUploadedObject(resource);
         if (!removeById(id)) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
@@ -132,6 +144,10 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         if (!StringUtils.hasText(originalFilename) || !originalFilename.toLowerCase().endsWith(".jar")) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "只支持上传 .jar 文件");
         }
+        if (file.getSize() > MAX_UPLOAD_BYTES) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 文件不能超过 256 MB");
+        }
+        validateJarArchive(file);
 
         normalizeUploadResource(resource, originalFilename);
         assertMutableName(resource);
@@ -144,7 +160,12 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         resource.setResourceScope(SCOPE_TENANT);
         resource.setStorageUri("s3://" + artifactS3().bucket() + "/" + objectKey);
         resource.setChecksum(checksum);
-        save(resource);
+        try {
+            save(resource);
+        } catch (RuntimeException e) {
+            deleteUploadedObject(resource);
+            throw e;
+        }
         return resource;
     }
 
@@ -178,6 +199,23 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         return resourceIds.stream()
                 .map(resourceById::get)
                 .toList();
+    }
+
+    public FlinkJarResource findActiveByStorageUriForTenant(String storageUri, Long tenantId) {
+        FlinkJarResource resource = lambdaQuery()
+                .eq(FlinkJarResource::getStorageUri, storageUri)
+                .eq(FlinkJarResource::getStatus, ResourceStatus.ACTIVE.value())
+                .and(query -> query
+                        .eq(FlinkJarResource::getResourceScope, SCOPE_PLATFORM)
+                        .or(scope -> scope
+                                .eq(FlinkJarResource::getResourceScope, SCOPE_TENANT)
+                                .eq(FlinkJarResource::getTenantId, tenantId)))
+                .last("LIMIT 1")
+                .one();
+        if (resource == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "主 JAR 资源不存在或未启用");
+        }
+        return resource;
     }
 
     public void validateFlinkCompatibility(List<FlinkJarResource> resources, String runtimeVersion) {
@@ -250,6 +288,62 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
             throw e;
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "上传 JAR 到 S3 失败: " + e.getMessage());
+        }
+    }
+
+    static void validateJarArchive(MultipartFile file) {
+        try (JarInputStream input = new JarInputStream(file.getInputStream())) {
+            boolean hasEntry = false;
+            long expandedBytes = 0;
+            byte[] buffer = new byte[8192];
+            JarEntry entry;
+            while ((entry = input.getNextJarEntry()) != null) {
+                if (!entry.isDirectory()) {
+                    hasEntry = true;
+                    int read;
+                    while ((read = input.read(buffer)) != -1) {
+                        expandedBytes += read;
+                        if (expandedBytes > 1024L * 1024 * 1024) {
+                            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 解压后内容过大");
+                        }
+                    }
+                }
+            }
+            if (!hasEntry) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 文件不是有效的 Java Archive");
+            }
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 文件损坏或格式不合法");
+        }
+    }
+
+    private void deleteUploadedObject(FlinkJarResource resource) {
+        try {
+            URI uri = URI.create(resource.getStorageUri());
+            String objectKey = uri.getPath() == null ? "" : uri.getPath().replaceFirst("^/", "");
+            if (!artifactS3().bucket().equals(uri.getHost()) || !objectKey.startsWith("flink-jars/")) {
+                return;
+            }
+            long sharedReferences = lambdaQuery()
+                    .eq(FlinkJarResource::getStorageUri, resource.getStorageUri())
+                    .ne(resource.getId() != null, FlinkJarResource::getId, resource.getId())
+                    .count();
+            if (sharedReferences > 0) {
+                return;
+            }
+            MinioClient.builder()
+                    .endpoint(artifactS3().endpoint())
+                    .credentials(artifactS3().accessKey(), artifactS3().secretKey())
+                    .region(artifactS3().region())
+                    .build()
+                    .removeObject(RemoveObjectArgs.builder()
+                            .bucket(artifactS3().bucket())
+                            .object(objectKey)
+                            .build());
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "删除 JAR 对象失败: " + e.getMessage());
         }
     }
 
@@ -409,9 +503,35 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
                 .lambdaQuery(FlinkJob.class)
                 .eq(SCOPE_TENANT.equals(resource.getResourceScope()), FlinkJob::getTenantId, resource.getTenantId()));
         for (FlinkJob job : jobs) {
-            if (parseDependencyRefs(job.getDependencyRefs()).contains(resource.getId())) {
+            if (parseDependencyRefs(job.getDependencyRefs()).contains(resource.getId())
+                    || resource.getStorageUri().equals(job.getJarUri())) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 资源已被作业引用，不能删除: " + job.getJobName());
             }
+        }
+        List<FlinkJobVersion> versions = flinkJobVersionMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers
+                .lambdaQuery(FlinkJobVersion.class)
+                .eq(FlinkJobVersion::getTenantId, resource.getTenantId()));
+        for (FlinkJobVersion version : versions) {
+            if (snapshotReferencesResource(version.getSnapshotJson(), resource, objectMapper)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "JAR 资源已被发布版本引用，不能删除: 作业 ID " + version.getJobId()
+                                + " / " + version.getVersionName());
+            }
+        }
+    }
+
+    static boolean snapshotReferencesResource(String snapshotJson, FlinkJarResource resource, ObjectMapper objectMapper) {
+        if (!StringUtils.hasText(snapshotJson)) {
+            return false;
+        }
+        try {
+            JsonNode snapshot = objectMapper.readTree(snapshotJson);
+            return resource.getStorageUri().equals(snapshot.path("jarUri").asText())
+                    || parseDependencyRefs(snapshot.path("dependencyRefs").asText()).contains(resource.getId());
+        } catch (BusinessException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业版本快照解析失败，无法安全删除 JAR 资源");
         }
     }
 

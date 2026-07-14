@@ -34,8 +34,7 @@ public class ImageBuildWorkerClient {
     private final ObjectMapper objectMapper;
     private final RayflowWorkerProperties workerProperties;
 
-    // Paimon + S3 + CDC 的 Base64 构建上下文可超过 200 MiB，提交发生在同一部署内网。
-    private static final int SUBMIT_TIMEOUT_SECONDS = 120;
+    private static final int SUBMIT_TIMEOUT_SECONDS = 30;
 
     /**
      * 提交构建任务给 worker，立即返回（非阻塞）。
@@ -46,7 +45,6 @@ public class ImageBuildWorkerClient {
         try {
             Map<String, Object> body = new HashMap<>();
             body.put("taskId", payload.taskId());
-            body.put("registryUrl", payload.registryUrl());
             body.put("registryAuthority", payload.registryAuthority());
             body.put("namespaceName", payload.namespaceName());
             body.put("username", payload.username());
@@ -57,7 +55,8 @@ public class ImageBuildWorkerClient {
             body.put("versionNo", payload.versionNo());
             body.put("flinkBaseImage", payload.flinkBaseImage());
             body.put("runnerJarBase64", payload.runnerJarBase64());
-            body.put("mainJarBase64", payload.mainJarBase64());
+            body.put("mainJarDownloadUrl", payload.mainJarDownloadUrl());
+            body.put("mainJarChecksum", payload.mainJarChecksum());
             body.put("dependencyJars", payload.dependencyJars());
             body.put("insecureRegistry", payload.insecureRegistry());
             body.put("buildProxy", StringUtils.hasText(payload.buildProxy()) ? payload.buildProxy() : "");
@@ -163,7 +162,6 @@ public class ImageBuildWorkerClient {
 
     public record BuildPayload(
             String taskId,
-            String registryUrl,
             String registryAuthority,
             String namespaceName,
             String username,
@@ -174,7 +172,8 @@ public class ImageBuildWorkerClient {
             int versionNo,
             String flinkBaseImage,
             String runnerJarBase64,
-            String mainJarBase64,
+            String mainJarDownloadUrl,
+            String mainJarChecksum,
             List<DependencyJarPayload> dependencyJars,
             boolean insecureRegistry,
             String buildProxy
@@ -184,6 +183,7 @@ public class ImageBuildWorkerClient {
             String fileName,
             String loadTarget,
             String pluginDirectory,
-            String contentBase64
+            String downloadUrl,
+            String checksum
     ) {}
 }

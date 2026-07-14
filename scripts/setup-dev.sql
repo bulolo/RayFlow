@@ -656,13 +656,13 @@ metadata:
   name: pod-template
 spec:
   nodeSelector:
-    env: dev
+    env: "dev"
     flink: "true"
     dwd: "true"
   tolerations:
     - key: "env"
       operator: "Equal"
-      value: dev-flink
+      value: "dev-flink"
       effect: "NoSchedule"
   containers:
     - name: flink-main-container
@@ -683,9 +683,10 @@ $pod_template$,
   default_task_manager_memory = '1024m',
   default_task_manager_cpu = 1,
   default_task_slots = 1,
-  checkpoint_dir = 's3://rayflow-artifacts/checkpoints/k8s',
-  savepoint_dir = 's3://rayflow-artifacts/savepoints/k8s',
-  description = '开发 Kubernetes Application Flink Runtime，Kube Config 留空时使用容器 /root/.kube/config',
+  checkpoint_dir = 'file:///tmp/points/checkpoints',
+  savepoint_dir = 'file:///tmp/points/savepoints',
+  jar_baseline = 'UNKNOWN',
+  description = '开发 Kubernetes Application Flink Runtime，Checkpoint/Savepoint 使用 flink-points-pvc，Kube Config 留空时使用容器 /root/.kube/config',
   gateway_status = 'NOT_CONFIGURED',
   cluster_scope = 'TENANT',
   tenant_id = :dev_tenant_id,
@@ -743,13 +744,13 @@ metadata:
   name: pod-template
 spec:
   nodeSelector:
-    env: dev
+    env: "dev"
     flink: "true"
     dwd: "true"
   tolerations:
     - key: "env"
       operator: "Equal"
-      value: dev-flink
+      value: "dev-flink"
       effect: "NoSchedule"
   containers:
     - name: flink-main-container
@@ -770,9 +771,9 @@ $pod_template$,
   '1024m',
   1,
   1,
-  's3://rayflow-artifacts/checkpoints/k8s',
-  's3://rayflow-artifacts/savepoints/k8s',
-  '开发 Kubernetes Application Flink Runtime，Kube Config 留空时使用容器 /root/.kube/config',
+  'file:///tmp/points/checkpoints',
+  'file:///tmp/points/savepoints',
+  '开发 Kubernetes Application Flink Runtime，Checkpoint/Savepoint 使用 flink-points-pvc，Kube Config 留空时使用容器 /root/.kube/config',
   'NOT_CONFIGURED',
   'TENANT',
   :dev_tenant_id
@@ -783,9 +784,122 @@ WHERE NOT EXISTS (
       AND c.tenant_id = :dev_tenant_id
   );
 
+-- CDC 节点池与 k8s 运行时保持一致，仅使用 env=dev 的 toleration。
+UPDATE rf_flink_cluster AS target
+SET
+  cluster_type = source.cluster_type,
+  deployment_mode = source.deployment_mode,
+  address = source.address,
+  gateway_address = source.gateway_address,
+  gateway_status = source.gateway_status,
+  status = source.status,
+  flink_version = source.flink_version,
+  namespace_name = source.namespace_name,
+  service_account = source.service_account,
+  image = source.image,
+  image_pull_policy = source.image_pull_policy,
+  service_exposure_type = source.service_exposure_type,
+  kube_config_ref = source.kube_config_ref,
+  pod_template = REPLACE(source.pod_template, 'value: "dev-flink"', 'value: "dev"'),
+  default_parallelism = source.default_parallelism,
+  default_job_manager_memory = source.default_job_manager_memory,
+  default_job_manager_cpu = source.default_job_manager_cpu,
+  default_task_manager_memory = source.default_task_manager_memory,
+  default_task_manager_cpu = source.default_task_manager_cpu,
+  default_task_slots = source.default_task_slots,
+  checkpoint_dir = source.checkpoint_dir,
+  savepoint_dir = source.savepoint_dir,
+  jar_baseline = source.jar_baseline,
+  description = source.description,
+  cluster_scope = source.cluster_scope,
+  tenant_id = source.tenant_id,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+FROM rf_flink_cluster AS source
+WHERE target.cluster_name = 'k8s-cdc'
+  AND target.tenant_id = :dev_tenant_id
+  AND source.cluster_name = 'k8s'
+  AND source.tenant_id = :dev_tenant_id
+  AND source.deleted = 0;
+
+INSERT INTO rf_flink_cluster (
+  cluster_name,
+  cluster_type,
+  deployment_mode,
+  address,
+  gateway_address,
+  gateway_status,
+  status,
+  flink_version,
+  namespace_name,
+  service_account,
+  image,
+  image_pull_policy,
+  service_exposure_type,
+  kube_config_ref,
+  pod_template,
+  default_parallelism,
+  default_job_manager_memory,
+  default_job_manager_cpu,
+  default_task_manager_memory,
+  default_task_manager_cpu,
+  default_task_slots,
+  checkpoint_dir,
+  savepoint_dir,
+  jar_baseline,
+  description,
+  cluster_scope,
+  tenant_id
+)
+SELECT
+  'k8s-cdc',
+  source.cluster_type,
+  source.deployment_mode,
+  source.address,
+  source.gateway_address,
+  source.gateway_status,
+  source.status,
+  source.flink_version,
+  source.namespace_name,
+  source.service_account,
+  source.image,
+  source.image_pull_policy,
+  source.service_exposure_type,
+  source.kube_config_ref,
+  REPLACE(source.pod_template, 'value: "dev-flink"', 'value: "dev"'),
+  source.default_parallelism,
+  source.default_job_manager_memory,
+  source.default_job_manager_cpu,
+  source.default_task_manager_memory,
+  source.default_task_manager_cpu,
+  source.default_task_slots,
+  source.checkpoint_dir,
+  source.savepoint_dir,
+  source.jar_baseline,
+  source.description,
+  source.cluster_scope,
+  source.tenant_id
+FROM rf_flink_cluster AS source
+WHERE source.cluster_name = 'k8s'
+  AND source.tenant_id = :dev_tenant_id
+  AND source.deleted = 0
+  AND NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_cluster existing
+    WHERE existing.cluster_name = 'k8s-cdc'
+      AND existing.tenant_id = :dev_tenant_id
+  );
+
 SELECT id AS flink_k8s_application_cluster_id
 FROM rf_flink_cluster
 WHERE cluster_name = 'k8s'
+  AND tenant_id = :dev_tenant_id
+LIMIT 1
+\gset
+
+SELECT id AS flink_k8s_cdc_cluster_id
+FROM rf_flink_cluster
+WHERE cluster_name = 'k8s-cdc'
   AND tenant_id = :dev_tenant_id
 LIMIT 1
 \gset

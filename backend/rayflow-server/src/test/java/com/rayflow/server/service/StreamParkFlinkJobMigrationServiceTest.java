@@ -5,10 +5,12 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkJarResource;
+import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.NotificationChannel;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +37,7 @@ class StreamParkFlinkJobMigrationServiceTest {
         String dependencyRefs = service.resolveDependencyRefsForMigration(sourceJob, false, "99,1");
 
         assertEquals("99,2,3,4,5", dependencyRefs);
+        assertTrue(StreamParkFlinkJobMigrationService.isPaimonCdcActionJob(sourceJob));
     }
 
     @Test
@@ -90,6 +93,7 @@ class StreamParkFlinkJobMigrationServiceTest {
         String dependencyRefs = service.resolveDependencyRefsForMigration(sourceJob, false, "99");
 
         assertEquals("99,2", dependencyRefs);
+        assertFalse(StreamParkFlinkJobMigrationService.isPaimonCdcActionJob(sourceJob));
     }
 
     @Test
@@ -140,6 +144,25 @@ class StreamParkFlinkJobMigrationServiceTest {
 
         assertTrue(service.isBatchJob(sourceJob("dim-bpm-office", "dim,batch", "")));
         assertFalse(service.isBatchJob(sourceJob("cdc-user", "cdc,stream", "")));
+    }
+
+    @Test
+    void migratesAndValidatesK8sResourceOverrides() {
+        FlinkJob job = new FlinkJob();
+        job.setParallelism(1);
+        StreamParkFlinkJobMigrationService.applyK8sResourceOverrides(job, Map.of(
+                "jobmanager.memory.process.size", "2048m",
+                "kubernetes.jobmanager.cpu.amount", "0.5",
+                "taskmanager.numberOfTaskSlots", 4,
+                "parallelism.default", 3));
+
+        assertEquals("2048m", job.getJobManagerMemory());
+        assertEquals(0.5, job.getJobManagerCpu());
+        assertEquals(4, job.getTaskSlots());
+        assertEquals(3, job.getParallelism());
+        assertThrows(BusinessException.class,
+                () -> StreamParkFlinkJobMigrationService.applyK8sResourceOverrides(
+                        new FlinkJob(), Map.of("taskmanager.numberOfTaskSlots", "many")));
     }
 
     @Test
