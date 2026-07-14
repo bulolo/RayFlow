@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
-import { ChevronLeft, Columns3, Database, Eye, File, FileText, Folder, FolderTree, History, RefreshCw, Search, Table2 } from 'lucide-react';
+import { ChevronLeft, Columns3, Database, Eye, File, FileText, Folder, FolderTree, History, RefreshCw, Search, Table2, Trash2 } from 'lucide-react';
 import {
   type PaimonCatalogResponse,
   type PaimonTableFileContentResponse,
@@ -14,6 +14,8 @@ import {
   useCheckPaimonCatalog,
   useCreatePaimonCatalog,
   useDeletePaimonCatalog,
+  useDeletePaimonDatabase,
+  useDeletePaimonTable,
   useListPaimonCatalogs,
   useListPaimonDatabases,
   useListPaimonTableFiles,
@@ -332,8 +334,13 @@ export function PaimonConnectionsPanel() {
 
 function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogResponse }) {
   const catalogId = catalog?.id ?? 0;
+  const deleteDatabase = useDeletePaimonDatabase();
+  const deleteTable = useDeletePaimonTable();
   const [selectedDatabase, setSelectedDatabase] = useState('');
   const [selectedTable, setSelectedTable] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<
+    { type: 'database'; databaseName: string } | { type: 'table'; databaseName: string; tableName: string } | null
+  >(null);
   const [activeDetail, setActiveDetail] = useState<'definition' | 'schema' | 'snapshots' | 'files' | 'preview'>('definition');
   const [filesPath, setFilesPath] = useState('');
   const [selectedFilePath, setSelectedFilePath] = useState('');
@@ -454,8 +461,42 @@ function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogResponse }) 
     setRefreshVersion((version) => version + 1);
   }
 
+  async function handleDelete() {
+    if (!pendingDelete) return;
+    try {
+      if (pendingDelete.type === 'table') {
+        await deleteTable.mutateAsync({
+          id: catalogId,
+          databaseName: pendingDelete.databaseName,
+          tableName: pendingDelete.tableName,
+        });
+        if (resolvedDatabase === pendingDelete.databaseName && resolvedTable === pendingDelete.tableName) {
+          setSelectedTable('');
+          setFilesPath('');
+          setSelectedFilePath('');
+        }
+        await tables.refetch();
+        toast.success(`Paimon Table「${pendingDelete.tableName}」已删除`);
+      } else {
+        await deleteDatabase.mutateAsync({ id: catalogId, databaseName: pendingDelete.databaseName });
+        if (resolvedDatabase === pendingDelete.databaseName) {
+          setSelectedDatabase('');
+          setSelectedTable('');
+          setFilesPath('');
+          setSelectedFilePath('');
+        }
+        await databases.refetch();
+        toast.success(`Paimon Database「${pendingDelete.databaseName}」已删除`);
+      }
+      setPendingDelete(null);
+    } catch (error) {
+      toast.error(getErrorMessage(error, pendingDelete.type === 'table' ? '删除 Paimon Table 失败' : '删除 Paimon Database 失败'));
+    }
+  }
+
   return (
-    <div className="grid min-h-0 w-full flex-1 grid-rows-[auto_minmax(0,1fr)] bg-slate-50/60">
+    <>
+      <div className="grid min-h-0 w-full flex-1 grid-rows-[auto_minmax(0,1fr)] bg-slate-50/60">
       <div className="flex items-center justify-between gap-4 border-b border-border-subtle bg-white px-5 py-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
@@ -495,21 +536,33 @@ function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogResponse }) 
                   const activeDatabase = resolvedDatabase === databaseName;
                   return (
                     <div key={databaseName} className={cn('rounded-lg border bg-white transition', activeDatabase ? 'border-primary/30 shadow-sm' : 'border-slate-200')}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedDatabase((current) => (current === databaseName ? '' : databaseName));
-                          setSelectedTable('');
-                          setFilesPath('');
-                          setSelectedFilePath('');
-                        }}
-                        className={`flex h-9 w-full items-center justify-between px-3 text-left text-xs font-bold transition ${
-                          activeDatabase ? 'bg-primary/5 text-primary' : 'text-slate-700 hover:bg-slate-50 hover:text-primary'
-                        }`}
-                      >
-                        <span className="truncate">{databaseName}</span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-400">{activeDatabase ? '收起' : '展开'}</span>
-                      </button>
+                      <div className={cn('flex items-center', activeDatabase && 'bg-primary/5')}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedDatabase((current) => (current === databaseName ? '' : databaseName));
+                            setSelectedTable('');
+                            setFilesPath('');
+                            setSelectedFilePath('');
+                          }}
+                          className={`flex h-9 min-w-0 flex-1 items-center justify-between pl-3 pr-2 text-left text-xs font-bold transition ${
+                            activeDatabase ? 'text-primary' : 'text-slate-700 hover:bg-slate-50 hover:text-primary'
+                          }`}
+                        >
+                          <span className="truncate">{databaseName}</span>
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-400">{activeDatabase ? '收起' : '展开'}</span>
+                        </button>
+                        <Tooltip content="删除空 Database" side="right">
+                          <button
+                            type="button"
+                            aria-label={`删除 Database ${databaseName}`}
+                            className="mr-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                            onClick={() => setPendingDelete({ type: 'database', databaseName })}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </Tooltip>
+                      </div>
                       {activeDatabase ? (
                         <div className="border-t border-slate-100 p-1.5">
                           {tables.isFetching ? (
@@ -519,21 +572,32 @@ function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogResponse }) 
                               const tableName = table.tableName ?? '';
                               const activeTable = resolvedTable === tableName;
                               return (
-                                <button
-                                  key={`${databaseName}.${tableName}`}
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedTable(tableName);
-                                    setFilesPath('');
-                                    setSelectedFilePath('');
-                                  }}
-                                  className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs font-semibold transition ${
-                                    activeTable ? 'bg-primary/10 text-primary' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                                  }`}
-                                >
-                                  <Table2 className="h-3.5 w-3.5 shrink-0" />
-                                  <span className="min-w-0 truncate">{tableName}</span>
-                                </button>
+                                <div key={`${databaseName}.${tableName}`} className={cn('flex items-center rounded-md', activeTable && 'bg-primary/10')}>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedTable(tableName);
+                                      setFilesPath('');
+                                      setSelectedFilePath('');
+                                    }}
+                                    className={`flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-xs font-semibold transition ${
+                                      activeTable ? 'text-primary' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                                    }`}
+                                  >
+                                    <Table2 className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="min-w-0 truncate">{tableName}</span>
+                                  </button>
+                                  <Tooltip content="删除 Table" side="right">
+                                    <button
+                                      type="button"
+                                      aria-label={`删除 Table ${tableName}`}
+                                      className="mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                                      onClick={() => setPendingDelete({ type: 'table', databaseName, tableName })}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  </Tooltip>
+                                </div>
                               );
                             })
                           ) : (
@@ -647,8 +711,20 @@ function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogResponse }) 
             ) : null}
           </div>
       </div>
-    </div>
-    </div>
+        </div>
+      </div>
+      <ConfirmModal
+        confirmLabel="删除"
+        description={pendingDelete?.type === 'table'
+          ? `删除后将永久移除 Table「${pendingDelete.databaseName}.${pendingDelete.tableName}」及其数据，此操作不可恢复。`
+          : `仅空 Database 可以删除。确认删除 Database「${pendingDelete?.databaseName ?? ''}」吗？`}
+        onClose={() => setPendingDelete(null)}
+        onConfirm={() => void handleDelete()}
+        open={Boolean(pendingDelete)}
+        title={pendingDelete?.type === 'table' ? '删除 Paimon Table' : '删除 Paimon Database'}
+        tone="danger"
+      />
+    </>
   );
 }
 

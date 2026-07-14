@@ -76,6 +76,27 @@ public class PaimonCatalogBrowserService {
         });
     }
 
+    public void deleteDatabase(Long catalogId, String databaseName) {
+        String normalizedDatabase = requireIdentifier(databaseName, "databaseName");
+        try (Catalog catalog = createPaimonCatalog(catalogId)) {
+            catalog.dropDatabase(normalizedDatabase, false, false);
+            invalidateCatalogCache(catalogId);
+        } catch (Exception e) {
+            throw paimonApiException("删除 Paimon Database 失败（仅支持删除空 Database）", e);
+        }
+    }
+
+    public void deleteTable(Long catalogId, String databaseName, String tableName) {
+        String normalizedDatabase = requireIdentifier(databaseName, "databaseName");
+        String normalizedTable = requireIdentifier(tableName, "tableName");
+        try (Catalog catalog = createPaimonCatalog(catalogId)) {
+            catalog.dropTable(Identifier.create(normalizedDatabase, normalizedTable), false);
+            invalidateCatalogCache(catalogId);
+        } catch (Exception e) {
+            throw paimonApiException("删除 Paimon Table 失败", e);
+        }
+    }
+
     public PaimonTableSchemaResponse getTableSchema(Long catalogId, String databaseName, String tableName, boolean refresh) {
         String normalizedDatabase = requireIdentifier(databaseName, "databaseName");
         String normalizedTable = requireIdentifier(tableName, "tableName");
@@ -318,6 +339,11 @@ public class PaimonCatalogBrowserService {
 
     private boolean isEmptyCacheValue(Object value) {
         return value instanceof java.util.Collection<?> collection && collection.isEmpty();
+    }
+
+    private void invalidateCatalogCache(Long catalogId) {
+        String catalogMarker = ":" + catalogId;
+        cache.keySet().removeIf(key -> key.endsWith(catalogMarker) || key.contains(catalogMarker + ":"));
     }
 
     private String requireIdentifier(String value, String fieldName) {

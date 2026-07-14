@@ -36,6 +36,14 @@ import type {
   DeletePaimonCatalog400,
   DeletePaimonCatalog404,
   DeletePaimonCatalog500,
+  DeletePaimonDatabase200,
+  DeletePaimonDatabase400,
+  DeletePaimonDatabase404,
+  DeletePaimonDatabase500,
+  DeletePaimonTable200,
+  DeletePaimonTable400,
+  DeletePaimonTable404,
+  DeletePaimonTable500,
   GetPaimonCatalog400,
   GetPaimonCatalog404,
   GetPaimonCatalog500,
@@ -1603,3 +1611,155 @@ export function useGetPaimonTableDefinition<TData = Awaited<ReturnType<typeof ge
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+export const getDeletePaimonDatabaseUrl = (id: number,
+    databaseName: string,) => {
+
+
+
+
+  return `/api/paimon/catalogs/${id}/databases/${databaseName}`
+}
+
+/**
+ * @summary 删除空 Paimon Database
+ */
+export const deletePaimonDatabase = async (id: number,
+    databaseName: string, options?: RequestInit): Promise<DeletePaimonDatabase200> => {
+
+  return customFetch<DeletePaimonDatabase200>(getDeletePaimonDatabaseUrl(id,databaseName),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeletePaimonDatabaseMutationOptions = <TError = DeletePaimonDatabase400 | DeletePaimonDatabase404 | DeletePaimonDatabase500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePaimonDatabase>>, TError,{id: number;databaseName: string}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof deletePaimonDatabase>>, TError,{id: number;databaseName: string}, TContext> => {
+
+const mutationKey = ['deletePaimonDatabase'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePaimonDatabase>>, {id: number;databaseName: string}> = (props) => {
+          const {id,databaseName} = props ?? {};
+
+          return  deletePaimonDatabase(id,databaseName,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeletePaimonDatabaseMutationResult = NonNullable<Awaited<ReturnType<typeof deletePaimonDatabase>>>
+
+    export type DeletePaimonDatabaseMutationError = DeletePaimonDatabase400 | DeletePaimonDatabase404 | DeletePaimonDatabase500
+
+    /**
+ * @summary 删除空 Paimon Database
+ */
+export const useDeletePaimonDatabase = <TError = DeletePaimonDatabase400 | DeletePaimonDatabase404 | DeletePaimonDatabase500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePaimonDatabase>>, TError,{id: number;databaseName: string}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deletePaimonDatabase>>,
+        TError,
+        {id: number;databaseName: string},
+        TContext
+      > => {
+      return useMutation(getDeletePaimonDatabaseMutationOptions(options), queryClient);
+    }
+    export const getDeletePaimonTableUrl = (id: number,
+    databaseName: string,
+    tableName: string,) => {
+
+
+
+
+  return `/api/paimon/catalogs/${id}/databases/${databaseName}/tables/${tableName}`
+}
+
+/**
+ * @summary 删除 Paimon Table
+ */
+export const deletePaimonTable = async (id: number,
+    databaseName: string,
+    tableName: string, options?: RequestInit): Promise<DeletePaimonTable200> => {
+
+  return customFetch<DeletePaimonTable200>(getDeletePaimonTableUrl(id,databaseName,tableName),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeletePaimonTableMutationOptions = <TError = DeletePaimonTable400 | DeletePaimonTable404 | DeletePaimonTable500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePaimonTable>>, TError,{id: number;databaseName: string;tableName: string}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof deletePaimonTable>>, TError,{id: number;databaseName: string;tableName: string}, TContext> => {
+
+const mutationKey = ['deletePaimonTable'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePaimonTable>>, {id: number;databaseName: string;tableName: string}> = (props) => {
+          const {id,databaseName,tableName} = props ?? {};
+
+          return  deletePaimonTable(id,databaseName,tableName,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeletePaimonTableMutationResult = NonNullable<Awaited<ReturnType<typeof deletePaimonTable>>>
+
+    export type DeletePaimonTableMutationError = DeletePaimonTable400 | DeletePaimonTable404 | DeletePaimonTable500
+
+    /**
+ * @summary 删除 Paimon Table
+ */
+export const useDeletePaimonTable = <TError = DeletePaimonTable400 | DeletePaimonTable404 | DeletePaimonTable500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePaimonTable>>, TError,{id: number;databaseName: string;tableName: string}, TContext>, }
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deletePaimonTable>>,
+        TError,
+        {id: number;databaseName: string;tableName: string},
+        TContext
+      > => {
+      return useMutation(getDeletePaimonTableMutationOptions(options), queryClient);
+    }

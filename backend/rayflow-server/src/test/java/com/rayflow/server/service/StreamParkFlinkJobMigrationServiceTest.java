@@ -24,7 +24,7 @@ class StreamParkFlinkJobMigrationServiceTest {
         StreamParkSourceRepository.SourceJob sourceJob = sourceJob(
                 "paimon-mysql-cdc-user",
                 "cdc,stream",
-                "org.apache.paimon.flink.action.FlinkActions");
+                " org.apache.paimon.flink.action.FlinkActions ");
 
         String dependencyRefs = service.resolveDependencyRefsForMigration(sourceJob, false, "7");
 

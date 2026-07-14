@@ -100,7 +100,7 @@ public class StreamParkFlinkJobMigrationService {
             String existingDependencyRefs) {
         if (sqlJob
                 || !"cdc".equals(buildJobGroup(sourceJob.getJobName(), sourceJob.getTags()))
-                || !PAIMON_ACTION_MAIN_CLASS.equals(sourceJob.getMainClass())) {
+                || !PAIMON_ACTION_MAIN_CLASS.equals(sourceJob.getMainClass() == null ? null : sourceJob.getMainClass().trim())) {
             return existingDependencyRefs;
         }
 

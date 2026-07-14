@@ -2714,3 +2714,19 @@ export type GetCurrentUser400 = { [key: string]: unknown };
 export type GetCurrentUser404 = { [key: string]: unknown };
 
 export type GetCurrentUser500 = { [key: string]: unknown };
+
+export type DeletePaimonDatabase200 = { [key: string]: unknown };
+
+export type DeletePaimonDatabase400 = { [key: string]: unknown };
+
+export type DeletePaimonDatabase404 = { [key: string]: unknown };
+
+export type DeletePaimonDatabase500 = { [key: string]: unknown };
+
+export type DeletePaimonTable200 = { [key: string]: unknown };
+
+export type DeletePaimonTable400 = { [key: string]: unknown };
+
+export type DeletePaimonTable404 = { [key: string]: unknown };
+
+export type DeletePaimonTable500 = { [key: string]: unknown };

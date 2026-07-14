@@ -106,6 +106,25 @@ public class PaimonController {
         return R.ok(paimonCatalogBrowserService.listTables(id, databaseName, refresh));
     }
 
+    @Operation(summary = "删除空 Paimon Database", operationId = "deletePaimonDatabase")
+    @DeleteMapping("/{id}/databases/{databaseName}")
+    public R<Void> deleteDatabase(
+            @PathVariable Long id,
+            @PathVariable String databaseName) {
+        paimonCatalogBrowserService.deleteDatabase(id, databaseName);
+        return R.ok();
+    }
+
+    @Operation(summary = "删除 Paimon Table", operationId = "deletePaimonTable")
+    @DeleteMapping("/{id}/databases/{databaseName}/tables/{tableName}")
+    public R<Void> deleteTable(
+            @PathVariable Long id,
+            @PathVariable String databaseName,
+            @PathVariable String tableName) {
+        paimonCatalogBrowserService.deleteTable(id, databaseName, tableName);
+        return R.ok();
+    }
+
     @Operation(summary = "浏览 Paimon Table Schema", operationId = "getPaimonTableSchema")
     @GetMapping("/{id}/databases/{databaseName}/tables/{tableName}/schema")
     public R<PaimonTableSchemaResponse> getTableSchema(
