@@ -95,7 +95,6 @@ services:
     container_name: rayflow_admin_dev
     logging: *default-logging
     restart: unless-stopped
-    command: sh -c "pnpm config set registry https://registry.npmmirror.com && pnpm install && pnpm dev"
     volumes:
       - ./frontend/admin:/app
       - /app/node_modules
@@ -274,32 +273,13 @@ services:
         s3.region: ${RAYFLOW_ARTIFACT_S3_REGION:-us-east-1}
     volumes:
       - ./runtime/flink/lib/rayflow:/opt/flink/lib/rayflow:ro
+      - ./deploy/docker/flink/start-rayflow-standalone.sh:/opt/flink/bin/rayflow-standalone.sh:ro
     deploy:
       resources:
         limits:
           cpus: 2.0
           memory: 4g
-    command:
-      - bash
-      - -c
-      - |
-        set -euo pipefail
-        s3_jar="$$(find /opt/flink/opt -maxdepth 1 -name 'flink-s3-fs-hadoop-*.jar' | sort | head -n 1)"
-        test -n "$$s3_jar"
-        rm -rf /opt/flink/plugins/s3-fs-hadoop
-        mkdir -p /opt/flink/plugins/s3-fs-hadoop
-        ln -s "$$s3_jar" "/opt/flink/plugins/s3-fs-hadoop/$$(basename "$$s3_jar")"
-        test -L "/opt/flink/plugins/s3-fs-hadoop/$$(basename "$$s3_jar")"
-        test "$$(find /opt/flink/lib/rayflow -maxdepth 1 -name 'paimon-flink-[0-9]*.[0-9]*-*.jar' | wc -l)" -eq 1
-        test "$$(find /opt/flink/lib/rayflow -maxdepth 1 -name 'paimon-flink-cdc-*.jar' | wc -l)" -eq 1
-        test "$$(find /opt/flink/lib/rayflow -maxdepth 1 -name 'flink-shaded-hadoop-*.jar' | wc -l)" -eq 1
-        test "$$(find /opt/flink/lib/rayflow -maxdepth 1 -name 'flink-sql-connector-*-cdc-*.jar' | wc -l)" -ge 1
-        test "$$(find /opt/flink/lib/rayflow -maxdepth 1 -name 'flink-sql-connector-kafka-*.jar' | wc -l)" -eq 1
-        test "$$(find /opt/flink/lib/rayflow -maxdepth 1 -name 'mysql-connector-java-*.jar' | wc -l)" -eq 1
-        /opt/flink/bin/jobmanager.sh start-foreground &
-        /opt/flink/bin/taskmanager.sh start-foreground &
-        /opt/flink/bin/sql-gateway.sh start-foreground &
-        wait -n
+    command: ["bash", "/opt/flink/bin/rayflow-standalone.sh"]
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8081/overview >/dev/null && curl -fsS http://localhost:8083/v1/info >/dev/null || exit 1"]
       interval: 10s
