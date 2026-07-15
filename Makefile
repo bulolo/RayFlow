@@ -285,13 +285,13 @@ dev-purge:
 # ------------------------------------------------------------------------------
 prod-up: check-prod-env prepare-flink-runtime
 	@echo "🚀 [PROD] 正在启动 RayFlow 生产集群..."
-	$(PROD_COMPOSE) pull
+	$(PROD_COMPOSE) pull backend admin worker
 	$(PROD_COMPOSE) up -d --remove-orphans --wait
 	@echo "✅ RayFlow 生产集群已启动"
 
 prod-upgrade: check-prod-env prepare-flink-runtime
 	@echo "⬆️  [PROD] 正在升级 RayFlow 生产集群..."
-	$(PROD_COMPOSE) pull
+	$(PROD_COMPOSE) pull backend admin worker
 	$(PROD_COMPOSE) up -d --remove-orphans --wait
 	@echo "✅ RayFlow 生产集群升级完成，所有服务已通过健康检查"
 

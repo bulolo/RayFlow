@@ -111,6 +111,7 @@ services:
 
   nginx:
     image: nginx:alpine
+    pull_policy: if_not_present
     container_name: rayflow_nginx
     restart: unless-stopped
     logging: *default-logging
@@ -137,6 +138,7 @@ services:
 
   postgres:
     image: postgres:16-alpine
+    pull_policy: if_not_present
     container_name: rayflow_postgres
     environment:
       POSTGRES_DB: ${RAYFLOW_DB_NAME:-rayflow}
@@ -160,6 +162,7 @@ services:
 
   redis:
     image: redis:7-alpine
+    pull_policy: if_not_present
     container_name: rayflow_redis
     restart: unless-stopped
     logging: *default-logging
@@ -176,6 +179,7 @@ services:
 
   rustfs:
     image: rustfs/rustfs:1.0.0-beta.8
+    pull_policy: if_not_present
     container_name: rayflow_rustfs
     restart: unless-stopped
     logging: *default-logging
@@ -203,6 +207,7 @@ services:
 
   flink:
     image: ${RAYFLOW_FLINK_IMAGE:?RAYFLOW_FLINK_IMAGE is required; run make prod-init}
+    pull_policy: if_not_present
     container_name: rayflow_flink
     ports:
       - "${RAYFLOW_FLINK_REST_BIND:-127.0.0.1}:${RAYFLOW_FLINK_REST_PORT:-8081}:8081"

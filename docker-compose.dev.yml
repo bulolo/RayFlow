@@ -121,6 +121,7 @@ services:
   # Nginx reverse proxy
   nginx:
     image: nginx:alpine
+    pull_policy: if_not_present
     container_name: rayflow_nginx_dev
     logging: *default-logging
     restart: unless-stopped
@@ -173,6 +174,7 @@ services:
   # PostgreSQL
   postgres:
     image: postgres:16-alpine
+    pull_policy: if_not_present
     container_name: rayflow_postgres_dev
     logging: *default-logging
     restart: unless-stopped
@@ -199,6 +201,7 @@ services:
   # Redis
   redis:
     image: redis:7-alpine
+    pull_policy: if_not_present
     container_name: rayflow_redis_dev
     logging: *default-logging
     restart: unless-stopped
@@ -219,6 +222,7 @@ services:
   # RustFS official ports: S3 API 9000, console 9001.
   rustfs:
     image: rustfs/rustfs:1.0.0-beta.8
+    pull_policy: if_not_present
     container_name: rayflow_rustfs_dev
     logging: *default-logging
     restart: unless-stopped
@@ -247,6 +251,7 @@ services:
   # Flink all-in-one: JobManager + TaskManager + SQL Gateway
   flink:
     image: ${RAYFLOW_BUILTIN_FLINK_IMAGE:?RAYFLOW_BUILTIN_FLINK_IMAGE is required; run make dev-init}
+    pull_policy: if_not_present
     platform: linux/amd64
     container_name: rayflow_flink_dev
     logging: *default-logging
