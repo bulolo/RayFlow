@@ -6,7 +6,6 @@ import com.rayflow.flink.client.FlinkErrorParser;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.config.properties.RayflowPreviewProperties;
-import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.request.flink.FlinkSqlValidateRequest;
 import com.rayflow.server.model.response.flink.FlinkSqlValidateResponse;
@@ -46,9 +45,9 @@ public class FlinkSqlValidationService {
     }
 
     public FlinkSqlValidateResponse validate(FlinkSqlValidateRequest request) {
-        FlinkCluster cluster = resolvePreviewCluster();
+        FlinkCluster cluster = flinkClusterService.getRequired(request.getClusterId());
         if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
-            return invalid("内置运行时未配置 SQL Gateway 地址，无法执行 SQL 检查", 1, 1, 0);
+            return invalid("当前运行时未配置 SQL Gateway 地址，无法执行 SQL 检查", 1, 1, 0);
         }
         try {
             String renderedSql = variableService.renderSqlForCurrentTenant(request.getSql());
@@ -62,10 +61,6 @@ public class FlinkSqlValidationService {
         } catch (Exception e) {
             return invalid("SQL 检查失败: " + FlinkErrorParser.parse(e), 1, 1, 0);
         }
-    }
-
-    private FlinkCluster resolvePreviewCluster() {
-        return flinkClusterService.getRequiredGlobalByName(BuiltinResourceNames.FLINK_RUNTIME);
     }
 
     private FlinkSqlValidateResponse invalid(String message, int line, int column, int statementCount) {

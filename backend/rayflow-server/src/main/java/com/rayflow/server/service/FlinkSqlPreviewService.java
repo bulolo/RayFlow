@@ -6,7 +6,6 @@ import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.flink.client.FlinkErrorParser;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.config.properties.RayflowPreviewProperties;
-import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.request.flink.FlinkSqlPreviewRequest;
 import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
@@ -46,8 +45,7 @@ public class FlinkSqlPreviewService {
     private final RayflowPreviewProperties previewProperties;
 
     public FlinkSqlPreviewResponse executePreview(FlinkSqlPreviewRequest request) {
-        flinkClusterService.getRequired(request.getClusterId());
-        FlinkCluster cluster = resolvePreviewCluster();
+        FlinkCluster cluster = flinkClusterService.getRequired(request.getClusterId());
         request.setSql(variableService.renderSqlForCurrentTenant(request.getSql()));
         List<FlinkJarResource> dependencies = resolvePreviewDependencies(request, cluster);
 
@@ -69,14 +67,6 @@ public class FlinkSqlPreviewService {
                 ResultCode.BAD_REQUEST.getCode(),
                 "查询预览当前仅支持 SELECT / WITH / VALUES / TABLE / SHOW / DESC / DESCRIBE / EXPLAIN，或单条 INSERT INTO ... SELECT ...。当前最后一条语句为: " + extractStatementType(lastStmt)
         );
-    }
-
-    private FlinkCluster resolvePreviewCluster() {
-        try {
-            return flinkClusterService.getRequiredGlobalByName(BuiltinResourceNames.FLINK_RUNTIME);
-        } catch (BusinessException e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到查询预览专用运行时: " + BuiltinResourceNames.FLINK_RUNTIME);
-        }
     }
 
     private FlinkSqlPreviewResponse executeRunnerPreview(

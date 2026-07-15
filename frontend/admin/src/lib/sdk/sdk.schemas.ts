@@ -801,7 +801,7 @@ export interface SchedulerVersionResponse {
 }
 
 export interface FlinkSqlValidateRequest {
-  clusterId?: number;
+  clusterId: number;
   sql: string;
 }
 

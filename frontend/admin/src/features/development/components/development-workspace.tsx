@@ -538,6 +538,10 @@ export function DevelopmentWorkspace({
   }
 
   async function handleValidateSql() {
+    if (!draft.clusterId) {
+      toast.error('请先选择 Flink 运行时');
+      return;
+    }
     if (!draft.content?.trim()) {
       toast.error('请输入 SQL 内容');
       return;
