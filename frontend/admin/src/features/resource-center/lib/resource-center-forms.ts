@@ -148,6 +148,12 @@ export function extractVersionFromImageTag(image: string | undefined): string | 
   return match ? match[1] : null;
 }
 
+function normalizeFlinkRuntimeStatus(status?: string) {
+  return status === 'RUNNING' || status === 'STOPPED' || status === 'UNREACHABLE'
+    ? status
+    : 'UNREACHABLE';
+}
+
 export function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: FlinkRuntimeResponse): FlinkRuntimeRequest {
   const clusterType = form.clusterType === 'kubernetes' ? 'kubernetes' : 'standalone';
   const deploymentMode = clusterType === 'kubernetes'
@@ -169,7 +175,7 @@ export function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: 
     gatewayAddress: isK8sApp ? undefined : form.gatewayAddress?.trim() || undefined,
     jarBaseline: isK8sApp ? 'UNKNOWN' : form.jarBaseline || 'UNKNOWN',
     savepointDir: form.savepointDir?.trim() || undefined,
-    status: existing?.status || 'UNREACHABLE',
+    status: normalizeFlinkRuntimeStatus(existing?.status || form.status),
   };
   if (clusterType === 'kubernetes') {
     return {
@@ -216,7 +222,7 @@ export function formFromFlinkRuntime(runtime?: FlinkRuntimeResponse | null): Fli
     savepointDir: runtime.savepointDir ?? '',
     serviceExposureType: runtime.serviceExposureType ?? 'CLUSTER_IP',
     serviceAccount: runtime.serviceAccount ?? '',
-    status: runtime.status ?? 'UNREACHABLE',
+    status: normalizeFlinkRuntimeStatus(runtime.status),
   };
 }
 
