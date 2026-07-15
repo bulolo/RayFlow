@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { yaml } from '@codemirror/lang-yaml';
 import { EditorView } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
-import { ExternalLink, Search, Waypoints } from 'lucide-react';
+import { Activity, ExternalLink, Pencil, Search, Trash2, Waypoints } from 'lucide-react';
 import {
   type FlinkRuntimeRequest,
   type FlinkRuntimeResponse,
@@ -12,10 +12,11 @@ import {
   useCreateFlinkRuntime,
   useDeleteFlinkRuntime,
   useUpdateFlinkRuntime,
-  useGetFlinkRuntimeOverview,
 } from '@/shared/api';
-import { Badge, Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
+import { Badge, Button, ConfirmModal, Field, Modal, SelectField, Tooltip } from '@/components/ui';
+import { TablePagination } from '@/components/data-display/table-shell';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
+import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {
   connectionStatusLabel,
@@ -200,6 +201,8 @@ function FlinkRuntimeContent({
   runtimes: FlinkRuntimeResponse[];
 }) {
   const [keyword, setKeyword] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingRuntime, setEditingRuntime] = useState<FlinkRuntimeResponse | null>(null);
@@ -215,71 +218,13 @@ function FlinkRuntimeContent({
         .includes(normalizedKeyword),
     );
   }, [keyword, runtimes]);
-  const selectedRuntime = filteredRuntimes.find((runtime) => runtime.id === selectedId) ?? filteredRuntimes[0];
-  const { data: overviewData } = useGetFlinkRuntimeOverview(
-    selectedRuntime?.id ?? 0,
-    {
-      query: {
-        enabled: Boolean(selectedRuntime?.id) && selectedRuntime?.status === 'RUNNING',
-        refetchInterval: 5000,
-      },
-    }
+  const total = filteredRuntimes.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const paginatedRuntimes = useMemo(
+    () => filteredRuntimes.slice((page - 1) * pageSize, page * pageSize),
+    [filteredRuntimes, page, pageSize],
   );
-  const runtimeDetailItems = useMemo(() => {
-    if (!selectedRuntime) return [];
-    const items: Array<[string, React.ReactNode]> = [
-      ['类型', selectedRuntime.clusterType ?? '-'],
-      ['部署模式', runtimeDeploymentLabel(selectedRuntime)],
-      [
-        selectedRuntime.clusterType === 'kubernetes' ? '服务对外类型' : 'REST 地址',
-        selectedRuntime.clusterType === 'standalone' && selectedRuntime.address && selectedRuntime.status === 'RUNNING' ? (
-          <a
-            href={`/api/flink/runtimes/${selectedRuntime.id}/ui/`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-bold text-primary hover:underline"
-          >
-            {selectedRuntime.address}
-            <ExternalLink className="h-3 w-3" />
-          </a>
-        ) : (
-          runtimeAddressLabel(selectedRuntime)
-        ),
-      ],
-      ['Flink 版本', selectedRuntime.flinkVersion ?? '-'],
-      ['默认并行度', selectedRuntime.defaultParallelism ? String(selectedRuntime.defaultParallelism) : '-'],
-      ['Checkpoint 路径', selectedRuntime.checkpointDir ?? '-'],
-      ['Savepoint 路径', selectedRuntime.savepointDir ?? '-'],
-      ['描述', selectedRuntime.description ?? '-'],
-    ];
-    if (selectedRuntime.clusterType === 'kubernetes') {
-      items.splice(
-        6,
-        0,
-        ['Namespace', selectedRuntime.namespaceName ?? '-'],
-        ['ServiceAccount', selectedRuntime.serviceAccount ?? '-'],
-        ['镜像', selectedRuntime.image ?? '-'],
-        ['拉取策略', selectedRuntime.imagePullPolicy ?? '-'],
-        ['Kube Config', selectedRuntime.kubeConfigRef ? '已配置' : '默认 /root/.kube/config'],
-        ['Pod Template', selectedRuntime.podTemplate ? '已配置' : '-'],
-      );
-    } else {
-      items.splice(
-        4,
-        0,
-        ['SQL Gateway', selectedRuntime.gatewayAddress ?? '-'],
-        ['Gateway 状态', selectedRuntime.gatewayStatus ?? '-'],
-        [
-          'Standalone 依赖处理',
-          selectedRuntime.jarBaseline === 'RUNTIME_MANAGED'
-            ? '运行时级：Standalone 已提供作业依赖'
-            : '作业级：随作业提交依赖',
-        ],
-      );
-    }
-    return items;
-  }, [selectedRuntime]);
-
+  const selectedRuntime = paginatedRuntimes.find((runtime) => runtime.id === selectedId) ?? paginatedRuntimes[0];
   function openCreate() {
     setForm(emptyFlinkRuntimeForm);
     setCreateOpen(true);
@@ -315,7 +260,7 @@ function FlinkRuntimeContent({
 
   return (
     initialLoading ? <ResourcePanelSkeleton /> :
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid gap-5">
       <div className="min-w-0 border border-border-subtle bg-white">
         <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-2">
@@ -323,36 +268,27 @@ function FlinkRuntimeContent({
             <h3 className="text-base font-bold text-foreground">Flink 运行时</h3>
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" disabled={!canManage || !selectedRuntime || checking || mutating} onClick={() => selectedRuntime && void onCheck(selectedRuntime)}>测试连接</Button>
             <Button size="sm" variant="primary" disabled={!canManage || mutating} onClick={openCreate}>添加 Flink 运行时</Button>
           </div>
-        </div>
-        <div className="grid gap-3 border-b border-border-subtle p-5 md:grid-cols-3">
-          {[
-            ['Flink 运行时', String(runtimes.length)],
-            ['运行中', String(runtimes.filter((runtime) => runtime.status === 'RUNNING').length)],
-            ['Gateway', String(runtimes.filter((runtime) => Boolean(runtime.gatewayAddress)).length)],
-          ].map(([label, value]) => (
-            <div key={label} className="bg-slate-50 px-4 py-3">
-              <div className="text-[11px] font-bold text-muted-foreground">{label}</div>
-              <div className="mt-1 text-xl font-bold text-slate-900">{value}</div>
-            </div>
-          ))}
         </div>
         <div className="border-b border-border-subtle p-4">
           <div className="relative max-w-sm">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
+              onChange={(event) => {
+                setKeyword(event.target.value);
+                setSelectedId(null);
+                setPage(1);
+              }}
               placeholder="搜索 Flink 运行时"
               className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </div>
         </div>
-        <div className="overflow-x-auto">
-          <div className="min-w-[900px]">
-            <div className="grid grid-cols-[1.1fr_0.7fr_0.8fr_1.6fr_1.6fr_0.7fr_6rem] bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+        <div className="overflow-hidden">
+          <div className="w-full">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_10rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
               <span>名称</span>
               <span>类型</span>
               <span>模式</span>
@@ -360,31 +296,78 @@ function FlinkRuntimeContent({
               <span>SQL Gateway</span>
               <span>版本</span>
               <span className="text-right">状态</span>
+              <span className="text-right">操作</span>
             </div>
-            {filteredRuntimes.length > 0 ? (
-              filteredRuntimes.map((runtime) => {
+            {paginatedRuntimes.length > 0 ? (
+              paginatedRuntimes.map((runtime) => {
                 const selected = selectedRuntime?.id === runtime.id;
                 return (
-                  <button
+                  <div
                     key={runtime.id}
-                    type="button"
                     onClick={() => setSelectedId(runtime.id ?? null)}
                     className={cn(
-                      'grid w-full grid-cols-[1.1fr_0.7fr_0.8fr_1.6fr_1.6fr_0.7fr_6rem] border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
+                      'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_10rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                     )}
                   >
-                    <span className="min-w-0 truncate font-bold text-slate-900">
+                    <span className="min-w-0 break-words font-bold text-slate-900">
                       {runtime.clusterName}
                       {runtime.clusterScope === 'PLATFORM' ? <Badge tone="info" className="ml-2 shrink-0 text-[10px]">系统</Badge> : null}
                     </span>
-                    <span className="min-w-0 truncate text-slate-600">{runtime.clusterType ?? '-'}</span>
-                    <span className="min-w-0 truncate text-slate-600">{runtimeDeploymentLabel(runtime)}</span>
-                    <span className="min-w-0 truncate text-slate-600">{runtimeAddressLabel(runtime)}</span>
-                    <span className="min-w-0 truncate text-slate-600">{runtime.clusterType === 'kubernetes' ? '-' : runtime.gatewayAddress ?? '-'}</span>
-                    <span className="min-w-0 truncate text-slate-600">{runtime.flinkVersion ?? '-'}</span>
+                    <span className="min-w-0 break-words text-slate-600">{runtime.clusterType ?? '-'}</span>
+                    <span className="min-w-0 break-words text-slate-600">{runtimeDeploymentLabel(runtime)}</span>
+                    <span className="min-w-0 break-all text-slate-600">{runtimeAddressLabel(runtime)}</span>
+                    <span className="min-w-0 break-all text-slate-600">{runtime.clusterType === 'kubernetes' ? '-' : runtime.gatewayAddress ?? '-'}</span>
+                    <span className="min-w-0 break-words text-slate-600">{runtime.flinkVersion ?? '-'}</span>
                     <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(runtime.status)} /></span>
-                  </button>
+                    <span className="flex justify-end gap-2">
+                      {runtime.clusterType === 'standalone' && runtime.status === 'RUNNING' ? (
+                        <Tooltip content="打开 Flink UI">
+                          <Button size="icon" className="h-7 w-7" aria-label="打开 Flink UI" asChild>
+                            <a
+                              href={`/api/flink/runtimes/${runtime.id}/ui/`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          </Button>
+                        </Tooltip>
+                      ) : null}
+                      <ResourceActionButton
+                        disabled={!canManage || checking || mutating}
+                        label="测试连接"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void onCheck(runtime);
+                        }}
+                      >
+                        <Activity className="h-3.5 w-3.5" />
+                      </ResourceActionButton>
+                      <ResourceActionButton
+                        disabled={!canManage || mutating}
+                        label="编辑"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openEdit(runtime);
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </ResourceActionButton>
+                      <ResourceActionButton
+                        tone="danger"
+                        disabled={!canManage || mutating}
+                        label="删除"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setPendingDeleteRuntime(runtime);
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </ResourceActionButton>
+                    </span>
+                  </div>
                 );
               })
             ) : (
@@ -394,77 +377,24 @@ function FlinkRuntimeContent({
             )}
           </div>
         </div>
-      </div>
-
-      <div className="border border-border-subtle bg-white p-5">
-        <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-4">
-          <div>
-            <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">当前选择</div>
-            <div className="mt-1 flex min-w-0 items-center gap-2 text-base font-bold text-foreground">
-              <span className="truncate">{selectedRuntime?.clusterName ?? '-'}</span>
-              {selectedRuntime?.clusterScope === 'PLATFORM' ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
-            </div>
-          </div>
-          {selectedRuntime ? <ConnectionStatusBadge status={connectionStatusLabel(selectedRuntime.status)} /> : null}
-        </div>
-        <div className="mt-4 space-y-3">
-          {runtimeDetailItems.map(([label, value]) => (
-            <div key={label} className="flex items-start justify-between gap-4 text-sm">
-              <span className="shrink-0 text-muted-foreground">{label}</span>
-              <span className="min-w-0 break-words text-right font-semibold text-slate-700">{value}</span>
-            </div>
-          ))}
-        </div>
-        {selectedRuntime?.status === 'RUNNING' && overviewData && (
-          <div className="mt-6 border-t border-slate-100 pt-5">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">实时运行指标</div>
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              <div className="relative overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 p-2.5 transition hover:shadow-sm">
-                <div className="text-[9px] font-medium text-slate-400 truncate">TaskManagers</div>
-                <div className="mt-1 text-sm font-bold text-slate-900">{overviewData.taskmanagers ?? 0}</div>
-              </div>
-              <div className="relative overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 p-2.5 transition hover:shadow-sm">
-                <div className="text-[9px] font-medium text-slate-400 truncate">Slots 总数</div>
-                <div className="mt-1 text-sm font-bold text-slate-900">{overviewData.slotsTotal ?? 0}</div>
-              </div>
-              <div className="relative overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 p-2.5 transition hover:shadow-sm">
-                <div className="text-[9px] font-medium text-slate-400 truncate">Slots 空闲</div>
-                <div className="mt-1 text-sm font-bold text-emerald-600">{overviewData.slotsAvailable ?? 0}</div>
-              </div>
-            </div>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              <div className="relative overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 p-2.5 transition hover:shadow-sm">
-                <div className="text-[9px] font-medium text-slate-400 truncate">运行中 Jobs</div>
-                <div className="mt-1 text-sm font-bold text-blue-600">{overviewData.jobsRunning ?? 0}</div>
-              </div>
-              <div className="relative overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 p-2.5 transition hover:shadow-sm">
-                <div className="text-[9px] font-medium text-slate-400 truncate">已完成</div>
-                <div className="mt-1 text-sm font-bold text-slate-700">{overviewData.jobsFinished ?? 0}</div>
-              </div>
-              <div className="relative overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 p-2.5 transition hover:shadow-sm">
-                <div className="text-[9px] font-medium text-slate-400 truncate">已失败</div>
-                <div className="mt-1 text-sm font-bold text-rose-600">{overviewData.jobsFailed ?? 0}</div>
-              </div>
-            </div>
-          </div>
-        )}
-        <div className="mt-5 space-y-2">
-          {selectedRuntime?.clusterType === 'standalone' && selectedRuntime?.status === 'RUNNING' && (
-            <a
-              href={`/api/flink/runtimes/${selectedRuntime.id}/ui/`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-primary/5 text-sm font-bold text-primary transition hover:bg-primary/10"
-            >
-              <ExternalLink className="h-4 w-4" />
-              打开 Flink UI (代理)
-            </a>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            <Button size="sm" disabled={!canManage || !selectedRuntime || mutating} onClick={() => selectedRuntime && openEdit(selectedRuntime)}>编辑</Button>
-            <Button size="sm" variant="ghost" disabled={!canManage || !selectedRuntime || mutating} onClick={() => selectedRuntime && setPendingDeleteRuntime(selectedRuntime)}>删除</Button>
-          </div>
-        </div>
+        <TablePagination
+          disabled={checking || mutating}
+          end={Math.min(page * pageSize, total)}
+          onPageChange={(nextPage) => {
+            setSelectedId(null);
+            setPage(nextPage);
+          }}
+          onPageSizeChange={(size) => {
+            setSelectedId(null);
+            setPage(1);
+            setPageSize(size);
+          }}
+          page={Math.min(page, pageCount)}
+          pageCount={pageCount}
+          pageSize={pageSize}
+          start={total === 0 ? 0 : (page - 1) * pageSize + 1}
+          total={total}
+        />
       </div>
 
       <FlinkRuntimeFormModal
@@ -552,6 +482,8 @@ function FlinkRuntimeFormModal({
             deploymentMode: value === 'kubernetes' ? 'application' : 'session',
             gatewayAddress: value === 'kubernetes' ? '' : form.gatewayAddress,
             jarBaseline: value === 'kubernetes' ? 'UNKNOWN' : (form.jarBaseline === 'UNKNOWN' ? 'RUNTIME_MANAGED' : form.jarBaseline),
+            checkpointDir: value === 'kubernetes' ? form.checkpointDir : undefined,
+            savepointDir: value === 'kubernetes' ? form.savepointDir : undefined,
             serviceExposureType: value === 'kubernetes' ? (form.serviceExposureType || 'CLUSTER_IP') : undefined,
           })}
           options={[
@@ -611,6 +543,7 @@ function FlinkRuntimeFormModal({
                 </div>
 
                 <div className="border-t border-sky-200 pt-2 text-sky-800">最后重建 Docker 容器，或重启裸机上的 SQL Gateway、JM 和全部 TM。作业专属 UDF、业务 SDK 和未纳入运行时级目录的其他依赖仍按作业选择。</div>
+                <div className="border-t border-sky-200 pt-2 text-sky-800">Checkpoint / Savepoint 默认目录属于 Standalone 的 Flink 配置；请在 flink-conf.yaml 中配置并重启 JM、TM 和 SQL Gateway。</div>
               </div>
             </div>
           </>
@@ -731,12 +664,18 @@ function FlinkRuntimeFormModal({
             </div>
           </>
         ) : null}
-        <div className="md:col-span-2">
-          <Field label="Checkpoint 路径" value={form.checkpointDir ?? ''} onChange={(event) => onFormChange({ ...form, checkpointDir: event.target.value })} placeholder="s3://rayflow-artifacts/checkpoints" />
-        </div>
-        <div className="md:col-span-2">
-          <Field label="Savepoint 路径" value={form.savepointDir ?? ''} onChange={(event) => onFormChange({ ...form, savepointDir: event.target.value })} placeholder="s3://rayflow-artifacts/savepoints" />
-        </div>
+        {isKubernetesApplication ? (
+          <>
+            <div className="md:col-span-2">
+              <Field label="作业 Checkpoint 根路径" value={form.checkpointDir ?? ''} onChange={(event) => onFormChange({ ...form, checkpointDir: event.target.value })} placeholder="s3://rayflow-artifacts/checkpoints" />
+              <p className="mt-1 text-[11px] leading-5 text-muted-foreground">K8s Application 作业会在该根路径下追加作业目录；作业级 flinkConfig 显式配置时优先使用作业配置。</p>
+            </div>
+            <div className="md:col-span-2">
+              <Field label="作业 Savepoint 根路径" value={form.savepointDir ?? ''} onChange={(event) => onFormChange({ ...form, savepointDir: event.target.value })} placeholder="s3://rayflow-artifacts/savepoints" />
+              <p className="mt-1 text-[11px] leading-5 text-muted-foreground">K8s Application 作业会在该根路径下追加作业目录；触发 Savepoint 时手动填写的目标目录仍会覆盖默认值。</p>
+            </div>
+          </>
+        ) : null}
         <div className="md:col-span-2">
           <Field label="描述" value={form.description ?? ''} onChange={(event) => onFormChange({ ...form, description: event.target.value })} placeholder="Flink 运行时说明" />
         </div>

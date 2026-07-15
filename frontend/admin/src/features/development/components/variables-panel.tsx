@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Braces, Copy, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
-import { Badge, Button, Modal, Field, Textarea } from '@/components/ui';
+import { Badge, Button, Modal, Field, Textarea, Tooltip } from '@/components/ui';
 import { normalizeVariableName } from '@/features/development/lib/variables';
 import type { VariableDraft } from '@/features/development/types';
 import type { VariableResponse } from '@/shared/api';
@@ -37,6 +37,7 @@ export function VariablesPanel({
   const [draft, setDraft] = useState<VariableDraft>(EMPTY_DRAFT);
   const [submitting, setSubmitting] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [copyMenuKey, setCopyMenuKey] = useState<string | null>(null);
 
   const unresolved = useMemo(
     () => currentPlaceholders.filter((name) => !variables.some((item) => item.variableName === name)),
@@ -46,6 +47,17 @@ export function VariablesPanel({
   const duplicateName = variables.some(
     (item) => item.id !== editingId && item.variableName === normalizeVariableName(draft.name),
   );
+
+  useEffect(() => {
+    if (!copyMenuKey) return;
+    const closeCopyMenu = () => setCopyMenuKey(null);
+    window.addEventListener('click', closeCopyMenu);
+    window.addEventListener('scroll', closeCopyMenu, true);
+    return () => {
+      window.removeEventListener('click', closeCopyMenu);
+      window.removeEventListener('scroll', closeCopyMenu, true);
+    };
+  }, [copyMenuKey]);
 
   function closeModal() {
     setModalOpen(false);
@@ -87,14 +99,35 @@ export function VariablesPanel({
     }
   }
 
-  async function handleCopy(variableName?: string) {
-    if (!variableName) return;
+  async function handleCopy(text: string | undefined, label: string) {
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(`\${${variableName}}`);
-      toast.success(`已复制 \${${variableName}}`);
+      await navigator.clipboard.writeText(text);
+      toast.success(`已复制${label}`);
     } catch {
       toast.error('复制失败');
     }
+  }
+
+  function buildCopiedVariableName(variableName?: string) {
+    const sourceName = normalizeVariableName(variableName ?? 'variable') || 'variable';
+    const existingNames = new Set(variables.map((item) => item.variableName).filter(Boolean));
+    let nextName = `${sourceName}_copy`;
+    let index = 2;
+    while (existingNames.has(nextName)) {
+      nextName = `${sourceName}_copy_${index}`;
+      index += 1;
+    }
+    return nextName;
+  }
+
+  async function handleCopyVariable(variable: VariableResponse) {
+    setCopyMenuKey(null);
+    await onCreate({
+      name: buildCopiedVariableName(variable.variableName),
+      value: variable.variableValue ?? '',
+      description: variable.description ?? '',
+    });
   }
 
   return (
@@ -105,15 +138,17 @@ export function VariablesPanel({
             <div className="text-xs font-semibold text-foreground">变量</div>
             <div className="mt-0.5 text-[10px] text-muted-foreground">使用 `${'{var_name}'}` 在 SQL 中占位</div>
           </div>
-          <Button
-            onClick={openCreate}
-            variant="secondary"
-            size="icon"
-            className="h-8 w-8 shrink-0"
-            title="新增变量"
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
+          <Tooltip content="新增变量">
+            <Button
+              onClick={openCreate}
+              variant="secondary"
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              aria-label="新增变量"
+            >
+              <Plus className="h-4 w-4" />
+            </Button>
+          </Tooltip>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
@@ -163,8 +198,10 @@ export function VariablesPanel({
               ) : (
                 variables.map((variable) => {
                   const systemBuiltIn = Boolean(variable.systemBuiltIn);
+                  const variableKey = String(variable.id ?? variable.variableName ?? 'variable');
+                  const copyMenuOpen = copyMenuKey === variableKey;
                   return (
-                    <div key={variable.id ?? variable.variableName ?? 'variable'} className="overflow-hidden rounded-lg border border-border bg-white px-3 py-2.5 shadow-sm">
+                    <div key={variableKey} className="overflow-visible rounded-lg border border-border bg-white px-3 py-2.5 shadow-sm">
                       <div className="flex items-center gap-2.5">
                         <div className="min-w-0 flex-1">
                           <div className="flex min-w-0 items-center gap-2">
@@ -184,22 +221,58 @@ export function VariablesPanel({
                       </div>
 
                       <div className="flex shrink-0 items-center gap-0.5">
-                        <Button onClick={() => void handleCopy(variable.variableName)} variant="secondary" size="icon" className="h-7 w-7" title="复制占位符">
-                          <Copy className="h-3.5 w-3.5 text-muted-foreground" />
-                        </Button>
-                        <Button onClick={() => openEdit(variable)} disabled={systemBuiltIn} variant="secondary" size="icon" className="h-7 w-7" title={systemBuiltIn ? '系统内置变量不可编辑' : '编辑'}>
-                          <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-                        </Button>
-                        <Button
-                          onClick={() => variable.id && void onDelete(variable.id)}
-                          disabled={deleting || !variable.id || systemBuiltIn}
-                          variant="secondary"
-                          size="icon"
-                          className="h-7 w-7"
-                          title={systemBuiltIn ? '系统内置变量不可删除' : '删除'}
-                        >
-                          {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground/60" /> : <Trash2 className="h-3.5 w-3.5 text-rose-500" />}
-                        </Button>
+                        <div className="relative" onClick={(event) => event.stopPropagation()}>
+                          <Tooltip content="复制">
+                            <Button
+                              onClick={() => setCopyMenuKey(copyMenuOpen ? null : variableKey)}
+                              variant="secondary"
+                              size="icon"
+                              className="h-7 w-7"
+                              aria-label="复制"
+                              aria-expanded={copyMenuOpen}
+                            >
+                              <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                            </Button>
+                          </Tooltip>
+                          {copyMenuOpen ? (
+                            <div className="absolute right-0 top-8 z-50 w-28 rounded-lg border border-border bg-white p-1.5 text-left shadow-lg">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCopyMenuKey(null);
+                                  void handleCopy(`\${${variable.variableName ?? ''}}`, '变量引用');
+                                }}
+                                className="flex h-8 w-full items-center rounded-md px-2 text-xs font-semibold text-muted-foreground transition hover:bg-zinc-50 hover:text-foreground"
+                              >
+                                变量引用
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyVariable(variable)}
+                                className="flex h-8 w-full items-center rounded-md px-2 text-xs font-semibold text-muted-foreground transition hover:bg-zinc-50 hover:text-foreground"
+                              >
+                                复制变量
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                        <Tooltip content={systemBuiltIn ? '系统内置变量不可编辑' : '编辑'}>
+                          <Button onClick={() => openEdit(variable)} disabled={systemBuiltIn} variant="secondary" size="icon" className="h-7 w-7" aria-label="编辑">
+                            <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+                          </Button>
+                        </Tooltip>
+                        <Tooltip content={systemBuiltIn ? '系统内置变量不可删除' : '删除'}>
+                          <Button
+                            onClick={() => variable.id && void onDelete(variable.id)}
+                            disabled={deleting || !variable.id || systemBuiltIn}
+                            variant="secondary"
+                            size="icon"
+                            className="h-7 w-7"
+                            aria-label="删除"
+                          >
+                            {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground/60" /> : <Trash2 className="h-3.5 w-3.5 text-rose-500" />}
+                          </Button>
+                        </Tooltip>
                       </div>
                     </div>
                     </div>
@@ -219,7 +292,8 @@ export function VariablesPanel({
         title={editingId ? '编辑变量' : '新增变量'}
         submitLabel={editingId ? '保存变量' : '创建变量'}
         onSubmit={() => void handleSubmit()}
-        disabled={submitting || !normalizeVariableName(draft.name) || duplicateName}
+        closeDisabled={submitting}
+        submitDisabled={submitting || !normalizeVariableName(draft.name) || duplicateName}
         size="lg"
       >
         <div className="space-y-4">

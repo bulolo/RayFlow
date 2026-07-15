@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { HelpCircle, Package, Search, Upload } from 'lucide-react';
+import { HelpCircle, Package, Pencil, Search, Trash2, Upload } from 'lucide-react';
 import {
   type FlinkJarResourceRequest,
   type FlinkJarResourceResponse,
@@ -14,6 +14,7 @@ import {
 import { Badge, Button, ConfirmModal, Field, Modal, SelectField, Tooltip } from '@/components/ui';
 import { TablePagination } from '@/components/data-display/table-shell';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
+import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {
   connectionStatusLabel,
@@ -53,7 +54,6 @@ export function FlinkJarResourcesPanel() {
   const selectedResource = rows.find((row) => row.id === selectedId) ?? rows[0];
   const saving = uploading || uploadResource.isPending || createResource.isPending || updateResource.isPending || deleteResource.isPending;
   const initialLoading = !resources.data && (resources.isLoading || resources.isFetching);
-  const selectedPlatformResource = selectedResource?.resourceScope === 'PLATFORM';
 
   function resetForm() {
     setForm(emptyFlinkJarForm);
@@ -170,8 +170,8 @@ export function FlinkJarResourcesPanel() {
   }
 
   return (
-    initialLoading ? <ResourcePanelSkeleton metrics={2} /> :
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    initialLoading ? <ResourcePanelSkeleton /> :
+    <div className="grid gap-5">
       <div className="min-w-0 border border-border-subtle bg-white">
         <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-2">
@@ -185,17 +185,6 @@ export function FlinkJarResourcesPanel() {
             </Button>
             <Button size="sm" onClick={openCreate}>登记已有 S3</Button>
           </div>
-        </div>
-        <div className="grid gap-3 border-b border-border-subtle p-5 md:grid-cols-2">
-          {[
-            ['JAR', String(total)],
-            ['当前页启用', String(rows.filter((row) => row.status === 'ACTIVE').length)],
-          ].map(([label, value]) => (
-            <div key={label} className="bg-slate-50 px-4 py-3">
-              <div className="text-[11px] font-bold text-muted-foreground">{label}</div>
-              <div className="mt-1 text-xl font-bold text-slate-900">{value}</div>
-            </div>
-          ))}
         </div>
         <div className="border-b border-border-subtle p-4">
           <div className="relative max-w-sm">
@@ -211,13 +200,13 @@ export function FlinkJarResourcesPanel() {
             />
           </div>
         </div>
-        <div className="overflow-x-auto">
-          <div className="min-w-[1280px]">
-            <div className="grid grid-cols-[minmax(16rem,1.2fr)_8rem_8rem_8rem_minmax(28rem,2fr)_6rem] bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+        <div className="overflow-hidden">
+          <div className="w-full">
+            <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_minmax(0,0.65fr)_minmax(0,1.55fr)_minmax(0,0.5fr)_5rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
               <span>名称</span>
               <span>版本</span>
               <span>兼容</span>
-              <span className="flex items-center gap-1.5">
+              <span className="flex min-w-0 items-center gap-1.5">
                 JAR 用途
                 <Tooltip
                   side="bottom"
@@ -237,17 +226,17 @@ export function FlinkJarResourcesPanel() {
               </span>
               <span>S3 地址</span>
               <span className="text-right">状态</span>
+              <span className="text-right">操作</span>
             </div>
             {rows.length > 0 ? (
               rows.map((row) => {
                 const selected = selectedResource?.id === row.id;
                 return (
-                  <button
+                  <div
                     key={row.id}
-                    type="button"
                     onClick={() => setSelectedId(row.id ?? null)}
                     className={cn(
-                      'grid w-full grid-cols-[minmax(16rem,1.2fr)_8rem_8rem_8rem_minmax(28rem,2fr)_6rem] items-center border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
+                      'grid w-full cursor-pointer grid-cols-[minmax(0,1.25fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_minmax(0,0.65fr)_minmax(0,1.55fr)_minmax(0,0.5fr)_5rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                     )}
                     >
@@ -255,12 +244,35 @@ export function FlinkJarResourcesPanel() {
                       {row.resourceScope === 'PLATFORM' ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
                       <span className="min-w-0 break-all">{row.resourceName}</span>
                     </span>
-                    <span className="min-w-0 truncate text-slate-600">{row.resourceVersion}</span>
-                    <span className="min-w-0 truncate text-slate-600">{row.compatibleFlinkVersion}</span>
-                    <span className="min-w-0 truncate text-slate-600">{flinkJarUsageLabel(row.loadTarget)}</span>
-                    <span className="min-w-0 break-all pr-4 text-slate-600">{row.storageUri}</span>
+                    <span className="min-w-0 break-words text-slate-600">{row.resourceVersion}</span>
+                    <span className="min-w-0 break-words text-slate-600">{row.compatibleFlinkVersion}</span>
+                    <span className="min-w-0 break-words text-slate-600">{flinkJarUsageLabel(row.loadTarget)}</span>
+                    <span className="min-w-0 break-all text-slate-600">{row.storageUri}</span>
                     <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
-                  </button>
+                    <span className="flex justify-end gap-2">
+                      <ResourceActionButton
+                        disabled={row.resourceScope === 'PLATFORM'}
+                        label={row.resourceScope === 'PLATFORM' ? '平台级 JAR 不可编辑' : '编辑'}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openEdit(row);
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </ResourceActionButton>
+                      <ResourceActionButton
+                        tone="danger"
+                        disabled={row.resourceScope === 'PLATFORM'}
+                        label={row.resourceScope === 'PLATFORM' ? '平台级 JAR 不可删除' : '删除'}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setPendingDeleteResource(row);
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </ResourceActionButton>
+                    </span>
+                  </div>
                 );
               })
             ) : (
@@ -288,39 +300,6 @@ export function FlinkJarResourcesPanel() {
           start={(page - 1) * pageSize + 1}
           total={total}
         />
-      </div>
-
-      <div className="border border-border-subtle bg-white p-5">
-        <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-4">
-          <div>
-            <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">当前选择</div>
-            <div className="mt-1 flex min-w-0 items-center gap-2 text-base font-bold text-foreground">
-              <span className="truncate">{selectedResource?.resourceName ?? '-'}</span>
-              {selectedPlatformResource ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
-            </div>
-          </div>
-          {selectedResource ? <ConnectionStatusBadge status={connectionStatusLabel(selectedResource.status)} /> : null}
-        </div>
-        <div className="mt-4 space-y-3">
-          {[
-            ['版本', selectedResource?.resourceVersion ?? '-'],
-            ['作用域', selectedResource?.resourceScope === 'PLATFORM' ? '平台级' : '工作空间'],
-            ['兼容 Flink', selectedResource?.compatibleFlinkVersion ?? '-'],
-            ['JAR 用途', flinkJarUsageLabel(selectedResource?.loadTarget)],
-            ...(selectedResource?.loadTarget === 'PLUGIN' ? [['插件目录', selectedResource.pluginDirectory ?? '-']] : []),
-            ['Checksum', selectedResource?.checksum ?? '-'],
-            ['S3 地址', selectedResource?.storageUri ?? '-'],
-          ].map(([label, value]) => (
-            <div key={label} className="flex items-start justify-between gap-4 text-sm">
-              <span className="shrink-0 text-muted-foreground">{label}</span>
-              <span className="min-w-0 break-words text-right font-semibold text-slate-700">{value}</span>
-            </div>
-          ))}
-        </div>
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          <Button size="sm" disabled={!selectedResource || selectedPlatformResource} title={selectedPlatformResource ? '平台级 JAR 不可编辑' : '编辑'} onClick={() => selectedResource && openEdit(selectedResource)}>编辑</Button>
-          <Button size="sm" variant="ghost" disabled={!selectedResource || selectedPlatformResource} title={selectedPlatformResource ? '平台级 JAR 不可删除' : '删除'} onClick={() => selectedResource && setPendingDeleteResource(selectedResource)}>删除</Button>
-        </div>
       </div>
 
       <FlinkJarUploadModal

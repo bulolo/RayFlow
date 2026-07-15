@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Columns3, Database, DatabaseZap, Eye, FileClock, FileText, Play, RefreshCw, Search, Table2 } from 'lucide-react';
+import { Activity, Columns3, Database, DatabaseZap, Eye, FileClock, FileText, Pencil, Play, RefreshCw, Search, Table2, Trash2 } from 'lucide-react';
 import {
   type StarRocksConnectionRequest,
   type StarRocksConnectionResponse,
@@ -20,7 +20,9 @@ import {
   useUpdateStarRocksConnection,
 } from '@/shared/api';
 import { Button, ConfirmModal, Field, Modal, Tooltip } from '@/components/ui';
+import { TablePagination } from '@/components/data-display/table-shell';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
+import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
 import { ResourceDefinitionCard } from '@/features/resource-center/components/resource-definition-card';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
@@ -44,6 +46,8 @@ export function StarRocksConnectionsPanel() {
   const checkConnection = useCheckStarRocksConnection();
   const rows = useMemo(() => starrocks.data?.list ?? [], [starrocks.data?.list]);
   const [keyword, setKeyword] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingConnection, setEditingConnection] = useState<StarRocksConnectionResponse | null>(null);
@@ -60,7 +64,14 @@ export function StarRocksConnectionsPanel() {
         .includes(normalizedKeyword),
     );
   }, [keyword, rows]);
-  const selectedConnection = filteredRows.find((row) => row.id === selectedId) ?? filteredRows[0];
+  const total = filteredRows.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const paginatedRows = useMemo(
+    () => filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [currentPage, filteredRows, pageSize],
+  );
+  const selectedConnection = paginatedRows.find((row) => row.id === selectedId) ?? paginatedRows[0];
   const saving = createConnection.isPending || updateConnection.isPending || deleteConnection.isPending || checkConnection.isPending;
   const initialLoading = !starrocks.data && (starrocks.isLoading || starrocks.isFetching);
 
@@ -126,16 +137,16 @@ export function StarRocksConnectionsPanel() {
     }
   }
 
-  async function handleCheck() {
-    if (!selectedConnection?.id) return;
+  async function handleCheck(connection: StarRocksConnectionResponse) {
+    if (!connection.id) return;
     try {
-      const ok = await checkConnection.mutateAsync({ id: selectedConnection.id });
+      const ok = await checkConnection.mutateAsync({ id: connection.id });
       await starrocks.refetch();
       if (ok) {
-        toast.success(`StarRocks 连接「${selectedConnection.connectionName}」连通正常`);
+        toast.success(`StarRocks 连接「${connection.connectionName}」连通正常`);
         return;
       }
-      toast.error(`StarRocks 连接「${selectedConnection.connectionName}」连通失败`);
+      toast.error(`StarRocks 连接「${connection.connectionName}」连通失败`);
     } catch (error) {
       await starrocks.refetch();
       toast.error(getErrorMessage(error, '检测 StarRocks 连接失败'));
@@ -144,70 +155,98 @@ export function StarRocksConnectionsPanel() {
 
   return (
     initialLoading ? <ResourcePanelSkeleton /> :
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid gap-5">
       <div className="min-w-0 border border-border-subtle bg-white">
         <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-2">
             <DatabaseZap className="h-4 w-4 text-primary" />
             <h3 className="text-base font-bold text-foreground">StarRocks</h3>
           </div>
-          <div className="flex items-center gap-2">
-            <Button size="sm" disabled={!selectedConnection || saving} onClick={handleCheck}>测试连接</Button>
-            <Button size="sm" disabled={!selectedConnection} onClick={() => selectedConnection && setBrowsingConnection(selectedConnection)}>浏览资源</Button>
-            <Button size="sm" variant="primary" onClick={openCreate}>添加 StarRocks 连接</Button>
-          </div>
-        </div>
-        <div className="grid gap-3 border-b border-border-subtle p-5 md:grid-cols-3">
-          {[
-            ['连接', String(rows.length)],
-            ['启用', String(rows.filter((row) => row.status === 'ACTIVE').length)],
-            ['默认端口', '9030'],
-          ].map(([label, value]) => (
-            <div key={label} className="bg-slate-50 px-4 py-3">
-              <div className="text-[11px] font-bold text-muted-foreground">{label}</div>
-              <div className="mt-1 text-xl font-bold text-slate-900">{value}</div>
-            </div>
-          ))}
+          <Button size="sm" variant="primary" onClick={openCreate}>添加 StarRocks 连接</Button>
         </div>
         <div className="border-b border-border-subtle p-4">
           <div className="relative max-w-sm">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
+              onChange={(event) => {
+                setKeyword(event.target.value);
+                setSelectedId(null);
+                setPage(1);
+              }}
               placeholder="搜索 StarRocks 连接"
               className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </div>
         </div>
-        <div className="overflow-x-auto">
-          <div className="min-w-[760px]">
-            <div className="grid grid-cols-5 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+        <div className="overflow-hidden">
+          <div className="w-full">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.4fr)_minmax(0,0.8fr)_minmax(0,0.45fr)_10rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
               <span>名称</span>
               <span>FE 地址</span>
               <span>端口</span>
               <span>默认库</span>
               <span className="text-right">状态</span>
+              <span className="text-right">操作</span>
             </div>
-            {filteredRows.length > 0 ? (
-              filteredRows.map((row) => {
+            {paginatedRows.length > 0 ? (
+              paginatedRows.map((row) => {
                 const selected = selectedConnection?.id === row.id;
                 return (
-                  <button
+                  <div
                     key={row.id}
-                    type="button"
                     onClick={() => setSelectedId(row.id ?? null)}
                     className={cn(
-                      'grid w-full grid-cols-5 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
+                      'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.4fr)_minmax(0,0.8fr)_minmax(0,0.45fr)_10rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                     )}
                   >
-                    <span className="min-w-0 truncate font-bold text-slate-900">{row.connectionName}</span>
-                    <span className="min-w-0 truncate text-slate-600">{row.feAddress}</span>
-                    <span className="min-w-0 truncate text-slate-600">{row.queryPort}</span>
-                    <span className="min-w-0 truncate text-slate-600">{row.defaultDatabase}</span>
+                    <span className="min-w-0 break-words font-bold text-slate-900">{row.connectionName}</span>
+                    <span className="min-w-0 break-all text-slate-600">{row.feAddress}</span>
+                    <span className="min-w-0 break-words text-slate-600">{row.queryPort}</span>
+                    <span className="min-w-0 break-words text-slate-600">{row.defaultDatabase}</span>
                     <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
-                  </button>
+                    <span className="flex justify-end gap-2">
+                      <ResourceActionButton
+                        label="浏览"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setBrowsingConnection(row);
+                        }}
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </ResourceActionButton>
+                      <ResourceActionButton
+                        disabled={saving}
+                        label="测试连接"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void handleCheck(row);
+                        }}
+                      >
+                        <Activity className="h-3.5 w-3.5" />
+                      </ResourceActionButton>
+                      <ResourceActionButton
+                        label="编辑"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openEdit(row);
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </ResourceActionButton>
+                      <ResourceActionButton
+                        tone="danger"
+                        label="删除"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setPendingDeleteConnection(row);
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </ResourceActionButton>
+                    </span>
+                  </div>
                 );
               })
             ) : (
@@ -217,35 +256,24 @@ export function StarRocksConnectionsPanel() {
             )}
           </div>
         </div>
-      </div>
-
-      <div className="border border-border-subtle bg-white p-5">
-        <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-4">
-          <div>
-            <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">当前选择</div>
-            <div className="mt-1 text-base font-bold text-foreground">{selectedConnection?.connectionName ?? '-'}</div>
-          </div>
-          {selectedConnection ? <ConnectionStatusBadge status={connectionStatusLabel(selectedConnection.status)} /> : null}
-        </div>
-        <div className="mt-4 space-y-3">
-          {[
-            ['FE 地址', selectedConnection?.feAddress ?? '-'],
-            ['查询端口', String(selectedConnection?.queryPort ?? '-')],
-            ['用户名', selectedConnection?.username ?? '-'],
-            ['默认库', selectedConnection?.defaultDatabase ?? '-'],
-            ['连接类型', 'StarRocks FE'],
-          ].map(([label, value]) => (
-            <div key={label} className="flex items-start justify-between gap-4 text-sm">
-              <span className="shrink-0 text-muted-foreground">{label}</span>
-              <span className="min-w-0 break-words text-right font-semibold text-slate-700">{value}</span>
-            </div>
-          ))}
-        </div>
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          <Button size="sm" variant="primary" disabled={!selectedConnection} onClick={() => selectedConnection && setBrowsingConnection(selectedConnection)}>浏览</Button>
-          <Button size="sm" disabled={!selectedConnection} onClick={() => selectedConnection && openEdit(selectedConnection)}>编辑</Button>
-          <Button size="sm" variant="ghost" className="col-span-2" disabled={!selectedConnection} onClick={() => selectedConnection && setPendingDeleteConnection(selectedConnection)}>删除</Button>
-        </div>
+        <TablePagination
+          disabled={starrocks.isLoading || starrocks.isFetching || saving}
+          end={Math.min(currentPage * pageSize, total)}
+          onPageChange={(nextPage) => {
+            setSelectedId(null);
+            setPage(nextPage);
+          }}
+          onPageSizeChange={(size) => {
+            setSelectedId(null);
+            setPage(1);
+            setPageSize(size);
+          }}
+          page={currentPage}
+          pageCount={pageCount}
+          pageSize={pageSize}
+          start={total === 0 ? 0 : (currentPage - 1) * pageSize + 1}
+          total={total}
+        />
       </div>
 
       <Modal

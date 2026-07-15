@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Network, Search, Table2 } from 'lucide-react';
+import { Activity, Network, Pencil, Search, Table2, Trash2 } from 'lucide-react';
 import {
   type FlussClusterRequest,
   type FlussClusterResponse,
@@ -18,7 +18,9 @@ import {
   useUpdateFlussTopic,
 } from '@/shared/api';
 import { Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
+import { TablePagination } from '@/components/data-display/table-shell';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
+import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {
   connectionStatusLabel,
@@ -44,6 +46,10 @@ export function FlussConnectionsPanel() {
   const clusterRows = useMemo(() => clusters.data?.list ?? [], [clusters.data?.list]);
   const topicRows = useMemo(() => topics.data?.list ?? [], [topics.data?.list]);
   const [keyword, setKeyword] = useState('');
+  const [clusterPage, setClusterPage] = useState(1);
+  const [clusterPageSize, setClusterPageSize] = useState(10);
+  const [topicPage, setTopicPage] = useState(1);
+  const [topicPageSize, setTopicPageSize] = useState(10);
   const [selectedClusterId, setSelectedClusterId] = useState<number | null>(null);
   const [clusterCreateOpen, setClusterCreateOpen] = useState(false);
   const [editingCluster, setEditingCluster] = useState<FlussClusterResponse | null>(null);
@@ -63,10 +69,24 @@ export function FlussConnectionsPanel() {
         .includes(normalizedKeyword),
     );
   }, [clusterRows, keyword]);
-  const selectedCluster = filteredClusters.find((row) => row.id === selectedClusterId) ?? filteredClusters[0];
+  const clusterTotal = filteredClusters.length;
+  const clusterPageCount = Math.max(1, Math.ceil(clusterTotal / clusterPageSize));
+  const currentClusterPage = Math.min(clusterPage, clusterPageCount);
+  const paginatedClusters = useMemo(
+    () => filteredClusters.slice((currentClusterPage - 1) * clusterPageSize, currentClusterPage * clusterPageSize),
+    [clusterPageSize, currentClusterPage, filteredClusters],
+  );
+  const selectedCluster = paginatedClusters.find((row) => row.id === selectedClusterId) ?? paginatedClusters[0];
   const currentTopics = useMemo(
     () => topicRows.filter((topic) => topic.clusterId === selectedCluster?.id),
     [selectedCluster?.id, topicRows],
+  );
+  const topicTotal = currentTopics.length;
+  const topicPageCount = Math.max(1, Math.ceil(topicTotal / topicPageSize));
+  const currentTopicPage = Math.min(topicPage, topicPageCount);
+  const paginatedTopics = useMemo(
+    () => currentTopics.slice((currentTopicPage - 1) * topicPageSize, currentTopicPage * topicPageSize),
+    [currentTopicPage, currentTopics, topicPageSize],
   );
   const saving =
     createCluster.isPending ||
@@ -155,16 +175,16 @@ export function FlussConnectionsPanel() {
     }
   }
 
-  async function handleCheckCluster() {
-    if (!selectedCluster?.id) return;
+  async function handleCheckCluster(cluster: FlussClusterResponse) {
+    if (!cluster.id) return;
     try {
-      const ok = await checkCluster.mutateAsync({ id: selectedCluster.id });
+      const ok = await checkCluster.mutateAsync({ id: cluster.id });
       await clusters.refetch();
       if (ok) {
-        toast.success(`Fluss 集群「${selectedCluster.clusterName}」连通正常`);
+        toast.success(`Fluss 集群「${cluster.clusterName}」连通正常`);
         return;
       }
-      toast.error(`Fluss 集群「${selectedCluster.clusterName}」连通失败`);
+      toast.error(`Fluss 集群「${cluster.clusterName}」连通失败`);
     } catch (error) {
       await clusters.refetch();
       toast.error(getErrorMessage(error, '检测 Fluss 集群失败'));
@@ -210,7 +230,7 @@ export function FlussConnectionsPanel() {
 
   return (
     initialLoading ? <ResourcePanelSkeleton /> :
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid gap-5">
       <div className="min-w-0 space-y-5">
         <div className="border border-border-subtle bg-white">
           <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">
@@ -218,60 +238,84 @@ export function FlussConnectionsPanel() {
               <Network className="h-4 w-4 text-primary" />
               <h3 className="text-base font-bold text-foreground">Fluss 集群</h3>
             </div>
-            <div className="flex items-center gap-2">
-              <Button size="sm" disabled={!selectedCluster || saving} onClick={handleCheckCluster}>测试连接</Button>
-              <Button size="sm" variant="primary" onClick={openCreateCluster}>添加 Fluss 集群</Button>
-            </div>
-          </div>
-          <div className="grid gap-3 border-b border-border-subtle p-5 md:grid-cols-3">
-            {[
-              ['集群', String(clusterRows.length)],
-              ['Topic', String(topicRows.length)],
-              ['启用', String(clusterRows.filter((row) => row.status === 'ACTIVE').length)],
-            ].map(([label, value]) => (
-              <div key={label} className="bg-slate-50 px-4 py-3">
-                <div className="text-[11px] font-bold text-muted-foreground">{label}</div>
-                <div className="mt-1 text-xl font-bold text-slate-900">{value}</div>
-              </div>
-            ))}
+            <Button size="sm" variant="primary" onClick={openCreateCluster}>添加 Fluss 集群</Button>
           </div>
           <div className="border-b border-border-subtle p-4">
             <div className="relative max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
+                onChange={(event) => {
+                  setKeyword(event.target.value);
+                  setSelectedClusterId(null);
+                  setClusterPage(1);
+                  setTopicPage(1);
+                }}
                 placeholder="搜索 Fluss 集群"
                 className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
             </div>
           </div>
-          <div className="overflow-x-auto">
-            <div className="min-w-[760px]">
-              <div className="grid grid-cols-[1fr_1.4fr_1fr_6rem] bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+          <div className="overflow-hidden">
+            <div className="w-full">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,0.75fr)_minmax(0,0.45fr)_7rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
                 <span>名称</span>
                 <span>Bootstrap</span>
                 <span>默认库</span>
                 <span className="text-right">状态</span>
+                <span className="text-right">操作</span>
               </div>
-              {filteredClusters.length > 0 ? (
-                filteredClusters.map((row) => {
+              {paginatedClusters.length > 0 ? (
+                paginatedClusters.map((row) => {
                   const selected = selectedCluster?.id === row.id;
                   return (
-                    <button
+                    <div
                       key={row.id}
-                      type="button"
-                      onClick={() => setSelectedClusterId(row.id ?? null)}
+                      onClick={() => {
+                        setSelectedClusterId(row.id ?? null);
+                        setTopicPage(1);
+                      }}
                       className={cn(
-                        'grid w-full grid-cols-[1fr_1.4fr_1fr_6rem] border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
+                        'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,0.75fr)_minmax(0,0.45fr)_7rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
                         selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                       )}
                     >
-                      <span className="min-w-0 truncate font-bold text-slate-900">{row.clusterName}</span>
-                      <span className="min-w-0 truncate text-slate-600">{row.bootstrapServers}</span>
-                      <span className="min-w-0 truncate text-slate-600">{row.defaultDatabase}</span>
+                      <span className="min-w-0 break-words font-bold text-slate-900">{row.clusterName}</span>
+                      <span className="min-w-0 break-all text-slate-600">{row.bootstrapServers}</span>
+                      <span className="min-w-0 break-words text-slate-600">{row.defaultDatabase}</span>
                       <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
-                    </button>
+                      <span className="flex justify-end gap-2">
+                        <ResourceActionButton
+                          disabled={saving}
+                          label="测试连接"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void handleCheckCluster(row);
+                          }}
+                        >
+                          <Activity className="h-3.5 w-3.5" />
+                        </ResourceActionButton>
+                        <ResourceActionButton
+                          label="编辑"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openEditCluster(row);
+                          }}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </ResourceActionButton>
+                        <ResourceActionButton
+                          tone="danger"
+                          label="删除"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setPendingDeleteCluster(row);
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </ResourceActionButton>
+                      </span>
+                    </div>
                   );
                 })
               ) : (
@@ -281,6 +325,26 @@ export function FlussConnectionsPanel() {
               )}
             </div>
           </div>
+          <TablePagination
+            disabled={clusters.isLoading || clusters.isFetching || saving}
+            end={Math.min(currentClusterPage * clusterPageSize, clusterTotal)}
+            onPageChange={(nextPage) => {
+              setSelectedClusterId(null);
+              setClusterPage(nextPage);
+              setTopicPage(1);
+            }}
+            onPageSizeChange={(size) => {
+              setSelectedClusterId(null);
+              setClusterPage(1);
+              setClusterPageSize(size);
+              setTopicPage(1);
+            }}
+            page={currentClusterPage}
+            pageCount={clusterPageCount}
+            pageSize={clusterPageSize}
+            start={clusterTotal === 0 ? 0 : (currentClusterPage - 1) * clusterPageSize + 1}
+            total={clusterTotal}
+          />
         </div>
 
         <div className="border border-border-subtle bg-white">
@@ -291,9 +355,9 @@ export function FlussConnectionsPanel() {
             </div>
             <Button size="sm" variant="primary" disabled={!selectedCluster?.id} onClick={openCreateTopic}>创建 Topic</Button>
           </div>
-          <div className="overflow-x-auto">
-            <div className="min-w-[760px]">
-              <div className="grid grid-cols-[1.2fr_1fr_0.7fr_0.7fr_0.8fr_7rem] bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+          <div className="overflow-hidden">
+            <div className="w-full">
+              <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_5rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
                 <span>Topic</span>
                 <span>Namespace</span>
                 <span>Bucket</span>
@@ -301,17 +365,21 @@ export function FlussConnectionsPanel() {
                 <span>状态</span>
                 <span className="text-right">操作</span>
               </div>
-              {currentTopics.length > 0 ? (
-                currentTopics.map((topic) => (
-                  <div key={topic.id} className="grid grid-cols-[1.2fr_1fr_0.7fr_0.7fr_0.8fr_7rem] border-t border-border-subtle px-4 py-3 text-sm">
-                    <span className="min-w-0 truncate font-bold text-slate-900">{topic.topicName}</span>
-                    <span className="min-w-0 truncate text-slate-600">{topic.namespaceName}</span>
+              {paginatedTopics.length > 0 ? (
+                paginatedTopics.map((topic) => (
+                  <div key={topic.id} className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_5rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm">
+                    <span className="min-w-0 break-words font-bold text-slate-900">{topic.topicName}</span>
+                    <span className="min-w-0 break-words text-slate-600">{topic.namespaceName}</span>
                     <span className="text-slate-600">{topic.bucketCount}</span>
                     <span className="text-slate-600">{topic.replicationFactor}</span>
                     <span><ConnectionStatusBadge status={connectionStatusLabel(topic.status)} /></span>
                     <span className="flex justify-end gap-2">
-                      <Button size="sm" onClick={() => openEditTopic(topic)}>编辑</Button>
-                      <Button size="sm" variant="ghost" onClick={() => setPendingDeleteTopic(topic)}>删除</Button>
+                      <ResourceActionButton label="编辑" onClick={() => openEditTopic(topic)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </ResourceActionButton>
+                      <ResourceActionButton tone="danger" label="删除" onClick={() => setPendingDeleteTopic(topic)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </ResourceActionButton>
                     </span>
                   </div>
                 ))
@@ -322,33 +390,20 @@ export function FlussConnectionsPanel() {
               )}
             </div>
           </div>
-        </div>
-      </div>
-
-      <div className="border border-border-subtle bg-white p-5">
-        <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-4">
-          <div>
-            <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">当前选择</div>
-            <div className="mt-1 text-base font-bold text-foreground">{selectedCluster?.clusterName ?? '-'}</div>
-          </div>
-          {selectedCluster ? <ConnectionStatusBadge status={connectionStatusLabel(selectedCluster.status)} /> : null}
-        </div>
-        <div className="mt-4 space-y-3">
-          {[
-            ['Bootstrap', selectedCluster?.bootstrapServers ?? '-'],
-            ['默认库', selectedCluster?.defaultDatabase ?? '-'],
-            ['Topic', String(currentTopics.length)],
-            ['连接类型', 'Fluss 集群'],
-          ].map(([label, value]) => (
-            <div key={label} className="flex items-start justify-between gap-4 text-sm">
-              <span className="shrink-0 text-muted-foreground">{label}</span>
-              <span className="min-w-0 break-words text-right font-semibold text-slate-700">{value}</span>
-            </div>
-          ))}
-        </div>
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          <Button size="sm" disabled={!selectedCluster} onClick={() => selectedCluster && openEditCluster(selectedCluster)}>编辑</Button>
-          <Button size="sm" variant="ghost" disabled={!selectedCluster} onClick={() => selectedCluster && setPendingDeleteCluster(selectedCluster)}>删除</Button>
+          <TablePagination
+            disabled={topics.isLoading || topics.isFetching || saving || !selectedCluster}
+            end={Math.min(currentTopicPage * topicPageSize, topicTotal)}
+            onPageChange={(nextPage) => setTopicPage(nextPage)}
+            onPageSizeChange={(size) => {
+              setTopicPage(1);
+              setTopicPageSize(size);
+            }}
+            page={currentTopicPage}
+            pageCount={topicPageCount}
+            pageSize={topicPageSize}
+            start={topicTotal === 0 ? 0 : (currentTopicPage - 1) * topicPageSize + 1}
+            total={topicTotal}
+          />
         </div>
       </div>
 

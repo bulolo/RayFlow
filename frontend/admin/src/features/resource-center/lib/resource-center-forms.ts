@@ -167,7 +167,7 @@ export function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: 
   const isK8sApp = clusterType === 'kubernetes' && deploymentMode === 'application';
   const base: FlinkRuntimeRequest = {
     address: isK8sApp ? undefined : form.address?.trim() || undefined,
-    checkpointDir: form.checkpointDir?.trim() || undefined,
+    checkpointDir: isK8sApp ? form.checkpointDir?.trim() || undefined : undefined,
     clusterName: form.clusterName.trim(),
     clusterType,
     defaultParallelism: Number.isFinite(defaultParallelism) && defaultParallelism > 0 ? defaultParallelism : undefined,
@@ -178,7 +178,7 @@ export function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: 
       : existing?.flinkVersion,
     gatewayAddress: isK8sApp ? undefined : form.gatewayAddress?.trim() || undefined,
     jarBaseline: isK8sApp ? 'UNKNOWN' : normalizeStandaloneDependencyMode(form.jarBaseline),
-    savepointDir: form.savepointDir?.trim() || undefined,
+    savepointDir: isK8sApp ? form.savepointDir?.trim() || undefined : undefined,
     status: normalizeFlinkRuntimeStatus(existing?.status || form.status),
   };
   if (clusterType === 'kubernetes') {

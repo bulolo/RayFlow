@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowUp, Clipboard, Download, Eye, File, Folder, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { Badge, Button } from '@/components/ui';
+import { Badge, Button, Tooltip } from '@/components/ui';
 import { TableEmpty, TableShell } from '@/components/data-display/table-shell';
 import {
   getDownloadWorkspaceObjectStorageObjectUrl,
@@ -202,15 +202,21 @@ export function WorkspaceObjectStoragePanel() {
                         <div className="flex justify-end gap-1.5">
                           {!isDirectory ? (
                             <>
-                              <Button size="icon" variant="ghost" className="h-8 w-8" title="预览" onClick={() => void handlePreview(entry)}>
-                                <Eye className="h-4 w-4" />
-                              </Button>
-                              <Button size="icon" variant="ghost" className="h-8 w-8" title="下载" onClick={() => window.open(getDownloadUrl(entry.path ?? ''), '_blank')}>
-                                <Download className="h-4 w-4" />
-                              </Button>
-                              <Button size="icon" variant="ghost" className="h-8 w-8" title="复制路径" onClick={() => copyText(entry.uri ?? entry.path)}>
-                                <Clipboard className="h-4 w-4" />
-                              </Button>
+                              <Tooltip content="预览">
+                                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="预览" onClick={() => void handlePreview(entry)}>
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              </Tooltip>
+                              <Tooltip content="下载">
+                                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="下载" onClick={() => window.open(getDownloadUrl(entry.path ?? ''), '_blank')}>
+                                  <Download className="h-4 w-4" />
+                                </Button>
+                              </Tooltip>
+                              <Tooltip content="复制路径">
+                                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="复制路径" onClick={() => copyText(entry.uri ?? entry.path)}>
+                                  <Clipboard className="h-4 w-4" />
+                                </Button>
+                              </Tooltip>
                             </>
                           ) : (
                             <Button size="sm" variant="ghost" onClick={() => openDirectory(entry)}>进入</Button>
