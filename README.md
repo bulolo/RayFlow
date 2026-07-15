@@ -319,13 +319,8 @@ make mirror-flink-base-image
 
 ```text
 deploy/docker/flink/custom-lib/
-  rayflow/      RayFlow 托管依赖，由 make setup-flink-paimon 管理
-    paimon/     Paimon runtime/action/CDC action
-    cdc/        MySQL/Postgres/MongoDB/SQL Server CDC connector
-    messaging/  Kafka SQL connector
-    jdbc/       JDBC driver
-    filesystem/ Hadoop/filesystem 相关 jar
-  custom/       用户自定义 jar，setup 不清理
+  rayflow/      RayFlow 托管系统 JAR 源文件，由 make setup-flink-paimon 管理
+  custom/       管理员自定义全局 JAR，setup 不清理
 ```
 
 ### 4. 启动开发环境
@@ -591,7 +586,7 @@ https://repo1.maven.org/maven2
 ./deploy/docker/flink/custom-lib
 ```
 
-`custom-lib` 是下载和分类管理的源目录。`make prepare-flink-runtime` 从中生成 `runtime/flink/lib/rayflow/`；开发和生产 Compose 将该成品目录直接只读挂载到 `/opt/flink/lib/rayflow`。其中包含 Paimon、Paimon CDC、Flink CDC、Kafka、MySQL 驱动、shaded Hadoop 和管理员放入 `custom/` 的公共 JAR；S3 Plugin 统一通过 symlink 从 Flink 自带的 `opt` 目录启用。业务 UDF、业务 SDK 和其他作业专属依赖应在资源中心登记，并在作业的“附加 JAR 依赖”中选择。
+`custom-lib` 是系统 JAR 源目录。`make prepare-flink-runtime` 从中生成 `runtime/flink/lib/rayflow/`；开发和生产 Compose 将该成品目录直接只读挂载到 `/opt/flink/lib/rayflow`。生成时会优先使用硬链接，不能硬链接时再复制。运行时目录包含 Paimon、Paimon CDC、Flink CDC、Kafka、MySQL 驱动、shaded Hadoop 和管理员放入 `custom/` 的公共 JAR；`paimon-flink-action` 只作为资源中心主包保留在源目录，不进入全局 classpath。S3 Plugin 统一通过 symlink 从 Flink 自带的 `opt` 目录启用。业务 UDF、业务 SDK 和其他作业专属依赖应在资源中心登记，并在作业的“附加 JAR 依赖”中选择。
 
 外部 Standalone 可执行 `make prepare-flink-runtime` 生成同一公共运行目录，再复制到 SQL Gateway（如独立部署）、所有 JobManager 和 TaskManager 的 `<FLINK_HOME>/lib/rayflow`。详细目录和 S3 Plugin 规则见[外部 Standalone JAR 规范](./frontend/docs/docs/guide/flink-standalone-jars.md)。
 

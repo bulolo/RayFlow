@@ -14,7 +14,7 @@ case "$OUTPUT_DIR" in
 esac
 TARGET_LIB_DIR="$OUTPUT_DIR/lib/rayflow"
 
-if [[ ! -d "$SOURCE_DIR/rayflow/paimon" || ! -d "$SOURCE_DIR/rayflow/filesystem" ]]; then
+if [[ ! -d "$SOURCE_DIR/rayflow" ]]; then
   echo "Flink JAR source directory is incomplete: $SOURCE_DIR" >&2
   exit 1
 fi
@@ -29,53 +29,34 @@ copy_unique_jar() {
     echo "Duplicate RayFlow runtime JAR filename: $(basename "$source")" >&2
     exit 1
   fi
-  cp "$source" "$target"
+  ln "$source" "$target" 2>/dev/null || cp "$source" "$target"
 }
 
-copy_jars_from_dir() {
-  local dir="$1"
-  local pattern="$2"
+copy_jars_by_pattern() {
+  local pattern="$1"
+  local minimum="$2"
+  local maximum="${3:-}"
   local count=0
-  if [[ ! -d "$dir" ]]; then
-    echo "Required RayFlow runtime JAR directory is missing: $dir" >&2
-    exit 1
-  fi
   while IFS= read -r -d '' jar; do
     copy_unique_jar "$jar"
     count=$((count + 1))
-  done < <(find "$dir" -type f -name "$pattern" -print0)
-  if [[ "$count" -lt 1 ]]; then
-    echo "Expected at least one JAR matching $pattern under $dir" >&2
+  done < <(find "$SOURCE_DIR/rayflow" -maxdepth 1 -type f -name "$pattern" -print0)
+  if [[ "$count" -lt "$minimum" ]]; then
+    echo "Expected at least $minimum JAR matching $pattern under $SOURCE_DIR/rayflow; found $count" >&2
+    exit 1
+  fi
+  if [[ -n "$maximum" && "$count" -gt "$maximum" ]]; then
+    echo "Expected at most $maximum JAR matching $pattern under $SOURCE_DIR/rayflow; found $count" >&2
     exit 1
   fi
 }
 
-paimon_count=0
-while IFS= read -r -d '' jar; do
-  copy_unique_jar "$jar"
-  paimon_count=$((paimon_count + 1))
-done < <(find "$SOURCE_DIR/rayflow/paimon" -type f -name 'paimon-flink-[0-9]*.[0-9]*-*.jar' -print0)
-
-paimon_cdc_count=0
-while IFS= read -r -d '' jar; do
-  copy_unique_jar "$jar"
-  paimon_cdc_count=$((paimon_cdc_count + 1))
-done < <(find "$SOURCE_DIR/rayflow/paimon" -type f -name 'paimon-flink-cdc-*.jar' -print0)
-
-hadoop_count=0
-while IFS= read -r -d '' jar; do
-  copy_unique_jar "$jar"
-  hadoop_count=$((hadoop_count + 1))
-done < <(find "$SOURCE_DIR/rayflow/filesystem" -type f -name 'flink-shaded-hadoop-*.jar' -print0)
-
-if [[ "$paimon_count" -ne 1 || "$paimon_cdc_count" -ne 1 || "$hadoop_count" -ne 1 ]]; then
-  echo "Expected exactly one Paimon runtime, one Paimon CDC and one shaded Hadoop JAR; found paimon=$paimon_count paimon_cdc=$paimon_cdc_count hadoop=$hadoop_count" >&2
-  exit 1
-fi
-
-copy_jars_from_dir "$SOURCE_DIR/rayflow/cdc" 'flink-sql-connector-*-cdc-*.jar'
-copy_jars_from_dir "$SOURCE_DIR/rayflow/jdbc" 'mysql-connector-java-*.jar'
-copy_jars_from_dir "$SOURCE_DIR/rayflow/messaging" 'flink-sql-connector-kafka-*.jar'
+copy_jars_by_pattern 'paimon-flink-[0-9]*.[0-9]*-*.jar' 1 1
+copy_jars_by_pattern 'paimon-flink-cdc-*.jar' 1 1
+copy_jars_by_pattern 'flink-shaded-hadoop-*.jar' 1 1
+copy_jars_by_pattern 'flink-sql-connector-*-cdc-*.jar' 1
+copy_jars_by_pattern 'mysql-connector-java-*.jar' 1 1
+copy_jars_by_pattern 'flink-sql-connector-kafka-*.jar' 1 1
 
 if [[ -d "$SOURCE_DIR/custom" ]]; then
   while IFS= read -r -d '' jar; do

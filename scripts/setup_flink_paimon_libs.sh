@@ -45,11 +45,6 @@ resolve_target_dir() {
 TARGET_DIR="$(resolve_target_dir)"
 RAYFLOW_LIB_DIR="$TARGET_DIR/rayflow"
 ENV_FILE="$ROOT_DIR/backend/.env"
-PAIMON_LIB_DIR="$RAYFLOW_LIB_DIR/paimon"
-CDC_LIB_DIR="$RAYFLOW_LIB_DIR/cdc"
-MESSAGING_LIB_DIR="$RAYFLOW_LIB_DIR/messaging"
-JDBC_LIB_DIR="$RAYFLOW_LIB_DIR/jdbc"
-FILESYSTEM_LIB_DIR="$RAYFLOW_LIB_DIR/filesystem"
 
 fetch_maven_metadata() {
   local path="$1"
@@ -125,11 +120,6 @@ prompt_runtime_versions() {
 
   TARGET_DIR="$(resolve_target_dir)"
   RAYFLOW_LIB_DIR="$TARGET_DIR/rayflow"
-  PAIMON_LIB_DIR="$RAYFLOW_LIB_DIR/paimon"
-  CDC_LIB_DIR="$RAYFLOW_LIB_DIR/cdc"
-  MESSAGING_LIB_DIR="$RAYFLOW_LIB_DIR/messaging"
-  JDBC_LIB_DIR="$RAYFLOW_LIB_DIR/jdbc"
-  FILESYSTEM_LIB_DIR="$RAYFLOW_LIB_DIR/filesystem"
 }
 
 validate_version_matrix() {
@@ -233,29 +223,29 @@ clean_stale_managed_libs() {
 
   echo "🧹 [Flink/Paimon] 清理旧版本托管依赖"
 
-  local expected_paimon_flink="$PAIMON_LIB_DIR/paimon-flink-${PAIMON_FLINK_LINE}-${RAYFLOW_PAIMON_VERSION}.jar"
-  local expected_paimon_action="$PAIMON_LIB_DIR/paimon-flink-action-${RAYFLOW_PAIMON_VERSION}.jar"
-  local expected_paimon_cdc="$PAIMON_LIB_DIR/paimon-flink-cdc-${RAYFLOW_PAIMON_VERSION}.jar"
-  local expected_hadoop="$FILESYSTEM_LIB_DIR/flink-shaded-hadoop-2-uber-${RAYFLOW_FLINK_HADOOP_SHADED_VERSION}.jar"
-  local expected_mysql_driver="$JDBC_LIB_DIR/mysql-connector-java-${RAYFLOW_MYSQL_DRIVER_VERSION}.jar"
-  local expected_kafka="$MESSAGING_LIB_DIR/flink-sql-connector-kafka-${RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION}.jar"
-  clean_stale_by_name "$PAIMON_LIB_DIR" "paimon-flink-[0-9]*.jar" "$expected_paimon_flink"
-  clean_stale_by_name "$PAIMON_LIB_DIR" "paimon-flink-action-*.jar" "$expected_paimon_action"
-  clean_stale_by_name "$PAIMON_LIB_DIR" "paimon-flink-cdc-*.jar" "$expected_paimon_cdc"
+  local expected_paimon_flink="$RAYFLOW_LIB_DIR/paimon-flink-${PAIMON_FLINK_LINE}-${RAYFLOW_PAIMON_VERSION}.jar"
+  local expected_paimon_action="$RAYFLOW_LIB_DIR/paimon-flink-action-${RAYFLOW_PAIMON_VERSION}.jar"
+  local expected_paimon_cdc="$RAYFLOW_LIB_DIR/paimon-flink-cdc-${RAYFLOW_PAIMON_VERSION}.jar"
+  local expected_hadoop="$RAYFLOW_LIB_DIR/flink-shaded-hadoop-2-uber-${RAYFLOW_FLINK_HADOOP_SHADED_VERSION}.jar"
+  local expected_mysql_driver="$RAYFLOW_LIB_DIR/mysql-connector-java-${RAYFLOW_MYSQL_DRIVER_VERSION}.jar"
+  local expected_kafka="$RAYFLOW_LIB_DIR/flink-sql-connector-kafka-${RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION}.jar"
+  clean_stale_by_name "$RAYFLOW_LIB_DIR" "paimon-flink-[0-9]*.jar" "$expected_paimon_flink"
+  clean_stale_by_name "$RAYFLOW_LIB_DIR" "paimon-flink-action-*.jar" "$expected_paimon_action"
+  clean_stale_by_name "$RAYFLOW_LIB_DIR" "paimon-flink-cdc-*.jar" "$expected_paimon_cdc"
   if [[ "$INSTALL_HADOOP" == "1" ]]; then
-    clean_stale_by_name "$FILESYSTEM_LIB_DIR" "flink-shaded-hadoop-2-uber-*.jar" "$expected_hadoop"
+    clean_stale_by_name "$RAYFLOW_LIB_DIR" "flink-shaded-hadoop-2-uber-*.jar" "$expected_hadoop"
   fi
   if [[ "$INSTALL_MYSQL_DRIVER" == "1" ]]; then
-    clean_stale_by_name "$JDBC_LIB_DIR" "mysql-connector-java-*.jar" "$expected_mysql_driver"
+    clean_stale_by_name "$RAYFLOW_LIB_DIR" "mysql-connector-java-*.jar" "$expected_mysql_driver"
   fi
   if [[ "$INSTALL_KAFKA" == "1" ]]; then
-    clean_stale_by_name "$MESSAGING_LIB_DIR" "flink-sql-connector-kafka-*.jar" "$expected_kafka"
+    clean_stale_by_name "$RAYFLOW_LIB_DIR" "flink-sql-connector-kafka-*.jar" "$expected_kafka"
   fi
 
   if [[ "$INSTALL_CDC" == "1" ]]; then
     for connector in mysql postgres mongodb sqlserver; do
-      local expected_cdc="$CDC_LIB_DIR/flink-sql-connector-${connector}-cdc-${RAYFLOW_FLINK_CDC_VERSION}.jar"
-      clean_stale_by_name "$CDC_LIB_DIR" "flink-sql-connector-${connector}-cdc-*.jar" "$expected_cdc"
+      local expected_cdc="$RAYFLOW_LIB_DIR/flink-sql-connector-${connector}-cdc-${RAYFLOW_FLINK_CDC_VERSION}.jar"
+      clean_stale_by_name "$RAYFLOW_LIB_DIR" "flink-sql-connector-${connector}-cdc-*.jar" "$expected_cdc"
     done
   fi
 }
@@ -268,7 +258,7 @@ if [[ -z "$RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION_PROVIDED" ]]; then
 fi
 validate_version_matrix
 
-mkdir -p "$PAIMON_LIB_DIR" "$CDC_LIB_DIR" "$MESSAGING_LIB_DIR" "$JDBC_LIB_DIR" "$FILESYSTEM_LIB_DIR" "$TARGET_DIR/custom"
+mkdir -p "$RAYFLOW_LIB_DIR" "$TARGET_DIR/custom"
 
 echo "🔧 [Flink/Paimon] 准备运行依赖"
 printf '%-25s  %s\n' "━━━━━━━━━━━━━━━━━━━━━━━━━" "━━━━━━━━━━━━━"
@@ -284,40 +274,40 @@ clean_stale_managed_libs
 
 download_file \
   "org/apache/paimon/paimon-flink-${PAIMON_FLINK_LINE}/${RAYFLOW_PAIMON_VERSION}/paimon-flink-${PAIMON_FLINK_LINE}-${RAYFLOW_PAIMON_VERSION}.jar" \
-  "$PAIMON_LIB_DIR/paimon-flink-${PAIMON_FLINK_LINE}-${RAYFLOW_PAIMON_VERSION}.jar"
+  "$RAYFLOW_LIB_DIR/paimon-flink-${PAIMON_FLINK_LINE}-${RAYFLOW_PAIMON_VERSION}.jar"
 
 download_file \
   "org/apache/paimon/paimon-flink-action/${RAYFLOW_PAIMON_VERSION}/paimon-flink-action-${RAYFLOW_PAIMON_VERSION}.jar" \
-  "$PAIMON_LIB_DIR/paimon-flink-action-${RAYFLOW_PAIMON_VERSION}.jar"
+  "$RAYFLOW_LIB_DIR/paimon-flink-action-${RAYFLOW_PAIMON_VERSION}.jar"
 
 download_file \
   "org/apache/paimon/paimon-flink-cdc/${RAYFLOW_PAIMON_VERSION}/paimon-flink-cdc-${RAYFLOW_PAIMON_VERSION}.jar" \
-  "$PAIMON_LIB_DIR/paimon-flink-cdc-${RAYFLOW_PAIMON_VERSION}.jar"
+  "$RAYFLOW_LIB_DIR/paimon-flink-cdc-${RAYFLOW_PAIMON_VERSION}.jar"
 
 if [[ "$INSTALL_HADOOP" == "1" ]]; then
   download_file \
     "org/apache/flink/flink-shaded-hadoop-2-uber/${RAYFLOW_FLINK_HADOOP_SHADED_VERSION}/flink-shaded-hadoop-2-uber-${RAYFLOW_FLINK_HADOOP_SHADED_VERSION}.jar" \
-    "$FILESYSTEM_LIB_DIR/flink-shaded-hadoop-2-uber-${RAYFLOW_FLINK_HADOOP_SHADED_VERSION}.jar"
+    "$RAYFLOW_LIB_DIR/flink-shaded-hadoop-2-uber-${RAYFLOW_FLINK_HADOOP_SHADED_VERSION}.jar"
 fi
 
 if [[ "$INSTALL_MYSQL_DRIVER" == "1" ]]; then
   download_file \
     "mysql/mysql-connector-java/${RAYFLOW_MYSQL_DRIVER_VERSION}/mysql-connector-java-${RAYFLOW_MYSQL_DRIVER_VERSION}.jar" \
-    "$JDBC_LIB_DIR/mysql-connector-java-${RAYFLOW_MYSQL_DRIVER_VERSION}.jar"
+    "$RAYFLOW_LIB_DIR/mysql-connector-java-${RAYFLOW_MYSQL_DRIVER_VERSION}.jar"
 fi
 
 if [[ "$INSTALL_CDC" == "1" ]]; then
   for connector in mysql postgres mongodb sqlserver; do
     download_file \
       "org/apache/flink/flink-sql-connector-${connector}-cdc/${RAYFLOW_FLINK_CDC_VERSION}/flink-sql-connector-${connector}-cdc-${RAYFLOW_FLINK_CDC_VERSION}.jar" \
-      "$CDC_LIB_DIR/flink-sql-connector-${connector}-cdc-${RAYFLOW_FLINK_CDC_VERSION}.jar"
+      "$RAYFLOW_LIB_DIR/flink-sql-connector-${connector}-cdc-${RAYFLOW_FLINK_CDC_VERSION}.jar"
   done
 fi
 
 if [[ "$INSTALL_KAFKA" == "1" ]]; then
   download_file \
     "org/apache/flink/flink-sql-connector-kafka/${RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION}/flink-sql-connector-kafka-${RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION}.jar" \
-    "$MESSAGING_LIB_DIR/flink-sql-connector-kafka-${RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION}.jar"
+    "$RAYFLOW_LIB_DIR/flink-sql-connector-kafka-${RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION}.jar"
 fi
 
 echo "🔍 [Flink/Paimon] 校验 JAR 文件"

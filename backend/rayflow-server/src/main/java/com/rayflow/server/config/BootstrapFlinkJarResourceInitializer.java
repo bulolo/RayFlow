@@ -273,24 +273,12 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
                 BuiltinResourceNames.systemJarObjectKey(filename),
                 loadTarget,
                 null,
-                managedPathFor(resourceName, filename),
+                managedPathFor(filename),
                 null);
     }
 
-    private static String managedPathFor(String resourceName, String filename) {
-        String directory;
-        if (resourceName.startsWith("paimon-")) {
-            directory = "paimon";
-        } else if (resourceName.contains("-cdc")) {
-            directory = "cdc";
-        } else if (BuiltinResourceNames.KAFKA_CONNECTOR_JAR_RESOURCE.equals(resourceName)) {
-            directory = "messaging";
-        } else if (BuiltinResourceNames.MYSQL_DRIVER_JAR_RESOURCE.equals(resourceName)) {
-            directory = "jdbc";
-        } else {
-            directory = "filesystem";
-        }
-        return "rayflow/" + directory + "/" + filename;
+    private static String managedPathFor(String filename) {
+        return "rayflow/" + filename;
     }
 
     private record JarInput(InputStream inputStream, long contentLength) implements AutoCloseable {

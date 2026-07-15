@@ -1,22 +1,17 @@
 # Flink custom libraries
 
 Put managed and custom Flink extension JAR sources in this directory. The backend
-uses these files to register system artifacts, while `make prepare-flink-runtime`
+uses `rayflow/` to register system artifacts, while `make prepare-flink-runtime`
 builds the cluster-wide runtime directory at `runtime/flink/lib/rayflow`.
 The Flink Compose service mounts that generated directory directly at
-`/opt/flink/lib/rayflow`; it does not read this classified source tree directly.
+`/opt/flink/lib/rayflow`; it does not read this source tree directly.
 
 Directory layout:
 
 ```text
 custom-lib/
-  rayflow/      RayFlow-managed runtime jars. `make setup-flink-paimon` owns this tree.
-    paimon/     Paimon runtime, action, and CDC action implementation jars
-    cdc/        Flink CDC SQL connector jars
-    messaging/  Message queue SQL connector jars, such as Kafka
-    jdbc/       JDBC database drivers
-    filesystem/ Hadoop/filesystem integration jars
-  custom/       User-provided jars. This tree is never cleaned by setup.
+  rayflow/      RayFlow-managed system JAR sources. `make setup-flink-paimon` owns this tree.
+  custom/       Administrator-provided global jars. This tree is never cleaned by setup.
 ```
 
 Use the project command to prepare the default local runtime dependencies:
@@ -33,6 +28,11 @@ Build the exact Standalone runtime-managed dependency directory:
 ```bash
 make prepare-flink-runtime
 ```
+
+The generated runtime directory is derived from `rayflow/` and `custom/`. The script
+uses hard links when possible and falls back to copying when the target filesystem
+does not support them. `paimon-flink-action-*` stays only in `rayflow/` because it is
+a job main JAR registered in Resource Center, not a Standalone global runtime JAR.
 
 Copy `runtime/flink/lib/rayflow` to `<FLINK_HOME>/lib/rayflow` on the
 SQL Gateway (when separately deployed), JobManager, and every TaskManager node.
