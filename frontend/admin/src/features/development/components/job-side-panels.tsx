@@ -96,6 +96,7 @@ function standaloneDependencyModeMeta(jarBaseline?: string) {
   if (jarBaseline === 'RUNTIME_MANAGED') {
     return {
       label: '运行时级：Standalone 自行处理全部依赖',
+      shortLabel: '运行时级',
       description: '当前运行时已自行安装 Paimon、CDC、Kafka、数据库驱动、UDF、文件系统 Plugin 等全部依赖；RayFlow 不会随作业提交附加 JAR。',
       toneClassName: 'border-emerald-200 bg-emerald-50/70 text-emerald-900',
     };
@@ -103,12 +104,14 @@ function standaloneDependencyModeMeta(jarBaseline?: string) {
   if (jarBaseline === 'RAYFLOW_MANAGED') {
     return {
       label: '基准级：已安装 RayFlow 基准依赖',
+      shortLabel: '基准级',
       description: 'RayFlow 基准 Paimon、Hadoop 依赖已安装到 Standalone 运行时；CDC、Kafka、数据库驱动、UDF 等仍按作业级附加依赖选择。',
       toneClassName: 'border-sky-200 bg-sky-50/70 text-sky-900',
     };
   }
   return {
     label: '作业级：依赖随作业提交',
+    shortLabel: '作业级',
     description: 'Standalone 未声明全局依赖处理方式；连接器、驱动、Catalog 和 UDF 等附加 JAR 需要在当前作业中选择并随作业提交。',
     toneClassName: 'border-amber-200 bg-amber-50/70 text-amber-900',
   };
@@ -1211,7 +1214,7 @@ export function SettingsPanel({
             <div className="flex items-center justify-between gap-2">
               <span className="font-bold">Standalone 依赖处理方式</span>
               <span className="shrink-0 rounded bg-white/80 px-2 py-0.5 text-[10px] font-bold">
-                {selectedCluster ? (selectedCluster.jarBaseline || 'UNKNOWN') : '未选择'}
+                {selectedCluster ? standaloneDependencyMode.shortLabel : '未选择'}
               </span>
             </div>
             <div className="mt-1">
