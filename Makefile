@@ -82,7 +82,7 @@ help:
 	@echo "  make dev-init            初始化开发环境配置 (复制 .env.example)"
 	@echo "  make prod-init           初始化生产环境配置"
 	@echo "  make setup-flink-paimon  下载并校验内置 Flink/Paimon 运行依赖"
-	@echo "  make prepare-flink-runtime 生成可复制到 Flink 的 RayFlow 公共运行 JAR 目录"
+	@echo "  make prepare-flink-runtime 生成 Standalone 运行时级依赖目录"
 	@echo "  make mirror-flink-base-image 同步 Flink 基础镜像到内部镜像仓库"
 	@echo "  make verify-flink-libs   校验 deploy/docker/flink/custom-lib 下的 JAR"
 	@echo "  make verify-flink-paimon-matrix 校验 Flink 2.x + Paimon 1.x 可用矩阵"

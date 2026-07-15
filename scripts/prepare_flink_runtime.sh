@@ -95,10 +95,10 @@ fi
   fi
 )
 
-echo "✅ 已生成 RayFlow 公共运行 JAR 目录："
-echo "   $OUTPUT_DIR"
+echo "✅ 已生成 RayFlow Standalone 运行时级依赖目录："
+echo "   $TARGET_LIB_DIR"
 echo ""
-echo "待复制的 JAR："
+echo "外部 Standalone 需要同步的目录："
 echo "   $TARGET_LIB_DIR"
 echo ""
 echo "内置 Docker Compose 会自动只读挂载该目录到 /opt/flink/lib/rayflow。"

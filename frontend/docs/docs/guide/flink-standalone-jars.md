@@ -1,6 +1,6 @@
 # 外部 Standalone JAR 规范
 
-RayFlow 不通过 Flink REST 或 SQL Gateway 修改外部集群文件系统。外部 Standalone 的公共 JAR 由运维人员安装，并且 SQL Gateway（如独立部署）、JobManager、所有 TaskManager 必须保持完全一致。
+RayFlow 不通过 Flink REST 或 SQL Gateway 修改外部集群文件系统。外部 Standalone 的运行时级依赖由运维人员安装，并且 SQL Gateway（如独立部署）、JobManager、所有 TaskManager 必须保持完全一致。
 
 ## 生成标准目录
 
@@ -23,7 +23,7 @@ runtime/flink/
         ├── flink-sql-connector-kafka-<version>.jar
         ├── mysql-connector-java-<version>.jar
         ├── flink-shaded-hadoop-2-uber-<version>.jar
-        ├── <custom 管理员公共 JAR，可选>
+        ├── <custom 管理员全局 JAR，可选>
         └── SHA256SUMS
 ```
 
@@ -47,7 +47,7 @@ runtime/flink/
     └── flink-s3-fs-hadoop-2.2.1.jar  # Flink 发行包自带，尚未启用
 ```
 
-S3 Plugin 不属于 `runtime/flink` 公共 JAR，必须从目标 Flink 发行包自身的 `opt` 启用，以确保版本一致。根据外部 Standalone 的部署方式二选一。
+S3 Plugin 不属于 `runtime/flink/lib/rayflow` 运行时级依赖目录，必须从目标 Flink 发行包自身的 `opt` 启用，以确保版本一致。根据外部 Standalone 的部署方式二选一。
 
 ### 官方 Docker 镜像
 
@@ -92,13 +92,10 @@ rsync -av --delete \
 
 ## 作业附加依赖
 
-以下 JAR 不进入公共基线，应在 RayFlow 作业中选择“附加 JAR 依赖”：
+运行时级目录已经包含默认的 Paimon、CDC、Kafka、MySQL 驱动和 Hadoop 依赖。以下内容不进入该目录，应按作业管理：
 
-- Flink CDC：MySQL、PostgreSQL、MongoDB、SQL Server。
-- Kafka SQL Connector。
-- MySQL JDBC 驱动。
-- `paimon-flink-cdc`。
 - UDF、业务 SDK 和其他作业专用 JAR。
+- 未纳入 RayFlow 默认运行时级依赖的其他连接器或驱动。
 
 `paimon-flink-action` 是 JAR 作业主包，应在“JAR 资源”中选择，不是附加依赖。
 

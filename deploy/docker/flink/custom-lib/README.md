@@ -28,7 +28,7 @@ make setup-flink-paimon
 Downloaded JARs are local build inputs and are not committed to Git. Compose startup
 ensures the manifest dependencies exist automatically; this command can prefetch them.
 
-Build the exact cluster-wide baseline directory for an external Standalone cluster:
+Build the exact Standalone runtime-managed dependency directory:
 
 ```bash
 make prepare-flink-runtime
