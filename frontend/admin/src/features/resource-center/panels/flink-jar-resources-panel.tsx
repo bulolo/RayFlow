@@ -217,7 +217,7 @@ export function FlinkJarResourcesPanel() {
               <span>版本</span>
               <span>兼容</span>
               <span className="flex items-center gap-1.5">
-                镜像目录
+                K8s 镜像目录
                 <Tooltip
                   side="bottom"
                   tooltipClassName="w-80 whitespace-normal text-left leading-5"
@@ -227,11 +227,11 @@ export function FlinkJarResourcesPanel() {
                       <div><strong>Flink Lib</strong>：写入 <code>/opt/flink/lib</code>，进入全局 classpath，适合运行时、Connector 和 JDBC 驱动。</div>
                       <div><strong>User Lib</strong>：写入 <code>/opt/flink/usrlib</code>，由 K8s Application 的 <code>jarURI</code> 和用户代码 classpath 使用，适合作业主 JAR、UDF 和作业专属依赖。</div>
                       <div><strong>Plugin</strong>：写入 <code>/opt/flink/plugins/&lt;目录&gt;</code>，适合文件系统等 Flink 插件。</div>
-                      <div className="pt-1 text-slate-300">Standalone 作业级使用 pipeline.jars 或 ADD JAR；Standalone 运行时级使用 prepare-flink-runtime 的固定目录，不按此字段落目录。</div>
+                      <div className="pt-1 text-slate-300">Standalone 作业级使用 pipeline.jars 或 ADD JAR；Standalone 运行时级由运行时生成全局 classpath 视图，不按此字段落目录。</div>
                     </div>
                   )}
                 >
-                  <HelpCircle className="h-3.5 w-3.5 cursor-help text-slate-400" aria-label="镜像目录说明" />
+                  <HelpCircle className="h-3.5 w-3.5 cursor-help text-slate-400" aria-label="K8s 镜像目录说明" />
                 </Tooltip>
               </span>
               <span>S3 地址</span>
@@ -305,7 +305,7 @@ export function FlinkJarResourcesPanel() {
             ['版本', selectedResource?.resourceVersion ?? '-'],
             ['作用域', selectedResource?.resourceScope === 'PLATFORM' ? '平台级' : '工作空间'],
             ['兼容 Flink', selectedResource?.compatibleFlinkVersion ?? '-'],
-            ['镜像目录', jarLoadTargetLabel(selectedResource?.loadTarget)],
+            ['K8s 镜像目录', jarLoadTargetLabel(selectedResource?.loadTarget)],
             ...(selectedResource?.loadTarget === 'PLUGIN' ? [['插件目录', selectedResource.pluginDirectory ?? '-']] : []),
             ['Checksum', selectedResource?.checksum ?? '-'],
             ['S3 地址', selectedResource?.storageUri ?? '-'],
@@ -474,7 +474,7 @@ function JarLoadTargetFields({
   return (
     <>
       <SelectField
-        label="镜像目录"
+        label="K8s 镜像目录"
         value={form.loadTarget ?? 'USER_LIB'}
         onValueChange={(value) => onFormChange({ ...form, loadTarget: value, pluginDirectory: value === 'PLUGIN' ? form.pluginDirectory : '' })}
         required
@@ -485,7 +485,7 @@ function JarLoadTargetFields({
         ]}
       />
       <div className="md:col-span-2 -mt-2 text-[11px] font-medium leading-5 text-muted-foreground">
-        仅 K8s Application 发布镜像时按该目录写入；Standalone 作业级随作业提交，运行时级使用固定运行时目录。
+        仅 K8s Application 发布镜像时按该目录写入；Standalone 作业级随作业提交，运行时级由运行时生成全局 classpath 视图。
       </div>
       {form.loadTarget === 'PLUGIN' ? (
         <Field

@@ -265,7 +265,7 @@ WHERE NOT EXISTS (
 
 -- ------------------------------------------------------------------------------
 -- 生产 Standalone Session 运行时
--- jar_baseline=RUNTIME_MANAGED 表示 Standalone 运行时自行处理全部依赖。
+-- jar_baseline=RUNTIME_MANAGED 表示 Standalone 运行时自行处理作业依赖。
 -- ------------------------------------------------------------------------------
 
 UPDATE rf_flink_cluster

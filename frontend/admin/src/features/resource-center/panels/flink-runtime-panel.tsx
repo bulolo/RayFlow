@@ -272,7 +272,7 @@ function FlinkRuntimeContent({
         [
           'Standalone 依赖处理',
           selectedRuntime.jarBaseline === 'RUNTIME_MANAGED'
-            ? '运行时级：Standalone 已内置全部依赖'
+            ? '运行时级：Standalone 已提供作业依赖'
             : '作业级：随作业提交依赖',
         ],
       );
@@ -581,21 +581,21 @@ function FlinkRuntimeFormModal({
                 value={form.jarBaseline ?? 'UNKNOWN'}
                 onValueChange={(value) => onFormChange({ ...form, jarBaseline: value })}
                 options={[
-                  { label: '运行时级：Standalone 已内置全部依赖', value: 'RUNTIME_MANAGED' },
+                  { label: '运行时级：Standalone 已提供作业依赖', value: 'RUNTIME_MANAGED' },
                   { label: '作业级：随作业提交依赖', value: 'UNKNOWN' },
                 ]}
               />
               <div className="mt-2 space-y-3 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-3 text-[11px] leading-5 text-sky-950">
                 <div>
                   <div className="font-bold">如何选择</div>
-                  <div>Standalone 运行时已内置 Paimon、CDC、Kafka、数据库驱动等全部依赖：选择“运行时级”。尚未安装或不确定：选择“作业级”。</div>
+                  <div>Standalone 运行时已提供 Paimon、Paimon Action、CDC、Kafka、数据库驱动和作业需要的公共依赖：选择“运行时级”。尚未安装或不确定：选择“作业级”。</div>
                   <div className="text-sky-800">该字段只记录安装状态，不会复制文件。</div>
                 </div>
 
                 {form.jarBaseline === 'RUNTIME_MANAGED' ? (
                   <div className="border-t border-sky-200 pt-2">
                     <div className="font-bold">1. 运行时自行处理依赖</div>
-                    <div>确认 Paimon、CDC、Kafka、数据库驱动、UDF 等作业需要的依赖已在 SQL Gateway（如独立部署）、JM 和全部 TM 上可用。</div>
+                    <div>确认 Paimon、Paimon Action、CDC、Kafka、数据库驱动，以及需要全局提供的 UDF 或业务 SDK 已在 SQL Gateway（如独立部署）、JM 和全部 TM 上可用。</div>
                   </div>
                 ) : (
                   <div className="border-t border-sky-200 pt-2">
@@ -610,7 +610,7 @@ function FlinkRuntimeFormModal({
                   <code className="mt-1 block break-all rounded bg-white/70 px-2 py-1">rm -rf &lt;FLINK_HOME&gt;/plugins/s3-fs-hadoop &amp;&amp; mkdir -p &lt;FLINK_HOME&gt;/plugins/s3-fs-hadoop &amp;&amp; ln -sf &lt;FLINK_HOME&gt;/opt/flink-s3-fs-hadoop-*.jar &lt;FLINK_HOME&gt;/plugins/s3-fs-hadoop/</code>
                 </div>
 
-                <div className="border-t border-sky-200 pt-2 text-sky-800">最后重建 Docker 容器，或重启裸机上的 SQL Gateway、JM 和全部 TM。CDC、Kafka 和数据库驱动仍按作业选择。</div>
+                <div className="border-t border-sky-200 pt-2 text-sky-800">最后重建 Docker 容器，或重启裸机上的 SQL Gateway、JM 和全部 TM。作业专属 UDF、业务 SDK 和未纳入运行时级目录的其他依赖仍按作业选择。</div>
               </div>
             </div>
           </>

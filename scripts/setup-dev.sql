@@ -581,7 +581,7 @@ LIMIT 1
 -- 说明:
 --   系统启动会预置 PLATFORM 范围的平台运行时。
 --   以下 TENANT 范围运行时仅用于本地调试和开发数据初始化。
---   standalone 标记 RUNTIME_MANAGED，表示本地 Standalone 运行时自行处理全部依赖。
+--   standalone 标记 RUNTIME_MANAGED，表示本地 Standalone 运行时自行处理作业依赖。
 -- ------------------------------------------------------------------------------
 
 UPDATE rf_flink_cluster

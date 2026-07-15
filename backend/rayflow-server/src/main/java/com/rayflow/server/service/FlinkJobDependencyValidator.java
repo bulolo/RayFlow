@@ -31,8 +31,8 @@ public class FlinkJobDependencyValidator {
 
     /**
      * Resolves dependencies that must be distributed with a Standalone Session job.
-     * RUNTIME_MANAGED Standalone clusters own all dependencies, so RayFlow should not
-     * submit additional dependency JARs. Other Standalone clusters use job-level
+     * RUNTIME_MANAGED Standalone clusters provide job dependencies at runtime, so
+     * RayFlow should not submit additional dependency JARs. Other Standalone clusters use job-level
      * dependencies.
      */
     public List<FlinkJarResource> validateStandaloneJobResources(FlinkJob job, FlinkCluster cluster) {

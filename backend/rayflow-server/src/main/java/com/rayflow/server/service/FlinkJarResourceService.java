@@ -494,7 +494,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
             }
             resource.setPluginDirectory(directory);
         } catch (IllegalArgumentException exception) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 镜像目录不合法");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "JAR 的 K8s 镜像目录不合法");
         }
     }
 
