@@ -40,6 +40,7 @@ import {
   migrateK8sResourceFlinkConfig,
   removeK8sRuntimeStorageConfig,
 } from '@/features/development/lib/flink-resource-config';
+import { flinkJarUsageLabel } from '@/features/resource-center/lib/flink-jar-usage';
 
 export { JarConfigPanel } from '@/features/development/components/jar-config-panel';
 export { CommandPreviewPanel } from '@/features/development/components/command-preview-panel';
@@ -1409,7 +1410,7 @@ export function SettingsPanel({
                       />
                       <span className="min-w-0 flex-1 truncate">{resource.resourceName}</span>
                       <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
-                        {resource.loadTarget === 'FLINK_LIB' ? '运行时依赖' : resource.loadTarget === 'PLUGIN' ? 'Plugin' : '作业依赖'}
+                        {flinkJarUsageLabel(resource.loadTarget)}
                       </span>
                       <span className="shrink-0 text-slate-400">{resource.resourceVersion ?? '1.0.0'}</span>
                     </label>

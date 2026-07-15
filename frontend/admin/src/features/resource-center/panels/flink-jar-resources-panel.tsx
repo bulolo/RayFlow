@@ -22,6 +22,7 @@ import {
   inferJarResourceVersion,
   normalizeFlinkJarForm,
 } from '@/features/resource-center/lib/resource-center-forms';
+import { FLINK_JAR_USAGE_OPTIONS, flinkJarUsageLabel } from '@/features/resource-center/lib/flink-jar-usage';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -256,7 +257,7 @@ export function FlinkJarResourcesPanel() {
                     </span>
                     <span className="min-w-0 truncate text-slate-600">{row.resourceVersion}</span>
                     <span className="min-w-0 truncate text-slate-600">{row.compatibleFlinkVersion}</span>
-                    <span className="min-w-0 truncate text-slate-600">{jarLoadTargetLabel(row.loadTarget)}</span>
+                    <span className="min-w-0 truncate text-slate-600">{flinkJarUsageLabel(row.loadTarget)}</span>
                     <span className="min-w-0 break-all pr-4 text-slate-600">{row.storageUri}</span>
                     <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
                   </button>
@@ -305,7 +306,7 @@ export function FlinkJarResourcesPanel() {
             ['版本', selectedResource?.resourceVersion ?? '-'],
             ['作用域', selectedResource?.resourceScope === 'PLATFORM' ? '平台级' : '工作空间'],
             ['兼容 Flink', selectedResource?.compatibleFlinkVersion ?? '-'],
-            ['JAR 用途', jarLoadTargetLabel(selectedResource?.loadTarget)],
+            ['JAR 用途', flinkJarUsageLabel(selectedResource?.loadTarget)],
             ...(selectedResource?.loadTarget === 'PLUGIN' ? [['插件目录', selectedResource.pluginDirectory ?? '-']] : []),
             ['Checksum', selectedResource?.checksum ?? '-'],
             ['S3 地址', selectedResource?.storageUri ?? '-'],
@@ -458,12 +459,6 @@ function FlinkJarFormModal({
   );
 }
 
-function jarLoadTargetLabel(value?: string) {
-  if (value === 'FLINK_LIB') return '运行时依赖';
-  if (value === 'PLUGIN') return 'Plugin';
-  return '作业依赖';
-}
-
 function JarLoadTargetFields({
   form,
   onFormChange,
@@ -478,11 +473,7 @@ function JarLoadTargetFields({
         value={form.loadTarget ?? 'USER_LIB'}
         onValueChange={(value) => onFormChange({ ...form, loadTarget: value, pluginDirectory: value === 'PLUGIN' ? form.pluginDirectory : '' })}
         required
-        options={[
-          { label: '作业依赖', value: 'USER_LIB' },
-          { label: '运行时依赖', value: 'FLINK_LIB' },
-          { label: 'Plugin', value: 'PLUGIN' },
-        ]}
+        options={FLINK_JAR_USAGE_OPTIONS}
       />
       <div className="md:col-span-2 -mt-2 text-[11px] font-medium leading-5 text-muted-foreground">
         作业依赖可作为 JAR 主包、UDF 或作业专属依赖；运行时依赖包含 Connector 和 JDBC。K8s Application 发布镜像时会按用途写入对应 Flink 目录。

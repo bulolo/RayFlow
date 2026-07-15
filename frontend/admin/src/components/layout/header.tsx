@@ -70,11 +70,6 @@ export function Header() {
     }
   }, [myTenants.data, setTenantOptions]);
 
-  useEffect(() => {
-    setMobileOpen(false);
-    setOrgOpen(false);
-  }, [pathname]);
-
   const hasTenantAccess = tenantOptions.length > 0;
 
   const isSelected = (path: string) => {
@@ -82,11 +77,16 @@ export function Header() {
     return pathname.startsWith(path);
   };
 
+  function closeNavigationMenus() {
+    setMobileOpen(false);
+    setOrgOpen(false);
+  }
+
   return (
     <header className="glass-header relative z-40 border-b border-border-subtle">
       <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-5">
-          <Link href="/" className="flex shrink-0 items-center gap-3">
+          <Link href="/" className="flex shrink-0 items-center gap-3" onClick={closeNavigationMenus}>
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-white shadow-sm">
               <Waypoints className="h-4 w-4" />
             </div>
@@ -107,7 +107,7 @@ export function Header() {
                   : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900',
               );
               return (
-                <Link key={item.path} href={item.path} className={className}>
+                <Link key={item.path} href={item.path} className={className} onClick={() => setOrgOpen(false)}>
                   <Icon className="h-4 w-4" />
                   {item.label}
                 </Link>
@@ -237,6 +237,7 @@ export function Header() {
                 <Link
                   key={item.path}
                   href={item.path}
+                  onClick={() => setMobileOpen(false)}
                   className={cn(
                     'flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors',
                     selected ? 'bg-primary/10 text-primary' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',

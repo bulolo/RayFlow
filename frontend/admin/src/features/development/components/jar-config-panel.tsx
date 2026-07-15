@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { jobArgsPlaceholder } from '@/features/development/lib/job-command-preview';
 import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
 import { useDevelopmentEditorShortcuts } from '@/features/development/hooks/use-development-editor-shortcuts';
+import { isFlinkJobMainJarUsage } from '@/features/resource-center/lib/flink-jar-usage';
 
 interface JarConfigPanelProps {
   cancelDisabled: boolean;
@@ -53,7 +54,7 @@ export function JarConfigPanel({
     [jarResources.data?.list],
   );
   const mainJarResources = useMemo(
-    () => activeJarResources.filter((resource) => (resource.loadTarget ?? 'USER_LIB') === 'USER_LIB'),
+    () => activeJarResources.filter((resource) => isFlinkJobMainJarUsage(resource.loadTarget)),
     [activeJarResources],
   );
   const jarResourceOptions = useMemo(
