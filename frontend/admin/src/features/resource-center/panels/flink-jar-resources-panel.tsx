@@ -484,6 +484,9 @@ function JarLoadTargetFields({
           { label: 'Plugin（/opt/flink/plugins）', value: 'PLUGIN' },
         ]}
       />
+      <div className="md:col-span-2 -mt-2 text-[11px] font-medium leading-5 text-muted-foreground">
+        仅 K8s Application 发布镜像时按该目录写入；Standalone 作业级随作业提交，运行时级使用固定运行时目录。
+      </div>
       {form.loadTarget === 'PLUGIN' ? (
         <Field
           label="插件目录"
