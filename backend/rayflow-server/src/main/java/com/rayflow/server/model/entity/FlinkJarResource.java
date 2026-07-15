@@ -29,7 +29,7 @@ public class FlinkJarResource {
 
     private String status;
 
-    /** K8s Application 打包位置: USER_LIB / FLINK_LIB / PLUGIN */
+    /** JAR 用途: USER_LIB / FLINK_LIB / PLUGIN */
     private String loadTarget;
 
     /** loadTarget=PLUGIN 时使用的插件子目录 */

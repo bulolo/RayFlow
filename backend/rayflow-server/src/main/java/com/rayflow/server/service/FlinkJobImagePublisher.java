@@ -90,7 +90,7 @@ public class FlinkJobImagePublisher {
                 : null;
         if (mainJar != null && !"USER_LIB".equalsIgnoreCase(mainJar.getLoadTarget())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
-                    "K8s JAR 作业主包必须选择 K8s 打包位置为“作业依赖”的 JAR 资源");
+                    "JAR 作业主包必须选择用途为“作业依赖”的 JAR 资源");
         }
         String mainJarDownloadUrl = mainJar == null ? "" : s3JarResolver.presignDownloadUrl(mainJar.getStorageUri());
         String mainJarChecksum = mainJar == null ? "" : mainJar.getChecksum();

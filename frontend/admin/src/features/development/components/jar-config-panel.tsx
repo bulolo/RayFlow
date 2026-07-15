@@ -186,7 +186,7 @@ export function JarConfigPanel({
                       </div>
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-amber-900">资源中心暂无可作为主包的 JAR 资源</div>
-                        <div className="mt-1 text-xs leading-5 text-amber-800/80">请添加“K8s 打包位置”为“作业依赖”的 JAR 资源；也可以临时手动填写 S3 JAR URI。</div>
+                        <div className="mt-1 text-xs leading-5 text-amber-800/80">请添加“JAR 用途”为“作业依赖”的 JAR 资源；也可以临时手动填写 S3 JAR URI。</div>
                       </div>
                     </div>
                     <Button
