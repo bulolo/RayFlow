@@ -2,32 +2,32 @@
 
 RayFlow 不通过 Flink REST 或 SQL Gateway 修改外部集群文件系统。外部 Standalone 的运行时级依赖由运维人员安装，并且 SQL Gateway（如独立部署）、JobManager、所有 TaskManager 必须保持完全一致。
 
-## 生成标准目录
+## 准备源目录
 
-先准备并校验系统 JAR，再生成可复制目录：
+先准备并校验系统 JAR：
 
 ```bash
 make setup-flink-paimon
 make prepare-flink-runtime
 ```
 
-输出目录：
+源目录：
 
 ```text
-runtime/flink/
-└── lib/
-    └── rayflow/
-        ├── paimon-flink-<flink-line>-<paimon-version>.jar
-        ├── paimon-flink-cdc-<paimon-version>.jar
-        ├── flink-sql-connector-*-cdc-<version>.jar
-        ├── flink-sql-connector-kafka-<version>.jar
-        ├── mysql-connector-java-<version>.jar
-        ├── flink-shaded-hadoop-2-uber-<version>.jar
-        ├── <custom 管理员全局 JAR，可选>
-        └── SHA256SUMS
+deploy/docker/flink/custom-lib/
+├── rayflow/
+│   ├── paimon-flink-<flink-line>-<paimon-version>.jar
+│   ├── paimon-flink-action-<paimon-version>.jar
+│   ├── paimon-flink-cdc-<paimon-version>.jar
+│   ├── flink-sql-connector-*-cdc-<version>.jar
+│   ├── flink-sql-connector-kafka-<version>.jar
+│   ├── mysql-connector-java-<version>.jar
+│   └── flink-shaded-hadoop-2-uber-<version>.jar
+└── custom/
+    └── <管理员全局 JAR，可选>
 ```
 
-这个目录包含 RayFlow Standalone 默认运行时级依赖。Standalone 运行时级使用 Flink 全局 classpath，因此 Flink Lib 类默认依赖都会放在 `<FLINK_HOME>/lib/rayflow/`。该目录不包含 Paimon Action 或作业主 JAR。
+`rayflow/` 是系统 JAR 源目录，包含资源中心需要注册的系统 JAR。Standalone 运行时级使用 Flink 全局 classpath，因此同步到外部集群时必须排除 `paimon-flink-action-*`；它是 JAR 作业主包，不是全局运行时依赖。
 
 ## 外部集群目录
 
@@ -47,7 +47,7 @@ runtime/flink/
     └── flink-s3-fs-hadoop-2.2.1.jar  # Flink 发行包自带，尚未启用
 ```
 
-S3 Plugin 不属于 `runtime/flink/lib/rayflow` 运行时级依赖目录，必须从目标 Flink 发行包自身的 `opt` 启用，以确保版本一致。RayFlow 统一使用 symlink 启用方式，内置 Docker Compose、外部 Docker、裸机和自建服务都遵循同一目录结构。
+S3 Plugin 不属于 `<FLINK_HOME>/lib/rayflow` 运行时级依赖目录，必须从目标 Flink 发行包自身的 `opt` 启用，以确保版本一致。RayFlow 统一使用 symlink 启用方式，内置 Docker Compose、外部 Docker、裸机和自建服务都遵循同一目录结构。
 
 在 SQL Gateway（如独立部署）、JobManager 和每个 TaskManager 节点执行：
 
@@ -70,11 +70,16 @@ Docker 部署应重建容器或重新执行启动脚本，裸机或自建服务�
 
 ```bash
 rsync -av --delete \
-  runtime/flink/lib/rayflow/ \
+  --exclude 'paimon-flink-action-*.jar' \
+  deploy/docker/flink/custom-lib/rayflow/ \
+  root@<jobmanager>:/opt/flink/lib/rayflow/
+
+rsync -av \
+  deploy/docker/flink/custom-lib/custom/ \
   root@<jobmanager>:/opt/flink/lib/rayflow/
 ```
 
-对 SQL Gateway（如独立部署）和所有 TaskManager 节点执行相同同步，然后校验 `SHA256SUMS`、按部署方式启用 S3 Plugin，并重建容器或整体重启 Flink 进程。不能只更新 JobManager；否则 SQL 解析或 TaskManager 运行时仍可能出现 `ClassNotFoundException` 或版本冲突。
+对 SQL Gateway（如独立部署）和所有 TaskManager 节点执行相同同步，然后按部署方式启用 S3 Plugin，并重建容器或整体重启 Flink 进程。不能只更新 JobManager；否则 SQL 解析或 TaskManager 运行时仍可能出现 `ClassNotFoundException` 或版本冲突。
 
 ## 作业附加依赖
 

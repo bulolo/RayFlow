@@ -99,9 +99,9 @@ deploy/docker/flink/custom-lib/rayflow
 
 `make setup-flink-paimon` 只清理 `rayflow` 目录，不清理 `custom`。
 
-内置 Standalone 会全局加载 `runtime/flink/lib/rayflow/` 中的运行时级依赖；Flink Lib 类默认依赖进入 Flink 全局 classpath，Paimon Action 等作业主包仍按作业管理。S3 Plugin 通过 symlink 从 Flink 的 `opt` 目录启用。业务 UDF、业务 SDK 和未纳入默认运行时级目录的其他连接器或驱动，应上传到资源中心，并在作业的“附加 JAR 依赖”中选择。K8s Application 则按资源中心的“镜像目录”写入作业镜像。
+内置 Standalone 会从 `custom-lib` 源目录在容器内生成 `/opt/flink/lib/rayflow` 运行时视图；Flink Lib 类默认依赖进入 Flink 全局 classpath，Paimon Action 等作业主包仍按作业管理。S3 Plugin 通过 symlink 从 Flink 的 `opt` 目录启用。业务 UDF、业务 SDK 和未纳入默认运行时级目录的其他连接器或驱动，应上传到资源中心，并在作业的“附加 JAR 依赖”中选择。K8s Application 则按资源中心的“镜像目录”写入作业镜像。
 
-`make setup-flink-paimon` 会同步生成 `runtime/flink/lib/rayflow/`，内置 Flink 与外部 Flink 都使用这一个 Standalone 运行时级依赖目录。
+`make setup-flink-paimon` 会准备并校验 `custom-lib` 源目录；内置 Flink 启动时自动生成运行时视图，外部 Flink 按 `make prepare-flink-runtime` 输出的 rsync 命令同步运行时级 JAR。
 
 ## 常用命令
 

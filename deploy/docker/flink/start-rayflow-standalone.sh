@@ -1,6 +1,57 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+RAYFLOW_FLINK_LIB_SOURCE="${RAYFLOW_FLINK_LIB_SOURCE:-/opt/rayflow/flink-lib}"
+RAYFLOW_RUNTIME_LIB_DIR="${RAYFLOW_RUNTIME_LIB_DIR:-/opt/flink/lib/rayflow}"
+
+link_unique_jar() {
+  local source="$1"
+  local target="$RAYFLOW_RUNTIME_LIB_DIR/$(basename "$source")"
+  if [[ -e "$target" ]]; then
+    echo "Duplicate RayFlow runtime JAR filename: $(basename "$source")" >&2
+    exit 1
+  fi
+  ln -s "$source" "$target"
+}
+
+link_jars_by_pattern() {
+  local pattern="$1"
+  local minimum="$2"
+  local maximum="${3:-}"
+  local count=0
+  while IFS= read -r -d '' jar; do
+    link_unique_jar "$jar"
+    count=$((count + 1))
+  done < <(find "$RAYFLOW_FLINK_LIB_SOURCE/rayflow" -maxdepth 1 -type f -name "$pattern" -print0)
+  if [[ "$count" -lt "$minimum" ]]; then
+    echo "Expected at least $minimum JAR matching $pattern under $RAYFLOW_FLINK_LIB_SOURCE/rayflow; found $count" >&2
+    exit 1
+  fi
+  if [[ -n "$maximum" && "$count" -gt "$maximum" ]]; then
+    echo "Expected at most $maximum JAR matching $pattern under $RAYFLOW_FLINK_LIB_SOURCE/rayflow; found $count" >&2
+    exit 1
+  fi
+}
+
+prepare_rayflow_runtime_lib() {
+  test -d "$RAYFLOW_FLINK_LIB_SOURCE/rayflow"
+  rm -rf "$RAYFLOW_RUNTIME_LIB_DIR"
+  mkdir -p "$RAYFLOW_RUNTIME_LIB_DIR"
+
+  link_jars_by_pattern 'paimon-flink-[0-9]*.[0-9]*-*.jar' 1 1
+  link_jars_by_pattern 'paimon-flink-cdc-*.jar' 1 1
+  link_jars_by_pattern 'flink-shaded-hadoop-*.jar' 1 1
+  link_jars_by_pattern 'flink-sql-connector-*-cdc-*.jar' 1
+  link_jars_by_pattern 'mysql-connector-java-*.jar' 1 1
+  link_jars_by_pattern 'flink-sql-connector-kafka-*.jar' 1 1
+
+  if [[ -d "$RAYFLOW_FLINK_LIB_SOURCE/custom" ]]; then
+    while IFS= read -r -d '' jar; do
+      link_unique_jar "$jar"
+    done < <(find "$RAYFLOW_FLINK_LIB_SOURCE/custom" -type f -name '*.jar' -print0)
+  fi
+}
+
 enable_s3_plugin() {
   local s3_jar plugin_dir
   s3_jar="$(find /opt/flink/opt -maxdepth 1 -name 'flink-s3-fs-hadoop-*.jar' | sort | head -n 1)"
@@ -53,6 +104,10 @@ start_flink_processes() {
   exit "$status"
 }
 
+prepare_rayflow_runtime_lib
 enable_s3_plugin
 verify_rayflow_runtime
+if [[ "${RAYFLOW_VALIDATE_ONLY:-0}" == "1" ]]; then
+  exit 0
+fi
 start_flink_processes

@@ -2,45 +2,19 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RUNTIME_MANIFEST="$ROOT_DIR/backend/rayflow-server/src/main/resources/flink-runtime-manifest.properties"
-FLINK_VERSION="$(awk -F= '$1 == "flink.version" { print substr($0, length($1) + 2); exit }' "$RUNTIME_MANIFEST")"
 SOURCE_DIR="${RAYFLOW_FLINK_LIB_DIR:-$ROOT_DIR/deploy/docker/flink/custom-lib}"
-OUTPUT_DIR="$ROOT_DIR/runtime/flink"
-case "$OUTPUT_DIR" in
-  /|"$ROOT_DIR"|"$HOME"|"$SOURCE_DIR")
-    echo "Unsafe Flink runtime output directory: $OUTPUT_DIR" >&2
-    exit 1
-    ;;
-esac
-TARGET_LIB_DIR="$OUTPUT_DIR/lib/rayflow"
 
 if [[ ! -d "$SOURCE_DIR/rayflow" ]]; then
   echo "Flink JAR source directory is incomplete: $SOURCE_DIR" >&2
   exit 1
 fi
 
-mkdir -p "$TARGET_LIB_DIR"
-find "$TARGET_LIB_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-
-copy_unique_jar() {
-  local source="$1"
-  local target="$TARGET_LIB_DIR/$(basename "$source")"
-  if [[ -e "$target" ]]; then
-    echo "Duplicate RayFlow runtime JAR filename: $(basename "$source")" >&2
-    exit 1
-  fi
-  ln "$source" "$target" 2>/dev/null || cp "$source" "$target"
-}
-
-copy_jars_by_pattern() {
+count_jars_by_pattern() {
   local pattern="$1"
   local minimum="$2"
   local maximum="${3:-}"
-  local count=0
-  while IFS= read -r -d '' jar; do
-    copy_unique_jar "$jar"
-    count=$((count + 1))
-  done < <(find "$SOURCE_DIR/rayflow" -maxdepth 1 -type f -name "$pattern" -print0)
+  local count
+  count="$(find "$SOURCE_DIR/rayflow" -maxdepth 1 -type f -name "$pattern" | wc -l | tr -d '[:space:]')"
   if [[ "$count" -lt "$minimum" ]]; then
     echo "Expected at least $minimum JAR matching $pattern under $SOURCE_DIR/rayflow; found $count" >&2
     exit 1
@@ -51,46 +25,39 @@ copy_jars_by_pattern() {
   fi
 }
 
-copy_jars_by_pattern 'paimon-flink-[0-9]*.[0-9]*-*.jar' 1 1
-copy_jars_by_pattern 'paimon-flink-cdc-*.jar' 1 1
-copy_jars_by_pattern 'flink-shaded-hadoop-*.jar' 1 1
-copy_jars_by_pattern 'flink-sql-connector-*-cdc-*.jar' 1
-copy_jars_by_pattern 'mysql-connector-java-*.jar' 1 1
-copy_jars_by_pattern 'flink-sql-connector-kafka-*.jar' 1 1
+count_jars_by_pattern 'paimon-flink-[0-9]*.[0-9]*-*.jar' 1 1
+count_jars_by_pattern 'paimon-flink-action-*.jar' 1 1
+count_jars_by_pattern 'paimon-flink-cdc-*.jar' 1 1
+count_jars_by_pattern 'flink-shaded-hadoop-*.jar' 1 1
+count_jars_by_pattern 'flink-sql-connector-*-cdc-*.jar' 1
+count_jars_by_pattern 'mysql-connector-java-*.jar' 1 1
+count_jars_by_pattern 'flink-sql-connector-kafka-*.jar' 1 1
 
+source_jar_count="$(find "$SOURCE_DIR/rayflow" -maxdepth 1 -type f -name '*.jar' | wc -l | tr -d '[:space:]')"
+runtime_jar_count="$(find "$SOURCE_DIR/rayflow" -maxdepth 1 -type f -name '*.jar' ! -name 'paimon-flink-action-*.jar' | wc -l | tr -d '[:space:]')"
+custom_jar_count=0
 if [[ -d "$SOURCE_DIR/custom" ]]; then
-  while IFS= read -r -d '' jar; do
-    copy_unique_jar "$jar"
-  done < <(find "$SOURCE_DIR/custom" -type f -name '*.jar' -print0)
+  custom_jar_count="$(find "$SOURCE_DIR/custom" -type f -name '*.jar' | wc -l | tr -d '[:space:]')"
 fi
 
-(
-  cd "$TARGET_LIB_DIR"
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum ./*.jar > SHA256SUMS
-  elif command -v shasum >/dev/null 2>&1; then
-    shasum -a 256 ./*.jar > SHA256SUMS
-  else
-    echo "Neither sha256sum nor shasum is available; cannot write SHA256SUMS" >&2
-    exit 1
-  fi
-)
-
-jar_count="$(find "$TARGET_LIB_DIR" -maxdepth 1 -type f -name '*.jar' | wc -l | tr -d '[:space:]')"
 cat <<EOF
 
-✅ RayFlow Standalone 运行时级依赖已就绪
-   目录: $TARGET_LIB_DIR
-   JAR : $jar_count 个
-   说明: Standalone 运行时级会把 Flink Lib 类默认依赖放入全局 classpath；作业主包仍按作业管理。
+✅ RayFlow Standalone 运行时级依赖源已就绪
+   源目录      : $SOURCE_DIR
+   系统 JAR   : $source_jar_count 个
+   运行时 JAR : $runtime_jar_count 个（排除 paimon-flink-action 作业主包）
+   自定义 JAR : $custom_jar_count 个
 
 内置 Docker Compose
-   自动挂载: $TARGET_LIB_DIR -> /opt/flink/lib/rayflow
-   无需手动复制。
+   自动挂载: $SOURCE_DIR -> /opt/rayflow/flink-lib
+   容器启动时会生成 /opt/flink/lib/rayflow 运行时视图，并排除 paimon-flink-action。
 
 外部 Standalone
-   如果作业选择外部 Standalone 运行时，请同步到 SQL Gateway、JobManager 和所有 TaskManager：
-   rsync -av --delete $TARGET_LIB_DIR/ root@<主机>:/opt/flink/lib/rayflow/
+   如果作业选择外部 Standalone 运行时，请同步运行时级 JAR 到 SQL Gateway、JobManager 和所有 TaskManager：
+   rsync -av --delete --exclude 'paimon-flink-action-*.jar' $SOURCE_DIR/rayflow/ root@<主机>:/opt/flink/lib/rayflow/
+
+   如果 $SOURCE_DIR/custom/ 下有管理员自定义全局 JAR，也同步到同一目录：
+   rsync -av $SOURCE_DIR/custom/ root@<主机>:/opt/flink/lib/rayflow/
 
 S3 Plugin
    统一使用 symlink 启用目标 Flink 发行包自带的 JAR：

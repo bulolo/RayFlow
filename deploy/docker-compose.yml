@@ -16,7 +16,7 @@ services:
     env_file:
       - .env
     volumes:
-      # Source catalog used by backend bootstrap; Flink mounts the generated runtime directory below.
+      # System JAR source used by backend bootstrap and the built-in Flink runtime view.
       - ${RAYFLOW_FLINK_LIB_DIR:-./docker/flink/custom-lib}:/opt/rayflow/flink-lib:ro
       - ${RAYFLOW_KUBECONFIG_DIR:-${HOME}/.kube}:/root/.kube:ro
       # Reuse internal host mappings required by the mounted kubeconfig.
@@ -226,7 +226,7 @@ services:
         s3.path.style.access: true
         s3.region: ${RAYFLOW_ARTIFACT_S3_REGION:-us-east-1}
     volumes:
-      - ../runtime/flink/lib/rayflow:/opt/flink/lib/rayflow:ro
+      - ${RAYFLOW_FLINK_LIB_DIR:-./docker/flink/custom-lib}:/opt/rayflow/flink-lib:ro
       - ./docker/flink/start-rayflow-standalone.sh:/opt/flink/bin/rayflow-standalone.sh:ro
     command: ["bash", "/opt/flink/bin/rayflow-standalone.sh"]
     healthcheck:

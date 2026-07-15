@@ -82,7 +82,7 @@ help:
 	@echo "  make dev-init            初始化开发环境配置 (复制 .env.example)"
 	@echo "  make prod-init           初始化生产环境配置"
 	@echo "  make setup-flink-paimon  下载并校验内置 Flink/Paimon 运行依赖"
-	@echo "  make prepare-flink-runtime 生成 Standalone 运行时级依赖目录"
+	@echo "  make prepare-flink-runtime 校验 Standalone 运行时级依赖源"
 	@echo "  make mirror-flink-base-image 同步 Flink 基础镜像到内部镜像仓库"
 	@echo "  make verify-flink-libs   校验 deploy/docker/flink/custom-lib 下的 JAR"
 	@echo "  make verify-flink-paimon-matrix 校验 Flink 2.x + Paimon 1.x 可用矩阵"
@@ -257,7 +257,8 @@ dev-restart: prepare-flink-runtime
 
 dev-standalone-runtime-hint:
 	@echo "💡 [DEV] setup-dev 的 standalone 默认按运行时级依赖处理。"
-	@echo "   内置 Compose 会挂载 $(abspath runtime/flink/lib/rayflow)，并用 symlink 启用 S3 Plugin；如使用 setup-dev 登记的外部 Standalone，请同步该目录并按同样方式启用 S3 Plugin。"
+	@echo "   内置 Compose 会挂载 $(abspath $(RAYFLOW_FLINK_LIB_DIR))，在容器内生成 /opt/flink/lib/rayflow，并用 symlink 启用 S3 Plugin。"
+	@echo "   如使用 setup-dev 登记的外部 Standalone，请同步 $(abspath $(RAYFLOW_FLINK_LIB_DIR))/rayflow/，并排除 paimon-flink-action-*.jar。"
 
 dev-restart-backend:
 	$(DEV_COMPOSE) restart backend
@@ -329,7 +330,8 @@ prod-restart: check-prod-env prepare-flink-runtime
 
 prod-standalone-runtime-hint:
 	@echo "💡 [PROD] setup-prod 的 standalone 默认按运行时级依赖处理。"
-	@echo "   如使用外部 Standalone，请将 $(abspath runtime/flink/lib/rayflow) 同步到 SQL Gateway、JobManager 和所有 TaskManager 的 <FLINK_HOME>/lib/rayflow/，并用 symlink 启用 S3 Plugin。"
+	@echo "   内置 Compose 会挂载 $(abspath $(RAYFLOW_FLINK_LIB_DIR))，在容器内生成 /opt/flink/lib/rayflow。"
+	@echo "   如使用外部 Standalone，请同步 $(abspath $(RAYFLOW_FLINK_LIB_DIR))/rayflow/ 到 <FLINK_HOME>/lib/rayflow/，并排除 paimon-flink-action-*.jar。"
 
 prod-logs: check-prod-env
 	$(PROD_COMPOSE) logs -f

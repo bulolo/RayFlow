@@ -1,10 +1,9 @@
 # Flink custom libraries
 
 Put managed and custom Flink extension JAR sources in this directory. The backend
-uses `rayflow/` to register system artifacts, while `make prepare-flink-runtime`
-builds the cluster-wide runtime directory at `runtime/flink/lib/rayflow`.
-The Flink Compose service mounts that generated directory directly at
-`/opt/flink/lib/rayflow`; it does not read this source tree directly.
+uses `rayflow/` to register system artifacts. The built-in Flink Compose service
+mounts this directory at `/opt/rayflow/flink-lib` and creates the runtime classpath
+view at `/opt/flink/lib/rayflow` inside the container.
 
 Directory layout:
 
@@ -23,19 +22,29 @@ make setup-flink-paimon
 Downloaded JARs are local build inputs and are not committed to Git. Compose startup
 ensures the manifest dependencies exist automatically; this command can prefetch them.
 
-Build the exact Standalone runtime-managed dependency directory:
+Validate the Standalone runtime-managed dependency source:
 
 ```bash
 make prepare-flink-runtime
 ```
 
-The generated runtime directory is derived from `rayflow/` and `custom/`. The script
-uses hard links when possible and falls back to copying when the target filesystem
-does not support them. `paimon-flink-action-*` stays only in `rayflow/` because it is
-a job main JAR registered in Resource Center, not a Standalone global runtime JAR.
+The runtime classpath view is derived from `rayflow/` and `custom/`.
+`paimon-flink-action-*` stays only in `rayflow/` because it is a job main JAR
+registered in Resource Center, not a Standalone global runtime JAR.
 
-Copy `runtime/flink/lib/rayflow` to `<FLINK_HOME>/lib/rayflow` on the
-SQL Gateway (when separately deployed), JobManager, and every TaskManager node.
+For external Standalone, copy runtime-level JARs to `<FLINK_HOME>/lib/rayflow`
+on the SQL Gateway (when separately deployed), JobManager, and every TaskManager node:
+
+```bash
+rsync -av --delete --exclude 'paimon-flink-action-*.jar' \
+  deploy/docker/flink/custom-lib/rayflow/ \
+  root@<host>:/opt/flink/lib/rayflow/
+
+rsync -av \
+  deploy/docker/flink/custom-lib/custom/ \
+  root@<host>:/opt/flink/lib/rayflow/
+```
+
 The S3 plugin is not part of that directory: enable the matching JAR from each
 target Flink distribution's own `opt/` directory with a symlink:
 
@@ -84,12 +93,12 @@ custom-lib/custom/company-udf.jar
 custom-lib/custom/experimental/my-connector.jar
 ```
 
-The Standalone runtime-managed directory contains the default Paimon, Paimon CDC,
+The Standalone runtime-managed classpath contains the default Paimon, Paimon CDC,
 Flink CDC, Kafka, MySQL driver, shaded Hadoop, and administrator-provided `custom/`
 jars. Runtime managed Standalone uses Flink's global classpath, so Flink Lib style
 default dependencies are placed under `<FLINK_HOME>/lib/rayflow`; job main jars such
 as Paimon Action remain job-managed. The S3 filesystem plugin is enabled separately
-from Flink's `opt/` directory. Additional UDFs, business SDKs, or connectors outside
+from Flink's `opt` directory. Additional UDFs, business SDKs, or connectors outside
 this default set should be registered in Resource Center and selected in the job's
 "附加 JAR 依赖". K8s Application packages selected dependencies into the job image.
 
