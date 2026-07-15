@@ -57,7 +57,14 @@ fi
 
 (
   cd "$TARGET_LIB_DIR"
-  shasum -a 256 ./*.jar > SHA256SUMS
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum ./*.jar > SHA256SUMS
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 ./*.jar > SHA256SUMS
+  else
+    echo "Neither sha256sum nor shasum is available; cannot write SHA256SUMS" >&2
+    exit 1
+  fi
 )
 
 echo "✅ 已生成 RayFlow 公共运行 JAR 目录："
