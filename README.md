@@ -586,7 +586,7 @@ https://repo1.maven.org/maven2
 ./deploy/docker/flink/custom-lib
 ```
 
-`custom-lib` 是唯一的宿主机系统 JAR 目录。开发和生产 Compose 直接挂载该目录到 `/opt/rayflow/flink-lib`；Flink 容器启动时在容器内生成 `/opt/flink/lib/rayflow` 运行时视图，并排除 `paimon-flink-action` 作业主包。运行时视图包含 Paimon、Paimon CDC、Flink CDC、Kafka、MySQL 驱动、shaded Hadoop 和管理员放入 `custom/` 的公共 JAR。S3 Plugin 统一通过 symlink 从 Flink 自带的 `opt` 目录启用。业务 UDF、业务 SDK 和其他作业专属依赖应在资源中心登记，并在作业的“附加 JAR 依赖”中选择。
+`custom-lib` 是唯一的宿主机系统 JAR 目录。开发和生产 Compose 直接挂载该目录到 `/opt/rayflow/flink-lib`；Flink 容器启动时在容器内生成 `/opt/flink/lib/rayflow` 运行时视图。运行时视图包含 Paimon、Paimon Action、Paimon CDC、Flink CDC、Kafka、MySQL 驱动、shaded Hadoop 和管理员放入 `custom/` 的公共 JAR。S3 Plugin 统一通过 symlink 从 Flink 自带的 `opt` 目录启用。业务 UDF、业务 SDK 和其他作业专属依赖应在资源中心登记，并在作业的“附加 JAR 依赖”中选择。
 
 外部 Standalone 可执行 `make prepare-flink-runtime` 校验源目录，再按提示把运行时级 JAR 同步到 SQL Gateway（如独立部署）、所有 JobManager 和 TaskManager 的 `<FLINK_HOME>/lib/rayflow`。详细目录和 S3 Plugin 规则见[外部 Standalone JAR 规范](./frontend/docs/docs/guide/flink-standalone-jars.md)。
 

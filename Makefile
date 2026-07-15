@@ -258,7 +258,7 @@ dev-restart: prepare-flink-runtime
 dev-standalone-runtime-hint:
 	@echo "💡 [DEV] setup-dev 的 standalone 默认按运行时级依赖处理。"
 	@echo "   内置 Compose 会挂载 $(abspath $(RAYFLOW_FLINK_LIB_DIR))，在容器内生成 /opt/flink/lib/rayflow，并用 symlink 启用 S3 Plugin。"
-	@echo "   如使用 setup-dev 登记的外部 Standalone，请同步 $(abspath $(RAYFLOW_FLINK_LIB_DIR))/rayflow/，并排除 paimon-flink-action-*.jar。"
+	@echo "   如使用 setup-dev 登记的外部 Standalone，请同步 $(abspath $(RAYFLOW_FLINK_LIB_DIR))/rayflow/ 到 <FLINK_HOME>/lib/rayflow/。"
 
 dev-restart-backend:
 	$(DEV_COMPOSE) restart backend
@@ -331,7 +331,7 @@ prod-restart: check-prod-env prepare-flink-runtime
 prod-standalone-runtime-hint:
 	@echo "💡 [PROD] setup-prod 的 standalone 默认按运行时级依赖处理。"
 	@echo "   内置 Compose 会挂载 $(abspath $(RAYFLOW_FLINK_LIB_DIR))，在容器内生成 /opt/flink/lib/rayflow。"
-	@echo "   如使用外部 Standalone，请同步 $(abspath $(RAYFLOW_FLINK_LIB_DIR))/rayflow/ 到 <FLINK_HOME>/lib/rayflow/，并排除 paimon-flink-action-*.jar。"
+	@echo "   如使用外部 Standalone，请同步 $(abspath $(RAYFLOW_FLINK_LIB_DIR))/rayflow/ 到 <FLINK_HOME>/lib/rayflow/。"
 
 prod-logs: check-prod-env
 	$(PROD_COMPOSE) logs -f

@@ -58,7 +58,7 @@ custom-lib/
   custom/    管理员维护的 Standalone 全局依赖，setup 命令不会清理
 ```
 
-Compose 只挂载系统 JAR 源目录到 `/opt/rayflow/flink-lib`。Flink 容器启动时在容器内生成 `/opt/flink/lib/rayflow` 运行时视图；外部 Flink 也按同一规则同步运行时级 JAR。其中包含 Paimon runtime、Paimon CDC、Flink CDC、Kafka、MySQL 驱动、shaded Hadoop 和 `custom/`，但不包含 `paimon-flink-action` 作业主包。S3 Plugin 统一通过 symlink 从 Flink 发行包自带的 `opt` 目录启用，内置 Compose 也按同一方式处理。
+Compose 只挂载系统 JAR 源目录到 `/opt/rayflow/flink-lib`。Flink 容器启动时在容器内生成 `/opt/flink/lib/rayflow` 运行时视图；外部 Flink 也按同一规则同步运行时级 JAR。其中包含 Paimon runtime、Paimon Action、Paimon CDC、Flink CDC、Kafka、MySQL 驱动、shaded Hadoop 和 `custom/`。S3 Plugin 统一通过 symlink 从 Flink 发行包自带的 `opt` 目录启用，内置 Compose 也按同一方式处理。
 
 准备依赖：
 

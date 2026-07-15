@@ -27,7 +27,7 @@ deploy/docker/flink/custom-lib/
     └── <管理员全局 JAR，可选>
 ```
 
-`rayflow/` 是系统 JAR 源目录，包含资源中心需要注册的系统 JAR。Standalone 运行时级使用 Flink 全局 classpath，因此同步到外部集群时必须排除 `paimon-flink-action-*`；它是 JAR 作业主包，不是全局运行时依赖。
+`rayflow/` 是系统 JAR 源目录，包含资源中心需要注册的系统 JAR。Standalone 运行时级使用 Flink 全局 classpath，Paimon Action 也会同步进去，便于 SQL `CALL` 或 Action 入口直接使用。
 
 ## 外部集群目录
 
@@ -70,7 +70,6 @@ Docker 部署应重建容器或重新执行启动脚本，裸机或自建服务�
 
 ```bash
 rsync -av --delete \
-  --exclude 'paimon-flink-action-*.jar' \
   deploy/docker/flink/custom-lib/rayflow/ \
   root@<jobmanager>:/opt/flink/lib/rayflow/
 
@@ -83,11 +82,11 @@ rsync -av \
 
 ## 作业附加依赖
 
-运行时级目录已经包含默认的 Paimon、CDC、Kafka、MySQL 驱动和 Hadoop 依赖。以下内容不进入该目录，应按作业管理：
+运行时级目录已经包含默认的 Paimon、Paimon Action、CDC、Kafka、MySQL 驱动和 Hadoop 依赖。以下内容不进入该目录，应按作业管理：
 
 - UDF、业务 SDK 和其他作业专用 JAR。
 - 未纳入 RayFlow 默认运行时级依赖的其他连接器或驱动。
 
-`paimon-flink-action` 是 JAR 作业主包，应在“JAR 资源”中选择，不是附加依赖。
+`paimon-flink-action` 已在运行时级目录中可见；作为 JAR 作业运行 Paimon Action 时，仍应在“JAR 资源”中选择它作为主 JAR。
 
 安装完成后，在运行时配置中把“Standalone 依赖处理方式”设为匹配实际部署的选项。`make setup-dev` 和 `make setup-prod` 创建的 `standalone` 运行时默认使用“运行时级”，表示 Standalone 自行处理全部依赖；这要求 SQL Gateway（如独立部署）、JobManager 和所有 TaskManager 已安装同一套依赖。不确定时应保持“作业级”，由 RayFlow 按作业提交所选依赖。

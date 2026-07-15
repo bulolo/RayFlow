@@ -33,8 +33,7 @@ count_jars_by_pattern 'flink-sql-connector-*-cdc-*.jar' 1
 count_jars_by_pattern 'mysql-connector-java-*.jar' 1 1
 count_jars_by_pattern 'flink-sql-connector-kafka-*.jar' 1 1
 
-source_jar_count="$(find "$SOURCE_DIR/rayflow" -maxdepth 1 -type f -name '*.jar' | wc -l | tr -d '[:space:]')"
-runtime_jar_count="$(find "$SOURCE_DIR/rayflow" -maxdepth 1 -type f -name '*.jar' ! -name 'paimon-flink-action-*.jar' | wc -l | tr -d '[:space:]')"
+runtime_jar_count="$(find "$SOURCE_DIR/rayflow" -maxdepth 1 -type f -name '*.jar' | wc -l | tr -d '[:space:]')"
 custom_jar_count=0
 if [[ -d "$SOURCE_DIR/custom" ]]; then
   custom_jar_count="$(find "$SOURCE_DIR/custom" -type f -name '*.jar' | wc -l | tr -d '[:space:]')"
@@ -44,17 +43,16 @@ cat <<EOF
 
 ✅ RayFlow Standalone 运行时级依赖源已就绪
    源目录      : $SOURCE_DIR
-   系统 JAR   : $source_jar_count 个
-   运行时 JAR : $runtime_jar_count 个（排除 paimon-flink-action 作业主包）
+   运行时 JAR : $runtime_jar_count 个
    自定义 JAR : $custom_jar_count 个
 
 内置 Docker Compose
    自动挂载: $SOURCE_DIR -> /opt/rayflow/flink-lib
-   容器启动时会生成 /opt/flink/lib/rayflow 运行时视图，并排除 paimon-flink-action。
+   容器启动时会生成 /opt/flink/lib/rayflow 运行时视图。
 
 外部 Standalone
    如果作业选择外部 Standalone 运行时，请同步运行时级 JAR 到 SQL Gateway、JobManager 和所有 TaskManager：
-   rsync -av --delete --exclude 'paimon-flink-action-*.jar' $SOURCE_DIR/rayflow/ root@<主机>:/opt/flink/lib/rayflow/
+   rsync -av --delete $SOURCE_DIR/rayflow/ root@<主机>:/opt/flink/lib/rayflow/
 
    如果 $SOURCE_DIR/custom/ 下有管理员自定义全局 JAR，也同步到同一目录：
    rsync -av $SOURCE_DIR/custom/ root@<主机>:/opt/flink/lib/rayflow/

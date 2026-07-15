@@ -29,14 +29,14 @@ make prepare-flink-runtime
 ```
 
 The runtime classpath view is derived from `rayflow/` and `custom/`.
-`paimon-flink-action-*` stays only in `rayflow/` because it is a job main JAR
-registered in Resource Center, not a Standalone global runtime JAR.
+`paimon-flink-action-*` is also included so SQL `CALL` and Paimon Action entry
+points can resolve it from the Standalone global classpath.
 
 For external Standalone, copy runtime-level JARs to `<FLINK_HOME>/lib/rayflow`
 on the SQL Gateway (when separately deployed), JobManager, and every TaskManager node:
 
 ```bash
-rsync -av --delete --exclude 'paimon-flink-action-*.jar' \
+rsync -av --delete \
   deploy/docker/flink/custom-lib/rayflow/ \
   root@<host>:/opt/flink/lib/rayflow/
 
@@ -93,8 +93,8 @@ custom-lib/custom/company-udf.jar
 custom-lib/custom/experimental/my-connector.jar
 ```
 
-The Standalone runtime-managed classpath contains the default Paimon, Paimon CDC,
-Flink CDC, Kafka, MySQL driver, shaded Hadoop, and administrator-provided `custom/`
+The Standalone runtime-managed classpath contains the default Paimon, Paimon Action,
+Paimon CDC, Flink CDC, Kafka, MySQL driver, shaded Hadoop, and administrator-provided `custom/`
 jars. Runtime managed Standalone uses Flink's global classpath, so Flink Lib style
 default dependencies are placed under `<FLINK_HOME>/lib/rayflow`; job main jars such
 as Paimon Action remain job-managed. The S3 filesystem plugin is enabled separately
@@ -102,8 +102,8 @@ from Flink's `opt` directory. Additional UDFs, business SDKs, or connectors outs
 this default set should be registered in Resource Center and selected in the job's
 "附加 JAR 依赖". K8s Application packages selected dependencies into the job image.
 
-`paimon-flink-action-*` is a job main JAR and should be selected as the job JAR, not
-as an additional dependency.
+`paimon-flink-action-*` is globally available in runtime-managed Standalone. When
+running it as a JAR job, still select it as the job main JAR in Resource Center.
 
 Verify the locked target matrix by downloading every managed JAR into a temporary
 directory and validating each archive:
