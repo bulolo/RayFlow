@@ -13,7 +13,8 @@
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-worker check-all \
-	gen-swagger gen-sdk init init-system-artifacts setup-default setup-dev setup-prod migrate-reset migrate-streampark-jobs migration-verify sync-ce publish-ce-github publish-ee-images set-version
+	gen-swagger gen-sdk init init-system-artifacts setup-default setup-dev setup-prod migrate-reset migrate-streampark-jobs \
+	migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -35,6 +36,8 @@ SETUP_DEV_TARGET = $(call setup_target,dev)
 SETUP_DEFAULT_TARGET = $(call setup_target,dev)
 SETUP_PROD_TARGET = $(call setup_target,prod)
 INIT_SYSTEM_TARGET = $(call setup_target,dev)
+MIGRATE_STREAMPARK_TARGET = $(call setup_target,dev)
+MIGRATE_STREAMPARK_PG_CONTAINER = $(if $(filter prod,$(MIGRATE_STREAMPARK_TARGET)),rayflow_postgres,rayflow_postgres_dev)
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 DEV_SQL ?= scripts/setup-dev.sql
 DEFAULT_SQL ?= scripts/setup-default.sql
@@ -140,8 +143,8 @@ help:
 	@echo "  make setup-dev          初始化开发工作空间数据"
 	@echo "  make setup-prod         初始化生产工作空间、基础资源和运行时"
 	@echo "  make setup-{default,dev,prod} SETUP_TARGET={dev,prod} 指定数据写入目标"
-	@echo "  make migrate-streampark-jobs 迁移 StreamPark batch/stream 标签作业 (默认连接开发容器并写入 dev 工作空间)"
-	@echo "    生产部署中写入 dev 工作空间: make migrate-streampark-jobs RAYFLOW_PG_CONTAINER=rayflow_postgres TARGET_TENANT_SLUG=dev"
+	@echo "  make migrate-streampark-jobs                  迁移 StreamPark 作业到开发/测试 Compose 的 dev 工作空间"
+	@echo "  make migrate-streampark-jobs SETUP_TARGET=prod 迁移 StreamPark 作业到生产 Compose 的 dev 工作空间"
 	@echo "    只预览不写入: 在上述命令后添加 DRY_RUN=1"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
@@ -550,9 +553,10 @@ migrate-reset:
 	@echo "✅ [RayFlow] Database reset completed"
 
 migrate-streampark-jobs:
-	@echo "[StreamPark] Target PostgreSQL container: $${RAYFLOW_PG_CONTAINER:-rayflow_postgres_dev}; target workspace slug: $${TARGET_TENANT_SLUG:-dev}"
+	@echo "[StreamPark] Target: $(MIGRATE_STREAMPARK_TARGET); PostgreSQL container: $${RAYFLOW_PG_CONTAINER:-$(MIGRATE_STREAMPARK_PG_CONTAINER)}; target workspace slug: $${TARGET_TENANT_SLUG:-dev}"
 	@echo "[StreamPark] Migrating batch tagged jobs to RayFlow warehouse groups..."
 	@SOURCE_TAG=batch \
+		RAYFLOW_PG_CONTAINER=$${RAYFLOW_PG_CONTAINER:-$(MIGRATE_STREAMPARK_PG_CONTAINER)} \
 		TARGET_TENANT_SLUG=$${TARGET_TENANT_SLUG:-dev} \
 		TARGET_JOB_GROUP_PREFIX=$${TARGET_BATCH_JOB_GROUP_PREFIX:-} \
 		TARGET_CLUSTER_NAME=$${TARGET_BATCH_CLUSTER_NAME:-standalone} \
@@ -564,6 +568,7 @@ migrate-streampark-jobs:
 		python3 scripts/migrate_streampark_jobs.py
 	@echo "[StreamPark] Migrating stream tagged jobs to RayFlow warehouse groups with k8s runtime..."
 	@SOURCE_TAG=stream \
+		RAYFLOW_PG_CONTAINER=$${RAYFLOW_PG_CONTAINER:-$(MIGRATE_STREAMPARK_PG_CONTAINER)} \
 		TARGET_TENANT_SLUG=$${TARGET_TENANT_SLUG:-dev} \
 		TARGET_JOB_GROUP_PREFIX=$${TARGET_STREAM_JOB_GROUP_PREFIX:-} \
 		TARGET_CLUSTER_NAME=$${TARGET_STREAM_CLUSTER_NAME:-k8s} \
