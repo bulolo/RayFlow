@@ -575,7 +575,7 @@ RUN set -eu; \
     plugin_count="$(find /opt/flink/opt -maxdepth 1 -type f -name 'flink-s3-fs-hadoop-*.jar' | wc -l | tr -d ' ')"; \
     if [ "$plugin_count" -ne 1 ]; then echo "Expected exactly one Flink S3 Hadoop plugin; found $plugin_count" >&2; exit 1; fi; \
     mkdir -p /opt/flink/plugins/s3-fs-hadoop; \
-    cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/
+    ln -s /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/
 `, flinkBase))
 	for _, dependency := range dependencies {
 		switch dependency.LoadTarget {

@@ -7,7 +7,7 @@ INSERT INTO rf_flink_jar_resource (
 VALUES
   ('paimon-flink', :'paimon_version', :'flink_line', 's3://' || :'artifact_bucket' || '/flink-jars/system/paimon-flink-' || :'flink_line' || '-' || :'paimon_version' || '.jar', 'ACTIVE', 'FLINK_LIB', NULL, 'PLATFORM', NULL),
   ('paimon-flink-action', :'paimon_version', :'flink_line', 's3://' || :'artifact_bucket' || '/flink-jars/system/paimon-flink-action-' || :'paimon_version' || '.jar', 'ACTIVE', 'USER_LIB', NULL, 'PLATFORM', NULL),
-  ('paimon-flink-cdc', :'paimon_version', :'flink_line', 's3://' || :'artifact_bucket' || '/flink-jars/system/paimon-flink-cdc-' || :'paimon_version' || '.jar', 'ACTIVE', 'USER_LIB', NULL, 'PLATFORM', NULL),
+  ('paimon-flink-cdc', :'paimon_version', :'flink_line', 's3://' || :'artifact_bucket' || '/flink-jars/system/paimon-flink-cdc-' || :'paimon_version' || '.jar', 'ACTIVE', 'FLINK_LIB', NULL, 'PLATFORM', NULL),
   ('flink-sql-connector-mysql-cdc', :'flink_cdc_version', :'flink_line', 's3://' || :'artifact_bucket' || '/flink-jars/system/flink-sql-connector-mysql-cdc-' || :'flink_cdc_version' || '.jar', 'ACTIVE', 'FLINK_LIB', NULL, 'PLATFORM', NULL),
   ('flink-sql-connector-postgres-cdc', :'flink_cdc_version', :'flink_line', 's3://' || :'artifact_bucket' || '/flink-jars/system/flink-sql-connector-postgres-cdc-' || :'flink_cdc_version' || '.jar', 'ACTIVE', 'FLINK_LIB', NULL, 'PLATFORM', NULL),
   ('flink-sql-connector-mongodb-cdc', :'flink_cdc_version', :'flink_line', 's3://' || :'artifact_bucket' || '/flink-jars/system/flink-sql-connector-mongodb-cdc-' || :'flink_cdc_version' || '.jar', 'ACTIVE', 'FLINK_LIB', NULL, 'PLATFORM', NULL),

@@ -606,14 +606,8 @@ function FlinkRuntimeFormModal({
 
                 <div className="border-t border-sky-200 pt-2">
                   <div className="font-bold">2. 启用 S3 Plugin（使用 S3 时）</div>
-                  <div>Flink 将未启用的可选组件放在 <code>&lt;FLINK_HOME&gt;/opt/</code>。按部署方式二选一：</div>
-                  <div className="mt-1">官方 Docker 镜像且保留其入口脚本：在 Flink 容器的环境变量中增加：</div>
-                  <code className="mt-1 block break-all rounded bg-white/70 px-2 py-1">
-                    <span className="block">environment:</span>
-                    <span className="block pl-3">ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-hadoop-{form.flinkVersion || '2.2.1'}.jar</span>
-                  </code>
-                  <div className="mt-1">裸机、自建服务或未使用官方入口脚本：在每台节点执行：</div>
-                  <code className="mt-1 block break-all rounded bg-white/70 px-2 py-1">rm -rf &lt;FLINK_HOME&gt;/plugins/s3-fs-hadoop &amp;&amp; mkdir -p &lt;FLINK_HOME&gt;/plugins/s3-fs-hadoop &amp;&amp; cp &lt;FLINK_HOME&gt;/opt/flink-s3-fs-hadoop-*.jar &lt;FLINK_HOME&gt;/plugins/s3-fs-hadoop/</code>
+                  <div>Flink 将未启用的可选组件放在 <code>&lt;FLINK_HOME&gt;/opt/</code>。统一在每台节点创建插件目录，并把 S3 Plugin 链接进去：</div>
+                  <code className="mt-1 block break-all rounded bg-white/70 px-2 py-1">rm -rf &lt;FLINK_HOME&gt;/plugins/s3-fs-hadoop &amp;&amp; mkdir -p &lt;FLINK_HOME&gt;/plugins/s3-fs-hadoop &amp;&amp; ln -sf &lt;FLINK_HOME&gt;/opt/flink-s3-fs-hadoop-*.jar &lt;FLINK_HOME&gt;/plugins/s3-fs-hadoop/</code>
                 </div>
 
                 <div className="border-t border-sky-200 pt-2 text-sky-800">最后重建 Docker 容器，或重启裸机上的 SQL Gateway、JM 和全部 TM。CDC、Kafka 和数据库驱动仍按作业选择。</div>

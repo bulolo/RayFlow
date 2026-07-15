@@ -59,7 +59,7 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
                     BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_RESOURCE,
                     BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_VERSION,
                     BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_FILENAME,
-                    FlinkJarLoadTarget.USER_LIB),
+                    FlinkJarLoadTarget.FLINK_LIB),
             managedVersionedJar(BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE,
                     BuiltinResourceNames.FLINK_CDC_JAR_VERSION, FlinkJarLoadTarget.FLINK_LIB),
             managedVersionedJar(BuiltinResourceNames.POSTGRES_CDC_JAR_RESOURCE,

@@ -971,7 +971,7 @@ export function SettingsPanel({
   const dependencyUsageHint = !selectedCluster
       ? '请先选择 Flink 运行时；RayFlow 会按该运行时的依赖处理方式决定附加 JAR 是随作业提交、打入镜像，还是完全由运行时自行提供。'
       : isSelectedK8sApplicationRuntime
-      ? `K8s Application：运行时「${runtimeDisplayName}」会把选中的依赖按“加载位置”打入当前作业镜像。S3 Plugin 由 Flink 基础镜像提供并在构建时启用，不属于附加 JAR。`
+      ? `K8s Application：运行时「${runtimeDisplayName}」会把选中的依赖按资源中心的“镜像目录”打入当前作业镜像。S3 Plugin 由 Flink 基础镜像提供并在构建时启用，不属于附加 JAR。`
       : isRuntimeManagedStandaloneRuntime
       ? `运行时级：Standalone 运行时「${runtimeDisplayName}」自行处理全部依赖，RayFlow 不会随作业提交附加 JAR。`
       : `作业级：Standalone 运行时「${runtimeDisplayName}」未声明全局依赖处理，所选依赖会随作业提交。S3 Plugin 不能作为附加 JAR，使用 S3 时请让管理员按运行时说明从 Flink 的 opt 目录启用。`;

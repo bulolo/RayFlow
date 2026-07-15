@@ -27,7 +27,7 @@ runtime/flink/
         └── SHA256SUMS
 ```
 
-这个目录包含 RayFlow Standalone 默认运行时级依赖。Standalone 运行时级统一使用 Flink 全局 classpath，因此这些默认依赖都会放在 `<FLINK_HOME>/lib/rayflow/`，不再按资源中心的 `User Lib` / `Flink Lib` 分目录。该目录不包含 Paimon Action 或作业主 JAR。
+这个目录包含 RayFlow Standalone 默认运行时级依赖。Standalone 运行时级使用 Flink 全局 classpath，因此 Flink Lib 类默认依赖都会放在 `<FLINK_HOME>/lib/rayflow/`。该目录不包含 Paimon Action 或作业主 JAR。
 
 ## 外部集群目录
 

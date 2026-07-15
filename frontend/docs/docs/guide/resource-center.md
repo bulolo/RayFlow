@@ -81,11 +81,11 @@ JAR 资源用于管理作业主包和 SQL 作业依赖。
 
 - Standalone REST 作业：通过 Flink 2.2 的 `pipeline.jars` 随作业分发。
 - SQL Gateway 作业：通过 `ADD JAR 's3://...'` 加载。
-- Standalone 运行时级：默认运行时依赖统一放入 `runtime/flink/lib/rayflow/`，由 Flink 全局类加载器加载，不再区分 `User Lib` / `Flink Lib`。
+- Standalone 运行时级：Flink Lib 类默认依赖统一放入 `runtime/flink/lib/rayflow/`，由 Flink 全局类加载器加载；User Lib 类作业主包仍按作业管理。
 - JAR 作业主包：RayFlow 后端从 S3 下载临时文件，再上传到 Flink JobManager；提交完成后清理 JobManager 上传目录。
-- K8s Application：Worker 通过短期预签名地址流式下载并校验 SHA-256，再按资源的“加载位置”写入当前作业镜像。
+- K8s Application：Worker 通过短期预签名地址流式下载并校验 SHA-256，再按资源的“镜像目录”写入当前作业镜像。这个字段只决定镜像内的目录，例如 `/opt/flink/lib`、`/opt/flink/usrlib` 或 `/opt/flink/plugins/<目录>`。Flink Application Mode 的作业主包通过 `jarURI` 引用 `local:///opt/flink/usrlib/...`，因此 `usrlib` 是作业主包、UDF 和作业专属依赖的默认目录。
 
-内置 Standalone 全局加载 `runtime/flink/lib/rayflow/` 中的 Paimon、CDC、Kafka、MySQL 驱动、shaded Hadoop，以及管理员显式放入 `custom/` 的全局 JAR；S3 Plugin 通过 symlink 从 Flink 自带的 `opt` 目录启用。`加载位置` 字段不会改变 Standalone 运行时级目录结构。外部 Standalone 的全局 `lib` 无法通过标准 REST API 可靠枚举，如果管理员已经全局安装同一 JAR，请勿在作业中重复选择不同版本。
+内置 Standalone 全局加载 `runtime/flink/lib/rayflow/` 中的 Paimon、Paimon CDC、Flink CDC、Kafka、MySQL 驱动、shaded Hadoop，以及管理员显式放入 `custom/` 的全局 JAR；S3 Plugin 通过 symlink 从 Flink 自带的 `opt` 目录启用。外部 Standalone 的全局 `lib` 无法通过标准 REST API 可靠枚举，如果管理员已经全局安装同一 JAR，请勿在作业中重复选择不同版本。
 
 受控外部集群请按[外部 Standalone JAR 规范](./flink-standalone-jars)安装，并把运行时的“Standalone 依赖处理方式”设为匹配实际部署的选项。已全局安装全部依赖时选择“运行时级”；不确定是否完成安装时保持“作业级”，RayFlow 将按作业提交所选依赖。
 
