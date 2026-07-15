@@ -52,15 +52,19 @@ export function JarConfigPanel({
     () => (jarResources.data?.list ?? []).filter((resource) => resource.status === 'ACTIVE' && resource.id),
     [jarResources.data?.list],
   );
+  const mainJarResources = useMemo(
+    () => activeJarResources.filter((resource) => (resource.loadTarget ?? 'USER_LIB') === 'USER_LIB'),
+    [activeJarResources],
+  );
   const jarResourceOptions = useMemo(
     () => [
       { label: '手动填写 JAR URI', value: '' },
-      ...activeJarResources.map((resource) => ({
+      ...mainJarResources.map((resource) => ({
         label: `${resource.resourceName ?? '-'}:${resource.resourceVersion ?? '1.0.0'}`,
         value: resource.storageUri ?? '',
       })).filter((option) => option.value),
     ],
-    [activeJarResources],
+    [mainJarResources],
   );
   const selectedJarResourceUri = useMemo(
     () => jarResourceOptions.some((option) => option.value && option.value === draft.jarUri) ? draft.jarUri ?? '' : '',
@@ -173,7 +177,7 @@ export function JarConfigPanel({
                 onValueChange={(value) => onChange({ ...draft, jarUri: value })}
                 options={jarResourceOptions}
               />
-              {!jarResources.isLoading && activeJarResources.length === 0 ? (
+              {!jarResources.isLoading && mainJarResources.length === 0 ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex min-w-0 gap-3">
@@ -181,8 +185,8 @@ export function JarConfigPanel({
                         <PackagePlus className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-amber-900">资源中心暂无启用的 Flink JAR</div>
-                        <div className="mt-1 text-xs leading-5 text-amber-800/80">建议先上传或添加 JAR 资源，再回到作业定义中选择；也可以临时手动填写 S3 JAR URI。</div>
+                        <div className="text-xs font-bold text-amber-900">资源中心暂无可作为主包的 JAR 资源</div>
+                        <div className="mt-1 text-xs leading-5 text-amber-800/80">请添加“K8s 打包位置”为“作业依赖”的 JAR 资源；也可以临时手动填写 S3 JAR URI。</div>
                       </div>
                     </div>
                     <Button
