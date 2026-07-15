@@ -47,36 +47,22 @@ runtime/flink/
     └── flink-s3-fs-hadoop-2.2.1.jar  # Flink 发行包自带，尚未启用
 ```
 
-S3 Plugin 不属于 `runtime/flink/lib/rayflow` 运行时级依赖目录，必须从目标 Flink 发行包自身的 `opt` 启用，以确保版本一致。根据外部 Standalone 的部署方式二选一。
-
-### 官方 Docker 镜像
-
-如果容器保留并执行 Flink 官方 `/docker-entrypoint.sh`，先在目标容器内确认 `opt` 中的精确文件名，再在 Flink 容器的环境变量中增加以下配置（Docker Compose 示例）：
-
-```bash
-ls "$FLINK_HOME"/opt/flink-s3-fs-hadoop-*.jar
-```
-
-```yaml
-environment:
-  ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-hadoop-2.2.1.jar
-```
-
-`ENABLE_BUILT_IN_PLUGINS` 是容器环境变量，不是 `flink-conf.yaml` 配置，也不是需要在容器中执行的命令。官方入口脚本会在 Flink 进程启动前，把 `opt` 中这个 JAR 链接到 `plugins`。变量值必须与目标镜像 `opt` 目录内的文件名完全一致；仅设置环境变量、但绕过官方入口脚本不会生效。
-
-### 裸机、自建服务或自定义入口
+S3 Plugin 不属于 `runtime/flink/lib/rayflow` 运行时级依赖目录，必须从目标 Flink 发行包自身的 `opt` 启用，以确保版本一致。RayFlow 统一使用 symlink 启用方式，内置 Docker Compose、外部 Docker、裸机和自建服务都遵循同一目录结构。
 
 在 SQL Gateway（如独立部署）、JobManager 和每个 TaskManager 节点执行：
 
 ```bash
+FLINK_HOME=/opt/flink
+S3_JAR="$(find "$FLINK_HOME/opt" -maxdepth 1 -name 'flink-s3-fs-hadoop-*.jar' | sort | head -n 1)"
+test -n "$S3_JAR"
 rm -rf "$FLINK_HOME/plugins/s3-fs-hadoop"
 mkdir -p "$FLINK_HOME/plugins/s3-fs-hadoop"
-cp "$FLINK_HOME"/opt/flink-s3-fs-hadoop-*.jar "$FLINK_HOME/plugins/s3-fs-hadoop/"
+ln -s "$S3_JAR" "$FLINK_HOME/plugins/s3-fs-hadoop/$(basename "$S3_JAR")"
 ```
 
-清理的是 RayFlow 规范专用的 `s3-fs-hadoop` 插件目录，目的是避免升级后同时残留多个版本。两种方式不要重复配置。不要把 S3 Plugin 放进 `lib`，也不要把普通 Connector 当作 Plugin 放进 `plugins`。
+清理的是 RayFlow 规范专用的 `s3-fs-hadoop` 插件目录，目的是避免升级后同时残留多个版本。不要把 S3 Plugin 放进 `lib`，也不要把普通 Connector 当作 Plugin 放进 `plugins`。
 
-官方 Docker 方式应重建容器，确保镜像版本、环境变量中的文件名和 `opt` 内容一致；裸机或自建服务应整体重启相关 Flink 进程。
+Docker 部署应重建容器或重新执行启动脚本，裸机或自建服务应整体重启相关 Flink 进程。
 
 ## 安装流程
 

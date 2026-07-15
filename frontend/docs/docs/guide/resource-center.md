@@ -84,7 +84,7 @@ JAR 资源用于管理作业主包和 SQL 作业依赖。
 - JAR 作业主包：RayFlow 后端从 S3 下载临时文件，再上传到 Flink JobManager；提交完成后清理 JobManager 上传目录。
 - K8s Application：Worker 通过短期预签名地址流式下载并校验 SHA-256，再按资源的“加载位置”写入当前作业镜像。
 
-内置 Standalone 全局加载 `runtime/flink/lib/rayflow/` 中的 Paimon、CDC、Kafka、MySQL 驱动、shaded Hadoop，以及管理员显式放入 `custom/` 的全局 JAR；S3 Plugin 从 Flink 自带的 `opt` 目录启用。外部 Standalone 的全局 `lib` 无法通过标准 REST API 可靠枚举，如果管理员已经全局安装同一 JAR，请勿在作业中重复选择不同版本。
+内置 Standalone 全局加载 `runtime/flink/lib/rayflow/` 中的 Paimon、CDC、Kafka、MySQL 驱动、shaded Hadoop，以及管理员显式放入 `custom/` 的全局 JAR；S3 Plugin 通过 symlink 从 Flink 自带的 `opt` 目录启用。外部 Standalone 的全局 `lib` 无法通过标准 REST API 可靠枚举，如果管理员已经全局安装同一 JAR，请勿在作业中重复选择不同版本。
 
 受控外部集群请按[外部 Standalone JAR 规范](./flink-standalone-jars)安装，并把运行时的“Standalone 依赖处理方式”设为匹配实际部署的选项。已全局安装全部依赖时选择“运行时级”；不确定是否完成安装时保持“作业级”，RayFlow 将按作业提交所选依赖。
 

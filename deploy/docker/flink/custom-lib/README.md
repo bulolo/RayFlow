@@ -36,10 +36,17 @@ make prepare-flink-runtime
 
 Copy `runtime/flink/lib/rayflow` to `<FLINK_HOME>/lib/rayflow` on the
 SQL Gateway (when separately deployed), JobManager, and every TaskManager node.
-The S3 plugin is not part of that directory: enable the matching JAR separately
-from each target Flink distribution's own `opt/` directory. Official Flink Docker
-images can use the `ENABLE_BUILT_IN_PLUGINS` container environment variable when
-their original entrypoint is retained; other deployments copy the JAR to `plugins/`.
+The S3 plugin is not part of that directory: enable the matching JAR from each
+target Flink distribution's own `opt/` directory with a symlink:
+
+```bash
+FLINK_HOME=/opt/flink
+S3_JAR="$(find "$FLINK_HOME/opt" -maxdepth 1 -name 'flink-s3-fs-hadoop-*.jar' | sort | head -n 1)"
+test -n "$S3_JAR"
+rm -rf "$FLINK_HOME/plugins/s3-fs-hadoop"
+mkdir -p "$FLINK_HOME/plugins/s3-fs-hadoop"
+ln -s "$S3_JAR" "$FLINK_HOME/plugins/s3-fs-hadoop/$(basename "$S3_JAR")"
+```
 
 In an interactive terminal, the command prompts for versions and lets you press Enter
 to use defaults. In CI or non-interactive shells, it uses defaults automatically.
@@ -77,19 +84,15 @@ custom-lib/custom/company-udf.jar
 custom-lib/custom/experimental/my-connector.jar
 ```
 
-The built-in Standalone public JAR baseline contains the Paimon runtime, shaded Hadoop
-support, and every JAR explicitly placed under `custom/` by an administrator. The S3
-filesystem plugin is enabled separately from Flink's `opt/` directory. CDC connectors,
-Kafka, database drivers, Paimon Action, and Paimon CDC are not placed on the global
-classpath. The setup script does not remove files under `custom/`. Ordinary job
-dependencies should instead be registered in Resource Center and selected in the
-job's "附加 JAR 依赖": Standalone distributes them with that job, while K8s Application
-packages them into the job image.
+The Standalone runtime-managed directory contains the default Paimon, CDC, Kafka,
+MySQL driver, shaded Hadoop, and administrator-provided `custom/` jars. The S3
+filesystem plugin is enabled separately from Flink's `opt/` directory. Additional
+UDFs, business SDKs, or connectors outside this default set should be registered in
+Resource Center and selected in the job's "附加 JAR 依赖". K8s Application packages
+selected dependencies into the job image.
 
-`paimon-flink-action-*` is a job main JAR and `paimon-flink-cdc-*` is a job-scoped
-action dependency. Compose deliberately excludes both from the global Standalone
-classpath. The platform Paimon runtime and shaded Hadoop resources already present in
-RayFlow's built-in runtime are de-duplicated when a job also declares them.
+`paimon-flink-action-*` is a job main JAR and should be selected as the job JAR, not
+as an additional dependency.
 
 Verify the locked target matrix by downloading every managed JAR into a temporary
 directory and validating each archive:

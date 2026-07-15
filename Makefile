@@ -257,7 +257,7 @@ dev-restart: prepare-flink-runtime
 
 dev-standalone-runtime-hint:
 	@echo "💡 [DEV] setup-dev 的 standalone 默认按运行时级依赖处理。"
-	@echo "   内置 Compose 会挂载 $(abspath runtime/flink/lib/rayflow)；如使用 setup-dev 登记的外部 Standalone，请同步到 SQL Gateway、JobManager 和所有 TaskManager 的 <FLINK_HOME>/lib/rayflow/，并按需启用 S3 Plugin。"
+	@echo "   内置 Compose 会挂载 $(abspath runtime/flink/lib/rayflow)，并用 symlink 启用 S3 Plugin；如使用 setup-dev 登记的外部 Standalone，请同步该目录并按同样方式启用 S3 Plugin。"
 
 dev-restart-backend:
 	$(DEV_COMPOSE) restart backend
@@ -329,7 +329,7 @@ prod-restart: check-prod-env prepare-flink-runtime
 
 prod-standalone-runtime-hint:
 	@echo "💡 [PROD] setup-prod 的 standalone 默认按运行时级依赖处理。"
-	@echo "   如使用外部 Standalone，请将 $(abspath runtime/flink/lib/rayflow) 同步到 SQL Gateway、JobManager 和所有 TaskManager 的 <FLINK_HOME>/lib/rayflow/，并按需启用 S3 Plugin。"
+	@echo "   如使用外部 Standalone，请将 $(abspath runtime/flink/lib/rayflow) 同步到 SQL Gateway、JobManager 和所有 TaskManager 的 <FLINK_HOME>/lib/rayflow/，并用 symlink 启用 S3 Plugin。"
 
 prod-logs: check-prod-env
 	$(PROD_COMPOSE) logs -f

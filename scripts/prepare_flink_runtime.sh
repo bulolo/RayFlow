@@ -111,13 +111,13 @@ cat <<EOF
    rsync -av --delete $TARGET_LIB_DIR/ root@<主机>:/opt/flink/lib/rayflow/
 
 S3 Plugin
-   官方 Docker 镜像且保留入口脚本：
-     ENABLE_BUILT_IN_PLUGINS=flink-s3-fs-hadoop-${FLINK_VERSION}.jar
-
-   裸机、自建服务或自定义入口：
-     rm -rf /opt/flink/plugins/s3-fs-hadoop
-     mkdir -p /opt/flink/plugins/s3-fs-hadoop
-     cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/
+   统一使用 symlink 启用目标 Flink 发行包自带的 JAR：
+     FLINK_HOME=/opt/flink
+     S3_JAR="\$(find "\$FLINK_HOME/opt" -maxdepth 1 -name 'flink-s3-fs-hadoop-*.jar' | sort | head -n 1)"
+     test -n "\$S3_JAR"
+     rm -rf "\$FLINK_HOME/plugins/s3-fs-hadoop"
+     mkdir -p "\$FLINK_HOME/plugins/s3-fs-hadoop"
+     ln -s "\$S3_JAR" "\$FLINK_HOME/plugins/s3-fs-hadoop/\$(basename "\$S3_JAR")"
 
 外部 Standalone 同步完成后，重建容器或整体重启 Flink。本命令不会连接或修改外部机器。
 EOF
