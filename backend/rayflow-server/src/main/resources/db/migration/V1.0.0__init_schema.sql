@@ -80,6 +80,7 @@ CREATE TABLE IF NOT EXISTS rf_flink_cluster (
     default_task_slots INT,
     checkpoint_dir      VARCHAR(512),
     savepoint_dir       VARCHAR(512),
+    jar_baseline        VARCHAR(32)  NOT NULL DEFAULT 'UNKNOWN',
     cluster_scope       VARCHAR(32)  NOT NULL DEFAULT 'TENANT',
     description         TEXT,
     tenant_id           BIGINT       REFERENCES rf_tenant(id),
@@ -439,10 +440,14 @@ CREATE TABLE IF NOT EXISTS rf_flink_jar_resource (
     checksum                 VARCHAR(128),
     status                   VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
     resource_scope           VARCHAR(32)  NOT NULL DEFAULT 'TENANT',
+    load_target              VARCHAR(32)  NOT NULL DEFAULT 'USER_LIB',
+    plugin_directory         VARCHAR(128),
     tenant_id                BIGINT       REFERENCES rf_tenant(id),
     created_at               TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at               TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted                  INT          NOT NULL DEFAULT 0
+    deleted                  INT          NOT NULL DEFAULT 0,
+    CONSTRAINT ck_flink_jar_resource_load_target
+        CHECK (load_target IN ('USER_LIB', 'FLINK_LIB', 'PLUGIN'))
 );
 
 CREATE TABLE IF NOT EXISTS rf_flink_job_template (
