@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUNTIME_MANIFEST="$ROOT_DIR/backend/rayflow-server/src/main/resources/flink-runtime-manifest.properties"
 FLINK_VERSION="$(awk -F= '$1 == "flink.version" { print substr($0, length($1) + 2); exit }' "$RUNTIME_MANIFEST")"
 SOURCE_DIR="${RAYFLOW_FLINK_LIB_DIR:-$ROOT_DIR/deploy/docker/flink/custom-lib}"
-OUTPUT_DIR="$ROOT_DIR/build/flink-runtime"
+OUTPUT_DIR="$ROOT_DIR/runtime/flink"
 case "$OUTPUT_DIR" in
   /|"$ROOT_DIR"|"$HOME"|"$SOURCE_DIR")
     echo "Unsafe Flink runtime output directory: $OUTPUT_DIR" >&2

@@ -14,7 +14,7 @@ make prepare-flink-runtime
 输出目录：
 
 ```text
-build/flink-runtime/
+runtime/flink/
 └── lib/
     └── rayflow/
         ├── paimon-flink-<flink-line>-<paimon-version>.jar
@@ -39,7 +39,7 @@ build/flink-runtime/
     └── flink-s3-fs-hadoop-2.2.1.jar  # Flink 发行包自带，尚未启用
 ```
 
-S3 Plugin 不属于 `build/flink-runtime` 公共 JAR，必须从目标 Flink 发行包自身的 `opt` 启用，以确保版本一致。根据外部 Standalone 的部署方式二选一。
+S3 Plugin 不属于 `runtime/flink` 公共 JAR，必须从目标 Flink 发行包自身的 `opt` 启用，以确保版本一致。根据外部 Standalone 的部署方式二选一。
 
 ### 官方 Docker 镜像
 
@@ -76,7 +76,7 @@ cp "$FLINK_HOME"/opt/flink-s3-fs-hadoop-*.jar "$FLINK_HOME/plugins/s3-fs-hadoop/
 
 ```bash
 rsync -av --delete \
-  build/flink-runtime/lib/rayflow/ \
+  runtime/flink/lib/rayflow/ \
   root@<jobmanager>:/opt/flink/lib/rayflow/
 ```
 

@@ -58,7 +58,7 @@ custom-lib/
   custom/    管理员维护的 Standalone 全局依赖，setup 命令不会清理
 ```
 
-Compose 不会把分类源目录直接放进 Flink `lib`。`make prepare-flink-runtime` 先生成 `build/flink-runtime/lib/rayflow/`，再直接只读挂载到 `/opt/flink/lib/rayflow`；外部 Flink 同样使用这一份公共 JAR 成品目录。其中只有 Paimon runtime、shaded Hadoop 和 `custom/`。内置 Compose 通过官方镜像的 `ENABLE_BUILT_IN_PLUGINS` 容器环境变量从 `opt` 启用 S3 Plugin；外部 Flink 应按[外部 Standalone JAR 规范](../guide/flink-standalone-jars)根据部署方式启用。CDC、Kafka、数据库驱动等从资源中心按作业加载。
+Compose 不会把分类源目录直接放进 Flink `lib`。`make prepare-flink-runtime` 先生成 `runtime/flink/lib/rayflow/`，再直接只读挂载到 `/opt/flink/lib/rayflow`；外部 Flink 同样使用这一份公共 JAR 成品目录。其中只有 Paimon runtime、shaded Hadoop 和 `custom/`。内置 Compose 通过官方镜像的 `ENABLE_BUILT_IN_PLUGINS` 容器环境变量从 `opt` 启用 S3 Plugin；外部 Flink 应按[外部 Standalone JAR 规范](../guide/flink-standalone-jars)根据部署方式启用。CDC、Kafka、数据库驱动等从资源中心按作业加载。
 
 准备依赖：
 

@@ -267,7 +267,7 @@ services:
         s3.path.style.access: true
         s3.region: ${RAYFLOW_ARTIFACT_S3_REGION:-us-east-1}
     volumes:
-      - ./build/flink-runtime/lib/rayflow:/opt/flink/lib/rayflow:ro
+      - ./runtime/flink/lib/rayflow:/opt/flink/lib/rayflow:ro
     deploy:
       resources:
         limits:

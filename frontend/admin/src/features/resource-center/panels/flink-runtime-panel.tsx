@@ -594,7 +594,7 @@ function FlinkRuntimeFormModal({
                 <div className="border-t border-sky-200 pt-2">
                   <div className="font-bold">1. 安装公共 JAR</div>
                   <code className="mt-1 block break-all rounded bg-white/70 px-2 py-1">make prepare-flink-runtime</code>
-                  <div className="mt-1">将生成的 <code>build/flink-runtime/lib/rayflow/</code> 复制到 SQL Gateway（如独立部署）、JM 和全部 TM 的 <code>&lt;FLINK_HOME&gt;/lib/rayflow/</code>。</div>
+                  <div className="mt-1">将生成的 <code>runtime/flink/lib/rayflow/</code> 复制到 SQL Gateway（如独立部署）、JM 和全部 TM 的 <code>&lt;FLINK_HOME&gt;/lib/rayflow/</code>。</div>
                 </div>
 
                 <div className="border-t border-sky-200 pt-2">

@@ -2,7 +2,7 @@
 
 Put managed and custom Flink extension JAR sources in this directory. The backend
 uses these files to register system artifacts, while `make prepare-flink-runtime`
-builds the cluster-wide runtime directory at `build/flink-runtime/lib/rayflow`.
+builds the cluster-wide runtime directory at `runtime/flink/lib/rayflow`.
 The Flink Compose service mounts that generated directory directly at
 `/opt/flink/lib/rayflow`; it does not read this classified source tree directly.
 
@@ -34,7 +34,7 @@ Build the exact cluster-wide baseline directory for an external Standalone clust
 make prepare-flink-runtime
 ```
 
-Copy `build/flink-runtime/lib/rayflow` to `<FLINK_HOME>/lib/rayflow` on the
+Copy `runtime/flink/lib/rayflow` to `<FLINK_HOME>/lib/rayflow` on the
 SQL Gateway (when separately deployed), JobManager, and every TaskManager node.
 The S3 plugin is not part of that directory: enable the matching JAR separately
 from each target Flink distribution's own `opt/` directory. Official Flink Docker

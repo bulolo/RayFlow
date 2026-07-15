@@ -101,7 +101,7 @@ deploy/docker/flink/custom-lib/rayflow
 
 普通连接器、驱动和业务依赖应上传到资源中心，并在作业的“附加 JAR 依赖”中选择。内置 Standalone 只全局加载 Paimon runtime、shaded Hadoop 和 `custom/`；S3 Plugin 从 Flink 的 `opt` 目录启用。其他系统资源按作业分发，K8s Application 则按加载位置打入作业镜像。
 
-`make setup-flink-paimon` 会同步生成 `build/flink-runtime/lib/rayflow/`，内置 Flink 与外部 Flink 都使用这一个公共运行 JAR 成品目录。
+`make setup-flink-paimon` 会同步生成 `runtime/flink/lib/rayflow/`，内置 Flink 与外部 Flink 都使用这一个公共运行 JAR 成品目录。
 
 ## 常用命令
 

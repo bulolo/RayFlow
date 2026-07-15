@@ -36,6 +36,7 @@ node_modules/
 .pnpm-store/
 dist/
 build/
+runtime/
 .next/
 out/
 

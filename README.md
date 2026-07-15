@@ -591,7 +591,7 @@ https://repo1.maven.org/maven2
 ./deploy/docker/flink/custom-lib
 ```
 
-`custom-lib` 是下载和分类管理的源目录。`make prepare-flink-runtime` 从中生成 `build/flink-runtime/lib/rayflow/`；开发和生产 Compose 将该成品目录直接只读挂载到 `/opt/flink/lib/rayflow`。其中仅包含 Paimon runtime、shaded Hadoop 和管理员放入 `custom/` 的公共 JAR；S3 Plugin 由 Flink 官方镜像的 `ENABLE_BUILT_IN_PLUGINS` 机制从 `opt` 启用。CDC、Kafka、数据库驱动等应在作业的“附加 JAR 依赖”中选择。
+`custom-lib` 是下载和分类管理的源目录。`make prepare-flink-runtime` 从中生成 `runtime/flink/lib/rayflow/`；开发和生产 Compose 将该成品目录直接只读挂载到 `/opt/flink/lib/rayflow`。其中仅包含 Paimon runtime、shaded Hadoop 和管理员放入 `custom/` 的公共 JAR；S3 Plugin 由 Flink 官方镜像的 `ENABLE_BUILT_IN_PLUGINS` 机制从 `opt` 启用。CDC、Kafka、数据库驱动等应在作业的“附加 JAR 依赖”中选择。
 
 外部 Standalone 可执行 `make prepare-flink-runtime` 生成同一公共运行目录，再复制到 SQL Gateway（如独立部署）、所有 JobManager 和 TaskManager 的 `<FLINK_HOME>/lib/rayflow`。详细目录和 S3 Plugin 规则见[外部 Standalone JAR 规范](./frontend/docs/docs/guide/flink-standalone-jars.md)。
 
