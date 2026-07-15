@@ -32,11 +32,35 @@ copy_unique_jar() {
   cp "$source" "$target"
 }
 
+copy_jars_from_dir() {
+  local dir="$1"
+  local pattern="$2"
+  local count=0
+  if [[ ! -d "$dir" ]]; then
+    echo "Required RayFlow runtime JAR directory is missing: $dir" >&2
+    exit 1
+  fi
+  while IFS= read -r -d '' jar; do
+    copy_unique_jar "$jar"
+    count=$((count + 1))
+  done < <(find "$dir" -type f -name "$pattern" -print0)
+  if [[ "$count" -lt 1 ]]; then
+    echo "Expected at least one JAR matching $pattern under $dir" >&2
+    exit 1
+  fi
+}
+
 paimon_count=0
 while IFS= read -r -d '' jar; do
   copy_unique_jar "$jar"
   paimon_count=$((paimon_count + 1))
 done < <(find "$SOURCE_DIR/rayflow/paimon" -type f -name 'paimon-flink-[0-9]*.[0-9]*-*.jar' -print0)
+
+paimon_cdc_count=0
+while IFS= read -r -d '' jar; do
+  copy_unique_jar "$jar"
+  paimon_cdc_count=$((paimon_cdc_count + 1))
+done < <(find "$SOURCE_DIR/rayflow/paimon" -type f -name 'paimon-flink-cdc-*.jar' -print0)
 
 hadoop_count=0
 while IFS= read -r -d '' jar; do
@@ -44,10 +68,14 @@ while IFS= read -r -d '' jar; do
   hadoop_count=$((hadoop_count + 1))
 done < <(find "$SOURCE_DIR/rayflow/filesystem" -type f -name 'flink-shaded-hadoop-*.jar' -print0)
 
-if [[ "$paimon_count" -ne 1 || "$hadoop_count" -ne 1 ]]; then
-  echo "Expected exactly one Paimon runtime and one shaded Hadoop JAR; found paimon=$paimon_count hadoop=$hadoop_count" >&2
+if [[ "$paimon_count" -ne 1 || "$paimon_cdc_count" -ne 1 || "$hadoop_count" -ne 1 ]]; then
+  echo "Expected exactly one Paimon runtime, one Paimon CDC and one shaded Hadoop JAR; found paimon=$paimon_count paimon_cdc=$paimon_cdc_count hadoop=$hadoop_count" >&2
   exit 1
 fi
+
+copy_jars_from_dir "$SOURCE_DIR/rayflow/cdc" 'flink-sql-connector-*-cdc-*.jar'
+copy_jars_from_dir "$SOURCE_DIR/rayflow/jdbc" 'mysql-connector-java-*.jar'
+copy_jars_from_dir "$SOURCE_DIR/rayflow/messaging" 'flink-sql-connector-kafka-*.jar'
 
 if [[ -d "$SOURCE_DIR/custom" ]]; then
   while IFS= read -r -d '' jar; do
@@ -73,11 +101,12 @@ echo ""
 echo "待复制的 JAR："
 echo "   $TARGET_LIB_DIR"
 echo ""
-echo "以下远端路径以 FLINK_HOME=/opt/flink 为例；安装目录不同时请替换。"
-echo "下一步：把该目录同步到 SQL Gateway（如独立部署）、每个 JobManager 和 TaskManager 节点："
+echo "内置 Docker Compose 会自动只读挂载该目录到 /opt/flink/lib/rayflow。"
+echo "如作业选择的是外部 Standalone 运行时，需手动同步该目录；以下远端路径以 FLINK_HOME=/opt/flink 为例，安装目录不同时请替换。"
+echo "同步到 SQL Gateway（如独立部署）、每个 JobManager 和 TaskManager 节点："
 echo "   rsync -av --delete $TARGET_LIB_DIR/ root@<主机>:/opt/flink/lib/rayflow/"
 echo ""
-echo "使用 S3 时，按外部 Flink 的部署方式启用其自带 Plugin（二选一）："
+echo "外部 Standalone 使用 S3 时，按目标 Flink 的部署方式启用其自带 Plugin（二选一）："
 echo "   官方 Docker 镜像且保留入口脚本：在 Flink 容器中增加环境变量"
 echo "   （先查看 <FLINK_HOME>/opt/，确认其中 JAR 的完整文件名）"
 echo "   environment:"
@@ -88,4 +117,4 @@ echo "   rm -rf /opt/flink/plugins/s3-fs-hadoop"
 echo "   mkdir -p /opt/flink/plugins/s3-fs-hadoop"
 echo "   cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/"
 echo ""
-echo "完成所有节点同步后，官方 Docker 重建容器，其他部署整体重启 Flink；本命令不会自动连接或修改外部机器。"
+echo "外部 Standalone 完成所有节点同步后，官方 Docker 重建容器，其他部署整体重启 Flink；本命令不会自动连接或修改外部机器。"

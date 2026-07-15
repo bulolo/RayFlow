@@ -53,7 +53,7 @@ public class BootstrapFlinkRuntimeInitializer implements ApplicationRunner {
         runtime.setKubeConfigRef(null);
         runtime.setPodTemplate(null);
         runtime.setDefaultParallelism(1);
-        runtime.setJarBaseline("RAYFLOW_MANAGED");
+        runtime.setJarBaseline("RUNTIME_MANAGED");
         runtime.setDescription("内置运行时");
 
         if (runtime.getId() == null) {

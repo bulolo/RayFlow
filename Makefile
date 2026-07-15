@@ -235,6 +235,7 @@ dev-up: check-dev-env prepare-flink-runtime
 	@echo "    - 官网门户 (Website):  http://localhost:8004 (需要使用: make dev-up-website 启动)"
 	@echo "    - 数据库 (Postgres):   localhost:5433"
 	@echo "    - 缓存数据库 (Redis):  localhost:6379"
+	@$(MAKE) --no-print-directory dev-standalone-runtime-hint
 	$(DEV_COMPOSE) up --build
 
 dev-down:
@@ -248,9 +249,15 @@ dev-build: check-dev-env
 dev-rebuild: check-dev-env prepare-flink-runtime
 	@echo "🔧 [DEV] 正在重建并后台启动 RayFlow 开发环境..."
 	$(DEV_COMPOSE) up -d --build
+	@$(MAKE) --no-print-directory dev-standalone-runtime-hint
 
 dev-restart: prepare-flink-runtime
 	$(DEV_COMPOSE) restart
+	@$(MAKE) --no-print-directory dev-standalone-runtime-hint
+
+dev-standalone-runtime-hint:
+	@echo "💡 [DEV] setup-dev 的 standalone 默认按运行时级依赖处理。"
+	@echo "   内置 Compose 会挂载 $(abspath runtime/flink/lib/rayflow)；如使用 setup-dev 登记的外部 Standalone，请同步到 SQL Gateway、JobManager 和所有 TaskManager 的 <FLINK_HOME>/lib/rayflow/，并按需启用 S3 Plugin。"
 
 dev-restart-backend:
 	$(DEV_COMPOSE) restart backend
@@ -291,22 +298,26 @@ prod-up: check-prod-env prepare-flink-runtime
 	$(PROD_COMPOSE) pull backend admin worker
 	$(PROD_COMPOSE) up -d --remove-orphans --wait
 	@echo "✅ RayFlow 生产集群已启动"
+	@$(MAKE) --no-print-directory prod-standalone-runtime-hint
 
 prod-upgrade: check-prod-env prepare-flink-runtime
 	@echo "⬆️  [PROD] 正在升级 RayFlow 生产集群..."
 	$(PROD_COMPOSE) pull backend admin worker
 	$(PROD_COMPOSE) up -d --remove-orphans --wait
 	@echo "✅ RayFlow 生产集群升级完成，所有服务已通过健康检查"
+	@$(MAKE) --no-print-directory prod-standalone-runtime-hint
 
 prod-up-build: check-prod-env prepare-flink-runtime
 	@echo "🚀 [PROD] 本地构建并启动 RayFlow 生产集群..."
 	$(PROD_COMPOSE) up -d --build --remove-orphans --wait
 	@echo "✅ RayFlow 生产集群已启动"
+	@$(MAKE) --no-print-directory prod-standalone-runtime-hint
 
 prod-rebuild: check-prod-env prepare-flink-runtime
 	@echo "🔧 [PROD] 无缓存重新构建 RayFlow 生产环境..."
 	$(PROD_COMPOSE) build --no-cache
 	$(PROD_COMPOSE) up -d --remove-orphans --wait
+	@$(MAKE) --no-print-directory prod-standalone-runtime-hint
 
 prod-down: check-prod-env
 	@echo "🛑 [PROD] 正在停止 RayFlow 生产集群..."
@@ -314,6 +325,11 @@ prod-down: check-prod-env
 
 prod-restart: check-prod-env prepare-flink-runtime
 	$(PROD_COMPOSE) restart
+	@$(MAKE) --no-print-directory prod-standalone-runtime-hint
+
+prod-standalone-runtime-hint:
+	@echo "💡 [PROD] setup-prod 的 standalone 默认按运行时级依赖处理。"
+	@echo "   如使用外部 Standalone，请将 $(abspath runtime/flink/lib/rayflow) 同步到 SQL Gateway、JobManager 和所有 TaskManager 的 <FLINK_HOME>/lib/rayflow/，并按需启用 S3 Plugin。"
 
 prod-logs: check-prod-env
 	$(PROD_COMPOSE) logs -f
@@ -523,6 +539,7 @@ setup-dev: $(call setup_env_check,$(SETUP_DEV_TARGET))
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_DEV_TARGET)) | tail -n 1); \
 	$(call setup_compose,$(SETUP_DEV_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v flink_version='"'"'$(DEFAULT_FLINK_VERSION)'"'"' -v k8s_image='"'"'$(DEFAULT_K8S_IMAGE)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(DEV_SQL)"
 	@echo "✅ [RayFlow] 开发工作空间数据已初始化 (目标: $(SETUP_DEV_TARGET))；外部 standalone 已登记为运行时级依赖处理"
+	@$(MAKE) --no-print-directory dev-standalone-runtime-hint
 
 setup-prod: $(call setup_env_check,$(SETUP_PROD_TARGET))
 	@echo "🏭 [RayFlow] 正在初始化生产工作空间、基础资源和运行时 (目标: $(SETUP_PROD_TARGET))..."
@@ -540,7 +557,8 @@ setup-prod: $(call setup_env_check,$(SETUP_PROD_TARGET))
 	fi
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_PROD_TARGET)) | tail -n 1); \
 	$(call setup_compose,$(SETUP_PROD_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v runtime_url='"'"'$(PROD_FLINK_REST_URL)'"'"' -v runtime_gateway_url='"'"'$(PROD_FLINK_SQL_GATEWAY_URL)'"'"' -v flink_version='"'"'$(PROD_FLINK_VERSION)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(PROD_SQL)"
-	@echo "✅ [RayFlow] 生产工作空间及资源已初始化 (目标: $(SETUP_PROD_TARGET))，运行时: standalone ($(PROD_FLINK_REST_URL))，SQL Gateway: $(PROD_FLINK_SQL_GATEWAY_URL)，公共 JAR: RAYFLOW_MANAGED"
+	@echo "✅ [RayFlow] 生产工作空间及资源已初始化 (目标: $(SETUP_PROD_TARGET))，运行时: standalone ($(PROD_FLINK_REST_URL))，SQL Gateway: $(PROD_FLINK_SQL_GATEWAY_URL)，依赖处理: 运行时级"
+	@$(MAKE) --no-print-directory prod-standalone-runtime-hint
 
 migrate-reset:
 	@echo "🧹 [RayFlow] Resetting dev workspace data..."

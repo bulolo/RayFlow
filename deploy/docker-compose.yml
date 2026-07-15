@@ -234,7 +234,11 @@ services:
       - |
         set -euo pipefail
         test "$$(find /opt/flink/lib/rayflow -maxdepth 1 -name 'paimon-flink-[0-9]*.[0-9]*-*.jar' | wc -l)" -eq 1
+        test "$$(find /opt/flink/lib/rayflow -maxdepth 1 -name 'paimon-flink-cdc-*.jar' | wc -l)" -eq 1
         test "$$(find /opt/flink/lib/rayflow -maxdepth 1 -name 'flink-shaded-hadoop-*.jar' | wc -l)" -eq 1
+        test "$$(find /opt/flink/lib/rayflow -maxdepth 1 -name 'flink-sql-connector-*-cdc-*.jar' | wc -l)" -ge 1
+        test "$$(find /opt/flink/lib/rayflow -maxdepth 1 -name 'flink-sql-connector-kafka-*.jar' | wc -l)" -eq 1
+        test "$$(find /opt/flink/lib/rayflow -maxdepth 1 -name 'mysql-connector-java-*.jar' | wc -l)" -eq 1
         /opt/flink/bin/jobmanager.sh start-foreground &
         /opt/flink/bin/taskmanager.sh start-foreground &
         /opt/flink/bin/sql-gateway.sh start-foreground &

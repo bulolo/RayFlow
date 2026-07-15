@@ -18,12 +18,16 @@ runtime/flink/
 └── lib/
     └── rayflow/
         ├── paimon-flink-<flink-line>-<paimon-version>.jar
+        ├── paimon-flink-cdc-<paimon-version>.jar
+        ├── flink-sql-connector-*-cdc-<version>.jar
+        ├── flink-sql-connector-kafka-<version>.jar
+        ├── mysql-connector-java-<version>.jar
         ├── flink-shaded-hadoop-2-uber-<version>.jar
         ├── <custom 管理员公共 JAR，可选>
         └── SHA256SUMS
 ```
 
-这个目录只包含 RayFlow Standalone 公共基线，不包含 CDC、Kafka、数据库驱动、Paimon Action、Paimon CDC 或作业主 JAR。
+这个目录包含 RayFlow Standalone 默认运行时级依赖，不包含 Paimon Action 或作业主 JAR。
 
 ## 外部集群目录
 
@@ -34,6 +38,10 @@ runtime/flink/
 ├── lib/
 │   └── rayflow/
 │       ├── paimon-flink-2.2-1.4.2.jar
+│       ├── paimon-flink-cdc-1.4.2.jar
+│       ├── flink-sql-connector-mysql-cdc-3.6.0-2.2.jar
+│       ├── flink-sql-connector-kafka-5.0.0-2.2.jar
+│       ├── mysql-connector-java-8.0.27.jar
 │       └── flink-shaded-hadoop-2-uber-2.8.3-10.0.jar
 └── opt/
     └── flink-s3-fs-hadoop-2.2.1.jar  # Flink 发行包自带，尚未启用
@@ -94,4 +102,4 @@ rsync -av --delete \
 
 `paimon-flink-action` 是 JAR 作业主包，应在“JAR 资源”中选择，不是附加依赖。
 
-安装完成后，在运行时配置中把“Standalone 依赖处理方式”设为匹配实际部署的选项。`make setup-dev` 创建的 `standalone` 运行时默认使用“运行时级”，表示本地 Standalone 自行处理全部依赖；`make setup-prod` 创建的 `standalone` 运行时默认使用“基准级”，表示运维已完成 RayFlow 基准依赖安装，并不表示 RayFlow 远程复制过文件。不确定时应保持“作业级”，由 RayFlow 按作业提交所选依赖。
+安装完成后，在运行时配置中把“Standalone 依赖处理方式”设为匹配实际部署的选项。`make setup-dev` 和 `make setup-prod` 创建的 `standalone` 运行时默认使用“运行时级”，表示 Standalone 自行处理全部依赖；这要求 SQL Gateway（如独立部署）、JobManager 和所有 TaskManager 已安装同一套依赖。不确定时应保持“作业级”，由 RayFlow 按作业提交所选依赖。

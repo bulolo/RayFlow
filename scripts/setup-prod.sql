@@ -265,7 +265,7 @@ WHERE NOT EXISTS (
 
 -- ------------------------------------------------------------------------------
 -- 生产 Standalone Session 运行时
--- jar_baseline=RAYFLOW_MANAGED 表示已安装 RayFlow 基准依赖，不会触发 RayFlow 远程复制文件。
+-- jar_baseline=RUNTIME_MANAGED 表示 Standalone 运行时自行处理全部依赖。
 -- ------------------------------------------------------------------------------
 
 UPDATE rf_flink_cluster
@@ -277,7 +277,7 @@ SET
   gateway_status = 'UNREACHABLE',
   status = 'RUNNING',
   flink_version = :'flink_version',
-  jar_baseline = 'RAYFLOW_MANAGED',
+  jar_baseline = 'RUNTIME_MANAGED',
   namespace_name = NULL,
   service_account = NULL,
   image = NULL,
@@ -316,7 +316,7 @@ SELECT
   'UNREACHABLE',
   'RUNNING',
   :'flink_version',
-  'RAYFLOW_MANAGED',
+  'RUNTIME_MANAGED',
   'TENANT',
   'make setup-prod 初始化的生产 Standalone Session 运行时',
   :prod_tenant_id
