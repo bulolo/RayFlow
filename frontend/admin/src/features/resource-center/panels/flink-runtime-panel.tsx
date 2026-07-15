@@ -553,6 +553,7 @@ function FlinkRuntimeFormModal({
             clusterType: value,
             deploymentMode: value === 'kubernetes' ? 'application' : 'session',
             gatewayAddress: value === 'kubernetes' ? '' : form.gatewayAddress,
+            jarBaseline: value === 'kubernetes' ? 'UNKNOWN' : (form.jarBaseline === 'UNKNOWN' ? 'RUNTIME_MANAGED' : form.jarBaseline),
             serviceExposureType: value === 'kubernetes' ? (form.serviceExposureType || 'CLUSTER_IP') : undefined,
           })}
           options={[

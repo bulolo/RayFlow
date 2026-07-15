@@ -94,4 +94,4 @@ rsync -av --delete \
 
 `paimon-flink-action` 是 JAR 作业主包，应在“JAR 资源”中选择，不是附加依赖。
 
-安装完成后，在运行时配置中把“Standalone 公共 JAR 安装状态”设为“管理员已按 RayFlow 标准安装”。`make setup-dev` 和 `make setup-prod` 创建的 `standalone` 运行时默认使用该标记；这表示运维已完成上述安装，并不表示 RayFlow 远程复制过文件。不确定时应保持“未确认”，由 RayFlow 按作业提交所选依赖。
+安装完成后，在运行时配置中把“Standalone 依赖处理方式”设为匹配实际部署的选项。`make setup-dev` 创建的 `standalone` 运行时默认使用“运行时级”，表示本地 Standalone 自行处理全部依赖；`make setup-prod` 创建的 `standalone` 运行时默认使用“基准级”，表示运维已完成 RayFlow 基准依赖安装，并不表示 RayFlow 远程复制过文件。不确定时应保持“作业级”，由 RayFlow 按作业提交所选依赖。

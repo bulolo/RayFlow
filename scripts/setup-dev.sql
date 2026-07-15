@@ -581,7 +581,7 @@ LIMIT 1
 -- 说明:
 --   系统启动会预置 PLATFORM 范围的平台运行时。
 --   以下 TENANT 范围运行时仅用于本地调试和开发数据初始化。
---   standalone 标记 RAYFLOW_MANAGED，表示运维已按文档把 RayFlow 基准依赖安装到 SQL Gateway/JM/TM。
+--   standalone 标记 RUNTIME_MANAGED，表示本地 Standalone 运行时自行处理全部依赖。
 -- ------------------------------------------------------------------------------
 
 UPDATE rf_flink_cluster
@@ -592,7 +592,7 @@ SET
   gateway_address = 'http://192.168.103.232:8083',
   status = 'UNTESTED',
   flink_version = :'flink_version',
-  jar_baseline = 'RAYFLOW_MANAGED',
+  jar_baseline = 'RUNTIME_MANAGED',
   description = '开发 Flink Runtime',
   gateway_status = 'UNREACHABLE',
   cluster_scope = 'TENANT',
@@ -624,7 +624,7 @@ SELECT
   'http://192.168.103.232:8083',
   'UNTESTED',
   :'flink_version',
-  'RAYFLOW_MANAGED',
+  'RUNTIME_MANAGED',
   '开发 Flink Runtime',
   'UNREACHABLE',
   'TENANT',

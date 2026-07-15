@@ -522,7 +522,7 @@ setup-dev: $(call setup_env_check,$(SETUP_DEV_TARGET))
 	fi
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_DEV_TARGET)) | tail -n 1); \
 	$(call setup_compose,$(SETUP_DEV_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v flink_version='"'"'$(DEFAULT_FLINK_VERSION)'"'"' -v k8s_image='"'"'$(DEFAULT_K8S_IMAGE)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(DEV_SQL)"
-	@echo "✅ [RayFlow] 开发工作空间数据已初始化 (目标: $(SETUP_DEV_TARGET))；外部 standalone 已登记为公共 JAR 已安装"
+	@echo "✅ [RayFlow] 开发工作空间数据已初始化 (目标: $(SETUP_DEV_TARGET))；外部 standalone 已登记为运行时级依赖处理"
 
 setup-prod: $(call setup_env_check,$(SETUP_PROD_TARGET))
 	@echo "🏭 [RayFlow] 正在初始化生产工作空间、基础资源和运行时 (目标: $(SETUP_PROD_TARGET))..."

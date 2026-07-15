@@ -32,7 +32,7 @@ export const emptyFlinkRuntimeForm: FlinkRuntimeRequest = {
   defaultTaskSlots: undefined,
   gatewayAddress: '',
   imagePullPolicy: 'IfNotPresent',
-  jarBaseline: 'UNKNOWN',
+  jarBaseline: 'RUNTIME_MANAGED',
   serviceExposureType: 'CLUSTER_IP',
   status: 'UNREACHABLE',
 };
