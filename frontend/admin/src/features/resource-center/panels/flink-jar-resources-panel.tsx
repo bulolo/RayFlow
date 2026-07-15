@@ -227,7 +227,7 @@ export function FlinkJarResourcesPanel() {
                       <div><strong>Flink Lib</strong>：写入 <code>/opt/flink/lib</code>，由 Flink 全局类加载器加载，适合运行时、Connector 和 JDBC 驱动。</div>
                       <div><strong>User Lib</strong>：写入 <code>/opt/flink/usrlib</code>，适合作业主 JAR 和作业级附加依赖。</div>
                       <div><strong>Plugin</strong>：写入 <code>/opt/flink/plugins/&lt;目录&gt;</code>，适合文件系统等 Flink 插件。</div>
-                      <div className="pt-1 text-slate-300">Standalone REST 使用 pipeline.jars 按作业分发；SQL Gateway 使用 ADD JAR，不会修改集群目录。内置运行时已知的基础 JAR 会自动去重。</div>
+                      <div className="pt-1 text-slate-300">Standalone 作业级使用 pipeline.jars 或 ADD JAR 随作业分发；Standalone 运行时级会统一放入 lib/rayflow，不再区分 User Lib/Flink Lib。</div>
                     </div>
                   )}
                 >
@@ -479,8 +479,8 @@ function JarLoadTargetFields({
         onValueChange={(value) => onFormChange({ ...form, loadTarget: value, pluginDirectory: value === 'PLUGIN' ? form.pluginDirectory : '' })}
         required
         options={[
-          { label: 'User Lib（作业依赖）', value: 'USER_LIB' },
-          { label: 'Flink Lib（运行依赖）', value: 'FLINK_LIB' },
+          { label: 'User Lib（作业 / K8s）', value: 'USER_LIB' },
+          { label: 'Flink Lib（运行 / K8s）', value: 'FLINK_LIB' },
           { label: 'Plugin（插件）', value: 'PLUGIN' },
         ]}
       />

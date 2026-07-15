@@ -101,6 +101,7 @@ cat <<EOF
 ✅ RayFlow Standalone 运行时级依赖已就绪
    目录: $TARGET_LIB_DIR
    JAR : $jar_count 个
+   说明: Standalone 运行时级统一进入 Flink 全局 classpath，不按 User Lib / Flink Lib 分目录。
 
 内置 Docker Compose
    自动挂载: $TARGET_LIB_DIR -> /opt/flink/lib/rayflow

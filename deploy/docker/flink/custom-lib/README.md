@@ -85,11 +85,13 @@ custom-lib/custom/experimental/my-connector.jar
 ```
 
 The Standalone runtime-managed directory contains the default Paimon, CDC, Kafka,
-MySQL driver, shaded Hadoop, and administrator-provided `custom/` jars. The S3
-filesystem plugin is enabled separately from Flink's `opt/` directory. Additional
-UDFs, business SDKs, or connectors outside this default set should be registered in
-Resource Center and selected in the job's "附加 JAR 依赖". K8s Application packages
-selected dependencies into the job image.
+MySQL driver, shaded Hadoop, and administrator-provided `custom/` jars. Runtime
+managed Standalone uses Flink's global classpath, so these default dependencies are
+all placed under `<FLINK_HOME>/lib/rayflow` and are not split by Resource Center's
+`USER_LIB` / `FLINK_LIB` load target. The S3 filesystem plugin is enabled separately
+from Flink's `opt/` directory. Additional UDFs, business SDKs, or connectors outside
+this default set should be registered in Resource Center and selected in the job's
+"附加 JAR 依赖". K8s Application packages selected dependencies into the job image.
 
 `paimon-flink-action-*` is a job main JAR and should be selected as the job JAR, not
 as an additional dependency.
