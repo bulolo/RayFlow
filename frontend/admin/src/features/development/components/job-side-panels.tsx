@@ -971,7 +971,7 @@ export function SettingsPanel({
   const dependencyUsageHint = !selectedCluster
       ? '请先选择 Flink 运行时；RayFlow 会按该运行时的依赖处理方式决定附加 JAR 是随作业提交、打入镜像，还是完全由运行时自行提供。'
       : isSelectedK8sApplicationRuntime
-      ? `K8s Application：运行时「${runtimeDisplayName}」会把选中的依赖按资源中心的“K8s 镜像目录”打入当前作业镜像。S3 Plugin 由 Flink 基础镜像提供并在构建时启用，不属于附加 JAR。`
+      ? `K8s Application：运行时「${runtimeDisplayName}」会把选中的依赖按资源中心的“K8s 打包位置”写入当前作业镜像。S3 Plugin 由 Flink 基础镜像提供并在构建时启用，不属于附加 JAR。`
       : isRuntimeManagedStandaloneRuntime
       ? `运行时级：Standalone 运行时「${runtimeDisplayName}」自行处理作业依赖，RayFlow 不会随作业提交附加 JAR。`
       : `作业级：Standalone 运行时「${runtimeDisplayName}」未声明全局依赖处理，所选依赖会随作业提交。S3 Plugin 不能作为附加 JAR，使用 S3 时请让管理员按运行时说明从 Flink 的 opt 目录启用。`;
@@ -1409,7 +1409,7 @@ export function SettingsPanel({
                       />
                       <span className="min-w-0 flex-1 truncate">{resource.resourceName}</span>
                       <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
-                        {resource.loadTarget === 'FLINK_LIB' ? 'Flink Lib' : resource.loadTarget === 'PLUGIN' ? 'Plugin' : 'User Lib'}
+                        {resource.loadTarget === 'FLINK_LIB' ? '运行时依赖' : resource.loadTarget === 'PLUGIN' ? 'Plugin' : '作业依赖'}
                       </span>
                       <span className="shrink-0 text-slate-400">{resource.resourceVersion ?? '1.0.0'}</span>
                     </label>

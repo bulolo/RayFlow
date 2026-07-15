@@ -217,21 +217,21 @@ export function FlinkJarResourcesPanel() {
               <span>版本</span>
               <span>兼容</span>
               <span className="flex items-center gap-1.5">
-                K8s 镜像目录
+                K8s 打包位置
                 <Tooltip
                   side="bottom"
                   tooltipClassName="w-80 whitespace-normal text-left leading-5"
                   content={(
                     <div className="space-y-1">
                       <div className="font-semibold text-amber-200">只用于 K8s Application 构建作业镜像。</div>
-                      <div><strong>Flink Lib</strong>：写入 <code>/opt/flink/lib</code>，进入全局 classpath，适合运行时、Connector 和 JDBC 驱动。</div>
-                      <div><strong>User Lib</strong>：写入 <code>/opt/flink/usrlib</code>，由 K8s Application 的 <code>jarURI</code> 和用户代码 classpath 使用，适合作业主 JAR、UDF 和作业专属依赖。</div>
-                      <div><strong>Plugin</strong>：写入 <code>/opt/flink/plugins/&lt;目录&gt;</code>，适合文件系统等 Flink 插件。</div>
+                      <div><strong>作业主包 / UDF / 作业依赖</strong>：写入 <code>/opt/flink/usrlib</code>，由 K8s Application 的 <code>jarURI</code> 和用户代码 classpath 使用。</div>
+                      <div><strong>运行时依赖 / Connector / JDBC</strong>：写入 <code>/opt/flink/lib</code>，进入全局 classpath。</div>
+                      <div><strong>Flink Plugin</strong>：写入 <code>/opt/flink/plugins/&lt;目录&gt;</code>，适合文件系统等 Flink 插件。</div>
                       <div className="pt-1 text-slate-300">Standalone 作业级使用 pipeline.jars 或 ADD JAR；Standalone 运行时级由运行时生成全局 classpath 视图，不按此字段落目录。</div>
                     </div>
                   )}
                 >
-                  <HelpCircle className="h-3.5 w-3.5 cursor-help text-slate-400" aria-label="K8s 镜像目录说明" />
+                  <HelpCircle className="h-3.5 w-3.5 cursor-help text-slate-400" aria-label="K8s 打包位置说明" />
                 </Tooltip>
               </span>
               <span>S3 地址</span>
@@ -305,7 +305,7 @@ export function FlinkJarResourcesPanel() {
             ['版本', selectedResource?.resourceVersion ?? '-'],
             ['作用域', selectedResource?.resourceScope === 'PLATFORM' ? '平台级' : '工作空间'],
             ['兼容 Flink', selectedResource?.compatibleFlinkVersion ?? '-'],
-            ['K8s 镜像目录', jarLoadTargetLabel(selectedResource?.loadTarget)],
+            ['K8s 打包位置', jarLoadTargetLabel(selectedResource?.loadTarget)],
             ...(selectedResource?.loadTarget === 'PLUGIN' ? [['插件目录', selectedResource.pluginDirectory ?? '-']] : []),
             ['Checksum', selectedResource?.checksum ?? '-'],
             ['S3 地址', selectedResource?.storageUri ?? '-'],
@@ -459,9 +459,9 @@ function FlinkJarFormModal({
 }
 
 function jarLoadTargetLabel(value?: string) {
-  if (value === 'FLINK_LIB') return 'Flink Lib';
+  if (value === 'FLINK_LIB') return '运行时依赖';
   if (value === 'PLUGIN') return 'Plugin';
-  return 'User Lib';
+  return '作业依赖';
 }
 
 function JarLoadTargetFields({
@@ -474,18 +474,18 @@ function JarLoadTargetFields({
   return (
     <>
       <SelectField
-        label="K8s 镜像目录"
+        label="K8s 打包位置"
         value={form.loadTarget ?? 'USER_LIB'}
         onValueChange={(value) => onFormChange({ ...form, loadTarget: value, pluginDirectory: value === 'PLUGIN' ? form.pluginDirectory : '' })}
         required
         options={[
-          { label: 'User Lib（/opt/flink/usrlib）', value: 'USER_LIB' },
-          { label: 'Flink Lib（/opt/flink/lib）', value: 'FLINK_LIB' },
-          { label: 'Plugin（/opt/flink/plugins）', value: 'PLUGIN' },
+          { label: '作业依赖（usrlib）', value: 'USER_LIB' },
+          { label: '运行时依赖（lib）', value: 'FLINK_LIB' },
+          { label: 'Plugin（plugins）', value: 'PLUGIN' },
         ]}
       />
       <div className="md:col-span-2 -mt-2 text-[11px] font-medium leading-5 text-muted-foreground">
-        仅 K8s Application 发布镜像时按该目录写入；Standalone 作业级随作业提交，运行时级由运行时生成全局 classpath 视图。
+        仅 K8s Application 构建作业镜像时使用。作业依赖包含主包、UDF 和作业专属依赖；运行时依赖包含 Connector 和 JDBC。
       </div>
       {form.loadTarget === 'PLUGIN' ? (
         <Field
