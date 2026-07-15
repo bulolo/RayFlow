@@ -93,6 +93,63 @@ class FlinkJobDependencyValidatorTest {
                 .validateStandaloneJobResources(job, cluster));
     }
 
+    @Test
+    void runtimeManagedStandaloneDistributesNoDeclaredDependencies() {
+        FlinkJarResourceService resourceService = mock(FlinkJarResourceService.class);
+        FlinkJob job = new FlinkJob();
+        job.setTenantId(1L);
+        job.setDependencyRefs("1");
+        FlinkCluster cluster = builtinRuntime();
+        cluster.setClusterName("external");
+        cluster.setClusterScope("TENANT");
+        cluster.setJarBaseline("RUNTIME_MANAGED");
+
+        assertEquals(List.of(), new FlinkJobDependencyValidator(resourceService)
+                .validateStandaloneJobResources(job, cluster));
+    }
+
+    @Test
+    void managedRuntimeDoesNotRequireSelectedPaimonBaselineJar() {
+        FlinkJarResourceService resourceService = mock(FlinkJarResourceService.class);
+        FlinkJob job = new FlinkJob();
+        job.setJobType("JAR");
+        job.setMainClass("org.apache.paimon.flink.action.FlinkActions");
+        job.setJarUri("s3://rayflow-artifacts/flink-jars/system/paimon-flink-action-1.4.2.jar");
+        job.setArgs("mysql_sync_database --warehouse s3://lakedata/rayflow-paimon");
+        job.setTenantId(1L);
+        job.setDependencyRefs("2,3,4");
+
+        FlinkJarResource paimonCdc = resource(
+                BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_RESOURCE,
+                BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_VERSION);
+        FlinkJarResource mysqlCdc = resource(
+                BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE,
+                BuiltinResourceNames.FLINK_CDC_JAR_VERSION);
+        FlinkJarResource mysqlDriver = resource(
+                BuiltinResourceNames.MYSQL_DRIVER_JAR_RESOURCE,
+                BuiltinResourceNames.MYSQL_DRIVER_JAR_VERSION);
+        when(resourceService.resolveActiveResourcesForTenant("2,3,4", 1L))
+                .thenReturn(List.of(paimonCdc, mysqlCdc, mysqlDriver));
+
+        assertEquals(List.of(paimonCdc, mysqlCdc, mysqlDriver), new FlinkJobDependencyValidator(resourceService)
+                .validateStandaloneJobResources(job, builtinRuntime()));
+    }
+
+    @Test
+    void runtimeManagedStillRejectsUnsupportedPaimonAction() {
+        FlinkJarResourceService resourceService = mock(FlinkJarResourceService.class);
+        FlinkJob job = new FlinkJob();
+        job.setJobType("JAR");
+        job.setMainClass("org.apache.paimon.flink.action.FlinkActions");
+        job.setJarUri("s3://rayflow-artifacts/flink-jars/system/paimon-flink-action-1.4.2.jar");
+        job.setArgs("mysql_sync_unknown --warehouse s3://lakedata/rayflow-paimon");
+        FlinkCluster cluster = builtinRuntime();
+        cluster.setJarBaseline("RUNTIME_MANAGED");
+
+        assertThrows(BusinessException.class, () -> new FlinkJobDependencyValidator(resourceService)
+                .validateStandaloneJobResources(job, cluster));
+    }
+
     private static FlinkCluster builtinRuntime() {
         FlinkCluster cluster = new FlinkCluster();
         cluster.setClusterName(BuiltinResourceNames.FLINK_RUNTIME);

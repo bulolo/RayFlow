@@ -37,6 +37,16 @@ class FlinkClusterRuntimePolicyTest {
         assertDoesNotThrow(() -> FlinkClusterRuntimePolicy.validateRuntimeFields(cluster));
     }
 
+    @Test
+    void standaloneKeepsRuntimeManagedDependencyMode() {
+        FlinkCluster cluster = standaloneRuntime();
+        cluster.setJarBaseline("RUNTIME_MANAGED");
+
+        FlinkClusterRuntimePolicy.normalizeRuntimeFields(cluster);
+
+        org.junit.jupiter.api.Assertions.assertEquals("RUNTIME_MANAGED", cluster.getJarBaseline());
+    }
+
     private static FlinkCluster standaloneRuntime() {
         FlinkCluster cluster = new FlinkCluster();
         cluster.setClusterType("standalone");

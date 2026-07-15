@@ -581,7 +581,7 @@ LIMIT 1
 -- 说明:
 --   系统启动会预置 PLATFORM 范围的平台运行时。
 --   以下 TENANT 范围运行时仅用于本地调试和开发数据初始化。
---   standalone 标记 RAYFLOW_MANAGED，表示运维已按文档把公共 JAR 安装到 SQL Gateway/JM/TM。
+--   standalone 标记 RAYFLOW_MANAGED，表示运维已按文档把 RayFlow 基准依赖安装到 SQL Gateway/JM/TM。
 -- ------------------------------------------------------------------------------
 
 UPDATE rf_flink_cluster

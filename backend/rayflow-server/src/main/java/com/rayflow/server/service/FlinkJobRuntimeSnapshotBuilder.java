@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobVersion;
 import com.rayflow.server.model.entity.Tenant;
@@ -17,6 +18,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -27,6 +29,7 @@ public class FlinkJobRuntimeSnapshotBuilder {
 
     private final VariableService variableService;
     private final FlinkJarResourceService flinkJarResourceService;
+    private final FlinkJobDependencyValidator dependencyValidator;
     private final TenantService tenantService;
     private final ObjectMapper objectMapper;
 
@@ -61,7 +64,7 @@ public class FlinkJobRuntimeSnapshotBuilder {
         payload.put("jarUri", job.getJarUri());
         payload.put("mainClass", job.getMainClass());
         payload.put("dependencyRefs", job.getDependencyRefs());
-        payload.put("resolvedDependencyJars", flinkJarResourceService.resolveActiveStorageUrisForTenant(job.getDependencyRefs(), job.getTenantId()));
+        payload.put("resolvedDependencyJars", resolveDependencyJars(job, cluster));
         payload.put("applicationImage", job.getApplicationImage());
         payload.put("sql", "SQL".equalsIgnoreCase(job.getJobType()) ? job.getContent() : null);
         try {
@@ -69,6 +72,15 @@ public class FlinkJobRuntimeSnapshotBuilder {
         } catch (JsonProcessingException e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业提交参数快照序列化失败");
         }
+    }
+
+    private List<String> resolveDependencyJars(FlinkJob job, FlinkCluster cluster) {
+        if ("standalone".equalsIgnoreCase(job.getExecutionMode())) {
+            return dependencyValidator.validateStandaloneJobResources(job, cluster).stream()
+                    .map(FlinkJarResource::getStorageUri)
+                    .toList();
+        }
+        return flinkJarResourceService.resolveActiveStorageUrisForTenant(job.getDependencyRefs(), job.getTenantId());
     }
 
     public FlinkJob copyJobForRuntime(FlinkJob source) {

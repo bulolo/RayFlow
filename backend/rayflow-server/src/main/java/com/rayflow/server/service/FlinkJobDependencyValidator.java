@@ -30,20 +30,29 @@ public class FlinkJobDependencyValidator {
         List<FlinkJarResource> resources = flinkJarResourceService.resolveActiveResourcesForTenant(
                 job.getDependencyRefs(), job.getTenantId());
         flinkJarResourceService.validateFlinkCompatibility(resources, flinkVersion);
-        validatePaimonAction(job, resources);
+        validatePaimonAction(job, resources, false, false);
         return resources;
     }
 
     /**
      * Resolves dependencies that must be distributed with a Standalone Session job.
-     * Platform baseline resources are already installed in a RAYFLOW_MANAGED runtime,
-     * so submitting them again would create duplicate class definitions.
+     * RUNTIME_MANAGED Standalone clusters own all dependencies, so RayFlow should not
+     * submit additional dependency JARs. RAYFLOW_MANAGED clusters only own RayFlow's
+     * baseline resources, so submitting them again would create duplicate classes.
      */
     public List<FlinkJarResource> validateStandaloneJobResources(FlinkJob job, FlinkCluster cluster) {
-        List<FlinkJarResource> resources = validate(job, cluster.getFlinkVersion());
+        if ("RUNTIME_MANAGED".equalsIgnoreCase(cluster.getJarBaseline())) {
+            validatePaimonAction(job, List.of(), true, true);
+            return List.of();
+        }
+        List<FlinkJarResource> resources = flinkJarResourceService.resolveActiveResourcesForTenant(
+                job.getDependencyRefs(), job.getTenantId());
+        flinkJarResourceService.validateFlinkCompatibility(resources, cluster.getFlinkVersion());
         if (!"RAYFLOW_MANAGED".equalsIgnoreCase(cluster.getJarBaseline())) {
+            validatePaimonAction(job, resources, false, false);
             return resources;
         }
+        validatePaimonAction(job, resources, true, false);
         return resources.stream()
                 .filter(resource -> !("PLATFORM".equalsIgnoreCase(resource.getResourceScope())
                         && FlinkJarLoadTarget.from(resource.getLoadTarget()) == FlinkJarLoadTarget.FLINK_LIB
@@ -51,7 +60,11 @@ public class FlinkJobDependencyValidator {
                 .toList();
     }
 
-    private void validatePaimonAction(FlinkJob job, List<FlinkJarResource> resources) {
+    private void validatePaimonAction(
+            FlinkJob job,
+            List<FlinkJarResource> resources,
+            boolean baselineInstalled,
+            boolean runtimeManaged) {
         if (!"JAR".equalsIgnoreCase(job.getJobType())
                 || !PAIMON_ACTION_MAIN_CLASS.equals(job.getMainClass() == null ? "" : job.getMainClass().trim())) {
             return;
@@ -61,9 +74,11 @@ public class FlinkJobDependencyValidator {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                     "Paimon Action 作业的主 JAR 必须选择 paimon-flink-action");
         }
-        require(resources,
-                BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE,
-                BuiltinResourceNames.PAIMON_FLINK_JAR_VERSION);
+        if (!baselineInstalled) {
+            require(resources,
+                    BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE,
+                    BuiltinResourceNames.PAIMON_FLINK_JAR_VERSION);
+        }
 
         String args = job.getArgs() == null ? "" : job.getArgs().trim();
         PaimonCdcActions.ConnectorDependency connector = PaimonCdcActions.resolve(args);
@@ -72,6 +87,9 @@ public class FlinkJobDependencyValidator {
                     "不支持的 Paimon CDC Action: " + PaimonCdcActions.actionName(args));
         }
         if (connector == null) {
+            return;
+        }
+        if (runtimeManaged) {
             return;
         }
         require(resources,

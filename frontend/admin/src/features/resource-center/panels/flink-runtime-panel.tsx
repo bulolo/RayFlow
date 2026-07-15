@@ -270,10 +270,12 @@ function FlinkRuntimeContent({
         ['SQL Gateway', selectedRuntime.gatewayAddress ?? '-'],
         ['Gateway 状态', selectedRuntime.gatewayStatus ?? '-'],
         [
-          '公共 JAR',
-          selectedRuntime.jarBaseline === 'RAYFLOW_MANAGED'
-            ? '管理员已按 RayFlow 标准安装'
-            : '未确认，按作业提交依赖',
+          'Standalone 依赖处理',
+          selectedRuntime.jarBaseline === 'RUNTIME_MANAGED'
+            ? '运行时级：Standalone 已内置全部依赖'
+            : selectedRuntime.jarBaseline === 'RAYFLOW_MANAGED'
+              ? '基准级：已安装 RayFlow 基准依赖'
+              : '作业级：随作业提交依赖',
         ],
       );
     }
@@ -576,26 +578,34 @@ function FlinkRuntimeFormModal({
             <Field label="SQL Gateway" value={form.gatewayAddress ?? ''} onChange={(event) => onFormChange({ ...form, gatewayAddress: event.target.value })} placeholder="http://flink-sql-gateway:8083" required error={open && !form.gatewayAddress?.trim() ? '请输入 SQL Gateway 地址' : undefined} />
             <div className="md:col-span-2">
               <SelectField
-                label="Standalone 公共 JAR 安装状态"
+                label="Standalone 依赖处理方式"
                 value={form.jarBaseline ?? 'UNKNOWN'}
                 onValueChange={(value) => onFormChange({ ...form, jarBaseline: value })}
                 options={[
-                  { label: '未确认（按作业提交依赖）', value: 'UNKNOWN' },
-                  { label: '管理员已按 RayFlow 标准安装', value: 'RAYFLOW_MANAGED' },
+                  { label: '作业级：随作业提交依赖', value: 'UNKNOWN' },
+                  { label: '基准级：已安装 RayFlow 基准依赖', value: 'RAYFLOW_MANAGED' },
+                  { label: '运行时级：Standalone 已内置全部依赖', value: 'RUNTIME_MANAGED' },
                 ]}
               />
               <div className="mt-2 space-y-3 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-3 text-[11px] leading-5 text-sky-950">
                 <div>
                   <div className="font-bold">如何选择</div>
-                  <div>尚未安装或不确定：选择“未确认”。SQL Gateway（如独立部署）、JM 和全部 TM 安装完成并重启后：选择“管理员已按 RayFlow 标准安装”。</div>
+                  <div>尚未安装或不确定：选择“作业级”。只安装 RayFlow 基准依赖：选择“基准级”。Standalone 运行时已内置 Paimon、CDC、Kafka、数据库驱动等全部依赖：选择“运行时级”。</div>
                   <div className="text-sky-800">该字段只记录安装状态，不会复制文件。</div>
                 </div>
 
-                <div className="border-t border-sky-200 pt-2">
-                  <div className="font-bold">1. 安装公共 JAR</div>
-                  <code className="mt-1 block break-all rounded bg-white/70 px-2 py-1">make prepare-flink-runtime</code>
-                  <div className="mt-1">将生成的 <code>runtime/flink/lib/rayflow/</code> 复制到 SQL Gateway（如独立部署）、JM 和全部 TM 的 <code>&lt;FLINK_HOME&gt;/lib/rayflow/</code>。</div>
-                </div>
+                {form.jarBaseline === 'RUNTIME_MANAGED' ? (
+                  <div className="border-t border-sky-200 pt-2">
+                    <div className="font-bold">1. 运行时自行处理依赖</div>
+                    <div>确认 Paimon、CDC、Kafka、数据库驱动、UDF 等作业需要的依赖已在 SQL Gateway（如独立部署）、JM 和全部 TM 上可用。</div>
+                  </div>
+                ) : (
+                  <div className="border-t border-sky-200 pt-2">
+                    <div className="font-bold">1. 安装 RayFlow 基准依赖</div>
+                    <code className="mt-1 block break-all rounded bg-white/70 px-2 py-1">make prepare-flink-runtime</code>
+                    <div className="mt-1">将生成的 <code>runtime/flink/lib/rayflow/</code> 复制到 SQL Gateway（如独立部署）、JM 和全部 TM 的 <code>&lt;FLINK_HOME&gt;/lib/rayflow/</code>。</div>
+                  </div>
+                )}
 
                 <div className="border-t border-sky-200 pt-2">
                   <div className="font-bold">2. 启用 S3 Plugin（使用 S3 时）</div>

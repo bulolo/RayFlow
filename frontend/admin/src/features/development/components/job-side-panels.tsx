@@ -937,26 +937,32 @@ export function SettingsPanel({
     () => clusterList.find((cluster) => cluster.id === draft.clusterId),
     [clusterList, draft.clusterId],
   );
-  const isManagedStandaloneRuntime = draft.executionMode === 'standalone'
+  const isRayFlowManagedStandaloneRuntime = draft.executionMode === 'standalone'
     && selectedCluster?.jarBaseline === 'RAYFLOW_MANAGED';
+  const isRuntimeManagedStandaloneRuntime = draft.executionMode === 'standalone'
+    && selectedCluster?.jarBaseline === 'RUNTIME_MANAGED';
   const isManagedBaselineResource = (resource: (typeof dependencyJarResources)[number]) =>
     resource.resourceScope === 'PLATFORM'
     && resource.loadTarget === 'FLINK_LIB'
     && (resource.resourceName === 'paimon-flink' || resource.resourceName === 'flink-shaded-hadoop-2-uber');
-  const managedBaselineResources = isManagedStandaloneRuntime
+  const managedBaselineResources = isRayFlowManagedStandaloneRuntime
     ? dependencyJarResources.filter(isManagedBaselineResource)
     : [];
-  const selectableDependencyJarResources = (isManagedStandaloneRuntime
-    ? dependencyJarResources.filter((resource) => !isManagedBaselineResource(resource))
-    : [...dependencyJarResources])
+  const selectableDependencyJarResources = (isRuntimeManagedStandaloneRuntime
+    ? []
+    : isRayFlowManagedStandaloneRuntime
+      ? dependencyJarResources.filter((resource) => !isManagedBaselineResource(resource))
+      : [...dependencyJarResources])
     .sort((left, right) =>
       Number(selectedDependencyIds.has(String(right.id)))
       - Number(selectedDependencyIds.has(String(left.id))));
   const dependencyUsageHint = draft.executionMode === 'k8s-application'
       ? 'K8s Application：选中的依赖会按“加载位置”打入当前作业镜像。S3 Plugin 由 Flink 基础镜像提供并在构建时启用，不属于附加 JAR。'
-      : isManagedStandaloneRuntime
-      ? 'Standalone 公共 JAR 已由管理员安装：RayFlow 会跳过集群已有的 Paimon、Hadoop；CDC、Kafka、数据库驱动仍按作业选择。S3 Plugin 不属于公共 JAR，使用 S3 时仍需管理员按运行时说明从 Flink 的 opt 目录启用。'
-      : 'Standalone 公共 JAR 未确认：所选依赖随作业提交。S3 Plugin 不能作为附加 JAR，使用 S3 时请让管理员按运行时说明从 Flink 的 opt 目录启用。';
+      : isRuntimeManagedStandaloneRuntime
+      ? '运行时级：Standalone 已内置全部依赖，RayFlow 不会随作业提交附加 JAR。请确认 Paimon、CDC、Kafka、数据库驱动、UDF 以及 S3 Plugin 等已在运行时侧可用。'
+      : isRayFlowManagedStandaloneRuntime
+      ? '基准级：RayFlow 基准依赖已安装到 Standalone 运行时，RayFlow 会跳过集群已有的 Paimon、Hadoop；CDC、Kafka、数据库驱动仍按作业选择。S3 Plugin 不属于基准依赖，使用 S3 时仍需管理员按运行时说明从 Flink 的 opt 目录启用。'
+      : '作业级：所选依赖随作业提交。S3 Plugin 不能作为附加 JAR，使用 S3 时请让管理员按运行时说明从 Flink 的 opt 目录启用。';
 
   function toggleDependency(resourceId: number) {
     const nextIds = new Set(selectedDependencyIds);
@@ -1000,7 +1006,7 @@ export function SettingsPanel({
   function applyPaimonCdcDependencies() {
     if (!paimonCdcPreset) return;
     const nextIds = new Set(selectedDependencyIds);
-    dependencyJarResources.forEach((resource) => {
+    selectableDependencyJarResources.forEach((resource) => {
       if (resource.id && paimonCdcPreset.resourceNames.has(resource.resourceName ?? '')) {
         nextIds.delete(String(resource.id));
       }
@@ -1336,33 +1342,36 @@ export function SettingsPanel({
           <div>
             <FieldLabelWithHelp
               label="附加 JAR 依赖"
-              content={draft.jobType === 'JAR'
-                ? '主程序 JAR 请在作业定义中选择；这里仅声明连接器、驱动和扩展依赖。S3 等 Flink 文件系统 Plugin 属于运行时能力，不在这里选择。'
-                : '这里声明 SQL 使用的连接器、驱动、Catalog 和 UDF 等依赖。S3 等 Flink 文件系统 Plugin 属于运行时能力，不在这里选择。'}
+              content={isRuntimeManagedStandaloneRuntime
+                ? '当前为运行时级依赖处理，Standalone 已内置全部依赖；RayFlow 不会从这里提交附加 JAR。'
+                : draft.jobType === 'JAR'
+                  ? '主程序 JAR 请在作业定义中选择；这里仅声明连接器、驱动和扩展依赖。S3 等 Flink 文件系统 Plugin 属于运行时能力，不在这里选择。'
+                  : '这里声明 SQL 使用的连接器、驱动、Catalog 和 UDF 等依赖。S3 等 Flink 文件系统 Plugin 属于运行时能力，不在这里选择。'}
             />
             <div className="mb-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 text-[11px] font-medium leading-5 text-sky-900">
               {dependencyUsageHint}
             </div>
-            {paimonCdcPreset ? (
+            {paimonCdcPreset && !isRuntimeManagedStandaloneRuntime ? (
                 <Button type="button" size="sm" variant="secondary" className="mb-2 h-7 text-xs" onClick={applyPaimonCdcDependencies}>
                   应用 Paimon {paimonCdcPreset.label} 依赖
                 </Button>
               ) : null}
             {managedBaselineResources.length > 0 ? (
               <div className="mb-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2">
-                <div className="text-[11px] font-bold text-emerald-900">运行时公共 JAR（自动加载，不随作业提交）</div>
+                <div className="text-[11px] font-bold text-emerald-900">运行时 RayFlow 基准依赖（自动加载，不随作业提交）</div>
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {managedBaselineResources.map((resource) => (
                     <span key={resource.id} className="rounded bg-white px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
-                      {resource.resourceName} {resource.resourceVersion ?? ''}
-                      {selectedDependencyIds.has(String(resource.id)) ? ' · 本作业使用' : ''}
+                      {resource.resourceName} {resource.resourceVersion ?? ''} · 自动加载
                     </span>
                   ))}
                 </div>
               </div>
             ) : null}
             <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border bg-white p-2">
-              {selectableDependencyJarResources.length > 0 ? (
+              {isRuntimeManagedStandaloneRuntime ? (
+                <div className="px-2 py-2 text-xs font-medium text-muted-foreground">运行时级：Standalone 已内置全部依赖，RayFlow 不提交附加 JAR</div>
+              ) : selectableDependencyJarResources.length > 0 ? (
                 selectableDependencyJarResources.map((resource) => {
                   const idValue = String(resource.id);
                   const checked = selectedDependencyIds.has(idValue);

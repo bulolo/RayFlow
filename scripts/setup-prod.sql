@@ -265,7 +265,7 @@ WHERE NOT EXISTS (
 
 -- ------------------------------------------------------------------------------
 -- 生产 Standalone Session 运行时
--- jar_baseline=RAYFLOW_MANAGED 是部署约定，不会触发 RayFlow 远程复制文件。
+-- jar_baseline=RAYFLOW_MANAGED 表示已安装 RayFlow 基准依赖，不会触发 RayFlow 远程复制文件。
 -- ------------------------------------------------------------------------------
 
 UPDATE rf_flink_cluster

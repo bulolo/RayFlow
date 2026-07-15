@@ -87,7 +87,7 @@ public class FlinkCluster {
     /** 默认 savepoint 路径 */
     private String savepointDir;
 
-    /** Standalone 公共 JAR 安装状态: UNKNOWN / RAYFLOW_MANAGED */
+    /** Standalone 依赖安装状态: UNKNOWN / RAYFLOW_MANAGED / RUNTIME_MANAGED */
     private String jarBaseline;
 
     /** 集群作用域: PLATFORM / TENANT */
