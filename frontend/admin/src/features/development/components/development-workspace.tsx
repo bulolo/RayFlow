@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
+import { PlayCircle } from 'lucide-react';
 import {
   type FlinkSqlValidateResponse,
   type FlinkJobResponse,
@@ -606,7 +607,16 @@ export function DevelopmentWorkspace({
 
   return (
     <>
-      <div className="flex h-[calc(100vh-112px)] min-h-[720px] overflow-hidden rounded-lg border border-border-subtle bg-white shadow-card max-lg:h-[760px]">
+      <div className="flex min-h-[420px] flex-col items-center justify-center rounded-lg border border-dashed border-border-subtle bg-white px-6 py-12 text-center shadow-card lg:hidden">
+        <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <PlayCircle className="h-5 w-5" />
+        </div>
+        <h2 className="mt-4 text-base font-bold text-slate-900">开发运维工作台需要更宽的屏幕</h2>
+        <p className="mt-2 max-w-sm text-sm font-medium leading-6 text-muted-foreground">
+          SQL 编辑器、作业树、运行配置和运维表格需要桌面布局。请在平板横屏或桌面浏览器中使用完整工作台。
+        </p>
+      </div>
+      <div className="hidden h-[calc(100vh-112px)] min-h-[720px] overflow-hidden rounded-lg border border-border-subtle bg-white shadow-card lg:flex">
         <aside
           className="flex shrink-0 bg-zinc-50/60"
           style={{ width: sidebarCollapsed || viewMode === 'ops' ? 56 : sidebarWidth + 56 }}
@@ -626,6 +636,7 @@ export function DevelopmentWorkspace({
               setSelectedOpsJobIds([]);
               onViewModeChange(mode);
             }}
+            onCreateJob={() => openCreateJob()}
             onRefresh={() => void handleRefreshJobs()}
             onToggle={toggleSidebar}
             opsSelectionMode={opsSelectionMode}

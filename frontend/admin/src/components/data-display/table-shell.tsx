@@ -15,7 +15,7 @@ export function TableShell({
   className?: string;
 }) {
   return (
-    <div className={cn('overflow-hidden rounded-lg border border-border/80 bg-white shadow-sm', className)}>
+    <div className={cn('overflow-x-auto rounded-lg border border-border/80 bg-white shadow-sm', className)}>
       {children}
     </div>
   );
@@ -49,8 +49,8 @@ export function TableToolbar({
   searchValue: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <label className="relative w-full max-w-sm">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <label className="relative w-full sm:max-w-sm">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input
           value={searchValue}
@@ -59,7 +59,7 @@ export function TableToolbar({
           className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
         />
       </label>
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
         {action}
       </div>
     </div>
@@ -92,8 +92,8 @@ export function TablePagination({
   const normalizedPageCount = Math.max(1, pageCount);
 
   return (
-    <div className="flex h-12 items-center justify-between border-t border-border-subtle bg-white px-4">
-      <div className="flex items-center gap-3 text-xs font-medium text-slate-500">
+    <div className="flex min-h-12 flex-col gap-2 border-t border-border-subtle bg-white px-4 py-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-500">
         <span>
           显示 {total ? start : 0}-{end} 条，共 {total} 条
         </span>

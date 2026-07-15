@@ -72,9 +72,9 @@ export function Modal({
   }
 
   const modal = (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-[4px]">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/35 p-2 backdrop-blur-[4px] sm:p-4">
       <div className={cn('flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-white shadow-[var(--shadow-modal)]', modalSizeClass[size], className)}>
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border-subtle bg-white px-6 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border-subtle bg-white px-4 py-4 sm:px-6">
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-2">
               <h2 className="truncate text-base font-bold text-foreground">{title}</h2>
@@ -86,8 +86,8 @@ export function Modal({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className={cn('min-h-0 flex-1 overflow-y-auto p-6', bodyClassName)}>{children}</div>
-        <div className="flex shrink-0 justify-end gap-2 border-t border-border-subtle bg-slate-50/80 px-6 py-4">
+        <div className={cn('min-h-0 flex-1 overflow-y-auto p-4 sm:p-6', bodyClassName)}>{children}</div>
+        <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border-subtle bg-slate-50/80 px-4 py-4 sm:px-6">
           <Button type="button" onClick={() => onOpenChange(false)} disabled={closeBlocked}>
             {cancelLabel}
           </Button>

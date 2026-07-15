@@ -189,7 +189,7 @@ export function useDevelopmentJobActions({
       setCreateOpen(false);
       toast.success(`作业「${newJob.jobName}」已创建`);
     } catch (error) {
-      toast.error(getErrorMessage(error, '创建作业失败'));
+      toast.error(getErrorMessage(error, '新建作业失败'));
     }
   }
 

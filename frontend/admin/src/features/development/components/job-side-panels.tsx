@@ -92,6 +92,28 @@ function FieldLabelWithHelp({ content, label }: { content: string; label: string
   );
 }
 
+function standaloneDependencyModeMeta(jarBaseline?: string) {
+  if (jarBaseline === 'RUNTIME_MANAGED') {
+    return {
+      label: '运行时级：Standalone 自行处理全部依赖',
+      description: '当前运行时已自行安装 Paimon、CDC、Kafka、数据库驱动、UDF、文件系统 Plugin 等全部依赖；RayFlow 不会随作业提交附加 JAR。',
+      toneClassName: 'border-emerald-200 bg-emerald-50/70 text-emerald-900',
+    };
+  }
+  if (jarBaseline === 'RAYFLOW_MANAGED') {
+    return {
+      label: '基准级：已安装 RayFlow 基准依赖',
+      description: 'RayFlow 基准 Paimon、Hadoop 依赖已安装到 Standalone 运行时；CDC、Kafka、数据库驱动、UDF 等仍按作业级附加依赖选择。',
+      toneClassName: 'border-sky-200 bg-sky-50/70 text-sky-900',
+    };
+  }
+  return {
+    label: '作业级：依赖随作业提交',
+    description: 'Standalone 未声明全局依赖处理方式；连接器、驱动、Catalog 和 UDF 等附加 JAR 需要在当前作业中选择并随作业提交。',
+    toneClassName: 'border-amber-200 bg-amber-50/70 text-amber-900',
+  };
+}
+
 function formatDateTime(value?: string) {
   return formatBackendUtcDateTime(value);
 }
@@ -937,9 +959,15 @@ export function SettingsPanel({
     () => clusterList.find((cluster) => cluster.id === draft.clusterId),
     [clusterList, draft.clusterId],
   );
-  const isRayFlowManagedStandaloneRuntime = draft.executionMode === 'standalone'
+  const isSelectedK8sApplicationRuntime = selectedCluster?.clusterType === 'kubernetes'
+    && selectedCluster?.deploymentMode === 'application';
+  const isSelectedStandaloneRuntime = Boolean(selectedCluster)
+    && !isSelectedK8sApplicationRuntime;
+  const standaloneDependencyMode = standaloneDependencyModeMeta(selectedCluster?.jarBaseline);
+  const runtimeDisplayName = selectedCluster?.clusterName || '当前运行时';
+  const isRayFlowManagedStandaloneRuntime = isSelectedStandaloneRuntime
     && selectedCluster?.jarBaseline === 'RAYFLOW_MANAGED';
-  const isRuntimeManagedStandaloneRuntime = draft.executionMode === 'standalone'
+  const isRuntimeManagedStandaloneRuntime = isSelectedStandaloneRuntime
     && selectedCluster?.jarBaseline === 'RUNTIME_MANAGED';
   const isManagedBaselineResource = (resource: (typeof dependencyJarResources)[number]) =>
     resource.resourceScope === 'PLATFORM'
@@ -956,13 +984,15 @@ export function SettingsPanel({
     .sort((left, right) =>
       Number(selectedDependencyIds.has(String(right.id)))
       - Number(selectedDependencyIds.has(String(left.id))));
-  const dependencyUsageHint = draft.executionMode === 'k8s-application'
-      ? 'K8s Application：选中的依赖会按“加载位置”打入当前作业镜像。S3 Plugin 由 Flink 基础镜像提供并在构建时启用，不属于附加 JAR。'
+  const dependencyUsageHint = !selectedCluster
+      ? '请先选择 Flink 运行时；RayFlow 会按该运行时的依赖处理方式决定附加 JAR 是随作业提交、打入镜像，还是完全由运行时自行提供。'
+      : isSelectedK8sApplicationRuntime
+      ? `K8s Application：运行时「${runtimeDisplayName}」会把选中的依赖按“加载位置”打入当前作业镜像。S3 Plugin 由 Flink 基础镜像提供并在构建时启用，不属于附加 JAR。`
       : isRuntimeManagedStandaloneRuntime
-      ? '运行时级：Standalone 已内置全部依赖，RayFlow 不会随作业提交附加 JAR。请确认 Paimon、CDC、Kafka、数据库驱动、UDF 以及 S3 Plugin 等已在运行时侧可用。'
+      ? `运行时级：Standalone 运行时「${runtimeDisplayName}」自行处理全部依赖，RayFlow 不会随作业提交附加 JAR。`
       : isRayFlowManagedStandaloneRuntime
-      ? '基准级：RayFlow 基准依赖已安装到 Standalone 运行时，RayFlow 会跳过集群已有的 Paimon、Hadoop；CDC、Kafka、数据库驱动仍按作业选择。S3 Plugin 不属于基准依赖，使用 S3 时仍需管理员按运行时说明从 Flink 的 opt 目录启用。'
-      : '作业级：所选依赖随作业提交。S3 Plugin 不能作为附加 JAR，使用 S3 时请让管理员按运行时说明从 Flink 的 opt 目录启用。';
+      ? `基准级：Standalone 运行时「${runtimeDisplayName}」已安装 RayFlow 基准依赖，RayFlow 会跳过集群已有的 Paimon、Hadoop；CDC、Kafka、数据库驱动仍按作业选择。S3 Plugin 不属于基准依赖，使用 S3 时仍需管理员按运行时说明从 Flink 的 opt 目录启用。`
+      : `作业级：Standalone 运行时「${runtimeDisplayName}」未声明全局依赖处理，所选依赖会随作业提交。S3 Plugin 不能作为附加 JAR，使用 S3 时请让管理员按运行时说明从 Flink 的 opt 目录启用。`;
 
   function toggleDependency(resourceId: number) {
     const nextIds = new Set(selectedDependencyIds);
@@ -1176,6 +1206,24 @@ export function SettingsPanel({
           required
           error={!draft.clusterId ? '请选择 Flink 运行时' : undefined}
         />
+        {draft.executionMode === 'standalone' ? (
+          <div className={`rounded-lg border px-3 py-2 text-[11px] font-medium leading-5 ${selectedCluster ? standaloneDependencyMode.toneClassName : 'border-slate-200 bg-slate-50 text-slate-600'}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold">Standalone 依赖处理方式</span>
+              <span className="shrink-0 rounded bg-white/80 px-2 py-0.5 text-[10px] font-bold">
+                {selectedCluster ? (selectedCluster.jarBaseline || 'UNKNOWN') : '未选择'}
+              </span>
+            </div>
+            <div className="mt-1">
+              {selectedCluster
+                ? `${runtimeDisplayName}：${standaloneDependencyMode.label}`
+                : '选择 Standalone 运行时后，这里会显示该运行时的依赖处理方式。'}
+            </div>
+            {selectedCluster ? (
+              <div className="mt-1 opacity-90">{standaloneDependencyMode.description}</div>
+            ) : null}
+          </div>
+        ) : null}
         <Field label="并行度" type="number" value={String(draft.parallelism ?? 1)} onChange={(event) => onChange({ ...draft, parallelism: Number(event.target.value) || 1 })} min={1} required />
         {draft.executionMode === 'k8s-application' ? (
           <div className="space-y-3 rounded-xl border border-border-subtle bg-slate-50/70 p-3">
@@ -1342,8 +1390,14 @@ export function SettingsPanel({
           <div>
             <FieldLabelWithHelp
               label="附加 JAR 依赖"
-              content={isRuntimeManagedStandaloneRuntime
-                ? '当前为运行时级依赖处理，Standalone 已内置全部依赖；RayFlow 不会从这里提交附加 JAR。'
+              content={!selectedCluster
+                ? '请先选择 Flink 运行时；这里会按运行时类型和 Standalone 依赖处理方式展示可选依赖。'
+                : isRuntimeManagedStandaloneRuntime
+                ? '当前 Standalone 运行时为运行时级依赖处理，RayFlow 不会从这里提交附加 JAR。'
+                : isRayFlowManagedStandaloneRuntime
+                  ? '当前 Standalone 运行时为基准级依赖处理；RayFlow 基准依赖由运行时提供，其他连接器、驱动和扩展依赖仍在这里选择。'
+                  : isSelectedK8sApplicationRuntime
+                    ? '当前 K8s Application 运行时会把选中的依赖打入当前作业镜像。'
                 : draft.jobType === 'JAR'
                   ? '主程序 JAR 请在作业定义中选择；这里仅声明连接器、驱动和扩展依赖。S3 等 Flink 文件系统 Plugin 属于运行时能力，不在这里选择。'
                   : '这里声明 SQL 使用的连接器、驱动、Catalog 和 UDF 等依赖。S3 等 Flink 文件系统 Plugin 属于运行时能力，不在这里选择。'}
@@ -1351,7 +1405,7 @@ export function SettingsPanel({
             <div className="mb-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 text-[11px] font-medium leading-5 text-sky-900">
               {dependencyUsageHint}
             </div>
-            {paimonCdcPreset && !isRuntimeManagedStandaloneRuntime ? (
+            {paimonCdcPreset && !isRuntimeManagedStandaloneRuntime && selectedCluster ? (
                 <Button type="button" size="sm" variant="secondary" className="mb-2 h-7 text-xs" onClick={applyPaimonCdcDependencies}>
                   应用 Paimon {paimonCdcPreset.label} 依赖
                 </Button>
@@ -1369,8 +1423,10 @@ export function SettingsPanel({
               </div>
             ) : null}
             <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border bg-white p-2">
-              {isRuntimeManagedStandaloneRuntime ? (
-                <div className="px-2 py-2 text-xs font-medium text-muted-foreground">运行时级：Standalone 已内置全部依赖，RayFlow 不提交附加 JAR</div>
+              {!selectedCluster ? (
+                <div className="px-2 py-2 text-xs font-medium text-muted-foreground">请先选择 Flink 运行时</div>
+              ) : isRuntimeManagedStandaloneRuntime ? (
+                <div className="px-2 py-2 text-xs font-medium text-muted-foreground">运行时级：Standalone 自行处理全部依赖，RayFlow 不提交附加 JAR</div>
               ) : selectableDependencyJarResources.length > 0 ? (
                 selectableDependencyJarResources.map((resource) => {
                   const idValue = String(resource.id);

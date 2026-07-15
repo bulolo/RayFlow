@@ -55,7 +55,7 @@ export function DataTable<TData>({
       />
 
       <TableShell>
-        <table className="w-full border-collapse text-left text-sm">
+        <table className="w-full min-w-[720px] border-collapse text-left text-sm">
           <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>

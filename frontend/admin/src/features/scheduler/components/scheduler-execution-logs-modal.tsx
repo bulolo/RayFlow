@@ -61,8 +61,8 @@ export function SchedulerExecutionLogsModal({
       className="h-[82vh]"
       bodyClassName="overflow-hidden p-0"
     >
-      <div className="grid h-full min-h-0 grid-cols-[320px_minmax(0,1fr)]">
-        <aside className="flex min-h-0 flex-col border-r border-border-subtle bg-slate-50/80">
+      <div className="grid h-full min-h-0 grid-rows-[minmax(0,16rem)_minmax(0,1fr)] md:grid-cols-[320px_minmax(0,1fr)] md:grid-rows-1">
+        <aside className="flex min-h-0 flex-col border-b border-border-subtle bg-slate-50/80 md:border-b-0 md:border-r">
           <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-4">
             <div className="text-sm font-bold text-slate-900">执行记录</div>
             <Button onClick={onRefresh} variant="ghost" className="h-8 px-2" disabled={loadingExecutions || !workflow}>

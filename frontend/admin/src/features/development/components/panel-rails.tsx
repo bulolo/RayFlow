@@ -8,6 +8,7 @@ import {
   History,
   Info,
   ListChecks,
+  Plus,
   RefreshCw,
   Settings2,
   Tags,
@@ -25,6 +26,7 @@ type LeftPanelTabsProps = {
   onChange: (tab: LeftPanelTab) => void;
   onOpsSelectionModeChange: (enabled: boolean) => void;
   onModeChange: (mode: DevelopmentViewMode) => void;
+  onCreateJob: () => void;
   onRefresh: () => void;
   onToggle: () => void;
   opsSelectionMode: boolean;
@@ -45,6 +47,7 @@ export function LeftPanelTabs({
   onChange,
   onOpsSelectionModeChange,
   onModeChange,
+  onCreateJob,
   onRefresh,
   onToggle,
   opsSelectionMode,
@@ -116,6 +119,16 @@ export function LeftPanelTabs({
         {viewMode === 'ops' && (
           <>
             <div className="my-1 h-px w-7 bg-slate-200" />
+            <Tooltip side="right" content="新建作业">
+              <button
+                type="button"
+                onClick={onCreateJob}
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-zinc-100 hover:text-foreground"
+                aria-label="新建作业"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </Tooltip>
             <Tooltip side="right" content="刷新">
               <button
                 type="button"

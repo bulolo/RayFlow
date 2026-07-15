@@ -12,10 +12,12 @@ import {
   Gauge,
   Github,
   LogOut,
+  Menu,
   Network,
   PlayCircle,
   UserRound,
   Waypoints,
+  X,
 } from 'lucide-react';
 import { useGetCurrentUser, useListMyTenants, useLogout } from '@/shared/api';
 import { getPlatformRoleLabel, isPlatformSuperAdmin } from '@/shared/auth/roles';
@@ -38,6 +40,7 @@ const navItems = [
 const GITHUB_REPOSITORY_URL = 'https://github.com/bulolo/RayFlow';
 
 export function Header() {
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
   const queryClient = useQueryClient();
   const pathname = usePathname();
@@ -67,6 +70,11 @@ export function Header() {
     }
   }, [myTenants.data, setTenantOptions]);
 
+  useEffect(() => {
+    setMobileOpen(false);
+    setOrgOpen(false);
+  }, [pathname]);
+
   const hasTenantAccess = tenantOptions.length > 0;
 
   const isSelected = (path: string) => {
@@ -75,8 +83,8 @@ export function Header() {
   };
 
   return (
-    <header className="glass-header border-b border-border-subtle">
-      <div className="flex h-16 items-center justify-between gap-4 px-6 lg:px-8">
+    <header className="glass-header relative z-40 border-b border-border-subtle">
+      <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-5">
           <Link href="/" className="flex shrink-0 items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-white shadow-sm">
@@ -164,7 +172,7 @@ export function Header() {
           {isPlatformSuperAdmin(user) ? (
             <Button
               onClick={() => setPlatformOpen(true)}
-              className="h-9 rounded-lg"
+              className="hidden h-9 rounded-lg sm:inline-flex"
             >
               <Building2 className="h-4 w-4" />
               平台管理
@@ -206,8 +214,79 @@ export function Header() {
               </Link>
             </Button>
           )}
+          <Tooltip content={mobileOpen ? '关闭导航' : '打开导航'} side="bottom">
+            <button
+              type="button"
+              onClick={() => setMobileOpen((open) => !open)}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-white text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 md:hidden"
+              aria-expanded={mobileOpen}
+              aria-label={mobileOpen ? '关闭导航' : '打开导航'}
+            >
+              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          </Tooltip>
         </div>
       </div>
+      {mobileOpen ? (
+        <div className="absolute left-0 right-0 top-16 border-b border-border-subtle bg-white px-4 py-3 shadow-[0_16px_32px_rgba(15,23,42,0.12)] md:hidden">
+          <nav className="grid gap-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const selected = isSelected(item.path);
+              return (
+                <Link
+                  key={item.path}
+                  href={item.path}
+                  className={cn(
+                    'flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors',
+                    selected ? 'bg-primary/10 text-primary' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="mt-3 grid gap-2 border-t border-border-subtle pt-3">
+            {hasTenantAccess ? (
+              <div className="rounded-lg border border-border-subtle bg-slate-50/70 p-2">
+                <div className="px-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">工作空间</div>
+                <div className="mt-1 grid gap-1">
+                  {tenantOptions.map((tenant) => (
+                    <button
+                      key={tenant.id}
+                      type="button"
+                      onClick={() => {
+                        void switchTenant(tenant, setSelectedTenant, queryClient);
+                        setMobileOpen(false);
+                      }}
+                      className={cn(
+                        'flex h-8 items-center rounded-md px-2 text-left text-xs font-bold transition-colors',
+                        selectedOrg === tenant.tenantName ? 'bg-white text-primary shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900',
+                      )}
+                    >
+                      {tenant.tenantName}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {isPlatformSuperAdmin(user) ? (
+              <Button
+                onClick={() => {
+                  setMobileOpen(false);
+                  setPlatformOpen(true);
+                }}
+                className="h-9 rounded-lg"
+              >
+                <Building2 className="h-4 w-4" />
+                平台管理
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </header>
   );
 }

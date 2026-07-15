@@ -62,7 +62,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     icon: Activity,
     caps: [
       { key: 'job:read', label: '查看作业', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
-      { key: 'job:create', label: '创建作业', defaults: ['ADMIN'] },
+      { key: 'job:create', label: '新建作业', defaults: ['ADMIN'] },
       { key: 'job:update', label: '编辑作业', defaults: ['ADMIN'] },
       { key: 'job:operate', label: '启停作业', desc: '启动、停止、保存点与重启', defaults: ['ADMIN'] },
       { key: 'job:delete', label: '删除作业', defaults: ['ADMIN'] },
