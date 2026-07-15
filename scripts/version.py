@@ -103,7 +103,15 @@ def set_version(version):
     ):
         print(f"✅ Updated: docker-compose.dev.yml (NEXT_PUBLIC_APP_VERSION → {v_num})")
 
-    # 5. 静态站点生产 Compose 的默认镜像 tag
+    # 5. 生产 Compose 的应用镜像默认 tag
+    if update_file(
+        'deploy/docker-compose.yml',
+        r'RAYFLOW_IMAGE_TAG:-[^}]+',
+        f'RAYFLOW_IMAGE_TAG:-{v_num}',
+    ):
+        print(f"✅ Updated: deploy/docker-compose.yml (RAYFLOW_IMAGE_TAG fallback → {v_num})")
+
+    # 6. 静态站点生产 Compose 的默认镜像 tag
     if update_file(
         'deploy/docker-compose.static.yml',
         r'RAYFLOW_STATIC_IMAGE_TAG:-[^}]+',

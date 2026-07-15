@@ -526,7 +526,7 @@ function FlinkRuntimeFormModal({
   const isKubernetesApplication = isKubernetes;
   const canSubmit = Boolean(
     form.clusterName.trim() &&
-    (isKubernetes ? form.namespaceName?.trim() && form.image?.trim() : form.address?.trim()),
+    (isKubernetes ? form.namespaceName?.trim() && form.image?.trim() : form.address?.trim() && form.gatewayAddress?.trim()),
   );
   const [k8sConfigTab, setK8sConfigTab] = useState<'kubeConfig' | 'podTemplate'>('kubeConfig');
   return (
@@ -573,7 +573,7 @@ function FlinkRuntimeFormModal({
         {!isKubernetesApplication ? (
           <>
             <Field label="REST 地址" value={form.address ?? ''} onChange={(event) => onFormChange({ ...form, address: event.target.value })} placeholder="http://flink-jobmanager:8081" required error={open && !form.address?.trim() ? '请输入 REST 地址' : undefined} />
-            <Field label="SQL Gateway" value={form.gatewayAddress ?? ''} onChange={(event) => onFormChange({ ...form, gatewayAddress: event.target.value })} placeholder="http://flink-sql-gateway:8083" />
+            <Field label="SQL Gateway" value={form.gatewayAddress ?? ''} onChange={(event) => onFormChange({ ...form, gatewayAddress: event.target.value })} placeholder="http://flink-sql-gateway:8083" required error={open && !form.gatewayAddress?.trim() ? '请输入 SQL Gateway 地址' : undefined} />
             <div className="md:col-span-2">
               <SelectField
                 label="Standalone 公共 JAR 安装状态"

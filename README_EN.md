@@ -136,12 +136,12 @@ On first startup, the backend Bootstrap uploads the RayFlow-managed Flink, Paimo
 
 ```bash
 make prod-init
-# Review image versions and configuration in deploy/.env
+# Review image registry and production secrets in deploy/.env
 make prod-up
 make setup-prod
 ```
 
-`make setup-prod` idempotently creates the `prod` workspace and its base resources, the `standalone` runtime at `http://192.168.103.230:8081`, and the `k8s` Kubernetes Application runtime using `flink` for both Namespace and ServiceAccount. For later releases, update `RAYFLOW_IMAGE_TAG` and run `make prod-upgrade`.
+`make setup-prod` idempotently creates the `prod` workspace and its base resources, the `standalone` runtime at `http://192.168.103.230:8081`, and the `k8s` Kubernetes Application runtime using `flink` for both Namespace and ServiceAccount. For later upgrades, run `make set-version v=<version>`, publish the images, then run `make prod-upgrade`.
 
 All three setup commands accept an explicit destination. By default, `setup-default` and `setup-dev` write to development PostgreSQL, while `setup-prod` writes to production PostgreSQL:
 

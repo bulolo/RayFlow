@@ -100,6 +100,9 @@ final class FlinkClusterRuntimePolicy {
         if (cluster.getAddress() == null || cluster.getAddress().isBlank()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Standalone 运行时必须填写 REST 地址");
         }
+        if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Standalone 运行时必须填写 SQL Gateway 地址");
+        }
     }
 
     static boolean sameValue(String left, String right) {

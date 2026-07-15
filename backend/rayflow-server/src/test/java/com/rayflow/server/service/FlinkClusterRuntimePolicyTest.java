@@ -1,0 +1,47 @@
+package com.rayflow.server.service;
+
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.server.model.entity.FlinkCluster;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class FlinkClusterRuntimePolicyTest {
+
+    @Test
+    void standaloneRequiresSqlGatewayAddress() {
+        FlinkCluster cluster = standaloneRuntime();
+        cluster.setGatewayAddress(null);
+
+        assertThrows(BusinessException.class, () -> FlinkClusterRuntimePolicy.validateRuntimeFields(cluster));
+    }
+
+    @Test
+    void standaloneWithRestAndSqlGatewayPassesValidation() {
+        FlinkCluster cluster = standaloneRuntime();
+
+        assertDoesNotThrow(() -> FlinkClusterRuntimePolicy.validateRuntimeFields(cluster));
+    }
+
+    @Test
+    void kubernetesRuntimeDoesNotRequireSqlGatewayAddress() {
+        FlinkCluster cluster = new FlinkCluster();
+        cluster.setClusterType("kubernetes");
+        cluster.setImage("flink:2.2.1");
+
+        FlinkClusterRuntimePolicy.normalizeRuntimeFields(cluster);
+
+        assertNull(cluster.getGatewayAddress());
+        assertDoesNotThrow(() -> FlinkClusterRuntimePolicy.validateRuntimeFields(cluster));
+    }
+
+    private static FlinkCluster standaloneRuntime() {
+        FlinkCluster cluster = new FlinkCluster();
+        cluster.setClusterType("standalone");
+        cluster.setAddress("http://flink-jobmanager:8081");
+        cluster.setGatewayAddress("http://flink-sql-gateway:8083");
+        return cluster;
+    }
+}

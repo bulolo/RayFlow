@@ -136,14 +136,13 @@ RayFlow 删除旧作业版本时会删除镜像 Manifest，但 OCI Registry 是�
 
 ## 生产部署要点
 
-执行 `make prod-init` 会生成 `deploy/.env`，并保留模板或现有配置中的数据库密码、初始化管理员密码、内置 RustFS 凭证、JWT 与加密密钥，不会自动覆盖这些值。该命令还会探测本机默认网卡 IP，将 `RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT` 更新为 `http://<本机IP>:9000`，并把 `RAYFLOW_RUSTFS_API_BIND` 设置为同一 IP，确保外部 Kubernetes Pod 可以连接 RustFS API；可用 `make prod-init AUTO_K8S_S3_ENDPOINT=0` 关闭此行为。初始化后先确认应用镜像仓库与版本：
+执行 `make prod-init` 会生成 `deploy/.env`，并保留模板或现有配置中的数据库密码、初始化管理员密码、内置 RustFS 凭证、JWT 与加密密钥，不会自动覆盖这些值。该命令还会探测本机默认网卡 IP，将 `RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT` 更新为 `http://<本机IP>:9000`，并把 `RAYFLOW_RUSTFS_API_BIND` 设置为同一 IP，确保外部 Kubernetes Pod 可以连接 RustFS API；可用 `make prod-init AUTO_K8S_S3_ENDPOINT=0` 关闭此行为。初始化后先确认应用镜像仓库：
 
 ```dotenv
 RAYFLOW_IMAGE_REGISTRY=ccr.ccs.tencentyun.com/rayflow
-RAYFLOW_IMAGE_TAG=1.0.0
 ```
 
-生产部署固定使用该版本，不使用 `latest`。确认配置并登录镜像仓库后启动：
+生产 Compose 的默认镜像 tag 写在 `deploy/docker-compose.yml` 中，并由 `make set-version` 同步更新。通常不需要在 `deploy/.env` 中设置 `RAYFLOW_IMAGE_TAG`；只有需要临时覆盖镜像版本时才手动增加。确认配置并登录镜像仓库后启动：
 
 ```bash
 make prod-up
@@ -170,7 +169,7 @@ make setup-prod \
 
 ### 生产升级
 
-升级前先备份 PostgreSQL 和 `deploy/.env`，然后把 `RAYFLOW_IMAGE_TAG` 修改为已发布且不可变的新版本：
+升级前先备份 PostgreSQL 和 `deploy/.env`。常规升级先执行 `make set-version v=<版本>` 并发布对应镜像；如果生产显式设置了 `RAYFLOW_IMAGE_TAG`，则还需要把它修改为已发布的新版本：
 
 ```bash
 docker compose --env-file deploy/.env -f deploy/docker-compose.yml \
@@ -181,7 +180,7 @@ cp deploy/.env deploy/.env.before-upgrade
 make prod-upgrade
 ```
 
-`make prod-upgrade` 会拉取锁定版本、更新容器、清理孤立服务，并等待所有健康检查通过。数据库结构由后端启动时的 Flyway 自动升级；生产环境默认不要写入开发调试数据，只有明确需要时才执行 `make setup-dev SETUP_TARGET=prod`。
+`make prod-upgrade` 会拉取配置的镜像标签、更新容器、清理孤立服务，并等待所有健康检查通过。数据库结构由后端启动时的 Flyway 自动升级；生产环境默认不要写入开发调试数据，只有明确需要时才执行 `make setup-dev SETUP_TARGET=prod`。
 
 如果生产使用外部 S3/MinIO/RustFS，可以移除 Compose 内置 RustFS 服务，但 Bucket 需要提前创建。
 
