@@ -89,7 +89,7 @@ public class FlinkClusterRequest {
     @Size(max = 512, message = "Savepoint 路径不能超过 512 字符")
     private String savepointDir;
 
-    @Pattern(regexp = "UNKNOWN|RAYFLOW_MANAGED|RUNTIME_MANAGED", message = "Standalone 依赖安装状态不合法")
+    @Pattern(regexp = "UNKNOWN|RUNTIME_MANAGED", message = "Standalone 依赖处理方式不合法")
     private String jarBaseline = "UNKNOWN";
 
     private String description;

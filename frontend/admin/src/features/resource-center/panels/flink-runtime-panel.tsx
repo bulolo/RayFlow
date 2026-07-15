@@ -273,9 +273,7 @@ function FlinkRuntimeContent({
           'Standalone 依赖处理',
           selectedRuntime.jarBaseline === 'RUNTIME_MANAGED'
             ? '运行时级：Standalone 已内置全部依赖'
-            : selectedRuntime.jarBaseline === 'RAYFLOW_MANAGED'
-              ? '基准级：已安装 RayFlow 基准依赖'
-              : '作业级：随作业提交依赖',
+            : '作业级：随作业提交依赖',
         ],
       );
     }
@@ -583,15 +581,14 @@ function FlinkRuntimeFormModal({
                 value={form.jarBaseline ?? 'UNKNOWN'}
                 onValueChange={(value) => onFormChange({ ...form, jarBaseline: value })}
                 options={[
-                  { label: '作业级：随作业提交依赖', value: 'UNKNOWN' },
-                  { label: '基准级：已安装 RayFlow 基准依赖', value: 'RAYFLOW_MANAGED' },
                   { label: '运行时级：Standalone 已内置全部依赖', value: 'RUNTIME_MANAGED' },
+                  { label: '作业级：随作业提交依赖', value: 'UNKNOWN' },
                 ]}
               />
               <div className="mt-2 space-y-3 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-3 text-[11px] leading-5 text-sky-950">
                 <div>
                   <div className="font-bold">如何选择</div>
-                  <div>尚未安装或不确定：选择“作业级”。只安装 RayFlow 基准依赖：选择“基准级”。Standalone 运行时已内置 Paimon、CDC、Kafka、数据库驱动等全部依赖：选择“运行时级”。</div>
+                  <div>Standalone 运行时已内置 Paimon、CDC、Kafka、数据库驱动等全部依赖：选择“运行时级”。尚未安装或不确定：选择“作业级”。</div>
                   <div className="text-sky-800">该字段只记录安装状态，不会复制文件。</div>
                 </div>
 
@@ -602,9 +599,8 @@ function FlinkRuntimeFormModal({
                   </div>
                 ) : (
                   <div className="border-t border-sky-200 pt-2">
-                    <div className="font-bold">1. 安装 RayFlow 基准依赖</div>
-                    <code className="mt-1 block break-all rounded bg-white/70 px-2 py-1">make prepare-flink-runtime</code>
-                    <div className="mt-1">将生成的 <code>runtime/flink/lib/rayflow/</code> 复制到 SQL Gateway（如独立部署）、JM 和全部 TM 的 <code>&lt;FLINK_HOME&gt;/lib/rayflow/</code>。</div>
+                    <div className="font-bold">1. 作业随提交依赖</div>
+                    <div>RayFlow 会按作业中选择的“附加 JAR 依赖”随作业提交；适合未统一安装 Standalone 全局依赖，或暂不确定运行时依赖状态的场景。</div>
                   </div>
                 )}
 

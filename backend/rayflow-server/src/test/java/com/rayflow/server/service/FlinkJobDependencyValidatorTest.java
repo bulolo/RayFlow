@@ -38,41 +38,6 @@ class FlinkJobDependencyValidatorTest {
     }
 
     @Test
-    void managedExternalRuntimeOnlyDeduplicatesPlatformBaselineResources() {
-        FlinkJarResourceService resourceService = mock(FlinkJarResourceService.class);
-        FlinkJob job = new FlinkJob();
-        job.setTenantId(1L);
-        job.setDependencyRefs("1,2,3,4");
-        FlinkJarResource platformLib = resource(
-                BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE,
-                BuiltinResourceNames.PAIMON_FLINK_JAR_VERSION);
-        platformLib.setResourceScope("PLATFORM");
-        platformLib.setLoadTarget("FLINK_LIB");
-        FlinkJarResource platformUserLib = resource("platform-user-lib", "1.0");
-        platformUserLib.setResourceScope("PLATFORM");
-        platformUserLib.setLoadTarget("USER_LIB");
-        FlinkJarResource tenantLib = resource("tenant-lib", "1.0");
-        tenantLib.setResourceScope("TENANT");
-        tenantLib.setLoadTarget("FLINK_LIB");
-        FlinkJarResource platformConnector = resource(
-                BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE,
-                BuiltinResourceNames.FLINK_CDC_JAR_VERSION);
-        platformConnector.setResourceScope("PLATFORM");
-        platformConnector.setLoadTarget("FLINK_LIB");
-        when(resourceService.resolveActiveResourcesForTenant("1,2,3,4", 1L))
-                .thenReturn(List.of(platformLib, platformUserLib, tenantLib, platformConnector));
-
-        FlinkCluster cluster = builtinRuntime();
-        cluster.setClusterName("external");
-        cluster.setClusterScope("TENANT");
-
-        List<FlinkJarResource> result = new FlinkJobDependencyValidator(resourceService)
-                .validateStandaloneJobResources(job, cluster);
-
-        assertEquals(List.of(platformUserLib, tenantLib, platformConnector), result);
-    }
-
-    @Test
     void externalRuntimeDistributesEveryDeclaredDependency() {
         FlinkJarResourceService resourceService = mock(FlinkJarResourceService.class);
         FlinkJob job = new FlinkJob();
@@ -109,7 +74,7 @@ class FlinkJobDependencyValidatorTest {
     }
 
     @Test
-    void managedRuntimeDoesNotRequireSelectedPaimonBaselineJar() {
+    void runtimeManagedPaimonActionSubmitsNoDeclaredDependencies() {
         FlinkJarResourceService resourceService = mock(FlinkJarResourceService.class);
         FlinkJob job = new FlinkJob();
         job.setJobType("JAR");
@@ -131,8 +96,11 @@ class FlinkJobDependencyValidatorTest {
         when(resourceService.resolveActiveResourcesForTenant("2,3,4", 1L))
                 .thenReturn(List.of(paimonCdc, mysqlCdc, mysqlDriver));
 
-        assertEquals(List.of(paimonCdc, mysqlCdc, mysqlDriver), new FlinkJobDependencyValidator(resourceService)
-                .validateStandaloneJobResources(job, builtinRuntime()));
+        FlinkCluster cluster = builtinRuntime();
+        cluster.setJarBaseline("RUNTIME_MANAGED");
+
+        assertEquals(List.of(), new FlinkJobDependencyValidator(resourceService)
+                .validateStandaloneJobResources(job, cluster));
     }
 
     @Test
@@ -155,7 +123,7 @@ class FlinkJobDependencyValidatorTest {
         cluster.setClusterName(BuiltinResourceNames.FLINK_RUNTIME);
         cluster.setClusterScope("PLATFORM");
         cluster.setFlinkVersion(BuiltinResourceNames.FLINK_VERSION);
-        cluster.setJarBaseline("RAYFLOW_MANAGED");
+        cluster.setJarBaseline("UNKNOWN");
         return cluster;
     }
 

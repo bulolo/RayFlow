@@ -7,22 +7,17 @@ import com.rayflow.server.model.constants.PaimonCdcActions;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkCluster;
-import com.rayflow.server.model.enums.FlinkJarLoadTarget;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class FlinkJobDependencyValidator {
 
     private static final String PAIMON_ACTION_MAIN_CLASS = "org.apache.paimon.flink.action.FlinkActions";
-    private static final Set<String> BUILTIN_GLOBAL_RESOURCES = Set.of(
-            BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE,
-            BuiltinResourceNames.FLINK_HADOOP_JAR_RESOURCE);
 
     private final FlinkJarResourceService flinkJarResourceService;
 
@@ -37,8 +32,8 @@ public class FlinkJobDependencyValidator {
     /**
      * Resolves dependencies that must be distributed with a Standalone Session job.
      * RUNTIME_MANAGED Standalone clusters own all dependencies, so RayFlow should not
-     * submit additional dependency JARs. RAYFLOW_MANAGED clusters only own RayFlow's
-     * baseline resources, so submitting them again would create duplicate classes.
+     * submit additional dependency JARs. Other Standalone clusters use job-level
+     * dependencies.
      */
     public List<FlinkJarResource> validateStandaloneJobResources(FlinkJob job, FlinkCluster cluster) {
         if ("RUNTIME_MANAGED".equalsIgnoreCase(cluster.getJarBaseline())) {
@@ -48,16 +43,8 @@ public class FlinkJobDependencyValidator {
         List<FlinkJarResource> resources = flinkJarResourceService.resolveActiveResourcesForTenant(
                 job.getDependencyRefs(), job.getTenantId());
         flinkJarResourceService.validateFlinkCompatibility(resources, cluster.getFlinkVersion());
-        if (!"RAYFLOW_MANAGED".equalsIgnoreCase(cluster.getJarBaseline())) {
-            validatePaimonAction(job, resources, false, false);
-            return resources;
-        }
-        validatePaimonAction(job, resources, true, false);
-        return resources.stream()
-                .filter(resource -> !("PLATFORM".equalsIgnoreCase(resource.getResourceScope())
-                        && FlinkJarLoadTarget.from(resource.getLoadTarget()) == FlinkJarLoadTarget.FLINK_LIB
-                        && BUILTIN_GLOBAL_RESOURCES.contains(resource.getResourceName())))
-                .toList();
+        validatePaimonAction(job, resources, false, false);
+        return resources;
     }
 
     private void validatePaimonAction(

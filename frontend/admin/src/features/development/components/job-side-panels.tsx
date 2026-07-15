@@ -101,14 +101,6 @@ function standaloneDependencyModeMeta(jarBaseline?: string) {
       toneClassName: 'border-emerald-200 bg-emerald-50/70 text-emerald-900',
     };
   }
-  if (jarBaseline === 'RAYFLOW_MANAGED') {
-    return {
-      label: '基准级：已安装 RayFlow 基准依赖',
-      shortLabel: '基准级',
-      description: 'RayFlow 基准 Paimon、Hadoop 依赖已安装到 Standalone 运行时；CDC、Kafka、数据库驱动、UDF 等仍按作业级附加依赖选择。',
-      toneClassName: 'border-sky-200 bg-sky-50/70 text-sky-900',
-    };
-  }
   return {
     label: '作业级：依赖随作业提交',
     shortLabel: '作业级',
@@ -968,22 +960,11 @@ export function SettingsPanel({
     && !isSelectedK8sApplicationRuntime;
   const standaloneDependencyMode = standaloneDependencyModeMeta(selectedCluster?.jarBaseline);
   const runtimeDisplayName = selectedCluster?.clusterName || '当前运行时';
-  const isRayFlowManagedStandaloneRuntime = isSelectedStandaloneRuntime
-    && selectedCluster?.jarBaseline === 'RAYFLOW_MANAGED';
   const isRuntimeManagedStandaloneRuntime = isSelectedStandaloneRuntime
     && selectedCluster?.jarBaseline === 'RUNTIME_MANAGED';
-  const isManagedBaselineResource = (resource: (typeof dependencyJarResources)[number]) =>
-    resource.resourceScope === 'PLATFORM'
-    && resource.loadTarget === 'FLINK_LIB'
-    && (resource.resourceName === 'paimon-flink' || resource.resourceName === 'flink-shaded-hadoop-2-uber');
-  const managedBaselineResources = isRayFlowManagedStandaloneRuntime
-    ? dependencyJarResources.filter(isManagedBaselineResource)
-    : [];
   const selectableDependencyJarResources = (isRuntimeManagedStandaloneRuntime
     ? []
-    : isRayFlowManagedStandaloneRuntime
-      ? dependencyJarResources.filter((resource) => !isManagedBaselineResource(resource))
-      : [...dependencyJarResources])
+    : [...dependencyJarResources])
     .sort((left, right) =>
       Number(selectedDependencyIds.has(String(right.id)))
       - Number(selectedDependencyIds.has(String(left.id))));
@@ -993,8 +974,6 @@ export function SettingsPanel({
       ? `K8s Application：运行时「${runtimeDisplayName}」会把选中的依赖按“加载位置”打入当前作业镜像。S3 Plugin 由 Flink 基础镜像提供并在构建时启用，不属于附加 JAR。`
       : isRuntimeManagedStandaloneRuntime
       ? `运行时级：Standalone 运行时「${runtimeDisplayName}」自行处理全部依赖，RayFlow 不会随作业提交附加 JAR。`
-      : isRayFlowManagedStandaloneRuntime
-      ? `基准级：Standalone 运行时「${runtimeDisplayName}」已安装 RayFlow 基准依赖，RayFlow 会跳过集群已有的 Paimon、Hadoop；CDC、Kafka、数据库驱动仍按作业选择。S3 Plugin 不属于基准依赖，使用 S3 时仍需管理员按运行时说明从 Flink 的 opt 目录启用。`
       : `作业级：Standalone 运行时「${runtimeDisplayName}」未声明全局依赖处理，所选依赖会随作业提交。S3 Plugin 不能作为附加 JAR，使用 S3 时请让管理员按运行时说明从 Flink 的 opt 目录启用。`;
 
   function toggleDependency(resourceId: number) {
@@ -1397,9 +1376,7 @@ export function SettingsPanel({
                 ? '请先选择 Flink 运行时；这里会按运行时类型和 Standalone 依赖处理方式展示可选依赖。'
                 : isRuntimeManagedStandaloneRuntime
                 ? '当前 Standalone 运行时为运行时级依赖处理，RayFlow 不会从这里提交附加 JAR。'
-                : isRayFlowManagedStandaloneRuntime
-                  ? '当前 Standalone 运行时为基准级依赖处理；RayFlow 基准依赖由运行时提供，其他连接器、驱动和扩展依赖仍在这里选择。'
-                  : isSelectedK8sApplicationRuntime
+                : isSelectedK8sApplicationRuntime
                     ? '当前 K8s Application 运行时会把选中的依赖打入当前作业镜像。'
                 : draft.jobType === 'JAR'
                   ? '主程序 JAR 请在作业定义中选择；这里仅声明连接器、驱动和扩展依赖。S3 等 Flink 文件系统 Plugin 属于运行时能力，不在这里选择。'
@@ -1413,18 +1390,6 @@ export function SettingsPanel({
                   应用 Paimon {paimonCdcPreset.label} 依赖
                 </Button>
               ) : null}
-            {managedBaselineResources.length > 0 ? (
-              <div className="mb-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2">
-                <div className="text-[11px] font-bold text-emerald-900">运行时 RayFlow 基准依赖（自动加载，不随作业提交）</div>
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  {managedBaselineResources.map((resource) => (
-                    <span key={resource.id} className="rounded bg-white px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
-                      {resource.resourceName} {resource.resourceVersion ?? ''} · 自动加载
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ) : null}
             <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border bg-white p-2">
               {!selectedCluster ? (
                 <div className="px-2 py-2 text-xs font-medium text-muted-foreground">请先选择 Flink 运行时</div>

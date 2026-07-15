@@ -95,26 +95,29 @@ fi
   fi
 )
 
-echo "✅ 已生成 RayFlow Standalone 运行时级依赖目录："
-echo "   $TARGET_LIB_DIR"
-echo ""
-echo "外部 Standalone 需要同步的目录："
-echo "   $TARGET_LIB_DIR"
-echo ""
-echo "内置 Docker Compose 会自动只读挂载该目录到 /opt/flink/lib/rayflow。"
-echo "如作业选择的是外部 Standalone 运行时，需手动同步该目录；以下远端路径以 FLINK_HOME=/opt/flink 为例，安装目录不同时请替换。"
-echo "同步到 SQL Gateway（如独立部署）、每个 JobManager 和 TaskManager 节点："
-echo "   rsync -av --delete $TARGET_LIB_DIR/ root@<主机>:/opt/flink/lib/rayflow/"
-echo ""
-echo "外部 Standalone 使用 S3 时，按目标 Flink 的部署方式启用其自带 Plugin（二选一）："
-echo "   官方 Docker 镜像且保留入口脚本：在 Flink 容器中增加环境变量"
-echo "   （先查看 <FLINK_HOME>/opt/，确认其中 JAR 的完整文件名）"
-echo "   environment:"
-echo "     ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-hadoop-${FLINK_VERSION}.jar"
-echo ""
-echo "   裸机、自建服务或自定义入口（每个节点执行）："
-echo "   rm -rf /opt/flink/plugins/s3-fs-hadoop"
-echo "   mkdir -p /opt/flink/plugins/s3-fs-hadoop"
-echo "   cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/"
-echo ""
-echo "外部 Standalone 完成所有节点同步后，官方 Docker 重建容器，其他部署整体重启 Flink；本命令不会自动连接或修改外部机器。"
+jar_count="$(find "$TARGET_LIB_DIR" -maxdepth 1 -type f -name '*.jar' | wc -l | tr -d '[:space:]')"
+cat <<EOF
+
+✅ RayFlow Standalone 运行时级依赖已就绪
+   目录: $TARGET_LIB_DIR
+   JAR : $jar_count 个
+
+内置 Docker Compose
+   自动挂载: $TARGET_LIB_DIR -> /opt/flink/lib/rayflow
+   无需手动复制。
+
+外部 Standalone
+   如果作业选择外部 Standalone 运行时，请同步到 SQL Gateway、JobManager 和所有 TaskManager：
+   rsync -av --delete $TARGET_LIB_DIR/ root@<主机>:/opt/flink/lib/rayflow/
+
+S3 Plugin
+   官方 Docker 镜像且保留入口脚本：
+     ENABLE_BUILT_IN_PLUGINS=flink-s3-fs-hadoop-${FLINK_VERSION}.jar
+
+   裸机、自建服务或自定义入口：
+     rm -rf /opt/flink/plugins/s3-fs-hadoop
+     mkdir -p /opt/flink/plugins/s3-fs-hadoop
+     cp /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/
+
+外部 Standalone 同步完成后，重建容器或整体重启 Flink。本命令不会连接或修改外部机器。
+EOF

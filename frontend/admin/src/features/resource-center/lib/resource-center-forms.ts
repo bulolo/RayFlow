@@ -154,6 +154,10 @@ function normalizeFlinkRuntimeStatus(status?: string) {
     : 'UNREACHABLE';
 }
 
+function normalizeStandaloneDependencyMode(jarBaseline?: string) {
+  return jarBaseline === 'RUNTIME_MANAGED' ? 'RUNTIME_MANAGED' : 'UNKNOWN';
+}
+
 export function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: FlinkRuntimeResponse): FlinkRuntimeRequest {
   const clusterType = form.clusterType === 'kubernetes' ? 'kubernetes' : 'standalone';
   const deploymentMode = clusterType === 'kubernetes'
@@ -173,7 +177,7 @@ export function normalizeFlinkRuntimeForm(form: FlinkRuntimeRequest, existing?: 
       ? (extractVersionFromImageTag(form.image) || '2.2.1')
       : existing?.flinkVersion,
     gatewayAddress: isK8sApp ? undefined : form.gatewayAddress?.trim() || undefined,
-    jarBaseline: isK8sApp ? 'UNKNOWN' : form.jarBaseline || 'UNKNOWN',
+    jarBaseline: isK8sApp ? 'UNKNOWN' : normalizeStandaloneDependencyMode(form.jarBaseline),
     savepointDir: form.savepointDir?.trim() || undefined,
     status: normalizeFlinkRuntimeStatus(existing?.status || form.status),
   };
@@ -215,7 +219,7 @@ export function formFromFlinkRuntime(runtime?: FlinkRuntimeResponse | null): Fli
     gatewayAddress: runtime.gatewayAddress ?? '',
     image: runtime.image ?? '',
     imagePullPolicy: runtime.imagePullPolicy ?? 'IfNotPresent',
-    jarBaseline: runtime.jarBaseline ?? 'UNKNOWN',
+    jarBaseline: normalizeStandaloneDependencyMode(runtime.jarBaseline),
     kubeConfigRef: runtime.kubeConfigRef ?? '',
     namespaceName: runtime.namespaceName ?? '',
     podTemplate: runtime.podTemplate ?? '',

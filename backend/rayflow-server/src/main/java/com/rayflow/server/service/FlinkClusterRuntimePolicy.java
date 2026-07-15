@@ -63,8 +63,7 @@ final class FlinkClusterRuntimePolicy {
             cluster.setDefaultTaskManagerMemory(null);
             cluster.setDefaultTaskManagerCpu(null);
             cluster.setDefaultTaskSlots(null);
-            if (!"RAYFLOW_MANAGED".equalsIgnoreCase(cluster.getJarBaseline())
-                    && !"RUNTIME_MANAGED".equalsIgnoreCase(cluster.getJarBaseline())) {
+            if (!"RUNTIME_MANAGED".equalsIgnoreCase(cluster.getJarBaseline())) {
                 cluster.setJarBaseline("UNKNOWN");
             }
         }

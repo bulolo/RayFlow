@@ -10441,7 +10441,7 @@
             "type": "string"
           },
           "jarBaseline": {
-            "pattern": "UNKNOWN|RAYFLOW_MANAGED|RUNTIME_MANAGED",
+            "pattern": "UNKNOWN|RUNTIME_MANAGED",
             "type": "string"
           },
           "description": {

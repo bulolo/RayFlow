@@ -556,7 +556,7 @@ export interface FlinkRuntimeRequest {
      * @maxLength 512
      */
   savepointDir?: string;
-  /** @pattern UNKNOWN|RAYFLOW_MANAGED|RUNTIME_MANAGED */
+  /** @pattern UNKNOWN|RUNTIME_MANAGED */
   jarBaseline?: string;
   description?: string;
 }
