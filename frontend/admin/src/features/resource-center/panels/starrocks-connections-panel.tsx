@@ -161,7 +161,7 @@ export function StarRocksConnectionsPanel() {
         <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-2">
             <DatabaseZap className="h-4 w-4 text-primary" />
-            <h3 className="text-base font-bold text-foreground">StarRocks</h3>
+            <h3 className="text-base font-bold text-foreground">StarRocks 仓</h3>
           </div>
           <Button size="sm" variant="primary" onClick={openCreate}>添加 StarRocks 连接</Button>
         </div>

@@ -7,8 +7,8 @@ export const resourceTabs: Array<{ icon: typeof Database; key: ConnectionTab; la
   { key: 'flink', label: 'Flink 运行时', icon: Waypoints },
   { key: 'flink-jars', label: 'Flink JAR', icon: Package },
   { key: 'fluss', label: 'Fluss 集群', icon: Network },
-  { key: 'paimon', label: 'Paimon', icon: Database },
-  { key: 'starrocks', label: 'StarRocks', icon: Server },
+  { key: 'paimon', label: 'Paimon 湖', icon: Database },
+  { key: 'starrocks', label: 'StarRocks 仓', icon: Server },
 ];
 
 export function ResourceConnectionTabs({

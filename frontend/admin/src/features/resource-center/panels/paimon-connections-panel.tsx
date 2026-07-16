@@ -167,7 +167,7 @@ export function PaimonConnectionsPanel() {
         <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-2">
             <Database className="h-4 w-4 text-primary" />
-            <h3 className="text-base font-bold text-foreground">Paimon Catalog</h3>
+            <h3 className="text-base font-bold text-foreground">Paimon 湖</h3>
           </div>
           <Button size="sm" variant="primary" onClick={openCreate}>添加 Paimon Catalog</Button>
         </div>
