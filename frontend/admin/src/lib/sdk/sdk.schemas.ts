@@ -2193,12 +2193,6 @@ export type CheckPaimonCatalog404 = { [key: string]: unknown };
 
 export type CheckPaimonCatalog500 = { [key: string]: unknown };
 
-export type MarkNotificationRecordRead400 = { [key: string]: unknown };
-
-export type MarkNotificationRecordRead404 = { [key: string]: unknown };
-
-export type MarkNotificationRecordRead500 = { [key: string]: unknown };
-
 export type MarkAllNotificationRecordsRead200 = { [key: string]: unknown };
 
 export type MarkAllNotificationRecordsRead400 = { [key: string]: unknown };
@@ -2206,6 +2200,12 @@ export type MarkAllNotificationRecordsRead400 = { [key: string]: unknown };
 export type MarkAllNotificationRecordsRead404 = { [key: string]: unknown };
 
 export type MarkAllNotificationRecordsRead500 = { [key: string]: unknown };
+
+export type MarkNotificationRecordRead400 = { [key: string]: unknown };
+
+export type MarkNotificationRecordRead404 = { [key: string]: unknown };
+
+export type MarkNotificationRecordRead500 = { [key: string]: unknown };
 
 export type ListNotificationChannelsParams = {
 isPager?: number;

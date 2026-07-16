@@ -4366,6 +4366,57 @@
         }
       }
     },
+    "/api/notifications:read-all": {
+      "post": {
+        "tags": [
+          "Notification Records"
+        ],
+        "summary": "标记全部通知已读",
+        "operationId": "markAllNotificationRecordsRead",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/notifications/{id}:read": {
       "post": {
         "tags": [
@@ -4421,57 +4472,6 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/NotificationRecordResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/notifications/read-all": {
-      "post": {
-        "tags": [
-          "Notification Records"
-        ],
-        "summary": "标记全部通知已读",
-        "operationId": "markAllNotificationRecordsRead",
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
                 }
               }
             }

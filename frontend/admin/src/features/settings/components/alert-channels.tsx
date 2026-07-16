@@ -3,19 +3,22 @@
 import { useState } from 'react';
 import { Bell, Loader2, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Badge, Button, ConfirmModal, Field, Modal, Toggle, SectionHeader } from '@/components/ui';
+import { Badge, Button, ConfirmModal, Field, Modal, Toggle, SectionHeader, Tooltip } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import {
   type NotificationChannelRequest,
   type NotificationChannelResponse,
+  type NotificationRecordResponse,
   useCreateNotificationChannel,
   useDeleteNotificationChannel,
   useListNotificationChannels,
+  useListNotificationRecords,
   useTestNotificationChannel,
   useUpdateNotificationChannel,
 } from '@/shared/api';
 import { cn } from '@/lib/utils';
 import { getErrorMessage } from '@/lib/error-message';
+import { formatBackendUtcDateTime } from '@/lib/date';
 
 type NotificationChannelType = 'feishu' | 'webhook' | 'dingtalk' | 'wecom' | 'inapp';
 
@@ -48,6 +51,23 @@ function normalizeChannelType(type?: string): NotificationChannelType {
   return type && type in CHANNEL_META ? (type as NotificationChannelType) : 'feishu';
 }
 
+function channelTypeLabel(type?: string) {
+  return CHANNEL_META[normalizeChannelType(type)].label;
+}
+
+function deliveryStatusMeta(status?: string, channelType?: string) {
+  if (status === 'FAILED') {
+    return { label: '发送失败', tone: 'danger' as const };
+  }
+  if (status === 'PENDING') {
+    return { label: '发送中', tone: 'warning' as const };
+  }
+  if (channelType === 'inapp') {
+    return { label: '已记录', tone: 'info' as const };
+  }
+  return { label: '发送成功', tone: 'success' as const };
+}
+
 function toDraft(channel: NotificationChannelResponse): DraftState {
   return {
     id: channel.id,
@@ -72,6 +92,11 @@ export function AlertChannels() {
   const channels = data?.list ?? [];
   const total = data?.pagination?.total ?? channels.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const {
+    data: deliveryRecords = [],
+    isLoading: recordsLoading,
+    refetch: refetchDeliveryRecords,
+  } = useListNotificationRecords({ limit: 100 }, { query: { refetchOnWindowFocus: false } });
   const createMut = useCreateNotificationChannel();
   const updateMut = useUpdateNotificationChannel();
   const deleteMut = useDeleteNotificationChannel();
@@ -131,7 +156,9 @@ export function AlertChannels() {
       } else {
         toast.error(`渠道「${channel.name}」测试失败`);
       }
+      await refetchDeliveryRecords();
     } catch (error) {
+      await refetchDeliveryRecords();
       toast.error(getErrorMessage(error, '测试告警渠道失败'));
     }
   }
@@ -250,6 +277,7 @@ export function AlertChannels() {
           total={total}
         />
       </TableShell>
+      <DeliveryRecordsTable loading={recordsLoading} records={deliveryRecords} />
       <Modal
         open={Boolean(draft)}
         onOpenChange={(open) => {
@@ -338,5 +366,82 @@ export function AlertChannels() {
         tone="danger"
       />
     </div>
+  );
+}
+
+function DeliveryRecordsTable({
+  loading,
+  records,
+}: {
+  loading: boolean;
+  records: NotificationRecordResponse[];
+}) {
+  return (
+    <div className="space-y-3">
+      <SectionHeader
+        title="告警投递记录"
+        description="查看最近 100 条站内通知、企业微信、钉钉、飞书和 Webhook 的发送结果。"
+      />
+      <TableShell>
+        <table className="w-full border-collapse text-left text-sm">
+          <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
+            <tr>
+              <th className="w-[170px] px-5 py-3 font-semibold">时间</th>
+              <th className="w-[180px] px-5 py-3 font-semibold">渠道</th>
+              <th className="w-[110px] px-5 py-3 font-semibold">类型</th>
+              <th className="w-[110px] px-5 py-3 font-semibold">状态</th>
+              <th className="px-5 py-3 font-semibold">内容</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border-subtle bg-white">
+            {loading ? (
+              <tr>
+                <td className="px-5 py-10 text-center text-sm font-medium text-slate-400" colSpan={5}>
+                  <Loader2 className="mx-auto h-5 w-5 animate-spin" />
+                </td>
+              </tr>
+            ) : records.length ? (
+              records.map((record) => <DeliveryRecordRow key={record.id} record={record} />)
+            ) : (
+              <TableEmpty colSpan={5} message="暂无告警投递记录" />
+            )}
+          </tbody>
+        </table>
+      </TableShell>
+    </div>
+  );
+}
+
+function DeliveryRecordRow({ record }: { record: NotificationRecordResponse }) {
+  const statusMeta = deliveryStatusMeta(record.deliveryStatus, record.channelType);
+  const statusBadge = (
+    <Badge tone={statusMeta.tone} className="text-[10px]">
+      {statusMeta.label}
+    </Badge>
+  );
+
+  return (
+    <tr className="transition-colors hover:bg-slate-50/50">
+      <td className="whitespace-nowrap px-5 py-3 text-xs font-semibold text-slate-500">
+        {formatBackendUtcDateTime(record.createdAt)}
+      </td>
+      <td className="px-5 py-3">
+        <div className="truncate text-xs font-bold text-slate-900">{record.channelName || '站内通知'}</div>
+      </td>
+      <td className="px-5 py-3">
+        <Badge className="text-[10px]">{channelTypeLabel(record.channelType)}</Badge>
+      </td>
+      <td className="px-5 py-3">
+        {record.deliveryStatus === 'FAILED' && record.deliveryError ? (
+          <Tooltip content={record.deliveryError}>
+            {statusBadge}
+          </Tooltip>
+        ) : statusBadge}
+      </td>
+      <td className="px-5 py-3">
+        <div className="line-clamp-1 text-xs font-bold text-slate-800">{record.title || '-'}</div>
+        <div className="mt-0.5 line-clamp-1 text-[11px] font-medium text-slate-500">{record.content || '-'}</div>
+      </td>
+    </tr>
   );
 }

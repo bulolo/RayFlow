@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
@@ -73,6 +73,7 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notificationsRef = useRef<HTMLDivElement | null>(null);
   const queryClient = useQueryClient();
   const pathname = usePathname();
   const { hideOpenSourceInfo, loading: brandingLoading, logoUrl, platformName, platformTagline } = usePlatformBranding();
@@ -160,6 +161,19 @@ export function Header() {
     };
     return () => source.close();
   }, [authenticated, queryClient, refetchNotifications, selectedTenantSlug, sessionHydrated]);
+
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Node && notificationsRef.current?.contains(target)) {
+        return;
+      }
+      setNotificationsOpen(false);
+    }
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [notificationsOpen]);
 
   const hasTenantAccess = tenantOptions.length > 0;
 
@@ -264,7 +278,7 @@ export function Header() {
             </div>
           ) : null}
           {sessionHydrated && authenticated ? (
-            <div className="relative">
+            <div ref={notificationsRef} className="relative">
               <Tooltip content="站内通知" side="bottom">
                 <button
                   type="button"
@@ -286,7 +300,6 @@ export function Header() {
               </Tooltip>
               {notificationsOpen ? (
                 <>
-                  <div className="fixed inset-0 z-30" onClick={() => setNotificationsOpen(false)} />
                   <div className="absolute right-0 z-40 mt-2 w-[360px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border-subtle bg-white shadow-[var(--shadow-card-hover)]">
                     <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
                       <div>

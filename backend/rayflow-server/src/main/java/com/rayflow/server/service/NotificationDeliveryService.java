@@ -32,11 +32,16 @@ public class NotificationDeliveryService {
     private final NotificationRecordService notificationRecordService;
 
     public boolean sendTestMessage(NotificationChannel channel, Map<String, String> config) {
+        String title = "[RayFlow] 通知渠道测试";
+        String content = "这是一条 RayFlow 通知渠道测试消息。";
         if ("inapp".equals(channel.getType())) {
+            notificationRecordService.recordInApp(channel, title, content);
             return true;
         }
+        NotificationRecord record = notificationRecordService.createDeliveryRecord(channel, title, content, "PENDING", null);
         String webhookUrl = config.get("webhook_url");
         if (!StringUtils.hasText(webhookUrl)) {
+            notificationRecordService.markDeliveryFailed(record, "Webhook 地址不能为空");
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Webhook 地址不能为空");
         }
 
@@ -45,12 +50,15 @@ public class NotificationDeliveryService {
             String body = buildTestPayload(channel.getType());
             HttpResponse<String> response = postJson(requestUrl, body);
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                notificationRecordService.markDeliverySucceeded(record);
                 return true;
             }
+            notificationRecordService.markDeliveryFailed(record, "HTTP Status Code: " + response.statusCode() + ", response: " + response.body());
             log.warn("Notification channel test failed: type={}, status={}, body={}",
                     channel.getType(), response.statusCode(), response.body());
             return false;
         } catch (Exception e) {
+            notificationRecordService.markDeliveryFailed(record, e.getMessage());
             log.warn("Notification channel test failed: id={}, type={}", channel.getId(), channel.getType(), e);
             return false;
         }
