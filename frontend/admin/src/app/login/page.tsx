@@ -1,19 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { LockKeyhole, UserRound, Waypoints } from 'lucide-react';
+import { LockKeyhole, UserRound } from 'lucide-react';
 import { FormEvent, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui';
 import { useLogin } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { safeLoginRedirect } from '@/shared/auth/redirect';
+import { PlatformBrandMark } from '@/features/platform/components/platform-brand-mark';
+import { usePlatformBranding } from '@/features/platform/components/platform-branding-provider';
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const submittingRef = useRef(false);
   const login = useLogin();
+  const { loading: brandingLoading, logoUrl, platformName, platformTagline } = usePlatformBranding();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,37 +43,66 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-background px-5 py-10">
       <div className="w-full max-w-5xl overflow-hidden rounded-lg border border-border-subtle bg-white shadow-[var(--shadow-modal)]">
         <div className="grid min-h-[620px] lg:grid-cols-[0.92fr_1.08fr]">
-          <section className="flex flex-col justify-between border-b border-border-subtle bg-slate-950 p-10 text-white lg:border-b-0 lg:border-r">
-            <div>
-              <Link href="/" prefetch={false} className="inline-flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary shadow-sm">
-                  <Waypoints className="h-5 w-5 text-white" />
+          <section className="flex flex-col gap-10 border-b border-border-subtle bg-slate-950 p-10 text-white lg:grid lg:min-h-[620px] lg:grid-rows-[40px_1fr_auto] lg:gap-0 lg:border-b-0 lg:border-r">
+            <Link href="/" prefetch={false} className="inline-flex w-[292px] max-w-full items-center gap-3">
+              <PlatformBrandMark
+                className="h-10 w-10"
+                iconClassName="h-5 w-5 text-white"
+                loading={brandingLoading}
+                logoUrl={logoUrl}
+                platformName={platformName}
+              />
+              <div className="min-w-0">
+                <div className="max-w-[220px] truncate text-base font-bold tracking-tight text-white">
+                  {brandingLoading ? <span aria-hidden="true" className="block h-5 w-24" /> : platformName}
                 </div>
-                <div>
-                  <div className="text-base font-bold tracking-tight text-white">RayFlow</div>
-                  <div className="label-xs mt-1 text-slate-400">数据开发治理平台</div>
+                <div className="label-xs mt-1 max-w-[240px] truncate text-slate-400">
+                  {brandingLoading ? <span aria-hidden="true" className="block h-3 w-28" /> : platformTagline}
                 </div>
-              </Link>
-              <div className="mt-16">
-                <h1 className="text-3xl font-bold tracking-tight leading-tight">登录 RayFlow 控制台</h1>
-                <p className="mt-4 max-w-sm text-sm leading-6 text-slate-300 font-medium opacity-90">
-                  RayFlow 湖仓与湖流一体流计算任务管理平台，提供流处理作业生命周期的统一调度、计算节点编排及实时数据管道管控。
-                </p>
               </div>
+            </Link>
+
+            <div className="lg:pt-16">
+              <h1 className="min-h-[72px] text-3xl font-bold tracking-tight leading-tight">
+                {brandingLoading ? <span aria-hidden="true" className="block h-9 w-64" /> : `登录 ${platformName} 控制台`}
+              </h1>
+              <p className="mt-4 min-h-[96px] max-w-sm text-sm leading-6 text-slate-300 font-medium opacity-90">
+                {brandingLoading ? (
+                  <span aria-hidden="true" className="block space-y-2">
+                    <span className="block h-4 w-full" />
+                    <span className="block h-4 w-11/12" />
+                    <span className="block h-4 w-9/12" />
+                  </span>
+                ) : (
+                  `${platformName} 湖仓与湖流一体流计算任务管理平台，提供流处理作业生命周期的统一调度、计算节点编排及实时数据管道管控。`
+                )}
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 text-xs text-slate-300 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-              <div className="rounded-lg border border-white/10 bg-white/5 p-3.5">
-                <div className="font-semibold text-white mb-0.5">湖仓一体</div>
-                <div className="text-[10px] text-slate-400 font-medium">Paimon 目录治理</div>
+            <div className="grid grid-cols-1 gap-3 text-xs text-slate-300 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="min-h-[68px] rounded-lg border border-white/10 bg-white/5 p-3.5">
+                <div className="truncate font-semibold text-white mb-0.5">湖仓一体</div>
+                <div className="truncate text-[10px] text-slate-400 font-medium">Paimon 目录治理</div>
               </div>
-              <div className="rounded-lg border border-white/10 bg-white/5 p-3.5">
-                <div className="font-semibold text-white mb-0.5">湖流一体</div>
-                <div className="text-[10px] text-slate-400 font-medium">Fluss 实时管道</div>
+              <div className="min-h-[68px] rounded-lg border border-white/10 bg-white/5 p-3.5">
+                <div className="truncate font-semibold text-white mb-0.5">湖流一体</div>
+                <div className="truncate text-[10px] text-slate-400 font-medium">Fluss 实时管道</div>
               </div>
-              <div className="rounded-lg border border-white/10 bg-white/5 p-3.5">
-                <div className="font-semibold text-white mb-0.5">极速作业</div>
-                <div className="text-[10px] text-slate-400 font-medium">Flink 调度计算</div>
+              <div className="min-h-[68px] rounded-lg border border-white/10 bg-white/5 p-3.5">
+                <div className="truncate font-semibold text-white mb-0.5">OLAP 分析</div>
+                <div className="truncate text-[10px] text-slate-400 font-medium">StarRocks 加速</div>
+              </div>
+              <div className="min-h-[68px] rounded-lg border border-white/10 bg-white/5 p-3.5">
+                <div className="truncate font-semibold text-white mb-0.5">云原生部署</div>
+                <div className="truncate text-[10px] text-slate-400 font-medium">K8s 应用编排</div>
+              </div>
+              <div className="min-h-[68px] rounded-lg border border-white/10 bg-white/5 p-3.5">
+                <div className="truncate font-semibold text-white mb-0.5">流批计算</div>
+                <div className="truncate text-[10px] text-slate-400 font-medium">Flink 作业治理</div>
+              </div>
+              <div className="min-h-[68px] rounded-lg border border-white/10 bg-white/5 p-3.5">
+                <div className="truncate font-semibold text-white mb-0.5">任务编排</div>
+                <div className="truncate text-[10px] text-slate-400 font-medium">批任务周期调度</div>
               </div>
             </div>
           </section>
@@ -81,7 +113,9 @@ export default function LoginPage() {
             <div className="w-full max-w-sm my-auto space-y-7">
               <div>
                 <h2 className="text-2xl font-bold text-slate-900 tracking-tight">账号登录</h2>
-                <p className="mt-2 text-xs font-semibold text-slate-400">使用 RayFlow 账号登录控制台。</p>
+                <p className="mt-2 min-h-4 text-xs font-semibold text-slate-400">
+                  {brandingLoading ? <span aria-hidden="true" className="block h-4 w-40" /> : `使用 ${platformName} 账号登录控制台。`}
+                </p>
               </div>
 
               <form className="space-y-4" onSubmit={handleSubmit}>
@@ -131,8 +165,14 @@ export default function LoginPage() {
               </form>
             </div>
 
-            <div className="text-center text-[10px] font-semibold text-slate-400 pt-4">
-              <span>© 2026 RayFlow Team · 湖仓与湖流一体化计算平台</span>
+            <div className="min-h-7 pt-4 text-center text-[10px] font-semibold text-slate-400">
+              <span>
+                {brandingLoading ? (
+                  <span aria-hidden="true" className="block h-3 w-64" />
+                ) : (
+                  `© 2026 ${platformName} Team · 湖仓与湖流一体化计算平台`
+                )}
+              </span>
             </div>
           </section>
         </div>

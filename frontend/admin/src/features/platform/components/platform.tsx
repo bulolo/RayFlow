@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Building2, FileCode2, HardDrive, Info, Server, ShieldCheck } from 'lucide-react';
+import { Building2, FileCode2, HardDrive, Info, Paintbrush, Server, ShieldCheck } from 'lucide-react';
+import { PlatformGlobalConfig } from './platform-global-config';
 import { PlatformJobTemplates } from './platform-job-templates';
 import { PlatformObjectStorage } from './platform-object-storage';
 import { PlatformRuntimes } from './platform-runtimes';
@@ -10,7 +11,7 @@ import { Tenants } from './tenants';
 import { useUIStore } from '@/stores/ui-store';
 import { SettingsShell, type SettingsTab } from '@/components/layout/settings-shell';
 
-type PlatformTabKey = 'system' | 'tenants' | 'clusters' | 'jobTemplates' | 'objectStorage';
+type PlatformTabKey = 'system' | 'settings' | 'tenants' | 'clusters' | 'jobTemplates' | 'objectStorage';
 
 const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
   {
@@ -19,6 +20,13 @@ const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
     description: '版本、健康状态与运行环境',
     group: '系统',
     icon: Info,
+  },
+  {
+    key: 'settings',
+    label: '全局配置',
+    description: '品牌外观与平台展示',
+    group: '系统',
+    icon: Paintbrush,
   },
   {
     key: 'tenants',
@@ -67,6 +75,7 @@ export function Platform() {
       tabs={platformTabs}
     >
       {activeTab === 'system' && <PlatformSystemInfo />}
+      {activeTab === 'settings' && <PlatformGlobalConfig />}
       {activeTab === 'tenants' && <Tenants />}
       {activeTab === 'clusters' && <PlatformRuntimes />}
       {activeTab === 'jobTemplates' && <PlatformJobTemplates />}

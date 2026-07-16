@@ -1,0 +1,77 @@
+package com.rayflow.server.service;
+
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.mapper.PlatformSettingsMapper;
+import com.rayflow.server.model.entity.PlatformSettings;
+import com.rayflow.server.model.request.system.PlatformSettingsRequest;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+@Service
+@RequiredArgsConstructor
+public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper, PlatformSettings> {
+
+    private static final int SETTINGS_ID = 1;
+    private static final String DEFAULT_PLATFORM_NAME = "RayFlow";
+    private static final String DEFAULT_PLATFORM_TAGLINE = "数据开发治理平台";
+
+    private final TenantAccessService tenantAccessService;
+
+    public PlatformSettings getSettings() {
+        PlatformSettings settings = getById(SETTINGS_ID);
+        if (settings != null) {
+            normalizeDefaults(settings);
+            return settings;
+        }
+        PlatformSettings defaults = new PlatformSettings();
+        defaults.setId(SETTINGS_ID);
+        defaults.setPlatformName(DEFAULT_PLATFORM_NAME);
+        defaults.setPlatformTagline(DEFAULT_PLATFORM_TAGLINE);
+        defaults.setLogoUrl("");
+        save(defaults);
+        return defaults;
+    }
+
+    public PlatformSettings updateSettings(PlatformSettingsRequest request) {
+        tenantAccessService.requirePlatformAdmin();
+        PlatformSettings settings = getSettings();
+        settings.setPlatformName(requireText(request.getPlatformName(), "平台名称不能为空"));
+        settings.setPlatformTagline(requireText(request.getPlatformTagline(), "平台副标题不能为空"));
+        settings.setLogoUrl(normalizeLogoUrl(request.getLogoUrl()));
+        updateById(settings);
+        return getSettings();
+    }
+
+    private static void normalizeDefaults(PlatformSettings settings) {
+        if (!StringUtils.hasText(settings.getPlatformName())) {
+            settings.setPlatformName(DEFAULT_PLATFORM_NAME);
+        }
+        if (!StringUtils.hasText(settings.getPlatformTagline())) {
+            settings.setPlatformTagline(DEFAULT_PLATFORM_TAGLINE);
+        }
+        if (settings.getLogoUrl() == null) {
+            settings.setLogoUrl("");
+        }
+    }
+
+    private static String requireText(String value, String message) {
+        if (!StringUtils.hasText(value)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
+        }
+        return value.trim();
+    }
+
+    private static String normalizeLogoUrl(String value) {
+        if (!StringUtils.hasText(value)) {
+            return "";
+        }
+        String trimmed = value.trim();
+        if (!(trimmed.startsWith("/") || trimmed.startsWith("http://") || trimmed.startsWith("https://"))) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Logo URL 必须以 /、http:// 或 https:// 开头");
+        }
+        return trimmed;
+    }
+}

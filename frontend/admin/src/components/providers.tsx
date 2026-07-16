@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { toast, Toaster } from 'sonner';
 import { ApiError } from '@/shared/api/client';
 import { getErrorMessage } from '@/lib/error-message';
+import { PlatformBrandingProvider } from '@/features/platform/components/platform-branding-provider';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -38,7 +39,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {children}
+      <PlatformBrandingProvider>{children}</PlatformBrandingProvider>
       <Toaster position="top-right" richColors />
     </QueryClientProvider>
   );

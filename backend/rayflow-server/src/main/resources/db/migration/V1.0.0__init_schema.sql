@@ -55,6 +55,16 @@ CREATE TABLE IF NOT EXISTS rf_notification_channel (
     deleted         INT          NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS rf_platform_settings (
+    id                  INTEGER PRIMARY KEY DEFAULT 1,
+    platform_name       VARCHAR(128) NOT NULL DEFAULT 'RayFlow',
+    platform_tagline    VARCHAR(256) NOT NULL DEFAULT '数据开发治理平台',
+    logo_url            VARCHAR(1024) NOT NULL DEFAULT '',
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_rf_platform_settings_singleton CHECK (id = 1)
+);
+
 CREATE TABLE IF NOT EXISTS rf_flink_cluster (
     id                  BIGSERIAL PRIMARY KEY,
     cluster_name        VARCHAR(128) NOT NULL,
@@ -520,16 +530,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_job_template_category_name
     ON rf_flink_job_template(template_category, template_name)
     WHERE deleted = 0;
 
-UPDATE rf_flink_cluster
-SET
-    default_job_manager_memory = COALESCE(default_job_manager_memory, '1024m'),
-    default_job_manager_cpu = COALESCE(default_job_manager_cpu, 1),
-    default_task_manager_memory = COALESCE(default_task_manager_memory, '1024m'),
-    default_task_manager_cpu = COALESCE(default_task_manager_cpu, 1),
-    default_task_slots = COALESCE(default_task_slots, 1)
-WHERE cluster_type = 'kubernetes'
-  AND deployment_mode = 'application'
-  AND deleted = 0;
+INSERT INTO rf_platform_settings (id)
+VALUES (1)
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO rf_flink_job_template (
     template_name,

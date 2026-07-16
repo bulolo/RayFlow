@@ -16,7 +16,6 @@ import {
   Network,
   PlayCircle,
   UserRound,
-  Waypoints,
   X,
 } from 'lucide-react';
 import { useGetCurrentUser, useListMyTenants, useLogout } from '@/shared/api';
@@ -24,10 +23,12 @@ import { getPlatformRoleLabel, isPlatformSuperAdmin } from '@/shared/auth/roles'
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
 import { useUIStore } from '@/stores/ui-store';
-import { APP_NAME, APP_VERSION } from '@/lib/config/app';
+import { APP_VERSION } from '@/lib/config/app';
 import { cn } from '@/lib/utils';
 import { switchTenant } from '@/shared/tenant/switch-tenant';
 import { Button, Tooltip } from '@/components/ui';
+import { PlatformBrandMark } from '@/features/platform/components/platform-brand-mark';
+import { usePlatformBranding } from '@/features/platform/components/platform-branding-provider';
 
 const navItems = [
   { label: '总览', path: '/', icon: Gauge },
@@ -44,6 +45,7 @@ export function Header() {
   const [orgOpen, setOrgOpen] = useState(false);
   const queryClient = useQueryClient();
   const pathname = usePathname();
+  const { loading: brandingLoading, logoUrl, platformName, platformTagline } = usePlatformBranding();
 
   const setPlatformOpen = useUIStore((state) => state.setPlatformOpen);
   const { selectedOrg, setSelectedTenant, setTenantOptions, tenantOptions, hydrateTenantSelection } = useTenantStore();
@@ -86,13 +88,24 @@ export function Header() {
     <header className="glass-header relative z-40 border-b border-border-subtle">
       <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-5">
-          <Link href="/" className="flex shrink-0 items-center gap-3" onClick={closeNavigationMenus}>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-white shadow-sm">
-              <Waypoints className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="text-base font-bold tracking-tight text-slate-900">{APP_NAME}</div>
-              <div className="text-[10px] font-bold text-slate-400">数据开发治理平台</div>
+          <Link
+            href="/"
+            className="flex w-[220px] shrink-0 items-center gap-3"
+            onClick={closeNavigationMenus}
+          >
+            <PlatformBrandMark
+              className="h-9 w-9"
+              loading={brandingLoading}
+              logoUrl={logoUrl}
+              platformName={platformName}
+            />
+            <div className="min-w-0">
+              <div className="max-w-[160px] truncate text-base font-bold tracking-tight text-slate-900">
+                {brandingLoading ? <span aria-hidden="true" className="block h-5 w-24" /> : platformName}
+              </div>
+              <div className="max-w-[180px] truncate text-[10px] font-bold text-slate-400">
+                {brandingLoading ? <span aria-hidden="true" className="block h-3 w-28" /> : platformTagline}
+              </div>
             </div>
           </Link>
 
