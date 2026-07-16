@@ -132,8 +132,17 @@ export function SettingsShell<T extends string>({
   if (typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/30 p-2 backdrop-blur-[4px] sm:p-4">
-      <div className="h-[min(85vh,760px)] min-h-0 w-[1200px] max-w-[96vw]">{content}</div>
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/30 p-2 backdrop-blur-[4px] sm:p-4"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onOpenChange?.(false);
+        }
+      }}
+    >
+      <div className="h-[min(85vh,760px)] min-h-0 w-[1200px] max-w-[96vw]" onMouseDown={(event) => event.stopPropagation()}>
+        {content}
+      </div>
     </div>,
     document.body,
   );

@@ -72,8 +72,18 @@ export function Modal({
   }
 
   const modal = (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/35 p-2 backdrop-blur-[4px] sm:p-4">
-      <div className={cn('flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-white shadow-[var(--shadow-modal)]', modalSizeClass[size], className)}>
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/35 p-2 backdrop-blur-[4px] sm:p-4"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !closeBlocked) {
+          onOpenChange(false);
+        }
+      }}
+    >
+      <div
+        className={cn('flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-white shadow-[var(--shadow-modal)]', modalSizeClass[size], className)}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border-subtle bg-white px-4 py-4 sm:px-6">
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-2">
