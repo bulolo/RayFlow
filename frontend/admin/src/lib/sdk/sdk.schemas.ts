@@ -317,12 +317,14 @@ export interface PlatformSettingsRequest {
      * @maxLength 1024
      */
   logoUrl?: string;
+  hideOpenSourceInfo?: boolean;
 }
 
 export interface PlatformSettingsResponse {
   platformName?: string;
   platformTagline?: string;
   logoUrl?: string;
+  hideOpenSourceInfo?: boolean;
   updatedAt?: string;
 }
 
@@ -821,6 +823,19 @@ export interface SchedulerVersionResponse {
   versionNo?: number;
   versionName?: string;
   remark?: string;
+  createdAt?: string;
+}
+
+export interface NotificationRecordResponse {
+  id?: number;
+  title?: string;
+  content?: string;
+  channelId?: number;
+  channelName?: string;
+  channelType?: string;
+  deliveryStatus?: string;
+  deliveryError?: string;
+  readAt?: string;
   createdAt?: string;
 }
 
@@ -1457,17 +1472,6 @@ export interface PaimonTableDefinitionResponse {
   numBuckets?: number;
   options?: PaimonTableDefinitionResponseOptions;
   createTableSql?: string;
-}
-
-export interface NotificationRecordResponse {
-  id?: number;
-  title?: string;
-  content?: string;
-  channelId?: number;
-  channelName?: string;
-  channelType?: string;
-  readAt?: string;
-  createdAt?: string;
 }
 
 export interface PageResponseNotificationChannelResponse {
@@ -2188,6 +2192,20 @@ export type CheckPaimonCatalog400 = { [key: string]: unknown };
 export type CheckPaimonCatalog404 = { [key: string]: unknown };
 
 export type CheckPaimonCatalog500 = { [key: string]: unknown };
+
+export type MarkNotificationRecordRead400 = { [key: string]: unknown };
+
+export type MarkNotificationRecordRead404 = { [key: string]: unknown };
+
+export type MarkNotificationRecordRead500 = { [key: string]: unknown };
+
+export type MarkAllNotificationRecordsRead200 = { [key: string]: unknown };
+
+export type MarkAllNotificationRecordsRead400 = { [key: string]: unknown };
+
+export type MarkAllNotificationRecordsRead404 = { [key: string]: unknown };
+
+export type MarkAllNotificationRecordsRead500 = { [key: string]: unknown };
 
 export type ListNotificationChannelsParams = {
 isPager?: number;

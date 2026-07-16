@@ -27,6 +27,8 @@ import {
   useListMyTenants,
   useListNotificationRecords,
   useLogout,
+  useMarkAllNotificationRecordsRead,
+  useMarkNotificationRecordRead,
 } from '@/shared/api';
 import { getPlatformRoleLabel, isPlatformSuperAdmin } from '@/shared/auth/roles';
 import { useAuthStore } from '@/stores/auth-store';
@@ -51,20 +53,20 @@ const navItems = [
 
 const GITHUB_REPOSITORY_URL = 'https://github.com/bulolo/RayFlow';
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
+const NOTIFICATION_LIST_PARAMS = { limit: 20 };
+const NOTIFICATIONS_QUERY_KEY = getListNotificationRecordsQueryKey(NOTIFICATION_LIST_PARAMS);
 
-type NotificationWithDelivery = NotificationRecordResponse & {
-  deliveryStatus?: string;
-  deliveryError?: string;
-};
-
-function deliveryStatusMeta(status?: string) {
+function deliveryStatusMeta(status?: string, channelType?: string) {
   if (status === 'FAILED') {
-    return { label: '投递失败', tone: 'danger' as const };
+    return { label: '发送失败', tone: 'danger' as const };
   }
   if (status === 'PENDING') {
-    return { label: '投递中', tone: 'warning' as const };
+    return { label: '发送中', tone: 'warning' as const };
   }
-  return { label: '已投递', tone: 'success' as const };
+  if (channelType === 'inapp') {
+    return { label: '已记录', tone: 'info' as const };
+  }
+  return { label: '发送成功', tone: 'success' as const };
 }
 
 export function Header() {
@@ -86,7 +88,7 @@ export function Header() {
     isLoading: notificationsLoading,
     refetch: refetchNotifications,
   } = useListNotificationRecords(
-    { limit: 20 },
+    NOTIFICATION_LIST_PARAMS,
     {
       query: {
         enabled: sessionHydrated && authenticated,
@@ -96,6 +98,28 @@ export function Header() {
     },
   );
   const logout = useLogout();
+  const unreadCount = notifications.filter((item) => !item.readAt).length;
+
+  const markNotificationRead = useMarkNotificationRecordRead({
+    mutation: {
+      onSuccess: (record) => {
+        queryClient.setQueryData<NotificationRecordResponse[]>(NOTIFICATIONS_QUERY_KEY, (current = []) =>
+          current.map((item) => item.id === record.id ? { ...item, ...record } : item),
+        );
+      },
+    },
+  });
+
+  const markAllNotificationsRead = useMarkAllNotificationRecordsRead({
+    mutation: {
+      onSuccess: () => {
+        const readAt = new Date().toISOString();
+        queryClient.setQueryData<NotificationRecordResponse[]>(NOTIFICATIONS_QUERY_KEY, (current = []) =>
+          current.map((item) => ({ ...item, readAt: item.readAt ?? readAt })),
+        );
+      },
+    },
+  });
 
   useEffect(() => {
     hydrateSession();
@@ -124,7 +148,7 @@ export function Header() {
       try {
         const record = JSON.parse((event as MessageEvent).data) as NotificationRecordResponse;
         queryClient.setQueryData<NotificationRecordResponse[]>(
-          getListNotificationRecordsQueryKey({ limit: 20 }),
+          NOTIFICATIONS_QUERY_KEY,
           (current = []) => [record, ...current.filter((item) => item.id !== record.id)].slice(0, 20),
         );
       } catch {
@@ -253,6 +277,11 @@ export function Header() {
                   aria-expanded={notificationsOpen}
                 >
                   <Bell className="h-4 w-4" />
+                  {unreadCount ? (
+                    <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-4 text-white">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  ) : null}
                 </button>
               </Tooltip>
               {notificationsOpen ? (
@@ -262,15 +291,25 @@ export function Header() {
                     <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
                       <div>
                         <div className="text-sm font-bold text-slate-900">站内通知</div>
-                        <div className="mt-0.5 text-[11px] font-semibold text-slate-400">最近 20 条告警与系统通知</div>
+                        <div className="mt-0.5 text-[11px] font-semibold text-slate-400">最近 20 条告警、系统通知与发送记录</div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void refetchNotifications()}
-                        className="rounded-md px-2 py-1 text-[11px] font-bold text-primary transition hover:bg-primary/10"
-                      >
-                        刷新
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => markAllNotificationsRead.mutate()}
+                          disabled={!unreadCount || markAllNotificationsRead.isPending}
+                          className="rounded-md px-2 py-1 text-[11px] font-bold text-slate-500 transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          全部已读
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void refetchNotifications()}
+                          className="rounded-md px-2 py-1 text-[11px] font-bold text-primary transition hover:bg-primary/10"
+                        >
+                          刷新
+                        </button>
+                      </div>
                     </div>
                     <div className="max-h-[420px] overflow-y-auto p-2">
                       {notificationsLoading ? (
@@ -282,17 +321,33 @@ export function Header() {
                       ) : notifications.length ? (
                         <div className="space-y-1.5">
                           {notifications.map((item) => {
-                            const record = item as NotificationWithDelivery;
-                            const deliveryMeta = deliveryStatusMeta(record.deliveryStatus);
+                            const record = item;
+                            const unread = !record.readAt;
+                            const deliveryMeta = deliveryStatusMeta(record.deliveryStatus, record.channelType);
                             const deliveryBadge = (
                               <Badge tone={deliveryMeta.tone} className="shrink-0 px-1.5 py-0 text-[10px] leading-4">
                                 {deliveryMeta.label}
                               </Badge>
                             );
                             return (
-                              <div key={record.id} className="rounded-lg border border-border-subtle bg-white px-3 py-2.5 text-xs transition hover:border-slate-300 hover:bg-slate-50/60">
+                              <button
+                                key={record.id}
+                                type="button"
+                                onClick={() => {
+                                  if (record.id && unread) {
+                                    markNotificationRead.mutate({ id: record.id });
+                                  }
+                                }}
+                                className={cn(
+                                  'w-full rounded-lg border px-3 py-2.5 text-left text-xs transition hover:border-slate-300 hover:bg-slate-50/60',
+                                  unread ? 'border-primary/25 bg-primary/[0.03]' : 'border-border-subtle bg-white',
+                                )}
+                              >
                                 <div className="flex items-start justify-between gap-2">
-                                  <div className="line-clamp-1 font-bold text-slate-900">{record.title}</div>
+                                  <div className="flex min-w-0 items-center gap-1.5">
+                                    {unread ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" /> : null}
+                                    <div className={cn('line-clamp-1 font-bold', unread ? 'text-slate-950' : 'text-slate-700')}>{record.title}</div>
+                                  </div>
                                   {record.deliveryStatus === 'FAILED' && record.deliveryError ? (
                                     <Tooltip content={record.deliveryError} side="left">
                                       {deliveryBadge}
@@ -303,10 +358,10 @@ export function Header() {
                                   {record.content || '无通知内容'}
                                 </div>
                                 <div className="mt-2 flex items-center justify-between gap-2 text-[10px] font-bold text-slate-400">
-                                  <span>{record.channelName || '站内通知'}</span>
+                                  <span className="truncate">{record.channelName || '站内通知'} · {unread ? '未读' : '已读'}</span>
                                   <span>{formatBackendUtcDateTime(record.createdAt)}</span>
                                 </div>
-                              </div>
+                              </button>
                             );
                           })}
                         </div>

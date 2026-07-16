@@ -6,16 +6,20 @@
  * OpenAPI spec version: 1.0.2
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
@@ -25,6 +29,13 @@ import type {
   ListNotificationRecords404,
   ListNotificationRecords500,
   ListNotificationRecordsParams,
+  MarkAllNotificationRecordsRead200,
+  MarkAllNotificationRecordsRead400,
+  MarkAllNotificationRecordsRead404,
+  MarkAllNotificationRecordsRead500,
+  MarkNotificationRecordRead400,
+  MarkNotificationRecordRead404,
+  MarkNotificationRecordRead500,
   NotificationRecordResponse
 } from './sdk.schemas';
 
@@ -51,7 +62,147 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getListNotificationRecordsUrl = (params?: ListNotificationRecordsParams,) => {
+export const getMarkNotificationRecordReadUrl = (id: number,) => {
+
+
+
+
+  return `/api/notifications/${id}:read`
+}
+
+/**
+ * @summary 标记通知已读
+ */
+export const markNotificationRecordRead = async (id: number, options?: RequestInit): Promise<NotificationRecordResponse> => {
+
+  return customFetch<NotificationRecordResponse>(getMarkNotificationRecordReadUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkNotificationRecordReadMutationOptions = <TError = MarkNotificationRecordRead400 | MarkNotificationRecordRead404 | MarkNotificationRecordRead500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markNotificationRecordRead>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markNotificationRecordRead>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['markNotificationRecordRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markNotificationRecordRead>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  markNotificationRecordRead(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkNotificationRecordReadMutationResult = NonNullable<Awaited<ReturnType<typeof markNotificationRecordRead>>>
+
+    export type MarkNotificationRecordReadMutationError = MarkNotificationRecordRead400 | MarkNotificationRecordRead404 | MarkNotificationRecordRead500
+
+    /**
+ * @summary 标记通知已读
+ */
+export const useMarkNotificationRecordRead = <TError = MarkNotificationRecordRead400 | MarkNotificationRecordRead404 | MarkNotificationRecordRead500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markNotificationRecordRead>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markNotificationRecordRead>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getMarkNotificationRecordReadMutationOptions(options), queryClient);
+    }
+    export const getMarkAllNotificationRecordsReadUrl = () => {
+
+
+
+
+  return `/api/notifications/read-all`
+}
+
+/**
+ * @summary 标记全部通知已读
+ */
+export const markAllNotificationRecordsRead = async ( options?: RequestInit): Promise<MarkAllNotificationRecordsRead200> => {
+
+  return customFetch<MarkAllNotificationRecordsRead200>(getMarkAllNotificationRecordsReadUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkAllNotificationRecordsReadMutationOptions = <TError = MarkAllNotificationRecordsRead400 | MarkAllNotificationRecordsRead404 | MarkAllNotificationRecordsRead500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, TError,void, TContext> => {
+
+const mutationKey = ['markAllNotificationRecordsRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, void> = () => {
+
+
+          return  markAllNotificationRecordsRead(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkAllNotificationRecordsReadMutationResult = NonNullable<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>>
+
+    export type MarkAllNotificationRecordsReadMutationError = MarkAllNotificationRecordsRead400 | MarkAllNotificationRecordsRead404 | MarkAllNotificationRecordsRead500
+
+    /**
+ * @summary 标记全部通知已读
+ */
+export const useMarkAllNotificationRecordsRead = <TError = MarkAllNotificationRecordsRead400 | MarkAllNotificationRecordsRead404 | MarkAllNotificationRecordsRead500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markAllNotificationRecordsRead>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getMarkAllNotificationRecordsReadMutationOptions(options), queryClient);
+    }
+    export const getListNotificationRecordsUrl = (params?: ListNotificationRecordsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {

@@ -9,6 +9,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,6 +30,19 @@ public class NotificationRecordController {
     @GetMapping
     public R<List<NotificationRecordResponse>> list(@RequestParam(name = "limit", required = false) Integer limit) {
         return R.ok(notificationRecordService.listRecent(limit));
+    }
+
+    @Operation(summary = "标记通知已读", operationId = "markNotificationRecordRead")
+    @PostMapping("/{id}:read")
+    public R<NotificationRecordResponse> markRead(@PathVariable Long id) {
+        return R.ok(notificationRecordService.markRead(id));
+    }
+
+    @Operation(summary = "标记全部通知已读", operationId = "markAllNotificationRecordsRead")
+    @PostMapping("/read-all")
+    public R<Void> markAllRead() {
+        notificationRecordService.markAllRead();
+        return R.ok();
     }
 
     @Hidden

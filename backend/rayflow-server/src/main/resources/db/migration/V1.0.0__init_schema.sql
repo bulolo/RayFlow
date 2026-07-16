@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS rf_tenant (
     savepoint_retention INT      NOT NULL DEFAULT 5,
     job_version_retention INT    NOT NULL DEFAULT 5,
     job_execution_retention INT  NOT NULL DEFAULT 10,
+    failure_alert_enabled BOOLEAN NOT NULL DEFAULT TRUE,
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted         INT          NOT NULL DEFAULT 0
@@ -61,8 +62,6 @@ CREATE TABLE IF NOT EXISTS rf_notification_record (
     channel_id      BIGINT       REFERENCES rf_notification_channel(id),
     channel_name    VARCHAR(128),
     channel_type    VARCHAR(32)  NOT NULL DEFAULT 'inapp',
-    delivery_status VARCHAR(32)  NOT NULL DEFAULT 'SUCCESS',
-    delivery_error  TEXT,
     read_at         TIMESTAMP,
     tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -75,7 +74,6 @@ CREATE TABLE IF NOT EXISTS rf_platform_settings (
     platform_name       VARCHAR(128) NOT NULL DEFAULT 'RayFlow',
     platform_tagline    VARCHAR(256) NOT NULL DEFAULT '数据开发治理平台',
     logo_url            VARCHAR(1024) NOT NULL DEFAULT '',
-    hide_open_source_info BOOLEAN    NOT NULL DEFAULT FALSE,
     created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_rf_platform_settings_singleton CHECK (id = 1)

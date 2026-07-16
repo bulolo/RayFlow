@@ -2,6 +2,8 @@ package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.NotificationRecordMapper;
 import com.rayflow.server.model.entity.NotificationChannel;
 import com.rayflow.server.model.entity.NotificationRecord;
@@ -11,9 +13,11 @@ import com.rayflow.server.model.response.resource.NotificationRecordResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +41,34 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
         int size = Math.max(1, Math.min(limit == null ? DEFAULT_LIMIT : limit, MAX_LIMIT));
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         return listRecentByTenant(tenantId, size);
+    }
+
+    @Transactional
+    public NotificationRecordResponse markRead(Long id) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        NotificationRecord record = lambdaQuery()
+                .eq(NotificationRecord::getId, id)
+                .eq(NotificationRecord::getTenantId, tenantId)
+                .last("LIMIT 1")
+                .one();
+        if (record == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        if (record.getReadAt() == null) {
+            record.setReadAt(LocalDateTime.now());
+            updateById(record);
+        }
+        return NotificationRecordResponse.from(record);
+    }
+
+    @Transactional
+    public void markAllRead() {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        lambdaUpdate()
+                .eq(NotificationRecord::getTenantId, tenantId)
+                .isNull(NotificationRecord::getReadAt)
+                .set(NotificationRecord::getReadAt, LocalDateTime.now())
+                .update();
     }
 
     public SseEmitter subscribe(String tenantSlug) {

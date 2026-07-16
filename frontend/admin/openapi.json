@@ -4366,6 +4366,119 @@
         }
       }
     },
+    "/api/notifications/{id}:read": {
+      "post": {
+        "tags": [
+          "Notification Records"
+        ],
+        "summary": "标记通知已读",
+        "operationId": "markNotificationRecordRead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationRecordResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/read-all": {
+      "post": {
+        "tags": [
+          "Notification Records"
+        ],
+        "summary": "标记全部通知已读",
+        "operationId": "markAllNotificationRecordsRead",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/notification-channels": {
       "get": {
         "tags": [
@@ -10449,6 +10562,9 @@
             "maxLength": 1024,
             "minLength": 0,
             "type": "string"
+          },
+          "hideOpenSourceInfo": {
+            "type": "boolean"
           }
         }
       },
@@ -10463,6 +10579,9 @@
           },
           "logoUrl": {
             "type": "string"
+          },
+          "hideOpenSourceInfo": {
+            "type": "boolean"
           },
           "updatedAt": {
             "type": "string",
@@ -11310,6 +11429,45 @@
           },
           "remark": {
             "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "NotificationRecordResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "channelId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "channelName": {
+            "type": "string"
+          },
+          "channelType": {
+            "type": "string"
+          },
+          "deliveryStatus": {
+            "type": "string"
+          },
+          "deliveryError": {
+            "type": "string"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "createdAt": {
             "type": "string",
@@ -13111,39 +13269,6 @@
           },
           "createTableSql": {
             "type": "string"
-          }
-        }
-      },
-      "NotificationRecordResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "title": {
-            "type": "string"
-          },
-          "content": {
-            "type": "string"
-          },
-          "channelId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "channelName": {
-            "type": "string"
-          },
-          "channelType": {
-            "type": "string"
-          },
-          "readAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
           }
         }
       },
