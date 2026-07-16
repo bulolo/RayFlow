@@ -14,6 +14,7 @@ import java.util.Map;
 @NoArgsConstructor
 @AllArgsConstructor
 public class StarRocksPreviewResponse {
+    private String catalogName;
     private String databaseName;
     private String objectName;
     private List<Column> columns;

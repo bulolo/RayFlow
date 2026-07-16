@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Activity, Columns3, Database, DatabaseZap, Eye, FileClock, FileText, Pencil, Play, RefreshCw, Search, Table2, Trash2 } from 'lucide-react';
+import { Activity, ChevronDown, ChevronRight, Columns3, Database, DatabaseZap, Eye, FileClock, FileText, Layers3, Pencil, Play, RefreshCw, Search, Table2, Trash2 } from 'lucide-react';
 import {
   type StarRocksConnectionRequest,
   type StarRocksConnectionResponse,
@@ -12,6 +12,7 @@ import {
   useExecuteStarRocksQuery,
   useGetStarRocksObjectDefinition,
   useGetStarRocksObjectSchema,
+  useListStarRocksCatalogs,
   useListStarRocksConnections,
   useListStarRocksDatabases,
   useListStarRocksObjectPartitions,
@@ -327,6 +328,7 @@ export function StarRocksConnectionsPanel() {
 
 function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnectionResponse }) {
   const connectionId = connection?.id ?? 0;
+  const [selectedCatalog, setSelectedCatalog] = useState<string | null>(null);
   const [selectedDatabase, setSelectedDatabase] = useState<string | null>(null);
   const [selectedObject, setSelectedObject] = useState('');
   const [browserMode, setBrowserMode] = useState<'browse' | 'sql'>('browse');
@@ -339,21 +341,30 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
   const refreshTaskNameQuery = useExecuteStarRocksQuery();
   const refreshHistoryQuery = useExecuteStarRocksQuery();
 
-  const databases = useListStarRocksDatabases(connectionId, refreshParams, {
+  const catalogs = useListStarRocksCatalogs(connectionId, refreshParams, {
     query: {
       enabled: Boolean(connectionId),
       retry: false,
     },
   });
+  const catalogRows = catalogs.data ?? [];
+  const selectedCatalogExists = selectedCatalog !== null && catalogRows.some((catalog) => catalog.catalogName === selectedCatalog);
+  const resolvedCatalog = selectedCatalogExists ? selectedCatalog ?? '' : '';
+  const catalogAwareParams = resolvedCatalog ? { ...refreshParams, catalogName: resolvedCatalog } : refreshParams;
+
+  const databases = useListStarRocksDatabases(connectionId, catalogAwareParams, {
+    query: {
+      enabled: Boolean(connectionId && resolvedCatalog),
+      retry: false,
+    },
+  });
   const databaseRows = databases.data ?? [];
-  const defaultDatabase = connection?.defaultDatabase?.trim() || 'scm';
-  const defaultDatabaseExists = databaseRows.some((database) => database.databaseName === defaultDatabase);
   const selectedDatabaseExists = selectedDatabase !== null && databaseRows.some((database) => database.databaseName === selectedDatabase);
   const resolvedDatabase = selectedDatabase === null
-    ? (defaultDatabaseExists ? defaultDatabase : '')
+    ? ''
     : (selectedDatabaseExists ? selectedDatabase : '');
 
-  const objects = useListStarRocksObjects(connectionId, resolvedDatabase, refreshParams, {
+  const objects = useListStarRocksObjects(connectionId, resolvedDatabase, catalogAwareParams, {
     query: {
       enabled: Boolean(connectionId && resolvedDatabase),
       retry: false,
@@ -364,29 +375,29 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
   const resolvedObject = selectedObjectExists ? selectedObject : '';
   const selectedObjectInfo = objectRows.find((object) => object.objectName === resolvedObject);
   const isMaterializedView = selectedObjectInfo?.objectType === 'MATERIALIZED_VIEW';
-  const refreshHistoryKey = connectionId && resolvedDatabase && resolvedObject
-    ? `${connectionId}:${resolvedDatabase}.${resolvedObject}`
+  const refreshHistoryKey = connectionId && resolvedCatalog && resolvedDatabase && resolvedObject
+    ? `${connectionId}:${resolvedCatalog}.${resolvedDatabase}.${resolvedObject}`
     : '';
 
-  const schema = useGetStarRocksObjectSchema(connectionId, resolvedDatabase, resolvedObject, refreshParams, {
+  const schema = useGetStarRocksObjectSchema(connectionId, resolvedDatabase, resolvedObject, catalogAwareParams, {
     query: {
       enabled: Boolean(connectionId && resolvedDatabase && resolvedObject && activeDetail === 'schema'),
       retry: false,
     },
   });
-  const definition = useGetStarRocksObjectDefinition(connectionId, resolvedDatabase, resolvedObject, refreshParams, {
+  const definition = useGetStarRocksObjectDefinition(connectionId, resolvedDatabase, resolvedObject, catalogAwareParams, {
     query: {
       enabled: Boolean(connectionId && resolvedDatabase && resolvedObject && activeDetail === 'definition'),
       retry: false,
     },
   });
-  const preview = usePreviewStarRocksObject(connectionId, resolvedDatabase, resolvedObject, { limit: 100 }, {
+  const preview = usePreviewStarRocksObject(connectionId, resolvedDatabase, resolvedObject, { catalogName: resolvedCatalog, limit: 100 }, {
     query: {
       enabled: false,
       retry: false,
     },
   });
-  const partitions = useListStarRocksObjectPartitions(connectionId, resolvedDatabase, resolvedObject, refreshParams, {
+  const partitions = useListStarRocksObjectPartitions(connectionId, resolvedDatabase, resolvedObject, catalogAwareParams, {
     query: {
       enabled: Boolean(connectionId && resolvedDatabase && resolvedObject),
       retry: false,
@@ -397,18 +408,19 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
     return <div className="p-8 text-center text-sm font-medium text-muted-foreground">请选择 StarRocks 连接。</div>;
   }
 
-  const loadingTree = databases.isFetching || objects.isFetching;
+  const loadingTree = catalogs.isFetching || databases.isFetching || objects.isFetching;
   const detailLoading = (activeDetail === 'definition' && definition.isFetching)
     || (activeDetail === 'schema' && schema.isFetching)
     || (activeDetail === 'partitions' && partitions.isFetching)
     || (activeDetail === 'preview' && preview.isFetching);
-  const detailError = databases.error
+  const detailError = catalogs.error
+    || (resolvedCatalog ? databases.error : null)
     || (resolvedDatabase ? objects.error : null)
     || (resolvedDatabase && resolvedObject && activeDetail === 'definition' ? definition.error : null)
     || (resolvedDatabase && resolvedObject && activeDetail === 'schema' ? schema.error : null)
     || (resolvedDatabase && resolvedObject && activeDetail === 'partitions' ? partitions.error : null)
     || (resolvedDatabase && resolvedObject && activeDetail === 'preview' ? preview.error : null);
-  const currentPreview = preview.data?.databaseName === resolvedDatabase && preview.data?.objectName === resolvedObject ? preview.data : undefined;
+  const currentPreview = preview.data?.catalogName === resolvedCatalog && preview.data?.databaseName === resolvedDatabase && preview.data?.objectName === resolvedObject ? preview.data : undefined;
   const previewRows = currentPreview?.data ?? [];
   const previewColumns = currentPreview?.columns?.map((column) => column.name ?? '-') ?? [];
   const previewQueried = Boolean(currentPreview);
@@ -424,6 +436,7 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
 
   function refreshBrowser() {
     setRefreshVersion((version) => version + 1);
+    void catalogs.refetch();
     void databases.refetch();
     if (resolvedDatabase) void objects.refetch();
     if (resolvedDatabase && resolvedObject && activeDetail === 'definition') void definition.refetch();
@@ -457,13 +470,13 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
   }
 
   async function loadRefreshHistory(force = false) {
-    if (!connectionId || !resolvedDatabase || !resolvedObject || !isMaterializedView) return;
-    await loadRefreshHistoryFor(resolvedDatabase, resolvedObject, force);
+    if (!connectionId || !resolvedCatalog || !resolvedDatabase || !resolvedObject || !isMaterializedView) return;
+    await loadRefreshHistoryFor(resolvedCatalog, resolvedDatabase, resolvedObject, force);
   }
 
-  async function loadRefreshHistoryFor(databaseName: string, objectName: string, force = false) {
-    if (!connectionId || !databaseName || !objectName) return;
-    const targetKey = `${connectionId}:${databaseName}.${objectName}`;
+  async function loadRefreshHistoryFor(catalogName: string, databaseName: string, objectName: string, force = false) {
+    if (!connectionId || !catalogName || !databaseName || !objectName) return;
+    const targetKey = `${connectionId}:${catalogName}.${databaseName}.${objectName}`;
     if (!force && refreshHistoryLoadedKey === targetKey) return;
     try {
       const taskNameResult = await refreshTaskNameQuery.mutateAsync({
@@ -550,7 +563,7 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
             disabled={executeQuery.isPending}
             onChangeSql={setQuerySql}
             onSubmit={handleExecuteQuery}
-            quickCommands={buildStarRocksQuickCommands(resolvedDatabase, resolvedObject)}
+            quickCommands={buildStarRocksQuickCommands(resolvedCatalog, resolvedDatabase, resolvedObject)}
             queried={Boolean(queryResult)}
             rows={queryRows as Array<Record<string, unknown>>}
             sql={querySql}
@@ -561,68 +574,119 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
         <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] border-r border-border-subtle bg-white">
           <div className="flex h-11 items-center justify-between border-b border-border-subtle px-4">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <Database className="h-4 w-4 text-primary" />
-              库表目录
+              <Layers3 className="h-4 w-4 text-primary" />
+              Catalog 目录
             </div>
-            <span className="text-xs font-bold text-slate-400">{databaseRows.length} DB</span>
+            <span className="text-xs font-bold text-slate-400">{catalogRows.length} Catalog</span>
           </div>
           <div className="min-h-0 overflow-auto p-3">
-            {databases.isLoading ? (
-              <div className="px-2 py-8 text-center text-xs font-semibold text-slate-400">正在加载 Database...</div>
-            ) : databaseRows.length ? (
+            {catalogs.isLoading ? (
+              <div className="px-2 py-8 text-center text-xs font-semibold text-slate-400">正在加载 Catalog...</div>
+            ) : catalogRows.length ? (
               <div className="space-y-2">
-                {databaseRows.map((database) => {
-                  const databaseName = database.databaseName ?? '';
-                  const activeDatabase = resolvedDatabase === databaseName;
+                {catalogRows.map((catalog) => {
+                  const catalogName = catalog.catalogName ?? '';
+                  const activeCatalog = resolvedCatalog === catalogName;
                   return (
-                    <div key={databaseName} className={cn('rounded-lg border bg-white transition', activeDatabase ? 'border-primary/30 shadow-sm' : 'border-slate-200')}>
+                    <div key={catalogName} className={cn('rounded-lg border bg-white transition', activeCatalog ? 'border-primary/30 shadow-sm' : 'border-slate-200')}>
                       <button
                         type="button"
                         onClick={() => {
-                          setSelectedDatabase(resolvedDatabase === databaseName ? '' : databaseName);
+                          if (activeCatalog) {
+                            setSelectedCatalog(null);
+                            setSelectedDatabase(null);
+                          } else {
+                            setSelectedCatalog(catalogName);
+                            setSelectedDatabase(null);
+                          }
                           setSelectedObject('');
+                          setRefreshHistoryLoadedKey('');
                         }}
-                        className={`flex h-9 w-full items-center justify-between px-3 text-left text-xs font-bold transition ${
-                          activeDatabase ? 'bg-primary/5 text-primary' : 'text-slate-700 hover:bg-slate-50 hover:text-primary'
-                        }`}
+                        className={cn(
+                          'flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-xs font-bold transition',
+                          activeCatalog ? 'bg-primary/5 text-primary' : 'text-slate-700 hover:bg-slate-50 hover:text-primary',
+                        )}
                       >
-                        <span className="truncate">{databaseName}</span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-400">{activeDatabase ? '收起' : '展开'}</span>
+                        {activeCatalog ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
+                        <Layers3 className="h-3.5 w-3.5 shrink-0" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">{catalogName}</span>
+                          <span className="mt-0.5 block truncate text-[11px] font-semibold text-slate-400">{catalog.catalogType || 'Catalog'}</span>
+                        </span>
+                        {activeCatalog ? <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-400">{databaseRows.length} DB</span> : null}
                       </button>
-                      {activeDatabase ? (
-                        <div className="border-t border-slate-100 p-1.5">
-                          {objects.isFetching ? (
-                            <div className="px-2 py-3 text-xs font-semibold text-slate-400">加载对象...</div>
-                          ) : objectRows.length ? (
-                            objectRows.map((object) => {
-                              const objectName = object.objectName ?? '';
-                              const activeObject = resolvedObject === objectName;
-                              return (
-                                <button
-                                  key={`${databaseName}.${objectName}`}
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedObject(objectName);
-                                    if (activeDetail === 'refreshHistory' && object.objectType !== 'MATERIALIZED_VIEW') {
-                                      setActiveDetail('definition');
-                                    } else if (activeDetail === 'refreshHistory' && object.objectType === 'MATERIALIZED_VIEW') {
-                                      setTimeout(() => {
-                                        void loadRefreshHistoryFor(databaseName, objectName, true);
-                                      }, 0);
-                                    }
-                                  }}
-                                  className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs font-semibold transition ${
-                                    activeObject ? 'bg-primary/10 text-primary' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                                  }`}
-                                >
-                                  <Table2 className="h-3.5 w-3.5 shrink-0" />
-                                  <span className="min-w-0 flex-1 truncate">{objectName}</span>
-                                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectTypeLabel(object.objectType)}</span>
-                                </button>
-                              );
-                            })
+
+                      {activeCatalog ? (
+                        <div className="border-t border-slate-100 bg-slate-50/50 p-1.5">
+                          {databases.isLoading ? (
+                            <div className="px-7 py-4 text-xs font-semibold text-slate-400">正在加载 Database...</div>
+                          ) : databaseRows.length ? (
+                            <div className="space-y-1">
+                              {databaseRows.map((database) => {
+                                const databaseName = database.databaseName ?? '';
+                                const activeDatabase = resolvedDatabase === databaseName;
+                                return (
+                                  <div key={`${catalogName}.${databaseName}`} className={cn('rounded-md border bg-white transition', activeDatabase ? 'border-primary/20' : 'border-transparent')}>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedDatabase(resolvedDatabase === databaseName ? '' : databaseName);
+                                        setSelectedObject('');
+                                      }}
+                                      className={cn(
+                                        'flex h-9 w-full items-center gap-2 px-2 text-left text-xs font-bold transition',
+                                        activeDatabase ? 'bg-primary/5 text-primary' : 'text-slate-700 hover:bg-slate-50 hover:text-primary',
+                                      )}
+                                    >
+                                      {activeDatabase ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
+                                      <Database className="h-3.5 w-3.5 shrink-0" />
+                                      <span className="min-w-0 flex-1 truncate">{databaseName}</span>
+                                      {activeDatabase ? <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectRows.length} 对象</span> : null}
+                                    </button>
+
+                                    {activeDatabase ? (
+                                      <div className="border-t border-slate-100 p-1.5 pl-7">
+                                        {objects.isFetching ? (
+                                          <div className="px-2 py-3 text-xs font-semibold text-slate-400">加载对象...</div>
+                                        ) : objectRows.length ? (
+                                          objectRows.map((object) => {
+                                            const objectName = object.objectName ?? '';
+                                            const activeObject = resolvedObject === objectName;
+                                            return (
+                                              <button
+                                                key={`${catalogName}.${databaseName}.${objectName}`}
+                                                type="button"
+                                                onClick={() => {
+                                                  setSelectedObject(objectName);
+                                                  if (activeDetail === 'refreshHistory' && object.objectType !== 'MATERIALIZED_VIEW') {
+                                                    setActiveDetail('definition');
+                                                  } else if (activeDetail === 'refreshHistory' && object.objectType === 'MATERIALIZED_VIEW') {
+                                                    setTimeout(() => {
+                                                      void loadRefreshHistoryFor(resolvedCatalog, databaseName, objectName, true);
+                                                    }, 0);
+                                                  }
+                                                }}
+                                                className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs font-semibold transition ${
+                                                  activeObject ? 'bg-primary/10 text-primary' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                                                }`}
+                                              >
+                                                <Table2 className="h-3.5 w-3.5 shrink-0" />
+                                                <span className="min-w-0 flex-1 truncate">{objectName}</span>
+                                                <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectTypeLabel(object.objectType)}</span>
+                                              </button>
+                                            );
+                                          })
+                                        ) : (
+                                          <div className="px-2 py-3 text-xs font-semibold text-slate-400">暂无对象</div>
+                                        )}
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                );
+                              })}
+                            </div>
                           ) : (
-                            <div className="px-2 py-3 text-xs font-semibold text-slate-400">暂无对象</div>
+                            <div className="px-7 py-4 text-xs font-semibold text-slate-400">当前 Catalog 暂无 Database</div>
                           )}
                         </div>
                       ) : null}
@@ -631,7 +695,7 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
                 })}
               </div>
             ) : (
-              <div className="px-2 py-8 text-center text-xs font-semibold text-slate-400">暂无 Database</div>
+              <div className="px-2 py-8 text-center text-xs font-semibold text-slate-400">暂无可见 Catalog</div>
             )}
           </div>
         </div>
@@ -641,7 +705,7 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
             <div className="min-w-0">
               <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">当前对象</div>
               <div className="mt-1 truncate text-sm font-bold text-slate-900">
-                {resolvedDatabase && resolvedObject ? `${resolvedDatabase}.${resolvedObject}` : '请选择对象'}
+                {resolvedCatalog && resolvedDatabase && resolvedObject ? `${resolvedCatalog}.${resolvedDatabase}.${resolvedObject}` : '请选择对象'}
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-1">
@@ -682,6 +746,7 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
               <div className="flex h-full min-h-[360px] items-center justify-center text-sm font-medium text-muted-foreground">正在加载 StarRocks 元数据...</div>
             ) : activeDetail === 'operations' ? (
               <StarRocksObjectOperationsPanel
+                catalogName={resolvedCatalog}
                 databaseName={resolvedDatabase}
                 disabled={executeQuery.isPending}
                 objectName={resolvedObject}

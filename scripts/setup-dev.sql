@@ -133,7 +133,7 @@ INSERT INTO rf_user (
 VALUES
   (
     'chen_yigao',
-    '$2a$10$JPt4MrD3TtbpJj29U2wKw.xD8omEAap/lo.QA6n3KgZbHfJfSzAJy',
+    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
     '陈逸皋',
     'chen_yigao@dakewe.com',
     'USER',
@@ -141,7 +141,7 @@ VALUES
   ),
   (
     'huang_jiabin',
-    '$2a$10$fsreWk8Np.UcldCvsmjQeeq1NiRtcw2637iu30dFd7Z/kN17iOgtS',
+    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
     '黄佳彬',
     'huang_jiabin@dakewe.com',
     'USER',
@@ -149,9 +149,25 @@ VALUES
   ),
   (
     'huang_chuanyun',
-    '$2a$10$2oQqr2kp50mcRfdFkBJtMOUHSeirQbGezh/u.W9XrwZ/1cdoY7QNi',
+    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
     '黄传运',
     'huang_chuanyun@dakewe.com',
+    'USER',
+    1
+  ),
+  (
+    'zheng_jiasheng',
+    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
+    '郑佳生',
+    'zheng_jiasheng@dakewe.com',
+    'USER',
+    1
+  ),
+  (
+    'chen_peixin',
+    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
+    '陈沛鑫',
+    'chen_peixin@dakewe.com',
     'USER',
     1
   )
@@ -179,7 +195,7 @@ JOIN rf_tenant t
     u.username = 'admin@rayflow.cn'
     AND t.tenant_slug = 'dev'
   ) OR (
-    u.username IN ('chen_yigao', 'huang_jiabin', 'huang_chuanyun')
+    u.username IN ('chen_yigao', 'huang_jiabin', 'huang_chuanyun', 'zheng_jiasheng', 'chen_peixin')
     AND t.tenant_slug IN ('default', 'dev')
   )
 WHERE t.deleted = 0

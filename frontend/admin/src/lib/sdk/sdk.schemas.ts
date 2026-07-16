@@ -753,6 +753,7 @@ export interface StarRocksPreviewColumn {
 export type StarRocksPreviewResponseDataItem = {[key: string]: { [key: string]: unknown }};
 
 export interface StarRocksPreviewResponse {
+  catalogName?: string;
   databaseName?: string;
   objectName?: string;
   columns?: StarRocksPreviewColumn[];
@@ -1128,11 +1129,19 @@ export interface PageResponseStarRocksConnectionResponse {
   pagination?: Pagination;
 }
 
+export interface StarRocksCatalogResponse {
+  catalogName?: string;
+  catalogType?: string;
+  comment?: string;
+}
+
 export interface StarRocksDatabaseResponse {
+  catalogName?: string;
   databaseName?: string;
 }
 
 export interface StarRocksObjectResponse {
+  catalogName?: string;
   databaseName?: string;
   objectName?: string;
   objectType?: string;
@@ -1148,12 +1157,14 @@ export interface StarRocksObjectSchemaColumn {
 }
 
 export interface StarRocksObjectSchemaResponse {
+  catalogName?: string;
   databaseName?: string;
   objectName?: string;
   columns?: StarRocksObjectSchemaColumn[];
 }
 
 export interface StarRocksObjectDefinitionResponse {
+  catalogName?: string;
   databaseName?: string;
   objectName?: string;
   objectType?: string;
@@ -2425,8 +2436,19 @@ export type ListMyTenants404 = { [key: string]: unknown };
 export type ListMyTenants500 = { [key: string]: unknown };
 
 export type ListStarRocksDatabasesParams = {
+catalogName?: string;
 refresh?: boolean;
 };
+
+export type ListStarRocksCatalogsParams = {
+refresh?: boolean;
+};
+
+export type ListStarRocksCatalogs400 = { [key: string]: unknown };
+
+export type ListStarRocksCatalogs404 = { [key: string]: unknown };
+
+export type ListStarRocksCatalogs500 = { [key: string]: unknown };
 
 export type ListStarRocksDatabases400 = { [key: string]: unknown };
 
@@ -2435,6 +2457,7 @@ export type ListStarRocksDatabases404 = { [key: string]: unknown };
 export type ListStarRocksDatabases500 = { [key: string]: unknown };
 
 export type ListStarRocksObjectsParams = {
+catalogName?: string;
 refresh?: boolean;
 };
 
@@ -2445,6 +2468,7 @@ export type ListStarRocksObjects404 = { [key: string]: unknown };
 export type ListStarRocksObjects500 = { [key: string]: unknown };
 
 export type GetStarRocksObjectSchemaParams = {
+catalogName?: string;
 refresh?: boolean;
 };
 
@@ -2455,6 +2479,7 @@ export type GetStarRocksObjectSchema404 = { [key: string]: unknown };
 export type GetStarRocksObjectSchema500 = { [key: string]: unknown };
 
 export type PreviewStarRocksObjectParams = {
+catalogName?: string;
 limit?: number;
 };
 
@@ -2465,6 +2490,7 @@ export type PreviewStarRocksObject404 = { [key: string]: unknown };
 export type PreviewStarRocksObject500 = { [key: string]: unknown };
 
 export type ListStarRocksObjectPartitionsParams = {
+catalogName?: string;
 refresh?: boolean;
 };
 
@@ -2475,6 +2501,7 @@ export type ListStarRocksObjectPartitions404 = { [key: string]: unknown };
 export type ListStarRocksObjectPartitions500 = { [key: string]: unknown };
 
 export type GetStarRocksObjectDefinitionParams = {
+catalogName?: string;
 refresh?: boolean;
 };
 

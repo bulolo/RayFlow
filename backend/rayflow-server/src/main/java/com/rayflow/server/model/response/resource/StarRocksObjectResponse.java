@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class StarRocksObjectResponse {
+    private String catalogName;
     private String databaseName;
     private String objectName;
     private String objectType;

@@ -13,6 +13,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class StarRocksObjectSchemaResponse {
+    private String catalogName;
     private String databaseName;
     private String objectName;
     private List<Column> columns;

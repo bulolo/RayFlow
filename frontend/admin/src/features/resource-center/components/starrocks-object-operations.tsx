@@ -10,7 +10,8 @@ import {
   type StarRocksPartitionOption,
 } from '@/features/resource-center/lib/starrocks-browser-utils';
 
-export function StarRocksObjectOperationsPanel({ databaseName, disabled, objectName, objectType, partitionsLoading, partitionRows, onExecute }: {
+export function StarRocksObjectOperationsPanel({ catalogName, databaseName, disabled, objectName, objectType, partitionsLoading, partitionRows, onExecute }: {
+  catalogName: string;
   databaseName: string;
   disabled: boolean;
   objectName: string;
@@ -22,7 +23,7 @@ export function StarRocksObjectOperationsPanel({ databaseName, disabled, objectN
   const [pendingDanger, setPendingDanger] = useState<{ label: string; sql: string; successMessage: string } | null>(null);
   const [partitionStart, setPartitionStart] = useState('');
   const [partitionEnd, setPartitionEnd] = useState('');
-  const qualifiedName = `${quoteSqlIdentifier(databaseName)}.${quoteSqlIdentifier(objectName)}`;
+  const qualifiedName = `${quoteSqlIdentifier(catalogName)}.${quoteSqlIdentifier(databaseName)}.${quoteSqlIdentifier(objectName)}`;
   const isMaterializedView = objectType === 'MATERIALIZED_VIEW';
   const isView = objectType === 'VIEW';
   const readableObjectType = objectTypeLabel(objectType);
@@ -49,7 +50,7 @@ export function StarRocksObjectOperationsPanel({ databaseName, disabled, objectN
         <div><div className="text-xs font-bold uppercase tracking-[0.22em] text-slate-400">操作对象</div>
           <div className="mt-1 flex flex-wrap items-center gap-2"><span className="text-base font-black text-slate-950">{objectName}</span>
             <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-600">{readableObjectType}</span></div>
-          <div className="mt-1 text-xs font-semibold text-slate-500">操作会直接作用到当前 StarRocks 对象，请先确认对象和库名。</div></div>
+          <div className="mt-1 text-xs font-semibold text-slate-500">操作会直接作用到当前 StarRocks 对象，请先确认 Catalog、库名和对象名。</div></div>
         <div className="max-w-full overflow-auto rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs font-semibold text-slate-100 shadow-inner">{qualifiedName}</div>
       </div>
     </div>

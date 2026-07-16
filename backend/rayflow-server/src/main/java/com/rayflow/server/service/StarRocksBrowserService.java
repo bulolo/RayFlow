@@ -6,6 +6,7 @@ import com.rayflow.server.config.properties.RayflowStarRocksProperties;
 import com.rayflow.server.model.entity.StarRocksConnection;
 import com.rayflow.server.model.request.resource.StarRocksDdlRequest;
 import com.rayflow.server.model.request.resource.StarRocksSqlQueryRequest;
+import com.rayflow.server.model.response.resource.StarRocksCatalogResponse;
 import com.rayflow.server.model.response.resource.StarRocksDatabaseResponse;
 import com.rayflow.server.model.response.resource.StarRocksObjectDefinitionResponse;
 import com.rayflow.server.model.response.resource.StarRocksObjectResponse;
@@ -42,15 +43,40 @@ public class StarRocksBrowserService {
     private final Map<String, CacheEntry<?>> cache = new ConcurrentHashMap<>();
     private final RayflowStarRocksProperties starRocksProperties;
 
-    public List<StarRocksDatabaseResponse> listDatabases(Long connectionId, boolean refresh) {
+    public List<StarRocksCatalogResponse> listCatalogs(Long connectionId, boolean refresh) {
         StarRocksConnection connection = connectionService.getRequired(connectionId);
-        return cached("starrocks:" + connectionId + ":databases", refresh, () -> {
+        return cached("starrocks:" + connectionId + ":catalogs", refresh, () -> {
+            List<StarRocksCatalogResponse> catalogs = new ArrayList<>();
+            executeQuery(connection, "SHOW CATALOGS", resultSet -> {
+                ResultSetMetaData metaData = resultSet.getMetaData();
+                while (resultSet.next()) {
+                    String catalog = findColumnValue(resultSet, metaData, "Catalog", "catalog");
+                    if (catalog == null) {
+                        catalog = firstColumnValue(resultSet, metaData);
+                    }
+                    if (catalog != null && !catalog.isBlank()) {
+                        catalogs.add(new StarRocksCatalogResponse(
+                                catalog,
+                                findColumnValue(resultSet, metaData, "Type", "type"),
+                                findColumnValue(resultSet, metaData, "Comment", "comment")
+                        ));
+                    }
+                }
+            });
+            return catalogs;
+        });
+    }
+
+    public List<StarRocksDatabaseResponse> listDatabases(Long connectionId, String catalogName, boolean refresh) {
+        StarRocksConnection connection = connectionService.getRequired(connectionId);
+        String catalog = requireCatalog(catalogName);
+        return cached("starrocks:" + connectionId + ":databases:" + catalog, refresh, () -> {
             List<StarRocksDatabaseResponse> databases = new ArrayList<>();
-            executeQuery(connection, "SHOW DATABASES", resultSet -> {
+            executeQuery(connection, "SHOW DATABASES FROM " + quoteIdentifier(catalog), resultSet -> {
                 while (resultSet.next()) {
                     String database = resultSet.getString(1);
                     if (!isSystemDatabase(database)) {
-                        databases.add(new StarRocksDatabaseResponse(database));
+                        databases.add(new StarRocksDatabaseResponse(catalog, database));
                     }
                 }
             });
@@ -58,43 +84,47 @@ public class StarRocksBrowserService {
         });
     }
 
-    public List<StarRocksObjectResponse> listObjects(Long connectionId, String databaseName, boolean refresh) {
+    public List<StarRocksObjectResponse> listObjects(Long connectionId, String catalogName, String databaseName, boolean refresh) {
         StarRocksConnection connection = connectionService.getRequired(connectionId);
+        String catalog = requireCatalog(catalogName);
         String database = requireIdentifier(databaseName, "Database");
-        return cached("starrocks:" + connectionId + ":objects:" + database, refresh, () -> {
-            Set<String> materializedViews = collectMaterializedViews(connection, database);
+        return cached("starrocks:" + connectionId + ":objects:" + catalog + "." + database, refresh, () -> {
+            Set<String> materializedViews = collectMaterializedViews(connection, catalog, database);
             List<StarRocksObjectResponse> objects = new ArrayList<>();
-            executeQuery(connection, "SHOW FULL TABLES FROM " + quoteIdentifier(database), resultSet -> {
+            executeQuery(connection, "SHOW FULL TABLES FROM " + qualifiedName(catalog, database), resultSet -> {
                 while (resultSet.next()) {
                     String objectName = resultSet.getString(1);
                     String rawType = resultSet.getString(2);
                     String objectType = materializedViews.contains(objectName) ? "MATERIALIZED_VIEW" : normalizeObjectType(rawType);
-                    objects.add(new StarRocksObjectResponse(database, objectName, objectType));
+                    objects.add(new StarRocksObjectResponse(catalog, database, objectName, objectType));
                 }
             });
             return objects;
         });
     }
 
-    public StarRocksObjectSchemaResponse getSchema(Long connectionId, String databaseName, String objectName, boolean refresh) {
+    public StarRocksObjectSchemaResponse getSchema(Long connectionId, String catalogName, String databaseName, String objectName, boolean refresh) {
         StarRocksConnection connection = connectionService.getRequired(connectionId);
+        String catalog = requireCatalog(catalogName);
         String database = requireIdentifier(databaseName, "Database");
         String object = requireIdentifier(objectName, "对象");
-        return cached("starrocks:" + connectionId + ":schema:" + database + "." + object, refresh, () -> {
+        return cached("starrocks:" + connectionId + ":schema:" + catalog + "." + database + "." + object, refresh, () -> {
             List<StarRocksObjectSchemaResponse.Column> columns = new ArrayList<>();
-            executeQuery(connection, "SHOW FULL COLUMNS FROM " + qualifiedName(database, object), resultSet -> {
+            executeQuery(connection, "DESC " + qualifiedName(catalog, database, object), resultSet -> {
+                ResultSetMetaData metaData = resultSet.getMetaData();
                 while (resultSet.next()) {
                     columns.add(new StarRocksObjectSchemaResponse.Column(
-                            resultSet.getString("Field"),
-                            resultSet.getString("Type"),
-                            resultSet.getString("Null"),
-                            resultSet.getString("Key"),
-                            resultSet.getString("Default"),
-                            resultSet.getString("Extra")
+                            findColumnValue(resultSet, metaData, "Field", "field", "Column", "column"),
+                            findColumnValue(resultSet, metaData, "Type", "type"),
+                            findColumnValue(resultSet, metaData, "Null", "nullable"),
+                            findColumnValue(resultSet, metaData, "Key", "key"),
+                            findColumnValue(resultSet, metaData, "Default", "default"),
+                            findColumnValue(resultSet, metaData, "Extra", "extra")
                     ));
                 }
             });
             return StarRocksObjectSchemaResponse.builder()
+                    .catalogName(catalog)
                     .databaseName(database)
                     .objectName(object)
                     .columns(columns)
@@ -102,20 +132,21 @@ public class StarRocksBrowserService {
         });
     }
 
-    public StarRocksObjectDefinitionResponse getDefinition(Long connectionId, String databaseName, String objectName, boolean refresh) {
+    public StarRocksObjectDefinitionResponse getDefinition(Long connectionId, String catalogName, String databaseName, String objectName, boolean refresh) {
         StarRocksConnection connection = connectionService.getRequired(connectionId);
+        String catalog = requireCatalog(catalogName);
         String database = requireIdentifier(databaseName, "Database");
         String object = requireIdentifier(objectName, "对象");
-        return cached("starrocks:" + connectionId + ":definition:" + database + "." + object, refresh, () -> {
-            List<StarRocksObjectResponse> objects = listObjects(connectionId, database, refresh);
+        return cached("starrocks:" + connectionId + ":definition:" + catalog + "." + database + "." + object, refresh, () -> {
+            List<StarRocksObjectResponse> objects = listObjects(connectionId, catalog, database, refresh);
             String objectType = objects.stream()
                     .filter(item -> object.equals(item.getObjectName()))
                     .map(StarRocksObjectResponse::getObjectType)
                     .findFirst()
                     .orElse("TABLE");
             String statement = "MATERIALIZED_VIEW".equals(objectType)
-                    ? "SHOW CREATE MATERIALIZED VIEW " + qualifiedName(database, object)
-                    : "SHOW CREATE TABLE " + qualifiedName(database, object);
+                    ? "SHOW CREATE MATERIALIZED VIEW " + qualifiedName(catalog, database, object)
+                    : "SHOW CREATE TABLE " + qualifiedName(catalog, database, object);
             StringBuilder createSql = new StringBuilder();
             executeQuery(connection, statement, resultSet -> {
                 if (resultSet.next()) {
@@ -127,6 +158,7 @@ public class StarRocksBrowserService {
                 objectType = "MATERIALIZED_VIEW";
             }
             return StarRocksObjectDefinitionResponse.builder()
+                    .catalogName(catalog)
                     .databaseName(database)
                     .objectName(object)
                     .objectType(objectType)
@@ -135,14 +167,15 @@ public class StarRocksBrowserService {
         });
     }
 
-    public StarRocksPreviewResponse listPartitions(Long connectionId, String databaseName, String objectName, boolean refresh) {
+    public StarRocksPreviewResponse listPartitions(Long connectionId, String catalogName, String databaseName, String objectName, boolean refresh) {
         StarRocksConnection connection = connectionService.getRequired(connectionId);
+        String catalog = requireCatalog(catalogName);
         String database = requireIdentifier(databaseName, "Database");
         String object = requireIdentifier(objectName, "对象");
-        return cached("starrocks:" + connectionId + ":partitions:" + database + "." + object, refresh, () -> {
+        return cached("starrocks:" + connectionId + ":partitions:" + catalog + "." + database + "." + object, refresh, () -> {
             List<StarRocksPreviewResponse.Column> columns = new ArrayList<>();
             List<Map<String, Object>> rows = new ArrayList<>();
-            executeQuery(connection, "SHOW PARTITIONS FROM " + qualifiedName(database, object), resultSet -> {
+            executeQuery(connection, "SHOW PARTITIONS FROM " + qualifiedName(catalog, database, object), resultSet -> {
                 ResultSetMetaData metaData = resultSet.getMetaData();
                 for (int index = 1; index <= metaData.getColumnCount(); index++) {
                     columns.add(new StarRocksPreviewResponse.Column(metaData.getColumnLabel(index), metaData.getColumnTypeName(index)));
@@ -156,6 +189,7 @@ public class StarRocksBrowserService {
                 }
             });
             return StarRocksPreviewResponse.builder()
+                    .catalogName(catalog)
                     .databaseName(database)
                     .objectName(object)
                     .columns(columns)
@@ -166,14 +200,15 @@ public class StarRocksBrowserService {
         });
     }
 
-    public StarRocksPreviewResponse preview(Long connectionId, String databaseName, String objectName, Integer limit) {
+    public StarRocksPreviewResponse preview(Long connectionId, String catalogName, String databaseName, String objectName, Integer limit) {
         StarRocksConnection connection = connectionService.getRequired(connectionId);
+        String catalog = requireCatalog(catalogName);
         String database = requireIdentifier(databaseName, "Database");
         String object = requireIdentifier(objectName, "对象");
         int targetLimit = Math.min(Math.max(limit == null ? 100 : limit, 1), MAX_PREVIEW_LIMIT);
         List<StarRocksPreviewResponse.Column> columns = new ArrayList<>();
         List<Map<String, Object>> rows = new ArrayList<>();
-        String sql = "SELECT * FROM " + qualifiedName(database, object) + " LIMIT " + targetLimit;
+        String sql = "SELECT * FROM " + qualifiedName(catalog, database, object) + " LIMIT " + targetLimit;
         executeQuery(connection, sql, resultSet -> {
             ResultSetMetaData metaData = resultSet.getMetaData();
             for (int index = 1; index <= metaData.getColumnCount(); index++) {
@@ -188,6 +223,7 @@ public class StarRocksBrowserService {
             }
         });
         return StarRocksPreviewResponse.builder()
+                .catalogName(catalog)
                 .databaseName(database)
                 .objectName(object)
                 .columns(columns)
@@ -240,20 +276,25 @@ public class StarRocksBrowserService {
         cache.keySet().removeIf(key -> key.startsWith(prefix));
     }
 
-    private Set<String> collectMaterializedViews(StarRocksConnection connection, String database) {
+    private Set<String> collectMaterializedViews(StarRocksConnection connection, String catalog, String database) {
         Set<String> materializedViews = new HashSet<>();
         try (Connection jdbcConnection = connectionService.openJdbcConnection(connection);
-             Statement statement = jdbcConnection.createStatement();
-             ResultSet resultSet = statement.executeQuery("SHOW MATERIALIZED VIEWS FROM " + quoteIdentifier(database))) {
-            ResultSetMetaData metaData = resultSet.getMetaData();
-            while (resultSet.next()) {
-                String name = findColumnValue(resultSet, metaData, "name", "mv_name", "table_name", "Name");
-                if (name != null && !name.isBlank()) {
-                    materializedViews.add(name);
+             Statement statement = jdbcConnection.createStatement()) {
+            statement.execute("USE " + qualifiedName(catalog, database));
+            try (ResultSet resultSet = statement.executeQuery("SHOW MATERIALIZED VIEWS")) {
+                ResultSetMetaData metaData = resultSet.getMetaData();
+                while (resultSet.next()) {
+                    String name = findColumnValue(resultSet, metaData, "name", "mv_name", "table_name", "Name");
+                    if (name == null) {
+                        name = firstColumnValue(resultSet, metaData);
+                    }
+                    if (name != null && !name.isBlank()) {
+                        materializedViews.add(name);
+                    }
                 }
             }
         } catch (Exception e) {
-            log.debug("Skip StarRocks materialized view type enrichment for database {}: {}", database, e.getMessage());
+            log.debug("Skip StarRocks materialized view type enrichment for database {}.{}: {}", catalog, database, e.getMessage());
         }
         return materializedViews;
     }
@@ -266,6 +307,10 @@ public class StarRocksBrowserService {
                 }
             }
         }
+        return null;
+    }
+
+    private String firstColumnValue(ResultSet resultSet, ResultSetMetaData metaData) throws Exception {
         return metaData.getColumnCount() > 0 ? resultSet.getString(1) : null;
     }
 
@@ -280,8 +325,19 @@ public class StarRocksBrowserService {
         return trimmed;
     }
 
-    private String qualifiedName(String databaseName, String objectName) {
-        return quoteIdentifier(databaseName) + "." + quoteIdentifier(objectName);
+    private String requireCatalog(String catalogName) {
+        if (catalogName == null || catalogName.isBlank()) {
+            return "default_catalog";
+        }
+        String catalog = requireIdentifier(catalogName, "Catalog");
+        return catalog;
+    }
+
+    private String qualifiedName(String... identifiers) {
+        return java.util.Arrays.stream(identifiers)
+                .map(this::quoteIdentifier)
+                .reduce((left, right) -> left + "." + right)
+                .orElseThrow();
     }
 
     private String quoteIdentifier(String identifier) {

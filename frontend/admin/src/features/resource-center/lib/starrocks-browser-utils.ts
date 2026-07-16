@@ -4,19 +4,25 @@ export function objectTypeLabel(type?: string | null) {
   return '表';
 }
 
-export function buildStarRocksQuickCommands(databaseName: string, objectName: string) {
+export function buildStarRocksQuickCommands(catalogName: string, databaseName: string, objectName: string) {
   const commands = [
-    { label: '查看库', sql: 'SHOW DATABASES;' },
+    { label: '查看 Catalog', sql: 'SHOW CATALOGS;' },
   ];
+  if (catalogName) {
+    commands.push({ label: '查看库', sql: `SHOW DATABASES FROM ${quoteSqlIdentifier(catalogName)};` });
+  }
   if (databaseName) {
+    const databaseQualifiedName = catalogName
+      ? `${quoteSqlIdentifier(catalogName)}.${quoteSqlIdentifier(databaseName)}`
+      : quoteSqlIdentifier(databaseName);
     commands.push(
-      { label: '查看对象', sql: `SHOW FULL TABLES FROM ${quoteSqlIdentifier(databaseName)};` },
-      { label: '建表模板', sql: buildCreateTableTemplate(databaseName) },
-      { label: '物化视图模板', sql: buildMaterializedViewTemplate(databaseName) },
+      { label: '查看对象', sql: `SHOW FULL TABLES FROM ${databaseQualifiedName};` },
+      { label: '建表模板', sql: buildCreateTableTemplate(catalogName, databaseName) },
+      { label: '物化视图模板', sql: buildMaterializedViewTemplate(catalogName, databaseName) },
     );
   }
   if (databaseName && objectName) {
-    const qualifiedName = `${quoteSqlIdentifier(databaseName)}.${quoteSqlIdentifier(objectName)}`;
+    const qualifiedName = [catalogName, databaseName, objectName].filter(Boolean).map(quoteSqlIdentifier).join('.');
     commands.push(
       { label: '查询前 1000 行', sql: `SELECT * FROM ${qualifiedName} LIMIT 1000;` },
       { label: '查看 Schema', sql: `DESCRIBE ${qualifiedName};` },
@@ -177,8 +183,9 @@ function unquoteSqlString(literal: string) {
   return body.replaceAll('\\"', '"').replaceAll('""', '"');
 }
 
-function buildCreateTableTemplate(databaseName: string) {
-  return `CREATE TABLE ${quoteSqlIdentifier(databaseName)}.\`example_table\` (
+function buildCreateTableTemplate(catalogName: string, databaseName: string) {
+  const databaseQualifiedName = [catalogName, databaseName].filter(Boolean).map(quoteSqlIdentifier).join('.');
+  return `CREATE TABLE ${databaseQualifiedName}.\`example_table\` (
   id BIGINT,
   name VARCHAR(128)
 )
@@ -187,13 +194,14 @@ DISTRIBUTED BY HASH(id) BUCKETS 8
 PROPERTIES ("replication_num" = "1");`;
 }
 
-function buildMaterializedViewTemplate(databaseName: string) {
-  return `CREATE MATERIALIZED VIEW ${quoteSqlIdentifier(databaseName)}.\`example_mv\`
+function buildMaterializedViewTemplate(catalogName: string, databaseName: string) {
+  const databaseQualifiedName = [catalogName, databaseName].filter(Boolean).map(quoteSqlIdentifier).join('.');
+  return `CREATE MATERIALIZED VIEW ${databaseQualifiedName}.\`example_mv\`
 DISTRIBUTED BY RANDOM
 REFRESH ASYNC
 PROPERTIES ("replication_num" = "1")
 AS
 SELECT *
-FROM ${quoteSqlIdentifier(databaseName)}.\`source_table\`
+FROM ${databaseQualifiedName}.\`source_table\`
 LIMIT 1000;`;
 }

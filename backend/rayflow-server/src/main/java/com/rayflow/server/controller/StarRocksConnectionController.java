@@ -6,6 +6,7 @@ import com.rayflow.server.converter.ResourceConverter;
 import com.rayflow.server.model.request.resource.StarRocksConnectionRequest;
 import com.rayflow.server.model.request.resource.StarRocksDdlRequest;
 import com.rayflow.server.model.request.resource.StarRocksSqlQueryRequest;
+import com.rayflow.server.model.response.resource.StarRocksCatalogResponse;
 import com.rayflow.server.model.response.resource.StarRocksConnectionResponse;
 import com.rayflow.server.model.response.resource.StarRocksDatabaseResponse;
 import com.rayflow.server.model.response.resource.StarRocksObjectDefinitionResponse;
@@ -87,12 +88,21 @@ public class StarRocksConnectionController {
         return R.ok(starRocksConnectionService.checkConnection(id));
     }
 
+    @Operation(summary = "浏览 StarRocks Catalog 列表", operationId = "listStarRocksCatalogs")
+    @GetMapping("/{id}/catalogs")
+    public R<List<StarRocksCatalogResponse>> listCatalogs(
+            @PathVariable Long id,
+            @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
+        return R.ok(starRocksBrowserService.listCatalogs(id, refresh));
+    }
+
     @Operation(summary = "浏览 StarRocks Database 列表", operationId = "listStarRocksDatabases")
     @GetMapping("/{id}/databases")
     public R<List<StarRocksDatabaseResponse>> listDatabases(
             @PathVariable Long id,
+            @RequestParam(name = "catalogName", defaultValue = "default_catalog") String catalogName,
             @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
-        return R.ok(starRocksBrowserService.listDatabases(id, refresh));
+        return R.ok(starRocksBrowserService.listDatabases(id, catalogName, refresh));
     }
 
     @Operation(summary = "浏览 StarRocks 对象列表", operationId = "listStarRocksObjects")
@@ -100,8 +110,9 @@ public class StarRocksConnectionController {
     public R<List<StarRocksObjectResponse>> listObjects(
             @PathVariable Long id,
             @PathVariable String databaseName,
+            @RequestParam(name = "catalogName", defaultValue = "default_catalog") String catalogName,
             @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
-        return R.ok(starRocksBrowserService.listObjects(id, databaseName, refresh));
+        return R.ok(starRocksBrowserService.listObjects(id, catalogName, databaseName, refresh));
     }
 
     @Operation(summary = "浏览 StarRocks 对象 Schema", operationId = "getStarRocksObjectSchema")
@@ -110,8 +121,9 @@ public class StarRocksConnectionController {
             @PathVariable Long id,
             @PathVariable String databaseName,
             @PathVariable String objectName,
+            @RequestParam(name = "catalogName", defaultValue = "default_catalog") String catalogName,
             @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
-        return R.ok(starRocksBrowserService.getSchema(id, databaseName, objectName, refresh));
+        return R.ok(starRocksBrowserService.getSchema(id, catalogName, databaseName, objectName, refresh));
     }
 
     @Operation(summary = "浏览 StarRocks 对象定义", operationId = "getStarRocksObjectDefinition")
@@ -120,8 +132,9 @@ public class StarRocksConnectionController {
             @PathVariable Long id,
             @PathVariable String databaseName,
             @PathVariable String objectName,
+            @RequestParam(name = "catalogName", defaultValue = "default_catalog") String catalogName,
             @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
-        return R.ok(starRocksBrowserService.getDefinition(id, databaseName, objectName, refresh));
+        return R.ok(starRocksBrowserService.getDefinition(id, catalogName, databaseName, objectName, refresh));
     }
 
     @Operation(summary = "浏览 StarRocks 对象分区", operationId = "listStarRocksObjectPartitions")
@@ -130,8 +143,9 @@ public class StarRocksConnectionController {
             @PathVariable Long id,
             @PathVariable String databaseName,
             @PathVariable String objectName,
+            @RequestParam(name = "catalogName", defaultValue = "default_catalog") String catalogName,
             @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
-        return R.ok(starRocksBrowserService.listPartitions(id, databaseName, objectName, refresh));
+        return R.ok(starRocksBrowserService.listPartitions(id, catalogName, databaseName, objectName, refresh));
     }
 
     @Operation(summary = "预览 StarRocks 对象数据", operationId = "previewStarRocksObject")
@@ -140,8 +154,9 @@ public class StarRocksConnectionController {
             @PathVariable Long id,
             @PathVariable String databaseName,
             @PathVariable String objectName,
+            @RequestParam(name = "catalogName", defaultValue = "default_catalog") String catalogName,
             @RequestParam(name = "limit", defaultValue = "100") Integer limit) {
-        return R.ok(starRocksBrowserService.preview(id, databaseName, objectName, limit));
+        return R.ok(starRocksBrowserService.preview(id, catalogName, databaseName, objectName, limit));
     }
 
     @Operation(summary = "执行 StarRocks 建表或物化视图 DDL", operationId = "executeStarRocksDdl")
