@@ -10,7 +10,6 @@ import {
   Plus,
   RefreshCw,
   Server,
-  ShieldCheck,
 } from 'lucide-react';
 import {
   type FlinkRuntimeResponse,
@@ -75,7 +74,7 @@ export function OverviewDashboard() {
   const createdJobs = currentJobs.filter((job) => job.status === 'CREATED');
   const terminalJobs = currentJobs.filter((job) => ['CANCELED', 'CANCELLED', 'FINISHED', 'STOPPED'].includes(job.status ?? ''));
   const healthyClusters = clusterRows.filter((cluster) => ['RUNNING', 'ACTIVE', 'UP'].includes(cluster.status ?? ''));
-  const reachableGateways = clusterRows.filter((cluster) => cluster.gatewayStatus === 'RUNNING');
+  const runtimeMetricTone = healthyClusters.length === clusterRows.length && clusterRows.length ? 'success' : 'warning';
   const recentJobs = [...currentJobs]
     .sort((left, right) => new Date(right.updatedAt ?? right.createdAt ?? '').getTime() - new Date(left.updatedAt ?? left.createdAt ?? '').getTime())
     .slice(0, 5);
@@ -109,7 +108,7 @@ export function OverviewDashboard() {
         <MetricCard icon={Activity} label="作业总数" value={currentJobs.length} sub="当前纳管 Flink 作业" />
         <MetricCard icon={Play} label="运行中" value={runningJobs.length} sub="正在执行" tone="success" />
         <MetricCard icon={AlertTriangle} label="异常作业" value={failedJobs.length} sub="需要优先处理" tone={failedJobs.length ? 'danger' : 'neutral'} />
-        <MetricCard icon={ShieldCheck} label="SQL Gateway" value={`${reachableGateways.length}/${clusterRows.length}`} sub="可用于 SQL 提交与预览" tone="success" />
+        <MetricCard icon={Server} label="Flink 运行时" value={`${healthyClusters.length}/${clusterRows.length}`} sub="提交目标可用数" tone={runtimeMetricTone} />
       </section>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
