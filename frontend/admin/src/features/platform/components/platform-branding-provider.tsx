@@ -1,12 +1,13 @@
 'use client';
 
-import { createContext, type ReactNode, useContext, useEffect, useMemo } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   getPlatformSettings,
   normalizePlatformSettings,
   platformSettingsQueryKey,
   readCachedPlatformSettings,
+  subscribeCachedPlatformSettings,
   writeCachedPlatformSettings,
   type PlatformSettings,
 } from '../lib/platform-settings';
@@ -20,22 +21,32 @@ const PlatformBrandingContext = createContext<PlatformBrandingContextValue>({
   loading: true,
 });
 
+function getServerPlatformBrandingSnapshot() {
+  return undefined;
+}
+
 export function PlatformBrandingProvider({ children }: { children: ReactNode }) {
+  const cachedSettings = useSyncExternalStore(
+    subscribeCachedPlatformSettings,
+    readCachedPlatformSettings,
+    getServerPlatformBrandingSnapshot,
+  );
+
   const settingsQuery = useQuery({
     queryKey: platformSettingsQueryKey,
     queryFn: getPlatformSettings,
-    initialData: readCachedPlatformSettings,
     staleTime: 5 * 60_000,
     retry: 1,
   });
 
   const value = useMemo<PlatformBrandingContextValue>(() => {
-    const settings = normalizePlatformSettings(settingsQuery.data);
+    const activeSettings = settingsQuery.data ?? cachedSettings;
+    const settings = normalizePlatformSettings(activeSettings);
     return {
       ...settings,
-      loading: !settingsQuery.data,
+      loading: !activeSettings,
     };
-  }, [settingsQuery.data]);
+  }, [cachedSettings, settingsQuery.data]);
 
   useEffect(() => {
     if (settingsQuery.data) {
