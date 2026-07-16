@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { type MouseEvent as ReactMouseEvent, useMemo, useState } from 'react';
 import { Activity, ChevronDown, ChevronRight, Columns3, Database, DatabaseZap, Eye, FileClock, FileText, Layers3, Pencil, Play, RefreshCw, Search, Table2, Trash2 } from 'lucide-react';
 import {
   type StarRocksConnectionRequest,
@@ -331,6 +331,8 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
   const [selectedCatalog, setSelectedCatalog] = useState<string | null>(null);
   const [selectedDatabase, setSelectedDatabase] = useState<string | null>(null);
   const [selectedObject, setSelectedObject] = useState('');
+  const [autoOpenDone, setAutoOpenDone] = useState(false);
+  const [treeWidth, setTreeWidth] = useState(352);
   const [browserMode, setBrowserMode] = useState<'browse' | 'sql'>('browse');
   const [activeDetail, setActiveDetail] = useState<StarRocksDetailTab>('definition');
   const [querySql, setQuerySql] = useState('');
@@ -347,9 +349,14 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
       retry: false,
     },
   });
-  const catalogRows = catalogs.data ?? [];
-  const selectedCatalogExists = selectedCatalog !== null && catalogRows.some((catalog) => catalog.catalogName === selectedCatalog);
-  const resolvedCatalog = selectedCatalogExists ? selectedCatalog ?? '' : '';
+  const catalogRows = useMemo(() => catalogs.data ?? [], [catalogs.data]);
+  const preferredCatalog = useMemo(() => {
+    const defaultCatalog = catalogRows.find((catalog) => catalog.catalogName === 'default_catalog')?.catalogName;
+    return defaultCatalog ?? catalogRows[0]?.catalogName ?? '';
+  }, [catalogRows]);
+  const effectiveSelectedCatalog = selectedCatalog ?? (!autoOpenDone ? preferredCatalog : null);
+  const selectedCatalogExists = effectiveSelectedCatalog !== null && catalogRows.some((catalog) => catalog.catalogName === effectiveSelectedCatalog);
+  const resolvedCatalog = selectedCatalogExists ? effectiveSelectedCatalog ?? '' : '';
   const catalogAwareParams = resolvedCatalog ? { ...refreshParams, catalogName: resolvedCatalog } : refreshParams;
 
   const databases = useListStarRocksDatabases(connectionId, catalogAwareParams, {
@@ -358,11 +365,17 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
       retry: false,
     },
   });
-  const databaseRows = databases.data ?? [];
-  const selectedDatabaseExists = selectedDatabase !== null && databaseRows.some((database) => database.databaseName === selectedDatabase);
-  const resolvedDatabase = selectedDatabase === null
+  const databaseRows = useMemo(() => databases.data ?? [], [databases.data]);
+  const preferredDatabase = useMemo(() => {
+    const defaultDatabase = connection?.defaultDatabase?.trim();
+    if (!defaultDatabase) return '';
+    return databaseRows.find((database) => database.databaseName === defaultDatabase)?.databaseName ?? '';
+  }, [connection?.defaultDatabase, databaseRows]);
+  const effectiveSelectedDatabase = selectedDatabase ?? (!autoOpenDone ? preferredDatabase || null : null);
+  const selectedDatabaseExists = effectiveSelectedDatabase !== null && databaseRows.some((database) => database.databaseName === effectiveSelectedDatabase);
+  const resolvedDatabase = effectiveSelectedDatabase === null
     ? ''
-    : (selectedDatabaseExists ? selectedDatabase : '');
+    : (selectedDatabaseExists ? effectiveSelectedDatabase : '');
 
   const objects = useListStarRocksObjects(connectionId, resolvedDatabase, catalogAwareParams, {
     query: {
@@ -444,6 +457,22 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
     if (resolvedDatabase && resolvedObject && activeDetail === 'partitions') void partitions.refetch();
     if (resolvedDatabase && resolvedObject && activeDetail === 'preview') void preview.refetch();
     if (resolvedDatabase && resolvedObject && activeDetail === 'refreshHistory') void loadRefreshHistory(true);
+  }
+
+  function startTreeResize(event: ReactMouseEvent<HTMLDivElement>) {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = treeWidth;
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      const nextWidth = Math.min(560, Math.max(280, startWidth + moveEvent.clientX - startX));
+      setTreeWidth(nextWidth);
+    };
+    const handleMouseUp = () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
   }
 
   async function handleExecuteQuery() {
@@ -570,8 +599,20 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
           />
         </div>
       ) : (
-      <div className="grid min-h-0 gap-0 xl:grid-cols-[22rem_minmax(0,1fr)]">
-        <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] border-r border-border-subtle bg-white">
+      <div className="flex min-h-0 flex-col gap-0 xl:flex-row">
+        <div
+          className="relative grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] border-r border-border-subtle bg-white xl:shrink-0"
+          style={{ width: `min(100%, ${treeWidth}px)` }}
+        >
+          <Tooltip content="拖动调整目录宽度" side="right" className="absolute -right-1 top-0 z-20 hidden h-full w-2 xl:block">
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="拖动调整目录宽度"
+              onMouseDown={startTreeResize}
+              className="h-full w-full cursor-col-resize bg-zinc-100 transition hover:bg-primary/20"
+            />
+          </Tooltip>
           <div className="flex h-11 items-center justify-between border-b border-border-subtle px-4">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Layers3 className="h-4 w-4 text-primary" />
@@ -592,6 +633,7 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
                       <button
                         type="button"
                         onClick={() => {
+                          setAutoOpenDone(true);
                           if (activeCatalog) {
                             setSelectedCatalog(null);
                             setSelectedDatabase(null);
@@ -609,10 +651,10 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
                       >
                         {activeCatalog ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
                         <Layers3 className="h-3.5 w-3.5 shrink-0" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate">{catalogName}</span>
-                          <span className="mt-0.5 block truncate text-[11px] font-semibold text-slate-400">{catalog.catalogType || 'Catalog'}</span>
-                        </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate" title={catalogName}>{catalogName}</span>
+                            <span className="mt-0.5 block truncate text-[11px] font-semibold text-slate-400">{catalog.catalogType || 'Catalog'}</span>
+                          </span>
                         {activeCatalog ? <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-400">{databaseRows.length} DB</span> : null}
                       </button>
 
@@ -630,6 +672,7 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
                                     <button
                                       type="button"
                                       onClick={() => {
+                                        setAutoOpenDone(true);
                                         setSelectedDatabase(resolvedDatabase === databaseName ? '' : databaseName);
                                         setSelectedObject('');
                                       }}
@@ -640,7 +683,7 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
                                     >
                                       {activeDatabase ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
                                       <Database className="h-3.5 w-3.5 shrink-0" />
-                                      <span className="min-w-0 flex-1 truncate">{databaseName}</span>
+                                      <span className="min-w-0 flex-1 truncate" title={databaseName}>{databaseName}</span>
                                       {activeDatabase ? <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectRows.length} 对象</span> : null}
                                     </button>
 
@@ -671,7 +714,7 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
                                                 }`}
                                               >
                                                 <Table2 className="h-3.5 w-3.5 shrink-0" />
-                                                <span className="min-w-0 flex-1 truncate">{objectName}</span>
+                                                <span className="min-w-0 flex-1 truncate" title={objectName}>{objectName}</span>
                                                 <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectTypeLabel(object.objectType)}</span>
                                               </button>
                                             );
@@ -700,7 +743,7 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
           </div>
         </div>
 
-        <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] bg-white">
+        <div className="grid min-h-0 min-w-0 flex-1 grid-rows-[auto_minmax(0,1fr)] bg-white">
           <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-3 md:flex-row md:items-center md:justify-between">
             <div className="min-w-0">
               <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">当前对象</div>
