@@ -83,7 +83,6 @@ SET
   savepoint_retention = 5,
   job_version_retention = 5,
   job_execution_retention = 10,
-  failure_alert_enabled = TRUE,
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE tenant_slug = 'dev';
@@ -96,8 +95,7 @@ INSERT INTO rf_tenant (
   default_parallelism,
   savepoint_retention,
   job_version_retention,
-  job_execution_retention,
-  failure_alert_enabled
+  job_execution_retention
 )
 SELECT
   '开发',
@@ -107,8 +105,7 @@ SELECT
   1,
   5,
   5,
-  10,
-  TRUE
+  10
 WHERE NOT EXISTS (
   SELECT 1
   FROM rf_tenant

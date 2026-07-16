@@ -38,18 +38,16 @@ SET tenant_name = '生产',
     savepoint_retention = 10,
     job_version_retention = 10,
     job_execution_retention = 30,
-    failure_alert_enabled = TRUE,
     updated_at = CURRENT_TIMESTAMP,
     deleted = 0
 WHERE tenant_slug = 'prod';
 
 INSERT INTO rf_tenant (
   tenant_name, tenant_slug, status, description, default_parallelism,
-  savepoint_retention, job_version_retention, job_execution_retention,
-  failure_alert_enabled
+  savepoint_retention, job_version_retention, job_execution_retention
 )
 SELECT '生产', 'prod', 'ACTIVE', 'make setup-prod 初始化的生产工作空间',
-       1, 10, 10, 30, TRUE
+       1, 10, 10, 30
 WHERE NOT EXISTS (SELECT 1 FROM rf_tenant WHERE tenant_slug = 'prod');
 
 SELECT id AS prod_tenant_id
