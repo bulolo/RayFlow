@@ -13,6 +13,7 @@ public class PlatformSettingsResponse {
     private String platformName;
     private String platformTagline;
     private String logoUrl;
+    private Boolean hideOpenSourceInfo;
     private LocalDateTime updatedAt;
 
     public static PlatformSettingsResponse from(PlatformSettings settings) {
@@ -20,6 +21,7 @@ public class PlatformSettingsResponse {
                 .platformName(settings.getPlatformName())
                 .platformTagline(settings.getPlatformTagline())
                 .logoUrl(settings.getLogoUrl())
+                .hideOpenSourceInfo(Boolean.TRUE.equals(settings.getHideOpenSourceInfo()))
                 .updatedAt(settings.getUpdatedAt())
                 .build();
     }

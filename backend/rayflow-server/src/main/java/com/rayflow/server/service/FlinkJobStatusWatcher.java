@@ -42,7 +42,7 @@ public class FlinkJobStatusWatcher {
     private final FlinkJobMapper flinkJobMapper;
     private final FlinkClusterService flinkClusterService;
     private final FlinkJobExecutionService flinkJobExecutionService;
-    private final NotificationChannelService notificationChannelService;
+    private final FlinkJobAlertService flinkJobAlertService;
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
     private final RayflowFlinkProperties flinkProperties;
 
@@ -54,13 +54,13 @@ public class FlinkJobStatusWatcher {
     public FlinkJobStatusWatcher(FlinkJobMapper flinkJobMapper,
                                  FlinkClusterService flinkClusterService,
                                  FlinkJobExecutionService flinkJobExecutionService,
-                                 NotificationChannelService notificationChannelService,
+                                 FlinkJobAlertService flinkJobAlertService,
                                  K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter,
                                  RayflowFlinkProperties flinkProperties) {
         this.flinkJobMapper = flinkJobMapper;
         this.flinkClusterService = flinkClusterService;
         this.flinkJobExecutionService = flinkJobExecutionService;
-        this.notificationChannelService = notificationChannelService;
+        this.flinkJobAlertService = flinkJobAlertService;
         this.k8sOperatorApplicationSubmitter = k8sOperatorApplicationSubmitter;
         this.flinkProperties = flinkProperties;
     }
@@ -198,7 +198,7 @@ public class FlinkJobStatusWatcher {
                     job.getId(), currentFlinkJobId, previousStatus, mappedState);
 
             if (statusChanged) {
-                onJobStatusChanged(job, previousStatus, mappedState, currentFlinkJobId);
+                flinkJobAlertService.notifyStatusChange(job, previousStatus, mappedState, currentFlinkJobId, errorLog);
             }
         }
     }
@@ -217,49 +217,6 @@ public class FlinkJobStatusWatcher {
             update.set(FlinkJob::getFlinkJobId, null);
         }
         return flinkJobMapper.update(null, update) == 1;
-    }
-
-    private void onJobStatusChanged(FlinkJob job, String previousStatus, String currentStatus, String currentFlinkJobId) {
-        if (job.getAlertChannelId() == null) {
-            return;
-        }
-
-        // 检查配置的告警规则是否包含当前变动状态
-        String alertRule = job.getAlertRule() != null ? job.getAlertRule() : "FAILED";
-        boolean shouldAlert = false;
-        String eventName = "";
-
-        if ("FAILED".equals(currentStatus) && alertRule.contains("FAILED")) {
-            shouldAlert = true;
-            eventName = "运行失败告警";
-        } else if ("CANCELED".equals(currentStatus) && alertRule.contains("CANCELED")) {
-            shouldAlert = true;
-            eventName = "作业取消通知";
-        } else if ("FINISHED".equals(currentStatus) && alertRule.contains("FINISHED")) {
-            shouldAlert = true;
-            eventName = "运行完成通知";
-        }
-
-        if (shouldAlert) {
-            String title = String.format("[RayFlow] Flink 作业%s", eventName);
-            String content = String.format(
-                    "作业名称: %s\n" +
-                    "作业 ID: %d\n" +
-                    "Flink Job ID: %s\n" +
-                    "原状态: %s\n" +
-                    "新状态: %s",
-                    job.getJobName(),
-                    job.getId(),
-                    currentFlinkJobId != null && !currentFlinkJobId.isBlank() ? currentFlinkJobId : "未知",
-                    previousStatus,
-                    currentStatus
-            );
-            try {
-                notificationChannelService.sendAlert(job.getAlertChannelId(), title, content);
-            } catch (Exception e) {
-                log.error("[FlinkJobStatusWatcher] failed to send alert for job id={}: {}", job.getId(), e.getMessage());
-            }
-        }
     }
 
     /**

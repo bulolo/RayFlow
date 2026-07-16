@@ -16,6 +16,8 @@ public class NotificationRecordResponse {
     private Long channelId;
     private String channelName;
     private String channelType;
+    private String deliveryStatus;
+    private String deliveryError;
     private LocalDateTime readAt;
     private LocalDateTime createdAt;
 
@@ -27,6 +29,8 @@ public class NotificationRecordResponse {
                 .channelId(record.getChannelId())
                 .channelName(record.getChannelName())
                 .channelType(record.getChannelType())
+                .deliveryStatus(record.getDeliveryStatus())
+                .deliveryError(record.getDeliveryError())
                 .readAt(record.getReadAt())
                 .createdAt(record.getCreatedAt())
                 .build();

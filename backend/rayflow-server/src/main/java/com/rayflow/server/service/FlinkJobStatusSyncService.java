@@ -25,6 +25,7 @@ public class FlinkJobStatusSyncService {
     private final FlinkClusterService flinkClusterService;
     private final FlinkJobExecutionService flinkJobExecutionService;
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
+    private final FlinkJobAlertService flinkJobAlertService;
     private final RayflowFlinkProperties flinkProperties;
 
     public FlinkJob syncJobStatus(FlinkJob job) {
@@ -66,7 +67,7 @@ public class FlinkJobStatusSyncService {
                 }
                 syncExecutionStatus(execution.getId(), cluster, runtimeStatus);
                 if (execution.getId().equals(job.getCurrentExecutionId())) {
-                    updateCurrentJobFromObservedStatus(job, runtimeStatus.status());
+                    updateCurrentJobFromObservedStatus(job, runtimeStatus);
                 }
                 changed = true;
             } catch (Exception e) {
@@ -99,6 +100,7 @@ public class FlinkJobStatusSyncService {
             boolean statusChanged = !runtimeStatus.status().equals(job.getStatus());
             boolean clearCurrentFlinkJobId = shouldClearCurrentFlinkJobId(runtimeStatus.status(), job.getFlinkJobId());
             if (statusChanged || clearCurrentFlinkJobId) {
+                String previousStatus = job.getStatus();
                 String currentFlinkJobId = job.getFlinkJobId();
                 if (!updateObservedJobRuntimeState(job, currentFlinkJobId, runtimeStatus.status(), clearCurrentFlinkJobId)) {
                     return flinkJobMapper.selectById(job.getId());
@@ -108,6 +110,9 @@ public class FlinkJobStatusSyncService {
                     job.setFlinkJobId(null);
                 }
                 log.info("Job status synced: id={}, flinkJobId={}, newStatus={}", job.getId(), currentFlinkJobId, runtimeStatus.status());
+                if (statusChanged) {
+                    flinkJobAlertService.notifyStatusChange(job, previousStatus, runtimeStatus.status(), currentFlinkJobId, runtimeStatus.errorLog());
+                }
             }
         } catch (Exception e) {
             log.warn("Failed to sync Flink job status for job ID={}: {}", job.getId(), e.getMessage());
@@ -149,15 +154,19 @@ public class FlinkJobStatusSyncService {
         }
     }
 
-    private void updateCurrentJobFromObservedStatus(FlinkJob job, String status) {
-        boolean statusChanged = !status.equals(job.getStatus());
-        boolean clearCurrentFlinkJobId = shouldClearCurrentFlinkJobId(status, job.getFlinkJobId());
+    private void updateCurrentJobFromObservedStatus(FlinkJob job, RuntimeStatus runtimeStatus) {
+        boolean statusChanged = !runtimeStatus.status().equals(job.getStatus());
+        boolean clearCurrentFlinkJobId = shouldClearCurrentFlinkJobId(runtimeStatus.status(), job.getFlinkJobId());
         if (statusChanged || clearCurrentFlinkJobId) {
+            String previousStatus = job.getStatus();
             String currentFlinkJobId = job.getFlinkJobId();
-            if (updateObservedJobRuntimeState(job, currentFlinkJobId, status, clearCurrentFlinkJobId)) {
-                job.setStatus(status);
+            if (updateObservedJobRuntimeState(job, currentFlinkJobId, runtimeStatus.status(), clearCurrentFlinkJobId)) {
+                job.setStatus(runtimeStatus.status());
                 if (clearCurrentFlinkJobId) {
                     job.setFlinkJobId(null);
+                }
+                if (statusChanged) {
+                    flinkJobAlertService.notifyStatusChange(job, previousStatus, runtimeStatus.status(), currentFlinkJobId, runtimeStatus.errorLog());
                 }
             }
         }

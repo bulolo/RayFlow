@@ -17,4 +17,6 @@ public class PlatformSettingsRequest {
 
     @Size(max = 1024, message = "Logo URL 不能超过 1024 字符")
     private String logoUrl;
+
+    private Boolean hideOpenSourceInfo;
 }

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.NotificationChannel;
+import com.rayflow.server.model.entity.NotificationRecord;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -65,16 +66,25 @@ public class NotificationDeliveryService {
             log.info("[InApp Notification] {}: {}", title, content);
             return;
         }
+        NotificationRecord record = notificationRecordService.createDeliveryRecord(channel, title, content, "PENDING", null);
         String webhookUrl = config.get("webhook_url");
         if (!StringUtils.hasText(webhookUrl)) {
-            log.warn("Webhook URL is empty for channel id={}", channel.getId());
+            String error = "Webhook URL is empty for channel id=" + channel.getId();
+            notificationRecordService.markDeliveryFailed(record, error);
+            log.warn(error);
             return;
         }
-        String requestUrl = buildDingtalkUrl(channel.getType(), webhookUrl, config.get("secret"));
-        String body = buildPayload(channel.getType(), title, content);
-        HttpResponse<String> response = postJson(requestUrl, body);
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new RuntimeException("HTTP Status Code: " + response.statusCode() + ", response: " + response.body());
+        try {
+            String requestUrl = buildDingtalkUrl(channel.getType(), webhookUrl, config.get("secret"));
+            String body = buildPayload(channel.getType(), title, content);
+            HttpResponse<String> response = postJson(requestUrl, body);
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new RuntimeException("HTTP Status Code: " + response.statusCode() + ", response: " + response.body());
+            }
+            notificationRecordService.markDeliverySucceeded(record);
+        } catch (Exception e) {
+            notificationRecordService.markDeliveryFailed(record, e.getMessage());
+            throw e;
         }
     }
 

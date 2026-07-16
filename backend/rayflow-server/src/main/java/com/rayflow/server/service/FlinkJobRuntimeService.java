@@ -41,12 +41,13 @@ public class FlinkJobRuntimeService {
     private final FlinkJobRuntimeSnapshotBuilder runtimeSnapshotBuilder;
     private final FlinkJobExecutionService flinkJobExecutionService;
     private final FlinkJobStatusSyncService flinkJobStatusSyncService;
+    private final FlinkJobAlertService flinkJobAlertService;
     private final FlinkJobVersionService flinkJobVersionService;
     private final SystemDefaultsService systemDefaultsService;
     private final ObjectMapper objectMapper;
     private final RayflowFlinkProperties flinkProperties;
 
-    @Transactional
+    @Transactional(noRollbackFor = BusinessException.class)
     public FlinkJob startJob(Long id) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
@@ -60,7 +61,7 @@ public class FlinkJobRuntimeService {
         return startJob(job, tenantId, version);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BusinessException.class)
     public FlinkJob startJobForTenant(Long id, Long tenantId) {
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
         if (!PublishStatus.PUBLISHED.value().equals(job.getPublishStatus())) {
@@ -73,7 +74,7 @@ public class FlinkJobRuntimeService {
         return startJob(job, tenantId, version);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BusinessException.class)
     public FlinkJob debugJob(Long id) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
@@ -141,26 +142,34 @@ public class FlinkJobRuntimeService {
                 submissionResult = restFlinkJobSubmitter.submit(runtimeJob, cluster);
             }
             if (submissionResult.terminal()) {
+                String previousStatus = job.getStatus();
                 job.setFlinkJobId(null);
                 job.setStatus(submissionResult.status());
                 flinkJobExecutionService.markTerminal(execution, submissionResult.trackingId(), submissionResult.status(), null);
+                flinkJobAlertService.notifyStatusChange(job, previousStatus, submissionResult.status(), submissionResult.trackingId());
             } else {
                 job.setFlinkJobId(submissionResult.trackingId());
                 job.setStatus(submissionResult.status());
                 flinkJobExecutionService.markRunning(execution, submissionResult.trackingId());
             }
         } catch (BusinessException e) {
+            String previousStatus = job.getStatus();
+            String errorLog = FlinkErrorParser.formatFull(e);
             job.setStatus(FlinkJobStatus.FAILED.value());
             job.setFlinkJobId(null);
-            flinkJobExecutionService.markFailed(execution, FlinkErrorParser.formatFull(e));
+            flinkJobExecutionService.markFailed(execution, errorLog);
             updateJobRuntimeState(job, true);
+            flinkJobAlertService.notifyStatusChange(job, previousStatus, FlinkJobStatus.FAILED.value(), null, errorLog);
             throw e;
         } catch (Exception e) {
             log.error("Failed to start job: {}", e.getMessage());
+            String previousStatus = job.getStatus();
+            String errorLog = FlinkErrorParser.formatFull(e);
             job.setStatus(FlinkJobStatus.FAILED.value());
             job.setFlinkJobId(null);
-            flinkJobExecutionService.markFailed(execution, FlinkErrorParser.formatFull(e));
+            flinkJobExecutionService.markFailed(execution, errorLog);
             updateJobRuntimeState(job, true);
+            flinkJobAlertService.notifyStatusChange(job, previousStatus, FlinkJobStatus.FAILED.value(), null, errorLog);
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "启动作业失败: " + FlinkErrorParser.parse(e));
         }
 
@@ -190,11 +199,13 @@ public class FlinkJobRuntimeService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "远程 Flink 任务停止失败: " + e.getMessage());
         }
 
+        String previousStatus = job.getStatus();
         String canceledFlinkJobId = job.getFlinkJobId();
         job.setStatus(FlinkJobStatus.CANCELED.value());
         job.setFlinkJobId(null);
         flinkJobExecutionService.syncCanceled(job.getCurrentExecutionId());
         updateJobRuntimeState(job, true);
+        flinkJobAlertService.notifyStatusChange(job, previousStatus, FlinkJobStatus.CANCELED.value(), canceledFlinkJobId);
         log.info("Job canceled: id={}, flinkJobId={}", job.getId(), canceledFlinkJobId);
     }
 

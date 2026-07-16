@@ -49,6 +49,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     private final FlinkJobVersionService flinkJobVersionService;
     private final SystemDefaultsService systemDefaultsService;
     private final ImageRegistryConfigService imageRegistryConfigService;
+    private final NotificationChannelService notificationChannelService;
     private final UserService userService;
     private final FlinkJobDependencyValidator dependencyValidator;
     private final ObjectMapper objectMapper;
@@ -259,6 +260,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         FlinkJobDefinitionPolicy.validateRuntimeCompatibility(job, cluster);
         job.setClusterId(cluster.getId());
         job.setTenantId(tenantAccessService.requireCurrentTenantId());
+        validateAlertChannel(job);
         dependencyValidator.validate(job, cluster.getFlinkVersion());
         job.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         job.setStatus(FlinkJobStatus.CREATED.value());
@@ -332,6 +334,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         FlinkJobDefinitionPolicy.validateK8sResourceConfigOwnership(nextJob, objectMapper);
         FlinkCluster cluster = flinkClusterService.getRequiredForTenant(nextJob.getClusterId(), existing.getTenantId());
         FlinkJobDefinitionPolicy.validateRuntimeCompatibility(nextJob, cluster);
+        validateAlertChannel(nextJob);
         dependencyValidator.validate(nextJob, cluster.getFlinkVersion());
         nextJob.setPublishStatus(flinkJobVersionService.resolvePublishStatusAfterUpdate(existing, nextJob));
         updateById(nextJob);
@@ -372,6 +375,12 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
 
     private static String displayName(User user) {
         return StringUtils.hasText(user.getNickname()) ? user.getNickname() : user.getUsername();
+    }
+
+    private void validateAlertChannel(FlinkJob job) {
+        if (job.getAlertChannelId() != null) {
+            notificationChannelService.getRequired(job.getAlertChannelId());
+        }
     }
 
 }

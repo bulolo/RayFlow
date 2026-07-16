@@ -1,6 +1,7 @@
 import { customFetch } from '@/shared/api/client';
 
 export const DEFAULT_PLATFORM_BRANDING = {
+  hideOpenSourceInfo: false,
   platformName: 'RayFlow',
   platformTagline: '数据开发治理平台',
   logoUrl: '',
@@ -10,6 +11,7 @@ export const platformSettingsQueryKey = ['platform-settings'] as const;
 export const PLATFORM_BRANDING_STORAGE_KEY = 'rayflow.platformBranding';
 
 export interface PlatformSettings {
+  hideOpenSourceInfo: boolean;
   platformName: string;
   platformTagline: string;
   logoUrl: string;
@@ -17,6 +19,7 @@ export interface PlatformSettings {
 }
 
 export interface PlatformSettingsRequest {
+  hideOpenSourceInfo?: boolean;
   platformName: string;
   platformTagline: string;
   logoUrl?: string;
@@ -28,6 +31,7 @@ const platformBrandingListeners = new Set<() => void>();
 
 export function normalizePlatformSettings(settings?: Partial<PlatformSettings> | null): PlatformSettings {
   return {
+    hideOpenSourceInfo: Boolean(settings?.hideOpenSourceInfo),
     platformName: settings?.platformName?.trim() || DEFAULT_PLATFORM_BRANDING.platformName,
     platformTagline: settings?.platformTagline?.trim() || DEFAULT_PLATFORM_BRANDING.platformTagline,
     logoUrl: settings?.logoUrl?.trim() || DEFAULT_PLATFORM_BRANDING.logoUrl,
@@ -48,7 +52,8 @@ export function readCachedPlatformSettings(): PlatformSettings | undefined {
     if (
       settings.platformName === DEFAULT_PLATFORM_BRANDING.platformName &&
       settings.platformTagline === DEFAULT_PLATFORM_BRANDING.platformTagline &&
-      settings.logoUrl === DEFAULT_PLATFORM_BRANDING.logoUrl
+      settings.logoUrl === DEFAULT_PLATFORM_BRANDING.logoUrl &&
+      settings.hideOpenSourceInfo === DEFAULT_PLATFORM_BRANDING.hideOpenSourceInfo
     ) {
       cachedPlatformSettingsSnapshot = undefined;
       return undefined;

@@ -27,6 +27,10 @@ public class NotificationRecord {
 
     private String channelType;
 
+    private String deliveryStatus;
+
+    private String deliveryError;
+
     private LocalDateTime readAt;
 
     private Long tenantId;

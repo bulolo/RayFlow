@@ -58,14 +58,39 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
     }
 
     public void recordInApp(NotificationChannel channel, String title, String content) {
+        NotificationRecord record = createDeliveryRecord(channel, title, content, "SUCCESS", null);
+        broadcast(record);
+    }
+
+    public NotificationRecord createDeliveryRecord(NotificationChannel channel, String title, String content, String status, String error) {
         NotificationRecord record = new NotificationRecord();
         record.setTitle(title);
         record.setContent(content);
         record.setChannelId(channel.getId());
         record.setChannelName(channel.getName());
         record.setChannelType(channel.getType());
+        record.setDeliveryStatus(status);
+        record.setDeliveryError(abbreviate(error, 4000));
         record.setTenantId(channel.getTenantId());
         save(record);
+        return record;
+    }
+
+    public void markDeliverySucceeded(NotificationRecord record) {
+        updateDelivery(record, "SUCCESS", null);
+    }
+
+    public void markDeliveryFailed(NotificationRecord record, String error) {
+        updateDelivery(record, "FAILED", error);
+    }
+
+    private void updateDelivery(NotificationRecord record, String status, String error) {
+        if (record == null || record.getId() == null) {
+            return;
+        }
+        record.setDeliveryStatus(status);
+        record.setDeliveryError(abbreviate(error, 4000));
+        updateById(record);
         broadcast(record);
     }
 
@@ -106,5 +131,12 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
         if (emitters.isEmpty()) {
             tenantEmitters.remove(tenantId);
         }
+    }
+
+    private static String abbreviate(String value, int maxLength) {
+        if (value == null || value.length() <= maxLength) {
+            return value;
+        }
+        return value.substring(0, maxLength);
     }
 }

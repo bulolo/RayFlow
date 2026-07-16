@@ -31,6 +31,7 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
         defaults.setPlatformName(DEFAULT_PLATFORM_NAME);
         defaults.setPlatformTagline(DEFAULT_PLATFORM_TAGLINE);
         defaults.setLogoUrl("");
+        defaults.setHideOpenSourceInfo(false);
         save(defaults);
         return defaults;
     }
@@ -41,6 +42,7 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
         settings.setPlatformName(requireText(request.getPlatformName(), "平台名称不能为空"));
         settings.setPlatformTagline(requireText(request.getPlatformTagline(), "平台副标题不能为空"));
         settings.setLogoUrl(normalizeLogoUrl(request.getLogoUrl()));
+        settings.setHideOpenSourceInfo(Boolean.TRUE.equals(request.getHideOpenSourceInfo()));
         updateById(settings);
         return getSettings();
     }
@@ -54,6 +56,9 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
         }
         if (settings.getLogoUrl() == null) {
             settings.setLogoUrl("");
+        }
+        if (settings.getHideOpenSourceInfo() == null) {
+            settings.setHideOpenSourceInfo(false);
         }
     }
 

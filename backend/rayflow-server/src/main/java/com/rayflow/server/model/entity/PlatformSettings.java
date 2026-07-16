@@ -22,6 +22,8 @@ public class PlatformSettings {
 
     private String logoUrl;
 
+    private Boolean hideOpenSourceInfo;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 

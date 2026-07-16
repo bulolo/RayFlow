@@ -37,7 +37,7 @@ import { cn } from '@/lib/utils';
 import { formatBackendUtcDateTime } from '@/lib/date';
 import { getStoredTenantSlug } from '@/shared/tenant/storage';
 import { switchTenant } from '@/shared/tenant/switch-tenant';
-import { Button, Tooltip } from '@/components/ui';
+import { Badge, Button, Tooltip } from '@/components/ui';
 import { PlatformBrandMark } from '@/features/platform/components/platform-brand-mark';
 import { usePlatformBranding } from '@/features/platform/components/platform-branding-provider';
 
@@ -52,13 +52,28 @@ const navItems = [
 const GITHUB_REPOSITORY_URL = 'https://github.com/bulolo/RayFlow';
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
 
+type NotificationWithDelivery = NotificationRecordResponse & {
+  deliveryStatus?: string;
+  deliveryError?: string;
+};
+
+function deliveryStatusMeta(status?: string) {
+  if (status === 'FAILED') {
+    return { label: '投递失败', tone: 'danger' as const };
+  }
+  if (status === 'PENDING') {
+    return { label: '投递中', tone: 'warning' as const };
+  }
+  return { label: '已投递', tone: 'success' as const };
+}
+
 export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const queryClient = useQueryClient();
   const pathname = usePathname();
-  const { loading: brandingLoading, logoUrl, platformName, platformTagline } = usePlatformBranding();
+  const { hideOpenSourceInfo, loading: brandingLoading, logoUrl, platformName, platformTagline } = usePlatformBranding();
 
   const setPlatformOpen = useUIStore((state) => state.setPlatformOpen);
   const { selectedOrg, selectedTenantSlug, setSelectedTenant, setTenantOptions, tenantOptions, hydrateTenantSelection } = useTenantStore();
@@ -219,9 +234,11 @@ export function Header() {
               )}
             </div>
           ) : null}
-          <div className="hidden h-9 items-center rounded-lg border border-border-subtle bg-white px-3 text-xs font-bold text-slate-600 shadow-sm md:flex">
-            v{APP_VERSION}
-          </div>
+          {!hideOpenSourceInfo ? (
+            <div className="hidden h-9 items-center rounded-lg border border-border-subtle bg-white px-3 text-xs font-bold text-slate-600 shadow-sm md:flex">
+              v{APP_VERSION}
+            </div>
+          ) : null}
           {sessionHydrated && authenticated ? (
             <div className="relative">
               <Tooltip content="站内通知" side="bottom">
@@ -264,18 +281,34 @@ export function Header() {
                         </div>
                       ) : notifications.length ? (
                         <div className="space-y-1.5">
-                          {notifications.map((item) => (
-                            <div key={item.id} className="rounded-lg border border-border-subtle bg-white px-3 py-2.5 text-xs transition hover:border-slate-300 hover:bg-slate-50/60">
-                              <div className="line-clamp-1 font-bold text-slate-900">{item.title}</div>
-                              <div className="mt-1 line-clamp-2 whitespace-pre-line text-[11px] font-medium leading-5 text-slate-500">
-                                {item.content || '无通知内容'}
+                          {notifications.map((item) => {
+                            const record = item as NotificationWithDelivery;
+                            const deliveryMeta = deliveryStatusMeta(record.deliveryStatus);
+                            const deliveryBadge = (
+                              <Badge tone={deliveryMeta.tone} className="shrink-0 px-1.5 py-0 text-[10px] leading-4">
+                                {deliveryMeta.label}
+                              </Badge>
+                            );
+                            return (
+                              <div key={record.id} className="rounded-lg border border-border-subtle bg-white px-3 py-2.5 text-xs transition hover:border-slate-300 hover:bg-slate-50/60">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="line-clamp-1 font-bold text-slate-900">{record.title}</div>
+                                  {record.deliveryStatus === 'FAILED' && record.deliveryError ? (
+                                    <Tooltip content={record.deliveryError} side="left">
+                                      {deliveryBadge}
+                                    </Tooltip>
+                                  ) : deliveryBadge}
+                                </div>
+                                <div className="mt-1 line-clamp-2 whitespace-pre-line text-[11px] font-medium leading-5 text-slate-500">
+                                  {record.content || '无通知内容'}
+                                </div>
+                                <div className="mt-2 flex items-center justify-between gap-2 text-[10px] font-bold text-slate-400">
+                                  <span>{record.channelName || '站内通知'}</span>
+                                  <span>{formatBackendUtcDateTime(record.createdAt)}</span>
+                                </div>
                               </div>
-                              <div className="mt-2 flex items-center justify-between gap-2 text-[10px] font-bold text-slate-400">
-                                <span>{item.channelName || '站内通知'}</span>
-                                <span>{formatBackendUtcDateTime(item.createdAt)}</span>
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       ) : (
                         <div className="flex min-h-36 flex-col items-center justify-center rounded-lg bg-slate-50 px-4 text-center">
@@ -289,17 +322,19 @@ export function Header() {
               ) : null}
             </div>
           ) : null}
-          <Tooltip content="GitHub 开源仓库" side="bottom">
-            <a
-              href={GITHUB_REPOSITORY_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="打开 GitHub 开源仓库"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-white text-slate-500 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900"
-            >
-              <Github className="h-4 w-4" />
-            </a>
-          </Tooltip>
+          {!hideOpenSourceInfo ? (
+            <Tooltip content="GitHub 开源仓库" side="bottom">
+              <a
+                href={GITHUB_REPOSITORY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="打开 GitHub 开源仓库"
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-white text-slate-500 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900"
+              >
+                <Github className="h-4 w-4" />
+              </a>
+            </Tooltip>
+          ) : null}
           {isPlatformSuperAdmin(user) ? (
             <Button
               onClick={() => setPlatformOpen(true)}
