@@ -1,7 +1,6 @@
 package com.rayflow.server.service;
 
 import com.rayflow.server.model.entity.FlinkJob;
-import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.enums.FlinkJobStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,7 +18,6 @@ import java.util.stream.Collectors;
 public class FlinkJobAlertService {
 
     private final NotificationChannelService notificationChannelService;
-    private final TenantService tenantService;
 
     public void notifyStatusChange(FlinkJob job, String previousStatus, String currentStatus, String flinkJobId) {
         notifyStatusChange(job, previousStatus, currentStatus, flinkJobId, null);
@@ -44,25 +42,6 @@ public class FlinkJobAlertService {
                         job.getId(), job.getAlertChannelId(), currentStatus, e.getMessage());
             }
             return;
-        }
-
-        if (FlinkJobStatus.FAILED.is(currentStatus) && isFailureAlertEnabled(job.getTenantId())) {
-            notificationChannelService.sendAlertForTenant(job.getTenantId(), title, content);
-        }
-    }
-
-    private boolean isFailureAlertEnabled(Long tenantId) {
-        if (tenantId == null) {
-            return SystemDefaultsService.DEFAULT_FAILURE_ALERT_ENABLED;
-        }
-        try {
-            Tenant tenant = tenantService.getRequiredById(tenantId);
-            return tenant.getFailureAlertEnabled() == null
-                    ? SystemDefaultsService.DEFAULT_FAILURE_ALERT_ENABLED
-                    : tenant.getFailureAlertEnabled();
-        } catch (Exception e) {
-            log.warn("[FlinkJobAlertService] failed to read failure alert setting for tenant {}: {}", tenantId, e.getMessage());
-            return SystemDefaultsService.DEFAULT_FAILURE_ALERT_ENABLED;
         }
     }
 

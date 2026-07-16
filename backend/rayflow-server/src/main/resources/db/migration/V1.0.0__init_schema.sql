@@ -26,7 +26,6 @@ CREATE TABLE IF NOT EXISTS rf_tenant (
     savepoint_retention INT      NOT NULL DEFAULT 5,
     job_version_retention INT    NOT NULL DEFAULT 5,
     job_execution_retention INT  NOT NULL DEFAULT 10,
-    failure_alert_enabled BOOLEAN NOT NULL DEFAULT TRUE,
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted         INT          NOT NULL DEFAULT 0

@@ -14,7 +14,6 @@ public class SystemDefaultsService {
     public static final int DEFAULT_SAVEPOINT_RETENTION = 5;
     public static final int DEFAULT_JOB_VERSION_RETENTION = 5;
     public static final int DEFAULT_JOB_EXECUTION_RETENTION = 10;
-    public static final boolean DEFAULT_FAILURE_ALERT_ENABLED = true;
 
     private final TenantAccessService tenantAccessService;
     private final TenantService tenantService;
@@ -29,7 +28,6 @@ public class SystemDefaultsService {
         tenant.setSavepointRetention(normalize(request.getSavepointRetention(), DEFAULT_SAVEPOINT_RETENTION));
         tenant.setJobVersionRetention(normalize(request.getJobVersionRetention(), DEFAULT_JOB_VERSION_RETENTION));
         tenant.setJobExecutionRetention(normalize(request.getJobExecutionRetention(), DEFAULT_JOB_EXECUTION_RETENTION));
-        tenant.setFailureAlertEnabled(request.getFailureAlertEnabled() == null ? DEFAULT_FAILURE_ALERT_ENABLED : request.getFailureAlertEnabled());
         tenantService.updateById(tenant);
         return SystemDefaultsResponse.from(tenant);
     }

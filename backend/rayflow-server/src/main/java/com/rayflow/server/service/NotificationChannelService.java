@@ -248,27 +248,6 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
         }
     }
 
-    /**
-     * 发送工作空间级别的告警消息到所有启用的告警渠道中
-     */
-    public void sendAlertForTenant(Long tenantId, String title, String content) {
-        List<NotificationChannel> enabledChannels = lambdaQuery()
-                .eq(NotificationChannel::getTenantId, tenantId)
-                .eq(NotificationChannel::getEnabled, 1)
-                .list();
-        if (enabledChannels.isEmpty()) {
-            log.info("No enabled notification channel found for tenant {}", tenantId);
-            return;
-        }
-        for (NotificationChannel channel : enabledChannels) {
-            try {
-                sendNotification(channel, title, content);
-            } catch (Exception e) {
-                log.error("Failed to send alert to channel id={}, name={}: {}", channel.getId(), channel.getName(), e.getMessage());
-            }
-        }
-    }
-
     private void sendNotification(NotificationChannel channel, String title, String content) throws Exception {
         Map<String, String> config = readConfig(channel.getConfigJson());
         notificationDeliveryService.sendNotification(channel, config, title, content);

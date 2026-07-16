@@ -9945,9 +9945,6 @@
             "minimum": 1,
             "type": "integer",
             "format": "int32"
-          },
-          "failureAlertEnabled": {
-            "type": "boolean"
           }
         }
       },
@@ -9969,9 +9966,6 @@
           "jobExecutionRetention": {
             "type": "integer",
             "format": "int32"
-          },
-          "failureAlertEnabled": {
-            "type": "boolean"
           }
         }
       },

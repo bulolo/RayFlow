@@ -22,6 +22,4 @@ public class SystemDefaultsRequest {
     @Min(1)
     @Max(5000)
     private Integer jobExecutionRetention;
-
-    private Boolean failureAlertEnabled;
 }

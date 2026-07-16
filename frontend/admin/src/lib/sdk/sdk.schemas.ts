@@ -71,7 +71,6 @@ export interface SystemDefaultsRequest {
      * @maximum 5000
      */
   jobExecutionRetention?: number;
-  failureAlertEnabled?: boolean;
 }
 
 export interface SystemDefaultsResponse {
@@ -79,7 +78,6 @@ export interface SystemDefaultsResponse {
   savepointRetention?: number;
   jobVersionRetention?: number;
   jobExecutionRetention?: number;
-  failureAlertEnabled?: boolean;
 }
 
 export interface StarRocksConnectionRequest {

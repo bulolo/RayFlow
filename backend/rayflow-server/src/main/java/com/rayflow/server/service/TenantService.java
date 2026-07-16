@@ -262,7 +262,6 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         tenant.setSavepointRetention(SystemDefaultsService.DEFAULT_SAVEPOINT_RETENTION);
         tenant.setJobVersionRetention(SystemDefaultsService.DEFAULT_JOB_VERSION_RETENTION);
         tenant.setJobExecutionRetention(SystemDefaultsService.DEFAULT_JOB_EXECUTION_RETENTION);
-        tenant.setFailureAlertEnabled(SystemDefaultsService.DEFAULT_FAILURE_ALERT_ENABLED);
     }
 
     private Long resolveInitialTenantAdminUserId(TenantRequest request, Long operatorUserId) {

@@ -13,7 +13,6 @@ public class SystemDefaultsResponse {
     private Integer savepointRetention;
     private Integer jobVersionRetention;
     private Integer jobExecutionRetention;
-    private Boolean failureAlertEnabled;
 
     public static SystemDefaultsResponse from(Tenant tenant) {
         return SystemDefaultsResponse.builder()
@@ -21,7 +20,6 @@ public class SystemDefaultsResponse {
                 .savepointRetention(defaultNumber(tenant.getSavepointRetention(), SystemDefaultsService.DEFAULT_SAVEPOINT_RETENTION))
                 .jobVersionRetention(defaultNumber(tenant.getJobVersionRetention(), SystemDefaultsService.DEFAULT_JOB_VERSION_RETENTION))
                 .jobExecutionRetention(defaultNumber(tenant.getJobExecutionRetention(), SystemDefaultsService.DEFAULT_JOB_EXECUTION_RETENTION))
-                .failureAlertEnabled(tenant.getFailureAlertEnabled() == null ? SystemDefaultsService.DEFAULT_FAILURE_ALERT_ENABLED : tenant.getFailureAlertEnabled())
                 .build();
     }
 

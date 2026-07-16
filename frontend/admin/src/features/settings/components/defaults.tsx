@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Button, Toggle, SectionCard, SectionHeader, SectionRow } from '@/components/ui';
+import { Button, SectionCard, SectionHeader, SectionRow } from '@/components/ui';
 import {
   getGetSystemDefaultsQueryKey,
   type SystemDefaultsRequest,
@@ -12,9 +12,15 @@ import {
 } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 
-const fallbackDefaults: Required<SystemDefaultsRequest> = {
+type DefaultsDraft = {
+  defaultParallelism: number;
+  jobExecutionRetention: number;
+  jobVersionRetention: number;
+  savepointRetention: number;
+};
+
+const fallbackDefaults: DefaultsDraft = {
   defaultParallelism: 1,
-  failureAlertEnabled: true,
   jobExecutionRetention: 10,
   jobVersionRetention: 5,
   savepointRetention: 5,
@@ -24,10 +30,9 @@ function normalizeNumber(value: number | undefined, fallback: number) {
   return Number.isFinite(value) && value && value > 0 ? Math.floor(value) : fallback;
 }
 
-function toDefaults(source?: SystemDefaultsRequest): Required<SystemDefaultsRequest> {
+function toDefaults(source?: SystemDefaultsRequest): DefaultsDraft {
   return {
     defaultParallelism: normalizeNumber(source?.defaultParallelism, fallbackDefaults.defaultParallelism),
-    failureAlertEnabled: source?.failureAlertEnabled ?? fallbackDefaults.failureAlertEnabled,
     jobExecutionRetention: normalizeNumber(source?.jobExecutionRetention, fallbackDefaults.jobExecutionRetention),
     jobVersionRetention: normalizeNumber(source?.jobVersionRetention, fallbackDefaults.jobVersionRetention),
     savepointRetention: normalizeNumber(source?.savepointRetention, fallbackDefaults.savepointRetention),
@@ -38,10 +43,10 @@ export function DefaultSettings() {
   const queryClient = useQueryClient();
   const defaults = useGetSystemDefaults({ query: { refetchOnWindowFocus: false } });
   const updateDefaults = useUpdateSystemDefaults();
-  const [draft, setDraft] = useState<Required<SystemDefaultsRequest> | null>(null);
+  const [draft, setDraft] = useState<DefaultsDraft | null>(null);
   const current = draft ?? toDefaults(defaults.data);
 
-  function setNumber(key: keyof Omit<Required<SystemDefaultsRequest>, 'failureAlertEnabled'>, value: string) {
+  function setNumber(key: keyof DefaultsDraft, value: string) {
     setDraft((current) => ({
       ...(current ?? toDefaults(defaults.data)),
       [key]: normalizeNumber(Number(value), fallbackDefaults[key]),
@@ -81,9 +86,6 @@ export function DefaultSettings() {
         </SectionRow>
         <SectionRow label="执行记录保留数量" description="每个作业最多保留最近的运行草稿和运行发布版本记录。">
           <NumberInput value={current.jobExecutionRetention} onChange={(value) => setNumber('jobExecutionRetention', value)} disabled={loading || saving} />
-        </SectionRow>
-        <SectionRow label="失败自动告警" description="作业失败或 Flink 运行时不可达时自动发送告警。">
-          <Toggle checked={current.failureAlertEnabled} onChange={(checked) => setDraft((current) => ({ ...(current ?? toDefaults(defaults.data)), failureAlertEnabled: checked }))} disabled={loading || saving} />
         </SectionRow>
       </SectionCard>
     </div>
