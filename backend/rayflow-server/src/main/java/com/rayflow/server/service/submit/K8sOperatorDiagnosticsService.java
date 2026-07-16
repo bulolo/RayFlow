@@ -78,10 +78,10 @@ public class K8sOperatorDiagnosticsService {
                     .entryClass(stringValue(resource.get("spec", "job", "entryClass")))
                     .parallelism(intValue(resource.get("spec", "job", "parallelism")))
                     .upgradeMode(stringValue(resource.get("spec", "job", "upgradeMode")))
-                    .jobManagerMemory(stringValue(resource.get("spec", "jobManager", "resource", "memory")))
-                    .jobManagerCpu(stringValue(resource.get("spec", "jobManager", "resource", "cpu")))
-                    .taskManagerMemory(stringValue(resource.get("spec", "taskManager", "resource", "memory")))
-                    .taskManagerCpu(stringValue(resource.get("spec", "taskManager", "resource", "cpu")))
+                    .jobManagerMemory(resourceQuantity(resource, "jobManager", "memory"))
+                    .jobManagerCpu(resourceQuantity(resource, "jobManager", "cpu"))
+                    .taskManagerMemory(resourceQuantity(resource, "taskManager", "memory"))
+                    .taskManagerCpu(resourceQuantity(resource, "taskManager", "cpu"))
                     .taskSlots(stringValue(resource.get("spec", "flinkConfiguration", "taskmanager.numberOfTaskSlots")))
                     .pods(pods)
                     .events(listRelatedEvents(client, namespace, deploymentName, jobId, pods))
@@ -298,6 +298,10 @@ public class K8sOperatorDiagnosticsService {
 
     private static String stringValue(Object value) {
         return value == null ? null : String.valueOf(value);
+    }
+
+    private static String resourceQuantity(GenericKubernetesResource resource, String component, String name) {
+        return stringValue(resource.get("spec", component, "resource", name));
     }
 
     private static Integer intValue(Object value) {

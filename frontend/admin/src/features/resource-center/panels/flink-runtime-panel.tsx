@@ -74,6 +74,14 @@ const yamlEditorTheme = EditorView.theme({
   },
 });
 
+const k8sPodTemplateExample = `apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-template
+spec:
+  containers:
+    - name: flink-main-container`;
+
 function trimLeadingBlankLines(value: string) {
   return value.replace(/^(?:[ \t]*\r?\n)+/, '');
 }
@@ -594,10 +602,10 @@ function FlinkRuntimeFormModal({
                 </p>
               </div>
               <div className="grid gap-3 md:grid-cols-5">
-                <Field label="JM 内存" value={form.defaultJobManagerMemory ?? ''} onChange={(event) => onFormChange({ ...form, defaultJobManagerMemory: event.target.value })} placeholder="1024m" />
-                <Field label="JM CPU" type="number" value={form.defaultJobManagerCpu ? String(form.defaultJobManagerCpu) : ''} onChange={(event) => onFormChange({ ...form, defaultJobManagerCpu: Number(event.target.value) || undefined })} placeholder="1" />
-                <Field label="TM 内存" value={form.defaultTaskManagerMemory ?? ''} onChange={(event) => onFormChange({ ...form, defaultTaskManagerMemory: event.target.value })} placeholder="1024m" />
-                <Field label="TM CPU" type="number" value={form.defaultTaskManagerCpu ? String(form.defaultTaskManagerCpu) : ''} onChange={(event) => onFormChange({ ...form, defaultTaskManagerCpu: Number(event.target.value) || undefined })} placeholder="1" />
+                <Field label="JM 内存" value={form.defaultJobManagerMemory ?? ''} onChange={(event) => onFormChange({ ...form, defaultJobManagerMemory: event.target.value })} placeholder="1024Mi" />
+                <Field label="JM CPU" type="number" step="0.1" value={form.defaultJobManagerCpu ? String(form.defaultJobManagerCpu) : ''} onChange={(event) => onFormChange({ ...form, defaultJobManagerCpu: Number(event.target.value) || undefined })} placeholder="1" />
+                <Field label="TM 内存" value={form.defaultTaskManagerMemory ?? ''} onChange={(event) => onFormChange({ ...form, defaultTaskManagerMemory: event.target.value })} placeholder="1024Mi" />
+                <Field label="TM CPU" type="number" step="0.1" value={form.defaultTaskManagerCpu ? String(form.defaultTaskManagerCpu) : ''} onChange={(event) => onFormChange({ ...form, defaultTaskManagerCpu: Number(event.target.value) || undefined })} placeholder="1" />
                 <Field label="TM Slots" type="number" value={form.defaultTaskSlots ? String(form.defaultTaskSlots) : ''} onChange={(event) => onFormChange({ ...form, defaultTaskSlots: Number(event.target.value) || undefined })} placeholder="1" />
               </div>
             </div>
@@ -641,8 +649,19 @@ function FlinkRuntimeFormModal({
                   />
                 </label>
               ) : (
-                <label className="block">
-                  <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Kubernetes Pod 模板</span>
+                <div className="block">
+                  <div className="mb-1.5 flex items-center justify-between gap-3">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Kubernetes Pod 模板</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={() => onFormChange({ ...form, podTemplate: k8sPodTemplateExample })}
+                    >
+                      生成模板
+                    </Button>
+                  </div>
                   <CodeMirror
                     className="h-64 overflow-hidden rounded-lg border border-border bg-white text-xs outline-none transition focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/10"
                     value={form.podTemplate ?? ''}
@@ -659,7 +678,13 @@ function FlinkRuntimeFormModal({
                     placeholder="apiVersion: v1&#10;kind: Pod&#10;metadata:&#10;  name: pod-template"
                     onChange={(value) => onFormChange({ ...form, podTemplate: trimLeadingBlankLines(value) })}
                   />
-                </label>
+                  <div className="mt-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 text-[11px] leading-5 text-sky-900">
+                    <div className="font-bold">模板填写指南</div>
+                    <div className="mt-1">生成模板只提供最小结构；扩展配置时请围绕 <code>flink-main-container</code> 补充。</div>
+                    <div>适合填写：节点调度、污点容忍、亲和性、镜像密钥、挂载卷、环境变量、标签和注解。</div>
+                    <div>不要填写：镜像、镜像拉取策略、CPU/内存资源规格；这些分别由运行时字段和作业运行资源统一管理。</div>
+                  </div>
+                </div>
               )}
             </div>
           </>

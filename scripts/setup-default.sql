@@ -96,7 +96,6 @@ spec:
       effect: "NoSchedule"
   containers:
     - name: flink-main-container
-      imagePullPolicy: IfNotPresent
       volumeMounts:
         - mountPath: /tmp/points
           name: flink-points-pvc
@@ -108,9 +107,9 @@ spec:
     - name: image-registry-secret
 $pod_template$,
   default_parallelism = 1,
-  default_job_manager_memory = '1024m',
+  default_job_manager_memory = '1024Mi',
   default_job_manager_cpu = 1,
-  default_task_manager_memory = '1024m',
+  default_task_manager_memory = '1024Mi',
   default_task_manager_cpu = 1,
   default_task_slots = 1,
   checkpoint_dir = 's3://rayflow-artifacts/checkpoints/k8s',
@@ -183,7 +182,6 @@ spec:
       effect: "NoSchedule"
   containers:
     - name: flink-main-container
-      imagePullPolicy: IfNotPresent
       volumeMounts:
         - mountPath: /tmp/points
           name: flink-points-pvc
@@ -195,9 +193,9 @@ spec:
     - name: image-registry-secret
 $pod_template$,
   1,
-  '1024m',
+  '1024Mi',
   1,
-  '1024m',
+  '1024Mi',
   1,
   1,
   's3://rayflow-artifacts/checkpoints/k8s',
@@ -321,6 +319,7 @@ WHERE tenant_id = :default_tenant_id
     OR content LIKE '%''fields.id.kind'' = ''sequence''%'
     OR content NOT LIKE '%K8s 流任务示例%'
     OR flink_config LIKE '%learning-k8s-sql-datagen%'
+    OR alert_rule IS DISTINCT FROM 'FAILED'
     OR description = '学习示例 - K8s Application SQL：发布时构建作业镜像，通过 Flink Kubernetes Operator 运行 Datagen 流任务。'
   );
 
@@ -475,16 +474,22 @@ $job$,
   args = '',
   flink_config = $config$
 {
-  "pipeline.name": "k8s-sql-batch-demo"
+  "pipeline.name": "k8s-sql-batch-demo",
+  "kubernetes.jobmanager.cpu.limit-factor": "10",
+  "kubernetes.taskmanager.cpu.limit-factor": "2"
 }
 $config$,
   parallelism = 1,
+  job_manager_memory = '1024Mi',
+  job_manager_cpu = 0.1,
+  task_manager_memory = '1024Mi',
+  task_manager_cpu = 1,
   savepoint_path = NULL,
   application_image = NULL,
   jar_uri = NULL,
   dependency_refs = NULL,
-  description = 'K8s SQL 批任务示例：生成 10,000 条数据并写入 BlackHole，完成后自动结束。',
-  job_tags = 'learning,k8s,sql,batch,demo',
+  description = 'K8s SQL 批任务示例：生成 10,000 条数据并写入 BlackHole，同时演示基础 CPU 规格与 limit-factor 配置。',
+  job_tags = 'learning,k8s,sql,batch,resource-demo',
   alert_channel_id = (
     SELECT id
     FROM rf_notification_channel
@@ -495,15 +500,21 @@ $config$,
     ORDER BY id
     LIMIT 1
   ),
-  alert_rule = 'FAILED',
+  alert_rule = 'FAILED,CANCELED,FINISHED',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE tenant_id = :default_tenant_id
   AND job_name = 'k8s-sql-batch-demo'
   AND (
     deleted <> 0
-    OR content NOT LIKE '%K8s 批任务示例%'
+  OR content NOT LIKE '%K8s 批任务示例%'
     OR flink_config LIKE '%learning-k8s-sql-datagen-batch%'
+    OR flink_config NOT LIKE '%kubernetes.jobmanager.cpu.limit-factor%'
+    OR job_manager_memory IS DISTINCT FROM '1024Mi'
+    OR job_manager_cpu IS DISTINCT FROM 0.1
+    OR task_manager_memory IS DISTINCT FROM '1024Mi'
+    OR task_manager_cpu IS DISTINCT FROM 1
+    OR alert_rule IS DISTINCT FROM 'FAILED,CANCELED,FINISHED'
     OR description = '学习示例 - K8s Application SQL：使用有限 DataGen 生成 10,000 条数据，处理完成后批任务正常结束。'
   );
 
@@ -522,6 +533,10 @@ INSERT INTO rf_flink_job (
   args,
   flink_config,
   parallelism,
+  job_manager_memory,
+  job_manager_cpu,
+  task_manager_memory,
+  task_manager_cpu,
   description,
   job_tags,
   alert_channel_id,
@@ -576,12 +591,18 @@ $job$,
   '',
   $config$
 {
-  "pipeline.name": "k8s-sql-batch-demo"
+  "pipeline.name": "k8s-sql-batch-demo",
+  "kubernetes.jobmanager.cpu.limit-factor": "10",
+  "kubernetes.taskmanager.cpu.limit-factor": "2"
 }
 $config$,
   1,
-  'K8s SQL 批任务示例：生成 10,000 条数据并写入 BlackHole，完成后自动结束。',
-  'learning,k8s,sql,batch,demo',
+  '1024Mi',
+  0.1,
+  '1024Mi',
+  1,
+  'K8s SQL 批任务示例：生成 10,000 条数据并写入 BlackHole，同时演示基础 CPU 规格与 limit-factor 配置。',
+  'learning,k8s,sql,batch,resource-demo',
   (
     SELECT id
     FROM rf_notification_channel
@@ -592,7 +613,7 @@ $config$,
     ORDER BY id
     LIMIT 1
   ),
-  'FAILED',
+  'FAILED,CANCELED,FINISHED',
   :default_tenant_id,
   (
     SELECT id

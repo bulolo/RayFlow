@@ -60,7 +60,12 @@ class FlinkJobDefinitionPolicyTest {
     @Test
     void allowsBehaviorConfigForK8sAndNativeResourceConfigForStandalone() {
         FlinkJob k8sJob = job("SQL", "k8s-application", "K8S_APPLICATION");
-        k8sJob.setFlinkConfig("{\"execution.checkpointing.interval\":\"30s\"}");
+        k8sJob.setFlinkConfig("""
+                {
+                  "execution.checkpointing.interval": "30s",
+                  "kubernetes.taskmanager.cpu.limit-factor": "2"
+                }
+                """);
         FlinkJobDefinitionPolicy.validateK8sResourceConfigOwnership(k8sJob, new ObjectMapper());
 
         FlinkJob standaloneJob = job("SQL", "standalone", "REST");

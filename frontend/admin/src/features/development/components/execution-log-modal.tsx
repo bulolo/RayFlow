@@ -54,6 +54,10 @@ function executionOverviewMeta(row: FlinkJobExecutionResponse | null) {
   };
 }
 
+function runtimeResourceText(runtimeSummary: ReturnType<typeof parseExecutionRuntimeSummary>) {
+  return `JM ${runtimeSummary.jobManagerMemory || '-'} / ${runtimeSummary.jobManagerCpu ?? '-'} CPU · TM ${runtimeSummary.taskManagerMemory || '-'} / ${runtimeSummary.taskManagerCpu ?? '-'} CPU · Slots ${runtimeSummary.taskSlots ?? '-'}`;
+}
+
 export function ExecutionLogModal({
   job,
   onClose,
@@ -115,8 +119,8 @@ export function ExecutionLogModal({
           </div>
           <div className="min-w-0 rounded-md bg-white px-3 py-2 sm:col-span-2">
             <div className="text-[10px] font-bold uppercase text-muted-foreground">运行配置</div>
-            <div className="mt-1 truncate text-[11px] font-semibold text-slate-700">
-              {runtimeSummary.versionName || row?.versionName || '草稿'} · 并行度 {runtimeSummary.parallelism ?? '-'} · JM {runtimeSummary.jobManagerMemory || '-'} · TM {runtimeSummary.taskManagerMemory || '-'} · Slots {runtimeSummary.taskSlots ?? '-'}
+            <div className="mt-1 truncate text-[11px] font-semibold text-slate-700" title={runtimeResourceText(runtimeSummary)}>
+              {runtimeSummary.versionName || row?.versionName || '草稿'} · 并行度 {runtimeSummary.parallelism ?? '-'} · {runtimeResourceText(runtimeSummary)}
             </div>
           </div>
           <div className="min-w-0 rounded-md bg-white px-3 py-2 sm:col-span-2">

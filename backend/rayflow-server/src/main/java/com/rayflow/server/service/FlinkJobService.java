@@ -16,6 +16,7 @@ import com.rayflow.server.model.entity.FlinkJobVersion;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.FlinkJobStatus;
 import com.rayflow.server.model.enums.PublishStatus;
+import com.rayflow.server.model.response.flink.FlinkJobExecutionResponse;
 import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.model.vo.SortRequestParams;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
@@ -348,6 +349,29 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 retention
         );
         return flinkJobStatusSyncService.syncActiveExecutions(job, executions, retention);
+    }
+
+    public List<FlinkJobExecutionResponse> listExecutionResponses(Long jobId) {
+        List<FlinkJobExecution> executions = listExecutions(jobId);
+        Map<Long, String> creatorNames = userDisplayNames(executions.stream()
+                .map(FlinkJobExecution::getCreatedBy)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
+        return executions.stream()
+                .map(execution -> FlinkJobExecutionResponse.from(execution, creatorNames.get(execution.getCreatedBy())))
+                .toList();
+    }
+
+    private Map<Long, String> userDisplayNames(Set<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        return userService.listByIds(userIds).stream()
+                .collect(Collectors.toMap(User::getId, FlinkJobService::displayName, (left, right) -> left));
+    }
+
+    private static String displayName(User user) {
+        return StringUtils.hasText(user.getNickname()) ? user.getNickname() : user.getUsername();
     }
 
 }

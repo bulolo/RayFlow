@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.0.0
+ * OpenAPI spec version: 1.0.2
  */
 export interface VariableRequest {
   /**
@@ -300,6 +300,31 @@ export interface TenantResponse {
   tenantRole?: string;
   systemBuiltIn?: boolean;
   createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PlatformSettingsRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  platformName: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  platformTagline: string;
+  /**
+     * @minLength 0
+     * @maxLength 1024
+     */
+  logoUrl?: string;
+}
+
+export interface PlatformSettingsResponse {
+  platformName?: string;
+  platformTagline?: string;
+  logoUrl?: string;
   updatedAt?: string;
 }
 
@@ -1015,6 +1040,8 @@ export interface FlinkJobVersionResponse {
   imagePublishStatus?: string;
   imagePublishLog?: string;
   imageBuildTaskId?: string;
+  createdBy?: number;
+  creatorName?: string;
   createdAt?: string;
 }
 
@@ -1129,12 +1156,6 @@ export interface PageResponseStarRocksConnectionResponse {
   pagination?: Pagination;
 }
 
-export interface StarRocksCatalogResponse {
-  catalogName?: string;
-  catalogType?: string;
-  comment?: string;
-}
-
 export interface StarRocksDatabaseResponse {
   catalogName?: string;
   databaseName?: string;
@@ -1169,6 +1190,12 @@ export interface StarRocksObjectDefinitionResponse {
   objectName?: string;
   objectType?: string;
   createSql?: string;
+}
+
+export interface StarRocksCatalogResponse {
+  catalogName?: string;
+  catalogType?: string;
+  comment?: string;
 }
 
 export interface PageResponseSchedulerWorkflowResponse {
@@ -1434,6 +1461,17 @@ export interface PaimonTableDefinitionResponse {
   createTableSql?: string;
 }
 
+export interface NotificationRecordResponse {
+  id?: number;
+  title?: string;
+  content?: string;
+  channelId?: number;
+  channelName?: string;
+  channelType?: string;
+  readAt?: string;
+  createdAt?: string;
+}
+
 export interface PageResponseNotificationChannelResponse {
   list?: NotificationChannelResponse[];
   pagination?: Pagination;
@@ -1611,6 +1649,8 @@ export interface FlinkJobExecutionResponse {
   startTime?: string;
   endTime?: string;
   duration?: number;
+  createdBy?: number;
+  creatorName?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -1766,6 +1806,30 @@ export type DeletePlatformTenant400 = { [key: string]: unknown };
 export type DeletePlatformTenant404 = { [key: string]: unknown };
 
 export type DeletePlatformTenant500 = { [key: string]: unknown };
+
+export type GetPlatformSettings400 = { [key: string]: unknown };
+
+export type GetPlatformSettings404 = { [key: string]: unknown };
+
+export type GetPlatformSettings500 = { [key: string]: unknown };
+
+export type UpdatePlatformSettings400 = { [key: string]: unknown };
+
+export type UpdatePlatformSettings404 = { [key: string]: unknown };
+
+export type UpdatePlatformSettings500 = { [key: string]: unknown };
+
+export type GetPlatformSettings1400 = { [key: string]: unknown };
+
+export type GetPlatformSettings1404 = { [key: string]: unknown };
+
+export type GetPlatformSettings1500 = { [key: string]: unknown };
+
+export type UpdatePlatformSettings1400 = { [key: string]: unknown };
+
+export type UpdatePlatformSettings1404 = { [key: string]: unknown };
+
+export type UpdatePlatformSettings1500 = { [key: string]: unknown };
 
 export type GetPaimonCatalog400 = { [key: string]: unknown };
 
@@ -2440,16 +2504,6 @@ catalogName?: string;
 refresh?: boolean;
 };
 
-export type ListStarRocksCatalogsParams = {
-refresh?: boolean;
-};
-
-export type ListStarRocksCatalogs400 = { [key: string]: unknown };
-
-export type ListStarRocksCatalogs404 = { [key: string]: unknown };
-
-export type ListStarRocksCatalogs500 = { [key: string]: unknown };
-
 export type ListStarRocksDatabases400 = { [key: string]: unknown };
 
 export type ListStarRocksDatabases404 = { [key: string]: unknown };
@@ -2510,6 +2564,16 @@ export type GetStarRocksObjectDefinition400 = { [key: string]: unknown };
 export type GetStarRocksObjectDefinition404 = { [key: string]: unknown };
 
 export type GetStarRocksObjectDefinition500 = { [key: string]: unknown };
+
+export type ListStarRocksCatalogsParams = {
+refresh?: boolean;
+};
+
+export type ListStarRocksCatalogs400 = { [key: string]: unknown };
+
+export type ListStarRocksCatalogs404 = { [key: string]: unknown };
+
+export type ListStarRocksCatalogs500 = { [key: string]: unknown };
 
 export type ListSchedulerWorkflowVersions400 = { [key: string]: unknown };
 
@@ -2707,6 +2771,16 @@ export type GetPaimonTableDefinition400 = { [key: string]: unknown };
 export type GetPaimonTableDefinition404 = { [key: string]: unknown };
 
 export type GetPaimonTableDefinition500 = { [key: string]: unknown };
+
+export type ListNotificationRecordsParams = {
+limit?: number;
+};
+
+export type ListNotificationRecords400 = { [key: string]: unknown };
+
+export type ListNotificationRecords404 = { [key: string]: unknown };
+
+export type ListNotificationRecords500 = { [key: string]: unknown };
 
 export type GetHealth400 = { [key: string]: unknown };
 

@@ -10,10 +10,10 @@ describe('K8s resource Flink config', () => {
   it('finds resource keys owned by the structured K8s form', () => {
     expect(findK8sResourceFlinkConfig(JSON.stringify({
       'execution.checkpointing.interval': '30s',
-      'jobmanager.memory.process.size': '2048mb',
+      'jobmanager.memory.process.size': '2048Mi',
       'parallelism.default': 4,
     }))).toEqual([
-      { key: 'jobmanager.memory.process.size', label: 'JM 内存', value: '2048mb' },
+      { key: 'jobmanager.memory.process.size', label: 'JM 内存', value: '2048Mi' },
       { key: 'parallelism.default', label: '作业并行度', value: 4 },
     ]);
   });
@@ -25,9 +25,9 @@ describe('K8s resource Flink config', () => {
       parallelism: 33,
       flinkConfig: JSON.stringify({
         'execution.checkpointing.interval': '30s',
-        'jobmanager.memory.process.size': '2048mb',
+        'jobmanager.memory.process.size': '2048Mi',
         'kubernetes.jobmanager.cpu.amount': '0.5',
-        'taskmanager.memory.process.size': '6144mb',
+        'taskmanager.memory.process.size': '6144Mi',
         'kubernetes.taskmanager.cpu.amount': '0.5',
         'taskmanager.numberOfTaskSlots': 4,
         'parallelism.default': 4,
@@ -37,9 +37,9 @@ describe('K8s resource Flink config', () => {
     expect(result.invalidKeys).toEqual([]);
     expect(result.migratedKeys).toHaveLength(6);
     expect(result.draft).toMatchObject({
-      jobManagerMemory: '2048mb',
+      jobManagerMemory: '2048Mi',
       jobManagerCpu: 0.5,
-      taskManagerMemory: '6144mb',
+      taskManagerMemory: '6144Mi',
       taskManagerCpu: 0.5,
       taskSlots: 4,
       parallelism: 4,

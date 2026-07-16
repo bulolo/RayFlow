@@ -111,6 +111,11 @@ function formatDateTime(value?: string) {
   return formatBackendUtcDateTime(value);
 }
 
+function formatActorName(name?: string, id?: number) {
+  if (name) return name;
+  return id ? `用户 #${id}` : '-';
+}
+
 function formatEpochMillis(value: unknown) {
   if (value === undefined || value === null || value === '') return '-';
   const date = new Date(Number(value));
@@ -269,6 +274,7 @@ export function VersionsPanel({
           {rows.map((version) => {
             const imageLogKey = String(version.id ?? version.versionNo ?? version.versionName);
             const imageStatusMeta = imagePublishStatusMeta(version.imagePublishStatus);
+            const publisherName = formatActorName(version.creatorName, version.createdBy);
             return (
             <div key={imageLogKey} className="rounded-xl border border-border bg-white px-4 py-3 text-xs shadow-sm transition hover:border-slate-300">
               <div className="flex items-start justify-between gap-4">
@@ -282,7 +288,10 @@ export function VersionsPanel({
                   </div>
                 </div>
                 <div className="shrink-0 space-y-2 text-right">
-                  <div className="text-[11px] font-semibold text-muted-foreground">{formatDateTime(version.createdAt)}</div>
+                  <div className="space-y-1 text-[11px] font-semibold text-muted-foreground">
+                    <div>{formatDateTime(version.createdAt)}</div>
+                    <div>发布人：{publisherName}</div>
+                  </div>
                   {version.imagePublishLog ? (
                     <Button
                       type="button"
@@ -634,6 +643,7 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
           {rows.map((row) => {
             const statusMeta = getJobStatusMeta(row.status);
             const runtimeSummary = parseExecutionRuntimeSummary(row);
+            const executorName = formatActorName(row.creatorName, row.createdBy);
             return (
               <div key={row.id ?? `${row.flinkJobId}-${row.startTime}`} className="overflow-hidden rounded-lg border border-border bg-white text-xs shadow-sm">
                 <div className="flex w-full items-start justify-between gap-3 bg-slate-50/80 px-4 py-3 text-left">
@@ -642,7 +652,7 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
                       <span className="font-bold text-slate-800">执行 #{row.id ?? '-'}</span>
                       <Badge tone={statusTone(row.status)}>{statusMeta?.label || row.status || '未知'}</Badge>
                     </span>
-                    <span className="block text-muted-foreground">开始于 {formatDateTime(row.startTime)}</span>
+                    <span className="block text-muted-foreground">开始于 {formatDateTime(row.startTime)} · 执行人：{executorName}</span>
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 border-t border-border/70 px-4 py-3 text-muted-foreground sm:grid-cols-2">
@@ -860,9 +870,9 @@ export function SettingsPanel({
     [draft.executionMode, draft.flinkConfig],
   );
   const effectiveK8sResources = useMemo(() => ({
-    jobManagerMemory: draft.jobManagerMemory?.trim() || selectedCluster?.defaultJobManagerMemory || '1024m',
+    jobManagerMemory: draft.jobManagerMemory?.trim() || selectedCluster?.defaultJobManagerMemory || '1024Mi',
     jobManagerCpu: draft.jobManagerCpu || selectedCluster?.defaultJobManagerCpu || 1,
-    taskManagerMemory: draft.taskManagerMemory?.trim() || selectedCluster?.defaultTaskManagerMemory || '1024m',
+    taskManagerMemory: draft.taskManagerMemory?.trim() || selectedCluster?.defaultTaskManagerMemory || '1024Mi',
     taskManagerCpu: draft.taskManagerCpu || selectedCluster?.defaultTaskManagerCpu || 1,
     taskSlots: draft.taskSlots || selectedCluster?.defaultTaskSlots || 1,
   }), [draft.jobManagerCpu, draft.jobManagerMemory, draft.taskManagerCpu, draft.taskManagerMemory, draft.taskSlots, selectedCluster]);
@@ -1041,29 +1051,43 @@ export function SettingsPanel({
             <div>
               <FieldLabelWithHelp
                 label="运行资源"
-                content="统一管理本作业的 CPU、总内存和 Slots；留空时继承所选 K8s 运行时。不要在高级 Flink 配置中重复填写同类参数。"
+                content="这里填写 Flink Operator 组件 resource；留空则继承运行时默认值。"
               />
-              <div className="mb-2 space-y-1.5 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 text-[11px] font-medium leading-5 text-sky-900">
-                <div>
-                  <span className="font-bold">运行时默认</span>
-                  <span className="ml-1 text-sky-700">{selectedCluster?.clusterName || '未选择运行时'}</span>
-                  <div className="text-sky-800">
-                    JM {selectedCluster?.defaultJobManagerMemory || '1024m'} / {selectedCluster?.defaultJobManagerCpu || 1} CPU · TM {selectedCluster?.defaultTaskManagerMemory || '1024m'} / {selectedCluster?.defaultTaskManagerCpu || 1} CPU · Slots {selectedCluster?.defaultTaskSlots || 1}
+              <div className="mb-2 space-y-2 rounded-lg border border-sky-200 bg-sky-50/70 p-2 text-[11px] font-medium leading-5 text-sky-900">
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-md border border-sky-100 bg-white/70 px-2.5 py-2">
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <span className="font-bold">运行时默认</span>
+                      <span className="truncate text-sky-600">{selectedCluster?.clusterName || '未选择'}</span>
+                    </div>
+                    <div className="text-sky-800">
+                      JM {selectedCluster?.defaultJobManagerMemory || '1024Mi'} / {selectedCluster?.defaultJobManagerCpu || 1} CPU
+                    </div>
+                    <div className="text-sky-800">
+                      TM {selectedCluster?.defaultTaskManagerMemory || '1024Mi'} / {selectedCluster?.defaultTaskManagerCpu || 1} CPU / Slots {selectedCluster?.defaultTaskSlots || 1}
+                    </div>
+                  </div>
+                  <div className="rounded-md border border-sky-100 bg-white px-2.5 py-2">
+                    <div className="mb-1 font-bold">当前作业生效</div>
+                    <div className="text-sky-800">
+                      JM {effectiveK8sResources.jobManagerMemory} / {effectiveK8sResources.jobManagerCpu} CPU
+                    </div>
+                    <div className="text-sky-800">
+                      TM {effectiveK8sResources.taskManagerMemory} / {effectiveK8sResources.taskManagerCpu} CPU / Slots {effectiveK8sResources.taskSlots}
+                    </div>
                   </div>
                 </div>
-                <div className="border-t border-sky-200 pt-1.5">
-                  <span className="font-bold">当前作业生效</span>
-                  <div className="text-sky-800">
-                    JM {effectiveK8sResources.jobManagerMemory} / {effectiveK8sResources.jobManagerCpu} CPU · TM {effectiveK8sResources.taskManagerMemory} / {effectiveK8sResources.taskManagerCpu} CPU · Slots {effectiveK8sResources.taskSlots}
-                  </div>
+                <div className="space-y-1 rounded-md bg-sky-100/60 px-2.5 py-2 text-sky-800">
+                  <div>* 留空继承运行时默认值，填写后仅覆盖当前作业。</div>
+                  <div>* 需要放大 CPU limit 时，在高级 Flink 配置中添加 limit-factor。</div>
+                  <div>* 不要在 Pod Template 中覆盖主容器 resources。</div>
                 </div>
-                <div className="text-sky-700">留空项继承运行时；填写后仅覆盖当前作业。</div>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <Field label="JM 内存" value={draft.jobManagerMemory ?? ''} onChange={(event) => onChange({ ...draft, jobManagerMemory: event.target.value })} placeholder={`继承 ${selectedCluster?.defaultJobManagerMemory || '1024m'}`} />
-                <Field label="JM CPU" type="number" value={draft.jobManagerCpu ? String(draft.jobManagerCpu) : ''} onChange={(event) => onChange({ ...draft, jobManagerCpu: Number(event.target.value) || undefined })} placeholder={`继承 ${selectedCluster?.defaultJobManagerCpu || 1}`} />
-                <Field label="TM 内存" value={draft.taskManagerMemory ?? ''} onChange={(event) => onChange({ ...draft, taskManagerMemory: event.target.value })} placeholder={`继承 ${selectedCluster?.defaultTaskManagerMemory || '1024m'}`} />
-                <Field label="TM CPU" type="number" value={draft.taskManagerCpu ? String(draft.taskManagerCpu) : ''} onChange={(event) => onChange({ ...draft, taskManagerCpu: Number(event.target.value) || undefined })} placeholder={`继承 ${selectedCluster?.defaultTaskManagerCpu || 1}`} />
+                <Field label="JM 内存" value={draft.jobManagerMemory ?? ''} onChange={(event) => onChange({ ...draft, jobManagerMemory: event.target.value })} placeholder={`继承 ${selectedCluster?.defaultJobManagerMemory || '1024Mi'}`} />
+                <Field label="JM CPU" type="number" step="0.1" value={draft.jobManagerCpu ? String(draft.jobManagerCpu) : ''} onChange={(event) => onChange({ ...draft, jobManagerCpu: Number(event.target.value) || undefined })} placeholder={`继承 ${selectedCluster?.defaultJobManagerCpu || 1}`} />
+                <Field label="TM 内存" value={draft.taskManagerMemory ?? ''} onChange={(event) => onChange({ ...draft, taskManagerMemory: event.target.value })} placeholder={`继承 ${selectedCluster?.defaultTaskManagerMemory || '1024Mi'}`} />
+                <Field label="TM CPU" type="number" step="0.1" value={draft.taskManagerCpu ? String(draft.taskManagerCpu) : ''} onChange={(event) => onChange({ ...draft, taskManagerCpu: Number(event.target.value) || undefined })} placeholder={`继承 ${selectedCluster?.defaultTaskManagerCpu || 1}`} />
                 <div className="col-span-2">
                   <Field label="TM Slots" type="number" value={draft.taskSlots ? String(draft.taskSlots) : ''} onChange={(event) => onChange({ ...draft, taskSlots: Number(event.target.value) || undefined })} placeholder={`继承 ${selectedCluster?.defaultTaskSlots || 1}`} />
                 </div>
@@ -1075,7 +1099,7 @@ export function SettingsPanel({
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <FieldLabelWithHelp
               label="高级 Flink 配置"
-              content="管理 Checkpoint、状态后端、RocksDB、网络、重启策略等运行行为。K8s 作业的 CPU、总内存、并行度和 Slots 请在运行资源中配置。"
+              content="管理 Checkpoint、状态后端、RocksDB、网络、重启策略等运行行为。K8s 作业的基础资源请在运行资源中配置。"
             />
             <div className="flex rounded-lg border border-border bg-slate-50 p-0.5">
               {[
@@ -1128,7 +1152,7 @@ export function SettingsPanel({
                   className="min-h-40 w-full rounded-lg border border-border bg-white px-3 py-2.5 font-mono text-xs leading-5 outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
                 />
                 <div className="text-[11px] leading-5 text-muted-foreground">
-                  配置会保存为作业级 `flinkConfiguration`。K8s CPU、总内存、并行度和 Slots 由“运行资源”统一管理。
+                  配置会保存为作业级 flinkConfiguration。K8s CPU、总内存、并行度和 Slots 由“运行资源”统一管理。
                 </div>
               </>
             ) : (

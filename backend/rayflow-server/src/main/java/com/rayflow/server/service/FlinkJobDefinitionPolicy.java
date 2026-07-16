@@ -57,6 +57,8 @@ final class FlinkJobDefinitionPolicy {
             if (!"K8S_APPLICATION".equals(submitType)) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 只能使用 K8s Operator 提交通道");
             }
+            KubernetesResourceSpecPolicy.validateMemoryQuantity(job.getJobManagerMemory(), "JM 内存");
+            KubernetesResourceSpecPolicy.validateMemoryQuantity(job.getTaskManagerMemory(), "TM 内存");
         } else if ("K8S_APPLICATION".equals(submitType)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Standalone Session 不能使用 K8s Operator 提交通道");
         } else if ("JAR".equals(jobType) && !"REST".equals(submitType)) {
@@ -116,4 +118,5 @@ final class FlinkJobDefinitionPolicy {
         }
         job.setRuntimeMode("BATCH".equalsIgnoreCase(job.getRuntimeMode()) ? "BATCH" : "STREAMING");
     }
+
 }

@@ -362,7 +362,6 @@ spec:
       effect: "NoSchedule"
   containers:
     - name: flink-main-container
-      imagePullPolicy: IfNotPresent
       volumeMounts:
         - mountPath: /tmp/points
           name: flink-points-pvc
@@ -374,9 +373,9 @@ spec:
     - name: image-registry-secret
 $pod_template$,
     default_parallelism = 1,
-    default_job_manager_memory = '1024m',
+    default_job_manager_memory = '1024Mi',
     default_job_manager_cpu = 1,
-    default_task_manager_memory = '1024m',
+    default_task_manager_memory = '1024Mi',
     default_task_manager_cpu = 1,
     default_task_slots = 1,
     checkpoint_dir = 'file:///tmp/points/checkpoints',
@@ -418,7 +417,6 @@ spec:
       effect: "NoSchedule"
   containers:
     - name: flink-main-container
-      imagePullPolicy: IfNotPresent
       volumeMounts:
         - mountPath: /tmp/points
           name: flink-points-pvc
@@ -429,7 +427,7 @@ spec:
   imagePullSecrets:
     - name: image-registry-secret
 $pod_template$,
-  1, '1024m', 1, '1024m', 1, 1,
+  1, '1024Mi', 1, '1024Mi', 1, 1,
   'file:///tmp/points/checkpoints',
   'file:///tmp/points/savepoints',
   'TENANT',

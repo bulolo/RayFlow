@@ -1,0 +1,110 @@
+package com.rayflow.server.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.rayflow.server.mapper.NotificationRecordMapper;
+import com.rayflow.server.model.entity.NotificationChannel;
+import com.rayflow.server.model.entity.NotificationRecord;
+import com.rayflow.server.model.entity.Tenant;
+import com.rayflow.server.model.entity.User;
+import com.rayflow.server.model.response.resource.NotificationRecordResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class NotificationRecordService extends ServiceImpl<NotificationRecordMapper, NotificationRecord> {
+
+    private static final int DEFAULT_LIMIT = 20;
+    private static final int MAX_LIMIT = 100;
+
+    private final TenantAccessService tenantAccessService;
+    private final TenantService tenantService;
+
+    private final Map<Long, List<SseEmitter>> tenantEmitters = new ConcurrentHashMap<>();
+
+    public List<NotificationRecordResponse> listRecent(Integer limit) {
+        int size = Math.max(1, Math.min(limit == null ? DEFAULT_LIMIT : limit, MAX_LIMIT));
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        return listRecentByTenant(tenantId, size);
+    }
+
+    public SseEmitter subscribe(String tenantSlug) {
+        User user = tenantAccessService.requireCurrentUser();
+        Tenant tenant = tenantService.resolveTenantForUser(user.getId(), tenantSlug);
+        SseEmitter emitter = new SseEmitter(0L);
+        tenantEmitters.computeIfAbsent(tenant.getId(), ignored -> new CopyOnWriteArrayList<>()).add(emitter);
+        emitter.onCompletion(() -> removeEmitter(tenant.getId(), emitter));
+        emitter.onTimeout(() -> removeEmitter(tenant.getId(), emitter));
+        emitter.onError(ignored -> removeEmitter(tenant.getId(), emitter));
+        try {
+            emitter.send(SseEmitter.event()
+                    .name("connected")
+                    .data(Map.of("tenantId", tenant.getId())));
+        } catch (IOException e) {
+            removeEmitter(tenant.getId(), emitter);
+        }
+        return emitter;
+    }
+
+    public void recordInApp(NotificationChannel channel, String title, String content) {
+        NotificationRecord record = new NotificationRecord();
+        record.setTitle(title);
+        record.setContent(content);
+        record.setChannelId(channel.getId());
+        record.setChannelName(channel.getName());
+        record.setChannelType(channel.getType());
+        record.setTenantId(channel.getTenantId());
+        save(record);
+        broadcast(record);
+    }
+
+    private List<NotificationRecordResponse> listRecentByTenant(Long tenantId, int size) {
+        return list(new LambdaQueryWrapper<NotificationRecord>()
+                .eq(NotificationRecord::getTenantId, tenantId)
+                .orderByDesc(NotificationRecord::getCreatedAt)
+                .last("LIMIT " + size))
+                .stream()
+                .map(NotificationRecordResponse::from)
+                .toList();
+    }
+
+    private void broadcast(NotificationRecord record) {
+        List<SseEmitter> emitters = tenantEmitters.get(record.getTenantId());
+        if (emitters == null || emitters.isEmpty()) {
+            return;
+        }
+        NotificationRecordResponse payload = NotificationRecordResponse.from(record);
+        List<SseEmitter> failed = new ArrayList<>();
+        for (SseEmitter emitter : List.copyOf(emitters)) {
+            try {
+                emitter.send(SseEmitter.event().name("notification").data(payload));
+            } catch (IOException e) {
+                failed.add(emitter);
+                log.debug("Remove closed notification SSE emitter for tenant {}", record.getTenantId());
+            }
+        }
+        failed.forEach(emitter -> removeEmitter(record.getTenantId(), emitter));
+    }
+
+    private void removeEmitter(Long tenantId, SseEmitter emitter) {
+        List<SseEmitter> emitters = tenantEmitters.get(tenantId);
+        if (emitters == null) {
+            return;
+        }
+        emitters.remove(emitter);
+        if (emitters.isEmpty()) {
+            tenantEmitters.remove(tenantId);
+        }
+    }
+}

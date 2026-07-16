@@ -87,6 +87,105 @@ class K8sOperatorApplicationSubmitterTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void emitsOperatorComponentResourcesForJobAndTaskManagers() throws Exception {
+        ObjectMapper objectMapper = new ObjectMapper();
+        K8sFlinkDeploymentManifestBuilder builder = new K8sFlinkDeploymentManifestBuilder(
+                objectMapper,
+                new RayflowArtifactProperties(null));
+        FlinkJob job = new FlinkJob();
+        job.setId(9L);
+        job.setJobName("demo");
+        job.setApplicationImage("registry/rayflow/demo:1");
+        job.setJarUri("local:///opt/flink/usrlib/job.jar");
+        job.setMainClass("com.example.Main");
+        job.setJobManagerMemory("2048Mi");
+        job.setJobManagerCpu(0.5d);
+        job.setTaskManagerMemory("1Gi");
+        job.setTaskManagerCpu(2.0d);
+        FlinkCluster cluster = new FlinkCluster();
+        cluster.setFlinkVersion("2.2.1");
+
+        Map<String, Object> manifest = objectMapper.readValue(
+                builder.build(job, cluster, "default", "demo-j9", null),
+                Map.class);
+        Map<String, Object> spec = (Map<String, Object>) manifest.get("spec");
+        Map<String, Object> jobManager = (Map<String, Object>) spec.get("jobManager");
+        Map<String, Object> taskManager = (Map<String, Object>) spec.get("taskManager");
+
+        assertEquals(Map.of("cpu", 0.5d, "memory", "2048Mi"), jobManager.get("resource"));
+        assertEquals(Map.of("cpu", 2.0d, "memory", "1Gi"), taskManager.get("resource"));
+        assertFalse(jobManager.containsKey("resources"));
+        assertFalse(taskManager.containsKey("resources"));
+        assertFalse(jobManager.containsKey("podTemplate"));
+        assertFalse(taskManager.containsKey("podTemplate"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void keepsCpuLimitFactorsInFlinkConfiguration() throws Exception {
+        ObjectMapper objectMapper = new ObjectMapper();
+        K8sFlinkDeploymentManifestBuilder builder = new K8sFlinkDeploymentManifestBuilder(
+                objectMapper,
+                new RayflowArtifactProperties(null));
+        FlinkJob job = new FlinkJob();
+        job.setId(42L);
+        job.setJobName("k8s-sql-batch-demo");
+        job.setApplicationImage("registry/rayflow/k8s-sql-batch-demo:1");
+        job.setJarUri("local:///opt/flink/usrlib/rayflow-sql-runner.jar");
+        job.setMainClass("com.rayflow.flink.sqlrunner.RayFlowSqlRunner");
+        job.setFlinkConfig("""
+                {
+                  "pipeline.name": "k8s-sql-batch-demo",
+                  "kubernetes.jobmanager.cpu.limit-factor": "10",
+                  "kubernetes.taskmanager.cpu.limit-factor": "2"
+                }
+                """);
+        job.setJobManagerMemory("1024Mi");
+        job.setJobManagerCpu(0.1d);
+        job.setTaskManagerMemory("1024Mi");
+        job.setTaskManagerCpu(1.0d);
+        FlinkCluster cluster = new FlinkCluster();
+        cluster.setFlinkVersion("2.2.1");
+
+        Map<String, Object> manifest = objectMapper.readValue(
+                builder.build(job, cluster, "default", "k8s-sql-batch-demo-j42", null),
+                Map.class);
+        Map<String, Object> spec = (Map<String, Object>) manifest.get("spec");
+        Map<String, Object> jobManager = (Map<String, Object>) spec.get("jobManager");
+        Map<String, Object> taskManager = (Map<String, Object>) spec.get("taskManager");
+        Map<String, Object> configuration = (Map<String, Object>) spec.get("flinkConfiguration");
+
+        assertEquals("k8s-sql-batch-demo", configuration.get("pipeline.name"));
+        assertEquals("10", configuration.get("kubernetes.jobmanager.cpu.limit-factor"));
+        assertEquals("2", configuration.get("kubernetes.taskmanager.cpu.limit-factor"));
+        assertEquals(Map.of("cpu", 0.1d, "memory", "1024Mi"), jobManager.get("resource"));
+        assertEquals(Map.of("cpu", 1.0d, "memory", "1024Mi"), taskManager.get("resource"));
+    }
+
+    @Test
+    void rejectsNonKubernetesMemoryQuantity() {
+        ObjectMapper objectMapper = new ObjectMapper();
+        K8sFlinkDeploymentManifestBuilder builder = new K8sFlinkDeploymentManifestBuilder(
+                objectMapper,
+                new RayflowArtifactProperties(null));
+        FlinkJob job = new FlinkJob();
+        job.setId(9L);
+        job.setJobName("demo");
+        job.setApplicationImage("registry/rayflow/demo:1");
+        job.setJarUri("local:///opt/flink/usrlib/job.jar");
+        job.setMainClass("com.example.Main");
+        job.setJobManagerMemory("1024m");
+        FlinkCluster cluster = new FlinkCluster();
+        cluster.setFlinkVersion("2.2.1");
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> builder.build(job, cluster, "default", "demo-j9", null));
+
+        assertTrue(exception.getMessage().contains("1024Mi"));
+    }
+
+    @Test
     void addsReadablePerJobCheckpointAndSavepointDirectories() {
         FlinkJob job = new FlinkJob();
         job.setId(4L);

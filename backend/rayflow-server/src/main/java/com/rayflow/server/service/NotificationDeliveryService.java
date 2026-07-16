@@ -28,6 +28,7 @@ import java.util.Map;
 public class NotificationDeliveryService {
 
     private final ObjectMapper objectMapper;
+    private final NotificationRecordService notificationRecordService;
 
     public boolean sendTestMessage(NotificationChannel channel, Map<String, String> config) {
         if ("inapp".equals(channel.getType())) {
@@ -60,6 +61,7 @@ public class NotificationDeliveryService {
             String title,
             String content) throws Exception {
         if ("inapp".equals(channel.getType())) {
+            notificationRecordService.recordInApp(channel, title, content);
             log.info("[InApp Notification] {}: {}", title, content);
             return;
         }
@@ -145,4 +147,5 @@ public class NotificationDeliveryService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "钉钉签名生成失败");
         }
     }
+
 }

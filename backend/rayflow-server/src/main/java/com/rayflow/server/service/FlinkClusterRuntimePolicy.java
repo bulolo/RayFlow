@@ -95,6 +95,8 @@ final class FlinkClusterRuntimePolicy {
                     && !"LOAD_BALANCER".equalsIgnoreCase(exposureType)) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 服务对外类型仅支持 ClusterIP、NodePort、LoadBalancer");
             }
+            KubernetesResourceSpecPolicy.validateMemoryQuantity(cluster.getDefaultJobManagerMemory(), "默认 JM 内存");
+            KubernetesResourceSpecPolicy.validateMemoryQuantity(cluster.getDefaultTaskManagerMemory(), "默认 TM 内存");
             return;
         }
         if (cluster.getAddress() == null || cluster.getAddress().isBlank()) {
@@ -113,13 +115,13 @@ final class FlinkClusterRuntimePolicy {
 
     private static void applyKubernetesDefaults(FlinkCluster cluster) {
         if (cluster.getDefaultJobManagerMemory() == null || cluster.getDefaultJobManagerMemory().isBlank()) {
-            cluster.setDefaultJobManagerMemory("1024m");
+            cluster.setDefaultJobManagerMemory("1024Mi");
         }
         if (cluster.getDefaultJobManagerCpu() == null || cluster.getDefaultJobManagerCpu() <= 0) {
             cluster.setDefaultJobManagerCpu(1.0d);
         }
         if (cluster.getDefaultTaskManagerMemory() == null || cluster.getDefaultTaskManagerMemory().isBlank()) {
-            cluster.setDefaultTaskManagerMemory("1024m");
+            cluster.setDefaultTaskManagerMemory("1024Mi");
         }
         if (cluster.getDefaultTaskManagerCpu() == null || cluster.getDefaultTaskManagerCpu() <= 0) {
             cluster.setDefaultTaskManagerCpu(1.0d);
@@ -128,4 +130,5 @@ final class FlinkClusterRuntimePolicy {
             cluster.setDefaultTaskSlots(1);
         }
     }
+
 }

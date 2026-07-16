@@ -9,6 +9,7 @@ import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.mapper.FlinkJobVersionMapper;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
 import com.rayflow.server.model.response.flink.FlinkJobVersionResponse;
@@ -22,7 +23,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -35,11 +39,13 @@ public class FlinkJobVersionService {
     private final SystemDefaultsService systemDefaultsService;
     private final FlinkJobImagePublisher flinkJobImagePublisher;
     private final ImageRegistryConfigService imageRegistryConfigService;
+    private final UserService userService;
     private final ObjectMapper objectMapper;
 
     @Transactional
     public FlinkJobVersionResponse publishVersion(Long jobId, String remark) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
+        User currentUser = tenantAccessService.requireCurrentUser();
         FlinkJob job = getRequiredForTenantForUpdate(jobId, tenantId);
         Integer nextVersionNo = nextVersionNo(job.getId(), job.getTenantId());
 
@@ -58,25 +64,29 @@ public class FlinkJobVersionService {
         version.setImagePublishStatus(isK8sBuild ? PublishStatus.BUILDING.value() : null);
         version.setImageBuildTaskId(buildTaskId);
         version.setTenantId(job.getTenantId());
-        version.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
+        version.setCreatedBy(currentUser.getId());
         flinkJobVersionMapper.insert(version);
 
         job.setPublishStatus(PublishStatus.PUBLISHED.value());
         flinkJobMapper.updateById(job);
         pruneJobVersions(job.getId(), job.getTenantId(), systemDefaultsService.jobVersionRetention(job.getTenantId()));
-        return FlinkJobVersionResponse.from(version);
+        return FlinkJobVersionResponse.from(version, displayName(currentUser));
     }
 
     public List<FlinkJobVersionResponse> listVersions(Long jobId) {
         FlinkJob job = getRequired(jobId);
         int retention = systemDefaultsService.jobVersionRetention(job.getTenantId());
-        return flinkJobVersionMapper.selectList(new LambdaQueryWrapper<FlinkJobVersion>()
+        List<FlinkJobVersion> versions = flinkJobVersionMapper.selectList(new LambdaQueryWrapper<FlinkJobVersion>()
                         .eq(FlinkJobVersion::getJobId, job.getId())
                         .eq(FlinkJobVersion::getTenantId, job.getTenantId())
                         .orderByDesc(FlinkJobVersion::getVersionNo)
-                        .last("LIMIT " + retention))
-                .stream()
-                .map(FlinkJobVersionResponse::from)
+                        .last("LIMIT " + retention));
+        Map<Long, String> creatorNames = creatorNames(versions.stream()
+                .map(FlinkJobVersion::getCreatedBy)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
+        return versions.stream()
+                .map(version -> FlinkJobVersionResponse.from(version, creatorNames.get(version.getCreatedBy())))
                 .toList();
     }
 
@@ -104,7 +114,7 @@ public class FlinkJobVersionService {
         version.setImageDigest(null);
         version.setUpdatedAt(LocalDateTime.now());
         flinkJobVersionMapper.updateById(version);
-        return FlinkJobVersionResponse.from(version);
+        return FlinkJobVersionResponse.from(version, creatorName(version.getCreatedBy()));
     }
 
     public void markVersionImagePublished(FlinkJobVersion version, String imageUri, String imageDigest, String imagePublishLog) {
@@ -274,6 +284,26 @@ public class FlinkJobVersionService {
         } catch (JsonProcessingException e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业版本快照序列化失败");
         }
+    }
+
+    private String creatorName(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        User user = userService.getById(userId);
+        return user == null ? null : displayName(user);
+    }
+
+    private Map<Long, String> creatorNames(Set<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        return userService.listByIds(userIds).stream()
+                .collect(Collectors.toMap(User::getId, FlinkJobVersionService::displayName, (left, right) -> left));
+    }
+
+    private static String displayName(User user) {
+        return StringUtils.hasText(user.getNickname()) ? user.getNickname() : user.getUsername();
     }
 
     private FlinkJobVersion latestVersion(Long jobId, Long tenantId) {

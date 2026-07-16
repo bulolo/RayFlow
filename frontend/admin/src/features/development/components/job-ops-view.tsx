@@ -77,6 +77,54 @@ function RuntimeModeIcon({ jobType, mode }: { jobType?: string; mode?: string })
   );
 }
 
+function formatResourceValue(value?: number | string) {
+  if (value === undefined || value === null || value === '') {
+    return '-';
+  }
+  return String(value);
+}
+
+function formatCpu(value?: number) {
+  if (value === undefined || value === null) {
+    return '-';
+  }
+  return `${value}C`;
+}
+
+function RuntimeResourceCell({ job }: { job: FlinkJobResponse }) {
+  const parallelism = formatResourceValue(job.parallelism ?? 1);
+  const jobManager = `${formatResourceValue(job.jobManagerMemory)} / ${formatCpu(job.jobManagerCpu)}`;
+  const taskManager = `${formatResourceValue(job.taskManagerMemory)} / ${formatCpu(job.taskManagerCpu)} / Slots ${formatResourceValue(job.taskSlots)}`;
+
+  return (
+    <Tooltip
+      content={(
+        <div className="space-y-1 text-left">
+          <div>并行度：{parallelism}</div>
+          <div>JobManager：{jobManager}</div>
+          <div>TaskManager：{taskManager}</div>
+        </div>
+      )}
+      tooltipClassName="whitespace-normal"
+    >
+      <div className="min-w-[150px] space-y-1 text-xs font-semibold text-slate-500">
+        <div className="flex items-center gap-1.5">
+          <span className="w-7 shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-center text-[10px] font-bold text-slate-500">P</span>
+          <span className="truncate text-slate-700">{parallelism}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="w-7 shrink-0 rounded bg-blue-50 px-1.5 py-0.5 text-center text-[10px] font-bold text-blue-600">JM</span>
+          <span className="truncate">{jobManager}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="w-7 shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-center text-[10px] font-bold text-emerald-600">TM</span>
+          <span className="truncate">{taskManager}</span>
+        </div>
+      </div>
+    </Tooltip>
+  );
+}
+
 function splitJobTags(tags?: string) {
   return (tags ?? '')
     .split(/[,\s，]+/)
@@ -594,7 +642,7 @@ export function JobOpsView({
           </label>
         </div>
         <TableShell className="min-h-[240px] flex flex-col justify-between">
-          <table className="w-full min-w-[1120px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[1240px] border-collapse text-left text-sm">
             <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
               <tr>
                 {selectionMode ? (
@@ -630,7 +678,7 @@ export function JobOpsView({
                 </th>
                 <th className="px-5 py-2 font-semibold">Flink 运行时</th>
                 <th className="px-5 py-2 font-semibold">K8s 状态</th>
-                <th className="px-5 py-2 font-semibold">并行度</th>
+                <th className="px-5 py-2 font-semibold">运行资源</th>
                 <th className="px-5 py-2 font-semibold">提交通道</th>
                 <th className="px-5 py-2 font-semibold">告警</th>
                 <th className="px-5 py-2 font-semibold">
@@ -797,7 +845,9 @@ export function JobOpsView({
                     <td className="px-5 py-2">
                       <K8sOpsSummary job={job} />
                     </td>
-                    <td className="px-5 py-2 text-xs font-semibold text-slate-500">{job.parallelism ?? 1}</td>
+                    <td className="px-5 py-2">
+                      <RuntimeResourceCell job={job} />
+                    </td>
                     <td className="px-5 py-2 text-xs font-semibold text-slate-500">{submitTypeLabel(job.submitType)}</td>
                     <td className="max-w-[150px] px-5 py-2 text-xs">
                       {job.alertChannelId ? (

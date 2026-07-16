@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.0.0
+ * OpenAPI spec version: 1.0.2
  */
 import {
   useMutation,
@@ -54,14 +54,14 @@ import type {
   GetStarRocksObjectSchema404,
   GetStarRocksObjectSchema500,
   GetStarRocksObjectSchemaParams,
-  ListStarRocksConnections400,
-  ListStarRocksConnections404,
-  ListStarRocksConnections500,
-  ListStarRocksConnectionsParams,
   ListStarRocksCatalogs400,
   ListStarRocksCatalogs404,
   ListStarRocksCatalogs500,
   ListStarRocksCatalogsParams,
+  ListStarRocksConnections400,
+  ListStarRocksConnections404,
+  ListStarRocksConnections500,
+  ListStarRocksConnectionsParams,
   ListStarRocksDatabases400,
   ListStarRocksDatabases404,
   ListStarRocksDatabases500,
@@ -606,100 +606,6 @@ export const useCheckStarRocksConnection = <TError = CheckStarRocksConnection400
       > => {
       return useMutation(getCheckStarRocksConnectionMutationOptions(options), queryClient);
     }
-    export const getListStarRocksCatalogsUrl = (id: number,
-    params?: ListStarRocksCatalogsParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/catalogs?${stringifiedParams}` : `/api/starrocks/connections/${id}/catalogs`
-}
-
-/**
- * @summary 浏览 StarRocks Catalog 列表
- */
-export const listStarRocksCatalogs = async (id: number,
-    params?: ListStarRocksCatalogsParams, options?: RequestInit): Promise<StarRocksCatalogResponse[]> => {
-
-  return customFetch<StarRocksCatalogResponse[]>(getListStarRocksCatalogsUrl(id,params),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-export const getListStarRocksCatalogsQueryKey = (id: number,
-    params?: ListStarRocksCatalogsParams,) => {
-    return [
-    `/api/starrocks/connections/${id}/catalogs`, ...(params ? [params] : [])
-    ] as const;
-    }
-
-export const getListStarRocksCatalogsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs500>(id: number,
-    params?: ListStarRocksCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getListStarRocksCatalogsQueryKey(id,params);
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listStarRocksCatalogs>>> = ({ signal }) => listStarRocksCatalogs(id,params, { signal, ...requestOptions });
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListStarRocksCatalogsQueryResult = NonNullable<Awaited<ReturnType<typeof listStarRocksCatalogs>>>
-export type ListStarRocksCatalogsQueryError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs500
-
-export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs500>(
- id: number,
-    params: undefined |  ListStarRocksCatalogsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listStarRocksCatalogs>>,
-          TError,
-          Awaited<ReturnType<typeof listStarRocksCatalogs>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs500>(
- id: number,
-    params?: ListStarRocksCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listStarRocksCatalogs>>,
-          TError,
-          Awaited<ReturnType<typeof listStarRocksCatalogs>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs500>(
- id: number,
-    params?: ListStarRocksCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-
-export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs500>(
- id: number,
-    params?: ListStarRocksCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getListStarRocksCatalogsQueryOptions(id,params,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
     export const getExecuteStarRocksQueryUrl = (id: number,) => {
 
 
@@ -1593,6 +1499,121 @@ export function useGetStarRocksObjectDefinition<TData = Awaited<ReturnType<typeo
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetStarRocksObjectDefinitionQueryOptions(id,databaseName,objectName,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListStarRocksCatalogsUrl = (id: number,
+    params?: ListStarRocksCatalogsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/starrocks/connections/${id}/catalogs?${stringifiedParams}` : `/api/starrocks/connections/${id}/catalogs`
+}
+
+/**
+ * @summary 浏览 StarRocks Catalog 列表
+ */
+export const listStarRocksCatalogs = async (id: number,
+    params?: ListStarRocksCatalogsParams, options?: RequestInit): Promise<StarRocksCatalogResponse[]> => {
+
+  return customFetch<StarRocksCatalogResponse[]>(getListStarRocksCatalogsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListStarRocksCatalogsQueryKey = (id: number,
+    params?: ListStarRocksCatalogsParams,) => {
+    return [
+    `/api/starrocks/connections/${id}/catalogs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListStarRocksCatalogsQueryOptions = <TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs500>(id: number,
+    params?: ListStarRocksCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListStarRocksCatalogsQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listStarRocksCatalogs>>> = ({ signal }) => listStarRocksCatalogs(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListStarRocksCatalogsQueryResult = NonNullable<Awaited<ReturnType<typeof listStarRocksCatalogs>>>
+export type ListStarRocksCatalogsQueryError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs500
+
+
+export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs500>(
+ id: number,
+    params: undefined |  ListStarRocksCatalogsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listStarRocksCatalogs>>,
+          TError,
+          Awaited<ReturnType<typeof listStarRocksCatalogs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs500>(
+ id: number,
+    params?: ListStarRocksCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listStarRocksCatalogs>>,
+          TError,
+          Awaited<ReturnType<typeof listStarRocksCatalogs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs500>(
+ id: number,
+    params?: ListStarRocksCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 浏览 StarRocks Catalog 列表
+ */
+
+export function useListStarRocksCatalogs<TData = Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError = ListStarRocksCatalogs400 | ListStarRocksCatalogs404 | ListStarRocksCatalogs500>(
+ id: number,
+    params?: ListStarRocksCatalogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStarRocksCatalogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListStarRocksCatalogsQueryOptions(id,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

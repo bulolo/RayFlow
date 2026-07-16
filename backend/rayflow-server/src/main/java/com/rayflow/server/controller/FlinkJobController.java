@@ -162,9 +162,7 @@ public class FlinkJobController {
     @Operation(summary = "查询作业执行历史", operationId = "listFlinkJobExecutions")
     @GetMapping("/jobs/{id}/executions")
     public R<List<FlinkJobExecutionResponse>> listExecutions(@PathVariable Long id) {
-        return R.ok(flinkJobService.listExecutions(id).stream()
-                .map(FlinkJobExecutionResponse::from)
-                .toList());
+        return R.ok(flinkJobService.listExecutionResponses(id));
     }
 
     @Operation(summary = "查询 K8s Application 诊断信息", operationId = "getFlinkK8sDiagnostics")

@@ -5,12 +5,14 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  Bell,
   Building2,
   Calendar,
   ChevronRight,
   DatabaseZap,
   Gauge,
   Github,
+  Inbox,
   LogOut,
   Menu,
   Network,
@@ -18,13 +20,22 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { useGetCurrentUser, useListMyTenants, useLogout } from '@/shared/api';
+import {
+  getListNotificationRecordsQueryKey,
+  type NotificationRecordResponse,
+  useGetCurrentUser,
+  useListMyTenants,
+  useListNotificationRecords,
+  useLogout,
+} from '@/shared/api';
 import { getPlatformRoleLabel, isPlatformSuperAdmin } from '@/shared/auth/roles';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
 import { useUIStore } from '@/stores/ui-store';
 import { APP_VERSION } from '@/lib/config/app';
 import { cn } from '@/lib/utils';
+import { formatBackendUtcDateTime } from '@/lib/date';
+import { getStoredTenantSlug } from '@/shared/tenant/storage';
 import { switchTenant } from '@/shared/tenant/switch-tenant';
 import { Button, Tooltip } from '@/components/ui';
 import { PlatformBrandMark } from '@/features/platform/components/platform-brand-mark';
@@ -39,20 +50,36 @@ const navItems = [
 ];
 
 const GITHUB_REPOSITORY_URL = 'https://github.com/bulolo/RayFlow';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
 
 export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const queryClient = useQueryClient();
   const pathname = usePathname();
   const { loading: brandingLoading, logoUrl, platformName, platformTagline } = usePlatformBranding();
 
   const setPlatformOpen = useUIStore((state) => state.setPlatformOpen);
-  const { selectedOrg, setSelectedTenant, setTenantOptions, tenantOptions, hydrateTenantSelection } = useTenantStore();
+  const { selectedOrg, selectedTenantSlug, setSelectedTenant, setTenantOptions, tenantOptions, hydrateTenantSelection } = useTenantStore();
   const { authenticated, sessionHydrated, hydrateSession, user, clearSession, setSession } = useAuthStore();
 
   const currentUser = useGetCurrentUser({ query: { enabled: sessionHydrated, retry: false } });
   const myTenants = useListMyTenants(undefined, { query: { enabled: sessionHydrated && authenticated, retry: false } });
+  const {
+    data: notifications = [],
+    isLoading: notificationsLoading,
+    refetch: refetchNotifications,
+  } = useListNotificationRecords(
+    { limit: 20 },
+    {
+      query: {
+        enabled: sessionHydrated && authenticated,
+        refetchInterval: notificationsOpen ? 30000 : false,
+        refetchOnWindowFocus: false,
+      },
+    },
+  );
   const logout = useLogout();
 
   useEffect(() => {
@@ -72,6 +99,29 @@ export function Header() {
     }
   }, [myTenants.data, setTenantOptions]);
 
+  useEffect(() => {
+    if (!sessionHydrated || !authenticated) return;
+    const tenantSlug = selectedTenantSlug ?? getStoredTenantSlug();
+    const query = tenantSlug ? `?tenantSlug=${encodeURIComponent(tenantSlug)}` : '';
+    const source = new EventSource(`${API_BASE_URL}/api/notifications/stream${query}`, { withCredentials: true });
+
+    source.addEventListener('notification', (event) => {
+      try {
+        const record = JSON.parse((event as MessageEvent).data) as NotificationRecordResponse;
+        queryClient.setQueryData<NotificationRecordResponse[]>(
+          getListNotificationRecordsQueryKey({ limit: 20 }),
+          (current = []) => [record, ...current.filter((item) => item.id !== record.id)].slice(0, 20),
+        );
+      } catch {
+        void refetchNotifications();
+      }
+    });
+    source.onerror = () => {
+      void refetchNotifications();
+    };
+    return () => source.close();
+  }, [authenticated, queryClient, refetchNotifications, selectedTenantSlug, sessionHydrated]);
+
   const hasTenantAccess = tenantOptions.length > 0;
 
   const isSelected = (path: string) => {
@@ -82,6 +132,7 @@ export function Header() {
   function closeNavigationMenus() {
     setMobileOpen(false);
     setOrgOpen(false);
+    setNotificationsOpen(false);
   }
 
   return (
@@ -171,6 +222,73 @@ export function Header() {
           <div className="hidden h-9 items-center rounded-lg border border-border-subtle bg-white px-3 text-xs font-bold text-slate-600 shadow-sm md:flex">
             v{APP_VERSION}
           </div>
+          {sessionHydrated && authenticated ? (
+            <div className="relative">
+              <Tooltip content="站内通知" side="bottom">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotificationsOpen((open) => !open);
+                    setOrgOpen(false);
+                  }}
+                  className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-white text-slate-500 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900"
+                  aria-label="站内通知"
+                  aria-expanded={notificationsOpen}
+                >
+                  <Bell className="h-4 w-4" />
+                </button>
+              </Tooltip>
+              {notificationsOpen ? (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setNotificationsOpen(false)} />
+                  <div className="absolute right-0 z-40 mt-2 w-[360px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border-subtle bg-white shadow-[var(--shadow-card-hover)]">
+                    <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
+                      <div>
+                        <div className="text-sm font-bold text-slate-900">站内通知</div>
+                        <div className="mt-0.5 text-[11px] font-semibold text-slate-400">最近 20 条告警与系统通知</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void refetchNotifications()}
+                        className="rounded-md px-2 py-1 text-[11px] font-bold text-primary transition hover:bg-primary/10"
+                      >
+                        刷新
+                      </button>
+                    </div>
+                    <div className="max-h-[420px] overflow-y-auto p-2">
+                      {notificationsLoading ? (
+                        <div className="space-y-2">
+                          {Array.from({ length: 4 }).map((_, index) => (
+                            <div key={index} className="h-16 animate-pulse rounded-lg bg-slate-50" />
+                          ))}
+                        </div>
+                      ) : notifications.length ? (
+                        <div className="space-y-1.5">
+                          {notifications.map((item) => (
+                            <div key={item.id} className="rounded-lg border border-border-subtle bg-white px-3 py-2.5 text-xs transition hover:border-slate-300 hover:bg-slate-50/60">
+                              <div className="line-clamp-1 font-bold text-slate-900">{item.title}</div>
+                              <div className="mt-1 line-clamp-2 whitespace-pre-line text-[11px] font-medium leading-5 text-slate-500">
+                                {item.content || '无通知内容'}
+                              </div>
+                              <div className="mt-2 flex items-center justify-between gap-2 text-[10px] font-bold text-slate-400">
+                                <span>{item.channelName || '站内通知'}</span>
+                                <span>{formatBackendUtcDateTime(item.createdAt)}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="flex min-h-36 flex-col items-center justify-center rounded-lg bg-slate-50 px-4 text-center">
+                          <Inbox className="h-6 w-6 text-slate-300" />
+                          <div className="mt-2 text-xs font-bold text-slate-500">暂无站内通知</div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          ) : null}
           <Tooltip content="GitHub 开源仓库" side="bottom">
             <a
               href={GITHUB_REPOSITORY_URL}

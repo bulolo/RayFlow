@@ -1,0 +1,34 @@
+package com.rayflow.server.model.response.resource;
+
+import com.rayflow.server.model.entity.NotificationRecord;
+import lombok.Builder;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+
+@Data
+@Builder
+public class NotificationRecordResponse {
+
+    private Long id;
+    private String title;
+    private String content;
+    private Long channelId;
+    private String channelName;
+    private String channelType;
+    private LocalDateTime readAt;
+    private LocalDateTime createdAt;
+
+    public static NotificationRecordResponse from(NotificationRecord record) {
+        return NotificationRecordResponse.builder()
+                .id(record.getId())
+                .title(record.getTitle())
+                .content(record.getContent())
+                .channelId(record.getChannelId())
+                .channelName(record.getChannelName())
+                .channelType(record.getChannelType())
+                .readAt(record.getReadAt())
+                .createdAt(record.getCreatedAt())
+                .build();
+    }
+}

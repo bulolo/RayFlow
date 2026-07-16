@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.0.0"
+    "version": "1.0.2"
   },
   "servers": [
     {
@@ -1034,6 +1034,226 @@
               "*/*": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/settings/": {
+      "get": {
+        "tags": [
+          "Platform Settings"
+        ],
+        "summary": "获取平台全局配置",
+        "operationId": "getPlatformSettings",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSettingsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Platform Settings"
+        ],
+        "summary": "更新平台全局配置",
+        "operationId": "updatePlatformSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSettingsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/settings": {
+      "get": {
+        "tags": [
+          "Platform Settings"
+        ],
+        "summary": "获取平台全局配置",
+        "operationId": "getPlatformSettings_1",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSettingsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Platform Settings"
+        ],
+        "summary": "更新平台全局配置",
+        "operationId": "updatePlatformSettings_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSettingsResponse"
                 }
               }
             }
@@ -6762,6 +6982,15 @@
             }
           },
           {
+            "name": "catalogName",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "default_catalog"
+            }
+          },
+          {
             "name": "refresh",
             "in": "query",
             "required": false,
@@ -6841,6 +7070,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "catalogName",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "default_catalog"
             }
           },
           {
@@ -6934,6 +7172,15 @@
             }
           },
           {
+            "name": "catalogName",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "default_catalog"
+            }
+          },
+          {
             "name": "refresh",
             "in": "query",
             "required": false,
@@ -7018,6 +7265,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "catalogName",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "default_catalog"
             }
           },
           {
@@ -7109,6 +7365,15 @@
             }
           },
           {
+            "name": "catalogName",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "default_catalog"
+            }
+          },
+          {
             "name": "refresh",
             "in": "query",
             "required": false,
@@ -7196,6 +7461,15 @@
             }
           },
           {
+            "name": "catalogName",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "default_catalog"
+            }
+          },
+          {
             "name": "refresh",
             "in": "query",
             "required": false,
@@ -7242,6 +7516,80 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/StarRocksObjectDefinitionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/starrocks/connections/{id}/catalogs": {
+      "get": {
+        "tags": [
+          "StarRocks Connection Management"
+        ],
+        "summary": "浏览 StarRocks Catalog 列表",
+        "operationId": "listStarRocksCatalogs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StarRocksCatalogResponse"
+                  }
                 }
               }
             }
@@ -8785,6 +9133,71 @@
         }
       }
     },
+    "/api/notifications": {
+      "get": {
+        "tags": [
+          "Notification Records"
+        ],
+        "summary": "查询站内通知历史",
+        "operationId": "listNotificationRecords",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationRecordResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -10021,6 +10434,48 @@
           }
         }
       },
+      "PlatformSettingsRequest": {
+        "required": [
+          "platformName",
+          "platformTagline"
+        ],
+        "type": "object",
+        "properties": {
+          "platformName": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "platformTagline": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          },
+          "logoUrl": {
+            "maxLength": 1024,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "PlatformSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "platformName": {
+            "type": "string"
+          },
+          "platformTagline": {
+            "type": "string"
+          },
+          "logoUrl": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "PaimonCatalogRequest": {
         "required": [
           "catalogName",
@@ -10730,6 +11185,9 @@
       "StarRocksPreviewResponse": {
         "type": "object",
         "properties": {
+          "catalogName": {
+            "type": "string"
+          },
           "databaseName": {
             "type": "string"
           },
@@ -11485,6 +11943,13 @@
           "imageBuildTaskId": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creatorName": {
+            "type": "string"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -11798,6 +12263,9 @@
       "StarRocksDatabaseResponse": {
         "type": "object",
         "properties": {
+          "catalogName": {
+            "type": "string"
+          },
           "databaseName": {
             "type": "string"
           }
@@ -11806,6 +12274,9 @@
       "StarRocksObjectResponse": {
         "type": "object",
         "properties": {
+          "catalogName": {
+            "type": "string"
+          },
           "databaseName": {
             "type": "string"
           },
@@ -11843,6 +12314,9 @@
       "StarRocksObjectSchemaResponse": {
         "type": "object",
         "properties": {
+          "catalogName": {
+            "type": "string"
+          },
           "databaseName": {
             "type": "string"
           },
@@ -11860,6 +12334,9 @@
       "StarRocksObjectDefinitionResponse": {
         "type": "object",
         "properties": {
+          "catalogName": {
+            "type": "string"
+          },
           "databaseName": {
             "type": "string"
           },
@@ -11870,6 +12347,20 @@
             "type": "string"
           },
           "createSql": {
+            "type": "string"
+          }
+        }
+      },
+      "StarRocksCatalogResponse": {
+        "type": "object",
+        "properties": {
+          "catalogName": {
+            "type": "string"
+          },
+          "catalogType": {
+            "type": "string"
+          },
+          "comment": {
             "type": "string"
           }
         }
@@ -12629,6 +13120,39 @@
           }
         }
       },
+      "NotificationRecordResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "channelId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "channelName": {
+            "type": "string"
+          },
+          "channelType": {
+            "type": "string"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "PageResponseNotificationChannelResponse": {
         "type": "object",
         "properties": {
@@ -13163,6 +13687,13 @@
           "duration": {
             "type": "integer",
             "format": "int64"
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creatorName": {
+            "type": "string"
           },
           "createdAt": {
             "type": "string",

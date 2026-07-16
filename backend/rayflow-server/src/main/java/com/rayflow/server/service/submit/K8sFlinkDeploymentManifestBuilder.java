@@ -7,6 +7,7 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowArtifactProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.service.KubernetesResourceSpecPolicy;
 import io.fabric8.kubernetes.client.utils.Serialization;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -52,14 +53,14 @@ class K8sFlinkDeploymentManifestBuilder {
         spec.put("serviceAccount", StringUtils.hasText(cluster.getServiceAccount()) ? cluster.getServiceAccount().trim() : "default");
         spec.put("imagePullPolicy", StringUtils.hasText(cluster.getImagePullPolicy()) ? cluster.getImagePullPolicy().trim() : "IfNotPresent");
         spec.put("flinkConfiguration", flinkConfiguration);
-        spec.put("jobManager", Map.of("resource", resource(
-                firstText(job.getJobManagerMemory(), cluster.getDefaultJobManagerMemory(), "1024m"),
+        spec.put("jobManager", componentResourceSpec(
+                firstText(job.getJobManagerMemory(), cluster.getDefaultJobManagerMemory(), "1024Mi"),
                 firstPositive(job.getJobManagerCpu(), cluster.getDefaultJobManagerCpu(), 1.0d)
-        )));
-        spec.put("taskManager", Map.of("resource", resource(
-                firstText(job.getTaskManagerMemory(), cluster.getDefaultTaskManagerMemory(), "1024m"),
+        ));
+        spec.put("taskManager", componentResourceSpec(
+                firstText(job.getTaskManagerMemory(), cluster.getDefaultTaskManagerMemory(), "1024Mi"),
                 firstPositive(job.getTaskManagerCpu(), cluster.getDefaultTaskManagerCpu(), 1.0d)
-        )));
+        ));
         spec.put("job", buildJobSpec(job));
         if (StringUtils.hasText(cluster.getPodTemplate())) {
             spec.put("podTemplate", parseYamlLikeMap(cluster.getPodTemplate(), "Pod Template YAML 解析失败"));
@@ -203,11 +204,15 @@ class K8sFlinkDeploymentManifestBuilder {
         };
     }
 
-    private static Map<String, Object> resource(String memory, Double cpu) {
-        return Map.of(
-                "memory", memory,
-                "cpu", cpu
-        );
+    private static Map<String, Object> componentResourceSpec(String memory, Double cpu) {
+        return Map.of("resource", Map.of(
+                "memory", kubernetesMemoryQuantity(memory),
+                "cpu", firstPositive(cpu, 1.0d)
+        ));
+    }
+
+    private static String kubernetesMemoryQuantity(String memory) {
+        return KubernetesResourceSpecPolicy.memoryQuantityOrDefault(memory, "1024Mi", "K8s 运行资源内存");
     }
 
     private static Integer firstPositive(Integer... values) {

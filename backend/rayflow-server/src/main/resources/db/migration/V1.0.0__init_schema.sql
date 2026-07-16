@@ -55,6 +55,20 @@ CREATE TABLE IF NOT EXISTS rf_notification_channel (
     deleted         INT          NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS rf_notification_record (
+    id              BIGSERIAL PRIMARY KEY,
+    title           VARCHAR(256) NOT NULL,
+    content         TEXT,
+    channel_id      BIGINT       REFERENCES rf_notification_channel(id),
+    channel_name    VARCHAR(128),
+    channel_type    VARCHAR(32)  NOT NULL DEFAULT 'inapp',
+    read_at         TIMESTAMP,
+    tenant_id       BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted         INT          NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS rf_platform_settings (
     id                  INTEGER PRIMARY KEY DEFAULT 1,
     platform_name       VARCHAR(128) NOT NULL DEFAULT 'RayFlow',
@@ -488,6 +502,7 @@ CREATE INDEX IF NOT EXISTS idx_fluss_topic_namespace ON rf_fluss_topic(namespace
 CREATE INDEX IF NOT EXISTS idx_fluss_topic_tenant ON rf_fluss_topic(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_paimon_catalog_name ON rf_paimon_catalog(catalog_name);
 CREATE INDEX IF NOT EXISTS idx_notification_channel_tenant ON rf_notification_channel(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_notification_record_tenant ON rf_notification_record(tenant_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_variable_tenant ON rf_variable(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_workflow_tenant ON rf_scheduler_workflow(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_workflow_status ON rf_scheduler_workflow(status);

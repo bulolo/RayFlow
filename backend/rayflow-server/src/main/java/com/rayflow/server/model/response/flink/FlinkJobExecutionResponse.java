@@ -28,10 +28,16 @@ public class FlinkJobExecutionResponse {
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private Long duration;
+    private Long createdBy;
+    private String creatorName;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
     public static FlinkJobExecutionResponse from(FlinkJobExecution execution) {
+        return from(execution, null);
+    }
+
+    public static FlinkJobExecutionResponse from(FlinkJobExecution execution, String creatorName) {
         if (execution == null) return null;
         return FlinkJobExecutionResponse.builder()
                 .id(execution.getId())
@@ -52,6 +58,8 @@ public class FlinkJobExecutionResponse {
                 .startTime(execution.getStartTime())
                 .endTime(execution.getEndTime())
                 .duration(execution.getDuration())
+                .createdBy(execution.getCreatedBy())
+                .creatorName(creatorName)
                 .createdAt(execution.getCreatedAt())
                 .updatedAt(execution.getUpdatedAt())
                 .build();
