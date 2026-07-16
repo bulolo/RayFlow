@@ -36,7 +36,8 @@ import type {
   MarkNotificationRecordRead400,
   MarkNotificationRecordRead404,
   MarkNotificationRecordRead500,
-  NotificationRecordResponse
+  NotificationRecordResponse,
+  PageResponseNotificationRecordResponse
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
@@ -218,11 +219,11 @@ export const useMarkNotificationRecordRead = <TError = MarkNotificationRecordRea
 }
 
 /**
- * @summary 查询站内通知历史
+ * @summary 查询告警投递记录
  */
-export const listNotificationRecords = async (params?: ListNotificationRecordsParams, options?: RequestInit): Promise<NotificationRecordResponse[]> => {
+export const listNotificationRecords = async (params?: ListNotificationRecordsParams, options?: RequestInit): Promise<PageResponseNotificationRecordResponse> => {
 
-  return customFetch<NotificationRecordResponse[]>(getListNotificationRecordsUrl(params),
+  return customFetch<PageResponseNotificationRecordResponse>(getListNotificationRecordsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -289,7 +290,7 @@ export function useListNotificationRecords<TData = Awaited<ReturnType<typeof lis
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 查询站内通知历史
+ * @summary 查询告警投递记录
  */
 
 export function useListNotificationRecords<TData = Awaited<ReturnType<typeof listNotificationRecords>>, TError = ListNotificationRecords400 | ListNotificationRecords404 | ListNotificationRecords500>(

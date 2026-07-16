@@ -1474,6 +1474,11 @@ export interface PaimonTableDefinitionResponse {
   createTableSql?: string;
 }
 
+export interface PageResponseNotificationRecordResponse {
+  list?: NotificationRecordResponse[];
+  pagination?: Pagination;
+}
+
 export interface PageResponseNotificationChannelResponse {
   list?: NotificationChannelResponse[];
   pagination?: Pagination;
@@ -2789,7 +2794,9 @@ export type GetPaimonTableDefinition404 = { [key: string]: unknown };
 export type GetPaimonTableDefinition500 = { [key: string]: unknown };
 
 export type ListNotificationRecordsParams = {
-limit?: number;
+isPager?: number;
+page?: number;
+size?: number;
 };
 
 export type ListNotificationRecords400 = { [key: string]: unknown };

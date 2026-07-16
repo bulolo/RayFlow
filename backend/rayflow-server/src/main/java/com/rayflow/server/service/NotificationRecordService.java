@@ -1,6 +1,8 @@
 package com.rayflow.server.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
@@ -37,10 +39,22 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
 
     private final Map<Long, List<SseEmitter>> tenantEmitters = new ConcurrentHashMap<>();
 
-    public List<NotificationRecordResponse> listRecent(Integer limit) {
-        int size = Math.max(1, Math.min(limit == null ? DEFAULT_LIMIT : limit, MAX_LIMIT));
+    public List<NotificationRecordResponse> listRecent(Integer size) {
+        int limitedSize = Math.max(1, Math.min(size == null ? DEFAULT_LIMIT : size, MAX_LIMIT));
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        return listRecentByTenant(tenantId, size);
+        return buildTenantRecordQuery(tenantId)
+                .last("LIMIT " + limitedSize)
+                .list()
+                .stream()
+                .map(NotificationRecordResponse::from)
+                .toList();
+    }
+
+    public IPage<NotificationRecordResponse> pageCurrentTenantRecords(Page<NotificationRecord> page) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        return buildTenantRecordQuery(tenantId)
+                .page(page)
+                .convert(NotificationRecordResponse::from);
     }
 
     @Transactional
@@ -126,14 +140,10 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
         broadcast(record);
     }
 
-    private List<NotificationRecordResponse> listRecentByTenant(Long tenantId, int size) {
-        return list(new LambdaQueryWrapper<NotificationRecord>()
+    private LambdaQueryChainWrapper<NotificationRecord> buildTenantRecordQuery(Long tenantId) {
+        return lambdaQuery()
                 .eq(NotificationRecord::getTenantId, tenantId)
-                .orderByDesc(NotificationRecord::getCreatedAt)
-                .last("LIMIT " + size))
-                .stream()
-                .map(NotificationRecordResponse::from)
-                .toList();
+                .orderByDesc(NotificationRecord::getCreatedAt);
     }
 
     private void broadcast(NotificationRecord record) {

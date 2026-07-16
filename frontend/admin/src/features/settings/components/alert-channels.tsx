@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Bell, Loader2, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { Bell, ClipboardList, Loader2, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge, Button, ConfirmModal, Field, Modal, Toggle, SectionHeader, Tooltip } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
@@ -92,17 +92,32 @@ export function AlertChannels() {
   const channels = data?.list ?? [];
   const total = data?.pagination?.total ?? channels.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  const {
-    data: deliveryRecords = [],
-    isLoading: recordsLoading,
-    refetch: refetchDeliveryRecords,
-  } = useListNotificationRecords({ limit: 100 }, { query: { refetchOnWindowFocus: false } });
   const createMut = useCreateNotificationChannel();
   const updateMut = useUpdateNotificationChannel();
   const deleteMut = useDeleteNotificationChannel();
   const testMut = useTestNotificationChannel();
   const [draft, setDraft] = useState<DraftState | null>(null);
   const [pendingDeleteChannel, setPendingDeleteChannel] = useState<NotificationChannelResponse | null>(null);
+  const [deliveryRecordsOpen, setDeliveryRecordsOpen] = useState(false);
+  const [deliveryPage, setDeliveryPage] = useState(1);
+  const [deliveryPageSize, setDeliveryPageSize] = useState(10);
+  const {
+    data: deliveryRecordsData,
+    isFetching: recordsFetching,
+    isLoading: recordsLoading,
+    refetch: refetchDeliveryRecords,
+  } = useListNotificationRecords(
+    { isPager: 1, page: deliveryPage, size: deliveryPageSize },
+    {
+      query: {
+        enabled: deliveryRecordsOpen,
+        refetchOnWindowFocus: false,
+      },
+    },
+  );
+  const deliveryRecords = deliveryRecordsData?.list ?? [];
+  const deliveryTotal = deliveryRecordsData?.pagination?.total ?? deliveryRecords.length;
+  const deliveryPageCount = Math.max(1, Math.ceil(deliveryTotal / deliveryPageSize));
 
   const saving = createMut.isPending || updateMut.isPending;
   const dirtyValid =
@@ -156,9 +171,13 @@ export function AlertChannels() {
       } else {
         toast.error(`渠道「${channel.name}」测试失败`);
       }
-      await refetchDeliveryRecords();
+      if (deliveryRecordsOpen) {
+        await refetchDeliveryRecords();
+      }
     } catch (error) {
-      await refetchDeliveryRecords();
+      if (deliveryRecordsOpen) {
+        await refetchDeliveryRecords();
+      }
       toast.error(getErrorMessage(error, '测试告警渠道失败'));
     }
   }
@@ -169,10 +188,16 @@ export function AlertChannels() {
         title="告警渠道"
         description="配置工作空间级别的告警通知方式。作业和资源检查可引用这些渠道。"
         action={
-          <Button onClick={() => setDraft({ ...EMPTY_DRAFT })} variant="primary" className="h-9 px-5 text-xs font-bold shadow-sm">
-            <Plus className="mr-1 h-4 w-4" />
-            新增渠道
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button onClick={() => setDeliveryRecordsOpen(true)} variant="secondary" className="h-9 px-4 text-xs font-bold">
+              <ClipboardList className="mr-1 h-4 w-4" />
+              投递记录
+            </Button>
+            <Button onClick={() => setDraft({ ...EMPTY_DRAFT })} variant="primary" className="h-9 px-5 text-xs font-bold shadow-sm">
+              <Plus className="mr-1 h-4 w-4" />
+              新增渠道
+            </Button>
+          </div>
         }
       />
 
@@ -224,34 +249,48 @@ export function AlertChannels() {
                       {channel.enabled === false ? '已停用' : '启用'}
                     </Badge>
                   </td>
-                  <td className="max-w-[420px] truncate px-5 py-3 text-xs font-semibold text-slate-500" title={channel.config?.webhook_url}>
-                    {channel.config?.webhook_url || (channel.type === 'inapp' ? '控制台内实时提示' : '-')}
+                  <td className="max-w-[420px] px-5 py-3 text-xs font-semibold text-slate-500">
+                    {channel.config?.webhook_url ? (
+                      <Tooltip content={channel.config.webhook_url} side="top" tooltipClassName="max-w-[520px] whitespace-normal break-all">
+                        <div className="truncate">{channel.config.webhook_url}</div>
+                      </Tooltip>
+                    ) : (channel.type === 'inapp' ? '控制台内实时提示' : '-')}
                   </td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-1.5">
-                      <Button
-                        onClick={() => void handleTest(channel)}
-                        disabled={testMut.isPending}
-                        variant="ghost"
-                        className="h-7 w-7 p-0"
-                        title="测试"
-                        aria-label="测试"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button onClick={() => setDraft(toDraft(channel))} disabled={systemBuiltIn} variant="ghost" className="h-7 w-7 p-0" title={systemBuiltIn ? '系统内置渠道不可编辑' : '编辑'} aria-label="编辑">
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        onClick={() => setPendingDeleteChannel(channel)}
-                        disabled={deleteMut.isPending || systemBuiltIn}
-                        variant="ghost"
-                        className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
-                        title={systemBuiltIn ? '系统内置渠道不可删除' : '删除'}
-                        aria-label="删除"
-                      >
-                        {deleteMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                      </Button>
+                      <Tooltip content="测试" side="top">
+                        <Button
+                          onClick={() => void handleTest(channel)}
+                          disabled={testMut.isPending}
+                          variant="ghost"
+                          className="h-7 w-7 p-0"
+                          aria-label="测试"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                        </Button>
+                      </Tooltip>
+                      <Tooltip content={systemBuiltIn ? '系统内置渠道不可编辑' : '编辑'} side="top">
+                        <Button
+                          onClick={() => setDraft(toDraft(channel))}
+                          disabled={systemBuiltIn}
+                          variant="ghost"
+                          className="h-7 w-7 p-0"
+                          aria-label="编辑"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      </Tooltip>
+                      <Tooltip content={systemBuiltIn ? '系统内置渠道不可删除' : '删除'} side="top">
+                        <Button
+                          onClick={() => setPendingDeleteChannel(channel)}
+                          disabled={deleteMut.isPending || systemBuiltIn}
+                          variant="ghost"
+                          className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
+                          aria-label="删除"
+                        >
+                          {deleteMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                        </Button>
+                      </Tooltip>
                     </div>
                   </td>
                 </tr>
@@ -277,7 +316,30 @@ export function AlertChannels() {
           total={total}
         />
       </TableShell>
-      <DeliveryRecordsTable loading={recordsLoading} records={deliveryRecords} />
+      <Modal
+        open={deliveryRecordsOpen}
+        onOpenChange={setDeliveryRecordsOpen}
+        title="告警投递记录"
+        description="查看全部站内通知、企业微信、钉钉、飞书和 Webhook 的发送结果。"
+        submitLabel={recordsFetching ? '刷新中...' : '刷新'}
+        submitDisabled={recordsFetching}
+        onSubmit={() => void refetchDeliveryRecords()}
+        size="xl"
+      >
+        <DeliveryRecordsTable
+          loading={recordsLoading || recordsFetching}
+          onPageChange={setDeliveryPage}
+          onPageSizeChange={(size) => {
+            setDeliveryPage(1);
+            setDeliveryPageSize(size);
+          }}
+          page={deliveryPage}
+          pageCount={deliveryPageCount}
+          pageSize={deliveryPageSize}
+          records={deliveryRecords}
+          total={deliveryTotal}
+        />
+      </Modal>
       <Modal
         open={Boolean(draft)}
         onOpenChange={(open) => {
@@ -371,18 +433,26 @@ export function AlertChannels() {
 
 function DeliveryRecordsTable({
   loading,
+  onPageChange,
+  onPageSizeChange,
+  page,
+  pageCount,
+  pageSize,
   records,
+  total,
 }: {
   loading: boolean;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (size: number) => void;
+  page: number;
+  pageCount: number;
+  pageSize: number;
   records: NotificationRecordResponse[];
+  total: number;
 }) {
   return (
     <div className="space-y-3">
-      <SectionHeader
-        title="告警投递记录"
-        description="查看最近 100 条站内通知、企业微信、钉钉、飞书和 Webhook 的发送结果。"
-      />
-      <TableShell>
+      <div className="max-h-[62vh] overflow-auto rounded-lg border border-border-subtle">
         <table className="w-full border-collapse text-left text-sm">
           <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
             <tr>
@@ -407,7 +477,18 @@ function DeliveryRecordsTable({
             )}
           </tbody>
         </table>
-      </TableShell>
+      </div>
+      <TablePagination
+        disabled={loading}
+        end={Math.min(page * pageSize, total)}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+        page={page}
+        pageCount={pageCount}
+        pageSize={pageSize}
+        start={total ? (page - 1) * pageSize + 1 : 0}
+        total={total}
+      />
     </div>
   );
 }

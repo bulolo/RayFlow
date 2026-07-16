@@ -1,7 +1,10 @@
 package com.rayflow.server.controller;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.response.resource.NotificationRecordResponse;
+import com.rayflow.server.model.vo.PageRequestParams;
+import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.NotificationRecordService;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
@@ -15,8 +18,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.util.List;
-
 @Tag(name = "Notification Records")
 @RestController
 @RequiredArgsConstructor
@@ -24,10 +25,20 @@ public class NotificationRecordController {
 
     private final NotificationRecordService notificationRecordService;
 
-    @Operation(summary = "查询站内通知历史", operationId = "listNotificationRecords")
+    @Operation(summary = "查询告警投递记录", operationId = "listNotificationRecords")
     @GetMapping("/api/notifications")
-    public R<List<NotificationRecordResponse>> list(@RequestParam(name = "limit", required = false) Integer limit) {
-        return R.ok(notificationRecordService.listRecent(limit));
+    public R<PageResponse<NotificationRecordResponse>> list(
+            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size) {
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        if (!pagination.isPaged()) {
+            return R.ok(PageResponse.fromList(notificationRecordService.listRecent(size)));
+        }
+        IPage<NotificationRecordResponse> records = notificationRecordService.pageCurrentTenantRecords(
+                pagination.toPage()
+        );
+        return R.ok(PageResponse.fromPage(records));
     }
 
     @Operation(summary = "标记通知已读", operationId = "markNotificationRecordRead")

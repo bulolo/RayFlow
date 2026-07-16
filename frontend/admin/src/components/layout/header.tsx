@@ -23,6 +23,7 @@ import {
 import {
   getListNotificationRecordsQueryKey,
   type NotificationRecordResponse,
+  type PageResponseNotificationRecordResponse,
   useGetCurrentUser,
   useListMyTenants,
   useListNotificationRecords,
@@ -53,8 +54,26 @@ const navItems = [
 
 const GITHUB_REPOSITORY_URL = 'https://github.com/bulolo/RayFlow';
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
-const NOTIFICATION_LIST_PARAMS = { limit: 20 };
+const NOTIFICATION_LIST_SIZE = 20;
+const NOTIFICATION_LIST_PARAMS = { isPager: 0, size: NOTIFICATION_LIST_SIZE };
 const NOTIFICATIONS_QUERY_KEY = getListNotificationRecordsQueryKey(NOTIFICATION_LIST_PARAMS);
+
+function buildNotificationPage(
+  current: PageResponseNotificationRecordResponse | undefined,
+  list: NotificationRecordResponse[],
+): PageResponseNotificationRecordResponse {
+  return {
+    ...current,
+    list,
+    pagination: current?.pagination ?? {
+      isPager: 0,
+      page: 1,
+      size: NOTIFICATION_LIST_SIZE,
+      total: list.length,
+      pages: 1,
+    },
+  };
+}
 
 function deliveryStatusMeta(status?: string, channelType?: string) {
   if (status === 'FAILED') {
@@ -85,7 +104,7 @@ export function Header() {
   const currentUser = useGetCurrentUser({ query: { enabled: sessionHydrated, retry: false } });
   const myTenants = useListMyTenants(undefined, { query: { enabled: sessionHydrated && authenticated, retry: false } });
   const {
-    data: notifications = [],
+    data: notificationsData,
     isLoading: notificationsLoading,
     refetch: refetchNotifications,
   } = useListNotificationRecords(
@@ -98,14 +117,18 @@ export function Header() {
       },
     },
   );
+  const notifications = notificationsData?.list ?? [];
   const logout = useLogout();
   const unreadCount = notifications.filter((item) => !item.readAt).length;
 
   const markNotificationRead = useMarkNotificationRecordRead({
     mutation: {
       onSuccess: (record) => {
-        queryClient.setQueryData<NotificationRecordResponse[]>(NOTIFICATIONS_QUERY_KEY, (current = []) =>
-          current.map((item) => item.id === record.id ? { ...item, ...record } : item),
+        queryClient.setQueryData<PageResponseNotificationRecordResponse>(NOTIFICATIONS_QUERY_KEY, (current) =>
+          buildNotificationPage(
+            current,
+            (current?.list ?? []).map((item) => item.id === record.id ? { ...item, ...record } : item),
+          ),
         );
       },
     },
@@ -115,8 +138,11 @@ export function Header() {
     mutation: {
       onSuccess: () => {
         const readAt = new Date().toISOString();
-        queryClient.setQueryData<NotificationRecordResponse[]>(NOTIFICATIONS_QUERY_KEY, (current = []) =>
-          current.map((item) => ({ ...item, readAt: item.readAt ?? readAt })),
+        queryClient.setQueryData<PageResponseNotificationRecordResponse>(NOTIFICATIONS_QUERY_KEY, (current) =>
+          buildNotificationPage(
+            current,
+            (current?.list ?? []).map((item) => ({ ...item, readAt: item.readAt ?? readAt })),
+          ),
         );
       },
     },
@@ -148,9 +174,12 @@ export function Header() {
     source.addEventListener('notification', (event) => {
       try {
         const record = JSON.parse((event as MessageEvent).data) as NotificationRecordResponse;
-        queryClient.setQueryData<NotificationRecordResponse[]>(
+        queryClient.setQueryData<PageResponseNotificationRecordResponse>(
           NOTIFICATIONS_QUERY_KEY,
-          (current = []) => [record, ...current.filter((item) => item.id !== record.id)].slice(0, 20),
+          (current) => buildNotificationPage(
+            current,
+            [record, ...(current?.list ?? []).filter((item) => item.id !== record.id)].slice(0, NOTIFICATION_LIST_SIZE),
+          ),
         );
       } catch {
         void refetchNotifications();
