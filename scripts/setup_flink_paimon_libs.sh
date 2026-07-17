@@ -23,8 +23,10 @@ RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION="${RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION:-
 RAYFLOW_MYSQL_DRIVER_VERSION="${RAYFLOW_MYSQL_DRIVER_VERSION:-$(manifest_value mysql-driver.version)}"
 RAYFLOW_FLINK_HADOOP_SHADED_VERSION="${RAYFLOW_FLINK_HADOOP_SHADED_VERSION:-$(manifest_value flink-hadoop-shaded.version)}"
 RAYFLOW_FLINK_LIB_DIR="${RAYFLOW_FLINK_LIB_DIR:-deploy/docker/flink/custom-lib}"
-MAVEN_BASE_URL="${MAVEN_BASE_URL:-https://repo.maven.apache.org/maven2}"
-MAVEN_FALLBACK_BASE_URLS="${MAVEN_FALLBACK_BASE_URLS:-https://repo1.maven.org/maven2 https://maven.aliyun.com/repository/public}"
+MAVEN_BASE_URL="${MAVEN_BASE_URL:-https://maven.aliyun.com/repository/public}"
+MAVEN_FALLBACK_BASE_URLS="${MAVEN_FALLBACK_BASE_URLS:-https://repo.maven.apache.org/maven2 https://repo1.maven.org/maven2}"
+MAVEN_CONNECT_TIMEOUT="${MAVEN_CONNECT_TIMEOUT:-10}"
+MAVEN_MAX_TIME="${MAVEN_MAX_TIME:-120}"
 INSTALL_CDC="${INSTALL_CDC:-1}"
 INSTALL_KAFKA="${INSTALL_KAFKA:-1}"
 INSTALL_HADOOP="${INSTALL_HADOOP:-1}"
@@ -51,7 +53,7 @@ fetch_maven_metadata() {
   local base_url
 
   for base_url in "$MAVEN_BASE_URL" $MAVEN_FALLBACK_BASE_URLS; do
-    if curl -fsSL --retry 3 --retry-all-errors --retry-delay 1 --connect-timeout 10 "${base_url%/}/${path#/}/maven-metadata.xml"; then
+    if curl -fsSL --retry 3 --retry-all-errors --retry-delay 1 --connect-timeout "$MAVEN_CONNECT_TIMEOUT" --max-time "$MAVEN_MAX_TIME" "${base_url%/}/${path#/}/maven-metadata.xml"; then
       return 0
     fi
   done
@@ -156,7 +158,7 @@ download_file() {
   for base_url in "$MAVEN_BASE_URL" $MAVEN_FALLBACK_BASE_URLS; do
     local url="${base_url%/}/${path#/}"
     echo "    源: $base_url"
-    if curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 15 -o "$tmp" "$url"; then
+    if curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 --connect-timeout "$MAVEN_CONNECT_TIMEOUT" --max-time "$MAVEN_MAX_TIME" -o "$tmp" "$url"; then
       mv "$tmp" "$target"
       return
     fi
