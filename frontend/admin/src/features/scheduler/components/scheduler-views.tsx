@@ -72,11 +72,12 @@ export function WorkflowListView({
       />
 
       <TableShell>
-        <table className="w-full border-collapse text-left text-sm">
+        <table className="min-w-[1280px] w-full border-collapse text-left text-sm">
           <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
             <tr>
               <th className="px-5 py-3 font-semibold">工作流</th>
               <th className="px-5 py-3 font-semibold">启用状态</th>
+              <th className="px-5 py-3 font-semibold">定时执行</th>
               <th className="px-5 py-3 font-semibold">最近运行</th>
               <th className="px-5 py-3 font-semibold">节点</th>
               <th className="px-5 py-3 font-semibold">失败策略</th>
@@ -99,6 +100,10 @@ export function WorkflowListView({
                     </div>
                   </td>
                   <td className="px-5 py-3"><div className="h-6 w-16 animate-pulse rounded-full bg-slate-100" /></td>
+                  <td className="px-5 py-3">
+                    <div className="h-3 w-28 animate-pulse rounded bg-slate-100" />
+                    <div className="mt-2 h-3 w-36 animate-pulse rounded bg-slate-100" />
+                  </td>
                   <td className="px-5 py-3"><div className="h-6 w-16 animate-pulse rounded-full bg-slate-100" /></td>
                   <td className="px-5 py-3"><div className="h-3 w-8 animate-pulse rounded bg-slate-100" /></td>
                   <td className="px-5 py-3"><div className="h-3 w-10 animate-pulse rounded bg-slate-100" /></td>
@@ -144,6 +149,19 @@ export function WorkflowListView({
                         {workflow.status === 'ACTIVE' ? '已启用' : '已暂停'}
                       </Badge>
                     </button>
+                  </td>
+                  <td className="max-w-[240px] px-5 py-3">
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-slate-700" title={workflow.period || workflow.cron || '未配置'}>
+                        {workflow.period || workflow.cron || '未配置'}
+                      </div>
+                      <div className="mt-0.5 truncate font-mono text-[11px] font-semibold text-slate-400" title={workflow.cron || '-'}>
+                        {workflow.cron || '-'}
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] font-medium text-slate-400" title={workflow.nextRunTime}>
+                        下次：{workflow.status === 'ACTIVE' ? workflow.nextRunTime : '已暂停'}
+                      </div>
+                    </div>
                   </td>
                   <td className="px-5 py-3">
                     <button
@@ -194,7 +212,7 @@ export function WorkflowListView({
                 );
               })
             ) : (
-              <TableEmpty colSpan={8} message="暂无工作流" />
+              <TableEmpty colSpan={9} message="暂无工作流" />
             )}
           </tbody>
         </table>
