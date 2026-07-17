@@ -22,16 +22,13 @@ import type {
 
 const workflowSkeletonRows = Array.from({ length: 7 });
 const workflowNodeWidth = 256;
-const workflowNodeHeight = 136;
+const workflowNodeHeight = 148;
 const workflowNodeAnchorY = 62;
 const defaultNodeMaxRetries = 0;
 const defaultNodeRetryInterval = 60;
 
 function nodeRuntimeBadges(node: WorkflowNode) {
   const badges: Array<{ label: string; tone: 'neutral' | 'warning' | 'danger' }> = [];
-  if (!node.executionEnabled) {
-    badges.push({ label: '禁用执行', tone: 'danger' });
-  }
   if (node.maxRetries !== defaultNodeMaxRetries) {
     badges.push({ label: node.maxRetries > 0 ? `重试 ${node.maxRetries} 次` : '不重试', tone: 'warning' });
   }
@@ -519,10 +516,19 @@ export function WorkflowDesignerView({
               </svg>
 
               {designerNodes.map((node) => {
+                const hasIncomingEdge = designerEdges.some((edge) => edge.to === node.id);
+                const hasOutgoingEdge = designerEdges.some((edge) => edge.from === node.id);
                 const isDuplicateTarget = connectingFromId !== null
                   && connectingFromId !== node.id
                   && designerEdges.some((edge) => edge.from === connectingFromId && edge.to === node.id);
-                const inputAnchorTitle = isDuplicateTarget ? '节点依赖已存在，需先删除连接后再重新连接' : '作为子依赖节点 (输入端)';
+                const inputLocked = hasIncomingEdge || isDuplicateTarget;
+                const outputLocked = hasOutgoingEdge && connectingFromId !== node.id;
+                const inputAnchorTitle = hasIncomingEdge
+                  ? '输入端已连接，需先删除现有连线'
+                  : isDuplicateTarget
+                    ? '节点依赖已存在，需先删除连接后再重新连接'
+                    : '作为子依赖节点 (输入端)';
+                const outputAnchorTitle = hasOutgoingEdge ? '输出端已连接，需先删除现有连线' : '拉出连接线 (输出端)';
                 const runtimeBadges = nodeRuntimeBadges(node);
 
                 return (
@@ -530,12 +536,15 @@ export function WorkflowDesignerView({
                   key={node.id}
                   style={{ left: `${node.x}px`, top: `${node.y}px` }}
                   onDoubleClick={() => !isRunning && onNodeConfigOpen(node)}
-                  className={`group absolute z-10 flex min-h-[136px] w-64 cursor-pointer flex-col gap-2 rounded-xl border bg-white p-4 shadow-sm transition-all select-none ${!node.executionEnabled ? 'border-dashed border-slate-300 bg-slate-50 opacity-75' : node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'}`}
+                  className={`group absolute z-10 flex min-h-[148px] w-64 cursor-pointer flex-col gap-2.5 rounded-xl border bg-white p-3.5 shadow-sm transition-all select-none ${!node.executionEnabled ? 'border-dashed border-slate-300 bg-slate-50 opacity-75' : node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'}`}
                   title={node.executionEnabled ? '双击配置节点级调度属性' : '此节点已禁止执行，运行时会自动跳过'}
                 >
-                  <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-center justify-between gap-3 border-b border-border-subtle pb-1.5 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
-                    <span className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold ${!node.executionEnabled ? 'bg-slate-200 text-slate-500' : node.status === 'SUCCESS' ? 'bg-emerald-100 text-emerald-700' : node.status === 'RUNNING' ? 'bg-amber-100 text-amber-700' : node.status === 'FAILED' ? 'bg-rose-100 text-rose-700' : 'bg-zinc-100 text-muted-foreground'}`} title={node.id}>{node.executionEnabled ? '节点' : '禁用'}</span>
-                    <span className={`inline-flex shrink-0 items-center gap-1 text-xs font-semibold ${node.status === 'SUCCESS' ? 'text-emerald-600' : node.status === 'RUNNING' ? 'text-amber-600' : node.status === 'FAILED' ? 'text-rose-600' : 'text-muted-foreground/60'}`}>
+                  <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-start justify-between gap-3 border-b border-border-subtle pb-2 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${!node.executionEnabled ? 'bg-slate-200 text-slate-500' : node.status === 'SUCCESS' ? 'bg-emerald-100 text-emerald-700' : node.status === 'RUNNING' ? 'bg-amber-100 text-amber-700' : node.status === 'FAILED' ? 'bg-rose-100 text-rose-700' : 'bg-zinc-100 text-muted-foreground'}`} title={node.id}>{node.executionEnabled ? '节点' : '禁用'}</span>
+                      <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
+                    </div>
+                    <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.status === 'SUCCESS' ? 'bg-emerald-50 text-emerald-600' : node.status === 'RUNNING' ? 'bg-amber-50 text-amber-600' : node.status === 'FAILED' ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-muted-foreground/70'}`}>
                       {node.status === 'RUNNING' && <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />}
                       {node.status === 'SUCCESS' && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
                       {node.status === 'FAILED' && <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-ping" />}
@@ -562,10 +571,17 @@ export function WorkflowDesignerView({
                         ))}
                       </div>
                     ) : null}
-                    <div className="mt-auto flex items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
-                        <span className="truncate text-xs font-medium text-muted-foreground">{node.executionEnabled ? `耗时: ${node.duration}` : '运行时跳过'}</span>
+                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-border-subtle pt-2">
+                      <div className="flex min-w-0 items-center gap-2 text-[10px] font-semibold text-muted-foreground">
+                        <span className={`inline-flex items-center gap-1 ${hasIncomingEdge ? 'text-primary' : 'text-muted-foreground/45'}`} title={hasIncomingEdge ? '已有上游输入' : '暂无上游输入'}>
+                          <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                          入
+                        </span>
+                        <span className={`inline-flex items-center gap-1 ${hasOutgoingEdge ? 'text-primary' : 'text-muted-foreground/45'}`} title={hasOutgoingEdge ? '已有下游输出' : '暂无下游输出'}>
+                          <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                          出
+                        </span>
+                        <span className="truncate">{node.executionEnabled ? `耗时 ${node.duration}` : '运行时跳过'}</span>
                       </div>
                       <button
                         type="button"
@@ -583,10 +599,24 @@ export function WorkflowDesignerView({
                   </div>
                   {!isRunning ? (
                     <>
-                      <div onClick={(event) => onAnchorClick(event, node.id)} className={`absolute -left-1.5 top-[56px] flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${isDuplicateTarget ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-300' : connectingFromId !== null && connectingFromId !== node.id ? 'border-primary bg-primary/10 text-primary hover:bg-primary hover:text-white' : 'border-border text-muted-foreground/60 hover:border-primary'}`} title={inputAnchorTitle}>
+                      <div
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (!inputLocked) onAnchorClick(event, node.id);
+                        }}
+                        className={`absolute -left-1.5 top-[56px] flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${inputLocked ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-300' : connectingFromId !== null && connectingFromId !== node.id ? 'cursor-crosshair border-primary bg-primary/10 text-primary hover:bg-primary hover:text-white' : 'cursor-crosshair border-border text-muted-foreground/60 hover:border-primary'}`}
+                        title={inputAnchorTitle}
+                      >
                         <div className="h-1.5 w-1.5 rounded-full bg-current" />
                       </div>
-                      <div onClick={(event) => onAnchorClick(event, node.id)} className={`absolute -right-1.5 top-[56px] flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${connectingFromId === node.id ? 'border-primary bg-primary text-white' : 'border-border text-muted-foreground/60 hover:border-primary'}`} title="拉出连接线 (输出端)">
+                      <div
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (!outputLocked) onAnchorClick(event, node.id);
+                        }}
+                        className={`absolute -right-1.5 top-[56px] flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${outputLocked ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-300' : connectingFromId === node.id ? 'cursor-crosshair border-primary bg-primary text-white' : 'cursor-crosshair border-border text-muted-foreground/60 hover:border-primary'}`}
+                        title={outputAnchorTitle}
+                      >
                         <Link2 className="h-2 w-2" />
                       </div>
                     </>

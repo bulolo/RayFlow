@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, ChevronDown, Clock, History, Play, RefreshCw, Rocket, Save, Terminal, X } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -36,7 +36,7 @@ import {
   useSchedulerWorkflowState,
 } from '@/features/scheduler/hooks';
 import { isTerminalExecutionStatus } from '@/features/scheduler/status';
-import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
+import type { Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import { formatBackendUtcDateTime, formatBackendUtcDuration } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error-message';
 import type {
@@ -58,6 +58,11 @@ const MODE_PARAM = 'mode';
 const WORKFLOW_ID_PARAM = 'workflowId';
 const RUN_MODE_DRAFT: SchedulerRunRequest['mode'] = 'DRAFT';
 const RUN_MODE_PUBLISHED: SchedulerRunRequest['mode'] = 'PUBLISHED';
+const UNSAVED_DRAFT_MESSAGE = '当前编排有未保存改动，确定要离开吗？';
+
+function draftFingerprint(workflow: Workflow, nodes: WorkflowNode[], edges: WorkflowEdge[]) {
+  return JSON.stringify(toDefinitionRequest(workflow, nodes, edges));
+}
 
 function formatExecutionLogs(workflow: Workflow, logs: SchedulerExecutionLogResponse[]) {
   if (logs.length === 0) {
@@ -101,6 +106,7 @@ export function SchedulerWorkspace() {
   const [executionDetailsLoading, setExecutionDetailsLoading] = useState(false);
   const [executionDetailsError, setExecutionDetailsError] = useState<string | undefined>();
   const [runMenuOpen, setRunMenuOpen] = useState(false);
+  const [savedDraftFingerprint, setSavedDraftFingerprint] = useState<string | null>(null);
   const pollTokenRef = useRef(0);
   const selectedExecutionIdRef = useRef<number | null>(null);
   const executionLogsOpenRef = useRef(false);
@@ -234,6 +240,12 @@ export function SchedulerWorkspace() {
     setSelectedWorkflow,
     showToast,
   });
+  const currentDraftFingerprint = useMemo(
+    () => selectedWorkflow ? draftFingerprint(selectedWorkflow, designerNodes, designerEdges) : null,
+    [designerEdges, designerNodes, selectedWorkflow],
+  );
+  const draftBaselineReady = selectedWorkflow !== null && savedDraftFingerprint !== null;
+  const hasUnsavedDraftChanges = draftBaselineReady && currentDraftFingerprint !== savedDraftFingerprint;
 
   const replaceSchedulerUrl = useCallback((nextViewMode: 'workflows' | 'designer', workflowId?: number) => {
     const nextParams = new URLSearchParams(searchParams.toString());
@@ -248,6 +260,29 @@ export function SchedulerWorkspace() {
     router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
   }, [pathname, router, searchParams]);
 
+  const resetDesignerState = useCallback(() => {
+    loadingDesignerWorkflowIdRef.current = null;
+    loadedDesignerWorkflowIdRef.current = null;
+    setViewMode('workflows');
+    setSelectedWorkflow(null);
+    setDesignerNodes([]);
+    setDesignerEdges([]);
+    setConnectingFromId(null);
+    setSavedDraftFingerprint(null);
+    setIsRunning(false);
+    setRunConsoleOpen(false);
+  }, [setConnectingFromId, setDesignerEdges, setDesignerNodes, setIsRunning, setRunConsoleOpen]);
+
+  const confirmDiscardUnsavedDraft = useCallback(() => {
+    return !hasUnsavedDraftChanges || window.confirm(UNSAVED_DRAFT_MESSAGE);
+  }, [hasUnsavedDraftChanges]);
+
+  const leaveDesigner = useCallback(() => {
+    if (!confirmDiscardUnsavedDraft()) return;
+    replaceSchedulerUrl('workflows');
+    resetDesignerState();
+  }, [confirmDiscardUnsavedDraft, replaceSchedulerUrl, resetDesignerState]);
+
   const openWorkflowDesignerById = useCallback(async (workflowId: number, initialWorkflow?: Workflow, syncUrl = true) => {
     if (workflowId <= 0) return;
 
@@ -257,20 +292,27 @@ export function SchedulerWorkspace() {
     setViewMode('designer');
     setDesignerNodes([]);
     setDesignerEdges([]);
+    setSavedDraftFingerprint(null);
 
     try {
       const definition = await getSchedulerWorkflowDefinition(workflowId);
       if (loadingDesignerWorkflowIdRef.current !== workflowId) return;
-      setDesignerNodes((definition.nodes ?? []).map(toNode));
-      setDesignerEdges((definition.edges ?? []).map(toEdge));
+      const loadedNodes = (definition.nodes ?? []).map(toNode);
+      const loadedEdges = (definition.edges ?? []).map(toEdge);
+      setDesignerNodes(loadedNodes);
+      setDesignerEdges(loadedEdges);
       const nextWorkflow = toWorkflowFromDefinition(definition);
-      if (nextWorkflow) setSelectedWorkflow(nextWorkflow);
+      if (nextWorkflow) {
+        setSelectedWorkflow(nextWorkflow);
+        setSavedDraftFingerprint(draftFingerprint(nextWorkflow, loadedNodes, loadedEdges));
+      }
       loadedDesignerWorkflowIdRef.current = workflowId;
     } catch {
       if (loadingDesignerWorkflowIdRef.current !== workflowId) return;
       showToast('加载工作流编排失败');
       replaceSchedulerUrl('workflows');
       setSelectedWorkflow(null);
+      setSavedDraftFingerprint(null);
       setViewMode('workflows');
       setDesignerNodes([]);
       setDesignerEdges([]);
@@ -281,6 +323,16 @@ export function SchedulerWorkspace() {
     }
   }, [replaceSchedulerUrl, setDesignerEdges, setDesignerNodes, showToast]);
 
+  useEffect(() => {
+    if (!hasUnsavedDraftChanges) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [hasUnsavedDraftChanges]);
+
   const modeFromUrl = searchParams.get(MODE_PARAM);
   const workflowIdFromUrl = Number(searchParams.get(WORKFLOW_ID_PARAM));
 
@@ -289,11 +341,11 @@ export function SchedulerWorkspace() {
     if (!hasDesignerUrl) {
       loadingDesignerWorkflowIdRef.current = null;
       if (viewMode === 'designer') {
-        loadedDesignerWorkflowIdRef.current = null;
-        setSelectedWorkflow(null);
-        setDesignerNodes([]);
-        setDesignerEdges([]);
-        setViewMode('workflows');
+        if (!confirmDiscardUnsavedDraft()) {
+          if (selectedWorkflow?.id) replaceSchedulerUrl('designer', selectedWorkflow.id);
+          return;
+        }
+        resetDesignerState();
       }
       return;
     }
@@ -310,8 +362,22 @@ export function SchedulerWorkspace() {
       return;
     }
 
+    if (viewMode === 'designer' && selectedWorkflow?.id !== workflowIdFromUrl && !confirmDiscardUnsavedDraft()) {
+      if (selectedWorkflow?.id) replaceSchedulerUrl('designer', selectedWorkflow.id);
+      return;
+    }
+
     void openWorkflowDesignerById(workflowIdFromUrl, undefined, false);
-  }, [modeFromUrl, openWorkflowDesignerById, selectedWorkflow?.id, setDesignerEdges, setDesignerNodes, viewMode, workflowIdFromUrl]);
+  }, [
+    confirmDiscardUnsavedDraft,
+    modeFromUrl,
+    openWorkflowDesignerById,
+    replaceSchedulerUrl,
+    resetDesignerState,
+    selectedWorkflow?.id,
+    viewMode,
+    workflowIdFromUrl,
+  ]);
 
   async function saveCurrentDefinition(
     workflow = selectedWorkflow,
@@ -321,6 +387,7 @@ export function SchedulerWorkspace() {
     if (!workflow) return null;
     if (workflowRows.length > 0 && !workflowRows.some((row) => row.id === workflow.id)) {
       setSelectedWorkflow(null);
+      setSavedDraftFingerprint(null);
       setDesignerNodes([]);
       setDesignerEdges([]);
       setViewMode('workflows');
@@ -334,6 +401,7 @@ export function SchedulerWorkspace() {
       });
       const nextWorkflow = toWorkflowFromDefinition(definition);
       if (nextWorkflow) setSelectedWorkflow(nextWorkflow);
+      setSavedDraftFingerprint(draftFingerprint(nextWorkflow ?? workflow, nodes, edges));
       void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
       return nextWorkflow ?? workflow;
     } catch (error) {
@@ -574,23 +642,19 @@ export function SchedulerWorkspace() {
         {viewMode === 'designer' && selectedWorkflow && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-white px-3 py-2 shadow-sm">
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-slate-400">当前编排</div>
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
+                <span>当前编排</span>
+                {draftBaselineReady ? (
+                  <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${hasUnsavedDraftChanges ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-100' : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100'}`}>
+                    {hasUnsavedDraftChanges ? '未保存' : '已保存'}
+                  </span>
+                ) : null}
+              </div>
               <div className="truncate text-sm font-bold text-slate-900">{selectedWorkflow.name}</div>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
               <Button
-                onClick={() => {
-                  replaceSchedulerUrl('workflows');
-                  loadingDesignerWorkflowIdRef.current = null;
-                  loadedDesignerWorkflowIdRef.current = null;
-                  setViewMode('workflows');
-                  setSelectedWorkflow(null);
-                  setDesignerNodes([]);
-                  setDesignerEdges([]);
-                  setConnectingFromId(null);
-                  setIsRunning(false);
-                  setRunConsoleOpen(false);
-                }}
+                onClick={leaveDesigner}
                 variant="secondary"
                 size="sm"
                 disabled={isRunning}
@@ -682,10 +746,11 @@ export function SchedulerWorkspace() {
                 size="sm"
                 className="active:scale-95 transition-all"
                 onClick={() => void saveCurrentDefinition()}
-                disabled={isRunning || updateDefinitionMutation.isPending}
+                disabled={isRunning || updateDefinitionMutation.isPending || !hasUnsavedDraftChanges}
+                title={hasUnsavedDraftChanges ? '保存当前草稿改动' : '当前草稿没有未保存改动'}
               >
                 <Save className="h-3.5 w-3.5" />
-                保存草稿
+                {updateDefinitionMutation.isPending ? '保存中' : hasUnsavedDraftChanges ? '保存草稿' : '已保存'}
               </Button>
               <Button
                 variant="primary"

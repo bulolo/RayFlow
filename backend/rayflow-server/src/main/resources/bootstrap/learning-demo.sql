@@ -837,9 +837,9 @@ $job$;
     retry_interval, timeout_minutes, on_timeout, execution_enabled, position_x, position_y, tenant_id
   )
   VALUES
-    (v_workflow_id, 'ods_order_events', v_ods_job_id, 'learning-ods-order-events', 'SQL', 1, 60, 30, 'ALARM_ONLY', TRUE, 80, 120, v_tenant_id),
-    (v_workflow_id, 'dwd_paid_orders', v_dwd_job_id, 'learning-dwd-paid-orders', 'SQL', 1, 60, 30, 'ALARM_ONLY', TRUE, 380, 120, v_tenant_id),
-    (v_workflow_id, 'dws_daily_sales', v_dws_job_id, 'learning-dws-daily-sales', 'SQL', 1, 60, 30, 'ALARM_ONLY', TRUE, 680, 120, v_tenant_id);
+    (v_workflow_id, 'ods_order_events', v_ods_job_id, 'learning-ods-order-events', 'SQL', 1, 60, 30, 'ALARM_ONLY', TRUE, 80, 180, v_tenant_id),
+    (v_workflow_id, 'dwd_paid_orders', v_dwd_job_id, 'learning-dwd-paid-orders', 'SQL', 1, 60, 30, 'ALARM_ONLY', TRUE, 380, 270, v_tenant_id),
+    (v_workflow_id, 'dws_daily_sales', v_dws_job_id, 'learning-dws-daily-sales', 'SQL', 1, 60, 30, 'ALARM_ONLY', TRUE, 680, 180, v_tenant_id);
 
   INSERT INTO rf_scheduler_workflow_edge (
     workflow_id, from_node_key, to_node_key, strategy, tenant_id
@@ -909,7 +909,7 @@ $job$;
             'onTimeout', 'ALARM_ONLY',
             'executionEnabled', TRUE,
             'positionX', 80,
-            'positionY', 120
+            'positionY', 180
           ),
           jsonb_build_object(
             'nodeKey', 'dwd_paid_orders',
@@ -922,7 +922,7 @@ $job$;
             'onTimeout', 'ALARM_ONLY',
             'executionEnabled', TRUE,
             'positionX', 380,
-            'positionY', 120
+            'positionY', 270
           ),
           jsonb_build_object(
             'nodeKey', 'dws_daily_sales',
@@ -935,7 +935,7 @@ $job$;
             'onTimeout', 'ALARM_ONLY',
             'executionEnabled', TRUE,
             'positionX', 680,
-            'positionY', 120
+            'positionY', 180
           )
         ),
         'edges', jsonb_build_array(

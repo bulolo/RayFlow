@@ -108,11 +108,25 @@ export function useSchedulerDesignerState({
   const handleAnchorClick = (event: React.MouseEvent, nodeId: string) => {
     event.stopPropagation();
     if (connectingFromId === null) {
+      if (designerEdges.some((edge) => edge.from === nodeId)) {
+        showToast('输出端已连接，请先删除现有连线后再重新连接');
+        return;
+      }
       setConnectingFromId(nodeId);
       return;
     }
 
     if (connectingFromId !== nodeId) {
+      if (designerEdges.some((edge) => edge.from === connectingFromId)) {
+        showToast('输出端已连接，请先删除现有连线后再重新连接');
+        setConnectingFromId(null);
+        return;
+      }
+      if (designerEdges.some((edge) => edge.to === nodeId)) {
+        showToast('输入端已连接，请先删除现有连线后再重新连接');
+        setConnectingFromId(null);
+        return;
+      }
       const edgeExists = designerEdges.some((edge) => edge.from === connectingFromId && edge.to === nodeId);
       if (!edgeExists) {
         if (wouldCauseCycle(connectingFromId, nodeId, designerEdges)) {

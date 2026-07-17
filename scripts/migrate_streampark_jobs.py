@@ -1155,12 +1155,15 @@ def scheduler_node_key(job_name: str) -> str:
 
 def scheduler_node_layout(job_names: list[str]) -> list[tuple[int, str, int, int]]:
     x_start = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_X_START", "80"))
-    y_start = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_Y_START", "120"))
+    y_start = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_Y_START", "180"))
     x_gap = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_X_GAP", "320"))
+    y_amplitude = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_Y_AMPLITUDE", "90"))
+    y_wave_offsets = [0, y_amplitude, 0, -y_amplitude]
 
     layout: list[tuple[int, str, int, int]] = []
     for index, job_name in enumerate(job_names):
-        layout.append((index + 1, job_name, x_start + index * x_gap, y_start))
+        position_y = max(40, y_start + y_wave_offsets[index % len(y_wave_offsets)])
+        layout.append((index + 1, job_name, x_start + index * x_gap, position_y))
     return layout
 
 
@@ -1394,7 +1397,7 @@ BEGIN
             'executionEnabled', n.execution_enabled,
             'positionX', n.position_x,
             'positionY', n.position_y
-          ) ORDER BY n.position_y, n.position_x)
+          ) ORDER BY n.id)
           FROM rf_scheduler_workflow_node n
           WHERE n.workflow_id = v_workflow_id
             AND n.tenant_id = v_tenant_id
