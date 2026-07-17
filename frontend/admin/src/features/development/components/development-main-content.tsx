@@ -20,6 +20,7 @@ import { JobOpsView, type OpsColumnFilterOption } from '@/features/development/c
 import type { RightPanelTab } from '@/features/development/components/panel-rails';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
+import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
 
 const editorSkeletonRows = Array.from({ length: 13 });
@@ -238,19 +239,32 @@ export function DevelopmentMainContent({
   const k8sApplicationDraft = isK8sApplicationJob(draft);
   const k8sApplicationRunnable = Boolean(selectedJob?.applicationImage);
   const runDebugTooltip = k8sApplicationDraft
-    ? k8sApplicationRunnable
-      ? `运行调试 · 版本 ${latestVersionLabel ?? ''}`.trim()
-      : 'K8s Application 运行调试需要先发布版本并等待镜像构建完成'
-    : '保存并运行调试';
-  const runDebugDisabled = !selectedJob || saving || selectedJob.status === 'RUNNING' || (k8sApplicationDraft && !k8sApplicationRunnable);
+    ? 'K8s Application 草稿不能调试运行，请发布镜像后运行正式版本'
+    : '保存并调试运行草稿';
+  const runDebugDisabled = !selectedJob || saving || selectedJob.status === 'RUNNING' || k8sApplicationDraft;
+  const runVersionDisabled = !selectedJob
+    || saving
+    || selectedJob.status === 'RUNNING'
+    || selectedJob.publishStatus !== 'PUBLISHED'
+    || (k8sApplicationDraft && !k8sApplicationRunnable);
+  const runVersionTooltip = selectedJob?.status === 'RUNNING'
+    ? '作业正在运行'
+    : selectedJob?.publishStatus !== 'PUBLISHED'
+      ? '请先发布版本'
+      : k8sApplicationDraft && !k8sApplicationRunnable
+        ? '请等待作业镜像构建完成'
+        : `运行正式版本${latestVersionLabel ? ` · ${latestVersionLabel}` : ''}`;
+  const selectedClusterAddress = selectedJob?.clusterId ? clusterAddressById.get(selectedJob.clusterId) : undefined;
+  const flinkUiUrl = selectedJob?.id && selectedJob.flinkJobId
+    ? getFlinkUiUrl(selectedClusterAddress || '', selectedJob)
+    : undefined;
   const handleRunDebug = () => {
-    if (k8sApplicationDraft) {
-      if (!selectedJob) return;
-      setRightPanelTab('history');
-      onRunJob(selectedJob);
-      return;
-    }
     onRun();
+  };
+  const handleRunVersion = () => {
+    if (!selectedJob) return;
+    setRightPanelTab('history');
+    onRunJob(selectedJob);
   };
   const showBottomPanel = previewHeight >= 36 && (isSql || previewTab === 'output');
 
@@ -441,6 +455,7 @@ export function DevelopmentMainContent({
                     onPublish();
                   }}
                   onRun={handleRunDebug}
+                  onRunVersion={handleRunVersion}
                   onSave={onSave}
                   onValidate={onValidateSql}
                   onCancel={onCancel}
@@ -448,11 +463,16 @@ export function DevelopmentMainContent({
                   publishDisabled={!selectedJob || saving || publishPending}
                   runDisabled={runDebugDisabled}
                   runTooltip={runDebugTooltip}
+                  runVersionDisabled={runVersionDisabled}
+                  runVersionTooltip={runVersionTooltip}
                   saveDisabled={!selectedJob || saveDisabled}
+                  showRunDebug={!k8sApplicationDraft}
                   validateDisabled={!selectedJob || validatingSql}
                   validating={validatingSql}
                   validationDiagnostic={sqlValidationDiagnostic}
                   cancelDisabled={cancelDisabled}
+                  flinkJobId={selectedJob?.flinkJobId}
+                  flinkUiUrl={flinkUiUrl}
                   jobName={draft.jobName || '未命名作业'}
                   jobDescription={jobDescription || ''}
                   status={status}
@@ -468,12 +488,18 @@ export function DevelopmentMainContent({
                     onPublish();
                   }}
                   onRun={handleRunDebug}
+                  onRunVersion={handleRunVersion}
                   onCancel={onCancel}
                   runDisabled={runDebugDisabled}
                   runTooltip={runDebugTooltip}
+                  runVersionDisabled={runVersionDisabled}
+                  runVersionTooltip={runVersionTooltip}
                   publishDisabled={!selectedJob || saving || publishPending}
                   saveDisabled={!selectedJob || saveDisabled}
                   cancelDisabled={cancelDisabled}
+                  showRunDebug={!k8sApplicationDraft}
+                  flinkJobId={selectedJob?.flinkJobId}
+                  flinkUiUrl={flinkUiUrl}
                   clusterName={draft.clusterId ? clusterNameById.get(draft.clusterId) : undefined}
                   status={status}
                   docUrl={draft.docUrl}

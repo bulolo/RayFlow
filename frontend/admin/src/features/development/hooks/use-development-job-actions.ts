@@ -216,7 +216,7 @@ export function useDevelopmentJobActions({
   async function handleRun() {
     if (!selectedJob?.id) return { errorMessage: '请先选择作业', job: null };
     if (isK8sApplicationJob(draft)) {
-      const errorMessage = 'K8s Application 运行调试需要先发布版本并等待镜像构建完成';
+      const errorMessage = 'K8s Application 草稿不能调试运行，请发布镜像后运行正式版本';
       toast.error(errorMessage);
       return { errorMessage, job: null };
     }
@@ -225,10 +225,10 @@ export function useDevelopmentJobActions({
     try {
       const runningJob = await debugJob.mutateAsync({ id: selectedJob.id });
       await jobsRefetch();
-      toast.success(`作业「${draft.jobName}」已开始运行调试`);
+      toast.success(`作业「${draft.jobName}」已开始调试运行草稿`);
       return { errorMessage: null, job: runningJob };
     } catch (error) {
-      const errorMessage = getErrorMessage(error, '运行调试失败');
+      const errorMessage = getErrorMessage(error, '调试运行草稿失败');
       await jobsRefetch();
       toast.error(errorMessage);
       return { errorMessage, job: null };
@@ -263,10 +263,10 @@ export function useDevelopmentJobActions({
     try {
       await startJob.mutateAsync({ id: job.id });
       await jobsRefetch();
-      toast.success(`作业「${job.jobName ?? job.id}」已开始运行版本`);
+      toast.success(`作业「${job.jobName ?? job.id}」已开始运行正式版本`);
     } catch (error) {
       await jobsRefetch();
-      toast.error(getErrorMessage(error, '运行版本失败'));
+      toast.error(getErrorMessage(error, '运行正式版本失败'));
     } finally {
       clearOperatingFlag(setOperatingJobIds, [job.id]);
     }
@@ -295,9 +295,9 @@ export function useDevelopmentJobActions({
       await Promise.all(runnable.map((job) => startJob.mutateAsync({ id: job.id! })));
       setSelectedOpsJobIds([]);
       await jobsRefetch();
-      toast.success(`已运行 ${runnable.length} 个版本`);
+      toast.success(`已运行 ${runnable.length} 个正式版本`);
     } catch (error) {
-      toast.error(getErrorMessage(error, '批量运行版本失败'));
+      toast.error(getErrorMessage(error, '批量运行正式版本失败'));
     }
   }
 

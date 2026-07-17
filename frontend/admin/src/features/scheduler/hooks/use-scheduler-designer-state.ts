@@ -80,8 +80,8 @@ export function useSchedulerDesignerState({
       if (!jobDataStr) return;
       const job = JSON.parse(jobDataStr) as AtomicSchedulerJob;
       const rect = canvasRef.current.getBoundingClientRect();
-      const x = Math.max(10, event.clientX - rect.left - 100);
-      const y = Math.max(10, event.clientY - rect.top - 60);
+      const x = Math.max(10, event.clientX - rect.left + canvasRef.current.scrollLeft - 100);
+      const y = Math.max(10, event.clientY - rect.top + canvasRef.current.scrollTop - 60);
 
       const newNode: WorkflowNode = {
         id: String(Date.now()),

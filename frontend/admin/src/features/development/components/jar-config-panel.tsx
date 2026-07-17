@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, BookOpen, Bug, FileCode2, PackagePlus, Rocket, Save, Square } from 'lucide-react';
+import { ArrowRight, BookOpen, Bug, ExternalLink, FileCode2, PackagePlus, Play, Rocket, Save, Square } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo } from 'react';
 import { type FlinkJobRequest, useListFlinkJarResources } from '@/shared/api';
@@ -17,15 +17,21 @@ interface JarConfigPanelProps {
   clusterName?: string;
   draft: FlinkJobRequest;
   docUrl?: string;
+  flinkJobId?: string;
+  flinkUiUrl?: string;
   onCancel: () => void;
   onChange: (value: FlinkJobRequest) => void;
   onPublish: () => void;
   onRun: () => void;
+  onRunVersion?: () => void;
   onSave: () => void;
   publishDisabled: boolean;
   runDisabled: boolean;
   runTooltip?: string;
+  runVersionDisabled?: boolean;
+  runVersionTooltip?: string;
   saveDisabled: boolean;
+  showRunDebug?: boolean;
   status?: string;
 }
 
@@ -34,15 +40,21 @@ export function JarConfigPanel({
   clusterName,
   draft,
   docUrl,
+  flinkJobId,
+  flinkUiUrl,
   onCancel,
   onChange,
   onPublish,
   onRun,
+  onRunVersion,
   onSave,
   publishDisabled,
   runDisabled,
-  runTooltip = '运行调试',
+  runTooltip = '调试运行草稿',
+  runVersionDisabled = false,
+  runVersionTooltip = '运行正式版本',
   saveDisabled,
+  showRunDebug = true,
   status,
 }: JarConfigPanelProps) {
   const router = useRouter();
@@ -143,6 +155,16 @@ export function JarConfigPanel({
           >
             <Rocket className="h-4 w-4" />
           </EditorToolButton>
+          {onRunVersion ? (
+            <EditorToolButton
+              onClick={onRunVersion}
+              disabled={runVersionDisabled}
+              className="flex h-7 w-7 items-center justify-center p-0 text-green-600 transition-all hover:bg-green-50 hover:text-green-700 disabled:opacity-30"
+              tooltip={runVersionTooltip}
+            >
+              <Play className="h-4 w-4" />
+            </EditorToolButton>
+          ) : null}
           {status === 'RUNNING' ? (
             <EditorToolButton
               onClick={onCancel}
@@ -152,7 +174,7 @@ export function JarConfigPanel({
             >
               <Square className="h-4 w-4 fill-current" />
             </EditorToolButton>
-          ) : (
+          ) : showRunDebug ? (
             <EditorToolButton
               onClick={onRun}
               disabled={runDisabled}
@@ -161,7 +183,16 @@ export function JarConfigPanel({
             >
               <Bug className="h-4 w-4" />
             </EditorToolButton>
-          )}
+          ) : null}
+          {flinkUiUrl ? (
+            <EditorToolButton
+              onClick={() => window.open(flinkUiUrl, '_blank', 'noopener,noreferrer')}
+              className="flex h-7 w-7 items-center justify-center p-0 text-primary transition-all hover:bg-primary/10 hover:text-primary disabled:opacity-30"
+              tooltip={flinkJobId ? `打开 Flink UI · ${flinkJobId}` : '打开 Flink UI'}
+            >
+              <ExternalLink className="h-4 w-4" />
+            </EditorToolButton>
+          ) : null}
         </div>
       </div>
       <div className="flex-1 overflow-y-auto bg-slate-50/40 p-6">

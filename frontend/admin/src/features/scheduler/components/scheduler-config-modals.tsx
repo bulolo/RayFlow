@@ -47,8 +47,8 @@ function formatDateTime(date: Date) {
 
 function nextCronRunTimes(cron: string, count = 5) {
   const fields = cron.trim().split(/\s+/).filter(Boolean);
-  const parts = fields.length === 5 ? ['0', ...fields] : fields;
-  if (parts.length !== 6) return { error: '请输入 5 段或 6 段 Cron 表达式', times: [] as Date[] };
+  const parts = fields.length === 5 ? ['0', ...fields] : fields.length === 7 ? fields.slice(0, 6) : fields;
+  if (parts.length !== 6) return { error: '请输入 5 段、6 段或 7 段 Cron 表达式', times: [] as Date[] };
 
   const [secondField, minuteField, hourField, dayField, monthField, weekField] = parts;
   const seconds = parseCronField(secondField, 0, 59);

@@ -261,6 +261,14 @@ export function WorkflowDesignerView({
       [job.name, job.desc, job.type].some((value) => value.toLowerCase().includes(keyword)),
     );
   }, [atomicJobs, jobKeyword]);
+  const canvasSize = useMemo(() => {
+    const right = designerNodes.reduce((max, node) => Math.max(max, node.x + 260), 960);
+    const bottom = designerNodes.reduce((max, node) => Math.max(max, node.y + 180), 520);
+    return {
+      width: Math.max(right + 80, 960),
+      height: Math.max(bottom + 80, 520),
+    };
+  }, [designerNodes]);
 
   useEffect(() => {
     if (!runConsoleOpen) return;
@@ -313,49 +321,50 @@ export function WorkflowDesignerView({
             <span className="text-xs font-bold text-foreground">DAG 可视化拓扑连线画布</span>
             <span className="text-xs font-medium text-muted-foreground">双击节点可配置「单任务重试/超时策略」</span>
           </div>
-          <div ref={canvasRef} onDragOver={(event) => event.preventDefault()} onDrop={isRunning ? undefined : onCanvasDrop} className="data-stream-bg relative flex-1 overflow-hidden bg-slate-50/20 select-none" onClick={onCanvasClick}>
-            <svg className="absolute inset-0 z-0 h-full w-full pointer-events-none">
-              {designerEdges.map((edge, index) => {
-                const fromNode = designerNodes.find((node) => node.id === edge.from);
-                const toNode = designerNodes.find((node) => node.id === edge.to);
-                if (!fromNode || !toNode) return null;
-                const startX = fromNode.x + 208;
-                const startY = fromNode.y + 55;
-                const endX = toNode.x;
-                const endY = toNode.y + 55;
-                const dx = Math.abs(endX - startX) * 0.5;
-                const pathData = `M ${startX} ${startY} C ${startX + dx} ${startY}, ${endX - dx} ${endY}, ${endX} ${endY}`;
-                const strokeColor = edge.strategy === 'WAIT_SUCCESS' ? (fromNode.status === 'SUCCESS' ? '#10b981' : fromNode.status === 'FAILED' ? '#ef4444' : '#cbd5e1') : edge.strategy === 'WAIT_FAILED' ? (fromNode.status === 'FAILED' ? '#ef4444' : '#cbd5e1') : '#3b82f6';
-                const dashArray = fromNode.status === 'IDLE' || fromNode.status === 'PENDING' ? '4 4' : '0';
+          <div ref={canvasRef} onDragOver={(event) => event.preventDefault()} onDrop={isRunning ? undefined : onCanvasDrop} className="data-stream-bg flex-1 overflow-auto bg-slate-50/20 select-none" onClick={onCanvasClick}>
+            <div className="relative min-h-full min-w-full" style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px` }}>
+              <svg className="absolute inset-0 z-0 pointer-events-none" width={canvasSize.width} height={canvasSize.height}>
+                {designerEdges.map((edge, index) => {
+                  const fromNode = designerNodes.find((node) => node.id === edge.from);
+                  const toNode = designerNodes.find((node) => node.id === edge.to);
+                  if (!fromNode || !toNode) return null;
+                  const startX = fromNode.x + 208;
+                  const startY = fromNode.y + 55;
+                  const endX = toNode.x;
+                  const endY = toNode.y + 55;
+                  const dx = Math.abs(endX - startX) * 0.5;
+                  const pathData = `M ${startX} ${startY} C ${startX + dx} ${startY}, ${endX - dx} ${endY}, ${endX} ${endY}`;
+                  const strokeColor = edge.strategy === 'WAIT_SUCCESS' ? (fromNode.status === 'SUCCESS' ? '#10b981' : fromNode.status === 'FAILED' ? '#ef4444' : '#cbd5e1') : edge.strategy === 'WAIT_FAILED' ? (fromNode.status === 'FAILED' ? '#ef4444' : '#cbd5e1') : '#3b82f6';
+                  const dashArray = fromNode.status === 'IDLE' || fromNode.status === 'PENDING' ? '4 4' : '0';
 
-                return (
-                  <g key={`${edge.from}-${edge.to}-${index}`}>
-                    <path d={pathData} fill="none" stroke={strokeColor} strokeWidth="2" strokeDasharray={dashArray} className="transition-all" />
-                    <circle cx={endX} cy={endY} r="3.5" fill={strokeColor} />
-                    <foreignObject x={(startX + endX) / 2 - 62} y={(startY + endY) / 2 - 14} width="124" height="28" className="overflow-visible">
-                      <div className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-border bg-white px-2 py-1 shadow-sm transition-colors select-none">
-                        <button onClick={(event) => !isRunning && onToggleEdgeStrategy(event, edge)} disabled={isRunning} className={`text-xs font-bold disabled:opacity-75 ${edge.strategy === 'WAIT_SUCCESS' ? 'text-emerald-600' : edge.strategy === 'WAIT_FAILED' ? 'text-rose-600' : 'text-blue-600'}`} title="点击切换依赖执行策略">
-                          {edge.strategy === 'WAIT_SUCCESS' ? '成功触发' : edge.strategy === 'WAIT_FAILED' ? '失败触发' : '忽略失败'}
-                        </button>
-                        <div className="h-3 w-px bg-border" />
-                        <button onClick={(event) => { event.stopPropagation(); onDeleteEdge(edge); }} disabled={isRunning} className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30" title="断开此依赖线">
-                          <Trash2 className="h-2.5 w-2.5" />
-                        </button>
-                      </div>
-                    </foreignObject>
-                  </g>
-                );
-              })}
-            </svg>
+                  return (
+                    <g key={`${edge.from}-${edge.to}-${index}`}>
+                      <path d={pathData} fill="none" stroke={strokeColor} strokeWidth="2" strokeDasharray={dashArray} className="transition-all" />
+                      <circle cx={endX} cy={endY} r="3.5" fill={strokeColor} />
+                      <foreignObject x={(startX + endX) / 2 - 62} y={(startY + endY) / 2 - 14} width="124" height="28" className="overflow-visible">
+                        <div className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-border bg-white px-2 py-1 shadow-sm transition-colors select-none">
+                          <button onClick={(event) => !isRunning && onToggleEdgeStrategy(event, edge)} disabled={isRunning} className={`text-xs font-bold disabled:opacity-75 ${edge.strategy === 'WAIT_SUCCESS' ? 'text-emerald-600' : edge.strategy === 'WAIT_FAILED' ? 'text-rose-600' : 'text-blue-600'}`} title="点击切换依赖执行策略">
+                            {edge.strategy === 'WAIT_SUCCESS' ? '成功触发' : edge.strategy === 'WAIT_FAILED' ? '失败触发' : '忽略失败'}
+                          </button>
+                          <div className="h-3 w-px bg-border" />
+                          <button onClick={(event) => { event.stopPropagation(); onDeleteEdge(edge); }} disabled={isRunning} className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30" title="断开此依赖线">
+                            <Trash2 className="h-2.5 w-2.5" />
+                          </button>
+                        </div>
+                      </foreignObject>
+                    </g>
+                  );
+                })}
+              </svg>
 
-            {designerNodes.map((node) => (
-              <div
-                key={node.id}
-                style={{ left: `${node.x}px`, top: `${node.y}px` }}
-                onDoubleClick={() => !isRunning && onNodeConfigOpen(node)}
-                className={`group absolute z-10 flex w-52 cursor-pointer flex-col gap-1.5 rounded-xl border bg-white p-4 shadow-sm transition-all select-none ${node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'}`}
-                title="双击配置节点级调度属性"
-              >
+              {designerNodes.map((node) => (
+                <div
+                  key={node.id}
+                  style={{ left: `${node.x}px`, top: `${node.y}px` }}
+                  onDoubleClick={() => !isRunning && onNodeConfigOpen(node)}
+                  className={`group absolute z-10 flex w-52 cursor-pointer flex-col gap-1.5 rounded-xl border bg-white p-4 shadow-sm transition-all select-none ${node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'}`}
+                  title="双击配置节点级调度属性"
+                >
                 <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-center justify-between border-b border-border-subtle pb-1.5 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
                   <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${node.status === 'SUCCESS' ? 'bg-emerald-100 text-emerald-700' : node.status === 'RUNNING' ? 'bg-amber-100 text-amber-700' : node.status === 'FAILED' ? 'bg-rose-100 text-rose-700' : 'bg-zinc-100 text-muted-foreground'}`}>节点 {node.id}</span>
                   <span className={`inline-flex items-center gap-1 text-xs font-semibold ${node.status === 'SUCCESS' ? 'text-emerald-600' : node.status === 'RUNNING' ? 'text-amber-600' : node.status === 'FAILED' ? 'text-rose-600' : 'text-muted-foreground/60'}`}>
@@ -372,9 +381,18 @@ export function WorkflowDesignerView({
                       <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
                       <span className="text-xs font-medium text-muted-foreground">耗时: {node.duration}</span>
                     </div>
-                    <div title="双击卡片快速编辑重试与超时" className="shrink-0">
-                      <Sliders className="h-3.5 w-3.5 text-muted-foreground/60 transition-colors hover:text-primary" />
-                    </div>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (!isRunning) onNodeConfigOpen(node);
+                      }}
+                      disabled={isRunning}
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-primary/8 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                      title="编辑重试与超时"
+                    >
+                      <Sliders className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
                 {!isRunning ? (
@@ -392,8 +410,9 @@ export function WorkflowDesignerView({
                     <Trash2 className="h-3 w-3" />
                   </button>
                 ) : null}
-              </div>
-            ))}
+                </div>
+              ))}
+            </div>
           </div>
           <div className="flex items-center justify-between border-t border-border-subtle bg-zinc-50/50 px-6 py-2 text-xs font-semibold text-muted-foreground select-none">
             <span className="flex items-center gap-1">

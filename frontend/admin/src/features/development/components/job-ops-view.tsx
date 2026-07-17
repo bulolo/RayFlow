@@ -608,7 +608,7 @@ export function JobOpsView({
       <div className="flex h-12 shrink-0 items-center border-b border-slate-200 bg-white px-4">
         <div>
           <div className="text-sm font-bold text-slate-900">作业运维列表</div>
-          <div className="text-xs font-medium text-slate-400">面向巡检、发布、运行版本、保存点和快速编辑</div>
+          <div className="text-xs font-medium text-slate-400">面向巡检、发布、运行正式版本、保存点和快速编辑</div>
         </div>
       </div>
       <div className={`min-h-0 flex-1 overflow-auto p-4 ${selectionMode ? 'pb-24' : ''}`}>
@@ -929,13 +929,13 @@ export function JobOpsView({
                             )}
                           </Button>
                         </Tooltip>
-                        <Tooltip content={actionTooltip('运行版本', canRun, runDisabledReason)}>
+                        <Tooltip content={actionTooltip('运行正式版本', canRun, runDisabledReason)}>
                           <Button
                             size="sm"
                             variant="ghost"
                             className={`${actionButtonClass(canRun, 'green')} h-7 w-7 p-0 flex items-center justify-center`}
                             disabled={!canRun}
-                            aria-label="运行版本"
+                            aria-label="运行正式版本"
                             onClick={() => onRun(job)}
                           >
                             {currentOperation === 'run' ? (
@@ -1095,7 +1095,7 @@ export function JobOpsView({
               onClick={() => onBatchRun(selectedJobs)}
             >
               <Play className="h-3.5 w-3.5" />
-              运行版本
+              运行正式版本
             </Button>
             <Button
               size="sm"

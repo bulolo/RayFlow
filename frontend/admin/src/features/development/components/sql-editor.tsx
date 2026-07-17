@@ -7,7 +7,7 @@ import { sql } from '@codemirror/lang-sql';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
-import { BookOpen, Bug, FileCheck2, FileCode2, Rocket, Save, Search, Square, Wand2 } from 'lucide-react';
+import { BookOpen, Bug, ExternalLink, FileCheck2, FileCode2, Play, Rocket, Save, Search, Square, Wand2 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
 import type { SqlSchemaMap } from '@/features/development/lib/job-forms';
 import { buildSqlDiagnostics, type SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
@@ -56,6 +56,8 @@ interface SqlEditorProps {
   cancelDisabled: boolean;
   content: string;
   jobDescription?: string;
+  flinkUiUrl?: string;
+  flinkJobId?: string;
   jobName: string;
   onCancel: () => void;
   onChange: (content: string) => void;
@@ -63,6 +65,7 @@ interface SqlEditorProps {
   onPublish: () => void;
   onQuery: () => void;
   onRun: () => void;
+  onRunVersion?: () => void;
   onSave: () => void;
   onValidate: () => void;
   placeholders?: string[];
@@ -70,7 +73,10 @@ interface SqlEditorProps {
   queryDisabled: boolean;
   runDisabled: boolean;
   runTooltip?: string;
+  runVersionDisabled?: boolean;
+  runVersionTooltip?: string;
   saveDisabled: boolean;
+  showRunDebug?: boolean;
   sqlSchema?: SqlSchemaMap;
   validateDisabled: boolean;
   validating: boolean;
@@ -84,6 +90,8 @@ interface SqlEditorProps {
 export function SqlEditor({
   cancelDisabled,
   content,
+  flinkJobId,
+  flinkUiUrl,
   jobDescription,
   jobName,
   onCancel,
@@ -92,14 +100,18 @@ export function SqlEditor({
   onPublish,
   onQuery,
   onRun,
+  onRunVersion,
   onSave,
   onValidate,
   placeholders = [],
   publishDisabled,
   queryDisabled,
   runDisabled,
-  runTooltip = '运行调试',
+  runTooltip = '调试运行草稿',
+  runVersionDisabled = false,
+  runVersionTooltip = '运行正式版本',
   saveDisabled,
+  showRunDebug = true,
   sqlSchema = {},
   validateDisabled,
   validating,
@@ -306,6 +318,16 @@ export function SqlEditor({
           >
             <Rocket className="h-4 w-4" />
           </EditorToolButton>
+          {onRunVersion ? (
+            <EditorToolButton
+              onClick={onRunVersion}
+              disabled={runVersionDisabled}
+              className="flex h-7 w-7 items-center justify-center p-0 text-green-600 transition-all hover:bg-green-50 hover:text-green-700 disabled:opacity-30"
+              tooltip={runVersionTooltip}
+            >
+              <Play className="h-4 w-4" />
+            </EditorToolButton>
+          ) : null}
           {status === 'RUNNING' ? (
             <EditorToolButton
               onClick={onCancel}
@@ -315,7 +337,7 @@ export function SqlEditor({
             >
               <Square className="h-4 w-4 fill-current" />
             </EditorToolButton>
-          ) : (
+          ) : showRunDebug ? (
             <EditorToolButton
               onClick={onRun}
               disabled={runDisabled}
@@ -324,7 +346,16 @@ export function SqlEditor({
             >
               <Bug className="h-4 w-4" />
             </EditorToolButton>
-          )}
+          ) : null}
+          {flinkUiUrl ? (
+            <EditorToolButton
+              onClick={() => window.open(flinkUiUrl, '_blank', 'noopener,noreferrer')}
+              className="flex h-7 w-7 items-center justify-center p-0 text-primary transition-all hover:bg-primary/10 hover:text-primary disabled:opacity-30"
+              tooltip={flinkJobId ? `打开 Flink UI · ${flinkJobId}` : '打开 Flink UI'}
+            >
+              <ExternalLink className="h-4 w-4" />
+            </EditorToolButton>
+          ) : null}
         </div>
         <div className="flex items-center gap-2">
           <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold tracking-wider text-muted-foreground">LINES: {lineCount}</span>

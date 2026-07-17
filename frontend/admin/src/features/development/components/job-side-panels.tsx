@@ -726,7 +726,7 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
         </div>
       ) : (
         <div className="mt-4 rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-5 text-center text-xs font-semibold text-muted-foreground">
-          暂无执行记录。运行调试后会在这里记录每一次执行。
+          暂无执行记录。调试运行草稿或运行正式版本后会在这里记录每一次执行。
         </div>
       )}
       <ExecutionLogModal

@@ -91,6 +91,123 @@ STREAMPARK_CREATOR_USERNAMES = {
     "huangchuanyun": "huang_chuanyun",
     "黄传运": "huang_chuanyun",
 }
+SCHEDULER_WORKFLOWS = [
+    {
+        "workflow_name": "ads/jobs",
+        "description": "从测试 DolphinScheduler 迁移的 StreamPark ADS 批任务串行编排。",
+        "cron": "0 0 1 * * ? *",
+        "period": "每日 01:00",
+        "source_code": "167177419477152",
+        "job_names": [
+            "ads-scm-coa",
+            "ads-wms-transferzt",
+        ],
+    },
+    {
+        "workflow_name": "bpm/dwd/jobs",
+        "description": "从测试 DolphinScheduler 迁移的 StreamPark BPM DWD 批任务串行编排。",
+        "cron": "0 1 0 * * ? *",
+        "period": "每日 00:01",
+        "source_code": "167177441480864",
+        "job_names": [
+            "dwd-bpm-dict-data",
+            "dwd-bpm-sales-team-goal",
+        ],
+    },
+    {
+        "workflow_name": "crm/dwd/jobs",
+        "description": "从测试 DolphinScheduler 迁移的 StreamPark CRM DWD 批任务编排。",
+        "cron": "0 50 7-18 * * ? *",
+        "period": "07:50-18:50 每小时",
+        "source_code": "167177435996320",
+        "job_names": [
+            "dwm-crm-order-day-summary",
+        ],
+    },
+    {
+        "workflow_name": "crm/dwm/jobs",
+        "description": "从测试 DolphinScheduler 迁移的 StreamPark CRM DWM 批任务串行编排。",
+        "cron": "0 50 7-18 * * ? *",
+        "period": "07:50-18:50 每小时",
+        "source_code": "178426218719168",
+        "job_names": [
+            "dwm-crm-order-day-summary",
+            "dwm-crm-order-fact",
+            "dwm-crm-order-item-fact",
+            "dwm-crm-sales-team-goal-plan",
+        ],
+    },
+    {
+        "workflow_name": "crm/dws/jobs",
+        "description": "从测试 DolphinScheduler 迁移的 StreamPark CRM DWS 批任务串行编排。",
+        "cron": "0 45 7-18 * * ? *",
+        "period": "07:45-18:45 每小时",
+        "source_code": "178426647863232",
+        "job_names": [
+            "dws-crm-team-sales-month-summary",
+            "dws-crm-company-sales-month-summary",
+        ],
+    },
+    {
+        "workflow_name": "dam/dwd/jobs",
+        "description": "从测试 DolphinScheduler 迁移的 StreamPark DAM DWD 批任务编排。",
+        "cron": "0 0 1,12 * * ? *",
+        "period": "每日 01:00 / 12:00",
+        "source_code": "167177409891488",
+        "job_names": [
+            "dwd-dam-sap-outstock-receipt",
+        ],
+    },
+    {
+        "workflow_name": "dim/jobs",
+        "description": "从测试 DolphinScheduler 迁移的 StreamPark DIM 批任务串行编排。",
+        "cron": "0 6 0 * * ? *",
+        "period": "每日 00:06",
+        "source_code": "167164159382688",
+        "job_names": [
+            "dim-public-holiday",
+            "dim-public-date",
+            "dim-bpm-office",
+            "dim-bpm-organization",
+            "dim-bpm-org-date",
+            "dim-bpm-companies",
+            "dim-bpm-region",
+            "dim-bpm-warehouse-location",
+            "dim-bpm-areastore",
+            "dim-bpm-manufacturers",
+            "dim-bpm-customers",
+            "dim-bpm-user",
+            "dim-bpm-user-org",
+            "dim-bpm-purchase-group",
+            "dim-bpm-suppliers",
+            "dim-bpm-team-date",
+            "dim-bpm-sales-team",
+            "dim-bpm-materials",
+            "dim-wms-sku",
+        ],
+    },
+    {
+        "workflow_name": "sorting/dwd/jobs",
+        "description": "从测试 DolphinScheduler 迁移的 StreamPark Sorting DWD 批任务编排。",
+        "cron": "0 0 1,12 * * ? *",
+        "period": "每日 01:00 / 12:00",
+        "source_code": "172828126782400",
+        "job_names": [
+            "dwd-st-office-storage-record",
+        ],
+    },
+    {
+        "workflow_name": "wms/dwd/jobs",
+        "description": "从测试 DolphinScheduler 迁移的 StreamPark WMS DWD 批任务串行编排。",
+        "cron": "0 45 0 * * ? *",
+        "period": "每日 00:45",
+        "source_code": "167177369102496",
+        "job_names": [
+            "dwd-wms-sku-class",
+            "dwd-wms-sku-stocksurplus-month",
+        ],
+    },
+]
 
 
 @dataclass
@@ -1030,6 +1147,289 @@ def build_upsert_sql(
     return "\n".join(statements)
 
 
+def scheduler_node_key(job_name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", job_name.lower()).strip("_")
+
+
+def scheduler_node_layout(job_names: list[str]) -> list[tuple[int, str, int, int]]:
+    columns = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_COLUMNS", "6"))
+    columns = max(1, columns)
+    x_start = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_X_START", "80"))
+    y_start = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_Y_START", "120"))
+    x_gap = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_X_GAP", "240"))
+    y_gap = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_Y_GAP", "190"))
+
+    layout: list[tuple[int, str, int, int]] = []
+    for index, job_name in enumerate(job_names):
+        row = index // columns
+        col = index % columns
+        visual_col = columns - 1 - col if row % 2 == 1 else col
+        layout.append((index + 1, job_name, x_start + visual_col * x_gap, y_start + row * y_gap))
+    return layout
+
+
+def normalize_scheduler_cron(cron: str) -> str:
+    fields = cron.strip().split()
+    if len(fields) == 7 and fields[-1] in {"*", "?"}:
+        return " ".join(fields[:-1])
+    return cron
+
+
+def should_migrate_scheduler_workflows(source_tag: str) -> bool:
+    enabled = os.getenv("MIGRATE_SCHEDULER_WORKFLOWS", "1").lower() not in {"0", "false", "no"}
+    return enabled and source_tag == "batch"
+
+
+def build_scheduler_workflow_sql(context: TargetContext, source_tag: str) -> str:
+    if not should_migrate_scheduler_workflows(source_tag):
+        return ""
+
+    timezone = os.getenv("TARGET_SCHEDULER_TIMEZONE", "Asia/Shanghai")
+    now = datetime.now().isoformat(timespec="seconds")
+    blocks: list[str] = []
+    for workflow in SCHEDULER_WORKFLOWS:
+        job_names = workflow["job_names"]
+        workflow_cron = normalize_scheduler_cron(workflow["cron"])
+        missing_check_values = ",".join(f"({sql_literal(name)})" for name in job_names)
+        node_layout = scheduler_node_layout(job_names)
+        node_values = ",\n      ".join(
+            f"({node_order}, {sql_literal(scheduler_node_key(job_name))}, {sql_literal(job_name)}, {position_x}, {position_y})"
+            for node_order, job_name, position_x, position_y in node_layout
+        )
+        edge_values = ",\n      ".join(
+            f"({sql_literal(scheduler_node_key(job_names[index]))}, {sql_literal(scheduler_node_key(job_names[index + 1]))})"
+            for index in range(len(job_names) - 1)
+        )
+        edge_insert = (
+            """
+  WITH edge_defs(from_node_key, to_node_key) AS (
+    VALUES
+      {edge_values}
+  )
+  INSERT INTO rf_scheduler_workflow_edge (
+    workflow_id, from_node_key, to_node_key, strategy, tenant_id
+  )
+  SELECT v_workflow_id, from_node_key, to_node_key, 'WAIT_SUCCESS', v_tenant_id
+  FROM edge_defs;
+""".format(edge_values=edge_values)
+            if edge_values
+            else ""
+        )
+        blocks.append(f"""
+DO $scheduler_workflow$
+DECLARE
+  v_tenant_id BIGINT := {context.tenant_id};
+  v_user_id BIGINT := {context.created_by};
+  v_channel_id BIGINT := {context.alert_channel_id};
+  v_workflow_id BIGINT;
+  v_version_id BIGINT;
+  v_missing_jobs TEXT[];
+BEGIN
+  WITH expected(job_name) AS (
+    VALUES {missing_check_values}
+  )
+  SELECT array_agg(e.job_name ORDER BY e.job_name) INTO v_missing_jobs
+  FROM expected e
+  WHERE NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_job j
+    WHERE j.tenant_id = v_tenant_id
+      AND j.job_name = e.job_name
+      AND j.deleted = 0
+  );
+
+  IF array_length(v_missing_jobs, 1) IS NOT NULL THEN
+    RAISE EXCEPTION '缺少调度工作流 {workflow["workflow_name"]} 的 RayFlow 作业: %', array_to_string(v_missing_jobs, ', ');
+  END IF;
+
+  SELECT id INTO v_workflow_id
+  FROM rf_scheduler_workflow
+  WHERE tenant_id = v_tenant_id
+    AND workflow_name = {sql_literal(workflow["workflow_name"])}
+    AND deleted = 0
+  LIMIT 1;
+
+  IF v_workflow_id IS NULL THEN
+    INSERT INTO rf_scheduler_workflow (
+      workflow_name, description, cron, period, timezone, status, execution_mode,
+      failure_strategy, concurrent_policy, alert_channel_id, tenant_id, created_by,
+      created_at, updated_at
+    )
+    VALUES (
+      {sql_literal(workflow["workflow_name"])},
+      {sql_literal(workflow["description"])},
+      {sql_literal(workflow_cron)},
+      {sql_literal(workflow["period"])},
+      {sql_literal(timezone)},
+      'PAUSED',
+      'TOPOLOGY',
+      'BLOCK_ALL',
+      'SERIAL_RUNS',
+      v_channel_id,
+      v_tenant_id,
+      v_user_id,
+      {sql_literal(now)},
+      {sql_literal(now)}
+    )
+    RETURNING id INTO v_workflow_id;
+  ELSE
+    UPDATE rf_scheduler_workflow
+    SET description = {sql_literal(workflow["description"])},
+        cron = {sql_literal(workflow_cron)},
+        period = {sql_literal(workflow["period"])},
+        timezone = {sql_literal(timezone)},
+        status = 'PAUSED',
+        execution_mode = 'TOPOLOGY',
+        failure_strategy = 'BLOCK_ALL',
+        concurrent_policy = 'SERIAL_RUNS',
+        alert_channel_id = v_channel_id,
+        updated_at = {sql_literal(now)}
+    WHERE id = v_workflow_id;
+  END IF;
+
+  UPDATE rf_scheduler_workflow_node
+  SET deleted = 1, updated_at = {sql_literal(now)}
+  WHERE workflow_id = v_workflow_id
+    AND tenant_id = v_tenant_id;
+
+  UPDATE rf_scheduler_workflow_edge
+  SET deleted = 1, updated_at = {sql_literal(now)}
+  WHERE workflow_id = v_workflow_id
+    AND tenant_id = v_tenant_id;
+
+  UPDATE rf_scheduler_workflow_variable
+  SET deleted = 1, updated_at = {sql_literal(now)}
+  WHERE workflow_id = v_workflow_id
+    AND tenant_id = v_tenant_id;
+
+  WITH node_defs(node_order, node_key, job_name, position_x, position_y) AS (
+    VALUES
+      {node_values}
+  )
+  INSERT INTO rf_scheduler_workflow_node (
+    workflow_id, node_key, flink_job_id, job_name, job_type, max_retries,
+    retry_interval, timeout_minutes, on_timeout, position_x, position_y,
+    tenant_id, created_at, updated_at
+  )
+  SELECT
+    v_workflow_id,
+    nd.node_key,
+    j.id,
+    j.job_name,
+    j.job_type,
+    1,
+    60,
+    120,
+    'ALARM_ONLY',
+    nd.position_x,
+    nd.position_y,
+    v_tenant_id,
+    {sql_literal(now)},
+    {sql_literal(now)}
+  FROM node_defs nd
+  JOIN rf_flink_job j
+    ON j.tenant_id = v_tenant_id
+   AND j.job_name = nd.job_name
+   AND j.deleted = 0
+  ORDER BY nd.node_order;
+{edge_insert}
+  INSERT INTO rf_scheduler_workflow_variable (
+    workflow_id, variable_key, variable_value, tenant_id, created_at, updated_at
+  )
+  VALUES (v_workflow_id, 'biz_date', '${{yyyy-MM-dd}}', v_tenant_id, {sql_literal(now)}, {sql_literal(now)});
+
+  SELECT id INTO v_version_id
+  FROM rf_scheduler_workflow_version
+  WHERE workflow_id = v_workflow_id
+    AND tenant_id = v_tenant_id
+    AND version_no = 1
+    AND deleted = 0
+  LIMIT 1;
+
+  IF v_version_id IS NULL THEN
+    INSERT INTO rf_scheduler_workflow_version (
+      workflow_id, version_no, version_name, snapshot_json, remark, tenant_id,
+      created_by, created_at, updated_at
+    )
+    VALUES (
+      v_workflow_id,
+      1,
+      'V1',
+      '{{}}',
+      {sql_literal("从 StreamPark 迁移生成的调度编排")},
+      v_tenant_id,
+      v_user_id,
+      {sql_literal(now)},
+      {sql_literal(now)}
+    )
+    RETURNING id INTO v_version_id;
+  END IF;
+
+  UPDATE rf_scheduler_workflow_version
+  SET version_name = 'V1',
+      snapshot_json = jsonb_build_object(
+        'workflow', jsonb_build_object(
+          'id', v_workflow_id,
+          'workflowName', {sql_literal(workflow["workflow_name"])},
+          'description', {sql_literal(workflow["description"])},
+          'cron', {sql_literal(workflow_cron)},
+          'period', {sql_literal(workflow["period"])},
+          'timezone', {sql_literal(timezone)},
+          'status', 'PAUSED',
+          'executionMode', 'TOPOLOGY',
+          'failureStrategy', 'BLOCK_ALL',
+          'concurrentPolicy', 'SERIAL_RUNS',
+          'alertChannelId', v_channel_id,
+          'nodeCount', {len(job_names)},
+          'latestVersion', 'V1',
+          'latestExecutionStatus', NULL,
+          'source', jsonb_build_object(
+            'system', 'DolphinScheduler',
+            'workflowCode', {sql_literal(workflow["source_code"])}
+          )
+        ),
+        'nodes', (
+          SELECT jsonb_agg(jsonb_build_object(
+            'nodeKey', n.node_key,
+            'flinkJobId', n.flink_job_id,
+            'jobName', n.job_name,
+            'jobType', n.job_type,
+            'maxRetries', n.max_retries,
+            'retryInterval', n.retry_interval,
+            'timeoutMinutes', n.timeout_minutes,
+            'onTimeout', n.on_timeout,
+            'positionX', n.position_x,
+            'positionY', n.position_y
+          ) ORDER BY n.position_y, n.position_x)
+          FROM rf_scheduler_workflow_node n
+          WHERE n.workflow_id = v_workflow_id
+            AND n.tenant_id = v_tenant_id
+            AND n.deleted = 0
+        ),
+        'edges', (
+          SELECT COALESCE(jsonb_agg(jsonb_build_object(
+            'fromNodeKey', e.from_node_key,
+            'toNodeKey', e.to_node_key,
+            'strategy', e.strategy
+          ) ORDER BY e.id), '[]'::jsonb)
+          FROM rf_scheduler_workflow_edge e
+          WHERE e.workflow_id = v_workflow_id
+            AND e.tenant_id = v_tenant_id
+            AND e.deleted = 0
+        ),
+        'variables', jsonb_build_array(jsonb_build_object(
+          'variableKey', 'biz_date',
+          'variableValue', '${{yyyy-MM-dd}}'
+        ))
+      )::text,
+      remark = {sql_literal("从 StreamPark 迁移生成的调度编排")},
+      updated_at = {sql_literal(now)}
+  WHERE id = v_version_id;
+END $scheduler_workflow$;
+""")
+    return "\n".join(blocks)
+
+
 def report_path() -> Path:
     report_path = Path(os.getenv("REPORT_PATH", str(REPORT_PATH)))
     if not report_path.is_absolute():
@@ -1152,6 +1552,16 @@ def main() -> int:
             "to_update": 0 if on_conflict == "skip" else len(variables_to_update),
             "to_skip": len(variables_to_update) if on_conflict == "skip" else 0,
         },
+        "scheduler_workflows": [
+            {
+                "workflow_name": workflow["workflow_name"],
+                "source_code": workflow["source_code"],
+                "cron": normalize_scheduler_cron(workflow["cron"]),
+                "job_count": len(workflow["job_names"]),
+                "enabled": should_migrate_scheduler_workflows(tag),
+            }
+            for workflow in SCHEDULER_WORKFLOWS
+        ],
         "jobs": [
             build_job_report(
                 job,
@@ -1186,7 +1596,8 @@ def main() -> int:
         tag,
         platform_resources,
     )
-    psql_execute(sql)
+    scheduler_sql = build_scheduler_workflow_sql(context, tag)
+    psql_execute(sql + ("\n" + scheduler_sql if scheduler_sql else ""))
     print("Migration completed.")
     return 0
 
