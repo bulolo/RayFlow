@@ -189,11 +189,13 @@ public class FlinkJobController {
 
     @Operation(summary = "触发 Savepoint", operationId = "triggerFlinkSavepoint")
     @PostMapping("/jobs/{id}:triggerSavepoint")
-    public R<FlinkSavepointResponse> triggerSavepoint(@PathVariable Long id, @RequestBody SavepointRequest request) {
+    public R<FlinkSavepointResponse> triggerSavepoint(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) SavepointRequest request) {
         return R.ok(flinkSavepointService.trigger(
                 id,
-                request.getTargetDirectory(),
-                Boolean.TRUE.equals(request.getCancelJob())
+                request == null ? null : request.getTargetDirectory(),
+                request != null && Boolean.TRUE.equals(request.getCancelJob())
         ));
     }
 

@@ -13,6 +13,7 @@ import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.SchedulerWorkflowVariable;
+import com.rayflow.server.support.ThreadSleeper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -252,7 +253,7 @@ public class SchedulerWorkflowRunner {
             if (attempt < maxRetries) {
                 int retryInterval = Math.max(defaultInt(node.getRetryInterval(), 60), 0);
                 executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_RETRY_SLEEP", "等待 " + retryInterval + " 秒后重试");
-                sleepQuietly(retryInterval * 1000L);
+                ThreadSleeper.sleepOrThrow(retryInterval * 1000L, "调度运行被中断");
             }
         }
 
@@ -281,7 +282,7 @@ public class SchedulerWorkflowRunner {
                 executionLogService.appendNodeExecutionLog(null, nodeExecution, "INFO", "NODE_FLINK_TERMINAL", "Flink 作业进入终态: " + current.getStatus());
                 return current;
             }
-            sleepQuietly(2000L);
+            ThreadSleeper.sleepOrThrow(2000L, "调度运行被中断");
         }
         throw new BusinessException(
                 ResultCode.BAD_REQUEST.getCode(),
@@ -313,15 +314,6 @@ public class SchedulerWorkflowRunner {
                 || FLINK_STATUS_FAILED.equals(status)
                 || FLINK_STATUS_CANCELED.equals(status)
                 || FLINK_STATUS_SUSPENDED.equals(status);
-    }
-
-    private static void sleepQuietly(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "调度运行被中断");
-        }
     }
 
     private static Integer defaultInt(Integer value, Integer fallback) {

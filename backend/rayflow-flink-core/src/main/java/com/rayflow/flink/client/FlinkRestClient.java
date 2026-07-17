@@ -375,10 +375,7 @@ public class FlinkRestClient {
                     return jobId;
                 }
             }
-            try {
-                Thread.sleep(1000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+            if (!sleepPollingInterval()) {
                 break;
             }
         }
@@ -416,10 +413,7 @@ public class FlinkRestClient {
                     return jobId;
                 }
             }
-            try {
-                Thread.sleep(1000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+            if (!sleepPollingInterval()) {
                 break;
             }
         }
@@ -493,6 +487,16 @@ public class FlinkRestClient {
             return Long.parseLong(String.valueOf(value).trim());
         } catch (NumberFormatException ignored) {
             return Long.MIN_VALUE;
+        }
+    }
+
+    private static boolean sleepPollingInterval() {
+        try {
+            Thread.sleep(1000);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
         }
     }
 }

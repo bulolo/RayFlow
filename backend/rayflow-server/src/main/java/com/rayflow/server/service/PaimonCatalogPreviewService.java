@@ -10,6 +10,7 @@ import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.model.response.resource.PaimonTablePreviewResponse;
+import com.rayflow.server.support.ThreadSleeper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -163,7 +164,7 @@ public class PaimonCatalogPreviewService {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                         "Paimon 浏览查询执行失败，状态为: " + status + "，详情: " + operationFailureDetail(client, sessionHandle, operationHandle, detail.payload()));
             }
-            sleepQuietly(300);
+            ThreadSleeper.sleepQuietly(300);
         }
         throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待 Paimon 浏览查询超时，当前状态为: " + status);
     }
@@ -182,7 +183,7 @@ public class PaimonCatalogPreviewService {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                         "Paimon 预览查询执行失败，状态为: " + status + "，详情: " + operationFailureDetail(client, sessionHandle, operationHandle, detail.payload()));
             }
-            sleepQuietly(300);
+            ThreadSleeper.sleepQuietly(300);
         }
         throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待 Paimon 预览查询可读超时，当前状态为: " + status);
     }
@@ -233,7 +234,7 @@ public class PaimonCatalogPreviewService {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待 Paimon 浏览结果超时，当前状态为: " + status);
             }
             if (rows.size() == rowCountBeforePage) {
-                sleepQuietly(300);
+                ThreadSleeper.sleepQuietly(300);
             }
         }
         return new QueryResult(columns, rows, truncated);
@@ -275,14 +276,6 @@ public class PaimonCatalogPreviewService {
 
     private String escapeSqlLiteral(String value) {
         return value == null ? "" : value.replace("'", "''");
-    }
-
-    private void sleepQuietly(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
     }
 
     private record QueryResult(List<FlinkSqlGatewayResultParser.QueryColumn> columns, List<Map<String, Object>> rows, boolean truncated) {}

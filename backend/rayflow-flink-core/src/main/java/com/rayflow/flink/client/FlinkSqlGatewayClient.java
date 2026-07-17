@@ -183,6 +183,9 @@ public class FlinkSqlGatewayClient {
         if (uri.getHost() == null || uri.getHost().isBlank()) {
             throw new IllegalArgumentException("Flink SQL Gateway URL must include a host");
         }
+        if (uri.getUserInfo() != null) {
+            throw new IllegalArgumentException("Flink SQL Gateway URL must not include user info");
+        }
         String normalized = uri.toString();
         while (normalized.endsWith("/")) {
             normalized = normalized.substring(0, normalized.length() - 1);

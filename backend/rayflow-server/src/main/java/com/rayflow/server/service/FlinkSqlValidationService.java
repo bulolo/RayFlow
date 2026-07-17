@@ -10,6 +10,7 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.request.flink.FlinkSqlValidateRequest;
 import com.rayflow.server.model.response.flink.FlinkSqlValidateResponse;
 import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
+import com.rayflow.server.support.ThreadSleeper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -85,7 +86,7 @@ public class FlinkSqlValidationService {
         try {
             for (int i = 0; i < statements.size(); i++) {
                 String statement = statements.get(i);
-                String type = extractStatementType(statement);
+                String type = FlinkSqlStatementInspector.statementType(statement);
                 if ("INSERT".equals(type)) {
                     insertStatements.add(new IndexedStatement(i + 1, statement));
                     continue;
@@ -130,7 +131,7 @@ public class FlinkSqlValidationService {
             int index,
             String statement) {
         long start = System.currentTimeMillis();
-        String type = extractStatementType(statement);
+        String type = FlinkSqlStatementInspector.statementType(statement);
         String checkStatement = buildGatewayCheckStatement(statement, type);
         try {
             String operationHandle = client.executeStatement(sessionHandle, checkStatement);
@@ -299,32 +300,9 @@ public class FlinkSqlValidationService {
                 }
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 检查执行失败，当前状态为: " + status);
             }
-            sleepQuietly(500);
+            ThreadSleeper.sleepQuietly(500);
         }
         throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待 SQL 检查结果超时，当前状态为: " + status);
-    }
-
-    private String extractStatementType(String statement) {
-        String normalized = statement == null ? "" : statement.trim();
-        if (normalized.isEmpty()) {
-            return "EMPTY";
-        }
-        int end = normalized.length();
-        for (int i = 0; i < normalized.length(); i++) {
-            if (Character.isWhitespace(normalized.charAt(i))) {
-                end = i;
-                break;
-            }
-        }
-        return normalized.substring(0, Math.max(end, 1)).toUpperCase(Locale.ROOT);
-    }
-
-    private void sleepQuietly(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
     }
 
     private record IndexedStatement(int index, String statement) {

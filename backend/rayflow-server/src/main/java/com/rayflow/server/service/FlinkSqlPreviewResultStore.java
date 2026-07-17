@@ -14,11 +14,13 @@ import java.util.concurrent.ConcurrentHashMap;
 public class FlinkSqlPreviewResultStore {
 
     private static final long SESSION_TTL_MS = Duration.ofMinutes(10).toMillis();
+    private static final long CLEANUP_INTERVAL_MS = Duration.ofMinutes(1).toMillis();
 
     private final ConcurrentHashMap<String, PreviewSession> sessions = new ConcurrentHashMap<>();
+    private volatile long nextCleanupAt;
 
     public String createPendingSession() {
-        cleanupExpiredSessions();
+        cleanupExpiredSessionsIfDue();
         String previewId = UUID.randomUUID().toString();
         sessions.put(previewId, PreviewSession.pending(previewId, System.currentTimeMillis() + SESSION_TTL_MS));
         return previewId;
@@ -48,7 +50,6 @@ public class FlinkSqlPreviewResultStore {
     }
 
     public PreviewSession get(String previewId) {
-        cleanupExpiredSessions();
         return sessions.get(previewId);
     }
 
@@ -139,8 +140,12 @@ public class FlinkSqlPreviewResultStore {
         FAILED
     }
 
-    private void cleanupExpiredSessions() {
+    private synchronized void cleanupExpiredSessionsIfDue() {
         long now = System.currentTimeMillis();
+        if (now < nextCleanupAt) {
+            return;
+        }
+        nextCleanupAt = now + CLEANUP_INTERVAL_MS;
         sessions.entrySet().removeIf(entry -> entry.getValue().getExpireAt() <= now);
     }
 }

@@ -13,6 +13,7 @@ import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
 import com.rayflow.server.service.submit.SqlRunnerJarResolver;
+import com.rayflow.server.support.ThreadSleeper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ import java.util.Base64;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Service
@@ -31,6 +33,7 @@ public class FlinkSqlPreviewService {
 
     private static final int DEFAULT_PREVIEW_LIMIT = 50;
     private static final int MAX_PREVIEW_LIMIT = 200;
+    private static final String SQL_RUNNER_MAIN_CLASS = "com.rayflow.flink.sqlrunner.RayFlowSqlRunner";
 
     private final FlinkClusterService flinkClusterService;
     private final VariableService variableService;
@@ -43,6 +46,7 @@ public class FlinkSqlPreviewService {
     private final PreviewCallbackTokenProvider previewCallbackTokenProvider;
     private final RayflowFlinkProperties flinkProperties;
     private final RayflowPreviewProperties previewProperties;
+    private final ConcurrentHashMap<RunnerJarCacheKey, String> runnerJarIds = new ConcurrentHashMap<>();
 
     public FlinkSqlPreviewResponse executePreview(FlinkSqlPreviewRequest request) {
         FlinkCluster cluster = flinkClusterService.getRequired(request.getClusterId());
@@ -65,7 +69,7 @@ public class FlinkSqlPreviewService {
         }
         throw new BusinessException(
                 ResultCode.BAD_REQUEST.getCode(),
-                "查询预览当前仅支持 SELECT / WITH / VALUES / TABLE / SHOW / DESC / DESCRIBE / EXPLAIN，或单条 INSERT INTO ... SELECT ...。当前最后一条语句为: " + extractStatementType(lastStmt)
+                "查询预览当前仅支持 SELECT / WITH / VALUES / TABLE / SHOW / DESC / DESCRIBE / EXPLAIN，或单条 INSERT INTO ... SELECT ...。当前最后一条语句为: " + FlinkSqlStatementInspector.statementType(lastStmt)
         );
     }
 
@@ -97,32 +101,39 @@ public class FlinkSqlPreviewService {
 
         String previewId = previewResultStore.createPendingSession();
         String jobId = null;
-        String jarId = null;
         try {
             File runnerJar = sqlRunnerJarResolver.resolve();
-            jarId = restClient.uploadJar(runnerJar);
-            jobId = runJarWithArgs(restClient, jarId, request, previewId, targetLimit, dependencies);
+            RunnerJarCacheKey runnerJarKey = RunnerJarCacheKey.from(cluster.getAddress(), runnerJar);
+            String jarId = getCachedRunnerJarId(restClient, runnerJarKey, runnerJar);
+            try {
+                jobId = runJarWithArgs(restClient, jarId, request, previewId, targetLimit, dependencies);
+            } catch (Exception runError) {
+                String refreshedJarId = refreshCachedRunnerJarId(restClient, runnerJarKey, runnerJar, jarId);
+                jobId = runJarWithArgs(restClient, refreshedJarId, request, previewId, targetLimit, dependencies);
+            }
 
             return waitPreviewResult(previewId, jobId, restClient);
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "查询预览提交失败: " + FlinkErrorParser.parse(e), e);
-        } finally {
-            deleteUploadedJarQuietly(restClient, jarId);
         }
     }
 
-    private void deleteUploadedJarQuietly(FlinkRestClient restClient, String jarId) {
-        if (jarId == null || jarId.isBlank()) {
-            return;
-        }
-        try {
-            restClient.deleteJar(jarId);
-        } catch (Exception exception) {
-            log.warn("Failed to delete preview runner JAR from Flink JobManager: jarId={}, error={}",
-                    jarId, FlinkErrorParser.parse(exception));
-        }
+    private String getCachedRunnerJarId(FlinkRestClient restClient, RunnerJarCacheKey runnerJarKey, File runnerJar) {
+        return runnerJarIds.computeIfAbsent(runnerJarKey, ignored -> restClient.uploadJar(runnerJar));
+    }
+
+    private String refreshCachedRunnerJarId(
+            FlinkRestClient restClient,
+            RunnerJarCacheKey runnerJarKey,
+            File runnerJar,
+            String staleJarId
+    ) {
+        runnerJarIds.remove(runnerJarKey, staleJarId);
+        String refreshedJarId = restClient.uploadJar(runnerJar);
+        runnerJarIds.put(runnerJarKey, refreshedJarId);
+        return refreshedJarId;
     }
 
     private String runJarWithArgs(
@@ -157,7 +168,7 @@ public class FlinkSqlPreviewService {
 
         return restClient.runJar(
                 jarId,
-                "com.rayflow.flink.sqlrunner.RayFlowSqlRunner",
+                SQL_RUNNER_MAIN_CLASS,
                 programArgs,
                 1,
                 null,
@@ -194,7 +205,7 @@ public class FlinkSqlPreviewService {
                     throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), session.getErrorMessage());
                 }
             }
-            sleepQuietly(500);
+            ThreadSleeper.sleepQuietly(500);
         }
         if (jobId != null && !jobId.isBlank()) {
             try {
@@ -214,7 +225,7 @@ public class FlinkSqlPreviewService {
     }
 
     private boolean isRunnerPreviewQueryLike(String statement) {
-        String type = extractStatementType(statement);
+        String type = FlinkSqlStatementInspector.statementType(statement);
         return "SELECT".equals(type)
                 || "WITH".equals(type)
                 || "VALUES".equals(type)
@@ -222,26 +233,11 @@ public class FlinkSqlPreviewService {
     }
 
     private boolean isGatewayPreviewQueryLike(String statement) {
-        String type = extractStatementType(statement);
+        String type = FlinkSqlStatementInspector.statementType(statement);
         return "SHOW".equals(type)
                 || "DESC".equals(type)
                 || "DESCRIBE".equals(type)
                 || "EXPLAIN".equals(type);
-    }
-
-    private String extractStatementType(String statement) {
-        String normalized = statement == null ? "" : statement.trim();
-        if (normalized.isEmpty()) {
-            return "EMPTY";
-        }
-        int end = normalized.length();
-        for (int i = 0; i < normalized.length(); i++) {
-            if (Character.isWhitespace(normalized.charAt(i))) {
-                end = i;
-                break;
-            }
-        }
-        return normalized.substring(0, Math.max(end, 1)).toUpperCase();
     }
 
     private String buildCallbackUrl(String previewId) {
@@ -260,11 +256,14 @@ public class FlinkSqlPreviewService {
         return normalized + "-preview";
     }
 
-    private void sleepQuietly(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+    private record RunnerJarCacheKey(String clusterAddress, String absolutePath, long lastModified, long length) {
+        private static RunnerJarCacheKey from(String clusterAddress, File runnerJar) {
+            return new RunnerJarCacheKey(
+                    clusterAddress == null ? "" : clusterAddress.trim(),
+                    runnerJar.getAbsolutePath(),
+                    runnerJar.lastModified(),
+                    runnerJar.length()
+            );
         }
     }
 

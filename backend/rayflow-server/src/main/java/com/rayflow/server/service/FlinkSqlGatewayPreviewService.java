@@ -10,6 +10,7 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
 import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
+import com.rayflow.server.support.ThreadSleeper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -99,7 +100,7 @@ public class FlinkSqlGatewayPreviewService {
                 }
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "查询预览执行失败，当前状态为: " + status);
             }
-            sleepQuietly(500);
+            ThreadSleeper.sleepQuietly(500);
         }
         throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待查询预览结果超时，当前状态为: " + status);
     }
@@ -152,14 +153,6 @@ public class FlinkSqlGatewayPreviewService {
         response.setTruncated(truncated);
         response.setMessage("查询预览结果");
         return response;
-    }
-
-    private void sleepQuietly(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
     }
 
     private static String escapeSqlLiteral(String value) {

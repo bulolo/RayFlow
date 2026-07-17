@@ -23,14 +23,14 @@ public final class FlinkSqlStatementInspector {
         boolean hasWith = false;
         int insertCount = 0;
         for (String statement : statements) {
-            String upper = statement.toUpperCase(Locale.ROOT);
-            if (upper.startsWith("INSERT ")) {
+            String type = statementType(statement);
+            if ("INSERT".equals(type)) {
                 hasInsert = true;
                 insertCount++;
-            } else if (upper.startsWith("WITH ")) {
+            } else if ("WITH".equals(type)) {
                 hasWith = true;
                 hasSelect = true;
-            } else if (upper.startsWith("SELECT ")) {
+            } else if ("SELECT".equals(type)) {
                 hasSelect = true;
             }
         }
@@ -42,6 +42,9 @@ public final class FlinkSqlStatementInspector {
 
     public static List<String> splitStatements(String sql) {
         List<String> statements = new ArrayList<>();
+        if (sql == null || sql.isBlank()) {
+            return statements;
+        }
         StringBuilder sb = new StringBuilder();
         boolean inSingleQuote = false;
         boolean inDoubleQuote = false;
@@ -78,6 +81,21 @@ public final class FlinkSqlStatementInspector {
             sb.append(line).append("\n");
         }
         return sb.toString().trim();
+    }
+
+    public static String statementType(String statement) {
+        String normalized = statement == null ? "" : statement.trim();
+        if (normalized.isEmpty()) {
+            return "EMPTY";
+        }
+        int end = normalized.length();
+        for (int i = 0; i < normalized.length(); i++) {
+            if (Character.isWhitespace(normalized.charAt(i))) {
+                end = i;
+                break;
+            }
+        }
+        return normalized.substring(0, Math.max(end, 1)).toUpperCase(Locale.ROOT);
     }
 
     public record SqlAnalysis(

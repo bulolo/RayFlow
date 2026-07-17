@@ -23,6 +23,7 @@ import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
@@ -270,6 +271,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         return job;
     }
 
+    @Transactional
     public void deleteJob(Long id) {
         FlinkJob job = getRequired(id);
         if (FlinkJobStatus.RUNNING.value().equals(job.getStatus())) {

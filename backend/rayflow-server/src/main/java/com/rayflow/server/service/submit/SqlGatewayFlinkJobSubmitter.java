@@ -9,13 +9,13 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.service.FlinkJobDependencyValidator;
+import com.rayflow.server.support.ThreadSleeper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 @Slf4j
@@ -48,8 +48,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
             List<String> insertStatements = new ArrayList<>();
 
             for (String cleanStmt : sqlAnalysis.statements()) {
-                String upper = cleanStmt.toUpperCase(Locale.ROOT);
-                if (upper.startsWith("INSERT ")) {
+                if ("INSERT".equals(FlinkSqlStatementInspector.statementType(cleanStmt))) {
                     insertStatements.add(cleanStmt);
                 } else {
                     ddlOrSetStatements.add(cleanStmt);
@@ -59,7 +58,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
             // 1. 依次同步执行 DDL / SET / CALL 等前置或维护语句
             String lastOperationHandle = null;
             for (String ddlStmt : ddlOrSetStatements) {
-                log.info("SQL Gateway Submitter: executing pre-statement, jobId={}, type={}", job.getId(), statementType(ddlStmt));
+                log.info("SQL Gateway Submitter: executing pre-statement, jobId={}, type={}", job.getId(), FlinkSqlStatementInspector.statementType(ddlStmt));
                 String opHandle = client.executeStatement(sessionHandle, ddlStmt);
                 waitOperationFinished(client, sessionHandle, opHandle, 30000); // 前置配置/DDL 等待30秒
                 lastOperationHandle = opHandle;
@@ -131,12 +130,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                         "Flink SQL Gateway 语句执行失败，状态为: " + status + "，详情: " + operationFailureDetail(client, sessionHandle, opHandle, payload));
             }
-            try {
-                Thread.sleep(1000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "任务提交流程被中断");
-            }
+            ThreadSleeper.sleepOrThrow(1000, "任务提交流程被中断");
         }
         throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待 Flink SQL Gateway 执行超时，当前状态为: " + status + "，详情: " + payload);
     }
@@ -162,21 +156,6 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
 
     private String escapeSqlLiteral(String value) {
         return value.replace("'", "''");
-    }
-
-    private static String statementType(String statement) {
-        if (statement == null || statement.isBlank()) {
-            return "EMPTY";
-        }
-        String trimmed = statement.trim();
-        int end = trimmed.length();
-        for (int i = 0; i < trimmed.length(); i++) {
-            if (Character.isWhitespace(trimmed.charAt(i))) {
-                end = i;
-                break;
-            }
-        }
-        return trimmed.substring(0, end).toUpperCase(Locale.ROOT);
     }
 
 }

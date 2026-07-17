@@ -485,6 +485,20 @@ export function WorkflowDesignerView({
   const jobDescriptionById = useMemo(() => {
     return new Map(atomicJobs.map((job) => [job.id, job.desc]));
   }, [atomicJobs]);
+  const designerNodeById = useMemo(() => {
+    return new Map(designerNodes.map((node) => [node.id, node]));
+  }, [designerNodes]);
+  const edgeIndexes = useMemo(() => {
+    const incoming = new Set<string>();
+    const outgoing = new Set<string>();
+    const edgeKeys = new Set<string>();
+    for (const edge of designerEdges) {
+      incoming.add(edge.to);
+      outgoing.add(edge.from);
+      edgeKeys.add(`${edge.from}->${edge.to}`);
+    }
+    return { edgeKeys, incoming, outgoing };
+  }, [designerEdges]);
   const orderedDesignerNodes = useMemo(
     () => sortWorkflowNodesByExecutionOrder(designerNodes, designerEdges),
     [designerEdges, designerNodes],
@@ -689,8 +703,8 @@ export function WorkflowDesignerView({
             <div className="relative min-h-full min-w-full" style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px` }} onMouseDown={startCanvasPan}>
               <svg className="absolute inset-0 z-0 pointer-events-none" width={canvasSize.width} height={canvasSize.height}>
                 {designerEdges.map((edge, index) => {
-                  const fromNode = designerNodes.find((node) => node.id === edge.from);
-                  const toNode = designerNodes.find((node) => node.id === edge.to);
+                  const fromNode = designerNodeById.get(edge.from);
+                  const toNode = designerNodeById.get(edge.to);
                   if (!fromNode || !toNode) return null;
                   const startX = fromNode.x + workflowNodeWidth;
                   const startY = fromNode.y + workflowNodeAnchorY;
@@ -722,11 +736,11 @@ export function WorkflowDesignerView({
               </svg>
 
               {designerNodes.map((node) => {
-                const hasIncomingEdge = designerEdges.some((edge) => edge.to === node.id);
-                const hasOutgoingEdge = designerEdges.some((edge) => edge.from === node.id);
+                const hasIncomingEdge = edgeIndexes.incoming.has(node.id);
+                const hasOutgoingEdge = edgeIndexes.outgoing.has(node.id);
                 const isDuplicateTarget = connectingFromId !== null
                   && connectingFromId !== node.id
-                  && designerEdges.some((edge) => edge.from === connectingFromId && edge.to === node.id);
+                  && edgeIndexes.edgeKeys.has(`${connectingFromId}->${node.id}`);
                 const inputLocked = hasIncomingEdge || isDuplicateTarget;
                 const outputLocked = hasOutgoingEdge && connectingFromId !== node.id;
                 const inputAnchorTitle = hasIncomingEdge
@@ -878,8 +892,8 @@ export function WorkflowDesignerView({
               {orderedDesignerNodes.length ? (
                 <div className="space-y-1.5">
                   {orderedDesignerNodes.map((node, index) => {
-                    const hasIncomingEdge = designerEdges.some((edge) => edge.to === node.id);
-                    const hasOutgoingEdge = designerEdges.some((edge) => edge.from === node.id);
+                    const hasIncomingEdge = edgeIndexes.incoming.has(node.id);
+                    const hasOutgoingEdge = edgeIndexes.outgoing.has(node.id);
                     const selected = focusedNodeId === node.id;
                     return (
                       <button
