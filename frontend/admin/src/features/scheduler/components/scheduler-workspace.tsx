@@ -851,6 +851,32 @@ export function SchedulerWorkspace() {
             setNodeConfigModalOpen(true);
           }}
           onNodeMouseDown={handleNodeMouseDown}
+          onReorderExecutionOrder={(nextOrder) => {
+            if (nextOrder.length === 0) return;
+            const xStart = Math.max(40, Math.min(...nextOrder.map((node) => node.x)));
+            const yStart = Math.max(80, Math.min(...nextOrder.map((node) => node.y)));
+            const yOffsets = [0, 90, 0, -90];
+            const strategyByPair = new Map<string, WorkflowEdge['strategy']>(
+              designerEdges.map((edge) => [`${edge.from}->${edge.to}`, edge.strategy]),
+            );
+            const nextNodes = nextOrder.map((node, index) => ({
+              ...node,
+              x: xStart + index * 320,
+              y: Math.max(40, yStart + yOffsets[index % yOffsets.length]),
+            }));
+            const nextEdges: WorkflowEdge[] = nextNodes.slice(0, -1).map((node, index) => {
+              const nextNode = nextNodes[index + 1];
+              return {
+                from: node.id,
+                to: nextNode.id,
+                strategy: strategyByPair.get(`${node.id}->${nextNode.id}`) ?? 'WAIT_SUCCESS',
+              };
+            });
+            setDesignerNodes(nextNodes);
+            setDesignerEdges(nextEdges);
+            setConnectingFromId(null);
+            showToast('已更新节点执行顺序');
+          }}
           onToggleEdgeStrategy={toggleEdgeStrategy}
         />
         </div>

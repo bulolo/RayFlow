@@ -27,6 +27,47 @@ const workflowNodeAnchorY = 62;
 const defaultNodeMaxRetries = 0;
 const defaultNodeRetryInterval = 60;
 
+function sortWorkflowNodesByExecutionOrder(nodes: WorkflowNode[], edges: WorkflowEdge[]) {
+  const sortedNodes = [...nodes].sort((left, right) => left.x - right.x || left.y - right.y || left.jobName.localeCompare(right.jobName));
+  const nodeById = new Map(sortedNodes.map((node) => [node.id, node]));
+  const indegree = new Map(sortedNodes.map((node) => [node.id, 0]));
+  const outgoing = new Map(sortedNodes.map((node) => [node.id, [] as string[]]));
+
+  edges.forEach((edge) => {
+    if (!nodeById.has(edge.from) || !nodeById.has(edge.to)) return;
+    indegree.set(edge.to, (indegree.get(edge.to) ?? 0) + 1);
+    outgoing.get(edge.from)?.push(edge.to);
+  });
+
+  const queue = sortedNodes.filter((node) => (indegree.get(node.id) ?? 0) === 0);
+  const ordered: WorkflowNode[] = [];
+  const visited = new Set<string>();
+
+  while (queue.length > 0) {
+    queue.sort((left, right) => left.x - right.x || left.y - right.y || left.jobName.localeCompare(right.jobName));
+    const current = queue.shift();
+    if (!current || visited.has(current.id)) continue;
+    visited.add(current.id);
+    ordered.push(current);
+
+    const nextIds = outgoing.get(current.id) ?? [];
+    nextIds
+      .map((id) => nodeById.get(id))
+      .filter((node): node is WorkflowNode => Boolean(node))
+      .sort((left, right) => left.x - right.x || left.y - right.y || left.jobName.localeCompare(right.jobName))
+      .forEach((nextNode) => {
+        const nextIndegree = (indegree.get(nextNode.id) ?? 0) - 1;
+        indegree.set(nextNode.id, nextIndegree);
+        if (nextIndegree === 0) queue.push(nextNode);
+      });
+  }
+
+  sortedNodes.forEach((node) => {
+    if (!visited.has(node.id)) ordered.push(node);
+  });
+  return ordered;
+}
+
 function nodeRuntimeBadges(node: WorkflowNode) {
   const badges: Array<{ label: string; tone: 'neutral' | 'warning' | 'danger' }> = [];
   if (node.maxRetries !== defaultNodeMaxRetries) {
@@ -388,6 +429,7 @@ export function WorkflowDesignerView({
   onDragStartFromPool,
   onNodeConfigOpen,
   onNodeMouseDown,
+  onReorderExecutionOrder,
   onToggleEdgeStrategy,
 }: {
   atomicJobs: AtomicSchedulerJob[];
@@ -408,13 +450,24 @@ export function WorkflowDesignerView({
   onDragStartFromPool: (event: React.DragEvent, job: AtomicSchedulerJob) => void;
   onNodeConfigOpen: (node: WorkflowNode) => void;
   onNodeMouseDown: (event: React.MouseEvent, nodeId: string) => void;
+  onReorderExecutionOrder: (nodes: WorkflowNode[]) => void;
   onToggleEdgeStrategy: (event: React.MouseEvent, edge: WorkflowEdge) => void;
 }) {
   const logViewportRef = useRef<HTMLDivElement>(null);
+  const canvasPanRef = useRef({ startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 });
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [jobKeyword, setJobKeyword] = useState('');
+  const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
+  const [isCanvasPanning, setIsCanvasPanning] = useState(false);
+  const [draggingOrderNodeId, setDraggingOrderNodeId] = useState<string | null>(null);
+  const [orderDropTarget, setOrderDropTarget] = useState<{ nodeId: string; placement: 'before' | 'after' } | null>(null);
   const jobDescriptionById = useMemo(() => {
     return new Map(atomicJobs.map((job) => [job.id, job.desc]));
   }, [atomicJobs]);
+  const orderedDesignerNodes = useMemo(
+    () => sortWorkflowNodesByExecutionOrder(designerNodes, designerEdges),
+    [designerEdges, designerNodes],
+  );
   const filteredAtomicJobs = useMemo(() => {
     const keyword = jobKeyword.trim().toLowerCase();
     if (!keyword) return atomicJobs;
@@ -437,6 +490,90 @@ export function WorkflowDesignerView({
     if (!viewport) return;
     viewport.scrollTop = viewport.scrollHeight;
   }, [runConsoleOpen, runLogs]);
+
+  useEffect(() => {
+    if (!isCanvasPanning) return;
+    const handleMouseMove = (event: MouseEvent) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const deltaX = event.clientX - canvasPanRef.current.startX;
+      const deltaY = event.clientY - canvasPanRef.current.startY;
+      canvas.scrollLeft = canvasPanRef.current.scrollLeft - deltaX;
+      canvas.scrollTop = canvasPanRef.current.scrollTop - deltaY;
+    };
+    const handleMouseUp = () => setIsCanvasPanning(false);
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [canvasRef, isCanvasPanning]);
+
+  useEffect(() => {
+    return () => {
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+    };
+  }, []);
+
+  const startCanvasPan = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || event.target !== event.currentTarget) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    canvasPanRef.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      scrollLeft: canvas.scrollLeft,
+      scrollTop: canvas.scrollTop,
+    };
+    setIsCanvasPanning(true);
+    event.preventDefault();
+  };
+
+  const highlightDesignerNode = (nodeId: string) => {
+    if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+    setFocusedNodeId(nodeId);
+    focusTimerRef.current = setTimeout(() => {
+      setFocusedNodeId(null);
+      focusTimerRef.current = null;
+    }, 2200);
+  };
+
+  const scrollToDesignerNode = (node: WorkflowNode) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    highlightDesignerNode(node.id);
+    canvas.scrollTo({
+      left: Math.max(0, node.x - canvas.clientWidth / 2 + workflowNodeWidth / 2),
+      top: Math.max(0, node.y - canvas.clientHeight / 2 + workflowNodeHeight / 2),
+      behavior: 'smooth',
+    });
+  };
+
+  const updateOrderDropTarget = (event: React.DragEvent, targetNodeId: string) => {
+    if (!draggingOrderNodeId || draggingOrderNodeId === targetNodeId) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    setOrderDropTarget({
+      nodeId: targetNodeId,
+      placement: event.clientY < rect.top + rect.height / 2 ? 'before' : 'after',
+    });
+  };
+
+  const reorderExecutionOrder = () => {
+    if (!draggingOrderNodeId || !orderDropTarget || draggingOrderNodeId === orderDropTarget.nodeId) return;
+    const fromIndex = orderedDesignerNodes.findIndex((node) => node.id === draggingOrderNodeId);
+    const dropIndex = orderedDesignerNodes.findIndex((node) => node.id === orderDropTarget.nodeId);
+    const toIndex = orderDropTarget.placement === 'after' ? dropIndex + 1 : dropIndex;
+    if (fromIndex < 0 || toIndex < 0) return;
+
+    const nextNodes = [...orderedDesignerNodes];
+    const [movedNode] = nextNodes.splice(fromIndex, 1);
+    const adjustedToIndex = fromIndex < toIndex ? toIndex - 1 : toIndex;
+    nextNodes.splice(adjustedToIndex, 0, movedNode);
+    onReorderExecutionOrder(nextNodes);
+    highlightDesignerNode(movedNode.id);
+    setOrderDropTarget(null);
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -467,7 +604,9 @@ export function WorkflowDesignerView({
                   <span className={`w-10 shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-bold leading-none ${job.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{job.type}</span>
                   <span className="flex-1 truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary" title={job.name}>{job.name}</span>
                 </div>
-                <span className="block w-full truncate pl-12 text-xs text-muted-foreground" title={job.desc}>{job.desc}</span>
+                {job.desc ? (
+                  <span className="block w-full truncate pl-12 text-xs text-muted-foreground" title={job.desc}>{job.desc}</span>
+                ) : null}
               </div>
             )) : (
               <div className="rounded-lg border border-dashed border-border bg-slate-50/70 p-4 text-center text-xs font-medium text-muted-foreground">
@@ -482,8 +621,9 @@ export function WorkflowDesignerView({
             <span className="text-xs font-bold text-foreground">DAG 可视化拓扑连线画布</span>
             <span className="text-xs font-medium text-muted-foreground">双击节点可配置执行状态、重试和超时策略</span>
           </div>
-          <div ref={canvasRef} onDragOver={(event) => event.preventDefault()} onDrop={isRunning ? undefined : onCanvasDrop} className="data-stream-bg flex-1 overflow-auto bg-slate-50/20 select-none" onClick={onCanvasClick}>
-            <div className="relative min-h-full min-w-full" style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px` }}>
+          <div className="flex min-h-0 flex-1">
+          <div ref={canvasRef} onDragOver={(event) => event.preventDefault()} onDrop={isRunning ? undefined : onCanvasDrop} className={`data-stream-bg flex-1 overflow-auto bg-slate-50/20 select-none ${isCanvasPanning ? 'cursor-grabbing' : 'cursor-grab'}`} onClick={onCanvasClick}>
+            <div className="relative min-h-full min-w-full" style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px` }} onMouseDown={startCanvasPan}>
               <svg className="absolute inset-0 z-0 pointer-events-none" width={canvasSize.width} height={canvasSize.height}>
                 {designerEdges.map((edge, index) => {
                   const fromNode = designerNodes.find((node) => node.id === edge.from);
@@ -540,7 +680,7 @@ export function WorkflowDesignerView({
                   key={node.id}
                   style={{ left: `${node.x}px`, top: `${node.y}px` }}
                   onDoubleClick={() => !isRunning && onNodeConfigOpen(node)}
-                  className={`group absolute z-10 flex min-h-[164px] w-64 cursor-pointer flex-col gap-2.5 rounded-xl border bg-white p-3.5 shadow-sm transition-all select-none ${!node.executionEnabled ? 'border-dashed border-amber-300 bg-amber-50/45 opacity-90' : node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'}`}
+                  className={`group absolute z-10 flex min-h-[164px] w-64 cursor-pointer flex-col gap-2.5 rounded-xl border bg-white p-3.5 shadow-sm transition-all select-none ${!node.executionEnabled ? 'border-dashed border-amber-300 bg-amber-50/45 opacity-90' : node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'} ${focusedNodeId === node.id ? 'border-primary shadow-[0_0_0_2px_rgba(59,130,246,0.18),0_10px_22px_rgba(15,23,42,0.10)]' : ''}`}
                   title={node.executionEnabled ? '双击配置节点级调度属性' : '此节点已禁止执行，运行时会自动跳过'}
                 >
                   <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-start justify-between gap-3 border-b border-border-subtle pb-2 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
@@ -641,6 +781,86 @@ export function WorkflowDesignerView({
                 );
               })}
             </div>
+          </div>
+          <aside className="hidden w-72 shrink-0 flex-col border-l border-border-subtle bg-white xl:flex">
+            <div className="border-b border-border-subtle px-3 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-foreground">节点顺序</span>
+                <Badge tone="neutral" className="text-[10px] font-bold">{orderedDesignerNodes.length} 个节点</Badge>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">按依赖拓扑顺序展示，点击定位到画布节点。</p>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-2">
+              {orderedDesignerNodes.length ? (
+                <div className="space-y-1.5">
+                  {orderedDesignerNodes.map((node, index) => {
+                    const hasIncomingEdge = designerEdges.some((edge) => edge.to === node.id);
+                    const hasOutgoingEdge = designerEdges.some((edge) => edge.from === node.id);
+                    const selected = focusedNodeId === node.id;
+                    return (
+                      <button
+                        key={node.id}
+                        type="button"
+                        draggable={!isRunning}
+                        onDragStart={(event) => {
+                          if (isRunning) return;
+                          event.dataTransfer.effectAllowed = 'move';
+                          setDraggingOrderNodeId(node.id);
+                        }}
+                        onDragOver={(event) => {
+                          if (isRunning) return;
+                          event.preventDefault();
+                          updateOrderDropTarget(event, node.id);
+                        }}
+                        onDragLeave={(event) => {
+                          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                            setOrderDropTarget((current) => current?.nodeId === node.id ? null : current);
+                          }
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          if (!isRunning) reorderExecutionOrder();
+                        }}
+                        onDragEnd={() => {
+                          setDraggingOrderNodeId(null);
+                          setOrderDropTarget(null);
+                        }}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          scrollToDesignerNode(node);
+                        }}
+                        className={`relative flex w-full min-w-0 items-start gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors ${draggingOrderNodeId === node.id ? 'cursor-grabbing opacity-50' : isRunning ? 'cursor-not-allowed' : 'cursor-grab'} ${selected ? 'border-primary/30 bg-primary/5' : 'border-transparent hover:border-border hover:bg-slate-50'}`}
+                        title={node.jobName}
+                      >
+                        {orderDropTarget?.nodeId === node.id && orderDropTarget.placement === 'before' ? (
+                          <span className="pointer-events-none absolute left-2 right-2 top-0 h-0.5 rounded-full bg-primary shadow-[0_0_0_2px_rgba(59,130,246,0.12)]" />
+                        ) : null}
+                        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-bold ${node.executionEnabled ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-200'}`}>
+                          {index + 1}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-bold text-foreground">{node.jobName}</span>
+                          <span className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
+                            <span className={`rounded px-1 py-0.5 ${node.type === 'SQL' ? 'bg-blue-50 text-blue-600' : 'bg-amber-50 text-amber-600'}`}>{node.type}</span>
+                            {!node.executionEnabled ? <span className="rounded bg-amber-50 px-1 py-0.5 text-amber-700">禁用</span> : null}
+                            <span className={hasIncomingEdge ? 'text-primary' : 'text-muted-foreground/45'}>入</span>
+                            <span className={hasOutgoingEdge ? 'text-primary' : 'text-muted-foreground/45'}>出</span>
+                          </span>
+                        </span>
+                        {orderDropTarget?.nodeId === node.id && orderDropTarget.placement === 'after' ? (
+                          <span className="pointer-events-none absolute bottom-0 left-2 right-2 h-0.5 rounded-full bg-primary shadow-[0_0_0_2px_rgba(59,130,246,0.12)]" />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-lg border border-dashed border-border bg-slate-50/70 p-4 text-center text-xs font-medium text-muted-foreground">
+                  暂无节点
+                </div>
+              )}
+            </div>
+          </aside>
           </div>
           <div className="flex items-center justify-between border-t border-border-subtle bg-zinc-50/50 px-6 py-2 text-xs font-semibold text-muted-foreground select-none">
             <span className="flex items-center gap-1">

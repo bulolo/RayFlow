@@ -87,7 +87,7 @@ export function toAtomicJob(job: FlinkJobResponse): AtomicSchedulerJob | null {
     id: job.id,
     name: job.jobName,
     type: job.jobType === 'JAR' ? 'JAR' : 'SQL',
-    desc: job.description || job.jobGroup || '开发运维作业',
+    desc: job.description ?? '',
   };
 }
 
