@@ -30,13 +30,23 @@ public class NotificationRecordController {
     public R<PageResponse<NotificationRecordResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
-            @RequestParam(name = "size", defaultValue = "20") int size) {
+            @RequestParam(name = "size", defaultValue = "20") int size,
+            @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "channelType", required = false) String channelType,
+            @RequestParam(name = "sourceType", required = false) String sourceType,
+            @RequestParam(name = "deliveryStatus", required = false) String deliveryStatus,
+            @RequestParam(name = "readStatus", required = false) String readStatus) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         if (!pagination.isPaged()) {
             return R.ok(PageResponse.fromList(notificationRecordService.listRecent(size)));
         }
         IPage<NotificationRecordResponse> records = notificationRecordService.pageCurrentTenantRecords(
-                pagination.toPage()
+                pagination.toPage(),
+                keyword,
+                channelType,
+                sourceType,
+                deliveryStatus,
+                readStatus
         );
         return R.ok(PageResponse.fromPage(records));
     }

@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Bell, ClipboardList, Loader2, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { Bell, ClipboardList, Loader2, Pencil, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge, Button, ConfirmModal, Field, Modal, Toggle, SectionHeader, Tooltip } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
+import { ColumnFilterHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
 import {
   type NotificationChannelRequest,
   type NotificationChannelResponse,
@@ -47,6 +48,35 @@ const EMPTY_DRAFT: DraftState = {
   enabled: true,
 };
 
+const DELIVERY_CHANNEL_TYPE_OPTIONS: Array<ColumnFilterOption> = [
+  { key: 'all', label: '全部' },
+  { key: 'inapp', label: '站内通知' },
+  { key: 'wecom', label: '企业微信' },
+  { key: 'dingtalk', label: '钉钉' },
+  { key: 'feishu', label: '飞书' },
+  { key: 'webhook', label: 'Webhook' },
+];
+
+const DELIVERY_SOURCE_TYPE_OPTIONS: Array<ColumnFilterOption> = [
+  { key: 'all', label: '全部' },
+  { key: 'FLINK_JOB', label: 'Flink 作业' },
+  { key: 'SCHEDULER_WORKFLOW', label: '工作流' },
+  { key: 'CHANNEL_TEST', label: '渠道测试' },
+];
+
+const DELIVERY_STATUS_OPTIONS: Array<ColumnFilterOption> = [
+  { key: 'all', label: '全部' },
+  { key: 'SUCCESS', label: '发送成功' },
+  { key: 'PENDING', label: '发送中' },
+  { key: 'FAILED', label: '发送失败' },
+];
+
+const DELIVERY_READ_STATUS_OPTIONS: Array<ColumnFilterOption> = [
+  { key: 'all', label: '全部' },
+  { key: 'unread', label: '未读' },
+  { key: 'read', label: '已读' },
+];
+
 function normalizeChannelType(type?: string): NotificationChannelType {
   return type && type in CHANNEL_META ? (type as NotificationChannelType) : 'feishu';
 }
@@ -55,15 +85,21 @@ function channelTypeLabel(type?: string) {
   return CHANNEL_META[normalizeChannelType(type)].label;
 }
 
-function deliveryStatusMeta(status?: string, channelType?: string) {
+function sourceTypeLabel(type?: string) {
+  const labels: Record<string, string> = {
+    CHANNEL_TEST: '渠道测试',
+    FLINK_JOB: 'Flink 作业',
+    SCHEDULER_WORKFLOW: '工作流',
+  };
+  return type ? labels[type] ?? type : '系统通知';
+}
+
+function deliveryStatusMeta(status?: string) {
   if (status === 'FAILED') {
     return { label: '发送失败', tone: 'danger' as const };
   }
   if (status === 'PENDING') {
     return { label: '发送中', tone: 'warning' as const };
-  }
-  if (channelType === 'inapp') {
-    return { label: '已记录', tone: 'info' as const };
   }
   return { label: '发送成功', tone: 'success' as const };
 }
@@ -101,13 +137,27 @@ export function AlertChannels() {
   const [deliveryRecordsOpen, setDeliveryRecordsOpen] = useState(false);
   const [deliveryPage, setDeliveryPage] = useState(1);
   const [deliveryPageSize, setDeliveryPageSize] = useState(10);
+  const [deliveryKeyword, setDeliveryKeyword] = useState('');
+  const [deliveryChannelType, setDeliveryChannelType] = useState('all');
+  const [deliverySourceType, setDeliverySourceType] = useState('all');
+  const [deliveryStatus, setDeliveryStatus] = useState('all');
+  const [deliveryReadStatus, setDeliveryReadStatus] = useState('all');
   const {
     data: deliveryRecordsData,
     isFetching: recordsFetching,
     isLoading: recordsLoading,
     refetch: refetchDeliveryRecords,
   } = useListNotificationRecords(
-    { isPager: 1, page: deliveryPage, size: deliveryPageSize },
+    {
+      isPager: 1,
+      page: deliveryPage,
+      size: deliveryPageSize,
+      keyword: deliveryKeyword.trim() || undefined,
+      channelType: deliveryChannelType === 'all' ? undefined : deliveryChannelType,
+      sourceType: deliverySourceType === 'all' ? undefined : deliverySourceType,
+      deliveryStatus: deliveryStatus === 'all' ? undefined : deliveryStatus,
+      readStatus: deliveryReadStatus === 'all' ? undefined : deliveryReadStatus,
+    },
     {
       query: {
         enabled: deliveryRecordsOpen,
@@ -206,7 +256,7 @@ export function AlertChannels() {
           setKeyword(value);
           setPage(1);
         }}
-        searchPlaceholder="搜索渠道名称、类型或地址"
+        searchPlaceholder="搜索渠道名称或类型"
         searchValue={keyword}
       />
 
@@ -217,14 +267,13 @@ export function AlertChannels() {
               <th className="px-5 py-3 font-semibold">渠道名称</th>
               <th className="px-5 py-3 font-semibold">类型</th>
               <th className="px-5 py-3 font-semibold">状态</th>
-              <th className="px-5 py-3 font-semibold">接收地址</th>
               <th className="px-5 py-3 text-right font-semibold">操作</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle bg-white">
             {isLoading ? (
               <tr>
-                <td className="px-5 py-12 text-center text-sm font-medium text-slate-400" colSpan={5}>
+                <td className="px-5 py-12 text-center text-sm font-medium text-slate-400" colSpan={4}>
                   <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                 </td>
               </tr>
@@ -248,13 +297,6 @@ export function AlertChannels() {
                     <Badge tone={channel.enabled === false ? 'neutral' : 'success'}>
                       {channel.enabled === false ? '已停用' : '启用'}
                     </Badge>
-                  </td>
-                  <td className="max-w-[420px] px-5 py-3 text-xs font-semibold text-slate-500">
-                    {channel.config?.webhook_url ? (
-                      <Tooltip content={channel.config.webhook_url} side="top" tooltipClassName="max-w-[520px] whitespace-normal break-all">
-                        <div className="truncate">{channel.config.webhook_url}</div>
-                      </Tooltip>
-                    ) : (channel.type === 'inapp' ? '控制台内实时提示' : '-')}
                   </td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-1.5">
@@ -297,7 +339,7 @@ export function AlertChannels() {
                 );
               })
             ) : (
-              <TableEmpty colSpan={5} message="还没有配置告警渠道" />
+              <TableEmpty colSpan={4} message="还没有配置告警渠道" />
             )}
           </tbody>
         </table>
@@ -321,22 +363,47 @@ export function AlertChannels() {
         onOpenChange={setDeliveryRecordsOpen}
         title="告警投递记录"
         description="查看全部站内通知、企业微信、钉钉、飞书和 Webhook 的发送结果。"
-        submitLabel={recordsFetching ? '刷新中...' : '刷新'}
-        submitDisabled={recordsFetching}
-        onSubmit={() => void refetchDeliveryRecords()}
-        size="xl"
+        showSubmit={false}
+        size="wide"
       >
         <DeliveryRecordsTable
+          channelType={deliveryChannelType}
+          deliveryStatus={deliveryStatus}
+          keyword={deliveryKeyword}
           loading={recordsLoading || recordsFetching}
+          onChannelTypeChange={(value) => {
+            setDeliveryChannelType(value);
+            setDeliveryPage(1);
+          }}
+          onDeliveryStatusChange={(value) => {
+            setDeliveryStatus(value);
+            setDeliveryPage(1);
+          }}
+          onKeywordChange={(value) => {
+            setDeliveryKeyword(value);
+            setDeliveryPage(1);
+          }}
           onPageChange={setDeliveryPage}
           onPageSizeChange={(size) => {
             setDeliveryPage(1);
             setDeliveryPageSize(size);
           }}
+          onReadStatusChange={(value) => {
+            setDeliveryReadStatus(value);
+            setDeliveryPage(1);
+          }}
+          onSourceTypeChange={(value) => {
+            setDeliverySourceType(value);
+            setDeliveryPage(1);
+          }}
+          onRefresh={() => void refetchDeliveryRecords()}
           page={deliveryPage}
           pageCount={deliveryPageCount}
           pageSize={deliveryPageSize}
+          readStatus={deliveryReadStatus}
           records={deliveryRecords}
+          refreshing={recordsFetching}
+          sourceType={deliverySourceType}
           total={deliveryTotal}
         />
       </Modal>
@@ -432,48 +499,118 @@ export function AlertChannels() {
 }
 
 function DeliveryRecordsTable({
+  channelType,
+  deliveryStatus,
+  keyword,
   loading,
+  onChannelTypeChange,
+  onDeliveryStatusChange,
+  onKeywordChange,
   onPageChange,
   onPageSizeChange,
+  onReadStatusChange,
+  onRefresh,
+  onSourceTypeChange,
   page,
   pageCount,
   pageSize,
+  readStatus,
   records,
+  refreshing,
+  sourceType,
   total,
 }: {
+  channelType: string;
+  deliveryStatus: string;
+  keyword: string;
   loading: boolean;
+  onChannelTypeChange: (value: string) => void;
+  onDeliveryStatusChange: (value: string) => void;
+  onKeywordChange: (value: string) => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
+  onReadStatusChange: (value: string) => void;
+  onRefresh: () => void;
+  onSourceTypeChange: (value: string) => void;
   page: number;
   pageCount: number;
   pageSize: number;
+  readStatus: string;
   records: NotificationRecordResponse[];
+  refreshing: boolean;
+  sourceType: string;
   total: number;
 }) {
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="relative w-full max-w-sm">
+          <span className="sr-only">搜索投递记录</span>
+          <input
+            value={keyword}
+            onChange={(event) => onKeywordChange(event.target.value)}
+            placeholder="搜索标题、内容、渠道或来源"
+            className="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
+          />
+        </label>
+        <Tooltip content="刷新">
+          <Button type="button" size="icon" variant="secondary" onClick={onRefresh} disabled={refreshing} aria-label="刷新投递记录">
+            {refreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+          </Button>
+        </Tooltip>
+      </div>
       <div className="max-h-[62vh] overflow-auto rounded-lg border border-border-subtle">
-        <table className="w-full border-collapse text-left text-sm">
+        <table className="w-full min-w-[1120px] table-fixed border-collapse text-left text-sm">
           <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
             <tr>
-              <th className="w-[170px] px-5 py-3 font-semibold">时间</th>
-              <th className="w-[180px] px-5 py-3 font-semibold">渠道</th>
-              <th className="w-[110px] px-5 py-3 font-semibold">类型</th>
-              <th className="w-[110px] px-5 py-3 font-semibold">状态</th>
+              <th className="w-[150px] px-5 py-3 font-semibold">时间</th>
+              <th className="w-[160px] px-5 py-3 font-semibold">渠道</th>
+              <th className="w-[125px] px-5 py-3 font-semibold">
+                <ColumnFilterHeader
+                  activeValue={channelType}
+                  label="类型"
+                  onChange={onChannelTypeChange}
+                  options={DELIVERY_CHANNEL_TYPE_OPTIONS}
+                />
+              </th>
+              <th className="w-[220px] px-5 py-3 font-semibold">
+                <ColumnFilterHeader
+                  activeValue={sourceType}
+                  label="来源"
+                  onChange={onSourceTypeChange}
+                  options={DELIVERY_SOURCE_TYPE_OPTIONS}
+                />
+              </th>
+              <th className="w-[125px] px-5 py-3 font-semibold">
+                <ColumnFilterHeader
+                  activeValue={deliveryStatus}
+                  label="状态"
+                  onChange={onDeliveryStatusChange}
+                  options={DELIVERY_STATUS_OPTIONS}
+                />
+              </th>
+              <th className="w-[100px] px-5 py-3 font-semibold">
+                <ColumnFilterHeader
+                  activeValue={readStatus}
+                  label="阅读"
+                  onChange={onReadStatusChange}
+                  options={DELIVERY_READ_STATUS_OPTIONS}
+                />
+              </th>
               <th className="px-5 py-3 font-semibold">内容</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle bg-white">
             {loading ? (
               <tr>
-                <td className="px-5 py-10 text-center text-sm font-medium text-slate-400" colSpan={5}>
+                <td className="px-5 py-10 text-center text-sm font-medium text-slate-400" colSpan={7}>
                   <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                 </td>
               </tr>
             ) : records.length ? (
               records.map((record) => <DeliveryRecordRow key={record.id} record={record} />)
             ) : (
-              <TableEmpty colSpan={5} message="暂无告警投递记录" />
+              <TableEmpty colSpan={7} message="暂无告警投递记录" />
             )}
           </tbody>
         </table>
@@ -494,7 +631,7 @@ function DeliveryRecordsTable({
 }
 
 function DeliveryRecordRow({ record }: { record: NotificationRecordResponse }) {
-  const statusMeta = deliveryStatusMeta(record.deliveryStatus, record.channelType);
+  const statusMeta = deliveryStatusMeta(record.deliveryStatus);
   const statusBadge = (
     <Badge tone={statusMeta.tone} className="text-[10px]">
       {statusMeta.label}
@@ -513,11 +650,20 @@ function DeliveryRecordRow({ record }: { record: NotificationRecordResponse }) {
         <Badge className="text-[10px]">{channelTypeLabel(record.channelType)}</Badge>
       </td>
       <td className="px-5 py-3">
+        <div className="truncate text-xs font-bold text-slate-800">{sourceTypeLabel(record.sourceType)}</div>
+        <div className="mt-0.5 truncate text-[11px] font-medium text-slate-500">{record.sourceName || '-'}</div>
+      </td>
+      <td className="px-5 py-3">
         {record.deliveryStatus === 'FAILED' && record.deliveryError ? (
           <Tooltip content={record.deliveryError}>
             {statusBadge}
           </Tooltip>
         ) : statusBadge}
+      </td>
+      <td className="px-5 py-3">
+        <Badge tone={record.readAt ? 'neutral' : 'warning'} className="text-[10px]">
+          {record.readAt ? '已读' : '未读'}
+        </Badge>
       </td>
       <td className="px-5 py-3">
         <div className="line-clamp-1 text-xs font-bold text-slate-800">{record.title || '-'}</div>

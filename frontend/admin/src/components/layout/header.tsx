@@ -75,15 +75,12 @@ function buildNotificationPage(
   };
 }
 
-function deliveryStatusMeta(status?: string, channelType?: string) {
+function deliveryStatusMeta(status?: string) {
   if (status === 'FAILED') {
     return { label: '发送失败', tone: 'danger' as const };
   }
   if (status === 'PENDING') {
     return { label: '发送中', tone: 'warning' as const };
-  }
-  if (channelType === 'inapp') {
-    return { label: '已记录', tone: 'info' as const };
   }
   return { label: '发送成功', tone: 'success' as const };
 }
@@ -365,7 +362,7 @@ export function Header() {
                           {notifications.map((item) => {
                             const record = item;
                             const unread = !record.readAt;
-                            const deliveryMeta = deliveryStatusMeta(record.deliveryStatus, record.channelType);
+                            const deliveryMeta = deliveryStatusMeta(record.deliveryStatus);
                             const deliveryBadge = (
                               <Badge tone={deliveryMeta.tone} className="shrink-0 px-1.5 py-0 text-[10px] leading-4">
                                 {deliveryMeta.label}

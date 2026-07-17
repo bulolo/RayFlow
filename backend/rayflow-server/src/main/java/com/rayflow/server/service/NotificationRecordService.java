@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
@@ -50,9 +51,17 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
                 .toList();
     }
 
-    public IPage<NotificationRecordResponse> pageCurrentTenantRecords(Page<NotificationRecord> page) {
+    public IPage<NotificationRecordResponse> pageCurrentTenantRecords(
+            Page<NotificationRecord> page,
+            String keyword,
+            String channelType,
+            String sourceType,
+            String deliveryStatus,
+            String readStatus) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        return buildTenantRecordQuery(tenantId)
+        LambdaQueryChainWrapper<NotificationRecord> query = buildTenantRecordQuery(tenantId);
+        applyRecordFilters(query, keyword, channelType, sourceType, deliveryStatus, readStatus);
+        return query
                 .page(page)
                 .convert(NotificationRecordResponse::from);
     }
@@ -104,17 +113,42 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
     }
 
     public void recordInApp(NotificationChannel channel, String title, String content) {
-        NotificationRecord record = createDeliveryRecord(channel, title, content, "SUCCESS", null);
+        recordInApp(channel, title, content, null, null, null);
+    }
+
+    public void recordInApp(
+            NotificationChannel channel,
+            String title,
+            String content,
+            String sourceType,
+            Long sourceId,
+            String sourceName) {
+        NotificationRecord record = createDeliveryRecord(channel, title, content, "SUCCESS", null, sourceType, sourceId, sourceName);
         broadcast(record);
     }
 
     public NotificationRecord createDeliveryRecord(NotificationChannel channel, String title, String content, String status, String error) {
+        return createDeliveryRecord(channel, title, content, status, error, null, null, null);
+    }
+
+    public NotificationRecord createDeliveryRecord(
+            NotificationChannel channel,
+            String title,
+            String content,
+            String status,
+            String error,
+            String sourceType,
+            Long sourceId,
+            String sourceName) {
         NotificationRecord record = new NotificationRecord();
         record.setTitle(title);
         record.setContent(content);
         record.setChannelId(channel.getId());
         record.setChannelName(channel.getName());
         record.setChannelType(channel.getType());
+        record.setSourceType(sourceType);
+        record.setSourceId(sourceId);
+        record.setSourceName(sourceName);
         record.setDeliveryStatus(status);
         record.setDeliveryError(abbreviate(error, 4000));
         record.setTenantId(channel.getTenantId());
@@ -144,6 +178,36 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
         return lambdaQuery()
                 .eq(NotificationRecord::getTenantId, tenantId)
                 .orderByDesc(NotificationRecord::getCreatedAt);
+    }
+
+    private void applyRecordFilters(
+            LambdaQueryChainWrapper<NotificationRecord> query,
+            String keyword,
+            String channelType,
+            String sourceType,
+            String deliveryStatus,
+            String readStatus) {
+        String normalizedKeyword = trimToNull(keyword);
+        if (StringUtils.hasText(normalizedKeyword)) {
+            query.and(wrapper -> wrapper
+                    .like(NotificationRecord::getTitle, normalizedKeyword)
+                    .or()
+                    .like(NotificationRecord::getContent, normalizedKeyword)
+                    .or()
+                    .like(NotificationRecord::getChannelName, normalizedKeyword)
+                    .or()
+                    .like(NotificationRecord::getSourceName, normalizedKeyword)
+                    .or()
+                    .like(NotificationRecord::getDeliveryError, normalizedKeyword));
+        }
+        query.eq(StringUtils.hasText(trimToNull(channelType)), NotificationRecord::getChannelType, trimToNull(channelType));
+        query.eq(StringUtils.hasText(trimToNull(sourceType)), NotificationRecord::getSourceType, trimToNull(sourceType));
+        query.eq(StringUtils.hasText(trimToNull(deliveryStatus)), NotificationRecord::getDeliveryStatus, trimToNull(deliveryStatus));
+        if ("unread".equalsIgnoreCase(trimToNull(readStatus))) {
+            query.isNull(NotificationRecord::getReadAt);
+        } else if ("read".equalsIgnoreCase(trimToNull(readStatus))) {
+            query.isNotNull(NotificationRecord::getReadAt);
+        }
     }
 
     private void broadcast(NotificationRecord record) {
@@ -180,5 +244,9 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
             return value;
         }
         return value.substring(0, maxLength);
+    }
+
+    private static String trimToNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
     }
 }

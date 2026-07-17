@@ -229,6 +229,10 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
      * 发送特定渠道的告警消息
      */
     public void sendAlert(Long channelId, String title, String content) {
+        sendAlert(channelId, title, content, null, null, null);
+    }
+
+    public void sendAlert(Long channelId, String title, String content, String sourceType, Long sourceId, String sourceName) {
         if (channelId == null) {
             return;
         }
@@ -242,15 +246,19 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
             return;
         }
         try {
-            sendNotification(channel, title, content);
+            sendNotification(channel, title, content, sourceType, sourceId, sourceName);
         } catch (Exception e) {
             log.error("Failed to send alert to channel id={}, name={}: {}", channel.getId(), channel.getName(), e.getMessage());
         }
     }
 
     private void sendNotification(NotificationChannel channel, String title, String content) throws Exception {
+        sendNotification(channel, title, content, null, null, null);
+    }
+
+    private void sendNotification(NotificationChannel channel, String title, String content, String sourceType, Long sourceId, String sourceName) throws Exception {
         Map<String, String> config = readConfig(channel.getConfigJson());
-        notificationDeliveryService.sendNotification(channel, config, title, content);
+        notificationDeliveryService.sendNotification(channel, config, title, content, sourceType, sourceId, sourceName);
     }
 
     private static String normalizeKeyword(String keyword) {

@@ -36,7 +36,13 @@ public class FlinkJobAlertService {
                 return;
             }
             try {
-                notificationChannelService.sendAlert(job.getAlertChannelId(), title, content);
+                notificationChannelService.sendAlert(
+                        job.getAlertChannelId(),
+                        title,
+                        content,
+                        "FLINK_JOB",
+                        job.getId(),
+                        job.getJobName());
             } catch (Exception e) {
                 log.error("[FlinkJobAlertService] failed to send job alert: jobId={}, channelId={}, status={}, error={}",
                         job.getId(), job.getAlertChannelId(), currentStatus, e.getMessage());

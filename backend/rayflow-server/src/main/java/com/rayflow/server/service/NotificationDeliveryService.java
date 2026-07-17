@@ -35,10 +35,10 @@ public class NotificationDeliveryService {
         String title = "[RayFlow] 通知渠道测试";
         String content = "这是一条 RayFlow 通知渠道测试消息。";
         if ("inapp".equals(channel.getType())) {
-            notificationRecordService.recordInApp(channel, title, content);
+            notificationRecordService.recordInApp(channel, title, content, "CHANNEL_TEST", channel.getId(), channel.getName());
             return true;
         }
-        NotificationRecord record = notificationRecordService.createDeliveryRecord(channel, title, content, "PENDING", null);
+        NotificationRecord record = notificationRecordService.createDeliveryRecord(channel, title, content, "PENDING", null, "CHANNEL_TEST", channel.getId(), channel.getName());
         String webhookUrl = config.get("webhook_url");
         if (!StringUtils.hasText(webhookUrl)) {
             notificationRecordService.markDeliveryFailed(record, "Webhook 地址不能为空");
@@ -69,12 +69,23 @@ public class NotificationDeliveryService {
             Map<String, String> config,
             String title,
             String content) throws Exception {
+        sendNotification(channel, config, title, content, null, null, null);
+    }
+
+    public void sendNotification(
+            NotificationChannel channel,
+            Map<String, String> config,
+            String title,
+            String content,
+            String sourceType,
+            Long sourceId,
+            String sourceName) throws Exception {
         if ("inapp".equals(channel.getType())) {
-            notificationRecordService.recordInApp(channel, title, content);
+            notificationRecordService.recordInApp(channel, title, content, sourceType, sourceId, sourceName);
             log.info("[InApp Notification] {}: {}", title, content);
             return;
         }
-        NotificationRecord record = notificationRecordService.createDeliveryRecord(channel, title, content, "PENDING", null);
+        NotificationRecord record = notificationRecordService.createDeliveryRecord(channel, title, content, "PENDING", null, sourceType, sourceId, sourceName);
         String webhookUrl = config.get("webhook_url");
         if (!StringUtils.hasText(webhookUrl)) {
             String error = "Webhook URL is empty for channel id=" + channel.getId();

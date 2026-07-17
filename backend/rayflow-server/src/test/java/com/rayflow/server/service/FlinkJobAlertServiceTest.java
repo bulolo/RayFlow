@@ -22,7 +22,13 @@ class FlinkJobAlertServiceTest {
 
         service.notifyStatusChange(job, "RUNNING", "FAILED", "flink-1", "boom");
 
-        verify(notificationChannelService).sendAlert(eq(12L), contains("运行失败告警"), contains("boom"));
+        verify(notificationChannelService).sendAlert(
+                eq(12L),
+                contains("运行失败告警"),
+                contains("boom"),
+                eq("FLINK_JOB"),
+                eq(99L),
+                eq("orders"));
     }
 
     @Test
@@ -33,14 +39,26 @@ class FlinkJobAlertServiceTest {
 
         service.notifyStatusChange(job, "RUNNING", "FAILED", "flink-1");
 
-        verify(notificationChannelService, never()).sendAlert(eq(12L), contains("运行失败告警"), contains("作业 ID"));
+        verify(notificationChannelService, never()).sendAlert(
+                eq(12L),
+                contains("运行失败告警"),
+                contains("作业 ID"),
+                eq("FLINK_JOB"),
+                eq(99L),
+                eq("orders"));
     }
 
     @Test
     void skipsWhenNoJobChannelConfigured() {
         service.notifyStatusChange(job(), "SUBMITTING", "FAILED", null);
 
-        verify(notificationChannelService, never()).sendAlert(eq(12L), contains("运行失败告警"), contains("作业 ID"));
+        verify(notificationChannelService, never()).sendAlert(
+                eq(12L),
+                contains("运行失败告警"),
+                contains("作业 ID"),
+                eq("FLINK_JOB"),
+                eq(99L),
+                eq("orders"));
     }
 
     private static FlinkJob job() {

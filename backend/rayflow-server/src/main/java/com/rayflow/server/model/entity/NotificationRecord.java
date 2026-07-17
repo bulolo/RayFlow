@@ -27,6 +27,12 @@ public class NotificationRecord {
 
     private String channelType;
 
+    private String sourceType;
+
+    private Long sourceId;
+
+    private String sourceName;
+
     private String deliveryStatus;
 
     private String deliveryError;

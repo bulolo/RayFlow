@@ -841,6 +841,9 @@ export interface NotificationRecordResponse {
   channelId?: number;
   channelName?: string;
   channelType?: string;
+  sourceType?: string;
+  sourceId?: number;
+  sourceName?: string;
   deliveryStatus?: string;
   deliveryError?: string;
   readAt?: string;
@@ -2804,6 +2807,11 @@ export type ListNotificationRecordsParams = {
 isPager?: number;
 page?: number;
 size?: number;
+keyword?: string;
+channelType?: string;
+sourceType?: string;
+deliveryStatus?: string;
+readStatus?: string;
 };
 
 export type ListNotificationRecords400 = { [key: string]: unknown };
