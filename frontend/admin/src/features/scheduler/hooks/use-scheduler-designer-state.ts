@@ -87,6 +87,7 @@ export function useSchedulerDesignerState({
         id: String(Date.now()),
         flinkJobId: job.id,
         jobName: job.name,
+        jobDescription: job.desc,
         type: job.type as WorkflowNode['type'],
         status: 'IDLE',
         duration: '-',

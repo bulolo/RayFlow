@@ -87,7 +87,11 @@ export function SchedulerWorkspace() {
   const channelsQuery = useListNotificationChannels();
   const channelsList = channelsQuery.data?.list ?? [];
   const flinkJobsQuery = useListFlinkJobs({ isPager: 0, page: 1, size: 100 });
-  const atomicJobs = (flinkJobsQuery.data?.list ?? []).map(toAtomicJob).filter((job): job is NonNullable<typeof job> => Boolean(job));
+  const atomicJobs = useMemo(
+    () => (flinkJobsQuery.data?.list ?? []).map(toAtomicJob).filter((job): job is NonNullable<typeof job> => Boolean(job)),
+    [flinkJobsQuery.data?.list],
+  );
+  const atomicJobById = useMemo(() => new Map(atomicJobs.map((job) => [job.id, job])), [atomicJobs]);
   const updateDefinitionMutation = useUpdateSchedulerWorkflowDefinition();
   const runWorkflowMutation = useRunSchedulerWorkflow();
   const cancelExecutionMutation = useCancelSchedulerExecution();
@@ -840,7 +844,10 @@ export function SchedulerWorkspace() {
           }}
           onDragStartFromPool={handleDragStartFromPool}
           onNodeConfigOpen={(node) => {
-            setNodeToConfig({ ...node });
+            setNodeToConfig({
+              ...node,
+              jobDescription: node.jobDescription ?? atomicJobById.get(node.flinkJobId)?.desc,
+            });
             setNodeConfigModalOpen(true);
           }}
           onNodeMouseDown={handleNodeMouseDown}

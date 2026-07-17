@@ -22,7 +22,7 @@ import type {
 
 const workflowSkeletonRows = Array.from({ length: 7 });
 const workflowNodeWidth = 256;
-const workflowNodeHeight = 148;
+const workflowNodeHeight = 164;
 const workflowNodeAnchorY = 62;
 const defaultNodeMaxRetries = 0;
 const defaultNodeRetryInterval = 60;
@@ -412,6 +412,9 @@ export function WorkflowDesignerView({
 }) {
   const logViewportRef = useRef<HTMLDivElement>(null);
   const [jobKeyword, setJobKeyword] = useState('');
+  const jobDescriptionById = useMemo(() => {
+    return new Map(atomicJobs.map((job) => [job.id, job.desc]));
+  }, [atomicJobs]);
   const filteredAtomicJobs = useMemo(() => {
     const keyword = jobKeyword.trim().toLowerCase();
     if (!keyword) return atomicJobs;
@@ -529,6 +532,7 @@ export function WorkflowDesignerView({
                     ? '节点依赖已存在，需先删除连接后再重新连接'
                     : '作为子依赖节点 (输入端)';
                 const outputAnchorTitle = hasOutgoingEdge ? '输出端已连接，需先删除现有连线' : '拉出连接线 (输出端)';
+                const jobDescription = node.jobDescription ?? jobDescriptionById.get(node.flinkJobId) ?? '';
                 const runtimeBadges = nodeRuntimeBadges(node);
 
                 return (
@@ -536,12 +540,12 @@ export function WorkflowDesignerView({
                   key={node.id}
                   style={{ left: `${node.x}px`, top: `${node.y}px` }}
                   onDoubleClick={() => !isRunning && onNodeConfigOpen(node)}
-                  className={`group absolute z-10 flex min-h-[148px] w-64 cursor-pointer flex-col gap-2.5 rounded-xl border bg-white p-3.5 shadow-sm transition-all select-none ${!node.executionEnabled ? 'border-dashed border-slate-300 bg-slate-50 opacity-75' : node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'}`}
+                  className={`group absolute z-10 flex min-h-[164px] w-64 cursor-pointer flex-col gap-2.5 rounded-xl border bg-white p-3.5 shadow-sm transition-all select-none ${!node.executionEnabled ? 'border-dashed border-amber-300 bg-amber-50/45 opacity-90' : node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'}`}
                   title={node.executionEnabled ? '双击配置节点级调度属性' : '此节点已禁止执行，运行时会自动跳过'}
                 >
                   <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-start justify-between gap-3 border-b border-border-subtle pb-2 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${!node.executionEnabled ? 'bg-slate-200 text-slate-500' : node.status === 'SUCCESS' ? 'bg-emerald-100 text-emerald-700' : node.status === 'RUNNING' ? 'bg-amber-100 text-amber-700' : node.status === 'FAILED' ? 'bg-rose-100 text-rose-700' : 'bg-zinc-100 text-muted-foreground'}`} title={node.id}>{node.executionEnabled ? '节点' : '禁用'}</span>
+                      <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.executionEnabled ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-200'}`} title={node.id}>{node.executionEnabled ? '节点' : '禁用'}</span>
                       <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
                     </div>
                     <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.status === 'SUCCESS' ? 'bg-emerald-50 text-emerald-600' : node.status === 'RUNNING' ? 'bg-amber-50 text-amber-600' : node.status === 'FAILED' ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-muted-foreground/70'}`}>
@@ -552,7 +556,14 @@ export function WorkflowDesignerView({
                     </span>
                   </div>
                   <div className="flex min-h-0 flex-1 flex-col gap-2">
-                    <span className="line-clamp-2 min-h-10 break-words text-sm font-bold leading-5 text-foreground" title={node.jobName}>{node.jobName}</span>
+                    <div className={jobDescription ? 'min-h-[58px]' : 'min-h-10'}>
+                      <div className="truncate text-sm font-bold leading-5 text-foreground" title={node.jobName}>{node.jobName}</div>
+                      {jobDescription ? (
+                        <div className="mt-1 line-clamp-2 break-words text-xs font-medium leading-[18px] text-muted-foreground" title={jobDescription}>
+                          {jobDescription}
+                        </div>
+                      ) : null}
+                    </div>
                     {runtimeBadges.length > 0 ? (
                       <div className="flex flex-wrap gap-1">
                         {runtimeBadges.map((badge) => (

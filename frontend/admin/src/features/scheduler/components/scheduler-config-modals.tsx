@@ -348,7 +348,15 @@ export function NodeConfigModal({
       bodyClassName="p-6"
     >
       <div className="space-y-4">
-          <Field label="原子作业名称" value={node.jobName} disabled />
+          <div className="rounded-lg border border-border-subtle bg-slate-50/60 p-3">
+            <div className="text-xs font-semibold text-muted-foreground">原子作业</div>
+            <div className="mt-1 break-words text-sm font-bold text-foreground">{node.jobName}</div>
+            {node.jobDescription ? (
+              <div className="mt-1.5 line-clamp-2 break-words text-xs font-medium leading-5 text-muted-foreground" title={node.jobDescription}>
+                {node.jobDescription}
+              </div>
+            ) : null}
+          </div>
           <div>
             <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">节点执行状态</span>
             <Select
