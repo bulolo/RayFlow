@@ -139,6 +139,14 @@ export function connectionStatusLabel(status?: string) {
   return status || '未知';
 }
 
+export function flinkJarResourceStatusLabel(status?: string) {
+  if (status === 'ACTIVE') return '可用';
+  if (status === 'INACTIVE') return '停用';
+  if (status === 'UNREACHABLE') return '不可用';
+  if (status === 'UNTESTED') return '未测试';
+  return status || '未知';
+}
+
 export function extractVersionFromImageTag(image: string | undefined): string | null {
   if (!image?.trim()) return null;
   const colonIndex = image.lastIndexOf(':');

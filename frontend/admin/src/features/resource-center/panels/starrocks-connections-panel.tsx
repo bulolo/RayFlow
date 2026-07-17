@@ -1,6 +1,6 @@
 'use client';
 
-import { type MouseEvent as ReactMouseEvent, useMemo, useState } from 'react';
+import { type MouseEvent as ReactMouseEvent, useCallback, useMemo, useState } from 'react';
 import { Activity, ChevronDown, ChevronRight, Columns3, Database, DatabaseZap, Eye, FileClock, FileText, Layers3, Pencil, Play, RefreshCw, Search, Table2, Trash2 } from 'lucide-react';
 import {
   type StarRocksConnectionRequest,
@@ -27,6 +27,7 @@ import { ResourceActionButton } from '@/features/resource-center/components/reso
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
 import { ResourceDefinitionCard } from '@/features/resource-center/components/resource-definition-card';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
+import { useAutoCheckUntestedConnections } from '@/features/resource-center/hooks/use-auto-check-untested-connections';
 import { StarRocksSqlCommandPanel } from '@/features/resource-center/components/starrocks-operation-ui';
 import { StarRocksObjectOperationsPanel } from '@/features/resource-center/components/starrocks-object-operations';
 import {
@@ -75,6 +76,16 @@ export function StarRocksConnectionsPanel() {
   const selectedConnection = paginatedRows.find((row) => row.id === selectedId) ?? paginatedRows[0];
   const saving = createConnection.isPending || updateConnection.isPending || deleteConnection.isPending || checkConnection.isPending;
   const initialLoading = !starrocks.data && (starrocks.isLoading || starrocks.isFetching);
+  const autoCheckConnection = useCallback(async (connection: StarRocksConnectionResponse) => {
+    if (!connection.id) return;
+    await checkConnection.mutateAsync({ id: connection.id });
+  }, [checkConnection]);
+  useAutoCheckUntestedConnections({
+    enabled: !initialLoading,
+    items: rows,
+    onCheck: autoCheckConnection,
+    onRefetch: starrocks.refetch,
+  });
 
   function resetForm() {
     setForm(emptyStarRocksForm);

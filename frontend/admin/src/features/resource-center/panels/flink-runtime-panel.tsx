@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { yaml } from '@codemirror/lang-yaml';
 import { EditorView } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
@@ -18,6 +18,7 @@ import { TablePagination } from '@/components/data-display/table-shell';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
+import { useAutoCheckUntestedConnections } from '@/features/resource-center/hooks/use-auto-check-untested-connections';
 import {
   connectionStatusLabel,
   emptyFlinkRuntimeForm,
@@ -102,6 +103,16 @@ export function FlinkRuntimePanel() {
   const checking = checkFlinkRuntime.isPending || runtimeSettings.runtimes.isFetching;
   const mutating = createFlinkRuntime.isPending || updateFlinkRuntime.isPending || deleteFlinkRuntime.isPending;
   const initialLoading = hasToken && !runtimeSettings.runtimes.data && (runtimeSettings.runtimes.isLoading || runtimeSettings.runtimes.isFetching);
+  const autoCheckRuntime = useCallback(async (runtime: FlinkRuntimeResponse) => {
+    if (!runtime.id) return;
+    await checkFlinkRuntime.mutateAsync({ id: runtime.id });
+  }, [checkFlinkRuntime]);
+  useAutoCheckUntestedConnections({
+    enabled: hasToken && canManage && !initialLoading,
+    items: runtimes,
+    onCheck: autoCheckRuntime,
+    onRefetch: runtimeSettings.runtimes.refetch,
+  });
 
   async function handleCheckRuntime(cluster: FlinkRuntimeResponse) {
     if (!cluster.id) return;

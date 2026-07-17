@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { Activity, ChevronLeft, Columns3, Database, Eye, File, FileText, Folder, FolderTree, History, Pencil, RefreshCw, Search, Table2, Trash2 } from 'lucide-react';
 import {
   type PaimonCatalogResponse,
@@ -31,6 +31,7 @@ import { ResourceActionButton } from '@/features/resource-center/components/reso
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
 import { ResourceDefinitionCard } from '@/features/resource-center/components/resource-definition-card';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
+import { useAutoCheckUntestedConnections } from '@/features/resource-center/hooks/use-auto-check-untested-connections';
 import {
   type PaimonCatalogFormState,
   connectionStatusLabel,
@@ -82,6 +83,16 @@ export function PaimonConnectionsPanel() {
   const selectedCatalog = paginatedRows.find((row) => row.id === selectedId) ?? paginatedRows[0];
   const saving = createCatalog.isPending || updateCatalog.isPending || deleteCatalog.isPending || checkCatalog.isPending;
   const initialLoading = !paimon.data && (paimon.isLoading || paimon.isFetching);
+  const autoCheckCatalog = useCallback(async (catalog: PaimonCatalogResponse) => {
+    if (!catalog.id) return;
+    await checkCatalog.mutateAsync({ id: catalog.id });
+  }, [checkCatalog]);
+  useAutoCheckUntestedConnections({
+    enabled: !initialLoading,
+    items: rows,
+    onCheck: autoCheckCatalog,
+    onRefetch: paimon.refetch,
+  });
 
   function resetForm() {
     setForm(emptyPaimonForm);

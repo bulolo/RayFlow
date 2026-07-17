@@ -17,8 +17,8 @@ import { ConnectionStatusBadge } from '@/features/resource-center/components/con
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {
-  connectionStatusLabel,
   emptyFlinkJarForm,
+  flinkJarResourceStatusLabel,
   inferJarResourceName,
   inferJarResourceVersion,
   normalizeFlinkJarForm,
@@ -248,7 +248,7 @@ export function FlinkJarResourcesPanel() {
                     <span className="min-w-0 break-words text-slate-600">{row.compatibleFlinkVersion}</span>
                     <span className="min-w-0 break-words text-slate-600">{flinkJarUsageLabel(row.loadTarget)}</span>
                     <span className="min-w-0 break-all text-slate-600">{row.storageUri}</span>
-                    <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
+                    <span className="text-right"><ConnectionStatusBadge status={flinkJarResourceStatusLabel(row.status)} /></span>
                     <span className="flex justify-end gap-2">
                       <ResourceActionButton
                         disabled={row.resourceScope === 'PLATFORM'}
