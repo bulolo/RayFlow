@@ -335,6 +335,7 @@ CREATE TABLE IF NOT EXISTS rf_scheduler_workflow_node (
     retry_interval      INT          NOT NULL DEFAULT 60,
     timeout_minutes     INT          NOT NULL DEFAULT 0,
     on_timeout          VARCHAR(32)  NOT NULL DEFAULT 'ALARM_ONLY',
+    execution_enabled   BOOLEAN      NOT NULL DEFAULT TRUE,
     position_x          INT          NOT NULL DEFAULT 40,
     position_y          INT          NOT NULL DEFAULT 80,
     tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
@@ -508,6 +509,9 @@ CREATE INDEX IF NOT EXISTS idx_notification_record_tenant ON rf_notification_rec
 CREATE INDEX IF NOT EXISTS idx_variable_tenant ON rf_variable(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_workflow_tenant ON rf_scheduler_workflow(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_workflow_status ON rf_scheduler_workflow(status);
+CREATE INDEX IF NOT EXISTS idx_scheduler_workflow_schedule_due
+    ON rf_scheduler_workflow(status, next_run_time)
+    WHERE deleted = 0 AND cron IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_scheduler_node_workflow ON rf_scheduler_workflow_node(workflow_id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_edge_workflow ON rf_scheduler_workflow_edge(workflow_id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_variable_workflow ON rf_scheduler_workflow_variable(workflow_id);
