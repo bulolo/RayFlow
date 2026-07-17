@@ -604,7 +604,7 @@ export function WorkflowDesignerView({
           <div className="flex items-center justify-between border-t border-border-subtle bg-zinc-50/50 px-6 py-2 text-xs font-semibold text-muted-foreground select-none">
             <span className="flex items-center gap-1">
               <AlertCircle className="h-3.5 w-3.5 shrink-0 text-primary" />
-              运行说明：「运行草稿」会先保存当前编排再提交；「运行发布版本」使用最新发布快照，定时调度也按发布版本执行。禁止执行的节点会在运行时自动跳过。
+              运行说明：「保存草稿」只更新当前编排；「发布版本」生成生产快照；「运行草稿」会先保存再提交，定时调度和「运行发布版本」使用最新发布快照。禁止执行的节点会在运行时自动跳过。
             </span>
           </div>
         </div>

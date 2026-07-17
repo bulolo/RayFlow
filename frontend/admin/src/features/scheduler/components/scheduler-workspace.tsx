@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Calendar, Clock, History, RefreshCw, Save, Terminal, X } from 'lucide-react';
+import { Calendar, ChevronDown, Clock, History, Play, RefreshCw, Rocket, Save, Terminal, X } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -100,17 +100,30 @@ export function SchedulerWorkspace() {
   const [executionLogsLoading, setExecutionLogsLoading] = useState(false);
   const [executionDetailsLoading, setExecutionDetailsLoading] = useState(false);
   const [executionDetailsError, setExecutionDetailsError] = useState<string | undefined>();
+  const [runMenuOpen, setRunMenuOpen] = useState(false);
   const pollTokenRef = useRef(0);
   const selectedExecutionIdRef = useRef<number | null>(null);
   const executionLogsOpenRef = useRef(false);
   const loadingDesignerWorkflowIdRef = useRef<number | null>(null);
   const loadedDesignerWorkflowIdRef = useRef<number | null>(null);
+  const runMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return () => {
       pollTokenRef.current += 1;
     };
   }, []);
+
+  useEffect(() => {
+    if (!runMenuOpen) return;
+    const closeRunMenu = (event: MouseEvent) => {
+      if (!runMenuRef.current?.contains(event.target as Node)) {
+        setRunMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', closeRunMenu);
+    return () => document.removeEventListener('mousedown', closeRunMenu);
+  }, [runMenuOpen]);
 
   const showToast = useCallback((message: string) => toast(message), []);
 
@@ -435,10 +448,12 @@ export function SchedulerWorkspace() {
   }
 
   async function runWorkflowFromList(workflow: Workflow) {
+    setRunMenuOpen(false);
     await submitWorkflowRun(workflow, RUN_MODE_PUBLISHED);
   }
 
   async function runDraftWorkflow() {
+    setRunMenuOpen(false);
     if (designerNodes.length === 0) {
       showToast('当前工作流没有节点，无法运行');
       return;
@@ -450,6 +465,7 @@ export function SchedulerWorkspace() {
   }
 
   async function runPublishedWorkflow() {
+    setRunMenuOpen(false);
     if (!selectedWorkflow) return;
     const execution = await submitWorkflowRun(selectedWorkflow, RUN_MODE_PUBLISHED);
     if (execution) handleStartRun(execution);
@@ -614,27 +630,42 @@ export function SchedulerWorkspace() {
                 <X className="h-3.5 w-3.5" />
                 取消运行
               </Button>
-              <Button
-                onClick={() => void runDraftWorkflow()}
-                disabled={isRunning || runWorkflowMutation.isPending}
-                size="sm"
-                className="bg-amber-600 border-amber-700 text-white hover:bg-amber-500 active:scale-95 transition-all disabled:opacity-50"
-                title="保存当前编排后按草稿运行"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${isRunning || runWorkflowMutation.isPending ? 'animate-spin' : ''}`} />
-                {runWorkflowMutation.isPending ? '运行中' : '运行草稿'}
-              </Button>
-              <Button
-                onClick={() => void runPublishedWorkflow()}
-                disabled={isRunning || runWorkflowMutation.isPending}
-                variant="secondary"
-                size="sm"
-                className="active:scale-95 transition-all"
-                title={selectedWorkflow.latestVersion ? `运行最新发布版本 ${selectedWorkflow.latestVersion}` : '运行最新发布版本'}
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${isRunning || runWorkflowMutation.isPending ? 'animate-spin' : ''}`} />
-                运行发布版本
-              </Button>
+              <div ref={runMenuRef} className="relative">
+                <Button
+                  onClick={() => setRunMenuOpen((open) => !open)}
+                  disabled={isRunning || runWorkflowMutation.isPending}
+                  size="sm"
+                  className="bg-amber-600 border-amber-700 text-white hover:bg-amber-500 active:scale-95 transition-all disabled:opacity-50"
+                  title="选择运行草稿或发布版本"
+                  aria-expanded={runMenuOpen}
+                >
+                  {runWorkflowMutation.isPending ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                  {runWorkflowMutation.isPending ? '运行中' : '运行'}
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </Button>
+                {runMenuOpen ? (
+                  <div className="absolute right-0 z-50 mt-1 w-44 overflow-hidden rounded-lg border border-border bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.12)]">
+                    <button
+                      type="button"
+                      onClick={() => void runDraftWorkflow()}
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-amber-50 hover:text-amber-700"
+                      title="保存当前编排后按草稿运行"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      运行草稿
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void runPublishedWorkflow()}
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-primary"
+                      title={selectedWorkflow.latestVersion ? `运行最新发布版本 ${selectedWorkflow.latestVersion}` : '运行最新发布版本'}
+                    >
+                      <Rocket className="h-3.5 w-3.5" />
+                      运行发布版本
+                    </button>
+                  </div>
+                ) : null}
+              </div>
               <Button
                 onClick={() => {
                   if (selectedWorkflow) void openWorkflowExecutionLogs(selectedWorkflow);
@@ -650,14 +681,24 @@ export function SchedulerWorkspace() {
                 variant="primary"
                 size="sm"
                 className="active:scale-95 transition-all"
+                onClick={() => void saveCurrentDefinition()}
+                disabled={isRunning || updateDefinitionMutation.isPending}
+              >
+                <Save className="h-3.5 w-3.5" />
+                保存草稿
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                className="active:scale-95 transition-all"
                 onClick={async () => {
                   const saved = await saveCurrentDefinition();
                   if (saved) handleSaveClick();
                 }}
                 disabled={isRunning || updateDefinitionMutation.isPending}
               >
-                <Save className="h-3.5 w-3.5" />
-                保存当前编排
+                <Rocket className="h-3.5 w-3.5" />
+                发布版本
               </Button>
             </div>
           </div>

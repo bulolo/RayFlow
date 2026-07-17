@@ -171,11 +171,6 @@ export function useSchedulerDesignerState({
     }
   };
 
-  const openWorkflowDesigner = () => {
-    setDesignerNodes([]);
-    setDesignerEdges([]);
-  };
-
   const handleRollbackSnapshot = (snapshot: VersionSnapshot) => {
     setDesignerNodes(snapshot.nodes.map((node) => ({ ...node, status: 'IDLE', duration: '-' })));
     setDesignerEdges(snapshot.edges);
@@ -197,7 +192,6 @@ export function useSchedulerDesignerState({
     isRunning,
     nodeConfigModalOpen,
     nodeToConfig,
-    openWorkflowDesigner,
     setConnectingFromId,
     setRunConsoleOpen,
     setRunLogs,

@@ -77,15 +77,15 @@ export function SaveVersionModal({
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}
-      title="保存新版本快照"
-      submitLabel="保存并创建版本"
+      title="发布工作流版本"
+      submitLabel="发布版本"
       onSubmit={onConfirm}
       size="sm"
       bodyClassName="p-6"
     >
       <div className="space-y-4">
         <p className="text-xs leading-relaxed text-muted-foreground">
-          本次保存将生成新的快照节点记录，请输入备注以记录本次工作流拓扑的修改背景。
+          本次发布将生成新的生产快照，请输入备注以记录本次工作流拓扑的修改背景。
         </p>
         <Textarea
           label="版本修改备注"
