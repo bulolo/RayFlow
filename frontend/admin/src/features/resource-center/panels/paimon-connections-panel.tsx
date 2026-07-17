@@ -629,9 +629,9 @@ function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogResponse }) 
         <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] bg-white">
           <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-3 md:flex-row md:items-center md:justify-between">
             <div className="min-w-0">
-              <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">当前表</div>
+              <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">当前 Paimon 对象</div>
               <div className="mt-1 truncate text-sm font-bold text-slate-900">
-                {resolvedDatabase && resolvedTable ? `${catalog.catalogName}.${resolvedDatabase}.${resolvedTable}` : '请选择表'}
+                {resolvedDatabase && resolvedTable ? `${catalog.catalogName}.${resolvedDatabase}.${resolvedTable}` : '请选择 Paimon 对象'}
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-1">
@@ -663,7 +663,7 @@ function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogResponse }) 
           <div className="min-h-0 overflow-auto p-5">
             {detailError ? (
               <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
-                Paimon 浏览失败：{getErrorMessage(detailError, '请检查 Paimon Catalog 配置、后端 Paimon 依赖；预览功能还需检查内置运行时 SQL Gateway')}
+                {activeDetail === 'preview' ? 'Paimon 预览失败' : 'Paimon 浏览失败'}：{getErrorMessage(detailError, '请检查 Paimon Catalog 配置、后端 Paimon 依赖；预览功能还需检查内置运行时 SQL Gateway')}
               </div>
             ) : !resolvedDatabase || !resolvedTable ? (
               <div className="flex h-full min-h-[360px] items-center justify-center text-sm font-medium text-muted-foreground">请选择左侧库表。</div>

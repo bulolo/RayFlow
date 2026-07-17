@@ -2,6 +2,7 @@ package com.rayflow.server.service;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.flink.client.FlinkErrorParser;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.config.properties.RayflowPaimonProperties;
@@ -152,13 +153,15 @@ public class PaimonCatalogPreviewService {
         long deadline = System.currentTimeMillis() + paimonProperties.browser().operationTimeoutMs();
         String status = "PENDING";
         while (System.currentTimeMillis() < deadline) {
-            status = client.getOperationStatus(sessionHandle, operationHandle);
+            FlinkSqlGatewayClient.OperationStatusDetail detail = client.getOperationStatusDetail(sessionHandle, operationHandle);
+            status = detail.status();
             if ("FINISHED".equalsIgnoreCase(status)) {
                 return;
             }
             if ("ERROR".equalsIgnoreCase(status) || "CANCELED".equalsIgnoreCase(status)
                     || "TIMEOUT".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status)) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 浏览查询执行失败，状态为: " + status);
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "Paimon 浏览查询执行失败，状态为: " + status + "，详情: " + operationFailureDetail(client, sessionHandle, operationHandle, detail.payload()));
             }
             sleepQuietly(300);
         }
@@ -169,13 +172,15 @@ public class PaimonCatalogPreviewService {
         long deadline = System.currentTimeMillis() + paimonProperties.browser().operationTimeoutMs();
         String status = "PENDING";
         while (System.currentTimeMillis() < deadline) {
-            status = client.getOperationStatus(sessionHandle, operationHandle);
+            FlinkSqlGatewayClient.OperationStatusDetail detail = client.getOperationStatusDetail(sessionHandle, operationHandle);
+            status = detail.status();
             if ("RUNNING".equalsIgnoreCase(status) || "FINISHED".equalsIgnoreCase(status)) {
                 return;
             }
             if ("ERROR".equalsIgnoreCase(status) || "CANCELED".equalsIgnoreCase(status)
                     || "TIMEOUT".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status)) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 预览查询执行失败，状态为: " + status);
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "Paimon 预览查询执行失败，状态为: " + status + "，详情: " + operationFailureDetail(client, sessionHandle, operationHandle, detail.payload()));
             }
             sleepQuietly(300);
         }
@@ -214,13 +219,15 @@ public class PaimonCatalogPreviewService {
                 token = nextToken;
                 continue;
             }
-            String status = client.getOperationStatus(sessionHandle, operationHandle);
+            FlinkSqlGatewayClient.OperationStatusDetail detail = client.getOperationStatusDetail(sessionHandle, operationHandle);
+            String status = detail.status();
             if ("FINISHED".equalsIgnoreCase(status)) {
                 break;
             }
             if ("ERROR".equalsIgnoreCase(status) || "CANCELED".equalsIgnoreCase(status)
                     || "TIMEOUT".equalsIgnoreCase(status) || "CLOSED".equalsIgnoreCase(status)) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Paimon 浏览结果读取失败，状态为: " + status);
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "Paimon 浏览结果读取失败，状态为: " + status + "，详情: " + operationFailureDetail(client, sessionHandle, operationHandle, detail.payload()));
             }
             if (System.currentTimeMillis() >= deadline) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待 Paimon 浏览结果超时，当前状态为: " + status);
@@ -230,6 +237,18 @@ public class PaimonCatalogPreviewService {
             }
         }
         return new QueryResult(columns, rows, truncated);
+    }
+
+    private Object operationFailureDetail(FlinkSqlGatewayClient client, String sessionHandle, String operationHandle, Object statusPayload) {
+        try {
+            Map<String, Object> result = client.getExecutionResult(sessionHandle, operationHandle, "0");
+            if (result != null && !result.isEmpty()) {
+                return result;
+            }
+        } catch (Exception e) {
+            return statusPayload + "，结果详情读取失败: " + FlinkErrorParser.parse(e);
+        }
+        return statusPayload;
     }
 
     private int normalizeLimit(Integer limit) {

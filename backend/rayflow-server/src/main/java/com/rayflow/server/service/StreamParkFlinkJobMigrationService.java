@@ -61,6 +61,7 @@ public class StreamParkFlinkJobMigrationService {
     private static final Map<String, String> PLATFORM_DEPENDENCY_VERSIONS = Map.ofEntries(
             Map.entry(BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE, BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION),
             Map.entry(BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE, BuiltinResourceNames.PAIMON_FLINK_JAR_VERSION),
+            Map.entry(BuiltinResourceNames.PAIMON_S3_JAR_RESOURCE, BuiltinResourceNames.PAIMON_S3_JAR_VERSION),
             Map.entry(BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_RESOURCE, BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_VERSION),
             Map.entry(BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
             Map.entry(BuiltinResourceNames.POSTGRES_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
@@ -211,6 +212,7 @@ public class StreamParkFlinkJobMigrationService {
         }
 
         desiredResourceNames.add(BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE);
+        desiredResourceNames.add(BuiltinResourceNames.PAIMON_S3_JAR_RESOURCE);
         String args = normalizeText(sourceJob.getArgs());
         PaimonCdcActions.ConnectorDependency connector = PaimonCdcActions.resolve(args);
         if (connector == null && PaimonCdcActions.looksLikeCdcAction(args)) {
@@ -234,6 +236,7 @@ public class StreamParkFlinkJobMigrationService {
         Set<String> names = new LinkedHashSet<>();
         if (normalized.contains("paimon")) {
             names.add(BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE);
+            names.add(BuiltinResourceNames.PAIMON_S3_JAR_RESOURCE);
         }
         addSqlConnectorDependency(normalized, "mysql-cdc", BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE, names);
         if (names.contains(BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE)) {

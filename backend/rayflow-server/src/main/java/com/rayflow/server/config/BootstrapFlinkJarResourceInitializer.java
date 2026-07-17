@@ -51,6 +51,11 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
                     BuiltinResourceNames.PAIMON_FLINK_JAR_FILENAME,
                     FlinkJarLoadTarget.FLINK_LIB),
             managedJar(
+                    BuiltinResourceNames.PAIMON_S3_JAR_RESOURCE,
+                    BuiltinResourceNames.PAIMON_S3_JAR_VERSION,
+                    BuiltinResourceNames.PAIMON_S3_JAR_FILENAME,
+                    FlinkJarLoadTarget.FLINK_LIB),
+            managedJar(
                     BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE,
                     BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION,
                     BuiltinResourceNames.PAIMON_ACTION_JAR_FILENAME,

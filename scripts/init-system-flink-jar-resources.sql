@@ -6,6 +6,7 @@ INSERT INTO rf_flink_jar_resource (
 )
 VALUES
   ('paimon-flink', :'paimon_version', :'flink_line', 's3://' || :'artifact_bucket' || '/flink-jars/system/paimon-flink-' || :'flink_line' || '-' || :'paimon_version' || '.jar', 'ACTIVE', 'FLINK_LIB', NULL, 'PLATFORM', NULL),
+  ('paimon-s3', :'paimon_version', :'flink_line', 's3://' || :'artifact_bucket' || '/flink-jars/system/paimon-s3-' || :'paimon_version' || '.jar', 'ACTIVE', 'FLINK_LIB', NULL, 'PLATFORM', NULL),
   ('paimon-flink-action', :'paimon_version', :'flink_line', 's3://' || :'artifact_bucket' || '/flink-jars/system/paimon-flink-action-' || :'paimon_version' || '.jar', 'ACTIVE', 'USER_LIB', NULL, 'PLATFORM', NULL),
   ('paimon-flink-cdc', :'paimon_version', :'flink_line', 's3://' || :'artifact_bucket' || '/flink-jars/system/paimon-flink-cdc-' || :'paimon_version' || '.jar', 'ACTIVE', 'FLINK_LIB', NULL, 'PLATFORM', NULL),
   ('flink-sql-connector-mysql-cdc', :'flink_cdc_version', :'flink_line', 's3://' || :'artifact_bucket' || '/flink-jars/system/flink-sql-connector-mysql-cdc-' || :'flink_cdc_version' || '.jar', 'ACTIVE', 'FLINK_LIB', NULL, 'PLATFORM', NULL),
@@ -56,6 +57,7 @@ WITH resources AS (
     MAX(id) FILTER (WHERE resource_name = 'paimon-flink-action' AND resource_version = :'paimon_version') AS action_id,
     MAX(storage_uri) FILTER (WHERE resource_name = 'paimon-flink-action' AND resource_version = :'paimon_version') AS action_uri,
     MAX(id) FILTER (WHERE resource_name = 'paimon-flink' AND resource_version = :'paimon_version') AS paimon_id,
+    MAX(id) FILTER (WHERE resource_name = 'paimon-s3' AND resource_version = :'paimon_version') AS paimon_s3_id,
     MAX(id) FILTER (WHERE resource_name = 'paimon-flink-cdc' AND resource_version = :'paimon_version') AS paimon_cdc_id,
     MAX(id) FILTER (WHERE resource_name = 'flink-sql-connector-mysql-cdc' AND resource_version = :'flink_cdc_version') AS mysql_cdc_id,
     MAX(id) FILTER (WHERE resource_name = 'mysql-connector-java' AND resource_version = :'mysql_driver_version') AS mysql_driver_id,
@@ -74,6 +76,7 @@ SET jar_uri = resources.action_uri,
         FROM UNNEST(STRING_TO_ARRAY(CONCAT_WS(',',
           NULLIF(BTRIM(job.dependency_refs), ''),
           resources.paimon_id::text,
+          resources.paimon_s3_id::text,
           CASE WHEN SPLIT_PART(REGEXP_REPLACE(BTRIM(job.args), '\s+', ' ', 'g'), ' ', 1) IN (
             'mysql_sync_database', 'mysql_sync_table',
             'mongodb_sync_database', 'mongodb_sync_table',
@@ -110,4 +113,5 @@ WHERE job.deleted = 0
   AND BTRIM(job.main_class) = 'org.apache.paimon.flink.action.FlinkActions'
   AND resources.action_uri IS NOT NULL
   AND resources.paimon_id IS NOT NULL
+  AND resources.paimon_s3_id IS NOT NULL
   AND resources.paimon_cdc_id IS NOT NULL;

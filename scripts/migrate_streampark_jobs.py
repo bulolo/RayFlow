@@ -66,6 +66,7 @@ RAYFLOW_PAIMON_WAREHOUSE = "s3://lakedata/rayflow-paimon"
 PAIMON_ACTION_MAIN_CLASS = "org.apache.paimon.flink.action.FlinkActions"
 PLATFORM_JAR_VERSIONS = {
     "paimon-flink": RUNTIME_MANIFEST["paimon.version"],
+    "paimon-s3": RUNTIME_MANIFEST["paimon.version"],
     "paimon-flink-cdc": RUNTIME_MANIFEST["paimon.version"],
     "paimon-flink-action": RUNTIME_MANIFEST["paimon.version"],
     "flink-sql-connector-mysql-cdc": RUNTIME_MANIFEST["flink-cdc.version"],
@@ -748,7 +749,7 @@ def paimon_action_requires_mysql_driver(action: str) -> bool:
 
 def paimon_action_dependency_names(job: SourceJob) -> list[str]:
     action = normalize_paimon_action_args(job.args).split(maxsplit=1)[0] if job.args.strip() else ""
-    names = ["paimon-flink"]
+    names = ["paimon-flink", "paimon-s3"]
     connector = paimon_action_connector_resource(action)
     if connector:
         names.append("paimon-flink-cdc")
@@ -768,6 +769,7 @@ def sql_dependency_names(sql: str) -> list[str]:
 
     if "paimon" in normalized:
         add("paimon-flink")
+        add("paimon-s3")
     if "mysql-cdc" in normalized:
         add("flink-sql-connector-mysql-cdc")
         add("mysql-connector-java")

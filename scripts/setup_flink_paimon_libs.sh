@@ -224,12 +224,14 @@ clean_stale_managed_libs() {
   echo "🧹 [Flink/Paimon] 清理旧版本托管依赖"
 
   local expected_paimon_flink="$RAYFLOW_LIB_DIR/paimon-flink-${PAIMON_FLINK_LINE}-${RAYFLOW_PAIMON_VERSION}.jar"
+  local expected_paimon_s3="$RAYFLOW_LIB_DIR/paimon-s3-${RAYFLOW_PAIMON_VERSION}.jar"
   local expected_paimon_action="$RAYFLOW_LIB_DIR/paimon-flink-action-${RAYFLOW_PAIMON_VERSION}.jar"
   local expected_paimon_cdc="$RAYFLOW_LIB_DIR/paimon-flink-cdc-${RAYFLOW_PAIMON_VERSION}.jar"
   local expected_hadoop="$RAYFLOW_LIB_DIR/flink-shaded-hadoop-2-uber-${RAYFLOW_FLINK_HADOOP_SHADED_VERSION}.jar"
   local expected_mysql_driver="$RAYFLOW_LIB_DIR/mysql-connector-java-${RAYFLOW_MYSQL_DRIVER_VERSION}.jar"
   local expected_kafka="$RAYFLOW_LIB_DIR/flink-sql-connector-kafka-${RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION}.jar"
   clean_stale_by_name "$RAYFLOW_LIB_DIR" "paimon-flink-[0-9]*.jar" "$expected_paimon_flink"
+  clean_stale_by_name "$RAYFLOW_LIB_DIR" "paimon-s3-*.jar" "$expected_paimon_s3"
   clean_stale_by_name "$RAYFLOW_LIB_DIR" "paimon-flink-action-*.jar" "$expected_paimon_action"
   clean_stale_by_name "$RAYFLOW_LIB_DIR" "paimon-flink-cdc-*.jar" "$expected_paimon_cdc"
   if [[ "$INSTALL_HADOOP" == "1" ]]; then
@@ -275,6 +277,10 @@ clean_stale_managed_libs
 download_file \
   "org/apache/paimon/paimon-flink-${PAIMON_FLINK_LINE}/${RAYFLOW_PAIMON_VERSION}/paimon-flink-${PAIMON_FLINK_LINE}-${RAYFLOW_PAIMON_VERSION}.jar" \
   "$RAYFLOW_LIB_DIR/paimon-flink-${PAIMON_FLINK_LINE}-${RAYFLOW_PAIMON_VERSION}.jar"
+
+download_file \
+  "org/apache/paimon/paimon-s3/${RAYFLOW_PAIMON_VERSION}/paimon-s3-${RAYFLOW_PAIMON_VERSION}.jar" \
+  "$RAYFLOW_LIB_DIR/paimon-s3-${RAYFLOW_PAIMON_VERSION}.jar"
 
 download_file \
   "org/apache/paimon/paimon-flink-action/${RAYFLOW_PAIMON_VERSION}/paimon-flink-action-${RAYFLOW_PAIMON_VERSION}.jar" \

@@ -7,6 +7,7 @@ import { sql } from '@codemirror/lang-sql';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView, keymap } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
+import { codeMirrorChinesePhrases } from '@/components/ui/codemirror-localization';
 
 export type SqlSchemaMap = Record<string, string[]>;
 
@@ -163,6 +164,7 @@ export function SqlCodeEditor({
 
   const editorExtensions = useMemo(
     () => [
+      codeMirrorChinesePhrases,
       sql({ schema: sqlSchema, upperCaseKeywords: true }),
       oneDark,
       EditorView.lineWrapping,

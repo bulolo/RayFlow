@@ -65,6 +65,9 @@ public class FlinkJobDependencyValidator {
             require(resources,
                     BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE,
                     BuiltinResourceNames.PAIMON_FLINK_JAR_VERSION);
+            require(resources,
+                    BuiltinResourceNames.PAIMON_S3_JAR_RESOURCE,
+                    BuiltinResourceNames.PAIMON_S3_JAR_VERSION);
         }
 
         String args = job.getArgs() == null ? "" : job.getArgs().trim();

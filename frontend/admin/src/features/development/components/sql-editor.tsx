@@ -7,8 +7,9 @@ import { sql } from '@codemirror/lang-sql';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
-import { BookOpen, Bug, ExternalLink, FileCheck2, FileCode2, Play, Rocket, Save, Search, Square, Wand2 } from 'lucide-react';
+import { BookOpen, Bug, ExternalLink, FileCheck2, FileCode2, Play, Rocket, Save, Square, TableProperties, Wand2 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
+import { codeMirrorChinesePhrases } from '@/components/ui/codemirror-localization';
 import type { SqlSchemaMap } from '@/features/development/lib/job-forms';
 import { buildSqlDiagnostics, type SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
 import { EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
@@ -159,6 +160,7 @@ export function SqlEditor({
 
   const editorExtensions = useMemo(
     () => [
+      codeMirrorChinesePhrases,
       sql({ schema: sqlSchema, upperCaseKeywords: true }),
       oneDark,
       EditorView.lineWrapping,
@@ -307,7 +309,7 @@ export function SqlEditor({
             className="flex h-7 w-7 items-center justify-center p-0 text-blue-500 transition-all hover:bg-blue-50 hover:text-blue-600 disabled:opacity-30"
             tooltip={editorShortcutTooltip('调试预览', 'preview')}
           >
-            <Search className="h-4 w-4" />
+            <TableProperties className="h-4 w-4" />
           </EditorToolButton>
           <div className="mx-1 h-3 w-px bg-slate-200" />
           <EditorToolButton

@@ -39,6 +39,7 @@ prepare_rayflow_runtime_lib() {
   mkdir -p "$RAYFLOW_RUNTIME_LIB_DIR"
 
   link_jars_by_pattern 'paimon-flink-[0-9]*.[0-9]*-*.jar' 1 1
+  link_jars_by_pattern 'paimon-s3-*.jar' 1 1
   link_jars_by_pattern 'paimon-flink-action-*.jar' 1 1
   link_jars_by_pattern 'paimon-flink-cdc-*.jar' 1 1
   link_jars_by_pattern 'flink-shaded-hadoop-*.jar' 1 1
@@ -80,6 +81,7 @@ require_jar_count() {
 
 verify_rayflow_runtime() {
   require_jar_count 'paimon-flink-[0-9]*.[0-9]*-*.jar' eq 1
+  require_jar_count 'paimon-s3-*.jar' eq 1
   require_jar_count 'paimon-flink-action-*.jar' eq 1
   require_jar_count 'paimon-flink-cdc-*.jar' eq 1
   require_jar_count 'flink-shaded-hadoop-*.jar' eq 1

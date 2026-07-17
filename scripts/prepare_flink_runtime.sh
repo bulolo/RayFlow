@@ -26,6 +26,7 @@ count_jars_by_pattern() {
 }
 
 count_jars_by_pattern 'paimon-flink-[0-9]*.[0-9]*-*.jar' 1 1
+count_jars_by_pattern 'paimon-s3-*.jar' 1 1
 count_jars_by_pattern 'paimon-flink-action-*.jar' 1 1
 count_jars_by_pattern 'paimon-flink-cdc-*.jar' 1 1
 count_jars_by_pattern 'flink-shaded-hadoop-*.jar' 1 1

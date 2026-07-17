@@ -23,6 +23,9 @@ public final class BuiltinResourceNames {
     public static final String PAIMON_FLINK_JAR_RESOURCE = "paimon-flink";
     public static final String PAIMON_FLINK_JAR_VERSION = manifest("paimon.version");
     public static final String PAIMON_FLINK_JAR_FILENAME = PAIMON_FLINK_JAR_RESOURCE + "-" + FLINK_LINE + "-" + PAIMON_FLINK_JAR_VERSION + ".jar";
+    public static final String PAIMON_S3_JAR_RESOURCE = "paimon-s3";
+    public static final String PAIMON_S3_JAR_VERSION = manifest("paimon.version");
+    public static final String PAIMON_S3_JAR_FILENAME = PAIMON_S3_JAR_RESOURCE + "-" + PAIMON_S3_JAR_VERSION + ".jar";
     public static final String PAIMON_FLINK_CDC_JAR_RESOURCE = "paimon-flink-cdc";
     public static final String PAIMON_FLINK_CDC_JAR_VERSION = manifest("paimon.version");
     public static final String PAIMON_FLINK_CDC_JAR_FILENAME = PAIMON_FLINK_CDC_JAR_RESOURCE + "-" + PAIMON_FLINK_CDC_JAR_VERSION + ".jar";
