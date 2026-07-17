@@ -614,11 +614,11 @@ export function WorkflowDesignerView({
     <div className="flex h-full min-h-0 flex-col">
       <div className={`grid min-h-0 flex-1 grid-cols-1 gap-4 ${designerLayoutGridClass}`}>
         {jobSidebarOpen ? (
-          <div className="flex min-h-0 flex-col rounded-xl border border-border-subtle bg-white p-4 shadow-card">
-            <div className="mb-2 border-b border-border-subtle pb-3">
+          <div className="flex min-h-0 flex-col rounded-xl border border-border-subtle bg-white shadow-card">
+            <div className="border-b border-border-subtle px-3 py-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="block pt-0.5 text-sm font-bold tracking-tight text-foreground">可编排作业</span>
+                  <span className="block text-xs font-bold text-foreground">可编排作业</span>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">拖入画布添加为工作流节点。</p>
                 </div>
                 <button
@@ -631,36 +631,38 @@ export function WorkflowDesignerView({
                 </button>
               </div>
             </div>
-            <div className="relative mt-2">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                value={jobKeyword}
-                onChange={(event) => setJobKeyword(event.target.value)}
-                placeholder="搜索作业"
-                className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-xs font-medium placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-              />
-            </div>
-            <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto pr-1 select-none">
-              {filteredAtomicJobs.length ? filteredAtomicJobs.map((job) => (
-                <div
-                  key={job.id}
-                  draggable={!isRunning}
-                  onDragStart={(event) => onDragStartFromPool(event, job)}
-                  className={`group flex min-w-0 w-full flex-col gap-1 rounded-lg border border-border bg-zinc-50/50 p-3 transition-all ${isRunning ? 'cursor-not-allowed opacity-50' : 'cursor-grab shadow-sm hover:-translate-y-0.5 hover:border-primary/20 hover:bg-white hover:shadow-md active:cursor-grabbing'}`}
-                >
-                  <div className="flex min-w-0 w-full items-center gap-2">
-                    <span className={`w-10 shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-bold leading-none ${job.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{job.type}</span>
-                    <span className="flex-1 truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary" title={job.name}>{job.name}</span>
+            <div className="flex min-h-0 flex-1 flex-col p-3">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  value={jobKeyword}
+                  onChange={(event) => setJobKeyword(event.target.value)}
+                  placeholder="搜索作业"
+                  className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-xs font-medium placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                />
+              </div>
+              <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto pr-1 select-none">
+                {filteredAtomicJobs.length ? filteredAtomicJobs.map((job) => (
+                  <div
+                    key={job.id}
+                    draggable={!isRunning}
+                    onDragStart={(event) => onDragStartFromPool(event, job)}
+                    className={`group flex min-w-0 w-full flex-col gap-1 rounded-lg border border-border bg-zinc-50/50 p-3 transition-all ${isRunning ? 'cursor-not-allowed opacity-50' : 'cursor-grab shadow-sm hover:-translate-y-0.5 hover:border-primary/20 hover:bg-white hover:shadow-md active:cursor-grabbing'}`}
+                  >
+                    <div className="flex min-w-0 w-full items-center gap-2">
+                      <span className={`w-10 shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-bold leading-none ${job.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{job.type}</span>
+                      <span className="flex-1 truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary" title={job.name}>{job.name}</span>
+                    </div>
+                    {job.desc ? (
+                      <span className="block w-full truncate pl-12 text-xs text-muted-foreground" title={job.desc}>{job.desc}</span>
+                    ) : null}
                   </div>
-                  {job.desc ? (
-                    <span className="block w-full truncate pl-12 text-xs text-muted-foreground" title={job.desc}>{job.desc}</span>
-                  ) : null}
-                </div>
-              )) : (
-                <div className="rounded-lg border border-dashed border-border bg-slate-50/70 p-4 text-center text-xs font-medium text-muted-foreground">
-                  {atomicJobs.length ? '未找到匹配的作业。' : '暂无可编排的 Flink 作业，请先在开发运维中新建作业。'}
-                </div>
-              )}
+                )) : (
+                  <div className="rounded-lg border border-dashed border-border bg-slate-50/70 p-4 text-center text-xs font-medium text-muted-foreground">
+                    {atomicJobs.length ? '未找到匹配的作业。' : '暂无可编排的 Flink 作业，请先在开发运维中新建作业。'}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         ) : (
@@ -855,10 +857,6 @@ export function WorkflowDesignerView({
           <aside className="hidden min-h-0 w-full shrink-0 flex-col rounded-xl border border-border-subtle bg-white shadow-card xl:flex">
             <div className="border-b border-border-subtle px-3 py-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="text-xs font-bold text-foreground">节点顺序</span>
-                  <Badge tone="neutral" className="text-[10px] font-bold">{orderedDesignerNodes.length} 个节点</Badge>
-                </div>
                 <button
                   type="button"
                   onClick={() => setOrderSidebarOpen(false)}
@@ -867,12 +865,16 @@ export function WorkflowDesignerView({
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-foreground">节点顺序</span>
+                  <Badge tone="neutral" className="text-[10px] font-bold">{orderedDesignerNodes.length} 个节点</Badge>
+                </div>
               </div>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                 {canReorderExecutionOrder ? '按依赖拓扑顺序展示，点击定位，拖拽可调整串行顺序。' : '按依赖拓扑顺序展示，非线性 DAG 仅支持点击定位。'}
               </p>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-2">
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">
               {orderedDesignerNodes.length ? (
                 <div className="space-y-1.5">
                   {orderedDesignerNodes.map((node, index) => {
