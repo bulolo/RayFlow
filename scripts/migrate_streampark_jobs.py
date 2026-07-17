@@ -1152,19 +1152,13 @@ def scheduler_node_key(job_name: str) -> str:
 
 
 def scheduler_node_layout(job_names: list[str]) -> list[tuple[int, str, int, int]]:
-    columns = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_COLUMNS", "6"))
-    columns = max(1, columns)
     x_start = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_X_START", "80"))
     y_start = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_Y_START", "120"))
     x_gap = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_X_GAP", "320"))
-    y_gap = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_Y_GAP", "210"))
 
     layout: list[tuple[int, str, int, int]] = []
     for index, job_name in enumerate(job_names):
-        row = index // columns
-        col = index % columns
-        visual_col = columns - 1 - col if row % 2 == 1 else col
-        layout.append((index + 1, job_name, x_start + visual_col * x_gap, y_start + row * y_gap))
+        layout.append((index + 1, job_name, x_start + index * x_gap, y_start))
     return layout
 
 
