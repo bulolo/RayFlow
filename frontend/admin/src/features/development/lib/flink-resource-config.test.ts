@@ -66,7 +66,7 @@ describe('K8s resource Flink config', () => {
     const draft = {
       jobName: 'demo',
       flinkConfig: JSON.stringify({
-        'state.checkpoints.dir': 'file:///legacy/checkpoints',
+        'execution.checkpointing.dir': 'file:///custom/checkpoints',
         'execution.checkpointing.savepoint-dir': 'file:///custom/savepoints',
         'execution.checkpointing.interval': '30s',
       }),

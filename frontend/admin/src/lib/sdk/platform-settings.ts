@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.0.2
+ * OpenAPI spec version: 1.0.3
  */
 import {
   useMutation,
@@ -25,17 +25,11 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  GetPlatformSettings1400,
-  GetPlatformSettings1404,
-  GetPlatformSettings1500,
   GetPlatformSettings400,
   GetPlatformSettings404,
   GetPlatformSettings500,
   PlatformSettingsRequest,
   PlatformSettingsResponse,
-  UpdatePlatformSettings1400,
-  UpdatePlatformSettings1404,
-  UpdatePlatformSettings1500,
   UpdatePlatformSettings400,
   UpdatePlatformSettings404,
   UpdatePlatformSettings500
@@ -69,7 +63,7 @@ export const getGetPlatformSettingsUrl = () => {
 
 
 
-  return `/api/platform/settings/`
+  return `/api/platform/settings`
 }
 
 /**
@@ -92,7 +86,7 @@ export const getPlatformSettings = async ( options?: RequestInit): Promise<Platf
 
 export const getGetPlatformSettingsQueryKey = () => {
     return [
-    `/api/platform/settings/`
+    `/api/platform/settings`
     ] as const;
     }
 
@@ -169,7 +163,7 @@ export const getUpdatePlatformSettingsUrl = () => {
 
 
 
-  return `/api/platform/settings/`
+  return `/api/platform/settings`
 }
 
 /**
@@ -233,174 +227,4 @@ export const useUpdatePlatformSettings = <TError = UpdatePlatformSettings400 | U
         TContext
       > => {
       return useMutation(getUpdatePlatformSettingsMutationOptions(options), queryClient);
-    }
-    export const getGetPlatformSettings1Url = () => {
-
-
-
-
-  return `/api/platform/settings`
-}
-
-/**
- * @summary 获取平台全局配置
- */
-export const getPlatformSettings1 = async ( options?: RequestInit): Promise<PlatformSettingsResponse> => {
-
-  return customFetch<PlatformSettingsResponse>(getGetPlatformSettings1Url(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetPlatformSettings1QueryKey = () => {
-    return [
-    `/api/platform/settings`
-    ] as const;
-    }
-
-
-export const getGetPlatformSettings1QueryOptions = <TData = Awaited<ReturnType<typeof getPlatformSettings1>>, TError = GetPlatformSettings1400 | GetPlatformSettings1404 | GetPlatformSettings1500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSettings1>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetPlatformSettings1QueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlatformSettings1>>> = ({ signal }) => getPlatformSettings1({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPlatformSettings1>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetPlatformSettings1QueryResult = NonNullable<Awaited<ReturnType<typeof getPlatformSettings1>>>
-export type GetPlatformSettings1QueryError = GetPlatformSettings1400 | GetPlatformSettings1404 | GetPlatformSettings1500
-
-
-export function useGetPlatformSettings1<TData = Awaited<ReturnType<typeof getPlatformSettings1>>, TError = GetPlatformSettings1400 | GetPlatformSettings1404 | GetPlatformSettings1500>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSettings1>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getPlatformSettings1>>,
-          TError,
-          Awaited<ReturnType<typeof getPlatformSettings1>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPlatformSettings1<TData = Awaited<ReturnType<typeof getPlatformSettings1>>, TError = GetPlatformSettings1400 | GetPlatformSettings1404 | GetPlatformSettings1500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSettings1>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getPlatformSettings1>>,
-          TError,
-          Awaited<ReturnType<typeof getPlatformSettings1>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetPlatformSettings1<TData = Awaited<ReturnType<typeof getPlatformSettings1>>, TError = GetPlatformSettings1400 | GetPlatformSettings1404 | GetPlatformSettings1500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSettings1>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary 获取平台全局配置
- */
-
-export function useGetPlatformSettings1<TData = Awaited<ReturnType<typeof getPlatformSettings1>>, TError = GetPlatformSettings1400 | GetPlatformSettings1404 | GetPlatformSettings1500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlatformSettings1>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetPlatformSettings1QueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-export const getUpdatePlatformSettings1Url = () => {
-
-
-
-
-  return `/api/platform/settings`
-}
-
-/**
- * @summary 更新平台全局配置
- */
-export const updatePlatformSettings1 = async (platformSettingsRequest: PlatformSettingsRequest, options?: RequestInit): Promise<PlatformSettingsResponse> => {
-
-  return customFetch<PlatformSettingsResponse>(getUpdatePlatformSettings1Url(),
-  {
-    ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(platformSettingsRequest)
-  }
-);}
-
-
-
-
-
-export const getUpdatePlatformSettings1MutationOptions = <TError = UpdatePlatformSettings1400 | UpdatePlatformSettings1404 | UpdatePlatformSettings1500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformSettings1>>, TError,{data: PlatformSettingsRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updatePlatformSettings1>>, TError,{data: PlatformSettingsRequest}, TContext> => {
-
-const mutationKey = ['updatePlatformSettings1'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePlatformSettings1>>, {data: PlatformSettingsRequest}> = (props) => {
-          const {data} = props ?? {};
-
-          return  updatePlatformSettings1(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type UpdatePlatformSettings1MutationResult = NonNullable<Awaited<ReturnType<typeof updatePlatformSettings1>>>
-    export type UpdatePlatformSettings1MutationBody = PlatformSettingsRequest
-    export type UpdatePlatformSettings1MutationError = UpdatePlatformSettings1400 | UpdatePlatformSettings1404 | UpdatePlatformSettings1500
-
-    /**
- * @summary 更新平台全局配置
- */
-export const useUpdatePlatformSettings1 = <TError = UpdatePlatformSettings1400 | UpdatePlatformSettings1404 | UpdatePlatformSettings1500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformSettings1>>, TError,{data: PlatformSettingsRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof updatePlatformSettings1>>,
-        TError,
-        {data: PlatformSettingsRequest},
-        TContext
-      > => {
-      return useMutation(getUpdatePlatformSettings1MutationOptions(options), queryClient);
     }

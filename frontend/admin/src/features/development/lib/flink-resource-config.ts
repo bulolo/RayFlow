@@ -10,8 +10,6 @@ export const K8S_RESOURCE_FLINK_CONFIG_LABELS = {
 } as const;
 
 export const K8S_RUNTIME_STORAGE_CONFIG_LABELS = {
-  'state.checkpoints.dir': '旧版 Checkpoint 目录',
-  'state.savepoints.dir': '旧版 Savepoint 目录',
   'execution.checkpointing.dir': 'Checkpoint 目录',
   'execution.checkpointing.savepoint-dir': 'Savepoint 目录',
 } as const;

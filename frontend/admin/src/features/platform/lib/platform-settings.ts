@@ -1,4 +1,9 @@
-import { customFetch } from '@/shared/api/client';
+import {
+  getPlatformSettings as fetchPlatformSettings,
+  updatePlatformSettings as savePlatformSettings,
+  type PlatformSettingsRequest,
+  type PlatformSettingsResponse,
+} from '@/shared/api';
 
 export const DEFAULT_PLATFORM_BRANDING = {
   hideOpenSourceInfo: false,
@@ -10,20 +15,12 @@ export const DEFAULT_PLATFORM_BRANDING = {
 export const platformSettingsQueryKey = ['platform-settings'] as const;
 export const PLATFORM_BRANDING_STORAGE_KEY = 'rayflow.platformBranding';
 
-export interface PlatformSettings {
+export type PlatformSettings = PlatformSettingsResponse & {
   hideOpenSourceInfo: boolean;
   platformName: string;
   platformTagline: string;
   logoUrl: string;
-  updatedAt?: string;
-}
-
-export interface PlatformSettingsRequest {
-  hideOpenSourceInfo?: boolean;
-  platformName: string;
-  platformTagline: string;
-  logoUrl?: string;
-}
+};
 
 let cachedPlatformSettingsRaw: string | null = null;
 let cachedPlatformSettingsSnapshot: PlatformSettings | undefined;
@@ -93,12 +90,9 @@ export function subscribeCachedPlatformSettings(listener: () => void) {
 }
 
 export function getPlatformSettings() {
-  return customFetch<PlatformSettings>('/api/platform/settings');
+  return fetchPlatformSettings().then(normalizePlatformSettings);
 }
 
 export function updatePlatformSettings(data: PlatformSettingsRequest) {
-  return customFetch<PlatformSettings>('/api/platform/settings', {
-    method: 'PUT',
-    body: JSON.stringify(data),
-  });
+  return savePlatformSettings(data).then(normalizePlatformSettings);
 }

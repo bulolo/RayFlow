@@ -76,7 +76,7 @@ public class SecurityConfig {
                 // 放行健康检查和 API 文档
                 .requestMatchers("/api/health", "/doc.html", "/webjars/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/api/auth/login", "/api/auth/csrf").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/platform/settings", "/api/platform/settings/").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/platform/settings").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll()
             )

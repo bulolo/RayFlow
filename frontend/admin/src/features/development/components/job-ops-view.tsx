@@ -1,14 +1,16 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Activity, ArrowDown, ArrowUp, BookOpen, Camera, Check, CheckSquare, ChevronDown, ChevronsUpDown, Copy, Download, ExternalLink, Layers3, Loader2, Pencil, Play, Rocket, Search, Square, Trash2, X } from 'lucide-react';
+import { Activity, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, Layers3, Loader2, Pencil, Play, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
   type FlinkRuntimeResponse,
   useGetFlinkK8sDiagnostics,
   useListNotificationChannels,
+  useMigrateStreamParkJob,
 } from '@/shared/api';
 import { TableEmpty, TablePagination, TableShell } from '@/components/data-display/table-shell';
+import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
 import { useAuthStore } from '@/stores/auth-store';
 import { Badge, Button, Tooltip, Modal, Field, SelectField } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
@@ -17,42 +19,9 @@ import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
 import { formatBackendUtcDateTime } from '@/lib/date';
-import { useMutation } from '@tanstack/react-query';
-import { customFetch } from '@/shared/api/client';
 import { toast } from 'sonner';
 
-export type OpsColumnFilterOption = {
-  key: string;
-  label: string;
-};
-
-function SortHeader({
-  field,
-  label,
-  onChange,
-  sortField,
-  sortOrder,
-}: {
-  field: OpsSortField;
-  label: string;
-  onChange: (field: OpsSortField) => void;
-  sortField: OpsSortField;
-  sortOrder: OpsSortOrder;
-}) {
-  const active = field === sortField;
-  const Icon = active ? (sortOrder === 'asc' ? ArrowUp : ArrowDown) : ChevronsUpDown;
-  return (
-    <button
-      type="button"
-      onClick={() => onChange(field)}
-      className={`inline-flex items-center gap-1 rounded px-1 py-1 transition ${active ? 'text-primary' : 'text-slate-500 hover:text-slate-800'}`}
-      aria-label={`${label}排序，${active ? (sortOrder === 'asc' ? '升序' : '降序') : '未启用'}`}
-    >
-      <span>{label}</span>
-      <Icon className="h-3.5 w-3.5" />
-    </button>
-  );
-}
+export type OpsColumnFilterOption = ColumnFilterOption;
 
 function RuntimeModeIcon({ jobType, mode }: { jobType?: string; mode?: string }) {
   if (jobType !== 'SQL' && jobType !== 'JAR') {
@@ -338,63 +307,6 @@ function publishActionTooltip(job: FlinkJobResponse, enabled: boolean, reason: s
   return action;
 }
 
-function ColumnFilterHeader({
-  activeValue,
-  label,
-  onChange,
-  options,
-}: {
-  activeValue: string;
-  label: string;
-  onChange: (value: string) => void;
-  options: OpsColumnFilterOption[];
-}) {
-  const [open, setOpen] = useState(false);
-  const activeOption = options.find((option) => option.key === activeValue);
-  const filtered = activeValue !== 'all';
-
-  return (
-    <div className="relative inline-flex">
-      <button
-        type="button"
-        onClick={() => setOpen((current) => !current)}
-        className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-semibold transition ${
-          filtered ? 'bg-primary/8 text-primary' : 'text-slate-500 hover:bg-white hover:text-slate-800'
-        }`}
-        aria-expanded={open}
-        aria-label={`${label}筛选，当前${activeOption?.label ?? '全部'}`}
-      >
-        <span>{label}</span>
-        {filtered ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px]">{activeOption?.label}</span> : null}
-        <ChevronDown className={`h-3.5 w-3.5 transition ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open ? (
-        <div className="absolute left-0 top-8 z-30 w-36 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg">
-          {options.map((option) => {
-            const active = option.key === activeValue;
-            return (
-              <button
-                key={option.key}
-                type="button"
-                onClick={() => {
-                  onChange(option.key);
-                  setOpen(false);
-                }}
-                className={`flex h-8 w-full items-center justify-between rounded-md px-2 text-xs font-semibold transition ${
-                  active ? 'bg-primary/8 text-primary' : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <span>{option.label}</span>
-                {active ? <Check className="h-3.5 w-3.5" /> : null}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 export function JobOpsView({
   clusterNameById,
   clusterAddressById,
@@ -501,20 +413,17 @@ export function JobOpsView({
   const [tagDraft, setTagDraft] = useState('');
   const [savingTagJobId, setSavingTagJobId] = useState<number | null>(null);
 
-  const migrateMutation = useMutation({
-    mutationFn: (variables: { jobName: string; clusterId?: number }) =>
-      customFetch<FlinkJobResponse>('/api/flink/jobs/migrate-streampark', {
-        method: 'POST',
-        body: JSON.stringify(variables),
-      }),
-    onSuccess: (data) => {
-      toast.success(`作业 [${data.jobName}] 从 StreamPark 迁移/同步成功！`);
-      setShowMigrateModal(false);
-      setMigrateJobName('');
-      onRefresh();
-    },
-    onError: (error: unknown) => {
-      toast.error(error instanceof Error ? error.message : '迁移作业失败');
+  const migrateMutation = useMigrateStreamParkJob({
+    mutation: {
+      onSuccess: (data) => {
+        toast.success(`作业 [${data.jobName}] 从 StreamPark 迁移/同步成功！`);
+        setShowMigrateModal(false);
+        setMigrateJobName('');
+        onRefresh();
+      },
+      onError: (error: unknown) => {
+        toast.error(error instanceof Error ? error.message : '迁移作业失败');
+      },
     },
   });
 
@@ -527,10 +436,7 @@ export function JobOpsView({
       toast.error('请选择目标 Flink 运行时');
       return;
     }
-    migrateMutation.mutate({
-      jobName: migrateJobName.trim(),
-      clusterId: migrateClusterId,
-    });
+    migrateMutation.mutate({ data: { jobName: migrateJobName.trim(), clusterId: migrateClusterId } });
   };
 
   const startEditingTags = (job: FlinkJobResponse) => {

@@ -54,8 +54,6 @@ public class StreamParkFlinkJobMigrationService {
             "taskmanager.numberOfTaskSlots",
             "parallelism.default");
     private static final Set<String> K8S_RUNTIME_STORAGE_CONFIG_KEYS = Set.of(
-            "state.checkpoints.dir",
-            "state.savepoints.dir",
             "execution.checkpointing.dir",
             "execution.checkpointing.savepoint-dir");
     private static final Map<String, String> PLATFORM_DEPENDENCY_VERSIONS = Map.ofEntries(

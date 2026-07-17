@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.0.2
+ * OpenAPI spec version: 1.0.3
  */
 export interface VariableRequest {
   /**
@@ -1825,18 +1825,6 @@ export type UpdatePlatformSettings400 = { [key: string]: unknown };
 export type UpdatePlatformSettings404 = { [key: string]: unknown };
 
 export type UpdatePlatformSettings500 = { [key: string]: unknown };
-
-export type GetPlatformSettings1400 = { [key: string]: unknown };
-
-export type GetPlatformSettings1404 = { [key: string]: unknown };
-
-export type GetPlatformSettings1500 = { [key: string]: unknown };
-
-export type UpdatePlatformSettings1400 = { [key: string]: unknown };
-
-export type UpdatePlatformSettings1404 = { [key: string]: unknown };
-
-export type UpdatePlatformSettings1500 = { [key: string]: unknown };
 
 export type GetPaimonCatalog400 = { [key: string]: unknown };
 

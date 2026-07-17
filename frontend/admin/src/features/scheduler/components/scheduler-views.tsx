@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
-import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronsUpDown, Clock, GitBranch, Link2, Play, Plus, Search, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
+import { AlertCircle, Clock, GitBranch, Link2, Play, Plus, Search, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
 import { Button, Badge } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
+import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import { executionStatusTone, schedulerStatusLabel } from '@/features/scheduler/status';
 import type {
@@ -23,92 +24,6 @@ const workflowSkeletonRows = Array.from({ length: 7 });
 const workflowNodeWidth = 256;
 const workflowNodeHeight = 136;
 const workflowNodeAnchorY = 62;
-type WorkflowColumnFilterOption<T extends string = string> = { key: T; label: string };
-
-function SortHeader({
-  field,
-  label,
-  onChange,
-  sortField,
-  sortOrder,
-}: {
-  field: WorkflowSortField;
-  label: string;
-  onChange: (field: WorkflowSortField) => void;
-  sortField: WorkflowSortField;
-  sortOrder: WorkflowSortOrder;
-}) {
-  const active = field === sortField;
-  const Icon = active ? (sortOrder === 'asc' ? ArrowUp : ArrowDown) : ChevronsUpDown;
-  return (
-    <button
-      type="button"
-      onClick={() => onChange(field)}
-      className={`inline-flex items-center gap-1 rounded px-1 py-1 transition ${active ? 'text-primary' : 'text-slate-500 hover:text-slate-800'}`}
-      aria-label={`${label}排序，${active ? (sortOrder === 'asc' ? '升序' : '降序') : '未启用'}`}
-    >
-      <span>{label}</span>
-      <Icon className="h-3.5 w-3.5" />
-    </button>
-  );
-}
-
-function ColumnFilterHeader<T extends string>({
-  activeValue,
-  label,
-  onChange,
-  options,
-}: {
-  activeValue: T;
-  label: string;
-  onChange: (value: T) => void;
-  options: Array<WorkflowColumnFilterOption<T>>;
-}) {
-  const [open, setOpen] = useState(false);
-  const activeOption = options.find((option) => option.key === activeValue);
-  const filtered = activeValue !== 'all';
-
-  return (
-    <div className="relative inline-flex">
-      <button
-        type="button"
-        onClick={() => setOpen((current) => !current)}
-        className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-semibold transition ${
-          filtered ? 'bg-primary/8 text-primary' : 'text-slate-500 hover:bg-white hover:text-slate-800'
-        }`}
-        aria-expanded={open}
-        aria-label={`${label}筛选，当前${activeOption?.label ?? '全部'}`}
-      >
-        <span>{label}</span>
-        {filtered ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px]">{activeOption?.label}</span> : null}
-        <ChevronDown className={`h-3.5 w-3.5 transition ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open ? (
-        <div className="absolute left-0 top-8 z-30 w-36 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg">
-          {options.map((option) => {
-            const active = option.key === activeValue;
-            return (
-              <button
-                key={option.key}
-                type="button"
-                onClick={() => {
-                  onChange(option.key);
-                  setOpen(false);
-                }}
-                className={`flex h-8 w-full items-center justify-between rounded-md px-2 text-xs font-semibold transition ${
-                  active ? 'bg-primary/8 text-primary' : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <span>{option.label}</span>
-                {active ? <Check className="h-3.5 w-3.5" /> : null}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 export function WorkflowListView({
   alertFilter,
@@ -177,12 +92,12 @@ export function WorkflowListView({
   statusFilter: WorkflowStatusFilter;
   total: number;
 }) {
-  const statusFilterOptions: Array<WorkflowColumnFilterOption<WorkflowStatusFilter>> = [
+  const statusFilterOptions: Array<ColumnFilterOption<WorkflowStatusFilter>> = [
     { key: 'all', label: '全部' },
     { key: 'ACTIVE', label: '已启用' },
     { key: 'PAUSED', label: '已暂停' },
   ];
-  const executionFilterOptions: Array<WorkflowColumnFilterOption<WorkflowExecutionFilter>> = [
+  const executionFilterOptions: Array<ColumnFilterOption<WorkflowExecutionFilter>> = [
     { key: 'all', label: '全部' },
     { key: 'RUNNING', label: '运行中' },
     { key: 'SUCCESS', label: '成功' },
@@ -192,13 +107,13 @@ export function WorkflowListView({
     { key: 'CANCELED', label: '已取消' },
     { key: 'UNKNOWN', label: '未运行' },
   ];
-  const failureStrategyFilterOptions: Array<WorkflowColumnFilterOption<WorkflowFailureStrategyFilter>> = [
+  const failureStrategyFilterOptions: Array<ColumnFilterOption<WorkflowFailureStrategyFilter>> = [
     { key: 'all', label: '全部' },
     { key: 'BLOCK_ALL', label: '阻断' },
     { key: 'CONTINUE_NEXT', label: '继续' },
   ];
-  const alertFilterOptions = useMemo<Array<WorkflowColumnFilterOption<WorkflowAlertFilter>>>(() => {
-    const options: Array<WorkflowColumnFilterOption<WorkflowAlertFilter>> = [
+  const alertFilterOptions = useMemo<Array<ColumnFilterOption<WorkflowAlertFilter>>>(() => {
+    const options: Array<ColumnFilterOption<WorkflowAlertFilter>> = [
       { key: 'all', label: '全部' },
       { key: 'bound', label: '已绑定' },
       { key: 'unbound', label: '未绑定' },

@@ -24,8 +24,6 @@ final class FlinkJobDefinitionPolicy {
         K8S_STRUCTURED_RESOURCE_KEYS.put("taskmanager.memory.process.size", "TM 内存");
         K8S_STRUCTURED_RESOURCE_KEYS.put("taskmanager.numberOfTaskSlots", "TM Slots");
         K8S_STRUCTURED_RESOURCE_KEYS.put("parallelism.default", "作业并行度");
-        K8S_STRUCTURED_RESOURCE_KEYS.put("state.checkpoints.dir", "旧版 Checkpoint 目录");
-        K8S_STRUCTURED_RESOURCE_KEYS.put("state.savepoints.dir", "旧版 Savepoint 目录");
         K8S_STRUCTURED_RESOURCE_KEYS.put("execution.checkpointing.dir", "Checkpoint 目录");
         K8S_STRUCTURED_RESOURCE_KEYS.put("execution.checkpointing.savepoint-dir", "Savepoint 目录");
     }

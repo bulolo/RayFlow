@@ -23,13 +23,13 @@ public class PlatformSettingsController {
     private final PlatformSettingsService platformSettingsService;
 
     @Operation(summary = "获取平台全局配置", operationId = "getPlatformSettings")
-    @GetMapping({"", "/"})
+    @GetMapping
     public R<PlatformSettingsResponse> getSettings() {
         return R.ok(PlatformSettingsResponse.from(platformSettingsService.getSettings()));
     }
 
     @Operation(summary = "更新平台全局配置", operationId = "updatePlatformSettings")
-    @PutMapping({"", "/"})
+    @PutMapping
     public R<PlatformSettingsResponse> updateSettings(@Valid @RequestBody PlatformSettingsRequest request) {
         return R.ok(PlatformSettingsResponse.from(platformSettingsService.updateSettings(request)));
     }

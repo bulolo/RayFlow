@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { toast, Toaster } from 'sonner';
-import { ApiError } from '@/shared/api/client';
+import { ApiError } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { PlatformBrandingProvider } from '@/features/platform/components/platform-branding-provider';
 
