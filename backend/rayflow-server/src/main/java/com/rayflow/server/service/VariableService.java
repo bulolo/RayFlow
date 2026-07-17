@@ -16,14 +16,11 @@ import org.springframework.stereotype.Service;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 public class VariableService extends ServiceImpl<VariableMapper, Variable> {
 
-    private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_-]*)}");
     private static final String BUILTIN_PAIMON_CATALOG_VARIABLE = BuiltinResourceNames.PAIMON_CATALOG_VARIABLE;
 
     private final TenantAccessService tenantAccessService;
@@ -86,35 +83,35 @@ public class VariableService extends ServiceImpl<VariableMapper, Variable> {
     }
 
     public String renderSql(String sql, Long tenantId) {
-        if (sql == null || sql.isBlank()) {
-            return sql;
-        }
+        return renderText(sql, tenantId, Map.of(), true);
+    }
 
+    public String renderSql(String sql, Long tenantId, Map<String, String> variableOverrides) {
+        return renderText(sql, tenantId, variableOverrides, true);
+    }
+
+    public String renderText(String value, Long tenantId, Map<String, String> variableOverrides, boolean failOnMissing) {
+        if (value == null || value.isBlank()) {
+            return value;
+        }
+        return RuntimeVariableRenderer.render(value, buildVariableMap(tenantId, variableOverrides), failOnMissing);
+    }
+
+    private Map<String, String> buildVariableMap(Long tenantId, Map<String, String> variableOverrides) {
         Map<String, String> variableMap = new LinkedHashMap<>();
         lambdaQuery()
                 .eq(Variable::getTenantId, tenantId)
                 .orderByAsc(Variable::getVariableName)
                 .list()
                 .forEach(item -> variableMap.put(item.getVariableName(), item.getVariableValue() == null ? "" : item.getVariableValue()));
-
-        Matcher matcher = PLACEHOLDER_PATTERN.matcher(sql);
-        StringBuilder rendered = new StringBuilder();
-        String missingName = null;
-        while (matcher.find()) {
-            String variableName = matcher.group(1);
-            if (!variableMap.containsKey(variableName)) {
-                missingName = variableName;
-                break;
-            }
-            matcher.appendReplacement(rendered, Matcher.quoteReplacement(variableMap.get(variableName)));
+        if (variableOverrides != null) {
+            variableOverrides.forEach((key, value) -> {
+                if (key != null && !key.isBlank()) {
+                    variableMap.put(key.trim(), value == null ? "" : value);
+                }
+            });
         }
-
-        if (missingName != null) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未定义的变量: ${" + missingName + "}");
-        }
-
-        matcher.appendTail(rendered);
-        return rendered.toString();
+        return variableMap;
     }
 
     public Variable getRequired(Long id) {

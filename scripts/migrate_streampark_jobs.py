@@ -1156,8 +1156,8 @@ def scheduler_node_layout(job_names: list[str]) -> list[tuple[int, str, int, int
     columns = max(1, columns)
     x_start = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_X_START", "80"))
     y_start = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_Y_START", "120"))
-    x_gap = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_X_GAP", "240"))
-    y_gap = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_Y_GAP", "190"))
+    x_gap = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_X_GAP", "320"))
+    y_gap = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_Y_GAP", "210"))
 
     layout: list[tuple[int, str, int, int]] = []
     for index, job_name in enumerate(job_names):
@@ -1333,10 +1333,6 @@ BEGIN
    AND j.deleted = 0
   ORDER BY nd.node_order;
 {edge_insert}
-  INSERT INTO rf_scheduler_workflow_variable (
-    workflow_id, variable_key, variable_value, tenant_id, created_at, updated_at
-  )
-  VALUES (v_workflow_id, 'biz_date', '${{yyyy-MM-dd}}', v_tenant_id, {sql_literal(now)}, {sql_literal(now)});
 
   SELECT id INTO v_version_id
   FROM rf_scheduler_workflow_version
@@ -1417,10 +1413,7 @@ BEGIN
             AND e.tenant_id = v_tenant_id
             AND e.deleted = 0
         ),
-        'variables', jsonb_build_array(jsonb_build_object(
-          'variableKey', 'biz_date',
-          'variableValue', '${{yyyy-MM-dd}}'
-        ))
+        'variables', '[]'::jsonb
       )::text,
       remark = {sql_literal("从 StreamPark 迁移生成的调度编排")},
       updated_at = {sql_literal(now)}

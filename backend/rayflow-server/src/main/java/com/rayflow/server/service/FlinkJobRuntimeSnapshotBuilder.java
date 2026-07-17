@@ -83,7 +83,7 @@ public class FlinkJobRuntimeSnapshotBuilder {
         return flinkJarResourceService.resolveActiveStorageUrisForTenant(job.getDependencyRefs(), job.getTenantId());
     }
 
-    public FlinkJob copyJobForRuntime(FlinkJob source) {
+    public FlinkJob copyJobForRuntime(FlinkJob source, Map<String, String> variableOverrides) {
         FlinkJob runtime = new FlinkJob();
         runtime.setId(source.getId());
         runtime.setJobName(source.getJobName());
@@ -100,10 +100,10 @@ public class FlinkJobRuntimeSnapshotBuilder {
         runtime.setStatus(source.getStatus());
         runtime.setPublishStatus(source.getPublishStatus());
         runtime.setContent("SQL".equalsIgnoreCase(source.getJobType())
-                ? applySqlRuntimeMode(variableService.renderSql(source.getContent(), source.getTenantId()), runtime.getRuntimeMode())
+                ? applySqlRuntimeMode(variableService.renderSql(source.getContent(), source.getTenantId(), variableOverrides), runtime.getRuntimeMode())
                 : source.getContent());
         runtime.setMainClass(source.getMainClass());
-        runtime.setArgs(source.getArgs());
+        runtime.setArgs(variableService.renderText(source.getArgs(), source.getTenantId(), variableOverrides, false));
         runtime.setFlinkConfig(source.getFlinkConfig());
         runtime.setParallelism(source.getParallelism());
         runtime.setJobManagerMemory(source.getJobManagerMemory());

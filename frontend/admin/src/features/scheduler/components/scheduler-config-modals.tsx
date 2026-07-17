@@ -262,7 +262,7 @@ export function ScheduleConfigModal({
             </div>
 
             {workflow.variables.length === 0 ? (
-              <div className="py-2 text-center text-xs italic text-muted-foreground">未定义全局参数，可在下方或 SQL 内部通过 {'${变量名}'} 引用参数。</div>
+              <div className="py-2 text-center text-xs italic text-muted-foreground">未定义全局参数；被调度 SQL 和 JAR 参数可通过 {'${变量名}'} 引用。</div>
             ) : (
               <div className="max-h-[120px] space-y-2 overflow-y-auto pr-1">
                 {workflow.variables.map((variable, index) => (

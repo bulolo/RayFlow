@@ -10,6 +10,9 @@ import { executionStatusTone, schedulerStatusLabel } from '@/features/scheduler/
 import type { Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 
 const workflowSkeletonRows = Array.from({ length: 7 });
+const workflowNodeWidth = 256;
+const workflowNodeHeight = 136;
+const workflowNodeAnchorY = 62;
 
 export function WorkflowListView({
   channelsList,
@@ -262,11 +265,11 @@ export function WorkflowDesignerView({
     );
   }, [atomicJobs, jobKeyword]);
   const canvasSize = useMemo(() => {
-    const right = designerNodes.reduce((max, node) => Math.max(max, node.x + 260), 960);
-    const bottom = designerNodes.reduce((max, node) => Math.max(max, node.y + 180), 520);
+    const right = designerNodes.reduce((max, node) => Math.max(max, node.x + workflowNodeWidth), 960);
+    const bottom = designerNodes.reduce((max, node) => Math.max(max, node.y + workflowNodeHeight), 520);
     return {
-      width: Math.max(right + 80, 960),
-      height: Math.max(bottom + 80, 520),
+      width: Math.max(right + 120, 960),
+      height: Math.max(bottom + 120, 520),
     };
   }, [designerNodes]);
 
@@ -328,10 +331,10 @@ export function WorkflowDesignerView({
                   const fromNode = designerNodes.find((node) => node.id === edge.from);
                   const toNode = designerNodes.find((node) => node.id === edge.to);
                   if (!fromNode || !toNode) return null;
-                  const startX = fromNode.x + 208;
-                  const startY = fromNode.y + 55;
+                  const startX = fromNode.x + workflowNodeWidth;
+                  const startY = fromNode.y + workflowNodeAnchorY;
                   const endX = toNode.x;
-                  const endY = toNode.y + 55;
+                  const endY = toNode.y + workflowNodeAnchorY;
                   const dx = Math.abs(endX - startX) * 0.5;
                   const pathData = `M ${startX} ${startY} C ${startX + dx} ${startY}, ${endX - dx} ${endY}, ${endX} ${endY}`;
                   const strokeColor = edge.strategy === 'WAIT_SUCCESS' ? (fromNode.status === 'SUCCESS' ? '#10b981' : fromNode.status === 'FAILED' ? '#ef4444' : '#cbd5e1') : edge.strategy === 'WAIT_FAILED' ? (fromNode.status === 'FAILED' ? '#ef4444' : '#cbd5e1') : '#3b82f6';
@@ -362,54 +365,54 @@ export function WorkflowDesignerView({
                   key={node.id}
                   style={{ left: `${node.x}px`, top: `${node.y}px` }}
                   onDoubleClick={() => !isRunning && onNodeConfigOpen(node)}
-                  className={`group absolute z-10 flex w-52 cursor-pointer flex-col gap-1.5 rounded-xl border bg-white p-4 shadow-sm transition-all select-none ${node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'}`}
+                  className={`group absolute z-10 flex min-h-[136px] w-64 cursor-pointer flex-col gap-2 rounded-xl border bg-white p-4 shadow-sm transition-all select-none ${node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'}`}
                   title="双击配置节点级调度属性"
                 >
-                <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-center justify-between border-b border-border-subtle pb-1.5 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
-                  <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${node.status === 'SUCCESS' ? 'bg-emerald-100 text-emerald-700' : node.status === 'RUNNING' ? 'bg-amber-100 text-amber-700' : node.status === 'FAILED' ? 'bg-rose-100 text-rose-700' : 'bg-zinc-100 text-muted-foreground'}`}>节点 {node.id}</span>
-                  <span className={`inline-flex items-center gap-1 text-xs font-semibold ${node.status === 'SUCCESS' ? 'text-emerald-600' : node.status === 'RUNNING' ? 'text-amber-600' : node.status === 'FAILED' ? 'text-rose-600' : 'text-muted-foreground/60'}`}>
-                    {node.status === 'RUNNING' && <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />}
-                    {node.status === 'SUCCESS' && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
-                    {node.status === 'FAILED' && <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-ping" />}
-                    {schedulerStatusLabel(node.status)}
-                  </span>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <span className="truncate text-sm font-bold text-foreground" title={node.jobName}>{node.jobName}</span>
-                  <div className="mt-0.5 flex items-center justify-between">
-                    <div className="flex items-center gap-1">
-                      <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
-                      <span className="text-xs font-medium text-muted-foreground">耗时: {node.duration}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        if (!isRunning) onNodeConfigOpen(node);
-                      }}
-                      disabled={isRunning}
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-primary/8 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
-                      title="编辑重试与超时"
-                    >
-                      <Sliders className="h-3.5 w-3.5" />
-                    </button>
+                  <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-center justify-between gap-3 border-b border-border-subtle pb-1.5 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
+                    <span className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold ${node.status === 'SUCCESS' ? 'bg-emerald-100 text-emerald-700' : node.status === 'RUNNING' ? 'bg-amber-100 text-amber-700' : node.status === 'FAILED' ? 'bg-rose-100 text-rose-700' : 'bg-zinc-100 text-muted-foreground'}`} title={node.id}>节点</span>
+                    <span className={`inline-flex shrink-0 items-center gap-1 text-xs font-semibold ${node.status === 'SUCCESS' ? 'text-emerald-600' : node.status === 'RUNNING' ? 'text-amber-600' : node.status === 'FAILED' ? 'text-rose-600' : 'text-muted-foreground/60'}`}>
+                      {node.status === 'RUNNING' && <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />}
+                      {node.status === 'SUCCESS' && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
+                      {node.status === 'FAILED' && <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-ping" />}
+                      {schedulerStatusLabel(node.status)}
+                    </span>
                   </div>
-                </div>
-                {!isRunning ? (
-                  <>
-                    <div onClick={(event) => onAnchorClick(event, node.id)} className={`absolute -left-1.5 top-[50px] flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${connectingFromId !== null && connectingFromId !== node.id ? 'border-primary bg-primary/10 text-primary hover:bg-primary hover:text-white' : 'border-border text-muted-foreground/60 hover:border-primary'}`} title="作为子依赖节点 (输入端)">
-                      <div className="h-1.5 w-1.5 rounded-full bg-current" />
+                  <div className="flex min-h-0 flex-1 flex-col gap-2">
+                    <span className="line-clamp-2 min-h-10 break-words text-sm font-bold leading-5 text-foreground" title={node.jobName}>{node.jobName}</span>
+                    <div className="mt-auto flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
+                        <span className="truncate text-xs font-medium text-muted-foreground">耗时: {node.duration}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (!isRunning) onNodeConfigOpen(node);
+                        }}
+                        disabled={isRunning}
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-primary/8 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                        title="编辑重试与超时"
+                      >
+                        <Sliders className="h-3.5 w-3.5" />
+                      </button>
                     </div>
-                    <div onClick={(event) => onAnchorClick(event, node.id)} className={`absolute -right-1.5 top-[50px] flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${connectingFromId === node.id ? 'border-primary bg-primary text-white' : 'border-border text-muted-foreground/60 hover:border-primary'}`} title="拉出连接线 (输出端)">
-                      <Link2 className="h-2 w-2" />
-                    </div>
-                  </>
-                ) : null}
-                {!isRunning ? (
-                  <button onClick={(event) => { event.stopPropagation(); onDeleteNode(node.id); }} className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-white text-muted-foreground shadow-sm transition-opacity hover:border-rose-200 hover:text-rose-600" title="从工作流中删除此任务">
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                ) : null}
+                  </div>
+                  {!isRunning ? (
+                    <>
+                      <div onClick={(event) => onAnchorClick(event, node.id)} className={`absolute -left-1.5 top-[56px] flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${connectingFromId !== null && connectingFromId !== node.id ? 'border-primary bg-primary/10 text-primary hover:bg-primary hover:text-white' : 'border-border text-muted-foreground/60 hover:border-primary'}`} title="作为子依赖节点 (输入端)">
+                        <div className="h-1.5 w-1.5 rounded-full bg-current" />
+                      </div>
+                      <div onClick={(event) => onAnchorClick(event, node.id)} className={`absolute -right-1.5 top-[56px] flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${connectingFromId === node.id ? 'border-primary bg-primary text-white' : 'border-border text-muted-foreground/60 hover:border-primary'}`} title="拉出连接线 (输出端)">
+                        <Link2 className="h-2 w-2" />
+                      </div>
+                    </>
+                  ) : null}
+                  {!isRunning ? (
+                    <button onClick={(event) => { event.stopPropagation(); onDeleteNode(node.id); }} className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-white text-muted-foreground shadow-sm transition-opacity hover:border-rose-200 hover:text-rose-600" title="从工作流中删除此任务">
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  ) : null}
                 </div>
               ))}
             </div>

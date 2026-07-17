@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -58,11 +59,16 @@ public class FlinkJobRuntimeService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
         }
         FlinkJobVersion version = flinkJobVersionService.latestVersionRequired(job.getId(), job.getTenantId());
-        return startJob(job, tenantId, version);
+        return startJob(job, tenantId, version, Map.of());
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
     public FlinkJob startJobForTenant(Long id, Long tenantId) {
+        return startJobForTenant(id, tenantId, Map.of());
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public FlinkJob startJobForTenant(Long id, Long tenantId, Map<String, String> variableOverrides) {
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
         if (!PublishStatus.PUBLISHED.value().equals(job.getPublishStatus())) {
             String message = PublishStatus.UNPUBLISHED.value().equals(job.getPublishStatus())
@@ -71,14 +77,14 @@ public class FlinkJobRuntimeService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
         }
         FlinkJobVersion version = flinkJobVersionService.latestVersionRequired(job.getId(), tenantId);
-        return startJob(job, tenantId, version);
+        return startJob(job, tenantId, version, variableOverrides);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
     public FlinkJob debugJob(Long id) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
-        return startJob(job, tenantId, null);
+        return startJob(job, tenantId, null, Map.of());
     }
 
     public void cancelJob(Long id) {
@@ -91,7 +97,7 @@ public class FlinkJobRuntimeService {
         cancelJob(job, tenantId);
     }
 
-    private FlinkJob startJob(FlinkJob job, Long tenantId, FlinkJobVersion version) {
+    private FlinkJob startJob(FlinkJob job, Long tenantId, FlinkJobVersion version, Map<String, String> variableOverrides) {
         if (FlinkJobStatus.RUNNING.value().equals(job.getStatus())) {
             job = flinkJobStatusSyncService.syncJobStatusForTenant(job, tenantId);
         }
@@ -102,8 +108,8 @@ public class FlinkJobRuntimeService {
         FlinkCluster cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), tenantId);
         flinkClusterService.ensureSupportedFlink2Cluster(cluster);
         FlinkJob runtimeJob = version == null
-                ? runtimeSnapshotBuilder.copyJobForRuntime(job)
-                : runtimeSnapshotBuilder.copyJobForRuntime(flinkJobVersionService.readSnapshot(version, job));
+                ? runtimeSnapshotBuilder.copyJobForRuntime(job, variableOverrides)
+                : runtimeSnapshotBuilder.copyJobForRuntime(flinkJobVersionService.readSnapshot(version, job), variableOverrides);
         FlinkJobDefinitionPolicy.normalize(runtimeJob);
         FlinkJobDefinitionPolicy.validateRuntimeCompatibility(runtimeJob, cluster);
         boolean k8sApplication = FlinkK8sMode.isApplication(runtimeJob);

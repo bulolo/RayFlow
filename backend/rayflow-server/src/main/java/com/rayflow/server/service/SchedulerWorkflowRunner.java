@@ -5,12 +5,14 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.SchedulerExecutionMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
+import com.rayflow.server.mapper.SchedulerWorkflowVariableMapper;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.SchedulerExecution;
 import com.rayflow.server.model.entity.SchedulerNodeExecution;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
+import com.rayflow.server.model.entity.SchedulerWorkflowVariable;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -43,6 +45,7 @@ public class SchedulerWorkflowRunner {
     private final FlinkJobStatusSyncService flinkJobStatusSyncService;
     private final SchedulerExecutionMapper executionMapper;
     private final SchedulerNodeExecutionMapper nodeExecutionMapper;
+    private final SchedulerWorkflowVariableMapper workflowVariableMapper;
     private final SchedulerExecutionLogService executionLogService;
     private final SchedulerWorkflowGraphPolicy graphPolicy;
 
@@ -58,7 +61,7 @@ public class SchedulerWorkflowRunner {
                 executionLogService.appendExecutionLog(execution, "WARN", "EXECUTION_CANCELED_BEFORE_START", "工作流启动前已被取消");
                 return;
             }
-            ExecutionOutcome outcome = executeDagNodes(workflow, execution, nodes, edges, nodeExecutions);
+            ExecutionOutcome outcome = executeDagNodes(workflow, execution, nodes, edges, nodeExecutions, loadWorkflowVariables(workflow));
             execution.setHeartbeatAt(LocalDateTime.now());
             if (isExecutionCanceled(execution.getId())) {
                 executionLogService.appendExecutionLog(execution, "WARN", "EXECUTION_CANCELED_BEFORE_FINISH", "工作流结束前已被取消");
@@ -123,7 +126,8 @@ public class SchedulerWorkflowRunner {
             SchedulerExecution execution,
             List<SchedulerWorkflowNode> nodes,
             List<SchedulerWorkflowEdge> edges,
-            Map<String, SchedulerNodeExecution> nodeExecutions) {
+            Map<String, SchedulerNodeExecution> nodeExecutions,
+            Map<String, String> workflowVariables) {
         Map<String, SchedulerWorkflowNode> nodeByKey = new HashMap<>();
         for (SchedulerWorkflowNode node : nodes) {
             nodeByKey.put(node.getNodeKey(), node);
@@ -149,7 +153,7 @@ public class SchedulerWorkflowRunner {
                 continue;
             }
             try {
-                executeSingleNode(execution, node, nodeExecution);
+                executeSingleNode(execution, node, nodeExecution, workflowVariables);
                 successCount++;
             } catch (RuntimeException e) {
                 failedCount++;
@@ -171,7 +175,8 @@ public class SchedulerWorkflowRunner {
     private void executeSingleNode(
             SchedulerExecution execution,
             SchedulerWorkflowNode node,
-            SchedulerNodeExecution nodeExecution) {
+            SchedulerNodeExecution nodeExecution,
+            Map<String, String> workflowVariables) {
         int maxRetries = Math.max(defaultInt(node.getMaxRetries(), 0), 0);
         RuntimeException lastError = null;
         for (int attempt = 0; attempt <= maxRetries; attempt++) {
@@ -184,7 +189,7 @@ public class SchedulerWorkflowRunner {
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, attempt == 0 ? "INFO" : "WARN", attempt == 0 ? "NODE_SUBMITTING" : "NODE_RETRYING", nodeExecution.getMessage());
 
             try {
-                FlinkJob runtimeJob = flinkJobRuntimeService.startJobForTenant(node.getFlinkJobId(), execution.getTenantId());
+                FlinkJob runtimeJob = flinkJobRuntimeService.startJobForTenant(node.getFlinkJobId(), execution.getTenantId(), workflowVariables);
                 nodeExecution.setFlinkRuntimeJobId(runtimeJob.getFlinkJobId());
                 nodeExecution.setMessage("Flink 作业已提交，等待运行终态: " + runtimeJob.getFlinkJobId());
                 nodeExecutionMapper.updateById(nodeExecution);
@@ -298,6 +303,16 @@ public class SchedulerWorkflowRunner {
 
     private static Integer defaultInt(Integer value, Integer fallback) {
         return value == null ? fallback : value;
+    }
+
+    private Map<String, String> loadWorkflowVariables(SchedulerWorkflow workflow) {
+        Map<String, String> variables = new HashMap<>();
+        workflowVariableMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowVariable>()
+                        .eq(SchedulerWorkflowVariable::getWorkflowId, workflow.getId())
+                        .eq(SchedulerWorkflowVariable::getTenantId, workflow.getTenantId())
+                        .orderByAsc(SchedulerWorkflowVariable::getId))
+                .forEach(variable -> variables.put(variable.getVariableKey(), variable.getVariableValue()));
+        return variables;
     }
 
     private record ExecutionOutcome(int successCount, int failedCount, int skippedCount) {
