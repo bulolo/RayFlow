@@ -77,6 +77,8 @@ logging:
 
 # RayFlow 自定义配置
 rayflow:
+  edition: ${RAYFLOW_EDITION:community}
+  license-key: ${RAYFLOW_LICENSE_KEY:}
   timezone: ${RAYFLOW_TIMEZONE:UTC}
   jwt:
     secret: ${RAYFLOW_JWT_SECRET}

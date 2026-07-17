@@ -14,6 +14,28 @@ function statusText(ok?: boolean) {
   return ok ? '连接正常' : '连接失败';
 }
 
+function editionLabel(edition?: string) {
+  return edition === 'enterprise' ? '企业版' : '社区版';
+}
+
+function formatLicenseExpiresAt(value?: string) {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString();
+}
+
+const LICENSE_FEATURE_LABELS: Record<string, string> = {
+  platform_branding: '品牌外观',
+  advanced_scheduler: '高级任务调度',
+  multi_tenant_admin: '多租户管理',
+};
+
+function formatLicenseFeatures(features?: string[]) {
+  if (!features?.length) return '-';
+  return features.map((feature) => LICENSE_FEATURE_LABELS[feature] ?? feature).join('、');
+}
+
 function formatNumber(value?: number) {
   return String(value ?? 0);
 }
@@ -138,12 +160,19 @@ export function PlatformSystemInfo() {
           <div className="md:col-span-2">
             <EngineCard icon={<Waypoints className="h-4 w-4 text-slate-600" />} iconBg="bg-slate-100" title="系统">
               <div className="grid gap-x-6 md:grid-cols-2">
-                <InfoRow label="应用" value={data.system?.app || 'RayFlow'} />
                 <InfoRow label="版本" value={`v${data.system?.version || '-'}`} />
+                <InfoRow label="运行版本" value={editionLabel(data.system?.edition)} />
+                <InfoRow label="授权状态" value={data.system?.licensed ? '已授权' : '未授权'} />
+                {data.system?.licensed ? (
+                  <>
+                    <InfoRow label="授权客户" value={data.system.licenseCustomer || '-'} />
+                    <InfoRow label="授权到期" value={formatLicenseExpiresAt(data.system.licenseExpiresAt)} />
+                    <InfoRow label="授权功能" value={formatLicenseFeatures(data.system.licenseFeatures)} />
+                  </>
+                ) : null}
                 <InfoRow label="运行环境" value={data.system?.environment || '-'} />
                 <InfoRow label="时区" value={data.system?.timezone || '-'} />
                 <InfoRow label="Java" value={data.system?.javaVersion || '-'} />
-                <InfoRow label="前端状态" value="Admin 控制台已连接后端 SDK" />
               </div>
             </EngineCard>
           </div>

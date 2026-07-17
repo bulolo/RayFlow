@@ -52,6 +52,7 @@ public class SystemInfoService {
     private final AppVersionProvider appVersionProvider;
     private final RayflowCoreProperties coreProperties;
     private final RayflowFlinkProperties flinkProperties;
+    private final EditionService editionService;
 
     public SystemInfoResponse getSystemInfo() {
         return SystemInfoResponse.builder()
@@ -65,12 +66,18 @@ public class SystemInfoService {
     }
 
     private SystemInfoResponse.SystemSummary buildSystemSummary() {
+        EditionService.LicenseInfo licenseInfo = editionService.licenseInfo();
         return SystemInfoResponse.SystemSummary.builder()
                 .app(environment.getProperty("spring.application.name", "rayflow-server"))
                 .version(appVersionProvider.getVersion())
                 .environment(resolveEnvironment())
                 .timezone(coreProperties.timezone())
                 .javaVersion(System.getProperty("java.version"))
+                .edition(editionService.edition())
+                .licensed(editionService.isLicensed())
+                .licenseCustomer(licenseInfo != null ? licenseInfo.customer() : null)
+                .licenseExpiresAt(licenseInfo != null ? licenseInfo.expiresAt() : null)
+                .licenseFeatures(licenseInfo != null ? licenseInfo.features() : List.of())
                 .build();
     }
 

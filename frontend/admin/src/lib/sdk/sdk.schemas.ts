@@ -1322,6 +1322,11 @@ export interface SystemInfoSummary {
   environment?: string;
   timezone?: string;
   javaVersion?: string;
+  edition?: string;
+  licensed?: boolean;
+  licenseCustomer?: string;
+  licenseExpiresAt?: string;
+  licenseFeatures?: string[];
 }
 
 export interface SystemInfoRuntimeSummary {

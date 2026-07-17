@@ -12853,6 +12853,24 @@
           },
           "javaVersion": {
             "type": "string"
+          },
+          "edition": {
+            "type": "string"
+          },
+          "licensed": {
+            "type": "boolean"
+          },
+          "licenseCustomer": {
+            "type": "string"
+          },
+          "licenseExpiresAt": {
+            "type": "string"
+          },
+          "licenseFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

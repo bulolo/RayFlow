@@ -14,7 +14,7 @@
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-worker check-all \
 	gen-swagger gen-sdk init init-system-artifacts setup-default setup-dev setup-prod migrate-reset migrate-streampark-jobs \
-	migration-verify sync-ce publish-ce-github publish-ee-images set-version
+	migration-verify mint-license dev-license prod-license sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -39,6 +39,9 @@ INIT_SYSTEM_TARGET = $(call setup_target,dev)
 MIGRATE_STREAMPARK_TARGET = $(call setup_target,dev)
 MIGRATE_STREAMPARK_PG_CONTAINER = $(if $(filter prod,$(MIGRATE_STREAMPARK_TARGET)),rayflow_postgres,rayflow_postgres_dev)
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
+# ee-only:start
+DEFAULT_LICENSE_FEATURES ?= platform_branding,advanced_scheduler,multi_tenant_admin
+# ee-only:end
 DEV_SQL ?= scripts/setup-dev.sql
 DEFAULT_SQL ?= scripts/setup-default.sql
 PROD_SQL ?= scripts/setup-prod.sql
@@ -137,6 +140,10 @@ help:
 	@echo "  make run-website         本地启动 Website"
 	@echo "  make gen-swagger         从后端 /v3/api-docs 拉取 OpenAPI"
 	@echo "  make gen-sdk             从 OpenAPI 生成 Admin TypeScript SDK"
+# ee-only:start
+	@echo "  make dev-license         签发开发 EE 授权并写入 backend/.env"
+	@echo "  make prod-license PRIVATE_KEY=... 签发生产 EE 授权并写入 deploy/.env"
+# ee-only:end
 	@echo "  make init                重新校验并修复系统必要 Artifact"
 	@echo "  make init-system-artifacts 重新同步系统 Artifact（首次启动会自动处理）"
 	@echo "  make setup-default      为默认工作空间初始化 K8s 运行时、镜像仓库和 Learning 示例"
@@ -200,6 +207,45 @@ prod-init:
 	@AUTO_K8S_S3_ENDPOINT="$(AUTO_K8S_S3_ENDPOINT)" bash scripts/init_compose_env.sh deploy/.env prod
 	@echo "✅ 生产环境配置已生成，模板及现有凭据均保持不变。"
 	@echo "💡 RustFS 使用官方端口 9000/9001；默认自动配置 API 内网监听，Console 仅监听 127.0.0.1。"
+
+# ee-only:start
+mint-license:
+	@python3 scripts/mint_license.py \
+		$(if $(PRIVATE_KEY),--private-key "$(PRIVATE_KEY)",) \
+		--customer "$(or $(CUSTOMER),RayFlow Dev)" \
+		--features "$(or $(FEATURES),$(DEFAULT_LICENSE_FEATURES))" \
+		--ttl-days $(or $(TTL_DAYS),365)
+
+dev-license:
+	@if [ ! -f "backend/.env" ]; then \
+		echo "❌ [RayFlow] 错误: 未检测到开发环境配置文件 backend/.env，请先执行 'make dev-init'。"; \
+		exit 1; \
+	fi
+	@echo "🔑 [RayFlow] 正在签发开发 EE 授权并写入 backend/.env..."
+	@python3 scripts/mint_license.py \
+		$(if $(PRIVATE_KEY),--private-key "$(PRIVATE_KEY)",) \
+		--customer "$(or $(CUSTOMER),RayFlow Dev)" \
+		--features "$(or $(FEATURES),$(DEFAULT_LICENSE_FEATURES))" \
+		--ttl-days $(or $(TTL_DAYS),365) \
+		--env-file backend/.env >/dev/null
+	@echo "✅ [RayFlow] 开发授权已写入 backend/.env，并已设置为 enterprise。"
+	@echo "💡 如使用 Docker Compose，请执行: docker compose --env-file backend/.env -f docker-compose.dev.yml up -d --force-recreate backend"
+
+prod-license:
+	@if [ ! -f "deploy/.env" ]; then \
+		echo "❌ [RayFlow] 错误: 未检测到生产环境配置文件 deploy/.env，请先执行 'make prod-init'。"; \
+		exit 1; \
+	fi
+	@echo "🔑 [RayFlow] 正在签发生产 EE 授权并写入 deploy/.env..."
+	@python3 scripts/mint_license.py \
+		$(if $(PRIVATE_KEY),--private-key "$(PRIVATE_KEY)",) \
+		--require-private-key \
+		--customer "$(or $(CUSTOMER),RayFlow Prod)" \
+		--features "$(or $(FEATURES),$(DEFAULT_LICENSE_FEATURES))" \
+		--ttl-days $(or $(TTL_DAYS),365) \
+		--env-file deploy/.env >/dev/null
+	@echo "✅ [RayFlow] 生产授权已写入 deploy/.env，并已设置为 enterprise。"
+# ee-only:end
 
 # ------------------------------------------------------------------------------
 # 开发环境 (Docker Compose)

@@ -27,6 +27,11 @@ public class SystemInfoResponse {
         private String environment;
         private String timezone;
         private String javaVersion;
+        private String edition;
+        private Boolean licensed;
+        private String licenseCustomer;
+        private String licenseExpiresAt;
+        private List<String> licenseFeatures;
     }
 
     @Data

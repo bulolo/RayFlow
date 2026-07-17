@@ -115,11 +115,15 @@ section_title "Step 2: 彻底清除开源版本 (CE) 专属私有脚本"
 
 PURGE_FILES=(
     "scripts/sync_ce.sh"
+    "scripts/mint_license.py"
     "scripts/publish_ce_github.sh"
     "scripts/publish_ee_images.sh"
     "scripts/migrate_streampark_jobs.py"
     "scripts/setup-dev.sql"
     "frontend/website"
+    "ee"
+    "backend/rayflow-server/src/main/resources/ee"
+    "backend/rayflow-server/src/test/java/com/rayflow/server/service/EditionServiceTest.java"
     "deploy/docker/flink/custom-lib/rayflow"
 )
 
@@ -145,8 +149,10 @@ if [[ -f "Makefile" ]]; then
     log_info "正在裁剪 Makefile 中的 ee-only 专属逻辑围栏..."
     sedi '/# ee-only:start/,/# ee-only:end/d' Makefile
     
-    # 清理 .PHONY 中的 ce targets 声明
-    sedi -E 's/[[:space:]]+(sync-ce|publish-ce-github|publish-ee-images)([[:space:]]|\\|\\\r)/\2/g' Makefile
+    # 清理 .PHONY 中的商业与授权 targets 声明。逐个处理可避免同一行相邻 target 被跳过。
+    for target in mint-license dev-license prod-license sync-ce publish-ce-github publish-ee-images; do
+        sedi -E "s/[[:space:]]+$target([[:space:]]|\\\\|\\\\r)/\\1/g" Makefile
+    done
     
     # 格式化 Makefile
     sedi -E '/^[[:space:]]+\\$/d' Makefile
@@ -155,9 +161,66 @@ if [[ -f "Makefile" ]]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 7. 提交并推送到 Codeup 开源缓冲分支
+# 7. 版本授权配置裁剪
 # ------------------------------------------------------------------------------
-section_title "Step 4: 提交并推送到 Codeup 开源缓冲分支"
+section_title "Step 4: 锁定 Community Edition 配置"
+
+log_info "正在清理企业版授权环境变量..."
+for env_path in backend/.env.example deploy/.env; do
+    if [[ -f "$env_path" ]]; then
+        if grep -q "^RAYFLOW_EDITION=" "$env_path"; then
+            sedi 's/^RAYFLOW_EDITION=.*/RAYFLOW_EDITION=community/g' "$env_path"
+        else
+            sedi '/^SPRING_PROFILES_ACTIVE=/a\
+RAYFLOW_EDITION=community' "$env_path"
+        fi
+        if grep -q "^RAYFLOW_LICENSE_KEY=" "$env_path"; then
+            sedi 's/^RAYFLOW_LICENSE_KEY=.*/RAYFLOW_LICENSE_KEY=/g' "$env_path"
+        else
+            sedi '/^RAYFLOW_EDITION=/a\
+RAYFLOW_LICENSE_KEY=' "$env_path"
+        fi
+        log_info "  - [⚙️  锁定] $env_path"
+    fi
+done
+log_success "Community Edition 配置已锁定。"
+
+# ------------------------------------------------------------------------------
+# 8. 授权材料残留审计
+# ------------------------------------------------------------------------------
+section_title "Step 5: 授权材料残留审计"
+
+FORBIDDEN_PATHS=(
+    "ee"
+    "scripts/mint_license.py"
+    "backend/rayflow-server/src/main/resources/ee"
+)
+
+for file in "${FORBIDDEN_PATHS[@]}"; do
+    if [[ -e "$file" ]]; then
+        log_error "CE 分支仍残留授权材料或签发工具: $file"
+    fi
+done
+
+if grep -R "license-private.pem" . \
+    --exclude-dir=.git \
+    --exclude-dir=node_modules \
+    --exclude-dir=target \
+    --exclude='sync_ce.sh' >/dev/null 2>&1; then
+    log_error "CE 分支仍残留 license 私钥引用。"
+fi
+
+if grep -R "BEGIN PUBLIC KEY" backend/rayflow-server/src/main/resources \
+    --exclude-dir=target >/dev/null 2>&1; then
+    log_error "CE 分支仍残留 license 公钥资源。"
+fi
+
+log_success "授权材料残留审计通过。"
+
+# ------------------------------------------------------------------------------
+# 9. 提交并推送到 Codeup 开源缓冲分支
+# ------------------------------------------------------------------------------
+section_title "Step 6: 提交并推送到 Codeup 开源缓冲分支"
 
 git add -A
 
@@ -203,7 +266,7 @@ git push "$ORIGIN_REMOTE" "$CE_BRANCH"
 log_success "推送成功！远程缓冲已建立。"
 
 # ------------------------------------------------------------------------------
-# 8. 安全切回 ee 分支
+# 10. 安全切回 ee 分支
 # ------------------------------------------------------------------------------
 git checkout "$SOURCE_BRANCH"
 log_success "已安全切换回开发分支 '$SOURCE_BRANCH'。"
