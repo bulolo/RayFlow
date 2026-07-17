@@ -150,6 +150,7 @@ export function DevelopmentWorkspace({
   const [draftSource, setDraftSource] = useState<{ clusterId?: number; jobId: number | null } | null>(null);
   const [jobSearch, setJobSearch] = useState('');
   const [sqlCheckOutputText, setSqlCheckOutputText] = useState('');
+  const [sqlCheckLoading, setSqlCheckLoading] = useState(false);
   const {
     debouncedOpsJobNameKeyword,
     debouncedOpsTagKeyword,
@@ -547,6 +548,10 @@ export function DevelopmentWorkspace({
       toast.error('请输入 SQL 内容');
       return;
     }
+    setSqlCheckOutputText('');
+    setPreviewTab('output');
+    if (previewHeight < 180) setPreviewHeight(260);
+    setSqlCheckLoading(true);
     try {
       const result = await validateSql.mutateAsync({
         data: {
@@ -555,8 +560,6 @@ export function DevelopmentWorkspace({
         },
       });
       setSqlCheckOutputText(formatSqlCheckOutput(result));
-      setPreviewTab('output');
-      if (previewHeight < 180) setPreviewHeight(260);
       if (result.valid) {
         setSqlValidationDiagnostic(null);
         toast.success(result.message || `SQL 检查通过，共 ${result.statementCount ?? 0} 条语句`);
@@ -570,7 +573,11 @@ export function DevelopmentWorkspace({
       });
       toast.error(result.message || 'SQL 检查失败');
     } catch (error) {
-      toast.error(getErrorMessage(error, 'SQL 检查失败'));
+      const message = getErrorMessage(error, 'SQL 检查失败');
+      setSqlCheckOutputText(message);
+      toast.error(message);
+    } finally {
+      setSqlCheckLoading(false);
     }
   }
 
@@ -816,7 +823,7 @@ export function DevelopmentWorkspace({
           previewData={previewData}
           previewHeight={previewHeight}
           previewLoading={previewLoading}
-          previewOutputLoading={validateSql.isPending || (!sqlCheckOutputText && previewOutputLoading)}
+          previewOutputLoading={sqlCheckLoading || validateSql.isPending || (!sqlCheckOutputText && previewOutputLoading)}
           previewOutputText={sqlCheckOutputText || previewOutputText}
           previewTab={previewTab}
           rightPanelTab={rightPanelTab}

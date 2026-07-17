@@ -189,7 +189,7 @@ export function PreviewPanel({
             {outputLoading && !outputText ? (
               <div className="flex h-full items-center justify-center gap-2 text-zinc-500">
                 <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-700 border-t-primary" />
-                正在同步运行日志...
+                正在等待返回输出...
               </div>
             ) : outputText ? (
               <pre className="whitespace-pre-wrap break-all">{outputText}</pre>

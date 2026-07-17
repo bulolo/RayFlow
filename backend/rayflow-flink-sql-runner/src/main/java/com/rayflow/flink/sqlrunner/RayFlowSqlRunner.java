@@ -1,8 +1,10 @@
 package com.rayflow.flink.sqlrunner;
 
+import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.table.api.EnvironmentSettings;
 import org.apache.flink.table.api.StatementSet;
+import org.apache.flink.table.api.Table;
 import org.apache.flink.table.api.TableResult;
 import org.apache.flink.table.api.bridge.java.StreamTableEnvironment;
 import org.apache.flink.table.catalog.ResolvedSchema;
@@ -62,7 +64,7 @@ public class RayFlowSqlRunner {
 
         boolean hasInsert = false;
         for (String statement : splitStatements(sql)) {
-            String normalized = statement.trim();
+            String normalized = normalizeExecutableStatement(statement);
             if (normalized.isEmpty()) {
                 continue;
             }
@@ -119,7 +121,7 @@ public class RayFlowSqlRunner {
             String queryStatement = null;
             for (int index = 0; index < statements.size(); index++) {
                 String statement = statements.get(index);
-                String normalized = statement.trim();
+                String normalized = normalizeExecutableStatement(statement);
                 if (normalized.isEmpty()) {
                     continue;
                 }
@@ -160,7 +162,7 @@ public class RayFlowSqlRunner {
                 throw new IllegalArgumentException("Preview mode requires a query statement or one INSERT INTO ... SELECT ... statement");
             }
 
-            collectTableResult(tableEnv, querySql, previewLimit, previewType, callbackUrl, callbackToken);
+            collectTableResult(env, tableEnv, querySql, previewLimit, previewType, callbackUrl, callbackToken, jobName);
         } catch (Exception e) {
             try {
                 callbackClient.reportFailure(callbackUrl, callbackToken, e.getMessage());
@@ -172,13 +174,20 @@ public class RayFlowSqlRunner {
     }
 
     private static void collectTableResult(
+            StreamExecutionEnvironment env,
             StreamTableEnvironment tableEnv,
             String querySql,
             int previewLimit,
             String previewType,
             String callbackUrl,
-            String callbackToken
+            String callbackToken,
+            String jobName
     ) throws Exception {
+        if (isTableQueryStatement(querySql)) {
+            collectTableQueryResult(env, tableEnv, querySql, previewLimit, previewType, callbackUrl, callbackToken, jobName);
+            return;
+        }
+
         TableResult tableResult = tableEnv.executeSql(querySql);
         ResolvedSchema schema = tableResult.getResolvedSchema();
         List<PreviewResultColumn> columns = new ArrayList<>();
@@ -202,6 +211,33 @@ public class RayFlowSqlRunner {
         }
 
         new PreviewResultCallbackClient().reportSuccess(callbackUrl, callbackToken, rows, columns, truncated, previewType);
+    }
+
+    private static void collectTableQueryResult(
+            StreamExecutionEnvironment env,
+            StreamTableEnvironment tableEnv,
+            String querySql,
+            int previewLimit,
+            String previewType,
+            String callbackUrl,
+            String callbackToken,
+            String jobName
+    ) throws Exception {
+        Table queryTable = tableEnv.sqlQuery(querySql).fetch(previewLimit + 1);
+        ResolvedSchema schema = queryTable.getResolvedSchema();
+        List<PreviewResultColumn> columns = new ArrayList<>();
+        List<String> columnNames = schema.getColumnNames();
+        List<?> columnTypes = schema.getColumnDataTypes();
+        for (int i = 0; i < columnNames.size(); i++) {
+            columns.add(new PreviewResultColumn(columnNames.get(i), String.valueOf(columnTypes.get(i))));
+        }
+
+        DataStream<Row> previewStream = tableEnv.toDataStream(queryTable);
+        previewStream
+                .sinkTo(new PreviewCollectSink(callbackUrl, callbackToken, previewLimit, previewType, columns))
+                .name("rayflow-preview-sink")
+                .setParallelism(1);
+        env.execute(jobName == null || jobName.isBlank() ? "rayflow-sql-preview" : jobName);
     }
 
     private static String extractQuerySql(String insertStatement) {
@@ -260,6 +296,10 @@ public class RayFlowSqlRunner {
                 || "DESC".equals(type)
                 || "DESCRIBE".equals(type)
                 || "EXPLAIN".equals(type);
+    }
+
+    static boolean isTableQueryStatement(String statement) {
+        return isPreviewQueryLike(normalizeExecutableStatement(statement));
     }
 
     private static String extractStatementType(String statement) {
@@ -331,6 +371,40 @@ public class RayFlowSqlRunner {
         return result;
     }
 
+    static String normalizeExecutableStatement(String statement) {
+        if (statement == null || statement.isBlank()) {
+            return "";
+        }
+        int index = 0;
+        while (index < statement.length()) {
+            while (index < statement.length() && Character.isWhitespace(statement.charAt(index))) {
+                index++;
+            }
+            if (index + 1 >= statement.length()) {
+                break;
+            }
+            char current = statement.charAt(index);
+            char next = statement.charAt(index + 1);
+            if (current == '-' && next == '-') {
+                index += 2;
+                while (index < statement.length() && statement.charAt(index) != '\n') {
+                    index++;
+                }
+                continue;
+            }
+            if (current == '/' && next == '*') {
+                int commentEnd = statement.indexOf("*/", index + 2);
+                if (commentEnd < 0) {
+                    return "";
+                }
+                index = commentEnd + 2;
+                continue;
+            }
+            break;
+        }
+        return statement.substring(index).trim();
+    }
+
     private static Map<String, Object> toRecord(Row row, List<PreviewResultColumn> columns) {
         Map<String, Object> record = new LinkedHashMap<>();
         for (int i = 0; i < columns.size(); i++) {
@@ -350,17 +424,27 @@ public class RayFlowSqlRunner {
         return value.toString();
     }
 
-    private static List<String> splitStatements(String sql) {
+    static List<String> splitStatements(String sql) {
         List<String> statements = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         boolean singleQuoted = false;
         boolean doubleQuoted = false;
         boolean lineComment = false;
+        boolean blockComment = false;
 
         for (int i = 0; i < sql.length(); i++) {
             char ch = sql.charAt(i);
             char next = i + 1 < sql.length() ? sql.charAt(i + 1) : '\0';
 
+            if (blockComment) {
+                current.append(ch);
+                if (ch == '*' && next == '/') {
+                    current.append(next);
+                    i++;
+                    blockComment = false;
+                }
+                continue;
+            }
             if (lineComment) {
                 current.append(ch);
                 if (ch == '\n') {
@@ -370,6 +454,11 @@ public class RayFlowSqlRunner {
             }
             if (!singleQuoted && !doubleQuoted && ch == '-' && next == '-') {
                 lineComment = true;
+                current.append(ch);
+                continue;
+            }
+            if (!singleQuoted && !doubleQuoted && ch == '/' && next == '*') {
+                blockComment = true;
                 current.append(ch);
                 continue;
             }

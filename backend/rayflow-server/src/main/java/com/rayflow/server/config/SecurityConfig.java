@@ -33,6 +33,7 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ObjectMapper objectMapper;
+    private static final String INTERNAL_SQL_PREVIEW_RESULTS = "/internal/flink/sql-preview-results/";
     private static final MediaType APPLICATION_JSON_UTF8 = new MediaType("application", "json", java.nio.charset.StandardCharsets.UTF_8);
     private static final Set<String> CSRF_SAFE_METHODS = Set.of("GET", "HEAD", "TRACE", "OPTIONS");
 
@@ -50,7 +51,8 @@ public class SecurityConfig {
                 .requireCsrfProtectionMatcher(request -> {
                     String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
                     boolean bearerRequest = authorization != null && authorization.startsWith("Bearer ");
-                    return !CSRF_SAFE_METHODS.contains(request.getMethod()) && !bearerRequest;
+                    boolean previewCallback = request.getRequestURI().startsWith(INTERNAL_SQL_PREVIEW_RESULTS);
+                    return !CSRF_SAFE_METHODS.contains(request.getMethod()) && !bearerRequest && !previewCallback;
                 })
             )
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -77,6 +79,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/health", "/doc.html", "/webjars/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/api/auth/login", "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/platform/settings").permitAll()
+                .requestMatchers("/internal/flink/sql-preview-results/**").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll()
             )
