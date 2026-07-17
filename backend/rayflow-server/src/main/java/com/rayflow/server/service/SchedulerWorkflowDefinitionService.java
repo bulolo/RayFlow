@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WAIT_SUCCESS;
+import static com.rayflow.server.model.enums.SchedulerConstants.NODE_EXECUTION_ENABLED_DEFAULT;
 import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_ALARM_ONLY;
 
 @Service
@@ -74,6 +75,7 @@ public class SchedulerWorkflowDefinitionService {
             node.setRetryInterval(defaultInt(nodeRequest.getRetryInterval(), 60));
             node.setTimeoutMinutes(defaultInt(nodeRequest.getTimeoutMinutes(), 0));
             node.setOnTimeout(defaultString(nodeRequest.getOnTimeout(), TIMEOUT_POLICY_ALARM_ONLY));
+            node.setExecutionEnabled(defaultBoolean(nodeRequest.getExecutionEnabled(), NODE_EXECUTION_ENABLED_DEFAULT));
             node.setPositionX(defaultInt(nodeRequest.getPositionX(), 40));
             node.setPositionY(defaultInt(nodeRequest.getPositionY(), 80));
             node.setTenantId(tenantId);
@@ -107,6 +109,14 @@ public class SchedulerWorkflowDefinitionService {
         return validateDefinition(request);
     }
 
+    public SchedulerValidationResponse validateCurrentDefinition(Long workflowId, Long tenantId) {
+        SchedulerDefinitionRequest request = new SchedulerDefinitionRequest();
+        request.setNodes(listNodes(workflowId, tenantId).stream().map(this::toNodeRequest).toList());
+        request.setEdges(listEdges(workflowId, tenantId).stream().map(this::toEdgeRequest).toList());
+        request.setVariables(listVariables(workflowId, tenantId).stream().map(this::toVariableRequest).toList());
+        return validateDefinition(request);
+    }
+
     public SchedulerValidationResponse validateDefinition(SchedulerDefinitionRequest request) {
         return definitionValidator.validate(request);
     }
@@ -130,23 +140,35 @@ public class SchedulerWorkflowDefinitionService {
     }
 
     private List<SchedulerWorkflowNode> listNodes(Long workflowId) {
+        return listNodes(workflowId, tenantAccessService.requireCurrentTenantId());
+    }
+
+    private List<SchedulerWorkflowNode> listNodes(Long workflowId, Long tenantId) {
         return nodeMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowNode>()
                 .eq(SchedulerWorkflowNode::getWorkflowId, workflowId)
-                .eq(SchedulerWorkflowNode::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(SchedulerWorkflowNode::getTenantId, tenantId)
                 .orderByAsc(SchedulerWorkflowNode::getId));
     }
 
     private List<SchedulerWorkflowEdge> listEdges(Long workflowId) {
+        return listEdges(workflowId, tenantAccessService.requireCurrentTenantId());
+    }
+
+    private List<SchedulerWorkflowEdge> listEdges(Long workflowId, Long tenantId) {
         return edgeMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowEdge>()
                 .eq(SchedulerWorkflowEdge::getWorkflowId, workflowId)
-                .eq(SchedulerWorkflowEdge::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(SchedulerWorkflowEdge::getTenantId, tenantId)
                 .orderByAsc(SchedulerWorkflowEdge::getId));
     }
 
     private List<SchedulerWorkflowVariable> listVariables(Long workflowId) {
+        return listVariables(workflowId, tenantAccessService.requireCurrentTenantId());
+    }
+
+    private List<SchedulerWorkflowVariable> listVariables(Long workflowId, Long tenantId) {
         return variableMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowVariable>()
                 .eq(SchedulerWorkflowVariable::getWorkflowId, workflowId)
-                .eq(SchedulerWorkflowVariable::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(SchedulerWorkflowVariable::getTenantId, tenantId)
                 .orderByAsc(SchedulerWorkflowVariable::getId));
     }
 
@@ -158,6 +180,7 @@ public class SchedulerWorkflowDefinitionService {
         request.setRetryInterval(node.getRetryInterval());
         request.setTimeoutMinutes(node.getTimeoutMinutes());
         request.setOnTimeout(node.getOnTimeout());
+        request.setExecutionEnabled(defaultBoolean(node.getExecutionEnabled(), NODE_EXECUTION_ENABLED_DEFAULT));
         request.setPositionX(node.getPositionX());
         request.setPositionY(node.getPositionY());
         return request;
@@ -195,6 +218,10 @@ public class SchedulerWorkflowDefinitionService {
     }
 
     private static Integer defaultInt(Integer value, Integer fallback) {
+        return value == null ? fallback : value;
+    }
+
+    private static Boolean defaultBoolean(Boolean value, Boolean fallback) {
         return value == null ? fallback : value;
     }
 }

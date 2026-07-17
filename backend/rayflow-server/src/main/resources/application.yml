@@ -114,6 +114,7 @@ rayflow:
       image: ${RAYFLOW_BUILTIN_FLINK_IMAGE:flink:${flink.version}}
   scheduler:
     instance-id: ${RAYFLOW_SCHEDULER_INSTANCE_ID:${HOSTNAME:local}}
+    trigger-fixed-delay-ms: ${RAYFLOW_SCHEDULER_TRIGGER_FIXED_DELAY_MS:30000}
   preview:
     callback-base-url:
     wait-timeout-ms: ${RAYFLOW_PREVIEW_WAIT_TIMEOUT_MS:60000}

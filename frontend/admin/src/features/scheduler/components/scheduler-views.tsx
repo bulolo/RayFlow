@@ -24,6 +24,28 @@ const workflowSkeletonRows = Array.from({ length: 7 });
 const workflowNodeWidth = 256;
 const workflowNodeHeight = 136;
 const workflowNodeAnchorY = 62;
+const defaultNodeMaxRetries = 0;
+const defaultNodeRetryInterval = 60;
+
+function nodeRuntimeBadges(node: WorkflowNode) {
+  const badges: Array<{ label: string; tone: 'neutral' | 'warning' | 'danger' }> = [];
+  if (!node.executionEnabled) {
+    badges.push({ label: '禁用执行', tone: 'danger' });
+  }
+  if (node.maxRetries !== defaultNodeMaxRetries) {
+    badges.push({ label: node.maxRetries > 0 ? `重试 ${node.maxRetries} 次` : '不重试', tone: 'warning' });
+  }
+  if (node.retryInterval !== defaultNodeRetryInterval) {
+    badges.push({ label: `间隔 ${node.retryInterval}s`, tone: 'neutral' });
+  }
+  if (node.timeoutMinutes > 0) {
+    badges.push({ label: `超时 ${node.timeoutMinutes}m`, tone: 'warning' });
+  }
+  if (node.onTimeout === 'KILL_AND_ALARM') {
+    badges.push({ label: '超时终止', tone: 'danger' });
+  }
+  return badges;
+}
 
 export function WorkflowListView({
   alertFilter,
@@ -458,7 +480,7 @@ export function WorkflowDesignerView({
         <div className="flex min-h-0 min-w-0 flex-col rounded-xl border border-border-subtle bg-white shadow-card">
           <div className="flex items-center justify-between border-b border-border-subtle bg-zinc-50/50 px-4 py-3 backdrop-blur-sm">
             <span className="text-xs font-bold text-foreground">DAG 可视化拓扑连线画布</span>
-            <span className="text-xs font-medium text-muted-foreground">双击节点可配置「单任务重试/超时策略」</span>
+            <span className="text-xs font-medium text-muted-foreground">双击节点可配置执行状态、重试和超时策略</span>
           </div>
           <div ref={canvasRef} onDragOver={(event) => event.preventDefault()} onDrop={isRunning ? undefined : onCanvasDrop} className="data-stream-bg flex-1 overflow-auto bg-slate-50/20 select-none" onClick={onCanvasClick}>
             <div className="relative min-h-full min-w-full" style={{ width: `${canvasSize.width}px`, height: `${canvasSize.height}px` }}>
@@ -496,16 +518,23 @@ export function WorkflowDesignerView({
                 })}
               </svg>
 
-              {designerNodes.map((node) => (
+              {designerNodes.map((node) => {
+                const isDuplicateTarget = connectingFromId !== null
+                  && connectingFromId !== node.id
+                  && designerEdges.some((edge) => edge.from === connectingFromId && edge.to === node.id);
+                const inputAnchorTitle = isDuplicateTarget ? '节点依赖已存在，需先删除连接后再重新连接' : '作为子依赖节点 (输入端)';
+                const runtimeBadges = nodeRuntimeBadges(node);
+
+                return (
                 <div
                   key={node.id}
                   style={{ left: `${node.x}px`, top: `${node.y}px` }}
                   onDoubleClick={() => !isRunning && onNodeConfigOpen(node)}
-                  className={`group absolute z-10 flex min-h-[136px] w-64 cursor-pointer flex-col gap-2 rounded-xl border bg-white p-4 shadow-sm transition-all select-none ${node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'}`}
-                  title="双击配置节点级调度属性"
+                  className={`group absolute z-10 flex min-h-[136px] w-64 cursor-pointer flex-col gap-2 rounded-xl border bg-white p-4 shadow-sm transition-all select-none ${!node.executionEnabled ? 'border-dashed border-slate-300 bg-slate-50 opacity-75' : node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'}`}
+                  title={node.executionEnabled ? '双击配置节点级调度属性' : '此节点已禁止执行，运行时会自动跳过'}
                 >
                   <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-center justify-between gap-3 border-b border-border-subtle pb-1.5 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
-                    <span className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold ${node.status === 'SUCCESS' ? 'bg-emerald-100 text-emerald-700' : node.status === 'RUNNING' ? 'bg-amber-100 text-amber-700' : node.status === 'FAILED' ? 'bg-rose-100 text-rose-700' : 'bg-zinc-100 text-muted-foreground'}`} title={node.id}>节点</span>
+                    <span className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold ${!node.executionEnabled ? 'bg-slate-200 text-slate-500' : node.status === 'SUCCESS' ? 'bg-emerald-100 text-emerald-700' : node.status === 'RUNNING' ? 'bg-amber-100 text-amber-700' : node.status === 'FAILED' ? 'bg-rose-100 text-rose-700' : 'bg-zinc-100 text-muted-foreground'}`} title={node.id}>{node.executionEnabled ? '节点' : '禁用'}</span>
                     <span className={`inline-flex shrink-0 items-center gap-1 text-xs font-semibold ${node.status === 'SUCCESS' ? 'text-emerald-600' : node.status === 'RUNNING' ? 'text-amber-600' : node.status === 'FAILED' ? 'text-rose-600' : 'text-muted-foreground/60'}`}>
                       {node.status === 'RUNNING' && <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />}
                       {node.status === 'SUCCESS' && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
@@ -515,10 +544,28 @@ export function WorkflowDesignerView({
                   </div>
                   <div className="flex min-h-0 flex-1 flex-col gap-2">
                     <span className="line-clamp-2 min-h-10 break-words text-sm font-bold leading-5 text-foreground" title={node.jobName}>{node.jobName}</span>
+                    {runtimeBadges.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {runtimeBadges.map((badge) => (
+                          <span
+                            key={badge.label}
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              badge.tone === 'danger'
+                                ? 'bg-rose-50 text-rose-600 ring-1 ring-rose-100'
+                                : badge.tone === 'warning'
+                                  ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-100'
+                                  : 'bg-slate-100 text-slate-500 ring-1 ring-slate-200'
+                            }`}
+                          >
+                            {badge.label}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
                     <div className="mt-auto flex items-center justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-1.5">
                         <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
-                        <span className="truncate text-xs font-medium text-muted-foreground">耗时: {node.duration}</span>
+                        <span className="truncate text-xs font-medium text-muted-foreground">{node.executionEnabled ? `耗时: ${node.duration}` : '运行时跳过'}</span>
                       </div>
                       <button
                         type="button"
@@ -528,7 +575,7 @@ export function WorkflowDesignerView({
                         }}
                         disabled={isRunning}
                         className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-primary/8 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
-                        title="编辑重试与超时"
+                        title="编辑运行策略"
                       >
                         <Sliders className="h-3.5 w-3.5" />
                       </button>
@@ -536,7 +583,7 @@ export function WorkflowDesignerView({
                   </div>
                   {!isRunning ? (
                     <>
-                      <div onClick={(event) => onAnchorClick(event, node.id)} className={`absolute -left-1.5 top-[56px] flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${connectingFromId !== null && connectingFromId !== node.id ? 'border-primary bg-primary/10 text-primary hover:bg-primary hover:text-white' : 'border-border text-muted-foreground/60 hover:border-primary'}`} title="作为子依赖节点 (输入端)">
+                      <div onClick={(event) => onAnchorClick(event, node.id)} className={`absolute -left-1.5 top-[56px] flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${isDuplicateTarget ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-300' : connectingFromId !== null && connectingFromId !== node.id ? 'border-primary bg-primary/10 text-primary hover:bg-primary hover:text-white' : 'border-border text-muted-foreground/60 hover:border-primary'}`} title={inputAnchorTitle}>
                         <div className="h-1.5 w-1.5 rounded-full bg-current" />
                       </div>
                       <div onClick={(event) => onAnchorClick(event, node.id)} className={`absolute -right-1.5 top-[56px] flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${connectingFromId === node.id ? 'border-primary bg-primary text-white' : 'border-border text-muted-foreground/60 hover:border-primary'}`} title="拉出连接线 (输出端)">
@@ -550,13 +597,14 @@ export function WorkflowDesignerView({
                     </button>
                   ) : null}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
           <div className="flex items-center justify-between border-t border-border-subtle bg-zinc-50/50 px-6 py-2 text-xs font-semibold text-muted-foreground select-none">
             <span className="flex items-center gap-1">
               <AlertCircle className="h-3.5 w-3.5 shrink-0 text-primary" />
-              运行说明：点击右上角「运行工作流」会保存当前 DAG 并提交后端调度执行器，双击任意节点可更改其重试和超时值。
+              运行说明：点击右上角「运行工作流」会保存当前 DAG 并提交后端调度执行器，禁止执行的节点会在运行时自动跳过。
             </span>
           </div>
         </div>

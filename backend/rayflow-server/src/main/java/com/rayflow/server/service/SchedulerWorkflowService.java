@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -37,6 +38,7 @@ import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLIC
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_MODE_TOPOLOGY;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_RUNNING;
 import static com.rayflow.server.model.enums.SchedulerConstants.FAILURE_STRATEGY_BLOCK_ALL;
+import static com.rayflow.server.model.enums.SchedulerConstants.WORKFLOW_STATUS_ACTIVE;
 import static com.rayflow.server.model.enums.SchedulerConstants.WORKFLOW_STATUS_PAUSED;
 
 @Slf4j
@@ -52,6 +54,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     private final SchedulerExecutionLogService executionLogService;
     private final ObjectMapper objectMapper;
     private final RayflowCoreProperties coreProperties;
+    private final SchedulerCronService schedulerCronService;
 
     public PageResponse<SchedulerWorkflowResponse> listWorkflowResponses(
             PageRequestParams pagination,
@@ -292,6 +295,14 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         workflow.setFailureStrategy(defaultString(request.getFailureStrategy(), FAILURE_STRATEGY_BLOCK_ALL));
         workflow.setConcurrentPolicy(defaultString(request.getConcurrentPolicy(), CONCURRENT_POLICY_SERIAL_RUNS));
         workflow.setAlertChannelId(request.getAlertChannelId());
+        workflow.setNextRunTime(nextRunTime(workflow));
+    }
+
+    private LocalDateTime nextRunTime(SchedulerWorkflow workflow) {
+        if (!WORKFLOW_STATUS_ACTIVE.equals(workflow.getStatus()) || !StringUtils.hasText(workflow.getCron())) {
+            return null;
+        }
+        return schedulerCronService.nextRunTime(workflow.getCron(), LocalDateTime.now());
     }
 
     private void validateUniqueName(String name, Long tenantId, Long currentId) {

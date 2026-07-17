@@ -35,6 +35,7 @@ import static com.rayflow.server.model.enums.SchedulerConstants.FLINK_STATUS_CAN
 import static com.rayflow.server.model.enums.SchedulerConstants.FLINK_STATUS_FAILED;
 import static com.rayflow.server.model.enums.SchedulerConstants.FLINK_STATUS_FINISHED;
 import static com.rayflow.server.model.enums.SchedulerConstants.FLINK_STATUS_SUSPENDED;
+import static com.rayflow.server.model.enums.SchedulerConstants.NODE_EXECUTION_ENABLED_DEFAULT;
 
 @Slf4j
 @Service
@@ -149,6 +150,12 @@ public class SchedulerWorkflowRunner {
                     && !graphPolicy.dependenciesSatisfied(nodeKey, edges, nodeExecutions)) {
                 markNodeSkipped(nodeExecution, "依赖条件未满足，节点跳过执行");
                 executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_SKIPPED", "依赖条件未满足，节点跳过执行");
+                skippedCount++;
+                continue;
+            }
+            if (!defaultBoolean(node.getExecutionEnabled(), NODE_EXECUTION_ENABLED_DEFAULT)) {
+                markNodeSkipped(nodeExecution, "节点已设置为禁止执行，本次自动跳过");
+                executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_DISABLED_SKIPPED", "节点已设置为禁止执行，本次自动跳过");
                 skippedCount++;
                 continue;
             }
@@ -302,6 +309,10 @@ public class SchedulerWorkflowRunner {
     }
 
     private static Integer defaultInt(Integer value, Integer fallback) {
+        return value == null ? fallback : value;
+    }
+
+    private static Boolean defaultBoolean(Boolean value, Boolean fallback) {
         return value == null ? fallback : value;
     }
 

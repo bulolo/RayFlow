@@ -181,6 +181,7 @@ export interface SchedulerNodeRequest {
   timeoutMinutes?: number;
   /** @pattern ALARM_ONLY|KILL_AND_ALARM */
   onTimeout?: string;
+  executionEnabled?: boolean;
   /** @minimum 0 */
   positionX?: number;
   /** @minimum 0 */
@@ -228,6 +229,7 @@ export interface SchedulerNodeResponse {
   retryInterval?: number;
   timeoutMinutes?: number;
   onTimeout?: string;
+  executionEnabled?: boolean;
   positionX?: number;
   positionY?: number;
 }
@@ -822,6 +824,7 @@ export interface SchedulerVersionResponse {
   workflowId?: number;
   versionNo?: number;
   versionName?: string;
+  snapshotJson?: string;
   remark?: string;
   createdAt?: string;
 }

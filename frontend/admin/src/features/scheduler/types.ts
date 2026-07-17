@@ -37,6 +37,7 @@ export interface WorkflowNode {
   retryInterval: number;
   timeoutMinutes: number;
   onTimeout: 'ALARM_ONLY' | 'KILL_AND_ALARM';
+  executionEnabled: boolean;
 }
 
 export interface WorkflowEdge {
@@ -50,5 +51,6 @@ export interface VersionSnapshot {
   time: string;
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
+  variables: Array<{ key: string; value: string }>;
   remark: string;
 }

@@ -17,6 +17,7 @@ public class SchedulerNodeResponse {
     private Integer retryInterval;
     private Integer timeoutMinutes;
     private String onTimeout;
+    private Boolean executionEnabled;
     private Integer positionX;
     private Integer positionY;
 
@@ -31,6 +32,7 @@ public class SchedulerNodeResponse {
                 .retryInterval(node.getRetryInterval())
                 .timeoutMinutes(node.getTimeoutMinutes())
                 .onTimeout(node.getOnTimeout())
+                .executionEnabled(node.getExecutionEnabled())
                 .positionX(node.getPositionX())
                 .positionY(node.getPositionY())
                 .build();

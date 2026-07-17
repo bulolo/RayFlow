@@ -1304,7 +1304,7 @@ BEGIN
   )
   INSERT INTO rf_scheduler_workflow_node (
     workflow_id, node_key, flink_job_id, job_name, job_type, max_retries,
-    retry_interval, timeout_minutes, on_timeout, position_x, position_y,
+    retry_interval, timeout_minutes, on_timeout, execution_enabled, position_x, position_y,
     tenant_id, created_at, updated_at
   )
   SELECT
@@ -1317,6 +1317,7 @@ BEGIN
     60,
     120,
     'ALARM_ONLY',
+    TRUE,
     nd.position_x,
     nd.position_y,
     v_tenant_id,
@@ -1390,6 +1391,7 @@ BEGIN
             'retryInterval', n.retry_interval,
             'timeoutMinutes', n.timeout_minutes,
             'onTimeout', n.on_timeout,
+            'executionEnabled', n.execution_enabled,
             'positionX', n.position_x,
             'positionY', n.position_y
           ) ORDER BY n.position_y, n.position_x)

@@ -104,6 +104,7 @@ export function toNode(response: SchedulerNodeResponse): WorkflowNode {
     retryInterval: response.retryInterval ?? 60,
     timeoutMinutes: response.timeoutMinutes ?? 0,
     onTimeout: response.onTimeout === 'KILL_AND_ALARM' ? 'KILL_AND_ALARM' : 'ALARM_ONLY',
+    executionEnabled: response.executionEnabled ?? true,
   };
 }
 
@@ -124,6 +125,7 @@ export function toDefinitionRequest(workflow: Workflow, nodes: WorkflowNode[], e
       retryInterval: node.retryInterval,
       timeoutMinutes: node.timeoutMinutes,
       onTimeout: node.onTimeout,
+      executionEnabled: node.executionEnabled,
       positionX: Math.round(node.x),
       positionY: Math.round(node.y),
     })),
@@ -140,11 +142,32 @@ export function toDefinitionRequest(workflow: Workflow, nodes: WorkflowNode[], e
 }
 
 export function toVersionSnapshot(version: SchedulerVersionResponse): VersionSnapshot {
+  const snapshot = parseVersionSnapshot(version.snapshotJson);
   return {
     version: version.versionName ?? `V${version.versionNo ?? '-'}`,
     time: formatBackendUtcDateTime(version.createdAt),
-    nodes: [],
-    edges: [],
+    nodes: snapshot.nodes,
+    edges: snapshot.edges,
+    variables: snapshot.variables,
     remark: version.remark ?? '',
   };
+}
+
+function parseVersionSnapshot(snapshotJson?: string): Pick<VersionSnapshot, 'nodes' | 'edges' | 'variables'> {
+  if (!snapshotJson) {
+    return { nodes: [], edges: [], variables: [] };
+  }
+  try {
+    const snapshot = JSON.parse(snapshotJson) as SchedulerDefinitionResponse;
+    return {
+      nodes: (snapshot.nodes ?? []).map(toNode),
+      edges: (snapshot.edges ?? []).map(toEdge),
+      variables: (snapshot.variables ?? []).map((variable) => ({
+        key: variable.variableKey ?? '',
+        value: variable.variableValue ?? '',
+      })),
+    };
+  } catch {
+    return { nodes: [], edges: [], variables: [] };
+  }
 }

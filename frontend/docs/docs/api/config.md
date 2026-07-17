@@ -23,6 +23,7 @@ RayFlow 应用服务通过 `.env` 文件注入环境变量。开发环境后端�
 | `RAYFLOW_SUPER_ADMIN_PASSWORD` | `superadmin123` | 平台超级管理员密码。`make prod-init` 保留模板或现有配置值。 |
 | `RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME` | 空 | default 租户管理员用户名。 |
 | `RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD` | `admin123` | default 租户管理员密码。`make prod-init` 保留模板或现有配置值。 |
+| `RAYFLOW_SCHEDULER_TRIGGER_FIXED_DELAY_MS` | `30000` | 工作流定时触发器扫描间隔，单位毫秒。仅影响已启用且配置 Cron 的任务调度工作流。 |
 
 ## Artifact S3
 

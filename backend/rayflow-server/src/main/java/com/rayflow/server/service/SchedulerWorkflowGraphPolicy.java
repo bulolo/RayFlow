@@ -18,6 +18,7 @@ import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WA
 import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WAIT_FAILED;
 import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WAIT_SUCCESS;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_FAILED;
+import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_SKIPPED;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_SUCCESS;
 
 @Component
@@ -87,9 +88,11 @@ public class SchedulerWorkflowGraphPolicy {
             return EXECUTION_STATUS_FAILED.equals(upstreamStatus);
         }
         if (EDGE_STRATEGY_WAIT_ENDED.equals(strategy)) {
-            return EXECUTION_STATUS_SUCCESS.equals(upstreamStatus) || EXECUTION_STATUS_FAILED.equals(upstreamStatus);
+            return EXECUTION_STATUS_SUCCESS.equals(upstreamStatus)
+                    || EXECUTION_STATUS_FAILED.equals(upstreamStatus)
+                    || EXECUTION_STATUS_SKIPPED.equals(upstreamStatus);
         }
-        return EXECUTION_STATUS_SUCCESS.equals(upstreamStatus);
+        return EXECUTION_STATUS_SUCCESS.equals(upstreamStatus) || EXECUTION_STATUS_SKIPPED.equals(upstreamStatus);
     }
 
     private static String defaultString(String value, String fallback) {

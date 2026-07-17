@@ -47,6 +47,7 @@ import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_RUNNING;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_SKIPPED;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_SUCCESS;
+import static com.rayflow.server.model.enums.SchedulerConstants.WORKFLOW_STATUS_ACTIVE;
 
 @Slf4j
 @Service
@@ -63,6 +64,8 @@ public class SchedulerWorkflowExecutionService {
     private final SchedulerNodeExecutionMapper nodeExecutionMapper;
     private final SchedulerWorkflowRunner workflowRunner;
     private final SchedulerExecutionLogService executionLogService;
+    private final SchedulerWorkflowDefinitionService definitionService;
+    private final SchedulerCronService schedulerCronService;
     private final JdbcTemplate jdbcTemplate;
     private final RayflowSchedulerProperties schedulerProperties;
 
@@ -97,9 +100,26 @@ public class SchedulerWorkflowExecutionService {
     @Transactional
     public SchedulerExecutionResponse runWorkflow(Long workflowId) {
         SchedulerWorkflow workflow = workflowService.getRequired(workflowId);
+        return runWorkflowInternal(workflow, "MANUAL", tenantAccessService.requireCurrentUser().getId());
+    }
+
+    @Transactional
+    public SchedulerExecutionResponse runWorkflowBySchedule(SchedulerWorkflow workflow) {
+        return runWorkflowBySchedule(workflow, workflow.getNextRunTime());
+    }
+
+    @Transactional
+    public SchedulerExecutionResponse runWorkflowBySchedule(SchedulerWorkflow workflow, LocalDateTime scheduledRunTime) {
+        return runWorkflowInternal(claimScheduledWorkflow(workflow, scheduledRunTime), "SCHEDULE", workflow.getCreatedBy());
+    }
+
+    private SchedulerExecutionResponse runWorkflowInternal(SchedulerWorkflow workflow, String triggerType, Long createdBy) {
+        if (workflow == null) {
+            return null;
+        }
         lockWorkflowRunCreation(workflow);
-        SchedulerValidationResponse validation = workflowService.validateCurrentDefinition(workflowId);
-        int nodeCount = countNodes(workflowId, workflow.getTenantId());
+        SchedulerValidationResponse validation = definitionService.validateCurrentDefinition(workflow.getId(), workflow.getTenantId());
+        int nodeCount = countNodes(workflow.getId(), workflow.getTenantId());
         if (!Boolean.TRUE.equals(validation.getValid()) || nodeCount == 0) {
             List<String> errors = new java.util.ArrayList<>(validation.getErrors());
             if (nodeCount == 0) {
@@ -108,21 +128,21 @@ public class SchedulerWorkflowExecutionService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), String.join("; ", errors));
         }
 
-        List<SchedulerWorkflowNode> nodes = listNodes(workflowId, workflow.getTenantId());
-        List<SchedulerWorkflowEdge> edges = listEdges(workflowId, workflow.getTenantId());
+        List<SchedulerWorkflowNode> nodes = listNodes(workflow.getId(), workflow.getTenantId());
+        List<SchedulerWorkflowEdge> edges = listEdges(workflow.getId(), workflow.getTenantId());
         assertConcurrentPolicy(workflow);
-        SchedulerWorkflowVersion latestVersion = latestVersion(workflowId, workflow.getTenantId());
+        SchedulerWorkflowVersion latestVersion = latestVersion(workflow.getId(), workflow.getTenantId());
         SchedulerExecution execution = new SchedulerExecution();
-        execution.setWorkflowId(workflowId);
+        execution.setWorkflowId(workflow.getId());
         execution.setVersionId(latestVersion == null ? null : latestVersion.getId());
-        execution.setTriggerType("MANUAL");
+        execution.setTriggerType(triggerType);
         execution.setStatus(EXECUTION_STATUS_RUNNING);
         execution.setMessage("调度运行实例已创建，开始按 DAG 拓扑执行 Flink 作业");
         execution.setStartedAt(LocalDateTime.now());
         execution.setOwnerInstanceId(schedulerProperties.instanceId());
         execution.setHeartbeatAt(execution.getStartedAt());
         execution.setTenantId(workflow.getTenantId());
-        execution.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
+        execution.setCreatedBy(createdBy);
         executionMapper.insert(execution);
         executionLogService.appendExecutionLog(execution, "INFO", "EXECUTION_CREATED", "调度运行实例已创建，开始按 DAG 拓扑执行 Flink 作业");
 
@@ -130,7 +150,7 @@ public class SchedulerWorkflowExecutionService {
         for (SchedulerWorkflowNode node : nodes) {
             SchedulerNodeExecution nodeExecution = new SchedulerNodeExecution();
             nodeExecution.setExecutionId(execution.getId());
-            nodeExecution.setWorkflowId(workflowId);
+            nodeExecution.setWorkflowId(workflow.getId());
             nodeExecution.setNodeKey(node.getNodeKey());
             nodeExecution.setFlinkJobId(node.getFlinkJobId());
             nodeExecution.setStatus(EXECUTION_STATUS_PENDING);
@@ -143,8 +163,34 @@ public class SchedulerWorkflowExecutionService {
 
         submitWorkflowExecution(workflow, execution, nodes, edges, nodeExecutions);
         workflow.setLastRunTime(execution.getStartedAt());
+        workflow.setNextRunTime(nextRunTime(workflow, execution.getStartedAt()));
         workflowMapper.updateById(workflow);
         return SchedulerExecutionResponse.from(execution);
+    }
+
+    private SchedulerWorkflow claimScheduledWorkflow(SchedulerWorkflow workflow, LocalDateTime scheduledRunTime) {
+        lockWorkflowRunCreation(workflow);
+        SchedulerWorkflow lockedWorkflow = workflowMapper.selectOne(new LambdaQueryWrapper<SchedulerWorkflow>()
+                .eq(SchedulerWorkflow::getId, workflow.getId())
+                .eq(SchedulerWorkflow::getTenantId, workflow.getTenantId())
+                .last("LIMIT 1 FOR UPDATE"));
+        if (lockedWorkflow == null
+                || !WORKFLOW_STATUS_ACTIVE.equals(lockedWorkflow.getStatus())
+                || !StringUtils.hasText(lockedWorkflow.getCron())
+                || lockedWorkflow.getNextRunTime() == null) {
+            return null;
+        }
+        if (scheduledRunTime != null && lockedWorkflow.getNextRunTime().isAfter(scheduledRunTime)) {
+            return null;
+        }
+        return lockedWorkflow;
+    }
+
+    private LocalDateTime nextRunTime(SchedulerWorkflow workflow, LocalDateTime baseTime) {
+        if (!WORKFLOW_STATUS_ACTIVE.equals(workflow.getStatus()) || !StringUtils.hasText(workflow.getCron())) {
+            return null;
+        }
+        return schedulerCronService.nextRunTime(workflow.getCron(), baseTime);
     }
 
     public SchedulerExecutionResponse cancelExecution(Long executionId) {

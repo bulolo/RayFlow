@@ -47,7 +47,12 @@ function formatDateTime(date: Date) {
 
 function nextCronRunTimes(cron: string, count = 5) {
   const fields = cron.trim().split(/\s+/).filter(Boolean);
-  const parts = fields.length === 5 ? ['0', ...fields] : fields.length === 7 ? fields.slice(0, 6) : fields;
+  if (fields.length === 0) return { times: [] as Date[] };
+  const parts = fields.length === 5
+    ? ['0', ...fields]
+    : fields.length === 7 && (fields[6] === '*' || fields[6] === '?')
+      ? fields.slice(0, 6)
+      : fields;
   if (parts.length !== 6) return { error: '请输入 5 段、6 段或 7 段 Cron 表达式', times: [] as Date[] };
 
   const [secondField, minuteField, hourField, dayField, monthField, weekField] = parts;
@@ -108,7 +113,7 @@ export function ScheduleConfigModal({
 }) {
   if (!open || !workflow) return null;
   const cronPreview = nextCronRunTimes(workflow.cron);
-  const canSave = Boolean(workflow.name.trim() && workflow.cron.trim() && !cronPreview.error);
+  const canSave = Boolean(workflow.name.trim() && !cronPreview.error);
 
   return (
     <Modal
@@ -127,11 +132,11 @@ export function ScheduleConfigModal({
       <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <Field label="工作流名称" value={workflow.name} onChange={(event) => onWorkflowChange({ ...workflow, name: event.target.value })} required error={!workflow.name.trim() ? '请输入工作流名称' : undefined} />
-            <Field label="周期描述（预留）" value={workflow.period} onChange={(event) => onWorkflowChange({ ...workflow, period: event.target.value })} placeholder="e.g. 每天 01:00" />
+            <Field label="周期描述" value={workflow.period} onChange={(event) => onWorkflowChange({ ...workflow, period: event.target.value })} placeholder="e.g. 每天 01:00" />
           </div>
 
           <div className="grid grid-cols-2 items-center gap-4">
-            <Field label="Cron 表达式（预留）" value={workflow.cron} onChange={(event) => onWorkflowChange({ ...workflow, cron: event.target.value })} className="font-mono font-bold" required error={!workflow.cron.trim() ? '请输入 Cron 表达式' : cronPreview.error} />
+            <Field label="Cron 表达式（可选）" value={workflow.cron} onChange={(event) => onWorkflowChange({ ...workflow, cron: event.target.value })} className="font-mono font-bold" error={cronPreview.error} />
             <div>
               <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">启用状态</span>
               <Select
@@ -166,7 +171,9 @@ export function ScheduleConfigModal({
               <span className="text-xs font-bold text-foreground">Cron 预览时间</span>
               <span className="font-mono text-[11px] font-semibold text-slate-400">{workflow.cron || '-'}</span>
             </div>
-            {cronPreview.error ? (
+            {!workflow.cron.trim() ? (
+              <div className="text-xs font-medium text-slate-500">未配置定时计划；该工作流可手动触发运行。</div>
+            ) : cronPreview.error ? (
               <div className="text-xs font-medium text-rose-600">{cronPreview.error}</div>
             ) : (
               <div className="grid gap-1.5 sm:grid-cols-2">
@@ -339,6 +346,17 @@ export function NodeConfigModal({
     >
       <div className="space-y-4">
           <Field label="原子作业名称" value={node.jobName} disabled />
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">节点执行状态</span>
+            <Select
+              value={node.executionEnabled ? 'enabled' : 'disabled'}
+              onValueChange={(value) => onNodeChange({ ...node, executionEnabled: value === 'enabled' })}
+              options={[
+                { label: '正常执行', value: 'enabled' },
+                { label: '禁止执行（运行时跳过）', value: 'disabled' },
+              ]}
+            />
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">最大容错重试次数</span>

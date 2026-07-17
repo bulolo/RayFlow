@@ -732,6 +732,9 @@ export function SchedulerWorkspace() {
         versions={selectedWorkflow ? workflowVersions[selectedWorkflow.id] ?? [] : []}
         onRollback={(snapshot) => {
           handleRollbackSnapshot(snapshot);
+          if (selectedWorkflow) {
+            setSelectedWorkflow({ ...selectedWorkflow, variables: snapshot.variables });
+          }
           setHistoryModalOpen(false);
         }}
         onClose={() => setHistoryModalOpen(false)}

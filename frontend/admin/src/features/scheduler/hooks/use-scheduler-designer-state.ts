@@ -92,10 +92,11 @@ export function useSchedulerDesignerState({
         duration: '-',
         x,
         y,
-        maxRetries: 3,
+        maxRetries: 0,
         retryInterval: 60,
         timeoutMinutes: 0,
         onTimeout: 'ALARM_ONLY',
+        executionEnabled: true,
       };
 
       setDesignerNodes((prev) => [...prev, newNode]);
@@ -120,6 +121,8 @@ export function useSchedulerDesignerState({
           setDesignerEdges((prev) => [...prev, { from: connectingFromId, to: nodeId, strategy: 'WAIT_SUCCESS' }]);
           showToast('已建立节点依赖');
         }
+      } else {
+        showToast('节点依赖已存在，请先删除连接后再重新连接');
       }
     }
 
@@ -130,7 +133,7 @@ export function useSchedulerDesignerState({
     if (!nodeToConfig) return;
     setDesignerNodes((prev) => prev.map((node) => (node.id === nodeToConfig.id ? { ...nodeToConfig } : node)));
     setNodeConfigModalOpen(false);
-    showToast(`已应用节点「${nodeToConfig.jobName}」的重试与超时策略`);
+    showToast(`已应用节点「${nodeToConfig.jobName}」的运行策略`);
   };
 
   const toggleEdgeStrategy = (event: React.MouseEvent, edge: WorkflowEdge) => {
@@ -150,7 +153,13 @@ export function useSchedulerDesignerState({
     setIsRunning(true);
     setRunConsoleOpen(true);
     setRunLogs([]);
-    setDesignerNodes((prev) => prev.map((node) => ({ ...node, status: 'RUNNING', duration: '后端执行中' })));
+    setDesignerNodes((prev) =>
+      prev.map((node) => ({
+        ...node,
+        status: node.executionEnabled ? 'RUNNING' : 'SKIPPED',
+        duration: node.executionEnabled ? '后端执行中' : '禁止执行',
+      })),
+    );
 
     const activeVariables = selectedWorkflow.variables ?? [];
     const status = execution?.status ?? 'UNKNOWN';

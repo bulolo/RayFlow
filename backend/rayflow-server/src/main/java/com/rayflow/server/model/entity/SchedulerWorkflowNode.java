@@ -26,6 +26,7 @@ public class SchedulerWorkflowNode {
     private Integer retryInterval;
     private Integer timeoutMinutes;
     private String onTimeout;
+    private Boolean executionEnabled;
     private Integer positionX;
     private Integer positionY;
     private Long tenantId;

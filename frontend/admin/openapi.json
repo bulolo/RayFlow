@@ -10283,6 +10283,9 @@
             "pattern": "ALARM_ONLY|KILL_AND_ALARM",
             "type": "string"
           },
+          "executionEnabled": {
+            "type": "boolean"
+          },
           "positionX": {
             "minimum": 0,
             "type": "integer",
@@ -10390,6 +10393,9 @@
           },
           "onTimeout": {
             "type": "string"
+          },
+          "executionEnabled": {
+            "type": "boolean"
           },
           "positionX": {
             "type": "integer",
@@ -11382,6 +11388,9 @@
             "format": "int32"
           },
           "versionName": {
+            "type": "string"
+          },
+          "snapshotJson": {
             "type": "string"
           },
           "remark": {

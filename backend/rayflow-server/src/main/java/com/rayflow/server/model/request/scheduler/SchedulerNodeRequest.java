@@ -9,6 +9,7 @@ import lombok.Data;
 
 import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_ALARM_ONLY;
 import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_PATTERN;
+import static com.rayflow.server.model.enums.SchedulerConstants.NODE_EXECUTION_ENABLED_DEFAULT;
 
 @Data
 public class SchedulerNodeRequest {
@@ -31,6 +32,8 @@ public class SchedulerNodeRequest {
 
     @Pattern(regexp = TIMEOUT_POLICY_PATTERN, message = "超时策略不合法")
     private String onTimeout = TIMEOUT_POLICY_ALARM_ONLY;
+
+    private Boolean executionEnabled = NODE_EXECUTION_ENABLED_DEFAULT;
 
     @Min(value = 0, message = "节点 X 坐标不能小于 0")
     private Integer positionX = 40;

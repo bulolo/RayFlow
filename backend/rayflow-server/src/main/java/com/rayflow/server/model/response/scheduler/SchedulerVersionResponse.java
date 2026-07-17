@@ -14,6 +14,7 @@ public class SchedulerVersionResponse {
     private Long workflowId;
     private Integer versionNo;
     private String versionName;
+    private String snapshotJson;
     private String remark;
     private LocalDateTime createdAt;
 
@@ -23,6 +24,7 @@ public class SchedulerVersionResponse {
                 .workflowId(version.getWorkflowId())
                 .versionNo(version.getVersionNo())
                 .versionName(version.getVersionName())
+                .snapshotJson(version.getSnapshotJson())
                 .remark(version.getRemark())
                 .createdAt(version.getCreatedAt())
                 .build();

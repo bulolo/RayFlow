@@ -13,6 +13,7 @@ import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WA
 import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WAIT_FAILED;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_FAILED;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_RUNNING;
+import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_SKIPPED;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_SUCCESS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -60,6 +61,11 @@ class SchedulerWorkflowGraphPolicyTest {
                 "downstream",
                 List.of(edge("upstream", "downstream", EDGE_STRATEGY_WAIT_ENDED)),
                 Map.of("upstream", execution(EXECUTION_STATUS_FAILED))));
+
+        assertTrue(policy.dependenciesSatisfied(
+                "downstream",
+                List.of(edge("upstream", "downstream", null)),
+                Map.of("upstream", execution(EXECUTION_STATUS_SKIPPED))));
     }
 
     private static SchedulerWorkflowNode node(String key) {
