@@ -33,6 +33,13 @@ public final class PageResponse<T> {
         );
     }
 
+    public static <T> PageResponse<T> fromPage(IPage<?> page, List<T> records) {
+        return new PageResponse<>(
+                records,
+                new Pagination(1, page.getCurrent(), page.getSize(), page.getTotal(), page.getPages())
+        );
+    }
+
     public static <T> PageResponse<T> fromList(List<T> list) {
         long total = list.size();
         long size = total == 0 ? 0 : total;

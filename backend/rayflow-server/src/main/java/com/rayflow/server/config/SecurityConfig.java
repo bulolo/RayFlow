@@ -24,7 +24,7 @@ import java.util.Set;
 
 /**
  * Spring Security 配置
- * 初始阶段放行所有接口，后续逐步加固
+ * API 默认需要认证，仅放行登录、健康检查、公开平台外观和内部回调入口。
  */
 @Configuration
 @EnableWebSecurity

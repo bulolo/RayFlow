@@ -1,6 +1,7 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -10,10 +11,12 @@ import com.rayflow.server.config.properties.RayflowCoreProperties;
 import com.rayflow.server.mapper.SchedulerExecutionMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowMapper;
+import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowVersionMapper;
 import com.rayflow.server.model.entity.SchedulerExecution;
 import com.rayflow.server.model.entity.SchedulerNodeExecution;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
+import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.SchedulerWorkflowVersion;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerWorkflowRequest;
@@ -32,7 +35,9 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLICY_SERIAL_RUNS;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_MODE_TOPOLOGY;
@@ -51,6 +56,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     private final SchedulerWorkflowVersionMapper versionMapper;
     private final SchedulerExecutionMapper executionMapper;
     private final SchedulerNodeExecutionMapper nodeExecutionMapper;
+    private final SchedulerWorkflowNodeMapper nodeMapper;
     private final SchedulerExecutionLogService executionLogService;
     private final ObjectMapper objectMapper;
     private final RayflowCoreProperties coreProperties;
@@ -66,9 +72,18 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
             Long alertChannelId,
             String sort,
             String order) {
-        List<SchedulerWorkflowResponse> responses = list(baseWorkflowQuery(keyword, status, failureStrategy, alertBinding, alertChannelId))
+        LambdaQueryWrapper<SchedulerWorkflow> query = baseWorkflowQuery(keyword, status, failureStrategy, alertBinding, alertChannelId);
+        if (canPageAtDatabase(latestExecutionStatus, sort)) {
+            applyWorkflowOrder(query, sort, order);
+            if (pagination.isPaged()) {
+                Page<SchedulerWorkflow> page = page(pagination.toPage(), query);
+                return PageResponse.fromPage(page, toWorkflowResponses(page.getRecords()));
+            }
+            return PageResponse.fromList(toWorkflowResponses(list(query)));
+        }
+
+        List<SchedulerWorkflowResponse> responses = toWorkflowResponses(list(query))
                 .stream()
-                .map(this::toWorkflowResponse)
                 .filter(response -> matchesLatestExecutionStatus(response, latestExecutionStatus))
                 .sorted(workflowResponseComparator(sort, order))
                 .toList();
@@ -78,12 +93,24 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     }
 
     public SchedulerWorkflowResponse toWorkflowResponse(SchedulerWorkflow workflow) {
+        WorkflowListSummary summary = loadWorkflowListSummary(List.of(workflow));
+        return toWorkflowResponse(workflow, summary);
+    }
+
+    private SchedulerWorkflowResponse toWorkflowResponse(SchedulerWorkflow workflow, WorkflowListSummary summary) {
         return SchedulerWorkflowResponse.from(
                 workflow,
-                definitionService.countNodes(workflow.getId()),
-                latestVersionName(workflow.getId()),
-                latestExecutionStatus(workflow.getId())
+                summary.nodeCount(workflow.getId()),
+                summary.latestVersionName(workflow.getId()),
+                summary.latestExecutionStatus(workflow.getId())
         );
+    }
+
+    private List<SchedulerWorkflowResponse> toWorkflowResponses(List<SchedulerWorkflow> workflows) {
+        WorkflowListSummary summary = loadWorkflowListSummary(workflows);
+        return workflows.stream()
+                .map(workflow -> toWorkflowResponse(workflow, summary))
+                .toList();
     }
 
     private LambdaQueryWrapper<SchedulerWorkflow> baseWorkflowQuery(
@@ -107,8 +134,28 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                 .eq(StringUtils.hasText(failureStrategy), SchedulerWorkflow::getFailureStrategy, failureStrategy)
                 .eq(alertChannelId != null, SchedulerWorkflow::getAlertChannelId, alertChannelId)
                 .isNotNull("bound".equalsIgnoreCase(trimToNull(alertBinding)), SchedulerWorkflow::getAlertChannelId)
-                .isNull("unbound".equalsIgnoreCase(trimToNull(alertBinding)), SchedulerWorkflow::getAlertChannelId)
-                .orderByDesc(SchedulerWorkflow::getId);
+                .isNull("unbound".equalsIgnoreCase(trimToNull(alertBinding)), SchedulerWorkflow::getAlertChannelId);
+    }
+
+    private boolean canPageAtDatabase(String latestExecutionStatus, String sort) {
+        return !StringUtils.hasText(trimToNull(latestExecutionStatus))
+                && !"nodeCount".equals(defaultString(sort, "lastRunTime"));
+    }
+
+    private void applyWorkflowOrder(LambdaQueryWrapper<SchedulerWorkflow> query, String sort, String order) {
+        boolean ascending = "asc".equalsIgnoreCase(trimToNull(order));
+        switch (defaultString(sort, "lastRunTime")) {
+            case "name", "workflowName" -> query.orderBy(true, ascending, SchedulerWorkflow::getWorkflowName);
+            case "schedule" -> query
+                    .orderBy(true, ascending, SchedulerWorkflow::getPeriod)
+                    .orderBy(true, ascending, SchedulerWorkflow::getCron);
+            case "lastRunTime" -> query.orderBy(true, ascending, SchedulerWorkflow::getLastRunTime);
+            default -> {
+                query.orderBy(true, ascending, SchedulerWorkflow::getId);
+                return;
+            }
+        }
+        query.orderByDesc(SchedulerWorkflow::getId);
     }
 
     private boolean matchesLatestExecutionStatus(SchedulerWorkflowResponse response, String latestExecutionStatus) {
@@ -334,11 +381,6 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                 .eq(SchedulerExecution::getTenantId, workflow.getTenantId()));
     }
 
-    private String latestVersionName(Long workflowId) {
-        SchedulerWorkflowVersion version = latestVersion(workflowId);
-        return version == null ? null : version.getVersionName();
-    }
-
     private SchedulerWorkflowVersion latestVersion(Long workflowId) {
         return versionMapper.selectOne(new LambdaQueryWrapper<SchedulerWorkflowVersion>()
                 .eq(SchedulerWorkflowVersion::getWorkflowId, workflowId)
@@ -347,13 +389,77 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                 .last("LIMIT 1"));
     }
 
-    private String latestExecutionStatus(Long workflowId) {
-        SchedulerExecution execution = executionMapper.selectOne(new LambdaQueryWrapper<SchedulerExecution>()
-                .eq(SchedulerExecution::getWorkflowId, workflowId)
-                .eq(SchedulerExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .orderByDesc(SchedulerExecution::getId)
-                .last("LIMIT 1"));
-        return execution == null ? null : execution.getStatus();
+    private WorkflowListSummary loadWorkflowListSummary(List<SchedulerWorkflow> workflows) {
+        if (workflows.isEmpty()) {
+            return WorkflowListSummary.empty();
+        }
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        List<Long> workflowIds = workflows.stream().map(SchedulerWorkflow::getId).toList();
+        return new WorkflowListSummary(
+                loadNodeCounts(workflowIds, tenantId),
+                loadLatestVersionNames(workflowIds, tenantId),
+                loadLatestExecutionStatuses(workflowIds, tenantId)
+        );
+    }
+
+    private Map<Long, Integer> loadNodeCounts(List<Long> workflowIds, Long tenantId) {
+        Map<Long, Integer> counts = new HashMap<>();
+        nodeMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowNode>()
+                        .select(SchedulerWorkflowNode::getWorkflowId)
+                        .in(SchedulerWorkflowNode::getWorkflowId, workflowIds)
+                        .eq(SchedulerWorkflowNode::getTenantId, tenantId))
+                .forEach(node -> counts.merge(node.getWorkflowId(), 1, Integer::sum));
+        return counts;
+    }
+
+    private Map<Long, String> loadLatestVersionNames(List<Long> workflowIds, Long tenantId) {
+        Map<Long, String> latestVersions = new HashMap<>();
+        versionMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowVersion>()
+                        .select(
+                                SchedulerWorkflowVersion::getWorkflowId,
+                                SchedulerWorkflowVersion::getVersionName,
+                                SchedulerWorkflowVersion::getVersionNo)
+                        .in(SchedulerWorkflowVersion::getWorkflowId, workflowIds)
+                        .eq(SchedulerWorkflowVersion::getTenantId, tenantId)
+                        .orderByDesc(SchedulerWorkflowVersion::getVersionNo))
+                .forEach(version -> latestVersions.putIfAbsent(version.getWorkflowId(), version.getVersionName()));
+        return latestVersions;
+    }
+
+    private Map<Long, String> loadLatestExecutionStatuses(List<Long> workflowIds, Long tenantId) {
+        Map<Long, String> latestStatuses = new HashMap<>();
+        executionMapper.selectList(new LambdaQueryWrapper<SchedulerExecution>()
+                        .select(
+                                SchedulerExecution::getWorkflowId,
+                                SchedulerExecution::getStatus,
+                                SchedulerExecution::getId)
+                        .in(SchedulerExecution::getWorkflowId, workflowIds)
+                        .eq(SchedulerExecution::getTenantId, tenantId)
+                        .orderByDesc(SchedulerExecution::getId))
+                .forEach(execution -> latestStatuses.putIfAbsent(execution.getWorkflowId(), execution.getStatus()));
+        return latestStatuses;
+    }
+
+    private record WorkflowListSummary(
+            Map<Long, Integer> nodeCounts,
+            Map<Long, String> latestVersionNames,
+            Map<Long, String> latestExecutionStatuses) {
+
+        static WorkflowListSummary empty() {
+            return new WorkflowListSummary(Map.of(), Map.of(), Map.of());
+        }
+
+        int nodeCount(Long workflowId) {
+            return nodeCounts.getOrDefault(workflowId, 0);
+        }
+
+        String latestVersionName(Long workflowId) {
+            return latestVersionNames.get(workflowId);
+        }
+
+        String latestExecutionStatus(Long workflowId) {
+            return latestExecutionStatuses.get(workflowId);
+        }
     }
 
     private Integer nextVersionNo(Long workflowId) {
