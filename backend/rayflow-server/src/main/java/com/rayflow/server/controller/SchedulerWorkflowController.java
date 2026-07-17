@@ -3,7 +3,6 @@ package com.rayflow.server.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.entity.SchedulerExecution;
-import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerVersionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerWorkflowRequest;
@@ -50,18 +49,25 @@ public class SchedulerWorkflowController {
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "20") int size,
             @RequestParam(name = "keyword", required = false) String keyword,
-            @RequestParam(name = "status", required = false) String status) {
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "latestExecutionStatus", required = false) String latestExecutionStatus,
+            @RequestParam(name = "failureStrategy", required = false) String failureStrategy,
+            @RequestParam(name = "alertBinding", required = false) String alertBinding,
+            @RequestParam(name = "alertChannelId", required = false) Long alertChannelId,
+            @RequestParam(name = "sort", required = false) String sort,
+            @RequestParam(name = "order", required = false) String order) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
-        if (!pagination.isPaged()) {
-            List<SchedulerWorkflow> workflows = schedulerWorkflowService.listWorkflows(keyword, status);
-            return R.ok(PageResponse.fromList(workflows, schedulerWorkflowService::toWorkflowResponse));
-        }
-        IPage<SchedulerWorkflow> result = schedulerWorkflowService.pageWorkflows(
-                pagination.toPage(),
+        return R.ok(schedulerWorkflowService.listWorkflowResponses(
+                pagination,
                 keyword,
-                status
-        );
-        return R.ok(PageResponse.fromPage(result, schedulerWorkflowService::toWorkflowResponse));
+                status,
+                latestExecutionStatus,
+                failureStrategy,
+                alertBinding,
+                alertChannelId,
+                sort,
+                order
+        ));
     }
 
     @Operation(summary = "获取调度工作流详情", operationId = "getSchedulerWorkflow")

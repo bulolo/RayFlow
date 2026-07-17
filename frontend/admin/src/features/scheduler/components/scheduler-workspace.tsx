@@ -158,13 +158,19 @@ export function SchedulerWorkspace() {
     deleteConfirmOpen,
     handleConfirmCreateWorkflow,
     handleConfirmDeleteWorkflow,
+    handleClearWorkflowFilters,
     handleOpenCreateModal,
     handleOpenScheduleConfig,
     handleRequestDelete,
     handleSaveScheduleConfig,
+    handleWorkflowAlertFilterChange,
+    handleWorkflowExecutionFilterChange,
+    handleWorkflowFailureStrategyFilterChange,
+    handleWorkflowSortChange,
     handleToggleWorkflowStatus,
     handleWorkflowPageSizeChange,
     handleWorkflowSearchChange,
+    handleWorkflowStatusFilterChange,
     newWorkflowDesc,
     newWorkflowName,
     scheduleModalOpen,
@@ -176,11 +182,17 @@ export function SchedulerWorkspace() {
     setWorkflowPage,
     setWorkflowToConfig,
     setWorkflowToDelete,
+    workflowAlertFilter,
+    workflowExecutionFilter,
+    workflowFailureStrategyFilter,
     workflowKeyword,
     workflowPage,
     workflowPageCount,
     workflowPageSize,
     workflowRows,
+    workflowSortField,
+    workflowSortOrder,
+    workflowStatusFilter,
     workflowToConfig,
     workflowToDelete,
     workflowTotal,
@@ -617,12 +629,19 @@ export function SchedulerWorkspace() {
       {viewMode === 'workflows' ? (
         <WorkflowListView
           channelsList={channelsList}
+          alertFilter={workflowAlertFilter}
+          executionFilter={workflowExecutionFilter}
+          failureStrategyFilter={workflowFailureStrategyFilter}
           loading={workflowsLoading}
+          onAlertFilterChange={handleWorkflowAlertFilterChange}
+          onClearFilters={handleClearWorkflowFilters}
           onCreate={handleOpenCreateModal}
           onDelete={handleRequestDelete}
           onDesignerOpen={(workflow) => {
             void openWorkflowDesignerById(workflow.id, workflow);
           }}
+          onExecutionFilterChange={handleWorkflowExecutionFilterChange}
+          onFailureStrategyFilterChange={handleWorkflowFailureStrategyFilterChange}
           onLogsOpen={(workflow) => {
             void openWorkflowExecutionLogs(workflow);
           }}
@@ -632,6 +651,8 @@ export function SchedulerWorkspace() {
           runningWorkflowId={runningWorkflowId}
           onScheduleOpen={handleOpenScheduleConfig}
           onSearchChange={handleWorkflowSearchChange}
+          onSortChange={handleWorkflowSortChange}
+          onStatusFilterChange={handleWorkflowStatusFilterChange}
           onToggleStatus={handleToggleWorkflowStatus}
           page={workflowPage}
           pageCount={workflowPageCount}
@@ -639,6 +660,9 @@ export function SchedulerWorkspace() {
           rows={workflowRows}
           searchValue={workflowKeyword}
           setPageSize={handleWorkflowPageSizeChange}
+          sortField={workflowSortField}
+          sortOrder={workflowSortOrder}
+          statusFilter={workflowStatusFilter}
           total={workflowTotal}
         />
       ) : null}

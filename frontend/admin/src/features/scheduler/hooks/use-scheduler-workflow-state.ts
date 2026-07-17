@@ -11,7 +11,15 @@ import {
 } from '@/shared/api';
 import { toWorkflow, toWorkflowRequest } from '@/features/scheduler/api-adapters';
 import { getErrorMessage } from '@/lib/error-message';
-import type { Workflow } from '@/features/scheduler/types';
+import type {
+  Workflow,
+  WorkflowAlertFilter,
+  WorkflowExecutionFilter,
+  WorkflowFailureStrategyFilter,
+  WorkflowSortField,
+  WorkflowSortOrder,
+  WorkflowStatusFilter,
+} from '@/features/scheduler/types';
 
 interface UseSchedulerWorkflowStateOptions {
   selectedWorkflow: Workflow | null;
@@ -33,13 +41,26 @@ export function useSchedulerWorkflowState({
   const [workflowKeyword, setWorkflowKeyword] = useState('');
   const [workflowPage, setWorkflowPage] = useState(1);
   const [workflowPageSize, setWorkflowPageSize] = useState(10);
+  const [workflowStatusFilter, setWorkflowStatusFilter] = useState<WorkflowStatusFilter>('all');
+  const [workflowExecutionFilter, setWorkflowExecutionFilter] = useState<WorkflowExecutionFilter>('all');
+  const [workflowFailureStrategyFilter, setWorkflowFailureStrategyFilter] = useState<WorkflowFailureStrategyFilter>('all');
+  const [workflowAlertFilter, setWorkflowAlertFilter] = useState<WorkflowAlertFilter>('all');
+  const [workflowSortField, setWorkflowSortField] = useState<WorkflowSortField>('lastRunTime');
+  const [workflowSortOrder, setWorkflowSortOrder] = useState<WorkflowSortOrder>('desc');
   const [workflowToConfig, setWorkflowToConfig] = useState<Workflow | null>(null);
   const [workflowToDelete, setWorkflowToDelete] = useState<Workflow | null>(null);
   const workflowsQuery = useListSchedulerWorkflows({
+    alertBinding: workflowAlertFilter === 'bound' || workflowAlertFilter === 'unbound' ? workflowAlertFilter : undefined,
+    alertChannelId: workflowAlertFilter.startsWith('channel:') ? Number(workflowAlertFilter.slice('channel:'.length)) : undefined,
+    failureStrategy: workflowFailureStrategyFilter === 'all' ? undefined : workflowFailureStrategyFilter,
     isPager: 1,
     keyword: workflowKeyword || undefined,
+    latestExecutionStatus: workflowExecutionFilter === 'all' ? undefined : workflowExecutionFilter,
+    order: workflowSortOrder,
     page: workflowPage,
     size: workflowPageSize,
+    sort: workflowSortField,
+    status: workflowStatusFilter === 'all' ? undefined : workflowStatusFilter,
   });
   const createWorkflowMutation = useCreateSchedulerWorkflow();
   const updateWorkflowMutation = useUpdateSchedulerWorkflow();
@@ -140,6 +161,44 @@ export function useSchedulerWorkflowState({
     setWorkflowPage(1);
   }
 
+  function handleWorkflowStatusFilterChange(value: WorkflowStatusFilter) {
+    setWorkflowStatusFilter(value);
+    setWorkflowPage(1);
+  }
+
+  function handleWorkflowExecutionFilterChange(value: WorkflowExecutionFilter) {
+    setWorkflowExecutionFilter(value);
+    setWorkflowPage(1);
+  }
+
+  function handleWorkflowFailureStrategyFilterChange(value: WorkflowFailureStrategyFilter) {
+    setWorkflowFailureStrategyFilter(value);
+    setWorkflowPage(1);
+  }
+
+  function handleWorkflowAlertFilterChange(value: WorkflowAlertFilter) {
+    setWorkflowAlertFilter(value);
+    setWorkflowPage(1);
+  }
+
+  function handleWorkflowSortChange(field: WorkflowSortField) {
+    if (field === workflowSortField) {
+      setWorkflowSortOrder((current) => (current === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setWorkflowSortField(field);
+      setWorkflowSortOrder(field === 'name' || field === 'schedule' ? 'asc' : 'desc');
+    }
+    setWorkflowPage(1);
+  }
+
+  function handleClearWorkflowFilters() {
+    setWorkflowStatusFilter('all');
+    setWorkflowExecutionFilter('all');
+    setWorkflowFailureStrategyFilter('all');
+    setWorkflowAlertFilter('all');
+    setWorkflowPage(1);
+  }
+
   function handleWorkflowPageSizeChange(size: number) {
     setWorkflowPage(1);
     setWorkflowPageSize(size);
@@ -173,10 +232,16 @@ export function useSchedulerWorkflowState({
     deleteConfirmOpen,
     handleConfirmCreateWorkflow,
     handleConfirmDeleteWorkflow,
+    handleClearWorkflowFilters,
     handleOpenCreateModal,
     handleOpenScheduleConfig,
     handleRequestDelete,
     handleSaveScheduleConfig,
+    handleWorkflowAlertFilterChange,
+    handleWorkflowExecutionFilterChange,
+    handleWorkflowFailureStrategyFilterChange,
+    handleWorkflowStatusFilterChange,
+    handleWorkflowSortChange,
     handleToggleWorkflowStatus,
     handleWorkflowPageSizeChange,
     handleWorkflowSearchChange,
@@ -193,10 +258,16 @@ export function useSchedulerWorkflowState({
     setWorkflowToDelete,
     workflowsLoading: workflowsQuery.isLoading,
     workflowKeyword,
+    workflowAlertFilter,
+    workflowExecutionFilter,
+    workflowFailureStrategyFilter,
     workflowPage,
     workflowPageCount,
     workflowPageSize,
     workflowRows,
+    workflowSortField,
+    workflowSortOrder,
+    workflowStatusFilter,
     workflowToConfig,
     workflowToDelete,
     workflowTotal,

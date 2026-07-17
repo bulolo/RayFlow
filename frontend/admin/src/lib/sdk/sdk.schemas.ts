@@ -2115,6 +2115,12 @@ page?: number;
 size?: number;
 keyword?: string;
 status?: string;
+latestExecutionStatus?: string;
+failureStrategy?: string;
+alertBinding?: string;
+alertChannelId?: number;
+sort?: string;
+order?: string;
 };
 
 export type ListSchedulerWorkflows400 = { [key: string]: unknown };

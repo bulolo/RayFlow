@@ -40,6 +40,19 @@ public final class PageResponse<T> {
         return new PageResponse<>(list, new Pagination(0, 1, size, total, pages));
     }
 
+    public static <T> PageResponse<T> fromPagedList(List<T> list, long page, long size) {
+        long total = list.size();
+        long safePage = Math.max(page, 1);
+        long safeSize = Math.max(size, 1);
+        long from = Math.min((safePage - 1) * safeSize, total);
+        long to = Math.min(from + safeSize, total);
+        long pages = total == 0 ? 0 : (long) Math.ceil((double) total / safeSize);
+        return new PageResponse<>(
+                list.subList(Math.toIntExact(from), Math.toIntExact(to)),
+                new Pagination(1, safePage, safeSize, total, pages)
+        );
+    }
+
     public static <S, T> PageResponse<T> fromList(List<S> list, Function<S, T> mapper) {
         return fromList(list.stream().map(mapper).toList());
     }

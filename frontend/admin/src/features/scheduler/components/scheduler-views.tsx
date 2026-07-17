@@ -2,31 +2,136 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
-import { AlertCircle, Clock, GitBranch, Link2, Play, Plus, Search, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronsUpDown, Clock, GitBranch, Link2, Play, Plus, Search, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
 import { Button, Badge } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import { executionStatusTone, schedulerStatusLabel } from '@/features/scheduler/status';
-import type { Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
+import type {
+  Workflow,
+  WorkflowAlertFilter,
+  WorkflowEdge,
+  WorkflowExecutionFilter,
+  WorkflowFailureStrategyFilter,
+  WorkflowNode,
+  WorkflowSortField,
+  WorkflowSortOrder,
+  WorkflowStatusFilter,
+} from '@/features/scheduler/types';
 
 const workflowSkeletonRows = Array.from({ length: 7 });
 const workflowNodeWidth = 256;
 const workflowNodeHeight = 136;
 const workflowNodeAnchorY = 62;
+type WorkflowColumnFilterOption<T extends string = string> = { key: T; label: string };
+
+function SortHeader({
+  field,
+  label,
+  onChange,
+  sortField,
+  sortOrder,
+}: {
+  field: WorkflowSortField;
+  label: string;
+  onChange: (field: WorkflowSortField) => void;
+  sortField: WorkflowSortField;
+  sortOrder: WorkflowSortOrder;
+}) {
+  const active = field === sortField;
+  const Icon = active ? (sortOrder === 'asc' ? ArrowUp : ArrowDown) : ChevronsUpDown;
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(field)}
+      className={`inline-flex items-center gap-1 rounded px-1 py-1 transition ${active ? 'text-primary' : 'text-slate-500 hover:text-slate-800'}`}
+      aria-label={`${label}排序，${active ? (sortOrder === 'asc' ? '升序' : '降序') : '未启用'}`}
+    >
+      <span>{label}</span>
+      <Icon className="h-3.5 w-3.5" />
+    </button>
+  );
+}
+
+function ColumnFilterHeader<T extends string>({
+  activeValue,
+  label,
+  onChange,
+  options,
+}: {
+  activeValue: T;
+  label: string;
+  onChange: (value: T) => void;
+  options: Array<WorkflowColumnFilterOption<T>>;
+}) {
+  const [open, setOpen] = useState(false);
+  const activeOption = options.find((option) => option.key === activeValue);
+  const filtered = activeValue !== 'all';
+
+  return (
+    <div className="relative inline-flex">
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-semibold transition ${
+          filtered ? 'bg-primary/8 text-primary' : 'text-slate-500 hover:bg-white hover:text-slate-800'
+        }`}
+        aria-expanded={open}
+        aria-label={`${label}筛选，当前${activeOption?.label ?? '全部'}`}
+      >
+        <span>{label}</span>
+        {filtered ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px]">{activeOption?.label}</span> : null}
+        <ChevronDown className={`h-3.5 w-3.5 transition ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open ? (
+        <div className="absolute left-0 top-8 z-30 w-36 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg">
+          {options.map((option) => {
+            const active = option.key === activeValue;
+            return (
+              <button
+                key={option.key}
+                type="button"
+                onClick={() => {
+                  onChange(option.key);
+                  setOpen(false);
+                }}
+                className={`flex h-8 w-full items-center justify-between rounded-md px-2 text-xs font-semibold transition ${
+                  active ? 'bg-primary/8 text-primary' : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <span>{option.label}</span>
+                {active ? <Check className="h-3.5 w-3.5" /> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export function WorkflowListView({
+  alertFilter,
   channelsList,
+  executionFilter,
+  failureStrategyFilter,
   onCreate,
   onDelete,
   onDesignerOpen,
   onLogsOpen,
   loading,
+  onAlertFilterChange,
+  onClearFilters,
+  onExecutionFilterChange,
+  onFailureStrategyFilterChange,
   onPageChange,
   onCancelRun,
   onRun,
   runningWorkflowId,
   onScheduleOpen,
   onSearchChange,
+  onSortChange,
+  onStatusFilterChange,
   onToggleStatus,
   page,
   pageCount,
@@ -34,20 +139,32 @@ export function WorkflowListView({
   rows,
   searchValue,
   setPageSize,
+  sortField,
+  sortOrder,
+  statusFilter,
   total,
 }: {
+  alertFilter: WorkflowAlertFilter;
   channelsList: Array<{ id?: number; name?: string }>;
+  executionFilter: WorkflowExecutionFilter;
+  failureStrategyFilter: WorkflowFailureStrategyFilter;
   onCreate: () => void;
   onDelete: (workflow: Workflow) => void;
   onDesignerOpen: (workflow: Workflow) => void;
   onLogsOpen: (workflow: Workflow) => void;
   loading: boolean;
+  onAlertFilterChange: (value: WorkflowAlertFilter) => void;
+  onClearFilters: () => void;
+  onExecutionFilterChange: (value: WorkflowExecutionFilter) => void;
+  onFailureStrategyFilterChange: (value: WorkflowFailureStrategyFilter) => void;
   onPageChange: (page: number) => void;
   onCancelRun: (workflow: Workflow) => void;
   onRun: (workflow: Workflow) => void;
   runningWorkflowId: number | null;
   onScheduleOpen: (workflow: Workflow) => void;
   onSearchChange: (value: string) => void;
+  onSortChange: (field: WorkflowSortField) => void;
+  onStatusFilterChange: (value: WorkflowStatusFilter) => void;
   onToggleStatus: (workflow: Workflow) => void;
   page: number;
   pageCount: number;
@@ -55,19 +172,69 @@ export function WorkflowListView({
   rows: Workflow[];
   searchValue: string;
   setPageSize: (size: number) => void;
+  sortField: WorkflowSortField;
+  sortOrder: WorkflowSortOrder;
+  statusFilter: WorkflowStatusFilter;
   total: number;
 }) {
+  const statusFilterOptions: Array<WorkflowColumnFilterOption<WorkflowStatusFilter>> = [
+    { key: 'all', label: '全部' },
+    { key: 'ACTIVE', label: '已启用' },
+    { key: 'PAUSED', label: '已暂停' },
+  ];
+  const executionFilterOptions: Array<WorkflowColumnFilterOption<WorkflowExecutionFilter>> = [
+    { key: 'all', label: '全部' },
+    { key: 'RUNNING', label: '运行中' },
+    { key: 'SUCCESS', label: '成功' },
+    { key: 'FAILED', label: '失败' },
+    { key: 'PENDING', label: '等待中' },
+    { key: 'RETRYING', label: '重试中' },
+    { key: 'CANCELED', label: '已取消' },
+    { key: 'UNKNOWN', label: '未运行' },
+  ];
+  const failureStrategyFilterOptions: Array<WorkflowColumnFilterOption<WorkflowFailureStrategyFilter>> = [
+    { key: 'all', label: '全部' },
+    { key: 'BLOCK_ALL', label: '阻断' },
+    { key: 'CONTINUE_NEXT', label: '继续' },
+  ];
+  const alertFilterOptions = useMemo<Array<WorkflowColumnFilterOption<WorkflowAlertFilter>>>(() => {
+    const options: Array<WorkflowColumnFilterOption<WorkflowAlertFilter>> = [
+      { key: 'all', label: '全部' },
+      { key: 'bound', label: '已绑定' },
+      { key: 'unbound', label: '未绑定' },
+    ];
+    channelsList
+      .filter((channel): channel is { id: number; name?: string } => Boolean(channel.id))
+      .forEach((channel) => {
+        options.push({ label: channel.name || `通道 ${channel.id}`, key: `channel:${channel.id}` });
+      });
+    return options;
+  }, [channelsList]);
+
+  const activeFilterCount = [
+    statusFilter !== 'all',
+    executionFilter !== 'all',
+    failureStrategyFilter !== 'all',
+    alertFilter !== 'all',
+  ].filter(Boolean).length;
+
   return (
     <div className="space-y-6">
       <TableToolbar
         action={(
-          <Button onClick={onCreate} variant="primary" className="h-9 px-4 text-xs font-bold shadow-sm">
-            <Plus className="h-3.5 w-3.5" />
-            新建工作流
-          </Button>
+          <>
+            {activeFilterCount > 0 ? <Button onClick={onClearFilters} variant="ghost" className="h-9 px-3 text-xs font-bold text-primary">
+              <Sliders className="h-3.5 w-3.5" />
+              清除筛选
+            </Button> : null}
+            <Button onClick={onCreate} variant="primary" className="h-9 px-4 text-xs font-bold shadow-sm">
+              <Plus className="h-3.5 w-3.5" />
+              新建工作流
+            </Button>
+          </>
         )}
         onSearchChange={onSearchChange}
-        searchPlaceholder="搜索工作流名称、描述、周期或状态"
+        searchPlaceholder="搜索工作流名称、描述、周期或 Cron"
         searchValue={searchValue}
       />
 
@@ -75,14 +242,50 @@ export function WorkflowListView({
         <table className="min-w-[1280px] w-full border-collapse text-left text-sm">
           <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
             <tr>
-              <th className="px-5 py-3 font-semibold">工作流</th>
-              <th className="px-5 py-3 font-semibold">启用状态</th>
-              <th className="px-5 py-3 font-semibold">定时执行</th>
-              <th className="px-5 py-3 font-semibold">最近运行</th>
-              <th className="px-5 py-3 font-semibold">节点</th>
-              <th className="px-5 py-3 font-semibold">失败策略</th>
-              <th className="px-5 py-3 font-semibold">告警渠道</th>
-              <th className="px-5 py-3 font-semibold">最近运行时间</th>
+              <th className="px-5 py-3 font-semibold">
+                <SortHeader field="name" label="工作流" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
+              </th>
+              <th className="px-5 py-3 font-semibold">
+                <ColumnFilterHeader
+                  activeValue={statusFilter}
+                  label="启用状态"
+                  onChange={onStatusFilterChange}
+                  options={statusFilterOptions}
+                />
+              </th>
+              <th className="px-5 py-3 font-semibold">
+                <SortHeader field="schedule" label="定时执行" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
+              </th>
+              <th className="px-5 py-3 font-semibold">
+                <ColumnFilterHeader
+                  activeValue={executionFilter}
+                  label="最近运行"
+                  onChange={onExecutionFilterChange}
+                  options={executionFilterOptions}
+                />
+              </th>
+              <th className="px-5 py-3 font-semibold">
+                <SortHeader field="nodeCount" label="节点" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
+              </th>
+              <th className="px-5 py-3 font-semibold">
+                <ColumnFilterHeader
+                  activeValue={failureStrategyFilter}
+                  label="失败策略"
+                  onChange={onFailureStrategyFilterChange}
+                  options={failureStrategyFilterOptions}
+                />
+              </th>
+              <th className="px-5 py-3 font-semibold">
+                <ColumnFilterHeader
+                  activeValue={alertFilter}
+                  label="告警渠道"
+                  onChange={onAlertFilterChange}
+                  options={alertFilterOptions}
+                />
+              </th>
+              <th className="px-5 py-3 font-semibold">
+                <SortHeader field="lastRunTime" label="最近运行时间" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
+              </th>
               <th className="px-5 py-3 text-right font-semibold">操作</th>
             </tr>
           </thead>
@@ -212,7 +415,7 @@ export function WorkflowListView({
                 );
               })
             ) : (
-              <TableEmpty colSpan={9} message="暂无工作流" />
+              <TableEmpty colSpan={9} message={activeFilterCount > 0 || searchValue ? '当前筛选无匹配工作流' : '暂无工作流'} />
             )}
           </tbody>
         </table>

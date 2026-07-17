@@ -1,8 +1,6 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,6 +21,8 @@ import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerVersionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerWorkflowResponse;
+import com.rayflow.server.model.vo.PageRequestParams;
+import com.rayflow.server.model.vo.PageResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -30,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLICY_SERIAL_RUNS;
@@ -52,38 +53,25 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     private final ObjectMapper objectMapper;
     private final RayflowCoreProperties coreProperties;
 
-    public IPage<SchedulerWorkflow> pageWorkflows(Page<SchedulerWorkflow> page, String keyword, String status) {
-        String normalizedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
-        return lambdaQuery()
-                .eq(SchedulerWorkflow::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .and(StringUtils.hasText(normalizedKeyword), wrapper -> wrapper
-                        .like(SchedulerWorkflow::getWorkflowName, normalizedKeyword)
-                        .or()
-                        .like(SchedulerWorkflow::getDescription, normalizedKeyword)
-                        .or()
-                        .like(SchedulerWorkflow::getPeriod, normalizedKeyword)
-                        .or()
-                        .like(SchedulerWorkflow::getCron, normalizedKeyword))
-                .eq(StringUtils.hasText(status), SchedulerWorkflow::getStatus, status)
-                .orderByDesc(SchedulerWorkflow::getId)
-                .page(page);
-    }
-
-    public List<SchedulerWorkflow> listWorkflows(String keyword, String status) {
-        String normalizedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
-        return lambdaQuery()
-                .eq(SchedulerWorkflow::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .and(StringUtils.hasText(normalizedKeyword), wrapper -> wrapper
-                        .like(SchedulerWorkflow::getWorkflowName, normalizedKeyword)
-                        .or()
-                        .like(SchedulerWorkflow::getDescription, normalizedKeyword)
-                        .or()
-                        .like(SchedulerWorkflow::getPeriod, normalizedKeyword)
-                        .or()
-                        .like(SchedulerWorkflow::getCron, normalizedKeyword))
-                .eq(StringUtils.hasText(status), SchedulerWorkflow::getStatus, status)
-                .orderByDesc(SchedulerWorkflow::getId)
-                .list();
+    public PageResponse<SchedulerWorkflowResponse> listWorkflowResponses(
+            PageRequestParams pagination,
+            String keyword,
+            String status,
+            String latestExecutionStatus,
+            String failureStrategy,
+            String alertBinding,
+            Long alertChannelId,
+            String sort,
+            String order) {
+        List<SchedulerWorkflowResponse> responses = list(baseWorkflowQuery(keyword, status, failureStrategy, alertBinding, alertChannelId))
+                .stream()
+                .map(this::toWorkflowResponse)
+                .filter(response -> matchesLatestExecutionStatus(response, latestExecutionStatus))
+                .sorted(workflowResponseComparator(sort, order))
+                .toList();
+        return pagination.isPaged()
+                ? PageResponse.fromPagedList(responses, pagination.page(), pagination.size())
+                : PageResponse.fromList(responses);
     }
 
     public SchedulerWorkflowResponse toWorkflowResponse(SchedulerWorkflow workflow) {
@@ -93,6 +81,87 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                 latestVersionName(workflow.getId()),
                 latestExecutionStatus(workflow.getId())
         );
+    }
+
+    private LambdaQueryWrapper<SchedulerWorkflow> baseWorkflowQuery(
+            String keyword,
+            String status,
+            String failureStrategy,
+            String alertBinding,
+            Long alertChannelId) {
+        String normalizedKeyword = trimToNull(keyword);
+        return new LambdaQueryWrapper<SchedulerWorkflow>()
+                .eq(SchedulerWorkflow::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .and(StringUtils.hasText(normalizedKeyword), wrapper -> wrapper
+                        .like(SchedulerWorkflow::getWorkflowName, normalizedKeyword)
+                        .or()
+                        .like(SchedulerWorkflow::getDescription, normalizedKeyword)
+                        .or()
+                        .like(SchedulerWorkflow::getPeriod, normalizedKeyword)
+                        .or()
+                        .like(SchedulerWorkflow::getCron, normalizedKeyword))
+                .eq(StringUtils.hasText(status), SchedulerWorkflow::getStatus, status)
+                .eq(StringUtils.hasText(failureStrategy), SchedulerWorkflow::getFailureStrategy, failureStrategy)
+                .eq(alertChannelId != null, SchedulerWorkflow::getAlertChannelId, alertChannelId)
+                .isNotNull("bound".equalsIgnoreCase(trimToNull(alertBinding)), SchedulerWorkflow::getAlertChannelId)
+                .isNull("unbound".equalsIgnoreCase(trimToNull(alertBinding)), SchedulerWorkflow::getAlertChannelId)
+                .orderByDesc(SchedulerWorkflow::getId);
+    }
+
+    private boolean matchesLatestExecutionStatus(SchedulerWorkflowResponse response, String latestExecutionStatus) {
+        String expected = trimToNull(latestExecutionStatus);
+        if (!StringUtils.hasText(expected)) {
+            return true;
+        }
+        String actual = StringUtils.hasText(response.getLatestExecutionStatus()) ? response.getLatestExecutionStatus() : "UNKNOWN";
+        return expected.equalsIgnoreCase(actual);
+    }
+
+    private Comparator<SchedulerWorkflowResponse> workflowResponseComparator(String sort, String order) {
+        boolean ascending = "asc".equalsIgnoreCase(trimToNull(order));
+        Comparator<SchedulerWorkflowResponse> comparator = switch (defaultString(sort, "lastRunTime")) {
+            case "name", "workflowName" -> (left, right) -> compareText(left.getWorkflowName(), right.getWorkflowName(), ascending);
+            case "schedule" -> (left, right) -> compareText(scheduleSortValue(left), scheduleSortValue(right), ascending);
+            case "nodeCount" -> (left, right) -> compareNullable(left.getNodeCount(), right.getNodeCount(), ascending);
+            case "lastRunTime" -> (left, right) -> compareNullable(left.getLastRunTime(), right.getLastRunTime(), ascending);
+            default -> (left, right) -> compareNullable(left.getId(), right.getId(), ascending);
+        };
+        return comparator.thenComparing(
+                SchedulerWorkflowResponse::getId,
+                Comparator.nullsLast(Comparator.reverseOrder())
+        );
+    }
+
+    private String scheduleSortValue(SchedulerWorkflowResponse response) {
+        return StringUtils.hasText(response.getPeriod()) ? response.getPeriod() : response.getCron();
+    }
+
+    private static int compareText(String left, String right, boolean ascending) {
+        if (left == null && right == null) {
+            return 0;
+        }
+        if (left == null) {
+            return 1;
+        }
+        if (right == null) {
+            return -1;
+        }
+        int result = String.CASE_INSENSITIVE_ORDER.compare(left, right);
+        return ascending ? result : -result;
+    }
+
+    private static <T extends Comparable<? super T>> int compareNullable(T left, T right, boolean ascending) {
+        if (left == null && right == null) {
+            return 0;
+        }
+        if (left == null) {
+            return 1;
+        }
+        if (right == null) {
+            return -1;
+        }
+        int result = left.compareTo(right);
+        return ascending ? result : -result;
     }
 
     @Transactional

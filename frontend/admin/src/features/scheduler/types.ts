@@ -17,6 +17,13 @@ export interface Workflow {
   alertChannelId?: number;
 }
 
+export type WorkflowStatusFilter = 'all' | Workflow['status'];
+export type WorkflowExecutionFilter = 'all' | Workflow['latestExecutionStatus'];
+export type WorkflowFailureStrategyFilter = 'all' | Workflow['failureStrategy'];
+export type WorkflowAlertFilter = 'all' | 'bound' | 'unbound' | `channel:${number}`;
+export type WorkflowSortField = 'name' | 'schedule' | 'nodeCount' | 'lastRunTime';
+export type WorkflowSortOrder = 'asc' | 'desc';
+
 export interface WorkflowNode {
   id: string;
   flinkJobId: number;
