@@ -1,11 +1,15 @@
 package com.rayflow.server.model.response.scheduler;
 
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class SchedulerNodeResponse {
 
     private Long id;

@@ -43,6 +43,7 @@ import type {
   SchedulerExecutionLogResponse,
   SchedulerExecutionResponse,
   SchedulerNodeExecutionResponse,
+  SchedulerRunRequest,
 } from '@/shared/api';
 
 function formatTime() {
@@ -55,6 +56,8 @@ function delay(ms: number) {
 
 const MODE_PARAM = 'mode';
 const WORKFLOW_ID_PARAM = 'workflowId';
+const RUN_MODE_DRAFT: SchedulerRunRequest['mode'] = 'DRAFT';
+const RUN_MODE_PUBLISHED: SchedulerRunRequest['mode'] = 'PUBLISHED';
 
 function formatExecutionLogs(workflow: Workflow, logs: SchedulerExecutionLogResponse[]) {
   if (logs.length === 0) {
@@ -133,7 +136,6 @@ export function SchedulerWorkspace() {
     handleDragStartFromPool,
     handleNodeMouseDown,
     handleRollbackSnapshot,
-    handleSaveNodeConfig,
     handleStartRun,
     isRunning,
     nodeConfigModalOpen,
@@ -298,7 +300,11 @@ export function SchedulerWorkspace() {
     void openWorkflowDesignerById(workflowIdFromUrl, undefined, false);
   }, [modeFromUrl, openWorkflowDesignerById, selectedWorkflow?.id, setDesignerEdges, setDesignerNodes, viewMode, workflowIdFromUrl]);
 
-  async function saveCurrentDefinition(workflow = selectedWorkflow): Promise<Workflow | null> {
+  async function saveCurrentDefinition(
+    workflow = selectedWorkflow,
+    nodes = designerNodes,
+    edges = designerEdges,
+  ): Promise<Workflow | null> {
     if (!workflow) return null;
     if (workflowRows.length > 0 && !workflowRows.some((row) => row.id === workflow.id)) {
       setSelectedWorkflow(null);
@@ -311,16 +317,27 @@ export function SchedulerWorkspace() {
     try {
       const definition = await updateDefinitionMutation.mutateAsync({
         id: workflow.id,
-        data: toDefinitionRequest(workflow, designerNodes, designerEdges),
+        data: toDefinitionRequest(workflow, nodes, edges),
       });
       const nextWorkflow = toWorkflowFromDefinition(definition);
       if (nextWorkflow) setSelectedWorkflow(nextWorkflow);
       void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
       return nextWorkflow ?? workflow;
     } catch (error) {
-      showToast(getErrorMessage(error, '保存 DAG 编排失败，请检查节点和依赖'));
+      showToast(getErrorMessage(error, '保存当前编排失败，请检查节点和依赖'));
       return null;
     }
+  }
+
+  async function saveNodeConfig() {
+    if (!nodeToConfig || !selectedWorkflow) return;
+    const nextNodes = designerNodes.map((node) => (node.id === nodeToConfig.id ? { ...nodeToConfig } : node));
+    setDesignerNodes(nextNodes);
+    const saved = await saveCurrentDefinition(selectedWorkflow, nextNodes, designerEdges);
+    if (!saved) return;
+    setNodeConfigModalOpen(false);
+    setNodeToConfig(null);
+    showToast(`已保存节点「${nodeToConfig.jobName}」的运行策略`);
   }
 
   async function loadExecutionDetails(executionId: number) {
@@ -390,27 +407,52 @@ export function SchedulerWorkspace() {
     setExecutionDetailsError(undefined);
   }
 
-  async function runWorkflowFromList(workflow: Workflow) {
+  async function submitWorkflowRun(workflow: Workflow, mode: SchedulerRunRequest['mode']) {
     if (workflow.nodeCount === 0) {
       showToast('当前工作流没有节点，无法运行');
-      return;
+      return null;
     }
 
     setRunningWorkflowId(workflow.id);
     try {
-      const execution = await runWorkflowMutation.mutateAsync({ id: workflow.id });
+      const execution = await runWorkflowMutation.mutateAsync({ id: workflow.id, data: { mode } });
       if (!execution.id) {
         showToast('后端未返回执行实例 ID，无法跟踪运行状态');
-        return;
+        setRunningWorkflowId(null);
+        setRunningExecutionId(null);
+        return null;
       }
       setRunningExecutionId(execution.id);
-      showToast(`工作流「${workflow.name}」已提交后台运行`);
+      showToast(`工作流「${workflow.name}」已提交${mode === RUN_MODE_PUBLISHED ? '发布版本' : '草稿'}运行`);
       void startWorkflowPolling(workflow, execution.id);
+      return execution;
     } catch (error) {
       showToast(getErrorMessage(error, '工作流运行失败'));
       setRunningWorkflowId(null);
       setRunningExecutionId(null);
+      return null;
     }
+  }
+
+  async function runWorkflowFromList(workflow: Workflow) {
+    await submitWorkflowRun(workflow, RUN_MODE_PUBLISHED);
+  }
+
+  async function runDraftWorkflow() {
+    if (designerNodes.length === 0) {
+      showToast('当前工作流没有节点，无法运行');
+      return;
+    }
+    const saved = await saveCurrentDefinition();
+    if (!saved) return;
+    const execution = await submitWorkflowRun(saved, RUN_MODE_DRAFT);
+    if (execution) handleStartRun(execution);
+  }
+
+  async function runPublishedWorkflow() {
+    if (!selectedWorkflow) return;
+    const execution = await submitWorkflowRun(selectedWorkflow, RUN_MODE_PUBLISHED);
+    if (execution) handleStartRun(execution);
   }
 
   async function cancelRunningWorkflow() {
@@ -573,29 +615,25 @@ export function SchedulerWorkspace() {
                 取消运行
               </Button>
               <Button
-                onClick={async () => {
-                  if (designerNodes.length === 0) {
-                    showToast('当前工作流没有节点，无法运行');
-                    return;
-                  }
-                  const saved = await saveCurrentDefinition();
-                  if (!saved) return;
-                  try {
-                    const execution = await runWorkflowMutation.mutateAsync({ id: saved.id });
-                    handleStartRun(execution);
-                    if (execution.id) {
-                      void startWorkflowPolling(saved, execution.id);
-                    }
-                  } catch (error) {
-                    showToast(getErrorMessage(error, '工作流运行失败'));
-                  }
-                }}
+                onClick={() => void runDraftWorkflow()}
                 disabled={isRunning || runWorkflowMutation.isPending}
                 size="sm"
                 className="bg-amber-600 border-amber-700 text-white hover:bg-amber-500 active:scale-95 transition-all disabled:opacity-50"
+                title="保存当前编排后按草稿运行"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${isRunning || runWorkflowMutation.isPending ? 'animate-spin' : ''}`} />
-                {runWorkflowMutation.isPending ? '运行中' : '运行工作流'}
+                {runWorkflowMutation.isPending ? '运行中' : '运行草稿'}
+              </Button>
+              <Button
+                onClick={() => void runPublishedWorkflow()}
+                disabled={isRunning || runWorkflowMutation.isPending}
+                variant="secondary"
+                size="sm"
+                className="active:scale-95 transition-all"
+                title={selectedWorkflow.latestVersion ? `运行最新发布版本 ${selectedWorkflow.latestVersion}` : '运行最新发布版本'}
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isRunning || runWorkflowMutation.isPending ? 'animate-spin' : ''}`} />
+                运行发布版本
               </Button>
               <Button
                 onClick={() => {
@@ -619,7 +657,7 @@ export function SchedulerWorkspace() {
                 disabled={isRunning || updateDefinitionMutation.isPending}
               >
                 <Save className="h-3.5 w-3.5" />
-                保存 DAG 编排
+                保存当前编排
               </Button>
             </div>
           </div>
@@ -723,7 +761,8 @@ export function SchedulerWorkspace() {
           setNodeToConfig(null);
         }}
         onNodeChange={setNodeToConfig as (node: WorkflowNode) => void}
-        onSave={handleSaveNodeConfig}
+        onSave={saveNodeConfig}
+        saving={updateDefinitionMutation.isPending}
       />
 
       <HistoryVersionsModal

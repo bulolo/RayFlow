@@ -334,8 +334,8 @@ export function WorkflowListView({
                         variant="ghost"
                         className={`h-7 w-7 p-0 ${runningWorkflowId === workflow.id ? 'text-rose-600 hover:text-rose-700' : ''}`}
                         disabled={workflow.nodeCount === 0}
-                        title={runningWorkflowId === workflow.id ? '取消运行' : workflow.nodeCount === 0 ? '当前工作流没有节点，无法运行' : '运行工作流'}
-                        aria-label={runningWorkflowId === workflow.id ? '取消运行' : '运行工作流'}
+                        title={runningWorkflowId === workflow.id ? '取消运行' : workflow.nodeCount === 0 ? '当前工作流没有节点，无法运行' : '运行发布版本'}
+                        aria-label={runningWorkflowId === workflow.id ? '取消运行' : '运行发布版本'}
                       >
                         {runningWorkflowId === workflow.id ? <X className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                       </Button>
@@ -604,7 +604,7 @@ export function WorkflowDesignerView({
           <div className="flex items-center justify-between border-t border-border-subtle bg-zinc-50/50 px-6 py-2 text-xs font-semibold text-muted-foreground select-none">
             <span className="flex items-center gap-1">
               <AlertCircle className="h-3.5 w-3.5 shrink-0 text-primary" />
-              运行说明：点击右上角「运行工作流」会保存当前 DAG 并提交后端调度执行器，禁止执行的节点会在运行时自动跳过。
+              运行说明：「运行草稿」会先保存当前编排再提交；「运行发布版本」使用最新发布快照，定时调度也按发布版本执行。禁止执行的节点会在运行时自动跳过。
             </span>
           </div>
         </div>

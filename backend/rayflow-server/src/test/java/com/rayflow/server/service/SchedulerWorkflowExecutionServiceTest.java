@@ -1,5 +1,7 @@
 package com.rayflow.server.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.config.properties.RayflowSchedulerProperties;
 import com.rayflow.server.mapper.SchedulerExecutionMapper;
 import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
@@ -17,6 +19,7 @@ import java.util.List;
 
 import static com.rayflow.server.model.enums.SchedulerConstants.WORKFLOW_STATUS_ACTIVE;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -45,7 +48,8 @@ class SchedulerWorkflowExecutionServiceTest {
                 mock(SchedulerWorkflowDefinitionService.class),
                 mock(SchedulerCronService.class),
                 jdbcTemplate,
-                new RayflowSchedulerProperties("test"));
+                new RayflowSchedulerProperties("test"),
+                new ObjectMapper());
         LocalDateTime dueTime = LocalDateTime.of(2026, 7, 17, 12, 0);
         SchedulerWorkflow staleWorkflow = workflow(1L, dueTime);
         SchedulerWorkflow lockedWorkflow = workflow(1L, dueTime.plusMinutes(5));
@@ -54,6 +58,40 @@ class SchedulerWorkflowExecutionServiceTest {
         when(workflowMapper.selectOne(any())).thenReturn(lockedWorkflow);
 
         assertNull(service.runWorkflowBySchedule(staleWorkflow, dueTime));
+        verify(executionMapper, never()).insert(any(SchedulerExecution.class));
+    }
+
+    @Test
+    void scheduledRunRequiresPublishedVersion() {
+        SchedulerWorkflowMapper workflowMapper = mock(SchedulerWorkflowMapper.class);
+        SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
+        SchedulerWorkflowVersionMapper versionMapper = mock(SchedulerWorkflowVersionMapper.class);
+        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
+                mock(TenantAccessService.class),
+                mock(SchedulerWorkflowService.class),
+                workflowMapper,
+                mock(SchedulerWorkflowNodeMapper.class),
+                mock(SchedulerWorkflowEdgeMapper.class),
+                versionMapper,
+                executionMapper,
+                mock(SchedulerNodeExecutionMapper.class),
+                mock(SchedulerWorkflowRunner.class),
+                mock(SchedulerExecutionLogService.class),
+                mock(SchedulerWorkflowDefinitionService.class),
+                mock(SchedulerCronService.class),
+                jdbcTemplate,
+                new RayflowSchedulerProperties("test"),
+                new ObjectMapper());
+        LocalDateTime dueTime = LocalDateTime.of(2026, 7, 17, 12, 0);
+        SchedulerWorkflow workflow = workflow(1L, dueTime);
+
+        when(jdbcTemplate.queryForList(anyString(), any(Object.class))).thenReturn(List.of());
+        when(workflowMapper.selectOne(any())).thenReturn(workflow);
+        when(executionMapper.selectCount(any())).thenReturn(0L);
+        when(versionMapper.selectOne(any())).thenReturn(null);
+
+        assertThrows(BusinessException.class, () -> service.runWorkflowBySchedule(workflow, dueTime));
         verify(executionMapper, never()).insert(any(SchedulerExecution.class));
     }
 

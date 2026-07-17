@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.entity.SchedulerExecution;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
+import com.rayflow.server.model.request.scheduler.SchedulerRunRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerVersionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerWorkflowRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
@@ -121,8 +122,8 @@ public class SchedulerWorkflowController {
 
     @Operation(summary = "手动运行调度工作流", operationId = "runSchedulerWorkflow")
     @PostMapping("/workflows/{id}:run")
-    public R<SchedulerExecutionResponse> runWorkflow(@PathVariable Long id) {
-        return R.ok(schedulerWorkflowExecutionService.runWorkflow(id));
+    public R<SchedulerExecutionResponse> runWorkflow(@PathVariable Long id, @Valid @RequestBody(required = false) SchedulerRunRequest request) {
+        return R.ok(schedulerWorkflowExecutionService.runWorkflow(id, request == null ? null : request.getMode()));
     }
 
     @Operation(summary = "查询调度工作流版本列表", operationId = "listSchedulerWorkflowVersions")

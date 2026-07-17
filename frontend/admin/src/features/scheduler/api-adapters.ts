@@ -29,6 +29,7 @@ export function toWorkflow(response: SchedulerWorkflowResponse): Workflow {
     timezone: response.timezone,
     status: response.status === 'ACTIVE' ? 'ACTIVE' : 'PAUSED',
     latestExecutionStatus,
+    latestVersion: response.latestVersion,
     nodeCount: response.nodeCount ?? 0,
     lastRunTime: formatBackendUtcDateTime(response.lastRunTime),
     nextRunTime: formatBackendUtcDateTime(response.nextRunTime),

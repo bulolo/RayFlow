@@ -322,12 +322,14 @@ export function NodeConfigModal({
   onNodeChange,
   onSave,
   open,
+  saving = false,
 }: {
   node: WorkflowNode | null;
   onClose: () => void;
   onNodeChange: (node: WorkflowNode) => void;
-  onSave: () => void;
+  onSave: () => void | Promise<void>;
   open: boolean;
+  saving?: boolean;
 }) {
   if (!open || !node) return null;
 
@@ -339,8 +341,9 @@ export function NodeConfigModal({
       }}
       title="节点运行策略配置"
       titleExtra={<Badge tone="info" className="text-xs font-bold">节点 ID: {node.id}</Badge>}
-      submitLabel="保存配置"
+      submitLabel={saving ? '保存中' : '保存配置'}
       onSubmit={onSave}
+      disabled={saving}
       size="compact"
       bodyClassName="p-6"
     >

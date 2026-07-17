@@ -3774,6 +3774,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchedulerRunRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "400": {
             "description": "Bad Request",
@@ -11323,6 +11332,15 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "SchedulerRunRequest": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "pattern": "DRAFT|PUBLISHED",
+            "type": "string"
           }
         }
       },

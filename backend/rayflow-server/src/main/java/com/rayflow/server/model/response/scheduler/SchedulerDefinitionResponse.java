@@ -2,11 +2,15 @@ package com.rayflow.server.model.response.scheduler;
 
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
 
 import java.util.List;
 
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class SchedulerDefinitionResponse {
 
     private SchedulerWorkflowResponse workflow;

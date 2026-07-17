@@ -18,6 +18,10 @@ public final class SchedulerConstants {
     public static final String CONCURRENT_POLICY_CONCURRENT = "CONCURRENT";
     public static final String CONCURRENT_POLICY_PATTERN = "SERIAL_RUNS|CONCURRENT";
 
+    public static final String RUN_MODE_DRAFT = "DRAFT";
+    public static final String RUN_MODE_PUBLISHED = "PUBLISHED";
+    public static final String RUN_MODE_PATTERN = "DRAFT|PUBLISHED";
+
     public static final String EDGE_STRATEGY_WAIT_SUCCESS = "WAIT_SUCCESS";
     public static final String EDGE_STRATEGY_WAIT_ENDED = "WAIT_ENDED";
     public static final String EDGE_STRATEGY_WAIT_FAILED = "WAIT_FAILED";

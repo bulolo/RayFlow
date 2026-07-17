@@ -803,6 +803,11 @@ export interface SchedulerValidationResponse {
   warnings?: string[];
 }
 
+export interface SchedulerRunRequest {
+  /** @pattern DRAFT|PUBLISHED */
+  mode?: string;
+}
+
 export interface SchedulerExecutionResponse {
   id?: number;
   workflowId?: number;

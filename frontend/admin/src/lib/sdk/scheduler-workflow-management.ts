@@ -71,6 +71,7 @@ import type {
   SchedulerExecutionLogResponse,
   SchedulerExecutionResponse,
   SchedulerNodeExecutionResponse,
+  SchedulerRunRequest,
   SchedulerValidationResponse,
   SchedulerVersionRequest,
   SchedulerVersionResponse,
@@ -780,14 +781,15 @@ export const useValidateSchedulerWorkflow = <TError = ValidateSchedulerWorkflow4
 /**
  * @summary 手动运行调度工作流
  */
-export const runSchedulerWorkflow = async (id: number, options?: RequestInit): Promise<SchedulerExecutionResponse> => {
+export const runSchedulerWorkflow = async (id: number,
+    schedulerRunRequest?: SchedulerRunRequest, options?: RequestInit): Promise<SchedulerExecutionResponse> => {
 
   return customFetch<SchedulerExecutionResponse>(getRunSchedulerWorkflowUrl(id),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(schedulerRunRequest)
   }
 );}
 
@@ -796,8 +798,8 @@ export const runSchedulerWorkflow = async (id: number, options?: RequestInit): P
 
 
 export const getRunSchedulerWorkflowMutationOptions = <TError = RunSchedulerWorkflow400 | RunSchedulerWorkflow404 | RunSchedulerWorkflow500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSchedulerWorkflow>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof runSchedulerWorkflow>>, TError,{id: number}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSchedulerWorkflow>>, TError,{id: number;data?: SchedulerRunRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runSchedulerWorkflow>>, TError,{id: number;data?: SchedulerRunRequest}, TContext> => {
 
 const mutationKey = ['runSchedulerWorkflow'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -809,10 +811,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runSchedulerWorkflow>>, {id: number}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runSchedulerWorkflow>>, {id: number;data?: SchedulerRunRequest}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  runSchedulerWorkflow(id,requestOptions)
+          return  runSchedulerWorkflow(id,data,requestOptions)
         }
 
 
@@ -823,18 +825,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RunSchedulerWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof runSchedulerWorkflow>>>
-
+    export type RunSchedulerWorkflowMutationBody = SchedulerRunRequest | undefined
     export type RunSchedulerWorkflowMutationError = RunSchedulerWorkflow400 | RunSchedulerWorkflow404 | RunSchedulerWorkflow500
 
     /**
  * @summary 手动运行调度工作流
  */
 export const useRunSchedulerWorkflow = <TError = RunSchedulerWorkflow400 | RunSchedulerWorkflow404 | RunSchedulerWorkflow500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSchedulerWorkflow>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSchedulerWorkflow>>, TError,{id: number;data?: SchedulerRunRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof runSchedulerWorkflow>>,
         TError,
-        {id: number},
+        {id: number;data?: SchedulerRunRequest},
         TContext
       > => {
       return useMutation(getRunSchedulerWorkflowMutationOptions(options), queryClient);

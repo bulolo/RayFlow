@@ -56,13 +56,29 @@ public class SchedulerWorkflowRunner {
             List<SchedulerWorkflowNode> nodes,
             List<SchedulerWorkflowEdge> edges,
             Map<String, SchedulerNodeExecution> nodeExecutions) {
+        execute(workflow, execution, nodes, edges, nodeExecutions, null);
+    }
+
+    public void execute(
+            SchedulerWorkflow workflow,
+            SchedulerExecution execution,
+            List<SchedulerWorkflowNode> nodes,
+            List<SchedulerWorkflowEdge> edges,
+            Map<String, SchedulerNodeExecution> nodeExecutions,
+            Map<String, String> workflowVariables) {
         try {
             executionLogService.appendExecutionLog(execution, "INFO", "EXECUTION_STARTED", "工作流开始执行，节点数: " + nodes.size());
             if (isExecutionCanceled(execution.getId())) {
                 executionLogService.appendExecutionLog(execution, "WARN", "EXECUTION_CANCELED_BEFORE_START", "工作流启动前已被取消");
                 return;
             }
-            ExecutionOutcome outcome = executeDagNodes(workflow, execution, nodes, edges, nodeExecutions, loadWorkflowVariables(workflow));
+            ExecutionOutcome outcome = executeDagNodes(
+                    workflow,
+                    execution,
+                    nodes,
+                    edges,
+                    nodeExecutions,
+                    workflowVariables == null ? loadWorkflowVariables(workflow) : workflowVariables);
             execution.setHeartbeatAt(LocalDateTime.now());
             if (isExecutionCanceled(execution.getId())) {
                 executionLogService.appendExecutionLog(execution, "WARN", "EXECUTION_CANCELED_BEFORE_FINISH", "工作流结束前已被取消");

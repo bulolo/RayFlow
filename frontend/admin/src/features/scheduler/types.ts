@@ -7,6 +7,7 @@ export interface Workflow {
   timezone?: string;
   status: 'ACTIVE' | 'PAUSED';
   latestExecutionStatus: 'SUCCESS' | 'RUNNING' | 'FAILED' | 'PENDING' | 'RETRYING' | 'CANCELED' | 'UNKNOWN';
+  latestVersion?: string;
   nodeCount: number;
   lastRunTime: string;
   nextRunTime: string;

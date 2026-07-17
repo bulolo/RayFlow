@@ -129,13 +129,6 @@ export function useSchedulerDesignerState({
     setConnectingFromId(null);
   };
 
-  const handleSaveNodeConfig = () => {
-    if (!nodeToConfig) return;
-    setDesignerNodes((prev) => prev.map((node) => (node.id === nodeToConfig.id ? { ...nodeToConfig } : node)));
-    setNodeConfigModalOpen(false);
-    showToast(`已应用节点「${nodeToConfig.jobName}」的运行策略`);
-  };
-
   const toggleEdgeStrategy = (event: React.MouseEvent, edge: WorkflowEdge) => {
     event.stopPropagation();
     const nextStrategy = nextEdgeStrategy(edge.strategy);
@@ -200,7 +193,6 @@ export function useSchedulerDesignerState({
     handleDragStartFromPool,
     handleNodeMouseDown,
     handleRollbackSnapshot,
-    handleSaveNodeConfig,
     handleStartRun,
     isRunning,
     nodeConfigModalOpen,

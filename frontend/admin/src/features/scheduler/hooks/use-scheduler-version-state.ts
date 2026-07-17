@@ -62,7 +62,7 @@ export function useSchedulerVersionState({
       setSaveRemarkModalOpen(false);
       showToast(`版本 ${version.versionName ?? ''} 发布成功`);
     } catch (error) {
-      showToast(getErrorMessage(error, '发布版本失败，请先保存 DAG 并检查依赖'));
+      showToast(getErrorMessage(error, '发布版本失败，请先保存当前编排并检查依赖'));
     }
   }
 

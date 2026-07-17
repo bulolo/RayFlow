@@ -3,6 +3,8 @@ package com.rayflow.server.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowSchedulerProperties;
@@ -19,8 +21,16 @@ import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.SchedulerWorkflowVersion;
+import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
+import com.rayflow.server.model.request.scheduler.SchedulerEdgeRequest;
+import com.rayflow.server.model.request.scheduler.SchedulerNodeRequest;
+import com.rayflow.server.model.request.scheduler.SchedulerVariableRequest;
+import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
+import com.rayflow.server.model.response.scheduler.SchedulerEdgeResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerExecutionResponse;
+import com.rayflow.server.model.response.scheduler.SchedulerNodeResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
+import com.rayflow.server.model.response.scheduler.SchedulerVariableResponse;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +50,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 
 import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLICY_SERIAL_RUNS;
+import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WAIT_SUCCESS;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_CANCELED;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_FAILED;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_PENDING;
@@ -47,6 +58,10 @@ import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_RUNNING;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_SKIPPED;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_SUCCESS;
+import static com.rayflow.server.model.enums.SchedulerConstants.NODE_EXECUTION_ENABLED_DEFAULT;
+import static com.rayflow.server.model.enums.SchedulerConstants.RUN_MODE_DRAFT;
+import static com.rayflow.server.model.enums.SchedulerConstants.RUN_MODE_PUBLISHED;
+import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_ALARM_ONLY;
 import static com.rayflow.server.model.enums.SchedulerConstants.WORKFLOW_STATUS_ACTIVE;
 
 @Slf4j
@@ -68,6 +83,7 @@ public class SchedulerWorkflowExecutionService {
     private final SchedulerCronService schedulerCronService;
     private final JdbcTemplate jdbcTemplate;
     private final RayflowSchedulerProperties schedulerProperties;
+    private final ObjectMapper objectMapper;
 
     @Resource(name = "schedulerTaskExecutor")
     private Executor schedulerExecutor;
@@ -99,8 +115,13 @@ public class SchedulerWorkflowExecutionService {
 
     @Transactional
     public SchedulerExecutionResponse runWorkflow(Long workflowId) {
+        return runWorkflow(workflowId, RUN_MODE_DRAFT);
+    }
+
+    @Transactional
+    public SchedulerExecutionResponse runWorkflow(Long workflowId, String mode) {
         SchedulerWorkflow workflow = workflowService.getRequired(workflowId);
-        return runWorkflowInternal(workflow, "MANUAL", tenantAccessService.requireCurrentUser().getId());
+        return runWorkflowInternal(workflow, "MANUAL", tenantAccessService.requireCurrentUser().getId(), RUN_MODE_PUBLISHED.equals(mode));
     }
 
     @Transactional
@@ -110,31 +131,21 @@ public class SchedulerWorkflowExecutionService {
 
     @Transactional
     public SchedulerExecutionResponse runWorkflowBySchedule(SchedulerWorkflow workflow, LocalDateTime scheduledRunTime) {
-        return runWorkflowInternal(claimScheduledWorkflow(workflow, scheduledRunTime), "SCHEDULE", workflow.getCreatedBy());
+        return runWorkflowInternal(claimScheduledWorkflow(workflow, scheduledRunTime), "SCHEDULE", workflow.getCreatedBy(), true);
     }
 
-    private SchedulerExecutionResponse runWorkflowInternal(SchedulerWorkflow workflow, String triggerType, Long createdBy) {
+    private SchedulerExecutionResponse runWorkflowInternal(SchedulerWorkflow workflow, String triggerType, Long createdBy, boolean usePublishedVersion) {
         if (workflow == null) {
             return null;
         }
         lockWorkflowRunCreation(workflow);
-        SchedulerValidationResponse validation = definitionService.validateCurrentDefinition(workflow.getId(), workflow.getTenantId());
-        int nodeCount = countNodes(workflow.getId(), workflow.getTenantId());
-        if (!Boolean.TRUE.equals(validation.getValid()) || nodeCount == 0) {
-            List<String> errors = new java.util.ArrayList<>(validation.getErrors());
-            if (nodeCount == 0) {
-                errors.add("工作流没有节点，不能运行");
-            }
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), String.join("; ", errors));
-        }
-
-        List<SchedulerWorkflowNode> nodes = listNodes(workflow.getId(), workflow.getTenantId());
-        List<SchedulerWorkflowEdge> edges = listEdges(workflow.getId(), workflow.getTenantId());
+        ExecutionDefinition definition = usePublishedVersion ? publishedDefinition(workflow) : draftDefinition(workflow);
+        List<SchedulerWorkflowNode> nodes = definition.nodes();
+        List<SchedulerWorkflowEdge> edges = definition.edges();
         assertConcurrentPolicy(workflow);
-        SchedulerWorkflowVersion latestVersion = latestVersion(workflow.getId(), workflow.getTenantId());
         SchedulerExecution execution = new SchedulerExecution();
         execution.setWorkflowId(workflow.getId());
-        execution.setVersionId(latestVersion == null ? null : latestVersion.getId());
+        execution.setVersionId(definition.version() == null ? null : definition.version().getId());
         execution.setTriggerType(triggerType);
         execution.setStatus(EXECUTION_STATUS_RUNNING);
         execution.setMessage("调度运行实例已创建，开始按 DAG 拓扑执行 Flink 作业");
@@ -161,11 +172,68 @@ public class SchedulerWorkflowExecutionService {
             nodeExecutions.put(node.getNodeKey(), nodeExecution);
         }
 
-        submitWorkflowExecution(workflow, execution, nodes, edges, nodeExecutions);
+        executionLogService.appendExecutionLog(
+                execution,
+                "INFO",
+                usePublishedVersion ? "EXECUTION_VERSION_SELECTED" : "EXECUTION_DRAFT_SELECTED",
+                usePublishedVersion
+                        ? "本次运行使用发布版本: " + definition.version().getVersionName()
+                        : "本次运行使用当前草稿编排");
+
+        submitWorkflowExecution(workflow, execution, nodes, edges, nodeExecutions, definition.variables());
         workflow.setLastRunTime(execution.getStartedAt());
         workflow.setNextRunTime(nextRunTime(workflow, execution.getStartedAt()));
         workflowMapper.updateById(workflow);
         return SchedulerExecutionResponse.from(execution);
+    }
+
+    private ExecutionDefinition draftDefinition(SchedulerWorkflow workflow) {
+        SchedulerValidationResponse validation = definitionService.validateCurrentDefinition(workflow.getId(), workflow.getTenantId());
+        int nodeCount = countNodes(workflow.getId(), workflow.getTenantId());
+        if (!Boolean.TRUE.equals(validation.getValid()) || nodeCount == 0) {
+            List<String> errors = new java.util.ArrayList<>(validation.getErrors());
+            if (nodeCount == 0) {
+                errors.add("工作流没有节点，不能运行");
+            }
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), String.join("; ", errors));
+        }
+        return new ExecutionDefinition(
+                null,
+                listNodes(workflow.getId(), workflow.getTenantId()),
+                listEdges(workflow.getId(), workflow.getTenantId()),
+                null);
+    }
+
+    private ExecutionDefinition publishedDefinition(SchedulerWorkflow workflow) {
+        SchedulerWorkflowVersion version = latestVersion(workflow.getId(), workflow.getTenantId());
+        if (version == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流尚未发布版本，不能运行发布版本");
+        }
+        SchedulerDefinitionResponse snapshot = readSnapshot(version);
+        List<SchedulerWorkflowNode> nodes = safeNodes(snapshot).stream()
+                .map(node -> toNodeEntity(workflow, node))
+                .toList();
+        List<SchedulerWorkflowEdge> edges = safeEdges(snapshot).stream()
+                .map(edge -> toEdgeEntity(workflow, edge))
+                .toList();
+        SchedulerDefinitionRequest validationRequest = toDefinitionRequest(snapshot);
+        SchedulerValidationResponse validation = definitionService.validateDefinition(validationRequest);
+        if (!Boolean.TRUE.equals(validation.getValid()) || nodes.isEmpty()) {
+            List<String> errors = new java.util.ArrayList<>(validation.getErrors());
+            if (nodes.isEmpty()) {
+                errors.add("发布版本没有节点，不能运行");
+            }
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), String.join("; ", errors));
+        }
+        return new ExecutionDefinition(version, nodes, edges, toVariableMap(snapshot));
+    }
+
+    private SchedulerDefinitionResponse readSnapshot(SchedulerWorkflowVersion version) {
+        try {
+            return objectMapper.readValue(version.getSnapshotJson(), SchedulerDefinitionResponse.class);
+        } catch (JsonProcessingException e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流发布版本快照解析失败");
+        }
     }
 
     private SchedulerWorkflow claimScheduledWorkflow(SchedulerWorkflow workflow, LocalDateTime scheduledRunTime) {
@@ -279,8 +347,9 @@ public class SchedulerWorkflowExecutionService {
             SchedulerExecution execution,
             List<SchedulerWorkflowNode> nodes,
             List<SchedulerWorkflowEdge> edges,
-            Map<String, SchedulerNodeExecution> nodeExecutions) {
-        Runnable task = () -> workflowRunner.execute(workflow, execution, nodes, edges, nodeExecutions);
+            Map<String, SchedulerNodeExecution> nodeExecutions,
+            Map<String, String> workflowVariables) {
+        Runnable task = () -> workflowRunner.execute(workflow, execution, nodes, edges, nodeExecutions, workflowVariables);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
@@ -357,5 +426,107 @@ public class SchedulerWorkflowExecutionService {
                 .eq(SchedulerWorkflowVersion::getTenantId, tenantId)
                 .orderByDesc(SchedulerWorkflowVersion::getVersionNo)
                 .last("LIMIT 1"));
+    }
+
+    private SchedulerWorkflowNode toNodeEntity(SchedulerWorkflow workflow, SchedulerNodeResponse response) {
+        SchedulerWorkflowNode node = new SchedulerWorkflowNode();
+        node.setWorkflowId(workflow.getId());
+        node.setNodeKey(response.getNodeKey());
+        node.setFlinkJobId(response.getFlinkJobId());
+        node.setJobName(response.getJobName());
+        node.setJobType(response.getJobType());
+        node.setMaxRetries(defaultInt(response.getMaxRetries(), 0));
+        node.setRetryInterval(defaultInt(response.getRetryInterval(), 60));
+        node.setTimeoutMinutes(defaultInt(response.getTimeoutMinutes(), 0));
+        node.setOnTimeout(defaultString(response.getOnTimeout(), TIMEOUT_POLICY_ALARM_ONLY));
+        node.setExecutionEnabled(defaultBoolean(response.getExecutionEnabled(), NODE_EXECUTION_ENABLED_DEFAULT));
+        node.setPositionX(defaultInt(response.getPositionX(), 40));
+        node.setPositionY(defaultInt(response.getPositionY(), 80));
+        node.setTenantId(workflow.getTenantId());
+        return node;
+    }
+
+    private SchedulerWorkflowEdge toEdgeEntity(SchedulerWorkflow workflow, SchedulerEdgeResponse response) {
+        SchedulerWorkflowEdge edge = new SchedulerWorkflowEdge();
+        edge.setWorkflowId(workflow.getId());
+        edge.setFromNodeKey(response.getFromNodeKey());
+        edge.setToNodeKey(response.getToNodeKey());
+        edge.setStrategy(defaultString(response.getStrategy(), EDGE_STRATEGY_WAIT_SUCCESS));
+        edge.setTenantId(workflow.getTenantId());
+        return edge;
+    }
+
+    private SchedulerDefinitionRequest toDefinitionRequest(SchedulerDefinitionResponse snapshot) {
+        SchedulerDefinitionRequest request = new SchedulerDefinitionRequest();
+        request.setNodes(safeNodes(snapshot).stream().map(this::toNodeRequest).toList());
+        request.setEdges(safeEdges(snapshot).stream().map(this::toEdgeRequest).toList());
+        request.setVariables(safeVariables(snapshot).stream().map(this::toVariableRequest).toList());
+        return request;
+    }
+
+    private SchedulerNodeRequest toNodeRequest(SchedulerNodeResponse node) {
+        SchedulerNodeRequest request = new SchedulerNodeRequest();
+        request.setNodeKey(node.getNodeKey());
+        request.setFlinkJobId(node.getFlinkJobId());
+        request.setMaxRetries(node.getMaxRetries());
+        request.setRetryInterval(node.getRetryInterval());
+        request.setTimeoutMinutes(node.getTimeoutMinutes());
+        request.setOnTimeout(node.getOnTimeout());
+        request.setExecutionEnabled(node.getExecutionEnabled());
+        request.setPositionX(node.getPositionX());
+        request.setPositionY(node.getPositionY());
+        return request;
+    }
+
+    private SchedulerEdgeRequest toEdgeRequest(SchedulerEdgeResponse edge) {
+        SchedulerEdgeRequest request = new SchedulerEdgeRequest();
+        request.setFromNodeKey(edge.getFromNodeKey());
+        request.setToNodeKey(edge.getToNodeKey());
+        request.setStrategy(edge.getStrategy());
+        return request;
+    }
+
+    private SchedulerVariableRequest toVariableRequest(SchedulerVariableResponse variable) {
+        SchedulerVariableRequest request = new SchedulerVariableRequest();
+        request.setVariableKey(variable.getVariableKey());
+        request.setVariableValue(variable.getVariableValue());
+        return request;
+    }
+
+    private Map<String, String> toVariableMap(SchedulerDefinitionResponse snapshot) {
+        Map<String, String> variables = new HashMap<>();
+        safeVariables(snapshot).forEach(variable -> variables.put(variable.getVariableKey(), variable.getVariableValue()));
+        return variables;
+    }
+
+    private static List<SchedulerNodeResponse> safeNodes(SchedulerDefinitionResponse snapshot) {
+        return snapshot == null || snapshot.getNodes() == null ? List.of() : snapshot.getNodes();
+    }
+
+    private static List<SchedulerEdgeResponse> safeEdges(SchedulerDefinitionResponse snapshot) {
+        return snapshot == null || snapshot.getEdges() == null ? List.of() : snapshot.getEdges();
+    }
+
+    private static List<SchedulerVariableResponse> safeVariables(SchedulerDefinitionResponse snapshot) {
+        return snapshot == null || snapshot.getVariables() == null ? List.of() : snapshot.getVariables();
+    }
+
+    private static String defaultString(String value, String fallback) {
+        return StringUtils.hasText(value) ? value.trim() : fallback;
+    }
+
+    private static Integer defaultInt(Integer value, Integer fallback) {
+        return value == null ? fallback : value;
+    }
+
+    private static Boolean defaultBoolean(Boolean value, Boolean fallback) {
+        return value == null ? fallback : value;
+    }
+
+    private record ExecutionDefinition(
+            SchedulerWorkflowVersion version,
+            List<SchedulerWorkflowNode> nodes,
+            List<SchedulerWorkflowEdge> edges,
+            Map<String, String> variables) {
     }
 }
