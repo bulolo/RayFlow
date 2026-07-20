@@ -1139,7 +1139,7 @@ def normalize_kubernetes_memory(value: Any) -> str | None:
     raw = str(value or "").strip()
     if not raw:
         return None
-    match = re.fullmatch(r"(\d+(?:\.\d+)?)([a-zA-Z]*)", raw)
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([a-zA-Z]*)", raw)
     if not match:
         return None
     amount = float(match.group(1))

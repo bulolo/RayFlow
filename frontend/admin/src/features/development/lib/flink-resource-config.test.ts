@@ -25,7 +25,7 @@ describe('K8s resource Flink config', () => {
       parallelism: 33,
       flinkConfig: JSON.stringify({
         'execution.checkpointing.interval': '30s',
-        'jobmanager.memory.process.size': '2048mb',
+        'jobmanager.memory.process.size': '2048 mb',
         'kubernetes.jobmanager.cpu.amount': '0.5',
         'taskmanager.memory.process.size': '6g',
         'kubernetes.taskmanager.cpu.amount': '0.5',

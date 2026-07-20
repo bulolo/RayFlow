@@ -430,9 +430,11 @@ public class StreamParkFlinkJobMigrationService {
     }
 
     static void applyK8sResourceOverrides(FlinkJob job, Map<String, Object> config) {
-        String jobManagerMemory = normalizeKubernetesMemory(config.get("jobmanager.memory.process.size"));
+        String jobManagerMemory = KubernetesResourceSpecPolicy.normalizeMemoryQuantity(
+                config.get("jobmanager.memory.process.size"), "StreamPark K8s 内存配置");
         Double jobManagerCpu = positiveNumber(config.get("kubernetes.jobmanager.cpu.amount"));
-        String taskManagerMemory = normalizeKubernetesMemory(config.get("taskmanager.memory.process.size"));
+        String taskManagerMemory = KubernetesResourceSpecPolicy.normalizeMemoryQuantity(
+                config.get("taskmanager.memory.process.size"), "StreamPark K8s 内存配置");
         Double taskManagerCpu = positiveNumber(config.get("kubernetes.taskmanager.cpu.amount"));
         Integer taskSlots = positiveInteger(config.get("taskmanager.numberOfTaskSlots"));
         Integer parallelism = positiveInteger(config.get("parallelism.default"));
@@ -450,46 +452,6 @@ public class StreamParkFlinkJobMigrationService {
         if (parallelism != null) {
             job.setParallelism(parallelism);
         }
-    }
-
-    private static String normalizeKubernetesMemory(Object value) {
-        String raw = nonBlankText(value);
-        if (raw == null) {
-            return null;
-        }
-        java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("^(\\d+(?:\\.\\d+)?)([a-zA-Z]*)$")
-                .matcher(raw);
-        if (!matcher.matches()) {
-            return null;
-        }
-        double amount;
-        try {
-            amount = Double.parseDouble(matcher.group(1));
-        } catch (NumberFormatException exception) {
-            return null;
-        }
-        if (!Double.isFinite(amount) || amount <= 0) {
-            return null;
-        }
-        String unit = matcher.group(2).toLowerCase(java.util.Locale.ROOT);
-        String normalized = switch (unit) {
-            case "", "m", "mb", "mi", "mib" -> amount == Math.rint(amount) ? ((int) amount) + "Mi" : null;
-            case "g", "gb", "gi", "gib" -> {
-                if (amount == Math.rint(amount)) {
-                    yield ((int) amount) + "Gi";
-                }
-                double mib = amount * 1024;
-                yield mib == Math.rint(mib) ? ((int) mib) + "Mi" : null;
-            }
-            case "k", "kb", "ki", "kib" -> amount == Math.rint(amount) ? ((int) amount) + "Ki" : null;
-            case "t", "tb", "ti", "tib" -> amount == Math.rint(amount) ? ((int) amount) + "Ti" : null;
-            default -> null;
-        };
-        if (normalized != null) {
-            KubernetesResourceSpecPolicy.validateMemoryQuantity(normalized, "StreamPark K8s 内存配置");
-        }
-        return normalized;
     }
 
     private static void requireValidResource(Map<String, Object> config, String key, Object parsed) {

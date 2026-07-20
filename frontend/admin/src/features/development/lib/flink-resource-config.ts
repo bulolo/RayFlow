@@ -78,7 +78,7 @@ function nonBlankText(value: unknown): string | undefined {
 function normalizeKubernetesMemory(value: unknown): string | undefined {
   const raw = nonBlankText(value);
   if (!raw) return undefined;
-  const match = /^(\d+(?:\.\d+)?)([a-zA-Z]*)$/.exec(raw);
+  const match = /^(\d+(?:\.\d+)?)\s*([a-zA-Z]*)$/.exec(raw);
   if (!match) return undefined;
   const amount = Number(match[1]);
   const unit = match[2].toLowerCase();
