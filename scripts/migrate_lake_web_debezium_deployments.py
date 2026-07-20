@@ -21,7 +21,7 @@ DEFAULT_ENV_FILE = ROOT.parent / "lake-web" / "backend" / ".env"
 DEFAULT_CONNECTOR_CLASS = "io.debezium.connector.sqlserver.SqlServerConnector"
 TARGET_ENV = os.environ.get("LAKE_WEB_TARGET_ENV", "TEST").strip().upper() or "TEST"
 TARGET_TENANT_SLUG = os.environ.get("RAYFLOW_TARGET_TENANT_SLUG", "dev").strip() or "dev"
-TARGET_CONNECTOR_NAME = os.environ.get("RAYFLOW_DEBEZIUM_CONNECTOR_NAME", "debezium-connect-dev").strip() or "debezium-connect-dev"
+TARGET_CONNECTOR_NAME = os.environ.get("RAYFLOW_DEBEZIUM_CONNECTOR_NAME", "debezium connect").strip() or "debezium connect"
 
 
 def read_env(path: Path) -> dict[str, str]:

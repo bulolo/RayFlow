@@ -75,6 +75,21 @@ WHERE NOT EXISTS (
   WHERE tenant_id = :prod_tenant_id AND name = '站内通知'
 );
 
+UPDATE rf_notification_channel
+SET type = 'wecom',
+    config_json = '{"webhook_url":"https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=f8ecd3a7-4735-4943-b687-92c5c745d99e"}',
+    enabled = 1,
+    updated_at = CURRENT_TIMESTAMP,
+    deleted = 0
+WHERE tenant_id = :prod_tenant_id AND name = '企业微信生产';
+
+INSERT INTO rf_notification_channel (name, type, config_json, enabled, tenant_id)
+SELECT '企业微信生产', 'wecom', '{"webhook_url":"https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=f8ecd3a7-4735-4943-b687-92c5c745d99e"}', 1, :prod_tenant_id
+WHERE NOT EXISTS (
+  SELECT 1 FROM rf_notification_channel
+  WHERE tenant_id = :prod_tenant_id AND name = '企业微信生产'
+);
+
 -- 从 default 工作空间复制系统预置的 Paimon 基础资源，使用独立生产目录。
 INSERT INTO rf_paimon_catalog (
   catalog_name, warehouse, metastore_type, options, status, description, tenant_id
@@ -124,7 +139,7 @@ INSERT INTO rf_paimon_catalog (
 )
 VALUES (
   'paimon',
-  's3://lakedata/paimon',
+  's3://lakedata/rayflow-paimon',
   'filesystem',
   '{
     "type": "paimon",
@@ -158,7 +173,7 @@ VALUES (
   $paimon_catalog$
 CREATE CATALOG paimon WITH (
   'type' = 'paimon',
-  'warehouse' = 's3://lakedata/paimon',
+  'warehouse' = 's3://lakedata/rayflow-paimon',
   's3.endpoint' = 'http://192.168.3.162:9010',
   's3.access-key' = 'Uz1iKeHi0sUpwbKpXHLc',
   's3.secret-key' = 'mGpL8vBvWmLfK8Z2mAUqPp70UQ4cozh5RrFFHqIK',
@@ -225,7 +240,7 @@ INSERT INTO rf_debezium_connector (
   tenant_id
 )
 VALUES (
-  'rayflow-connect-prod',
+  'debezium connect',
   'http://192.168.103.162:18083',
   'UNTESTED',
   '生产环境 Debezium / Kafka Connect 服务',

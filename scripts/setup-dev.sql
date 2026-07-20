@@ -576,7 +576,7 @@ INSERT INTO rf_debezium_connector (
   tenant_id
 )
 VALUES (
-  'debezium-connect-dev',
+  'debezium connect',
   'http://192.168.103.151:18083',
   'UNTESTED',
   '开发环境 Debezium / Kafka Connect 服务',

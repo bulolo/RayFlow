@@ -50,6 +50,7 @@ DEFAULT_STREAMPARK_USER = "root"
 DEFAULT_STREAMPARK_PASSWORD = "@dakewe2022"
 DEFAULT_STREAMPARK_DATABASE = "streampark"
 _streampark_source_config: dict[str, str] | None = None
+_lake_web_cluster_configs: dict[tuple[str, str], dict[str, str]] = {}
 WAREHOUSE_LAYERS = ("cdc", "ods", "dim", "dwd", "dws", "dwm", "ads")
 IGNORED_FLINK_CONFIG_KEYS = {
     "kubernetes.service-account",
@@ -211,6 +212,7 @@ SCHEDULER_WORKFLOWS = [
         ],
     },
 ]
+SCHEDULER_WORKFLOW_NAMES = {workflow["workflow_name"] for workflow in SCHEDULER_WORKFLOWS}
 
 
 @dataclass
@@ -255,6 +257,21 @@ class TargetContext:
     alert_channel_id: int
 
 
+@dataclass
+class SchedulerWorkflow:
+    workflow_name: str
+    description: str
+    cron: str
+    period: str
+    source_code: str
+    job_names: list[str]
+    edges: list[tuple[str, str]]
+    skipped: bool = False
+    skip_reason: str = ""
+    release_state: str = ""
+    project_name: str = ""
+
+
 @dataclass(frozen=True)
 class PlatformJarResource:
     resource_id: int
@@ -285,22 +302,18 @@ def read_env_file(path: Path) -> dict[str, str]:
     return values
 
 
-def streampark_source_config() -> dict[str, str]:
-    global _streampark_source_config
-    if _streampark_source_config is not None:
-        return _streampark_source_config
-    source_env = os.getenv("STREAMPARK_SOURCE_ENV", "").strip().upper()
-    if not source_env:
-        _streampark_source_config = {}
-        return _streampark_source_config
+def lake_web_cluster_config(source_env: str, config_type: str) -> dict[str, str]:
+    cache_key = (source_env, config_type)
+    if cache_key in _lake_web_cluster_configs:
+        return _lake_web_cluster_configs[cache_key]
     env_file = Path(os.environ.get("LAKE_WEB_ENV_FILE", str(DEFAULT_LAKE_WEB_ENV_FILE)))
     settings = read_env_file(env_file)
     required = ["MYSQL_HOST", "MYSQL_PORT", "MYSQL_USER", "MYSQL_PASSWORD", "MYSQL_DB"]
     if not all(settings.get(key) for key in required):
-        raise SystemExit("Missing lake-web MySQL settings for STREAMPARK_SOURCE_ENV migration")
+        raise SystemExit(f"Missing lake-web MySQL settings for {config_type} source migration")
     query = (
         "SELECT config FROM cluster_configs "
-        f"WHERE env = {sql_literal(source_env)} AND type = 'streampark' "
+        f"WHERE env = {sql_literal(source_env)} AND type = {sql_literal(config_type)} "
         "ORDER BY id DESC LIMIT 1"
     )
     command = [
@@ -322,18 +335,31 @@ def streampark_source_config() -> dict[str, str]:
     mysql_env["MYSQL_PWD"] = settings["MYSQL_PASSWORD"]
     result = subprocess.run(command, text=True, capture_output=True, cwd=ROOT_DIR, env=mysql_env, check=False)
     if result.returncode != 0:
-        raise SystemExit("Failed to read lake-web StreamPark source config")
+        raise SystemExit(f"Failed to read lake-web {config_type} source config")
     raw_config = result.stdout.strip()
     if not raw_config:
-        raise SystemExit(f"lake-web StreamPark source config not found: {source_env}")
+        raise SystemExit(f"lake-web {config_type} source config not found: {source_env}")
     data = json.loads(raw_config)
-    _streampark_source_config = {
+    config = {
         "host": str(data.get("host") or ""),
         "port": str(data.get("port") or ""),
         "user": str(data.get("username") or data.get("user") or ""),
         "password": str(data.get("password") or ""),
         "database": str(data.get("database") or ""),
     }
+    _lake_web_cluster_configs[cache_key] = config
+    return config
+
+
+def streampark_source_config() -> dict[str, str]:
+    global _streampark_source_config
+    if _streampark_source_config is not None:
+        return _streampark_source_config
+    source_env = os.getenv("STREAMPARK_SOURCE_ENV", "").strip().upper()
+    if not source_env:
+        _streampark_source_config = {}
+        return _streampark_source_config
+    _streampark_source_config = lake_web_cluster_config(source_env, "streampark")
     return _streampark_source_config
 
 
@@ -375,6 +401,43 @@ def mysql_query(sql: str) -> list[dict[str, str]]:
         raise RuntimeError(f"MySQL query failed:\n{result.stderr}\nSQL:\n{sql}")
     rows = list(csv.DictReader(result.stdout.splitlines(), delimiter="\t"))
     return rows
+
+
+def dolphinscheduler_source_config() -> dict[str, str]:
+    source_env = (
+        os.getenv("DOLPHINSCHEDULER_SOURCE_ENV")
+        or os.getenv("STREAMPARK_SOURCE_ENV")
+        or ""
+    ).strip().upper()
+    if not source_env:
+        raise SystemExit("Missing DOLPHINSCHEDULER_SOURCE_ENV or STREAMPARK_SOURCE_ENV")
+    return lake_web_cluster_config(source_env, "dolphinscheduler")
+
+
+def dolphinscheduler_query(sql: str) -> list[dict[str, str]]:
+    config = dolphinscheduler_source_config()
+    command = [
+        env("PSQL_BIN", "psql"),
+        "-h",
+        config["host"],
+        "-p",
+        config["port"] or "5432",
+        "-U",
+        config["user"],
+        "-d",
+        config["database"],
+        "-X",
+        "-q",
+        "--csv",
+        "-c",
+        sql,
+    ]
+    pg_env = os.environ.copy()
+    pg_env["PGPASSWORD"] = config["password"]
+    result = subprocess.run(command, text=True, capture_output=True, cwd=ROOT_DIR, env=pg_env, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(f"DolphinScheduler query failed:\n{result.stderr}\nSQL:\n{sql}")
+    return list(csv.DictReader(result.stdout.splitlines()))
 
 
 def psql_command() -> list[str]:
@@ -1268,12 +1331,151 @@ def normalize_scheduler_cron(cron: str) -> str:
     return cron
 
 
+def scheduler_period_from_cron(cron: str | None) -> str:
+    if not cron:
+        return "手动触发"
+    normalized = normalize_scheduler_cron(cron)
+    fields = normalized.split()
+    if len(fields) >= 3:
+        minute = fields[1]
+        hour = fields[2]
+        if "," in hour:
+            return f"每日 {hour.replace(',', ' / ')}:{minute.zfill(2)}"
+        if "-" in hour:
+            return f"{hour}:{minute.zfill(2)} 每小时"
+        if hour.isdigit() and minute.isdigit():
+            return f"每日 {hour.zfill(2)}:{minute.zfill(2)}"
+    return normalized
+
+
+def map_scheduler_task_name(task_name: str | None, target_job_names: set[str]) -> str | None:
+    if not task_name:
+        return None
+    normalized = task_name.strip()
+    if normalized in target_job_names:
+        return normalized
+    hyphen_name = normalized.replace("_", "-")
+    if hyphen_name in target_job_names:
+        return hyphen_name
+    return None
+
+
+def read_dolphinscheduler_workflows(target_jobs: list[SourceJob]) -> list[SchedulerWorkflow]:
+    target_job_names = {job.job_name for job in target_jobs}
+    whitelist_values = ",".join(sql_literal(name) for name in sorted(SCHEDULER_WORKFLOW_NAMES))
+    definition_rows = dolphinscheduler_query(f"""
+SELECT
+  w.code::text AS code,
+  w.name AS workflow_name,
+  COALESCE(w.description, '') AS description,
+  COALESCE(w.release_state::text, '') AS release_state,
+  COALESCE(p.name, '') AS project_name,
+  COALESCE(s.crontab, '') AS cron,
+  COALESCE(s.timezone_id, '') AS timezone_id
+FROM t_ds_workflow_definition w
+LEFT JOIN t_ds_project p ON p.code = w.project_code
+LEFT JOIN t_ds_schedules s ON s.workflow_definition_code = w.code
+WHERE w.flag = 1
+  AND w.name IN ({whitelist_values})
+ORDER BY w.name
+""")
+    if not definition_rows:
+        return []
+
+    definition_by_code = {row["code"]: row for row in definition_rows}
+    code_values = ",".join(sql_literal(code) for code in definition_by_code)
+    relation_rows = dolphinscheduler_query(f"""
+SELECT
+  w.code::text AS workflow_code,
+  r.id::text AS relation_id,
+  r.pre_task_code::text AS pre_task_code,
+  COALESCE(pre.name, '') AS pre_task_name,
+  r.post_task_code::text AS post_task_code,
+  COALESCE(post.name, '') AS post_task_name
+FROM t_ds_workflow_definition w
+JOIN t_ds_workflow_task_relation r
+  ON r.workflow_definition_code = w.code
+ AND r.workflow_definition_version = w.version
+LEFT JOIN t_ds_task_definition pre ON pre.code = r.pre_task_code
+LEFT JOIN t_ds_task_definition post ON post.code = r.post_task_code
+WHERE w.code IN ({code_values})
+  AND r.post_task_code <> 0
+ORDER BY w.name, r.id
+""")
+    relations_by_code: dict[str, list[dict[str, str]]] = {}
+    for row in relation_rows:
+        relations_by_code.setdefault(row["workflow_code"], []).append(row)
+
+    workflows: list[SchedulerWorkflow] = []
+    workflow_order = {name: index for index, name in enumerate(workflow["workflow_name"] for workflow in SCHEDULER_WORKFLOWS)}
+    for definition in sorted(definition_rows, key=lambda item: workflow_order.get(item["workflow_name"], 9999)):
+        workflow_code = definition["code"]
+        node_names: list[str] = []
+        edges: list[tuple[str, str]] = []
+        unmapped_tasks: list[str] = []
+
+        for relation in relations_by_code.get(workflow_code, []):
+            post_name = map_scheduler_task_name(relation["post_task_name"], target_job_names)
+            if post_name is None:
+                unmapped_tasks.append(relation["post_task_name"] or relation["post_task_code"])
+                continue
+            if post_name not in node_names:
+                node_names.append(post_name)
+
+            pre_code = relation["pre_task_code"]
+            if pre_code and pre_code != "0":
+                pre_name = map_scheduler_task_name(relation["pre_task_name"], target_job_names)
+                if pre_name is None:
+                    unmapped_tasks.append(relation["pre_task_name"] or pre_code)
+                    continue
+                if pre_name not in node_names:
+                    node_names.append(pre_name)
+                edges.append((pre_name, post_name))
+
+        skipped = bool(unmapped_tasks) or not node_names
+        skip_reason = ""
+        if unmapped_tasks:
+            skip_reason = "无法映射 DS 任务到 RayFlow Flink 作业: " + ", ".join(sorted(set(unmapped_tasks)))
+        elif not node_names:
+            skip_reason = "DolphinScheduler 工作流没有可迁移任务节点"
+
+        source_env = (
+            os.getenv("DOLPHINSCHEDULER_SOURCE_ENV")
+            or os.getenv("STREAMPARK_SOURCE_ENV")
+            or ""
+        ).strip().upper()
+        description = definition["description"].strip() or f"从 {source_env} DolphinScheduler 迁移的 StreamPark 调度工作流。"
+        workflows.append(SchedulerWorkflow(
+            workflow_name=definition["workflow_name"],
+            description=description,
+            cron=definition["cron"],
+            period=scheduler_period_from_cron(definition["cron"]),
+            source_code=workflow_code,
+            job_names=node_names,
+            edges=edges,
+            skipped=skipped,
+            skip_reason=skip_reason,
+            release_state=definition["release_state"],
+            project_name=definition["project_name"],
+        ))
+    return workflows
+
+
+def scheduler_workflows_for_source(source_tag: str, jobs: list[SourceJob]) -> list[SchedulerWorkflow]:
+    if not should_migrate_scheduler_workflows(source_tag):
+        return []
+    source = os.getenv("SCHEDULER_WORKFLOW_SOURCE", "dolphinscheduler").strip().lower()
+    if source != "dolphinscheduler":
+        raise SystemExit("SCHEDULER_WORKFLOW_SOURCE only supports dolphinscheduler")
+    return read_dolphinscheduler_workflows(jobs)
+
+
 def should_migrate_scheduler_workflows(source_tag: str) -> bool:
     enabled = os.getenv("MIGRATE_SCHEDULER_WORKFLOWS", "1").lower() not in {"0", "false", "no"}
     return enabled and source_tag == "batch"
 
 
-def build_scheduler_workflow_sql(context: TargetContext, source_tag: str) -> str:
+def build_scheduler_workflow_sql(context: TargetContext, source_tag: str, workflows: list[SchedulerWorkflow]) -> str:
     if not should_migrate_scheduler_workflows(source_tag):
         return ""
 
@@ -1284,9 +1486,11 @@ def build_scheduler_workflow_sql(context: TargetContext, source_tag: str) -> str
     timezone = os.getenv("TARGET_SCHEDULER_TIMEZONE", "Asia/Shanghai")
     now = datetime.now().isoformat(timespec="seconds")
     blocks: list[str] = []
-    for workflow in SCHEDULER_WORKFLOWS:
-        job_names = workflow["job_names"]
-        workflow_cron = normalize_scheduler_cron(workflow["cron"])
+    for workflow in workflows:
+        if workflow.skipped:
+            continue
+        job_names = workflow.job_names
+        workflow_cron = normalize_scheduler_cron(workflow.cron)
         missing_check_values = ",".join(f"({sql_literal(name)})" for name in job_names)
         node_layout = scheduler_node_layout(job_names)
         node_values = ",\n      ".join(
@@ -1294,8 +1498,8 @@ def build_scheduler_workflow_sql(context: TargetContext, source_tag: str) -> str
             for node_order, job_name, position_x, position_y in node_layout
         )
         edge_values = ",\n      ".join(
-            f"({sql_literal(scheduler_node_key(job_names[index]))}, {sql_literal(scheduler_node_key(job_names[index + 1]))})"
-            for index in range(len(job_names) - 1)
+            f"({sql_literal(scheduler_node_key(from_job))}, {sql_literal(scheduler_node_key(to_job))})"
+            for from_job, to_job in workflow.edges
         )
         edge_insert = (
             """
@@ -1338,13 +1542,13 @@ BEGIN
   );
 
   IF array_length(v_missing_jobs, 1) IS NOT NULL THEN
-    RAISE EXCEPTION '缺少调度工作流 {workflow["workflow_name"]} 的 RayFlow 作业: %', array_to_string(v_missing_jobs, ', ');
+    RAISE EXCEPTION '缺少调度工作流 {workflow.workflow_name} 的 RayFlow 作业: %', array_to_string(v_missing_jobs, ', ');
   END IF;
 
   SELECT id INTO v_workflow_id
   FROM rf_scheduler_workflow
   WHERE tenant_id = v_tenant_id
-    AND workflow_name = {sql_literal(workflow["workflow_name"])}
+    AND workflow_name = {sql_literal(workflow.workflow_name)}
     AND deleted = 0
   LIMIT 1;
 
@@ -1355,10 +1559,10 @@ BEGIN
       created_by, created_at, updated_at
     )
     VALUES (
-      {sql_literal(workflow["workflow_name"])},
-      {sql_literal(workflow["description"])},
+      {sql_literal(workflow.workflow_name)},
+      {sql_literal(workflow.description)},
       {sql_literal(workflow_cron)},
-      {sql_literal(workflow["period"])},
+      {sql_literal(workflow.period)},
       {sql_literal(timezone)},
       'PAUSED',
       'TOPOLOGY',
@@ -1375,9 +1579,9 @@ BEGIN
     v_seed_workflow_definition := TRUE;
   ELSIF v_workflow_on_conflict = 'update' THEN
     UPDATE rf_scheduler_workflow
-    SET description = {sql_literal(workflow["description"])},
+    SET description = {sql_literal(workflow.description)},
         cron = {sql_literal(workflow_cron)},
-        period = {sql_literal(workflow["period"])},
+        period = {sql_literal(workflow.period)},
         timezone = {sql_literal(timezone)},
         status = 'PAUSED',
         execution_mode = 'TOPOLOGY',
@@ -1470,10 +1674,10 @@ BEGIN
         snapshot_json = jsonb_build_object(
         'workflow', jsonb_build_object(
           'id', v_workflow_id,
-          'workflowName', {sql_literal(workflow["workflow_name"])},
-          'description', {sql_literal(workflow["description"])},
+          'workflowName', {sql_literal(workflow.workflow_name)},
+          'description', {sql_literal(workflow.description)},
           'cron', {sql_literal(workflow_cron)},
-          'period', {sql_literal(workflow["period"])},
+          'period', {sql_literal(workflow.period)},
           'timezone', {sql_literal(timezone)},
           'status', 'PAUSED',
           'executionMode', 'TOPOLOGY',
@@ -1486,7 +1690,7 @@ BEGIN
           'latestExecutionStatus', NULL,
           'source', jsonb_build_object(
             'system', 'DolphinScheduler',
-            'workflowCode', {sql_literal(workflow["source_code"])}
+            'workflowCode', {sql_literal(workflow.source_code)}
           )
         ),
         'nodes', (
@@ -1609,6 +1813,7 @@ def main() -> int:
     missing_variable_names = [name for name in source_variable_names if name not in found_variable_names]
     context = resolve_target_context(jobs)
     platform_resources = resolve_platform_jar_resources(jobs)
+    scheduler_workflows = scheduler_workflows_for_source(tag, jobs)
     job_names = [job.job_name for job in jobs]
     existing = existing_jobs(context, job_names)
     existing_dependency_refs = existing_job_dependency_refs(context, job_names)
@@ -1655,14 +1860,19 @@ def main() -> int:
         },
         "scheduler_workflows": [
             {
-                "workflow_name": workflow["workflow_name"],
-                "source_code": workflow["source_code"],
-                "cron": normalize_scheduler_cron(workflow["cron"]),
-                "job_count": len(workflow["job_names"]),
+                "workflow_name": workflow.workflow_name,
+                "source_code": workflow.source_code,
+                "cron": normalize_scheduler_cron(workflow.cron),
+                "job_count": len(workflow.job_names),
                 "enabled": should_migrate_scheduler_workflows(tag),
                 "on_conflict": report_scheduler_workflow_on_conflict,
+                "source": "dolphinscheduler",
+                "release_state": workflow.release_state,
+                "project_name": workflow.project_name,
+                "skipped": workflow.skipped,
+                "skip_reason": workflow.skip_reason,
             }
-            for workflow in SCHEDULER_WORKFLOWS
+            for workflow in scheduler_workflows
         ],
         "jobs": [
             build_job_report(
@@ -1698,7 +1908,7 @@ def main() -> int:
         tag,
         platform_resources,
     )
-    scheduler_sql = build_scheduler_workflow_sql(context, tag)
+    scheduler_sql = build_scheduler_workflow_sql(context, tag, scheduler_workflows)
     psql_execute(sql + ("\n" + scheduler_sql if scheduler_sql else ""))
     print("Migration completed.")
     return 0
