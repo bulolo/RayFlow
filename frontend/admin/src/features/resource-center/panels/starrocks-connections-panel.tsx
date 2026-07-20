@@ -22,6 +22,7 @@ import {
   useUpdateStarRocksConnection,
 } from '@/shared/api';
 import { Button, ConfirmModal, Field, Modal, Textarea, Tooltip } from '@/components/ui';
+import { ColumnFilterHeader } from '@/components/data-display/table-column-controls';
 import { TablePagination } from '@/components/data-display/table-shell';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
@@ -545,7 +546,7 @@ function StarRocksDeploymentJobsPanel({
   const syncAllJobs = useMutation({ mutationFn: syncAllStarRocksDeploymentJobStatus });
   const dropJob = useMutation({ mutationFn: dropStarRocksDeploymentJob });
   const [keyword, setKeyword] = useState('');
-  const [groupFilter, setGroupFilter] = useState('ALL');
+  const [groupFilter, setGroupFilter] = useState('all');
   const [createOpen, setCreateOpen] = useState(false);
   const [editingJob, setEditingJob] = useState<StarRocksDeploymentJob | null>(null);
   const [pendingDeployJob, setPendingDeployJob] = useState<StarRocksDeploymentJob | null>(null);
@@ -555,12 +556,12 @@ function StarRocksDeploymentJobsPanel({
   const [selectedConnectionId, setSelectedConnectionId] = useState('');
   const [form, setForm] = useState<StarRocksDeploymentJobForm>(emptyDeploymentJobForm);
   const saving = createJob.isPending || updateJob.isPending || deleteJob.isPending || deployJob.isPending || syncJob.isPending || syncAllJobs.isPending || dropJob.isPending;
-  const groups = useMemo(() => Array.from(new Set(rows.map((row) => row.groupName).filter(Boolean))).sort(), [rows]);
+  const groups = useMemo(() => Array.from(new Set(rows.map((row) => row.groupName).filter((group): group is string => Boolean(group)))).sort(), [rows]);
   const contextConnectionId = selectedConnection?.id;
   const filteredRows = useMemo(() => {
     const normalizedKeyword = keyword.trim().toLowerCase();
     return rows.filter((row) => {
-      const matchesGroup = groupFilter === 'ALL' || row.groupName === groupFilter;
+      const matchesGroup = groupFilter === 'all' || row.groupName === groupFilter;
       const matchesKeyword = !normalizedKeyword || [row.jobName, row.groupName, row.objectType, row.databaseName, row.description, row.sqlContent]
         .join(' ')
         .toLowerCase()
@@ -726,10 +727,6 @@ function StarRocksDeploymentJobsPanel({
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select className="h-8 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-slate-600 outline-none" value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
-            <option value="ALL">全部分组</option>
-            {groups.map((group) => <option key={group} value={group}>{group}</option>)}
-          </select>
           <Button size="sm" className="h-8" disabled={saving || !rows.length} onClick={() => void handleSyncAllJobDeploymentStatus()}>
             <RefreshCw className={`h-3.5 w-3.5 ${syncAllJobs.isPending || jobsFetching ? 'animate-spin' : ''}`} />
             一键同步状态
@@ -741,7 +738,15 @@ function StarRocksDeploymentJobsPanel({
         <div className="min-w-[1040px]">
           <div className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_minmax(12rem,1fr)_8rem_14rem] gap-2 border-b border-border-subtle bg-slate-50 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
             <span>作业</span>
-            <span>分组</span>
+            <ColumnFilterHeader
+              activeValue={groupFilter}
+              label="分组"
+              onChange={setGroupFilter}
+              options={[
+                { key: 'all', label: '全部' },
+                ...groups.map((group) => ({ key: group, label: group })),
+              ]}
+            />
             <span>类型</span>
             <span>目标库</span>
             <span>部署状态</span>
@@ -1558,7 +1563,7 @@ function StarRocksBrowserSection({
             </div>
           ) : (
             <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] bg-white">
-              <div className="flex items-center justify-start border-b border-border-subtle px-4 py-1.5">
+              <div className="flex h-9 items-center justify-start border-b border-border-subtle px-3">
                 <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-0.5">
                   {[
                     { key: 'definition', label: '定义', icon: FileText },
@@ -1574,7 +1579,7 @@ function StarRocksBrowserSection({
                         key={item.key}
                         type="button"
                         onClick={() => switchDetailTab(item.key as StarRocksDetailTab)}
-                        className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-bold transition ${
+                        className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-bold transition ${
                           activeDetail === item.key ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-800'
                         }`}
                       >
@@ -1586,7 +1591,7 @@ function StarRocksBrowserSection({
                 </div>
               </div>
 
-              <div className="min-h-0 overflow-auto p-5">
+              <div className="min-h-0 overflow-auto p-3">
             {detailError ? (
               <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
                 StarRocks 浏览失败：{getErrorMessage(detailError, '请检查连接、账号权限和默认库')}
@@ -1640,12 +1645,11 @@ function StarRocksBrowserSection({
               />
             ) : activeDetail === 'preview' ? (
               <div className="grid min-h-[520px] w-full grid-rows-[auto_minmax(0,1fr)] gap-3">
-                <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <div className="flex h-10 items-center justify-between gap-3 rounded-lg border border-border-subtle bg-slate-50 px-3">
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-slate-700">数据预览</div>
-                    <div className="mt-0.5 truncate text-xs font-semibold text-slate-500">直连 StarRocks 查询端口，默认限制 100 行。</div>
                   </div>
-                  <Button size="sm" variant="primary" disabled={preview.isFetching} onClick={() => void preview.refetch()}>
+                  <Button size="sm" className="h-7" variant="primary" disabled={preview.isFetching} onClick={() => void preview.refetch()}>
                     {preview.isFetching ? '查询中...' : '查询预览'}
                   </Button>
                 </div>
@@ -1702,14 +1706,14 @@ function StarRocksRefreshHistoryPanel({
 
   return (
     <div className="grid min-h-[520px] w-full grid-rows-[auto_auto_minmax(0,1fr)] gap-3">
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="text-xs font-black text-slate-800">物化视图刷新历史</div>
-          <div className="mt-0.5 text-xs font-semibold leading-5 text-slate-500">
-            来源于 StarRocks <span className="font-mono text-slate-700">information_schema.task_runs</span>，默认读取最近 20 条。
-          </div>
+      <div className="flex h-10 items-center justify-between gap-3 rounded-lg border border-border-subtle bg-slate-50 px-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="text-xs font-bold text-slate-800">物化视图刷新历史</span>
+          <span className="truncate text-[11px] font-semibold text-slate-500">
+            information_schema.task_runs · 最近 20 条
+          </span>
         </div>
-        <Button size="sm" variant="primary" disabled={disabled} onClick={onRefresh}>
+        <Button size="sm" className="h-7" variant="primary" disabled={disabled} onClick={onRefresh}>
           <RefreshCw className={`h-3.5 w-3.5 ${disabled ? 'animate-spin' : ''}`} />
           {disabled ? '读取中...' : loaded ? '重新读取' : '读取历史'}
         </Button>
@@ -1719,13 +1723,13 @@ function StarRocksRefreshHistoryPanel({
           刷新历史读取失败：{getErrorMessage(error, '请检查 StarRocks information_schema 权限')}
         </div>
       ) : null}
-      <div className="grid gap-3 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="grid gap-3 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-1">
           <RefreshMetricCard label="最近耗时" value={formatDuration(latestDuration)} />
           <RefreshMetricCard label="平均耗时" value={formatDuration(avgDuration)} />
           <RefreshMetricCard label="成功 / 失败" value={`${successCount} / ${failedCount}`} />
         </div>
-        <div className="rounded-xl border border-border-subtle bg-white p-4 shadow-sm">
+        <div className="rounded-lg border border-border-subtle bg-white p-3 shadow-sm">
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-xs font-black text-slate-800">耗时趋势</div>
@@ -1960,9 +1964,9 @@ function RefreshDurationChart({
 
 function RefreshMetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-border-subtle bg-white p-4 shadow-sm">
-      <div className="text-[11px] font-black uppercase tracking-widest text-slate-400">{label}</div>
-      <div className="mt-2 text-lg font-black text-slate-950">{value}</div>
+    <div className="rounded-lg border border-border-subtle bg-white px-3 py-2 shadow-sm">
+      <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">{label}</div>
+      <div className="mt-1 text-sm font-black text-slate-950">{value}</div>
     </div>
   );
 }
@@ -2022,12 +2026,12 @@ function StarRocksDefinitionPanel({ definition }: { definition?: StarRocksObject
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-border-subtle bg-slate-50 px-3 py-2 text-xs">
+    <div className="space-y-3">
+      <div className="grid min-w-0 grid-cols-[7rem_minmax(14rem,1.2fr)_7rem_minmax(12rem,1fr)] overflow-hidden rounded-lg border border-border-subtle bg-white text-xs shadow-sm">
         <StarRocksDefinitionInlineItem label="Database" value={definition.databaseName ?? '-'} />
-        <StarRocksDefinitionInlineItem label="对象名" value={definition.objectName ?? '-'} wide />
+        <StarRocksDefinitionInlineItem label="对象名" value={definition.objectName ?? '-'} />
         <StarRocksDefinitionInlineItem label="类型" value={objectTypeLabel(definition.objectType)} />
-        <StarRocksDefinitionInlineItem label="COMMENT" value={objectComment || '-'} wide />
+        <StarRocksDefinitionInlineItem label="COMMENT" value={objectComment || '-'} last />
       </div>
       <div className="rounded-lg border border-border-subtle bg-slate-950 shadow-sm">
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
@@ -2044,11 +2048,11 @@ function StarRocksDefinitionPanel({ definition }: { definition?: StarRocksObject
   );
 }
 
-function StarRocksDefinitionInlineItem({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
+function StarRocksDefinitionInlineItem({ label, value, last }: { label: string; value: string; last?: boolean }) {
   return (
-    <div className={cn('flex min-w-0 items-center gap-1.5', wide ? 'max-w-[32rem] flex-1' : 'shrink-0')}>
+    <div className={cn('flex min-w-0 items-center gap-2 border-r border-border-subtle px-3 py-2', last && 'border-r-0')}>
       <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</span>
-      <span className="min-w-0 truncate font-bold text-slate-800" title={value}>{value}</span>
+      <span className="min-w-0 truncate font-semibold text-slate-800" title={value}>{value}</span>
     </div>
   );
 }

@@ -44,21 +44,21 @@ export function StarRocksObjectOperationsPanel({ catalogName, databaseName, disa
     setPartitionEnd(partition.end);
   }
 
-  return <div className="space-y-5">
-    <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-4 shadow-sm">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div><div className="text-xs font-bold uppercase tracking-[0.22em] text-slate-400">操作对象</div>
-          <div className="mt-1 flex flex-wrap items-center gap-2"><span className="text-base font-black text-slate-950">{objectName}</span>
-            <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-600">{readableObjectType}</span></div>
-          <div className="mt-1 text-xs font-semibold text-slate-500">操作会直接作用到当前 StarRocks 对象，请先确认 Catalog、库名和对象名。</div></div>
-        <div className="max-w-full overflow-auto rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs font-semibold text-slate-100 shadow-inner">{qualifiedName}</div>
+  return <div className="space-y-4">
+    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-sm font-black text-slate-950">{objectName}</span>
+          <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600">{readableObjectType}</span>
+        </div>
+        <div className="max-w-[55%] truncate rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-slate-100 shadow-inner" title={qualifiedName}>{qualifiedName}</div>
       </div>
     </div>
 
     <OperationSection eyebrow="物化视图"
       description={isMaterializedView ? '物化视图刷新相关维护操作集中在这里。' : '当前对象不是物化视图，刷新维护不可用。'}
       tone={isMaterializedView ? 'primary' : 'muted'} title="刷新维护">
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
+      <div className="grid gap-3">
         <div className="grid gap-3 md:grid-cols-3">
           <OperationCard title="全量刷新" description={isMaterializedView ? '重算物化视图全量数据。' : '仅物化视图支持。'} actionLabel="全量刷新" featured
             disabled={disabled || !isMaterializedView} onAction={() => executeSafe(`REFRESH MATERIALIZED VIEW ${qualifiedName} COMPLETE;`, '物化视图全量刷新已提交')} />
@@ -67,19 +67,21 @@ export function StarRocksObjectOperationsPanel({ catalogName, databaseName, disa
           <OperationCard title="取消刷新" description={isMaterializedView ? '取消当前物化视图刷新任务。' : '仅物化视图支持。'} actionLabel="取消刷新"
             disabled={disabled || !isMaterializedView} onAction={() => executeSafe(`CANCEL REFRESH MATERIALIZED VIEW ${qualifiedName};`, '物化视图刷新已取消')} />
         </div>
-        <div className="rounded-xl border border-sky-100 bg-sky-50/70 p-4 shadow-sm">
-          <div className="flex items-start justify-between gap-3"><div><div className="text-sm font-black text-slate-950">按分区刷新</div>
-            <div className="mt-1 text-xs font-semibold leading-5 text-slate-500">优先从分区列表选择范围，必要时再手动修正 START/END。</div></div>
-            <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-sky-700">{selectedPartition ? selectedPartition.name : '未选择'}</span></div>
-          <div className="mt-3 rounded-lg border border-white/70 bg-white/70 p-2">
-            <div className="mb-2 flex items-center justify-between gap-2 px-1"><span className="text-[11px] font-black uppercase tracking-widest text-slate-400">可选分区</span>
-              <span className="text-[11px] font-bold text-slate-400">{partitionsLoading ? '加载中' : partitionOptions.length ? `显示 ${partitionOptions.length} 个` : '暂无分区'}</span></div>
-            {partitionOptions.length ? <div className="max-h-44 space-y-1 overflow-auto pr-1">{partitionOptions.map((partition) => {
+        <div className="grid gap-3 rounded-xl border border-sky-100 bg-sky-50/60 p-3 shadow-sm xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="min-w-0 rounded-lg border border-white/70 bg-white/80 p-2">
+            <div className="mb-2 flex items-center justify-between gap-2 px-1">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="text-xs font-black text-slate-900">按分区刷新</span>
+                <span className="truncate text-[11px] font-semibold text-slate-500">选择范围后执行 START/END 刷新</span>
+              </div>
+              <span className="shrink-0 text-[11px] font-bold text-slate-400">{partitionsLoading ? '加载中' : partitionOptions.length ? `${partitionOptions.length} 个` : '暂无分区'}</span>
+            </div>
+            {partitionOptions.length ? <div className="max-h-56 space-y-1 overflow-auto pr-1">{partitionOptions.map((partition) => {
               const selectable = Boolean(partition.start && partition.end);
               const active = selectable && partition.start === partitionStart && partition.end === partitionEnd;
               return <button key={`${partition.name}-${partition.start}-${partition.end}`} type="button"
                 disabled={disabled || !isMaterializedView || !selectable} onClick={() => selectPartitionRange(partition)}
-                className={`flex w-full items-start justify-between gap-3 rounded-md px-2.5 py-2 text-left transition ${active ? 'bg-sky-100 text-sky-900' : selectable ? 'hover:bg-slate-50' : 'cursor-not-allowed opacity-60'}`}>
+                className={`flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-left transition ${active ? 'bg-sky-100 text-sky-900' : selectable ? 'hover:bg-slate-50' : 'cursor-not-allowed opacity-60'}`}>
                 <span className="min-w-0"><span className="block truncate text-xs font-black text-slate-800">{partition.name}</span>
                   <span className="mt-0.5 block truncate font-mono text-[11px] font-semibold text-slate-500">{selectable ? `${partition.start} → ${partition.end}` : partition.range || '未识别到范围'}</span></span>
                 <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">{selectable ? partition.source === 'name' ? '推导' : '选择' : '手填'}</span>
@@ -87,14 +89,17 @@ export function StarRocksObjectOperationsPanel({ catalogName, databaseName, disa
             })}</div> : <div className="rounded-md border border-dashed border-slate-200 px-3 py-6 text-center text-xs font-semibold text-slate-400">
               {partitionsLoading ? '正在加载分区信息...' : '当前对象暂无分区信息，或返回结果未包含可识别范围。'}</div>}
           </div>
-          <div className="mt-3 rounded-xl border border-white/70 bg-white/80 p-3">
-            <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"><div><div className="text-xs font-black text-slate-800">刷新范围</div>
-              <div className="mt-0.5 text-[11px] font-semibold text-slate-500">生成 <span className="font-mono">PARTITION START(...) END(...)</span>，可手动修正。</div></div>
+          <div className="rounded-lg border border-white/70 bg-white/90 p-3">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-black text-slate-800">刷新范围</div>
+                <div className="mt-0.5 truncate text-[11px] font-semibold text-slate-500">{selectedPartition ? selectedPartition.name : '未选择分区'}</div>
+              </div>
               {partitionStart || partitionEnd ? <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => { setPartitionStart(''); setPartitionEnd(''); }}>清空范围</Button> : null}</div>
-            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
+            <div className="grid gap-3">
               <Field label="START" value={partitionStart} onChange={(event) => setPartitionStart(event.target.value)} placeholder="2026-01-01" />
               <Field label="END" value={partitionEnd} onChange={(event) => setPartitionEnd(event.target.value)} placeholder="2026-01-02" />
-              <Button size="sm" variant="primary" className="h-10 whitespace-nowrap"
+              <Button size="sm" variant="primary" className="h-8 whitespace-nowrap"
                 disabled={disabled || !isMaterializedView || !partitionStart.trim() || !partitionEnd.trim()}
                 onClick={() => executeSafe(`REFRESH MATERIALIZED VIEW ${qualifiedName} PARTITION START("${partitionStart.trim()}") END("${partitionEnd.trim()}");`, '物化视图分区刷新已提交')}>执行刷新</Button>
             </div>

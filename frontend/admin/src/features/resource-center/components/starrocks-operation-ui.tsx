@@ -18,8 +18,8 @@ export function OperationSection({ children, description, eyebrow, title, tone =
         : 'border-border-subtle bg-white shadow-sm';
 
   return (
-    <section className={`rounded-2xl border p-4 ${toneClassName}`}>
-      <div className="mb-4 flex flex-col gap-1 border-b border-border-subtle pb-3">
+    <section className={`rounded-xl border p-3 ${toneClassName}`}>
+      <div className="mb-3 flex flex-col gap-1 border-b border-border-subtle pb-2.5">
         {eyebrow ? <div className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-400">{eyebrow}</div> : null}
         <div className="text-sm font-black text-slate-950">{title}</div>
         <div className="mt-1 text-xs font-semibold text-slate-500">{description}</div>
@@ -45,9 +45,9 @@ export function OperationCard({ actionLabel, description, disabled, featured = f
       : 'border-border-subtle bg-white';
 
   return (
-    <div className={`flex min-h-36 flex-col rounded-xl border p-4 shadow-sm ${cardClassName}`}>
+    <div className={`flex min-h-28 flex-col rounded-lg border p-3 shadow-sm ${cardClassName}`}>
       <div className="text-sm font-black text-slate-950">{title}</div>
-      <div className="mt-1 min-h-10 text-xs font-semibold leading-5 text-slate-500">{description}</div>
+      <div className="mt-1 min-h-8 text-xs font-semibold leading-5 text-slate-500">{description}</div>
       <Button size="sm" variant={tone === 'danger' ? 'ghost' : 'primary'}
         className={tone === 'danger' ? 'mt-auto text-rose-600 hover:bg-rose-50 hover:text-rose-700' : 'mt-auto'}
         disabled={disabled} onClick={onAction}>
