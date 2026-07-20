@@ -153,6 +153,17 @@ function deployableStarRocksConnections(job: StarRocksDeploymentJob | null, conn
   return connections.filter((connection) => connection.id && !deployedConnectionIds.has(connection.id));
 }
 
+function starRocksDeploymentsForConnection(job: StarRocksDeploymentJob | null, connectionId?: number) {
+  if (!connectionId) return job?.deployments ?? [];
+  return (job?.deployments ?? []).filter((deployment) => deployment.connectionId === connectionId);
+}
+
+function activeStarRocksDeploymentsForConnection(job: StarRocksDeploymentJob | null, connectionId?: number) {
+  return starRocksDeploymentsForConnection(job, connectionId).filter((deployment): deployment is StarRocksDeploymentRecord & { connectionId: number } => (
+    Boolean(deployment.connectionId) && (deployment.deploymentStatus ?? '').toUpperCase() === 'DEPLOYED'
+  ));
+}
+
 export function StarRocksConnectionsPanel() {
   const starrocks = useListStarRocksConnections(undefined, { query: { refetchOnMount: 'always' } });
   const createConnection = useCreateStarRocksConnection();
@@ -165,11 +176,11 @@ export function StarRocksConnectionsPanel() {
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [activeSection, setActiveSection] = useState<'jobs' | 'connections'>('connections');
+  const [detailTab, setDetailTab] = useState<'browser' | 'jobs'>('browser');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingConnection, setEditingConnection] = useState<StarRocksConnectionResponse | null>(null);
-  const [browsingConnection, setBrowsingConnection] = useState<StarRocksConnectionResponse | null>(null);
+  const [detailConnection, setDetailConnection] = useState<StarRocksConnectionResponse | null>(null);
   const [pendingDeleteConnection, setPendingDeleteConnection] = useState<StarRocksConnectionResponse | null>(null);
   const [form, setForm] = useState<StarRocksConnectionRequest>(emptyStarRocksForm);
   const filteredRows = useMemo(() => {
@@ -196,9 +207,9 @@ export function StarRocksConnectionsPanel() {
     (!deploymentJobs.data && (deploymentJobs.isLoading || deploymentJobs.isFetching));
   const activeConnectionCount = rows.filter((row) => row.status === 'ACTIVE').length;
   const unavailableConnectionCount = rows.filter((row) => ['UNREACHABLE', 'INACTIVE'].includes(row.status ?? '')).length;
-  const deployedJobCount = deploymentRows.filter((row) => activeStarRocksDeployments(row).length > 0).length;
-  const failedDeploymentCount = deploymentRows.reduce((total, row) => total + (row.deployments ?? []).filter((deployment) => (deployment.deploymentStatus ?? '').toUpperCase() === 'FAILED').length, 0);
-  const undeployedJobCount = deploymentRows.filter((row) => !row.deployments?.length || (row.deployments ?? []).every((deployment) => (deployment.deploymentStatus ?? '').toUpperCase() === 'UNINSTALLED')).length;
+  const detailContextConnection = detailConnection ?? selectedConnection;
+  const contextConnectionId = detailContextConnection?.id;
+  const selectedDeployedJobCount = deploymentRows.filter((row) => activeStarRocksDeploymentsForConnection(row, contextConnectionId).length > 0).length;
   const autoCheckConnection = useCallback(async (connection: StarRocksConnectionResponse) => {
     if (!connection.id) return;
     await checkConnection.mutateAsync({ id: connection.id });
@@ -306,164 +317,175 @@ export function StarRocksConnectionsPanel() {
           </div>
         </div>
 
-        <div className="border-b border-border-subtle px-5 py-3">
-          <div className="flex flex-wrap gap-2">
-            <StarRocksSectionTabButton
-              active={activeSection === 'connections'}
-              count={rows.length}
-              description={`${activeConnectionCount} 可用 · ${unavailableConnectionCount} 异常`}
-              icon={<DatabaseZap className="h-4 w-4" />}
-              label="StarRocks 连接"
-              onClick={() => setActiveSection('connections')}
+        <div className="min-w-0">
+          <div className="flex flex-col gap-3 border-b border-border-subtle p-4 md:flex-row md:items-center md:justify-between">
+            <div className="relative max-w-sm flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                value={keyword}
+                onChange={(event) => {
+                  setKeyword(event.target.value);
+                  setSelectedId(null);
+                  setPage(1);
+                }}
+                placeholder="搜索 StarRocks 连接"
+                className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-slate-400">{activeConnectionCount} 可用 · {unavailableConnectionCount} 异常</span>
+              <Button size="sm" variant="primary" onClick={openCreate}>添加 StarRocks 连接</Button>
+            </div>
+          </div>
+          <div className="overflow-hidden">
+            <div className="w-full">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.4fr)_minmax(0,0.8fr)_minmax(0,0.45fr)_11rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+                <span>名称</span>
+                <span>FE 地址</span>
+                <span>端口</span>
+                <span>默认库</span>
+                <span className="text-right">状态</span>
+                <span className="text-right">操作</span>
+              </div>
+              {paginatedRows.length > 0 ? (
+                paginatedRows.map((row) => {
+                  const selected = selectedConnection?.id === row.id;
+                  return (
+                    <div
+                      key={row.id}
+                      onClick={() => {
+                        setSelectedId(row.id ?? null);
+                        setDetailConnection(row);
+                        setDetailTab('browser');
+                      }}
+                      className={cn(
+                        'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.4fr)_minmax(0,0.8fr)_minmax(0,0.45fr)_11rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
+                        selected ? 'bg-primary/5' : 'hover:bg-slate-50',
+                      )}
+                    >
+                      <span className="min-w-0 break-words font-bold text-slate-900">{row.connectionName}</span>
+                      <span className="min-w-0 break-all text-slate-600">{row.feAddress}</span>
+                      <span className="min-w-0 break-words text-slate-600">{row.queryPort}</span>
+                      <span className="min-w-0 break-words text-slate-600">{row.defaultDatabase}</span>
+                      <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
+                      <span className="flex justify-end gap-2">
+                        <ResourceActionButton
+                          label="详情"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setSelectedId(row.id ?? null);
+                            setDetailConnection(row);
+                            setDetailTab('browser');
+                          }}
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </ResourceActionButton>
+                        <ResourceActionButton
+                          disabled={saving}
+                          label="测试连接"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void handleCheck(row);
+                          }}
+                        >
+                          <Activity className="h-3.5 w-3.5" />
+                        </ResourceActionButton>
+                        <ResourceActionButton
+                          label="编辑"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openEdit(row);
+                          }}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </ResourceActionButton>
+                        <ResourceActionButton
+                          tone="danger"
+                          label="删除"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setPendingDeleteConnection(row);
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </ResourceActionButton>
+                      </span>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">
+                  {rows.length === 0 ? '暂无 StarRocks 连接，请添加真实连接。' : '没有匹配的连接'}
+                </div>
+              )}
+            </div>
+          </div>
+          <TablePagination
+            disabled={starrocks.isLoading || starrocks.isFetching || saving}
+            end={Math.min(currentPage * pageSize, total)}
+            onPageChange={(nextPage) => {
+              setSelectedId(null);
+              setPage(nextPage);
+            }}
+            onPageSizeChange={(size) => {
+              setSelectedId(null);
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={currentPage}
+            pageCount={pageCount}
+            pageSize={pageSize}
+            start={total === 0 ? 0 : (currentPage - 1) * pageSize + 1}
+            total={total}
+          />
+        </div>
+      </div>
+
+      <Modal
+        bodyClassName="flex min-h-0 flex-col p-0"
+        cancelLabel="关闭"
+        size="fullscreen"
+        onOpenChange={(open) => {
+          if (!open) setDetailConnection(null);
+        }}
+        open={Boolean(detailConnection)}
+        showSubmit={false}
+        title={`StarRocks 连接详情${detailConnection?.connectionName ? `：${detailConnection.connectionName}` : ''}`}
+      >
+        <div className="flex flex-col gap-2 border-b border-border-subtle bg-slate-50/70 px-5 py-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
+            <ConnectionStatusBadge status={connectionStatusLabel(detailConnection?.status)} />
+            <span className="min-w-0 truncate">{detailConnection ? `${detailConnection.feAddress ?? '-'}:${detailConnection.queryPort ?? 9030}` : '未选择连接'}</span>
+            <span className="text-slate-300">/</span>
+            <span className="min-w-0 truncate">默认库 {detailConnection?.defaultDatabase ?? '-'}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-1">
+            <StarRocksCompactTabButton
+              active={detailTab === 'browser'}
+              icon={<DatabaseZap className="h-3.5 w-3.5" />}
+              label="数据浏览"
+              onClick={() => setDetailTab('browser')}
             />
-            <StarRocksSectionTabButton
-              active={activeSection === 'jobs'}
-              count={deploymentRows.length}
-              description={`${deployedJobCount} 已部署 · ${failedDeploymentCount} 失败 · ${undeployedJobCount} 未部署`}
-              icon={<Rocket className="h-4 w-4" />}
-              label="部署作业"
-              onClick={() => setActiveSection('jobs')}
+            <StarRocksCompactTabButton
+              active={detailTab === 'jobs'}
+              icon={<Rocket className="h-3.5 w-3.5" />}
+              label={`部署作业 ${selectedDeployedJobCount}/${deploymentRows.length}`}
+              onClick={() => setDetailTab('jobs')}
             />
           </div>
         </div>
-
-        {activeSection === 'jobs' ? (
+        {detailTab === 'browser' ? (
+          <StarRocksBrowserSection key={detailConnection?.id ?? 'empty'} connection={detailConnection ?? undefined} />
+        ) : (
           <StarRocksDeploymentJobsPanel
-            connections={rows}
+            connections={detailConnection ? [detailConnection] : []}
             jobsFetching={deploymentJobs.isFetching}
             jobsLoading={deploymentJobs.isLoading}
             onJobsRefetch={deploymentJobs.refetch}
             rows={deploymentRows}
+            selectedConnection={detailConnection}
           />
-        ) : (
-          <div className="min-w-0">
-            <div className="flex flex-col gap-3 border-b border-border-subtle p-4 md:flex-row md:items-center md:justify-between">
-              <div className="relative max-w-sm flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              value={keyword}
-              onChange={(event) => {
-                setKeyword(event.target.value);
-                setSelectedId(null);
-                setPage(1);
-              }}
-              placeholder="搜索 StarRocks 连接"
-              className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-            />
-          </div>
-          <Button size="sm" variant="primary" onClick={openCreate}>添加 StarRocks 连接</Button>
-        </div>
-        <div className="overflow-hidden">
-          <div className="w-full">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.4fr)_minmax(0,0.8fr)_minmax(0,0.45fr)_10rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
-              <span>名称</span>
-              <span>FE 地址</span>
-              <span>端口</span>
-              <span>默认库</span>
-              <span className="text-right">状态</span>
-              <span className="text-right">操作</span>
-            </div>
-            {paginatedRows.length > 0 ? (
-              paginatedRows.map((row) => {
-                const selected = selectedConnection?.id === row.id;
-                return (
-                  <div
-                    key={row.id}
-                    onClick={() => setSelectedId(row.id ?? null)}
-                    className={cn(
-                      'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.4fr)_minmax(0,0.8fr)_minmax(0,0.45fr)_10rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
-                      selected ? 'bg-primary/5' : 'hover:bg-slate-50',
-                    )}
-                  >
-                    <span className="min-w-0 break-words font-bold text-slate-900">{row.connectionName}</span>
-                    <span className="min-w-0 break-all text-slate-600">{row.feAddress}</span>
-                    <span className="min-w-0 break-words text-slate-600">{row.queryPort}</span>
-                    <span className="min-w-0 break-words text-slate-600">{row.defaultDatabase}</span>
-                    <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
-                    <span className="flex justify-end gap-2">
-                      <ResourceActionButton
-                        label="浏览"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setBrowsingConnection(row);
-                        }}
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </ResourceActionButton>
-                      <ResourceActionButton
-                        disabled={saving}
-                        label="测试连接"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          void handleCheck(row);
-                        }}
-                      >
-                        <Activity className="h-3.5 w-3.5" />
-                      </ResourceActionButton>
-                      <ResourceActionButton
-                        label="编辑"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          openEdit(row);
-                        }}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </ResourceActionButton>
-                      <ResourceActionButton
-                        tone="danger"
-                        label="删除"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setPendingDeleteConnection(row);
-                        }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </ResourceActionButton>
-                    </span>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">
-                {rows.length === 0 ? '暂无 StarRocks 连接，请添加真实连接。' : '没有匹配的连接'}
-              </div>
-            )}
-          </div>
-        </div>
-        <TablePagination
-          disabled={starrocks.isLoading || starrocks.isFetching || saving}
-          end={Math.min(currentPage * pageSize, total)}
-          onPageChange={(nextPage) => {
-            setSelectedId(null);
-            setPage(nextPage);
-          }}
-          onPageSizeChange={(size) => {
-            setSelectedId(null);
-            setPage(1);
-            setPageSize(size);
-          }}
-          page={currentPage}
-          pageCount={pageCount}
-          pageSize={pageSize}
-          start={total === 0 ? 0 : (currentPage - 1) * pageSize + 1}
-          total={total}
-        />
-          </div>
         )}
-      </div>
-
-      <Modal
-        bodyClassName="flex min-h-0 p-0"
-        cancelLabel="关闭"
-        size="fullscreen"
-        onOpenChange={(open) => {
-          if (!open) setBrowsingConnection(null);
-        }}
-        open={Boolean(browsingConnection)}
-        showSubmit={false}
-        title={`浏览 StarRocks · ${browsingConnection?.connectionName ?? ''}`}
-      >
-        <StarRocksBrowserSection key={browsingConnection?.id ?? 'empty'} connection={browsingConnection ?? undefined} />
       </Modal>
 
       <StarRocksFormModal
@@ -501,17 +523,13 @@ export function StarRocksConnectionsPanel() {
   );
 }
 
-function StarRocksSectionTabButton({
+function StarRocksCompactTabButton({
   active,
-  count,
-  description,
   icon,
   label,
   onClick,
 }: {
   active: boolean;
-  count: number;
-  description: string;
   icon: ReactNode;
   label: string;
   onClick: () => void;
@@ -520,20 +538,12 @@ function StarRocksSectionTabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`flex min-w-56 items-center justify-between gap-4 rounded-xl border px-4 py-3 text-left transition ${
-        active
-          ? 'border-primary bg-primary/5 text-primary shadow-sm'
-          : 'border-border-subtle bg-white text-slate-600 hover:border-primary/40 hover:bg-slate-50'
+      className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-bold transition ${
+        active ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-800'
       }`}
     >
-      <span className="flex min-w-0 items-center gap-3">
-        <span className={`rounded-lg p-2 ${active ? 'bg-primary/10' : 'bg-slate-100'}`}>{icon}</span>
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-bold">{label}</span>
-          <span className="mt-0.5 block truncate text-xs font-semibold text-muted-foreground">{description}</span>
-        </span>
-      </span>
-      <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${active ? 'bg-primary text-white' : 'bg-slate-100 text-slate-500'}`}>{count}</span>
+      {icon}
+      {label}
     </button>
   );
 }
@@ -544,12 +554,14 @@ function StarRocksDeploymentJobsPanel({
   jobsLoading,
   onJobsRefetch,
   rows,
+  selectedConnection,
 }: {
   connections: StarRocksConnectionResponse[];
   jobsFetching?: boolean;
   jobsLoading?: boolean;
   onJobsRefetch: () => Promise<unknown>;
   rows: StarRocksDeploymentJob[];
+  selectedConnection?: StarRocksConnectionResponse | null;
 }) {
   const createJob = useMutation({ mutationFn: createStarRocksDeploymentJob });
   const updateJob = useMutation({ mutationFn: updateStarRocksDeploymentJob });
@@ -570,6 +582,7 @@ function StarRocksDeploymentJobsPanel({
   const [form, setForm] = useState<StarRocksDeploymentJobForm>(emptyDeploymentJobForm);
   const saving = createJob.isPending || updateJob.isPending || deleteJob.isPending || deployJob.isPending || syncJob.isPending || syncAllJobs.isPending || dropJob.isPending;
   const groups = useMemo(() => Array.from(new Set(rows.map((row) => row.groupName).filter(Boolean))).sort(), [rows]);
+  const contextConnectionId = selectedConnection?.id;
   const filteredRows = useMemo(() => {
     const normalizedKeyword = keyword.trim().toLowerCase();
     return rows.filter((row) => {
@@ -616,7 +629,9 @@ function StarRocksDeploymentJobsPanel({
   }
 
   function openDrop(job: StarRocksDeploymentJob) {
-    const deployed = activeStarRocksDeployments(job);
+    const deployed = contextConnectionId
+      ? activeStarRocksDeploymentsForConnection(job, contextConnectionId)
+      : activeStarRocksDeployments(job);
     setPendingDropJob(job);
     setSelectedConnectionId(String(deployed[0]?.connectionId ?? ''));
   }
@@ -737,6 +752,11 @@ function StarRocksDeploymentJobsPanel({
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {selectedConnection ? (
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-slate-600">
+              当前连接：{selectedConnection.connectionName ?? selectedConnection.feAddress ?? '-'}
+            </span>
+          ) : null}
           <select className="h-9 rounded-lg border border-border bg-white px-3 text-sm font-semibold text-slate-600 outline-none" value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
             <option value="ALL">全部分组</option>
             {groups.map((group) => <option key={group} value={group}>{group}</option>)}
@@ -762,8 +782,11 @@ function StarRocksDeploymentJobsPanel({
           {jobsLoading ? (
             <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">正在加载 StarRocks 部署作业...</div>
           ) : filteredRows.length ? filteredRows.map((row) => {
+            const deployments = contextConnectionId ? starRocksDeploymentsForConnection(row, contextConnectionId) : (row.deployments ?? []);
             const hasDeployableConnection = deployableStarRocksConnections(row, connections).length > 0;
-            const hasActiveDeployment = activeStarRocksDeployments(row).length > 0;
+            const hasActiveDeployment = contextConnectionId
+              ? activeStarRocksDeploymentsForConnection(row, contextConnectionId).length > 0
+              : activeStarRocksDeployments(row).length > 0;
             return (
               <div key={row.id ?? row.jobName} className="grid grid-cols-[minmax(18rem,1.4fr)_7rem_7rem_8rem_minmax(14rem,1fr)_9rem_18rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm">
                 <div className="min-w-0">
@@ -773,13 +796,13 @@ function StarRocksDeploymentJobsPanel({
                 <span className="text-xs font-semibold text-slate-500">{row.groupName || '-'}</span>
                 <span><StarRocksObjectTypeBadge type={row.objectType} /></span>
                 <span className="break-words text-xs font-semibold text-slate-500">{row.databaseName || '-'}</span>
-                <span><StarRocksDeploymentSummary deployments={row.deployments ?? []} /></span>
+                <span><StarRocksDeploymentSummary deployments={deployments} /></span>
                 <span className="break-words text-xs font-medium text-slate-500">{formatDateTime(row.updatedAt)}</span>
                 <span className="flex justify-end gap-2">
                   <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnection} label={hasDeployableConnection ? '部署' : '已部署到全部连接'} onClick={() => openDeploy(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving || !hasActiveDeployment || row.objectType === 'DDL'} label={row.objectType === 'DDL' ? 'DDL 不支持卸载' : '卸载'} onClick={() => openDrop(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
-                  <ResourceActionButton disabled={saving || !(row.deployments ?? []).length} label="同步状态" onClick={() => void handleSyncJobDeploymentStatus(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>
-                  <ResourceActionButton disabled={!row.deployments?.length} label="部署详情" onClick={() => setViewingJob(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton disabled={saving || !deployments.length} label="同步状态" onClick={() => void handleSyncJobDeploymentStatus(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton disabled={!deployments.length} label="部署详情" onClick={() => setViewingJob(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving} label="编辑" onClick={() => openEdit(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving || hasActiveDeployment} tone="danger" label={hasActiveDeployment ? '已部署不能删除' : '删除'} onClick={() => setPendingDeleteJob(row)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
                 </span>
@@ -795,7 +818,7 @@ function StarRocksDeploymentJobsPanel({
       <StarRocksDeploymentJobModal disabled={saving} form={form} onFormChange={setForm} onOpenChange={setCreateOpen} onSubmit={handleCreate} open={createOpen} submitLabel="添加" title="添加 StarRocks 部署作业" />
       <StarRocksDeploymentJobModal disabled={saving} form={form} onFormChange={setForm} onOpenChange={(open) => { if (!open) setEditingJob(null); }} onSubmit={handleUpdate} open={Boolean(editingJob)} submitLabel="保存" title={`编辑 ${editingJob?.jobName ?? ''}`} />
       <StarRocksDeployModal connections={deployableStarRocksConnections(pendingDeployJob, connections)} disabled={saving} job={pendingDeployJob} onClose={() => setPendingDeployJob(null)} onConnectionChange={setSelectedConnectionId} onSubmit={handleDeploy} selectedConnectionId={selectedConnectionId} />
-      <StarRocksDropModal deployments={activeStarRocksDeployments(pendingDropJob)} disabled={saving} job={pendingDropJob} onClose={() => setPendingDropJob(null)} onConnectionChange={setSelectedConnectionId} onSubmit={handleDrop} selectedConnectionId={selectedConnectionId} />
+      <StarRocksDropModal deployments={contextConnectionId ? activeStarRocksDeploymentsForConnection(pendingDropJob, contextConnectionId) : activeStarRocksDeployments(pendingDropJob)} disabled={saving} job={pendingDropJob} onClose={() => setPendingDropJob(null)} onConnectionChange={setSelectedConnectionId} onSubmit={handleDrop} selectedConnectionId={selectedConnectionId} />
       <StarRocksDeploymentDetailsModal job={viewingJob} onClose={() => setViewingJob(null)} />
       <ConfirmModal confirmLabel="删除" description={`删除后将移除 StarRocks 部署作业「${pendingDeleteJob?.jobName ?? ''}」。`} onClose={() => setPendingDeleteJob(null)} onConfirm={handleDelete} open={Boolean(pendingDeleteJob)} title="删除 StarRocks 部署作业" tone="danger" />
     </div>
