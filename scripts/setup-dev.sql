@@ -387,6 +387,74 @@ SET
   description = EXCLUDED.description,
   updated_at = CURRENT_TIMESTAMP;
 
+INSERT INTO rf_paimon_catalog (
+  catalog_name,
+  warehouse,
+  metastore_type,
+  options,
+  status,
+  description,
+  tenant_id
+)
+VALUES (
+  'paimon-backup',
+  's3://lakedata/paimon',
+  'filesystem',
+  '{
+    "type": "paimon",
+    "s3.endpoint": "http://192.168.103.113:9010",
+    "s3.access-key": "yTaSTipLTvJY86qkJGEO",
+    "s3.secret-key": "SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4",
+    "s3.path.style.access": "true",
+    "s3.region": "us-east-1",
+    "fs.s3a.connection.timeout": "600",
+    "fs.s3a.connection.maximum": "800"
+  }',
+  'ACTIVE',
+  '测试环境备用 Paimon Catalog（旧 warehouse 路径）',
+  :dev_tenant_id
+)
+ON CONFLICT (tenant_id, catalog_name) WHERE deleted = 0 DO UPDATE
+SET
+  warehouse = EXCLUDED.warehouse,
+  metastore_type = EXCLUDED.metastore_type,
+  options = EXCLUDED.options,
+  status = EXCLUDED.status,
+  description = EXCLUDED.description,
+  updated_at = CURRENT_TIMESTAMP;
+
+INSERT INTO rf_variable (
+  variable_name,
+  variable_value,
+  description,
+  tenant_id
+)
+VALUES (
+  'paimon-backup-catalog',
+  $paimon_backup_catalog$
+CREATE CATALOG paimon WITH (
+  'type' = 'paimon',
+  'warehouse' = 's3://lakedata/paimon',
+  's3.endpoint' = 'http://192.168.103.113:9010',
+  's3.access-key' = 'yTaSTipLTvJY86qkJGEO',
+  's3.secret-key' = 'SisnaqWR0uMxa52PjeZGq5HilQA1a3PRXDz4R8v4',
+  's3.path.style.access' = 'true',
+  's3.region' = 'us-east-1',
+  'fs.s3a.connection.timeout' = '600',
+  'fs.s3a.connection.maximum' = '800'
+);
+
+USE CATALOG paimon;
+$paimon_backup_catalog$,
+  '测试环境备用 Paimon Catalog 变量：旧 warehouse 路径。',
+  :dev_tenant_id
+)
+ON CONFLICT (tenant_id, variable_name) WHERE deleted = 0 DO UPDATE
+SET
+  variable_value = EXCLUDED.variable_value,
+  description = EXCLUDED.description,
+  updated_at = CURRENT_TIMESTAMP;
+
 -- ------------------------------------------------------------------------------
 -- 模型提供商
 -- ------------------------------------------------------------------------------
