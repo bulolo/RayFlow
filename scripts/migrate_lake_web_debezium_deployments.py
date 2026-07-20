@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Emit RayFlow setup-dev SQL for lake-web Debezium CDC jobs.
+"""Emit RayFlow setup SQL for lake-web Debezium CDC jobs.
 
 The script reads lake-web MySQL connection settings from lake-web/backend/.env
 and prints idempotent PostgreSQL SQL to stdout. It intentionally does not write

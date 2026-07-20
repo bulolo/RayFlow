@@ -1024,7 +1024,7 @@ def target_job_runtime(job: SourceJob, context: TargetContext, runtime_mode: str
     job_type = target_job_type(job)
     if is_paimon_cdc_action_job(job):
         if context.cdc_cluster_id is None:
-            raise SystemExit("Target CDC Flink runtime not found. Run make setup-dev or set TARGET_CDC_CLUSTER_ID.")
+            raise SystemExit("Target CDC Flink runtime not found. Run setup first or set TARGET_CDC_CLUSTER_ID.")
         return {
             "job_type": job_type,
             "submit_type": "K8S_APPLICATION",
