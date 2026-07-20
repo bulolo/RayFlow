@@ -27,14 +27,17 @@ import type {
 import type {
   ListNotificationRecords400,
   ListNotificationRecords404,
+  ListNotificationRecords405,
   ListNotificationRecords500,
   ListNotificationRecordsParams,
   MarkAllNotificationRecordsRead200,
   MarkAllNotificationRecordsRead400,
   MarkAllNotificationRecordsRead404,
+  MarkAllNotificationRecordsRead405,
   MarkAllNotificationRecordsRead500,
   MarkNotificationRecordRead400,
   MarkNotificationRecordRead404,
+  MarkNotificationRecordRead405,
   MarkNotificationRecordRead500,
   NotificationRecordResponse,
   PageResponseNotificationRecordResponse
@@ -89,7 +92,7 @@ export const markAllNotificationRecordsRead = async ( options?: RequestInit): Pr
 
 
 
-export const getMarkAllNotificationRecordsReadMutationOptions = <TError = MarkAllNotificationRecordsRead400 | MarkAllNotificationRecordsRead404 | MarkAllNotificationRecordsRead500,
+export const getMarkAllNotificationRecordsReadMutationOptions = <TError = MarkAllNotificationRecordsRead400 | MarkAllNotificationRecordsRead404 | MarkAllNotificationRecordsRead405 | MarkAllNotificationRecordsRead500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, TError,void, TContext> => {
 
@@ -118,12 +121,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type MarkAllNotificationRecordsReadMutationResult = NonNullable<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>>
 
-    export type MarkAllNotificationRecordsReadMutationError = MarkAllNotificationRecordsRead400 | MarkAllNotificationRecordsRead404 | MarkAllNotificationRecordsRead500
+    export type MarkAllNotificationRecordsReadMutationError = MarkAllNotificationRecordsRead400 | MarkAllNotificationRecordsRead404 | MarkAllNotificationRecordsRead405 | MarkAllNotificationRecordsRead500
 
     /**
  * @summary 标记全部通知已读
  */
-export const useMarkAllNotificationRecordsRead = <TError = MarkAllNotificationRecordsRead400 | MarkAllNotificationRecordsRead404 | MarkAllNotificationRecordsRead500,
+export const useMarkAllNotificationRecordsRead = <TError = MarkAllNotificationRecordsRead400 | MarkAllNotificationRecordsRead404 | MarkAllNotificationRecordsRead405 | MarkAllNotificationRecordsRead500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof markAllNotificationRecordsRead>>,
@@ -159,7 +162,7 @@ export const markNotificationRecordRead = async (id: number, options?: RequestIn
 
 
 
-export const getMarkNotificationRecordReadMutationOptions = <TError = MarkNotificationRecordRead400 | MarkNotificationRecordRead404 | MarkNotificationRecordRead500,
+export const getMarkNotificationRecordReadMutationOptions = <TError = MarkNotificationRecordRead400 | MarkNotificationRecordRead404 | MarkNotificationRecordRead405 | MarkNotificationRecordRead500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markNotificationRecordRead>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof markNotificationRecordRead>>, TError,{id: number}, TContext> => {
 
@@ -188,12 +191,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type MarkNotificationRecordReadMutationResult = NonNullable<Awaited<ReturnType<typeof markNotificationRecordRead>>>
 
-    export type MarkNotificationRecordReadMutationError = MarkNotificationRecordRead400 | MarkNotificationRecordRead404 | MarkNotificationRecordRead500
+    export type MarkNotificationRecordReadMutationError = MarkNotificationRecordRead400 | MarkNotificationRecordRead404 | MarkNotificationRecordRead405 | MarkNotificationRecordRead500
 
     /**
  * @summary 标记通知已读
  */
-export const useMarkNotificationRecordRead = <TError = MarkNotificationRecordRead400 | MarkNotificationRecordRead404 | MarkNotificationRecordRead500,
+export const useMarkNotificationRecordRead = <TError = MarkNotificationRecordRead400 | MarkNotificationRecordRead404 | MarkNotificationRecordRead405 | MarkNotificationRecordRead500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markNotificationRecordRead>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof markNotificationRecordRead>>,
@@ -243,7 +246,7 @@ export const getListNotificationRecordsQueryKey = (params?: ListNotificationReco
     }
 
 
-export const getListNotificationRecordsQueryOptions = <TData = Awaited<ReturnType<typeof listNotificationRecords>>, TError = ListNotificationRecords400 | ListNotificationRecords404 | ListNotificationRecords500>(params?: ListNotificationRecordsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationRecords>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListNotificationRecordsQueryOptions = <TData = Awaited<ReturnType<typeof listNotificationRecords>>, TError = ListNotificationRecords400 | ListNotificationRecords404 | ListNotificationRecords405 | ListNotificationRecords500>(params?: ListNotificationRecordsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationRecords>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -262,10 +265,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListNotificationRecordsQueryResult = NonNullable<Awaited<ReturnType<typeof listNotificationRecords>>>
-export type ListNotificationRecordsQueryError = ListNotificationRecords400 | ListNotificationRecords404 | ListNotificationRecords500
+export type ListNotificationRecordsQueryError = ListNotificationRecords400 | ListNotificationRecords404 | ListNotificationRecords405 | ListNotificationRecords500
 
 
-export function useListNotificationRecords<TData = Awaited<ReturnType<typeof listNotificationRecords>>, TError = ListNotificationRecords400 | ListNotificationRecords404 | ListNotificationRecords500>(
+export function useListNotificationRecords<TData = Awaited<ReturnType<typeof listNotificationRecords>>, TError = ListNotificationRecords400 | ListNotificationRecords404 | ListNotificationRecords405 | ListNotificationRecords500>(
  params: undefined |  ListNotificationRecordsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationRecords>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listNotificationRecords>>,
@@ -275,7 +278,7 @@ export function useListNotificationRecords<TData = Awaited<ReturnType<typeof lis
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListNotificationRecords<TData = Awaited<ReturnType<typeof listNotificationRecords>>, TError = ListNotificationRecords400 | ListNotificationRecords404 | ListNotificationRecords500>(
+export function useListNotificationRecords<TData = Awaited<ReturnType<typeof listNotificationRecords>>, TError = ListNotificationRecords400 | ListNotificationRecords404 | ListNotificationRecords405 | ListNotificationRecords500>(
  params?: ListNotificationRecordsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationRecords>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listNotificationRecords>>,
@@ -285,7 +288,7 @@ export function useListNotificationRecords<TData = Awaited<ReturnType<typeof lis
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListNotificationRecords<TData = Awaited<ReturnType<typeof listNotificationRecords>>, TError = ListNotificationRecords400 | ListNotificationRecords404 | ListNotificationRecords500>(
+export function useListNotificationRecords<TData = Awaited<ReturnType<typeof listNotificationRecords>>, TError = ListNotificationRecords400 | ListNotificationRecords404 | ListNotificationRecords405 | ListNotificationRecords500>(
  params?: ListNotificationRecordsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationRecords>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -293,7 +296,7 @@ export function useListNotificationRecords<TData = Awaited<ReturnType<typeof lis
  * @summary 查询告警投递记录
  */
 
-export function useListNotificationRecords<TData = Awaited<ReturnType<typeof listNotificationRecords>>, TError = ListNotificationRecords400 | ListNotificationRecords404 | ListNotificationRecords500>(
+export function useListNotificationRecords<TData = Awaited<ReturnType<typeof listNotificationRecords>>, TError = ListNotificationRecords400 | ListNotificationRecords404 | ListNotificationRecords405 | ListNotificationRecords500>(
  params?: ListNotificationRecordsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNotificationRecords>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

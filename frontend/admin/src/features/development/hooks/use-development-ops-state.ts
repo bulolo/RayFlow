@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 export type OpsStatusFilter = 'all' | 'running' | 'abnormal' | 'created' | 'canceled' | 'finished';
+export type OpsK8sStatusFilter = 'all' | 'running' | 'deploying' | 'abnormal' | 'finished' | 'canceled' | 'suspended' | 'not_running' | 'non_k8s';
 export type OpsTypeFilter = 'all' | 'SQL' | 'JAR' | 'PYTHON';
 export type OpsModeFilter = 'all' | 'STREAMING' | 'BATCH';
 export type OpsSortField = 'jobName' | 'updatedAt';
@@ -10,6 +11,7 @@ export type OpsSortOrder = 'asc' | 'desc';
 
 export function useDevelopmentOpsState() {
   const [opsStatusFilter, setOpsStatusFilter] = useState<OpsStatusFilter>('all');
+  const [opsK8sStatusFilter, setOpsK8sStatusFilter] = useState<OpsK8sStatusFilter>('all');
   const [opsSelectionMode, setOpsSelectionMode] = useState(false);
   const [opsJobNameKeyword, setOpsJobNameKeyword] = useState('');
   const [debouncedOpsJobNameKeyword, setDebouncedOpsJobNameKeyword] = useState('');
@@ -52,6 +54,12 @@ export function useDevelopmentOpsState() {
     setSelectedOpsJobIds([]);
   }
 
+  function handleOpsK8sStatusFilterChange(filter: string) {
+    setOpsK8sStatusFilter(filter as OpsK8sStatusFilter);
+    setOpsPage(1);
+    setSelectedOpsJobIds([]);
+  }
+
   function handleOpsTypeFilterChange(filter: string) {
     setOpsTypeFilter(filter as OpsTypeFilter);
     setOpsPage(1);
@@ -87,6 +95,7 @@ export function useDevelopmentOpsState() {
     debouncedOpsJobNameKeyword,
     debouncedOpsTagKeyword,
     handleOpsFilterChange,
+    handleOpsK8sStatusFilterChange,
     handleOpsJobNameSearchChange,
     handleOpsTagSearchChange,
     handleOpsSelectionModeChange,
@@ -94,6 +103,7 @@ export function useDevelopmentOpsState() {
     handleOpsTypeFilterChange,
     handleOpsModeFilterChange,
     opsJobNameKeyword,
+    opsK8sStatusFilter,
     opsPage,
     opsPageSize,
     opsSelectionMode,

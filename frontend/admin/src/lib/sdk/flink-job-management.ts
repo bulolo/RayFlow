@@ -28,22 +28,28 @@ import type {
   CancelFlinkJob200,
   CancelFlinkJob400,
   CancelFlinkJob404,
+  CancelFlinkJob405,
   CancelFlinkJob500,
   CopyFlinkJob400,
   CopyFlinkJob404,
+  CopyFlinkJob405,
   CopyFlinkJob500,
   CreateFlinkJob400,
   CreateFlinkJob404,
+  CreateFlinkJob405,
   CreateFlinkJob500,
   DebugFlinkJob400,
   DebugFlinkJob404,
+  DebugFlinkJob405,
   DebugFlinkJob500,
   DeleteFlinkJob200,
   DeleteFlinkJob400,
   DeleteFlinkJob404,
+  DeleteFlinkJob405,
   DeleteFlinkJob500,
   ExportFlinkJobs400,
   ExportFlinkJobs404,
+  ExportFlinkJobs405,
   ExportFlinkJobs500,
   FlinkCheckpointResponse,
   FlinkJobCopyRequest,
@@ -62,54 +68,69 @@ import type {
   FlinkSavepointResponse,
   GetFlinkCheckpoints400,
   GetFlinkCheckpoints404,
+  GetFlinkCheckpoints405,
   GetFlinkCheckpoints500,
   GetFlinkJob400,
   GetFlinkJob404,
+  GetFlinkJob405,
   GetFlinkJob500,
   GetFlinkK8sDiagnostics400,
   GetFlinkK8sDiagnostics404,
+  GetFlinkK8sDiagnostics405,
   GetFlinkK8sDiagnostics500,
   GetFlinkK8sDiagnosticsParams,
   ImportFlinkJobs400,
   ImportFlinkJobs404,
+  ImportFlinkJobs405,
   ImportFlinkJobs500,
   ListFlinkJobExecutions400,
   ListFlinkJobExecutions404,
+  ListFlinkJobExecutions405,
   ListFlinkJobExecutions500,
   ListFlinkJobVersions400,
   ListFlinkJobVersions404,
+  ListFlinkJobVersions405,
   ListFlinkJobVersions500,
   ListFlinkJobs400,
   ListFlinkJobs404,
+  ListFlinkJobs405,
   ListFlinkJobs500,
   ListFlinkJobsParams,
   ListFlinkSavepoints400,
   ListFlinkSavepoints404,
+  ListFlinkSavepoints405,
   ListFlinkSavepoints500,
   MigrateStreamParkJob400,
   MigrateStreamParkJob404,
+  MigrateStreamParkJob405,
   MigrateStreamParkJob500,
   PageResponseFlinkJobResponse,
   PublishFlinkJob400,
   PublishFlinkJob404,
+  PublishFlinkJob405,
   PublishFlinkJob500,
   RetryFlinkJobVersionImageBuild400,
   RetryFlinkJobVersionImageBuild404,
+  RetryFlinkJobVersionImageBuild405,
   RetryFlinkJobVersionImageBuild500,
   SavepointRequest,
   StartFlinkJob400,
   StartFlinkJob404,
+  StartFlinkJob405,
   StartFlinkJob500,
   StreamParkMigrateRequest,
   TriggerFlinkSavepoint400,
   TriggerFlinkSavepoint404,
+  TriggerFlinkSavepoint405,
   TriggerFlinkSavepoint500,
   UpdateFlinkJob200,
   UpdateFlinkJob400,
   UpdateFlinkJob404,
+  UpdateFlinkJob405,
   UpdateFlinkJob500,
   ValidateFlinkJobImport400,
   ValidateFlinkJobImport404,
+  ValidateFlinkJobImport405,
   ValidateFlinkJobImport500
 } from './sdk.schemas';
 
@@ -169,7 +190,7 @@ export const getGetFlinkJobQueryKey = (id: number,) => {
     }
 
 
-export const getGetFlinkJobQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob404 | GetFlinkJob500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetFlinkJobQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob404 | GetFlinkJob405 | GetFlinkJob500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -188,10 +209,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetFlinkJobQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkJob>>>
-export type GetFlinkJobQueryError = GetFlinkJob400 | GetFlinkJob404 | GetFlinkJob500
+export type GetFlinkJobQueryError = GetFlinkJob400 | GetFlinkJob404 | GetFlinkJob405 | GetFlinkJob500
 
 
-export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob404 | GetFlinkJob500>(
+export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob404 | GetFlinkJob405 | GetFlinkJob500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJob>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkJob>>,
@@ -201,7 +222,7 @@ export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, 
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob404 | GetFlinkJob500>(
+export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob404 | GetFlinkJob405 | GetFlinkJob500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJob>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkJob>>,
@@ -211,7 +232,7 @@ export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, 
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob404 | GetFlinkJob500>(
+export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob404 | GetFlinkJob405 | GetFlinkJob500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -219,7 +240,7 @@ export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, 
  * @summary 获取作业详情
  */
 
-export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob404 | GetFlinkJob500>(
+export function useGetFlinkJob<TData = Awaited<ReturnType<typeof getFlinkJob>>, TError = GetFlinkJob400 | GetFlinkJob404 | GetFlinkJob405 | GetFlinkJob500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -263,7 +284,7 @@ export const updateFlinkJob = async (id: number,
 
 
 
-export const getUpdateFlinkJobMutationOptions = <TError = UpdateFlinkJob400 | UpdateFlinkJob404 | UpdateFlinkJob500,
+export const getUpdateFlinkJobMutationOptions = <TError = UpdateFlinkJob400 | UpdateFlinkJob404 | UpdateFlinkJob405 | UpdateFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJob>>, TError,{id: number;data: FlinkJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJob>>, TError,{id: number;data: FlinkJobRequest}, TContext> => {
 
@@ -292,12 +313,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof updateFlinkJob>>>
     export type UpdateFlinkJobMutationBody = FlinkJobRequest
-    export type UpdateFlinkJobMutationError = UpdateFlinkJob400 | UpdateFlinkJob404 | UpdateFlinkJob500
+    export type UpdateFlinkJobMutationError = UpdateFlinkJob400 | UpdateFlinkJob404 | UpdateFlinkJob405 | UpdateFlinkJob500
 
     /**
  * @summary 更新作业
  */
-export const useUpdateFlinkJob = <TError = UpdateFlinkJob400 | UpdateFlinkJob404 | UpdateFlinkJob500,
+export const useUpdateFlinkJob = <TError = UpdateFlinkJob400 | UpdateFlinkJob404 | UpdateFlinkJob405 | UpdateFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJob>>, TError,{id: number;data: FlinkJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateFlinkJob>>,
@@ -333,7 +354,7 @@ export const deleteFlinkJob = async (id: number, options?: RequestInit): Promise
 
 
 
-export const getDeleteFlinkJobMutationOptions = <TError = DeleteFlinkJob400 | DeleteFlinkJob404 | DeleteFlinkJob500,
+export const getDeleteFlinkJobMutationOptions = <TError = DeleteFlinkJob400 | DeleteFlinkJob404 | DeleteFlinkJob405 | DeleteFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJob>>, TError,{id: number}, TContext> => {
 
@@ -362,12 +383,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFlinkJob>>>
 
-    export type DeleteFlinkJobMutationError = DeleteFlinkJob400 | DeleteFlinkJob404 | DeleteFlinkJob500
+    export type DeleteFlinkJobMutationError = DeleteFlinkJob400 | DeleteFlinkJob404 | DeleteFlinkJob405 | DeleteFlinkJob500
 
     /**
  * @summary 删除作业
  */
-export const useDeleteFlinkJob = <TError = DeleteFlinkJob400 | DeleteFlinkJob404 | DeleteFlinkJob500,
+export const useDeleteFlinkJob = <TError = DeleteFlinkJob400 | DeleteFlinkJob404 | DeleteFlinkJob405 | DeleteFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteFlinkJob>>,
@@ -417,7 +438,7 @@ export const getListFlinkJobsQueryKey = (params?: ListFlinkJobsParams,) => {
     }
 
 
-export const getListFlinkJobsQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs404 | ListFlinkJobs500>(params?: ListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListFlinkJobsQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs404 | ListFlinkJobs405 | ListFlinkJobs500>(params?: ListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -436,10 +457,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListFlinkJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listFlinkJobs>>>
-export type ListFlinkJobsQueryError = ListFlinkJobs400 | ListFlinkJobs404 | ListFlinkJobs500
+export type ListFlinkJobsQueryError = ListFlinkJobs400 | ListFlinkJobs404 | ListFlinkJobs405 | ListFlinkJobs500
 
 
-export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs404 | ListFlinkJobs500>(
+export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs404 | ListFlinkJobs405 | ListFlinkJobs500>(
  params: undefined |  ListFlinkJobsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkJobs>>,
@@ -449,7 +470,7 @@ export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs404 | ListFlinkJobs500>(
+export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs404 | ListFlinkJobs405 | ListFlinkJobs500>(
  params?: ListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkJobs>>,
@@ -459,7 +480,7 @@ export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs404 | ListFlinkJobs500>(
+export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs404 | ListFlinkJobs405 | ListFlinkJobs500>(
  params?: ListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -467,7 +488,7 @@ export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs
  * @summary 分页查询作业列表
  */
 
-export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs404 | ListFlinkJobs500>(
+export function useListFlinkJobs<TData = Awaited<ReturnType<typeof listFlinkJobs>>, TError = ListFlinkJobs400 | ListFlinkJobs404 | ListFlinkJobs405 | ListFlinkJobs500>(
  params?: ListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -510,7 +531,7 @@ export const createFlinkJob = async (flinkJobRequest: FlinkJobRequest, options?:
 
 
 
-export const getCreateFlinkJobMutationOptions = <TError = CreateFlinkJob400 | CreateFlinkJob404 | CreateFlinkJob500,
+export const getCreateFlinkJobMutationOptions = <TError = CreateFlinkJob400 | CreateFlinkJob404 | CreateFlinkJob405 | CreateFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkJob>>, TError,{data: FlinkJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createFlinkJob>>, TError,{data: FlinkJobRequest}, TContext> => {
 
@@ -539,12 +560,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof createFlinkJob>>>
     export type CreateFlinkJobMutationBody = FlinkJobRequest
-    export type CreateFlinkJobMutationError = CreateFlinkJob400 | CreateFlinkJob404 | CreateFlinkJob500
+    export type CreateFlinkJobMutationError = CreateFlinkJob400 | CreateFlinkJob404 | CreateFlinkJob405 | CreateFlinkJob500
 
     /**
  * @summary 创建作业
  */
-export const useCreateFlinkJob = <TError = CreateFlinkJob400 | CreateFlinkJob404 | CreateFlinkJob500,
+export const useCreateFlinkJob = <TError = CreateFlinkJob400 | CreateFlinkJob404 | CreateFlinkJob405 | CreateFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkJob>>, TError,{data: FlinkJobRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createFlinkJob>>,
@@ -580,7 +601,7 @@ export const importFlinkJobs = async (flinkJobImportRequest: FlinkJobImportReque
 
 
 
-export const getImportFlinkJobsMutationOptions = <TError = ImportFlinkJobs400 | ImportFlinkJobs404 | ImportFlinkJobs500,
+export const getImportFlinkJobsMutationOptions = <TError = ImportFlinkJobs400 | ImportFlinkJobs404 | ImportFlinkJobs405 | ImportFlinkJobs500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importFlinkJobs>>, TError,{data: FlinkJobImportRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof importFlinkJobs>>, TError,{data: FlinkJobImportRequest}, TContext> => {
 
@@ -609,12 +630,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ImportFlinkJobsMutationResult = NonNullable<Awaited<ReturnType<typeof importFlinkJobs>>>
     export type ImportFlinkJobsMutationBody = FlinkJobImportRequest
-    export type ImportFlinkJobsMutationError = ImportFlinkJobs400 | ImportFlinkJobs404 | ImportFlinkJobs500
+    export type ImportFlinkJobsMutationError = ImportFlinkJobs400 | ImportFlinkJobs404 | ImportFlinkJobs405 | ImportFlinkJobs500
 
     /**
  * @summary 导入作业
  */
-export const useImportFlinkJobs = <TError = ImportFlinkJobs400 | ImportFlinkJobs404 | ImportFlinkJobs500,
+export const useImportFlinkJobs = <TError = ImportFlinkJobs400 | ImportFlinkJobs404 | ImportFlinkJobs405 | ImportFlinkJobs500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importFlinkJobs>>, TError,{data: FlinkJobImportRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof importFlinkJobs>>,
@@ -650,7 +671,7 @@ export const validateFlinkJobImport = async (flinkJobImportRequest: FlinkJobImpo
 
 
 
-export const getValidateFlinkJobImportMutationOptions = <TError = ValidateFlinkJobImport400 | ValidateFlinkJobImport404 | ValidateFlinkJobImport500,
+export const getValidateFlinkJobImportMutationOptions = <TError = ValidateFlinkJobImport400 | ValidateFlinkJobImport404 | ValidateFlinkJobImport405 | ValidateFlinkJobImport500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateFlinkJobImport>>, TError,{data: FlinkJobImportRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof validateFlinkJobImport>>, TError,{data: FlinkJobImportRequest}, TContext> => {
 
@@ -679,12 +700,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ValidateFlinkJobImportMutationResult = NonNullable<Awaited<ReturnType<typeof validateFlinkJobImport>>>
     export type ValidateFlinkJobImportMutationBody = FlinkJobImportRequest
-    export type ValidateFlinkJobImportMutationError = ValidateFlinkJobImport400 | ValidateFlinkJobImport404 | ValidateFlinkJobImport500
+    export type ValidateFlinkJobImportMutationError = ValidateFlinkJobImport400 | ValidateFlinkJobImport404 | ValidateFlinkJobImport405 | ValidateFlinkJobImport500
 
     /**
  * @summary 校验导入作业
  */
-export const useValidateFlinkJobImport = <TError = ValidateFlinkJobImport400 | ValidateFlinkJobImport404 | ValidateFlinkJobImport500,
+export const useValidateFlinkJobImport = <TError = ValidateFlinkJobImport400 | ValidateFlinkJobImport404 | ValidateFlinkJobImport405 | ValidateFlinkJobImport500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateFlinkJobImport>>, TError,{data: FlinkJobImportRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof validateFlinkJobImport>>,
@@ -720,7 +741,7 @@ export const exportFlinkJobs = async (flinkJobExportRequest: FlinkJobExportReque
 
 
 
-export const getExportFlinkJobsMutationOptions = <TError = ExportFlinkJobs400 | ExportFlinkJobs404 | ExportFlinkJobs500,
+export const getExportFlinkJobsMutationOptions = <TError = ExportFlinkJobs400 | ExportFlinkJobs404 | ExportFlinkJobs405 | ExportFlinkJobs500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportFlinkJobs>>, TError,{data: FlinkJobExportRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof exportFlinkJobs>>, TError,{data: FlinkJobExportRequest}, TContext> => {
 
@@ -749,12 +770,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ExportFlinkJobsMutationResult = NonNullable<Awaited<ReturnType<typeof exportFlinkJobs>>>
     export type ExportFlinkJobsMutationBody = FlinkJobExportRequest
-    export type ExportFlinkJobsMutationError = ExportFlinkJobs400 | ExportFlinkJobs404 | ExportFlinkJobs500
+    export type ExportFlinkJobsMutationError = ExportFlinkJobs400 | ExportFlinkJobs404 | ExportFlinkJobs405 | ExportFlinkJobs500
 
     /**
  * @summary 导出作业
  */
-export const useExportFlinkJobs = <TError = ExportFlinkJobs400 | ExportFlinkJobs404 | ExportFlinkJobs500,
+export const useExportFlinkJobs = <TError = ExportFlinkJobs400 | ExportFlinkJobs404 | ExportFlinkJobs405 | ExportFlinkJobs500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportFlinkJobs>>, TError,{data: FlinkJobExportRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof exportFlinkJobs>>,
@@ -791,7 +812,7 @@ export const triggerFlinkSavepoint = async (id: number,
 
 
 
-export const getTriggerFlinkSavepointMutationOptions = <TError = TriggerFlinkSavepoint400 | TriggerFlinkSavepoint404 | TriggerFlinkSavepoint500,
+export const getTriggerFlinkSavepointMutationOptions = <TError = TriggerFlinkSavepoint400 | TriggerFlinkSavepoint404 | TriggerFlinkSavepoint405 | TriggerFlinkSavepoint500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, TError,{id: number;data?: SavepointRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, TError,{id: number;data?: SavepointRequest}, TContext> => {
 
@@ -820,12 +841,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type TriggerFlinkSavepointMutationResult = NonNullable<Awaited<ReturnType<typeof triggerFlinkSavepoint>>>
     export type TriggerFlinkSavepointMutationBody = SavepointRequest | undefined
-    export type TriggerFlinkSavepointMutationError = TriggerFlinkSavepoint400 | TriggerFlinkSavepoint404 | TriggerFlinkSavepoint500
+    export type TriggerFlinkSavepointMutationError = TriggerFlinkSavepoint400 | TriggerFlinkSavepoint404 | TriggerFlinkSavepoint405 | TriggerFlinkSavepoint500
 
     /**
  * @summary 触发 Savepoint
  */
-export const useTriggerFlinkSavepoint = <TError = TriggerFlinkSavepoint400 | TriggerFlinkSavepoint404 | TriggerFlinkSavepoint500,
+export const useTriggerFlinkSavepoint = <TError = TriggerFlinkSavepoint400 | TriggerFlinkSavepoint404 | TriggerFlinkSavepoint405 | TriggerFlinkSavepoint500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, TError,{id: number;data?: SavepointRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof triggerFlinkSavepoint>>,
@@ -861,7 +882,7 @@ export const startFlinkJob = async (id: number, options?: RequestInit): Promise<
 
 
 
-export const getStartFlinkJobMutationOptions = <TError = StartFlinkJob400 | StartFlinkJob404 | StartFlinkJob500,
+export const getStartFlinkJobMutationOptions = <TError = StartFlinkJob400 | StartFlinkJob404 | StartFlinkJob405 | StartFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof startFlinkJob>>, TError,{id: number}, TContext> => {
 
@@ -890,12 +911,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type StartFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof startFlinkJob>>>
 
-    export type StartFlinkJobMutationError = StartFlinkJob400 | StartFlinkJob404 | StartFlinkJob500
+    export type StartFlinkJobMutationError = StartFlinkJob400 | StartFlinkJob404 | StartFlinkJob405 | StartFlinkJob500
 
     /**
  * @summary 启动作业
  */
-export const useStartFlinkJob = <TError = StartFlinkJob400 | StartFlinkJob404 | StartFlinkJob500,
+export const useStartFlinkJob = <TError = StartFlinkJob400 | StartFlinkJob404 | StartFlinkJob405 | StartFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof startFlinkJob>>,
@@ -932,7 +953,7 @@ export const publishFlinkJob = async (id: number,
 
 
 
-export const getPublishFlinkJobMutationOptions = <TError = PublishFlinkJob400 | PublishFlinkJob404 | PublishFlinkJob500,
+export const getPublishFlinkJobMutationOptions = <TError = PublishFlinkJob400 | PublishFlinkJob404 | PublishFlinkJob405 | PublishFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishFlinkJob>>, TError,{id: number;data?: FlinkJobVersionRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof publishFlinkJob>>, TError,{id: number;data?: FlinkJobVersionRequest}, TContext> => {
 
@@ -961,12 +982,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PublishFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof publishFlinkJob>>>
     export type PublishFlinkJobMutationBody = FlinkJobVersionRequest | undefined
-    export type PublishFlinkJobMutationError = PublishFlinkJob400 | PublishFlinkJob404 | PublishFlinkJob500
+    export type PublishFlinkJobMutationError = PublishFlinkJob400 | PublishFlinkJob404 | PublishFlinkJob405 | PublishFlinkJob500
 
     /**
  * @summary 发布作业版本
  */
-export const usePublishFlinkJob = <TError = PublishFlinkJob400 | PublishFlinkJob404 | PublishFlinkJob500,
+export const usePublishFlinkJob = <TError = PublishFlinkJob400 | PublishFlinkJob404 | PublishFlinkJob405 | PublishFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishFlinkJob>>, TError,{id: number;data?: FlinkJobVersionRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof publishFlinkJob>>,
@@ -1002,7 +1023,7 @@ export const debugFlinkJob = async (id: number, options?: RequestInit): Promise<
 
 
 
-export const getDebugFlinkJobMutationOptions = <TError = DebugFlinkJob400 | DebugFlinkJob404 | DebugFlinkJob500,
+export const getDebugFlinkJobMutationOptions = <TError = DebugFlinkJob400 | DebugFlinkJob404 | DebugFlinkJob405 | DebugFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof debugFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof debugFlinkJob>>, TError,{id: number}, TContext> => {
 
@@ -1031,12 +1052,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DebugFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof debugFlinkJob>>>
 
-    export type DebugFlinkJobMutationError = DebugFlinkJob400 | DebugFlinkJob404 | DebugFlinkJob500
+    export type DebugFlinkJobMutationError = DebugFlinkJob400 | DebugFlinkJob404 | DebugFlinkJob405 | DebugFlinkJob500
 
     /**
  * @summary 调试作业草稿
  */
-export const useDebugFlinkJob = <TError = DebugFlinkJob400 | DebugFlinkJob404 | DebugFlinkJob500,
+export const useDebugFlinkJob = <TError = DebugFlinkJob400 | DebugFlinkJob404 | DebugFlinkJob405 | DebugFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof debugFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof debugFlinkJob>>,
@@ -1073,7 +1094,7 @@ export const copyFlinkJob = async (id: number,
 
 
 
-export const getCopyFlinkJobMutationOptions = <TError = CopyFlinkJob400 | CopyFlinkJob404 | CopyFlinkJob500,
+export const getCopyFlinkJobMutationOptions = <TError = CopyFlinkJob400 | CopyFlinkJob404 | CopyFlinkJob405 | CopyFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof copyFlinkJob>>, TError,{id: number;data?: FlinkJobCopyRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof copyFlinkJob>>, TError,{id: number;data?: FlinkJobCopyRequest}, TContext> => {
 
@@ -1102,12 +1123,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CopyFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof copyFlinkJob>>>
     export type CopyFlinkJobMutationBody = FlinkJobCopyRequest | undefined
-    export type CopyFlinkJobMutationError = CopyFlinkJob400 | CopyFlinkJob404 | CopyFlinkJob500
+    export type CopyFlinkJobMutationError = CopyFlinkJob400 | CopyFlinkJob404 | CopyFlinkJob405 | CopyFlinkJob500
 
     /**
  * @summary 复制作业
  */
-export const useCopyFlinkJob = <TError = CopyFlinkJob400 | CopyFlinkJob404 | CopyFlinkJob500,
+export const useCopyFlinkJob = <TError = CopyFlinkJob400 | CopyFlinkJob404 | CopyFlinkJob405 | CopyFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof copyFlinkJob>>, TError,{id: number;data?: FlinkJobCopyRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof copyFlinkJob>>,
@@ -1143,7 +1164,7 @@ export const cancelFlinkJob = async (id: number, options?: RequestInit): Promise
 
 
 
-export const getCancelFlinkJobMutationOptions = <TError = CancelFlinkJob400 | CancelFlinkJob404 | CancelFlinkJob500,
+export const getCancelFlinkJobMutationOptions = <TError = CancelFlinkJob400 | CancelFlinkJob404 | CancelFlinkJob405 | CancelFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof cancelFlinkJob>>, TError,{id: number}, TContext> => {
 
@@ -1172,12 +1193,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CancelFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof cancelFlinkJob>>>
 
-    export type CancelFlinkJobMutationError = CancelFlinkJob400 | CancelFlinkJob404 | CancelFlinkJob500
+    export type CancelFlinkJobMutationError = CancelFlinkJob400 | CancelFlinkJob404 | CancelFlinkJob405 | CancelFlinkJob500
 
     /**
  * @summary 取消作业
  */
-export const useCancelFlinkJob = <TError = CancelFlinkJob400 | CancelFlinkJob404 | CancelFlinkJob500,
+export const useCancelFlinkJob = <TError = CancelFlinkJob400 | CancelFlinkJob404 | CancelFlinkJob405 | CancelFlinkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof cancelFlinkJob>>,
@@ -1215,7 +1236,7 @@ export const retryFlinkJobVersionImageBuild = async (id: number,
 
 
 
-export const getRetryFlinkJobVersionImageBuildMutationOptions = <TError = RetryFlinkJobVersionImageBuild400 | RetryFlinkJobVersionImageBuild404 | RetryFlinkJobVersionImageBuild500,
+export const getRetryFlinkJobVersionImageBuildMutationOptions = <TError = RetryFlinkJobVersionImageBuild400 | RetryFlinkJobVersionImageBuild404 | RetryFlinkJobVersionImageBuild405 | RetryFlinkJobVersionImageBuild500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryFlinkJobVersionImageBuild>>, TError,{id: number;versionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof retryFlinkJobVersionImageBuild>>, TError,{id: number;versionId: number}, TContext> => {
 
@@ -1244,12 +1265,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type RetryFlinkJobVersionImageBuildMutationResult = NonNullable<Awaited<ReturnType<typeof retryFlinkJobVersionImageBuild>>>
 
-    export type RetryFlinkJobVersionImageBuildMutationError = RetryFlinkJobVersionImageBuild400 | RetryFlinkJobVersionImageBuild404 | RetryFlinkJobVersionImageBuild500
+    export type RetryFlinkJobVersionImageBuildMutationError = RetryFlinkJobVersionImageBuild400 | RetryFlinkJobVersionImageBuild404 | RetryFlinkJobVersionImageBuild405 | RetryFlinkJobVersionImageBuild500
 
     /**
  * @summary 重试 K8s 作业版本镜像构建
  */
-export const useRetryFlinkJobVersionImageBuild = <TError = RetryFlinkJobVersionImageBuild400 | RetryFlinkJobVersionImageBuild404 | RetryFlinkJobVersionImageBuild500,
+export const useRetryFlinkJobVersionImageBuild = <TError = RetryFlinkJobVersionImageBuild400 | RetryFlinkJobVersionImageBuild404 | RetryFlinkJobVersionImageBuild405 | RetryFlinkJobVersionImageBuild500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryFlinkJobVersionImageBuild>>, TError,{id: number;versionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof retryFlinkJobVersionImageBuild>>,
@@ -1285,7 +1306,7 @@ export const migrateStreamParkJob = async (streamParkMigrateRequest: StreamParkM
 
 
 
-export const getMigrateStreamParkJobMutationOptions = <TError = MigrateStreamParkJob400 | MigrateStreamParkJob404 | MigrateStreamParkJob500,
+export const getMigrateStreamParkJobMutationOptions = <TError = MigrateStreamParkJob400 | MigrateStreamParkJob404 | MigrateStreamParkJob405 | MigrateStreamParkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof migrateStreamParkJob>>, TError,{data: StreamParkMigrateRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof migrateStreamParkJob>>, TError,{data: StreamParkMigrateRequest}, TContext> => {
 
@@ -1314,12 +1335,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type MigrateStreamParkJobMutationResult = NonNullable<Awaited<ReturnType<typeof migrateStreamParkJob>>>
     export type MigrateStreamParkJobMutationBody = StreamParkMigrateRequest
-    export type MigrateStreamParkJobMutationError = MigrateStreamParkJob400 | MigrateStreamParkJob404 | MigrateStreamParkJob500
+    export type MigrateStreamParkJobMutationError = MigrateStreamParkJob400 | MigrateStreamParkJob404 | MigrateStreamParkJob405 | MigrateStreamParkJob500
 
     /**
  * @summary 从 StreamPark 迁移/同步作业
  */
-export const useMigrateStreamParkJob = <TError = MigrateStreamParkJob400 | MigrateStreamParkJob404 | MigrateStreamParkJob500,
+export const useMigrateStreamParkJob = <TError = MigrateStreamParkJob400 | MigrateStreamParkJob404 | MigrateStreamParkJob405 | MigrateStreamParkJob500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof migrateStreamParkJob>>, TError,{data: StreamParkMigrateRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof migrateStreamParkJob>>,
@@ -1362,7 +1383,7 @@ export const getListFlinkJobVersionsQueryKey = (id: number,) => {
     }
 
 
-export const getListFlinkJobVersionsQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkJobVersions>>, TError = ListFlinkJobVersions400 | ListFlinkJobVersions404 | ListFlinkJobVersions500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobVersions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListFlinkJobVersionsQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkJobVersions>>, TError = ListFlinkJobVersions400 | ListFlinkJobVersions404 | ListFlinkJobVersions405 | ListFlinkJobVersions500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobVersions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1381,10 +1402,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListFlinkJobVersionsQueryResult = NonNullable<Awaited<ReturnType<typeof listFlinkJobVersions>>>
-export type ListFlinkJobVersionsQueryError = ListFlinkJobVersions400 | ListFlinkJobVersions404 | ListFlinkJobVersions500
+export type ListFlinkJobVersionsQueryError = ListFlinkJobVersions400 | ListFlinkJobVersions404 | ListFlinkJobVersions405 | ListFlinkJobVersions500
 
 
-export function useListFlinkJobVersions<TData = Awaited<ReturnType<typeof listFlinkJobVersions>>, TError = ListFlinkJobVersions400 | ListFlinkJobVersions404 | ListFlinkJobVersions500>(
+export function useListFlinkJobVersions<TData = Awaited<ReturnType<typeof listFlinkJobVersions>>, TError = ListFlinkJobVersions400 | ListFlinkJobVersions404 | ListFlinkJobVersions405 | ListFlinkJobVersions500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobVersions>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkJobVersions>>,
@@ -1394,7 +1415,7 @@ export function useListFlinkJobVersions<TData = Awaited<ReturnType<typeof listFl
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlinkJobVersions<TData = Awaited<ReturnType<typeof listFlinkJobVersions>>, TError = ListFlinkJobVersions400 | ListFlinkJobVersions404 | ListFlinkJobVersions500>(
+export function useListFlinkJobVersions<TData = Awaited<ReturnType<typeof listFlinkJobVersions>>, TError = ListFlinkJobVersions400 | ListFlinkJobVersions404 | ListFlinkJobVersions405 | ListFlinkJobVersions500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobVersions>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkJobVersions>>,
@@ -1404,7 +1425,7 @@ export function useListFlinkJobVersions<TData = Awaited<ReturnType<typeof listFl
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlinkJobVersions<TData = Awaited<ReturnType<typeof listFlinkJobVersions>>, TError = ListFlinkJobVersions400 | ListFlinkJobVersions404 | ListFlinkJobVersions500>(
+export function useListFlinkJobVersions<TData = Awaited<ReturnType<typeof listFlinkJobVersions>>, TError = ListFlinkJobVersions400 | ListFlinkJobVersions404 | ListFlinkJobVersions405 | ListFlinkJobVersions500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobVersions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1412,7 +1433,7 @@ export function useListFlinkJobVersions<TData = Awaited<ReturnType<typeof listFl
  * @summary 查询作业版本列表
  */
 
-export function useListFlinkJobVersions<TData = Awaited<ReturnType<typeof listFlinkJobVersions>>, TError = ListFlinkJobVersions400 | ListFlinkJobVersions404 | ListFlinkJobVersions500>(
+export function useListFlinkJobVersions<TData = Awaited<ReturnType<typeof listFlinkJobVersions>>, TError = ListFlinkJobVersions400 | ListFlinkJobVersions404 | ListFlinkJobVersions405 | ListFlinkJobVersions500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobVersions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1462,7 +1483,7 @@ export const getListFlinkSavepointsQueryKey = (id: number,) => {
     }
 
 
-export const getListFlinkSavepointsQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints404 | ListFlinkSavepoints500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkSavepoints>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListFlinkSavepointsQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints404 | ListFlinkSavepoints405 | ListFlinkSavepoints500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkSavepoints>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1481,10 +1502,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListFlinkSavepointsQueryResult = NonNullable<Awaited<ReturnType<typeof listFlinkSavepoints>>>
-export type ListFlinkSavepointsQueryError = ListFlinkSavepoints400 | ListFlinkSavepoints404 | ListFlinkSavepoints500
+export type ListFlinkSavepointsQueryError = ListFlinkSavepoints400 | ListFlinkSavepoints404 | ListFlinkSavepoints405 | ListFlinkSavepoints500
 
 
-export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints404 | ListFlinkSavepoints500>(
+export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints404 | ListFlinkSavepoints405 | ListFlinkSavepoints500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkSavepoints>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkSavepoints>>,
@@ -1494,7 +1515,7 @@ export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFli
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints404 | ListFlinkSavepoints500>(
+export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints404 | ListFlinkSavepoints405 | ListFlinkSavepoints500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkSavepoints>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkSavepoints>>,
@@ -1504,7 +1525,7 @@ export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFli
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints404 | ListFlinkSavepoints500>(
+export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints404 | ListFlinkSavepoints405 | ListFlinkSavepoints500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkSavepoints>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1512,7 +1533,7 @@ export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFli
  * @summary 查询作业 Savepoint 列表
  */
 
-export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints404 | ListFlinkSavepoints500>(
+export function useListFlinkSavepoints<TData = Awaited<ReturnType<typeof listFlinkSavepoints>>, TError = ListFlinkSavepoints400 | ListFlinkSavepoints404 | ListFlinkSavepoints405 | ListFlinkSavepoints500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkSavepoints>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1572,7 +1593,7 @@ export const getGetFlinkK8sDiagnosticsQueryKey = (id: number,
     }
 
 
-export const getGetFlinkK8sDiagnosticsQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics404 | GetFlinkK8sDiagnostics500>(id: number,
+export const getGetFlinkK8sDiagnosticsQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics404 | GetFlinkK8sDiagnostics405 | GetFlinkK8sDiagnostics500>(id: number,
     params?: GetFlinkK8sDiagnosticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
@@ -1592,10 +1613,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetFlinkK8sDiagnosticsQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>>
-export type GetFlinkK8sDiagnosticsQueryError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics404 | GetFlinkK8sDiagnostics500
+export type GetFlinkK8sDiagnosticsQueryError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics404 | GetFlinkK8sDiagnostics405 | GetFlinkK8sDiagnostics500
 
 
-export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics404 | GetFlinkK8sDiagnostics500>(
+export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics404 | GetFlinkK8sDiagnostics405 | GetFlinkK8sDiagnostics500>(
  id: number,
     params: undefined |  GetFlinkK8sDiagnosticsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1606,7 +1627,7 @@ export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getF
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics404 | GetFlinkK8sDiagnostics500>(
+export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics404 | GetFlinkK8sDiagnostics405 | GetFlinkK8sDiagnostics500>(
  id: number,
     params?: GetFlinkK8sDiagnosticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1617,7 +1638,7 @@ export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getF
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics404 | GetFlinkK8sDiagnostics500>(
+export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics404 | GetFlinkK8sDiagnostics405 | GetFlinkK8sDiagnostics500>(
  id: number,
     params?: GetFlinkK8sDiagnosticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -1626,7 +1647,7 @@ export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getF
  * @summary 查询 K8s Application 诊断信息
  */
 
-export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics404 | GetFlinkK8sDiagnostics500>(
+export function useGetFlinkK8sDiagnostics<TData = Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError = GetFlinkK8sDiagnostics400 | GetFlinkK8sDiagnostics404 | GetFlinkK8sDiagnostics405 | GetFlinkK8sDiagnostics500>(
  id: number,
     params?: GetFlinkK8sDiagnosticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkK8sDiagnostics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
@@ -1677,7 +1698,7 @@ export const getListFlinkJobExecutionsQueryKey = (id: number,) => {
     }
 
 
-export const getListFlinkJobExecutionsQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError = ListFlinkJobExecutions400 | ListFlinkJobExecutions404 | ListFlinkJobExecutions500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListFlinkJobExecutionsQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError = ListFlinkJobExecutions400 | ListFlinkJobExecutions404 | ListFlinkJobExecutions405 | ListFlinkJobExecutions500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1696,10 +1717,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListFlinkJobExecutionsQueryResult = NonNullable<Awaited<ReturnType<typeof listFlinkJobExecutions>>>
-export type ListFlinkJobExecutionsQueryError = ListFlinkJobExecutions400 | ListFlinkJobExecutions404 | ListFlinkJobExecutions500
+export type ListFlinkJobExecutionsQueryError = ListFlinkJobExecutions400 | ListFlinkJobExecutions404 | ListFlinkJobExecutions405 | ListFlinkJobExecutions500
 
 
-export function useListFlinkJobExecutions<TData = Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError = ListFlinkJobExecutions400 | ListFlinkJobExecutions404 | ListFlinkJobExecutions500>(
+export function useListFlinkJobExecutions<TData = Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError = ListFlinkJobExecutions400 | ListFlinkJobExecutions404 | ListFlinkJobExecutions405 | ListFlinkJobExecutions500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkJobExecutions>>,
@@ -1709,7 +1730,7 @@ export function useListFlinkJobExecutions<TData = Awaited<ReturnType<typeof list
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlinkJobExecutions<TData = Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError = ListFlinkJobExecutions400 | ListFlinkJobExecutions404 | ListFlinkJobExecutions500>(
+export function useListFlinkJobExecutions<TData = Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError = ListFlinkJobExecutions400 | ListFlinkJobExecutions404 | ListFlinkJobExecutions405 | ListFlinkJobExecutions500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkJobExecutions>>,
@@ -1719,7 +1740,7 @@ export function useListFlinkJobExecutions<TData = Awaited<ReturnType<typeof list
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlinkJobExecutions<TData = Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError = ListFlinkJobExecutions400 | ListFlinkJobExecutions404 | ListFlinkJobExecutions500>(
+export function useListFlinkJobExecutions<TData = Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError = ListFlinkJobExecutions400 | ListFlinkJobExecutions404 | ListFlinkJobExecutions405 | ListFlinkJobExecutions500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1727,7 +1748,7 @@ export function useListFlinkJobExecutions<TData = Awaited<ReturnType<typeof list
  * @summary 查询作业执行历史
  */
 
-export function useListFlinkJobExecutions<TData = Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError = ListFlinkJobExecutions400 | ListFlinkJobExecutions404 | ListFlinkJobExecutions500>(
+export function useListFlinkJobExecutions<TData = Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError = ListFlinkJobExecutions400 | ListFlinkJobExecutions404 | ListFlinkJobExecutions405 | ListFlinkJobExecutions500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobExecutions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1777,7 +1798,7 @@ export const getGetFlinkCheckpointsQueryKey = (id: number,) => {
     }
 
 
-export const getGetFlinkCheckpointsQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints404 | GetFlinkCheckpoints500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetFlinkCheckpointsQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints404 | GetFlinkCheckpoints405 | GetFlinkCheckpoints500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1796,10 +1817,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetFlinkCheckpointsQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkCheckpoints>>>
-export type GetFlinkCheckpointsQueryError = GetFlinkCheckpoints400 | GetFlinkCheckpoints404 | GetFlinkCheckpoints500
+export type GetFlinkCheckpointsQueryError = GetFlinkCheckpoints400 | GetFlinkCheckpoints404 | GetFlinkCheckpoints405 | GetFlinkCheckpoints500
 
 
-export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints404 | GetFlinkCheckpoints500>(
+export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints404 | GetFlinkCheckpoints405 | GetFlinkCheckpoints500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkCheckpoints>>,
@@ -1809,7 +1830,7 @@ export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlin
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints404 | GetFlinkCheckpoints500>(
+export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints404 | GetFlinkCheckpoints405 | GetFlinkCheckpoints500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkCheckpoints>>,
@@ -1819,7 +1840,7 @@ export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlin
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints404 | GetFlinkCheckpoints500>(
+export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints404 | GetFlinkCheckpoints405 | GetFlinkCheckpoints500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1827,7 +1848,7 @@ export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlin
  * @summary 查询作业 Checkpoint 状态
  */
 
-export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints404 | GetFlinkCheckpoints500>(
+export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError = GetFlinkCheckpoints400 | GetFlinkCheckpoints404 | GetFlinkCheckpoints405 | GetFlinkCheckpoints500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkCheckpoints>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

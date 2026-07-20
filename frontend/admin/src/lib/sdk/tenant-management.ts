@@ -23,6 +23,7 @@ import type {
 import type {
   ListMyTenants400,
   ListMyTenants404,
+  ListMyTenants405,
   ListMyTenants500,
   ListMyTenantsParams,
   PageResponseTenantResponse
@@ -91,7 +92,7 @@ export const getListMyTenantsQueryKey = (params?: ListMyTenantsParams,) => {
     }
 
 
-export const getListMyTenantsQueryOptions = <TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants404 | ListMyTenants500>(params?: ListMyTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListMyTenantsQueryOptions = <TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants404 | ListMyTenants405 | ListMyTenants500>(params?: ListMyTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -110,10 +111,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListMyTenantsQueryResult = NonNullable<Awaited<ReturnType<typeof listMyTenants>>>
-export type ListMyTenantsQueryError = ListMyTenants400 | ListMyTenants404 | ListMyTenants500
+export type ListMyTenantsQueryError = ListMyTenants400 | ListMyTenants404 | ListMyTenants405 | ListMyTenants500
 
 
-export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants404 | ListMyTenants500>(
+export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants404 | ListMyTenants405 | ListMyTenants500>(
  params: undefined |  ListMyTenantsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listMyTenants>>,
@@ -123,7 +124,7 @@ export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants404 | ListMyTenants500>(
+export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants404 | ListMyTenants405 | ListMyTenants500>(
  params?: ListMyTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listMyTenants>>,
@@ -133,7 +134,7 @@ export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants404 | ListMyTenants500>(
+export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants404 | ListMyTenants405 | ListMyTenants500>(
  params?: ListMyTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -141,7 +142,7 @@ export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants
  * @summary 获取当前用户的工作空间列表
  */
 
-export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants404 | ListMyTenants500>(
+export function useListMyTenants<TData = Awaited<ReturnType<typeof listMyTenants>>, TError = ListMyTenants400 | ListMyTenants404 | ListMyTenants405 | ListMyTenants500>(
  params?: ListMyTenantsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTenants>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

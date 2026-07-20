@@ -72,6 +72,7 @@ interface DevelopmentMainContentProps {
   onOpsSavepoint: (job: FlinkJobResponse) => void;
   onOpsSortChange: (field: OpsSortField) => void;
   onOpsStatusFilterChange: (value: string) => void;
+  onK8sStatusFilterChange: (value: string) => void;
   onOpsTypeFilterChange: (value: string) => void;
   onOpsModeFilterChange: (value: string) => void;
   onTagKeywordChange: (value: string) => void;
@@ -100,6 +101,8 @@ interface DevelopmentMainContentProps {
   opsSortOrder: OpsSortOrder;
   opsStatusFilterOptions: OpsColumnFilterOption[];
   opsStatusFilterValue: string;
+  opsK8sStatusFilterOptions: OpsColumnFilterOption[];
+  opsK8sStatusFilterValue: string;
   opsTagKeyword: string;
   opsTotal: number;
   opsTypeFilterOptions: OpsColumnFilterOption[];
@@ -169,6 +172,7 @@ export function DevelopmentMainContent({
   onOpsSavepoint,
   onOpsSortChange,
   onOpsStatusFilterChange,
+  onK8sStatusFilterChange,
   onOpsTypeFilterChange,
   onOpsModeFilterChange,
   onTagKeywordChange,
@@ -197,6 +201,8 @@ export function DevelopmentMainContent({
   opsSortOrder,
   opsStatusFilterOptions,
   opsStatusFilterValue,
+  opsK8sStatusFilterOptions,
+  opsK8sStatusFilterValue,
   opsTagKeyword,
   opsTotal,
   opsTypeFilterOptions,
@@ -381,6 +387,7 @@ export function DevelopmentMainContent({
           onBatchSavepoint={onOpsBatchSavepoint}
           onJobNameKeywordChange={onJobNameKeywordChange}
           onStatusFilterChange={onOpsStatusFilterChange}
+          onK8sStatusFilterChange={onK8sStatusFilterChange}
           onTypeFilterChange={onOpsTypeFilterChange}
           onModeFilterChange={onOpsModeFilterChange}
           onTagKeywordChange={onTagKeywordChange}
@@ -405,6 +412,8 @@ export function DevelopmentMainContent({
           onSelectionModeChange={onSelectionModeChange}
           statusFilterOptions={opsStatusFilterOptions}
           statusFilterValue={opsStatusFilterValue}
+          k8sStatusFilterOptions={opsK8sStatusFilterOptions}
+          k8sStatusFilterValue={opsK8sStatusFilterValue}
           totalJobs={opsTotal}
           typeFilterOptions={opsTypeFilterOptions}
           typeFilterValue={opsTypeFilterValue}

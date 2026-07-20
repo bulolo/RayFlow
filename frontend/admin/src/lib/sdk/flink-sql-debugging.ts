@@ -18,6 +18,7 @@ import type {
 import type {
   ExecuteFlinkSqlPreview400,
   ExecuteFlinkSqlPreview404,
+  ExecuteFlinkSqlPreview405,
   ExecuteFlinkSqlPreview500,
   FlinkSqlPreviewRequest,
   FlinkSqlPreviewResponse,
@@ -25,6 +26,7 @@ import type {
   FlinkSqlValidateResponse,
   ValidateFlinkSql400,
   ValidateFlinkSql404,
+  ValidateFlinkSql405,
   ValidateFlinkSql500
 } from './sdk.schemas';
 
@@ -62,7 +64,7 @@ export const validateFlinkSql = async (flinkSqlValidateRequest: FlinkSqlValidate
 
 
 
-export const getValidateFlinkSqlMutationOptions = <TError = ValidateFlinkSql400 | ValidateFlinkSql404 | ValidateFlinkSql500,
+export const getValidateFlinkSqlMutationOptions = <TError = ValidateFlinkSql400 | ValidateFlinkSql404 | ValidateFlinkSql405 | ValidateFlinkSql500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateFlinkSql>>, TError,{data: FlinkSqlValidateRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof validateFlinkSql>>, TError,{data: FlinkSqlValidateRequest}, TContext> => {
 
@@ -91,12 +93,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ValidateFlinkSqlMutationResult = NonNullable<Awaited<ReturnType<typeof validateFlinkSql>>>
     export type ValidateFlinkSqlMutationBody = FlinkSqlValidateRequest
-    export type ValidateFlinkSqlMutationError = ValidateFlinkSql400 | ValidateFlinkSql404 | ValidateFlinkSql500
+    export type ValidateFlinkSqlMutationError = ValidateFlinkSql400 | ValidateFlinkSql404 | ValidateFlinkSql405 | ValidateFlinkSql500
 
     /**
  * @summary 校验 Flink SQL
  */
-export const useValidateFlinkSql = <TError = ValidateFlinkSql400 | ValidateFlinkSql404 | ValidateFlinkSql500,
+export const useValidateFlinkSql = <TError = ValidateFlinkSql400 | ValidateFlinkSql404 | ValidateFlinkSql405 | ValidateFlinkSql500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateFlinkSql>>, TError,{data: FlinkSqlValidateRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof validateFlinkSql>>,
@@ -132,7 +134,7 @@ export const executeFlinkSqlPreview = async (flinkSqlPreviewRequest: FlinkSqlPre
 
 
 
-export const getExecuteFlinkSqlPreviewMutationOptions = <TError = ExecuteFlinkSqlPreview400 | ExecuteFlinkSqlPreview404 | ExecuteFlinkSqlPreview500,
+export const getExecuteFlinkSqlPreviewMutationOptions = <TError = ExecuteFlinkSqlPreview400 | ExecuteFlinkSqlPreview404 | ExecuteFlinkSqlPreview405 | ExecuteFlinkSqlPreview500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeFlinkSqlPreview>>, TError,{data: FlinkSqlPreviewRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof executeFlinkSqlPreview>>, TError,{data: FlinkSqlPreviewRequest}, TContext> => {
 
@@ -161,12 +163,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ExecuteFlinkSqlPreviewMutationResult = NonNullable<Awaited<ReturnType<typeof executeFlinkSqlPreview>>>
     export type ExecuteFlinkSqlPreviewMutationBody = FlinkSqlPreviewRequest
-    export type ExecuteFlinkSqlPreviewMutationError = ExecuteFlinkSqlPreview400 | ExecuteFlinkSqlPreview404 | ExecuteFlinkSqlPreview500
+    export type ExecuteFlinkSqlPreviewMutationError = ExecuteFlinkSqlPreview400 | ExecuteFlinkSqlPreview404 | ExecuteFlinkSqlPreview405 | ExecuteFlinkSqlPreview500
 
     /**
  * @summary 提交 SQL 调试预览
  */
-export const useExecuteFlinkSqlPreview = <TError = ExecuteFlinkSqlPreview400 | ExecuteFlinkSqlPreview404 | ExecuteFlinkSqlPreview500,
+export const useExecuteFlinkSqlPreview = <TError = ExecuteFlinkSqlPreview400 | ExecuteFlinkSqlPreview404 | ExecuteFlinkSqlPreview405 | ExecuteFlinkSqlPreview500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof executeFlinkSqlPreview>>, TError,{data: FlinkSqlPreviewRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof executeFlinkSqlPreview>>,

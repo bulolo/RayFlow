@@ -71,6 +71,7 @@ public class FlinkJobController {
             @RequestParam(name = "jobName", required = false) String jobName,
             @RequestParam(name = "jobTags", required = false) String jobTags,
             @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "k8sStatus", required = false) String k8sStatus,
             @RequestParam(name = "jobType", required = false) String jobType,
             @RequestParam(name = "runtimeMode", required = false) String runtimeMode,
             @RequestParam(name = "sort", defaultValue = "jobName") String sort,
@@ -78,10 +79,10 @@ public class FlinkJobController {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         if (!pagination.isPaged()) {
             return R.ok(PageResponse.fromList(flinkJobService.listJobs(
-                    keyword, jobName, jobTags, status, jobType, runtimeMode, sort, order), FlinkJobResponse::from));
+                    keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order), FlinkJobResponse::from));
         }
         IPage<FlinkJob> result = flinkJobService.pageJobs(
-                pagination.toPage(), keyword, jobName, jobTags, status, jobType, runtimeMode, sort, order);
+                pagination.toPage(), keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order);
         return R.ok(PageResponse.fromPage(result, FlinkJobResponse::from));
     }
 

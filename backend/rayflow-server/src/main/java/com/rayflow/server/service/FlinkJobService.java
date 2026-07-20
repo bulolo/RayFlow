@@ -58,7 +58,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     private static final Set<String> JOB_SORT_FIELDS = Set.of("updatedAt", "jobName", "id");
 
     public IPage<FlinkJob> pageJobs(Page<FlinkJob> page) {
-        return pageJobs(page, null, null, null, null, null, null, null, null);
+        return pageJobs(page, null, null, null, null, null, null, null, null, null);
     }
 
     public IPage<FlinkJob> pageJobs(
@@ -67,11 +67,12 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             String jobName,
             String jobTags,
             String status,
+            String k8sStatus,
             String jobType,
             String runtimeMode,
             String sort,
             String order) {
-        IPage<FlinkJob> result = buildJobQuery(keyword, jobName, jobTags, status, jobType, runtimeMode, sort, order)
+        IPage<FlinkJob> result = buildJobQuery(keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order)
                 .page(page);
         enrichCreatorNames(result.getRecords());
         return result;
@@ -82,11 +83,12 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             String jobName,
             String jobTags,
             String status,
+            String k8sStatus,
             String jobType,
             String runtimeMode,
             String sort,
             String order) {
-        List<FlinkJob> jobs = buildJobQuery(keyword, jobName, jobTags, status, jobType, runtimeMode, sort, order)
+        List<FlinkJob> jobs = buildJobQuery(keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order)
                 .list();
         enrichCreatorNames(jobs);
         return jobs;
@@ -117,6 +119,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             String jobName,
             String jobTags,
             String status,
+            String k8sStatus,
             String jobType,
             String runtimeMode,
             String sort,
@@ -142,6 +145,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 .like(StringUtils.hasText(trimmedJobName), FlinkJob::getJobName, trimmedJobName)
                 .like(StringUtils.hasText(trimmedJobTags), FlinkJob::getJobTags, trimmedJobTags)
                 .in(statusValues.length > 0, FlinkJob::getStatus, (Object[]) statusValues)
+                .func(query -> applyK8sStatusFilter(query, k8sStatus))
                 .eq(StringUtils.hasText(jobType), FlinkJob::getJobType, jobType)
                 .eq(StringUtils.hasText(runtimeMode), FlinkJob::getRuntimeMode, runtimeMode)
                 .orderByAsc(sorting.isSort("jobName") && ascending, FlinkJob::getJobName)
@@ -151,6 +155,80 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 .orderByAsc(sorting.isSort("updatedAt") && ascending, FlinkJob::getUpdatedAt)
                 .orderByDesc(sorting.isSort("updatedAt") && !ascending, FlinkJob::getUpdatedAt)
                 .orderByDesc(FlinkJob::getId);
+    }
+
+    private void applyK8sStatusFilter(
+            com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<FlinkJob> query,
+            String k8sStatus) {
+        if (!StringUtils.hasText(k8sStatus) || "all".equalsIgnoreCase(k8sStatus.trim())) {
+            return;
+        }
+        String normalized = k8sStatus.trim().toLowerCase();
+        if ("non_k8s".equals(normalized) || "non-k8s".equals(normalized)) {
+            query.and(wrapper -> wrapper
+                    .ne(FlinkJob::getExecutionMode, "k8s-application")
+                    .or()
+                    .isNull(FlinkJob::getExecutionMode));
+            return;
+        }
+        if (!Set.of("not_running", "not-running", "running", "deploying", "abnormal", "finished", "canceled", "cancelled", "suspended")
+                .contains(normalized)) {
+            log.warn("Ignored unsupported K8s status filter: {}", k8sStatus);
+            return;
+        }
+        query.eq(FlinkJob::getExecutionMode, "k8s-application");
+        switch (normalized) {
+            case "not_running", "not-running" -> query.and(wrapper -> wrapper
+                    .isNull(FlinkJob::getFlinkJobId)
+                    .or()
+                    .eq(FlinkJob::getFlinkJobId, ""));
+            case "running" -> query.apply(k8sStatusExistsSql("""
+                    UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) = 'RUNNING'
+                    AND UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) = 'STABLE'
+                    AND UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobManagerDeploymentStatus', '')) = 'READY'
+                    """));
+            case "deploying" -> query.apply(k8sStatusExistsSql("""
+                    UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) IN ('CREATED', 'INITIALIZING', 'RECONCILING')
+                    OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) IN ('DEPLOYING', 'DEPLOYED', 'UPGRADING', 'RECONCILING')
+                    OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobManagerDeploymentStatus', '')) IN ('DEPLOYING', 'DEPLOYED_NOT_READY', 'MISSING')
+                    """));
+            case "abnormal" -> query.and(wrapper -> wrapper
+                    .in(FlinkJob::getStatus, "FAILED", "ERROR")
+                    .or()
+                    .apply(k8sStatusExistsSql("""
+                            COALESCE(e.operator_status_snapshot::jsonb ->> 'error', '') <> ''
+                            OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) IN ('FAILED', 'FAILING', 'ERROR')
+                            OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) IN ('FAILED', 'ERROR')
+                            OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobManagerDeploymentStatus', '')) = 'ERROR'
+                            """)));
+            case "finished" -> query.and(wrapper -> wrapper
+                    .eq(FlinkJob::getStatus, "FINISHED")
+                    .or()
+                    .apply(k8sStatusExistsSql("UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) = 'FINISHED'")));
+            case "canceled", "cancelled" -> query.and(wrapper -> wrapper
+                    .in(FlinkJob::getStatus, "CANCELED", "CANCELLED")
+                    .or()
+                    .apply(k8sStatusExistsSql("UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) IN ('CANCELED', 'CANCELLED', 'CANCELLING')")));
+            case "suspended" -> query.and(wrapper -> wrapper
+                    .eq(FlinkJob::getStatus, "SUSPENDED")
+                    .or()
+                    .apply(k8sStatusExistsSql("UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) = 'SUSPENDED'")));
+            default -> {
+            }
+        }
+    }
+
+    private String k8sStatusExistsSql(String condition) {
+        return """
+                EXISTS (
+                  SELECT 1
+                  FROM rf_flink_job_execution e
+                  WHERE e.deleted = 0
+                    AND e.id = current_execution_id
+                    AND e.operator_status_snapshot IS NOT NULL
+                    AND (%s)
+                )
+                """.formatted(condition.strip());
     }
 
     public FlinkJob getRequired(Long id) {

@@ -53,6 +53,7 @@ import {
   useDevelopmentOpsState,
   useDevelopmentDraftOutput,
   type OpsStatusFilter,
+  type OpsK8sStatusFilter,
   type OpsTypeFilter,
   type OpsModeFilter,
   useDevelopmentSqlPreview,
@@ -66,6 +67,7 @@ import type { ExtendedFlinkJob } from '@/types/extended';
 import { toast } from 'sonner';
 
 const opsStatusFilters: OpsStatusFilter[] = ['all', 'running', 'abnormal', 'created', 'canceled', 'finished'];
+const opsK8sStatusFilters: OpsK8sStatusFilter[] = ['all', 'running', 'deploying', 'abnormal', 'finished', 'canceled', 'suspended', 'not_running', 'non_k8s'];
 const opsTypeFilters: OpsTypeFilter[] = ['all', 'SQL', 'JAR', 'PYTHON'];
 const opsModeFilters: OpsModeFilter[] = ['all', 'STREAMING', 'BATCH'];
 
@@ -94,6 +96,21 @@ function opsStatusParam(filter: OpsStatusFilter) {
   if (filter === 'canceled') return 'CANCELED,CANCELLED';
   if (filter === 'finished') return 'FINISHED';
   return filter.toUpperCase();
+}
+
+function opsK8sStatusFilterLabel(filter: OpsK8sStatusFilter) {
+  const labels: Record<OpsK8sStatusFilter, string> = {
+    all: '全部',
+    running: '运行中',
+    deploying: '部署中',
+    abnormal: '异常',
+    finished: '已完成',
+    canceled: '已取消',
+    suspended: '已暂停',
+    not_running: '未运行',
+    non_k8s: '非 K8s',
+  };
+  return labels[filter];
 }
 
 function opsTypeFilterLabel(filter: OpsTypeFilter) {
@@ -155,6 +172,7 @@ export function DevelopmentWorkspace({
     debouncedOpsJobNameKeyword,
     debouncedOpsTagKeyword,
     handleOpsFilterChange,
+    handleOpsK8sStatusFilterChange,
     handleOpsJobNameSearchChange,
     handleOpsTagSearchChange,
     handleOpsSelectionModeChange,
@@ -162,6 +180,7 @@ export function DevelopmentWorkspace({
     handleOpsTypeFilterChange,
     handleOpsModeFilterChange,
     opsJobNameKeyword,
+    opsK8sStatusFilter,
     opsPage,
     opsPageSize,
     opsSelectionMode,
@@ -198,6 +217,7 @@ export function DevelopmentWorkspace({
       jobName: debouncedOpsJobNameKeyword.trim() || undefined,
       jobTags: debouncedOpsTagKeyword.trim() || undefined,
       status: opsStatusParam(opsStatusFilter),
+      k8sStatus: opsK8sStatusFilter === 'all' ? undefined : opsK8sStatusFilter,
       jobType: opsTypeFilter === 'all' ? undefined : opsTypeFilter,
       runtimeMode: opsModeFilter === 'all' ? undefined : opsModeFilter,
       sort: opsSortField,
@@ -315,6 +335,13 @@ export function DevelopmentWorkspace({
         key: filter,
         label: opsTypeFilterLabel(filter),
       })),
+    [],
+  );
+  const opsK8sStatusFilterOptions = useMemo(
+    () => opsK8sStatusFilters.map((filter) => ({
+      key: filter,
+      label: opsK8sStatusFilterLabel(filter),
+    })),
     [],
   );
   const opsModeFilterOptions = useMemo(
@@ -815,6 +842,9 @@ export function DevelopmentWorkspace({
           opsSortOrder={opsSortOrder}
           opsStatusFilterOptions={opsFilterOptions}
           opsStatusFilterValue={opsStatusFilter}
+          opsK8sStatusFilterOptions={opsK8sStatusFilterOptions}
+          opsK8sStatusFilterValue={opsK8sStatusFilter}
+          onK8sStatusFilterChange={handleOpsK8sStatusFilterChange}
           opsTotal={opsTotal}
           opsTypeFilterOptions={opsTypeFilterOptions}
           opsTypeFilterValue={opsTypeFilter}

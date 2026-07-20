@@ -27,44 +27,56 @@ import type {
 import type {
   CancelSchedulerExecution400,
   CancelSchedulerExecution404,
+  CancelSchedulerExecution405,
   CancelSchedulerExecution500,
   CreateSchedulerWorkflow400,
   CreateSchedulerWorkflow404,
+  CreateSchedulerWorkflow405,
   CreateSchedulerWorkflow500,
   DeleteSchedulerWorkflow200,
   DeleteSchedulerWorkflow400,
   DeleteSchedulerWorkflow404,
+  DeleteSchedulerWorkflow405,
   DeleteSchedulerWorkflow500,
   GetSchedulerWorkflow400,
   GetSchedulerWorkflow404,
+  GetSchedulerWorkflow405,
   GetSchedulerWorkflow500,
   GetSchedulerWorkflowDefinition400,
   GetSchedulerWorkflowDefinition404,
+  GetSchedulerWorkflowDefinition405,
   GetSchedulerWorkflowDefinition500,
   ListSchedulerExecutionLogs400,
   ListSchedulerExecutionLogs404,
+  ListSchedulerExecutionLogs405,
   ListSchedulerExecutionLogs500,
   ListSchedulerExecutions400,
   ListSchedulerExecutions404,
+  ListSchedulerExecutions405,
   ListSchedulerExecutions500,
   ListSchedulerExecutionsParams,
   ListSchedulerNodeExecutions400,
   ListSchedulerNodeExecutions404,
+  ListSchedulerNodeExecutions405,
   ListSchedulerNodeExecutions500,
   ListSchedulerWorkflowVersions400,
   ListSchedulerWorkflowVersions404,
+  ListSchedulerWorkflowVersions405,
   ListSchedulerWorkflowVersions500,
   ListSchedulerWorkflows400,
   ListSchedulerWorkflows404,
+  ListSchedulerWorkflows405,
   ListSchedulerWorkflows500,
   ListSchedulerWorkflowsParams,
   PageResponseSchedulerExecutionResponse,
   PageResponseSchedulerWorkflowResponse,
   PublishSchedulerWorkflow400,
   PublishSchedulerWorkflow404,
+  PublishSchedulerWorkflow405,
   PublishSchedulerWorkflow500,
   RunSchedulerWorkflow400,
   RunSchedulerWorkflow404,
+  RunSchedulerWorkflow405,
   RunSchedulerWorkflow500,
   SchedulerDefinitionRequest,
   SchedulerDefinitionResponse,
@@ -79,12 +91,15 @@ import type {
   SchedulerWorkflowResponse,
   UpdateSchedulerWorkflow400,
   UpdateSchedulerWorkflow404,
+  UpdateSchedulerWorkflow405,
   UpdateSchedulerWorkflow500,
   UpdateSchedulerWorkflowDefinition400,
   UpdateSchedulerWorkflowDefinition404,
+  UpdateSchedulerWorkflowDefinition405,
   UpdateSchedulerWorkflowDefinition500,
   ValidateSchedulerWorkflow400,
   ValidateSchedulerWorkflow404,
+  ValidateSchedulerWorkflow405,
   ValidateSchedulerWorkflow500
 } from './sdk.schemas';
 
@@ -144,7 +159,7 @@ export const getGetSchedulerWorkflowQueryKey = (id: number,) => {
     }
 
 
-export const getGetSchedulerWorkflowQueryOptions = <TData = Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError = GetSchedulerWorkflow400 | GetSchedulerWorkflow404 | GetSchedulerWorkflow500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetSchedulerWorkflowQueryOptions = <TData = Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError = GetSchedulerWorkflow400 | GetSchedulerWorkflow404 | GetSchedulerWorkflow405 | GetSchedulerWorkflow500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -163,10 +178,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetSchedulerWorkflowQueryResult = NonNullable<Awaited<ReturnType<typeof getSchedulerWorkflow>>>
-export type GetSchedulerWorkflowQueryError = GetSchedulerWorkflow400 | GetSchedulerWorkflow404 | GetSchedulerWorkflow500
+export type GetSchedulerWorkflowQueryError = GetSchedulerWorkflow400 | GetSchedulerWorkflow404 | GetSchedulerWorkflow405 | GetSchedulerWorkflow500
 
 
-export function useGetSchedulerWorkflow<TData = Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError = GetSchedulerWorkflow400 | GetSchedulerWorkflow404 | GetSchedulerWorkflow500>(
+export function useGetSchedulerWorkflow<TData = Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError = GetSchedulerWorkflow400 | GetSchedulerWorkflow404 | GetSchedulerWorkflow405 | GetSchedulerWorkflow500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSchedulerWorkflow>>,
@@ -176,7 +191,7 @@ export function useGetSchedulerWorkflow<TData = Awaited<ReturnType<typeof getSch
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSchedulerWorkflow<TData = Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError = GetSchedulerWorkflow400 | GetSchedulerWorkflow404 | GetSchedulerWorkflow500>(
+export function useGetSchedulerWorkflow<TData = Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError = GetSchedulerWorkflow400 | GetSchedulerWorkflow404 | GetSchedulerWorkflow405 | GetSchedulerWorkflow500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSchedulerWorkflow>>,
@@ -186,7 +201,7 @@ export function useGetSchedulerWorkflow<TData = Awaited<ReturnType<typeof getSch
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSchedulerWorkflow<TData = Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError = GetSchedulerWorkflow400 | GetSchedulerWorkflow404 | GetSchedulerWorkflow500>(
+export function useGetSchedulerWorkflow<TData = Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError = GetSchedulerWorkflow400 | GetSchedulerWorkflow404 | GetSchedulerWorkflow405 | GetSchedulerWorkflow500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -194,7 +209,7 @@ export function useGetSchedulerWorkflow<TData = Awaited<ReturnType<typeof getSch
  * @summary 获取调度工作流详情
  */
 
-export function useGetSchedulerWorkflow<TData = Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError = GetSchedulerWorkflow400 | GetSchedulerWorkflow404 | GetSchedulerWorkflow500>(
+export function useGetSchedulerWorkflow<TData = Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError = GetSchedulerWorkflow400 | GetSchedulerWorkflow404 | GetSchedulerWorkflow405 | GetSchedulerWorkflow500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedulerWorkflow>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -238,7 +253,7 @@ export const updateSchedulerWorkflow = async (id: number,
 
 
 
-export const getUpdateSchedulerWorkflowMutationOptions = <TError = UpdateSchedulerWorkflow400 | UpdateSchedulerWorkflow404 | UpdateSchedulerWorkflow500,
+export const getUpdateSchedulerWorkflowMutationOptions = <TError = UpdateSchedulerWorkflow400 | UpdateSchedulerWorkflow404 | UpdateSchedulerWorkflow405 | UpdateSchedulerWorkflow500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSchedulerWorkflow>>, TError,{id: number;data: SchedulerWorkflowRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateSchedulerWorkflow>>, TError,{id: number;data: SchedulerWorkflowRequest}, TContext> => {
 
@@ -267,12 +282,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateSchedulerWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof updateSchedulerWorkflow>>>
     export type UpdateSchedulerWorkflowMutationBody = SchedulerWorkflowRequest
-    export type UpdateSchedulerWorkflowMutationError = UpdateSchedulerWorkflow400 | UpdateSchedulerWorkflow404 | UpdateSchedulerWorkflow500
+    export type UpdateSchedulerWorkflowMutationError = UpdateSchedulerWorkflow400 | UpdateSchedulerWorkflow404 | UpdateSchedulerWorkflow405 | UpdateSchedulerWorkflow500
 
     /**
  * @summary 更新调度工作流
  */
-export const useUpdateSchedulerWorkflow = <TError = UpdateSchedulerWorkflow400 | UpdateSchedulerWorkflow404 | UpdateSchedulerWorkflow500,
+export const useUpdateSchedulerWorkflow = <TError = UpdateSchedulerWorkflow400 | UpdateSchedulerWorkflow404 | UpdateSchedulerWorkflow405 | UpdateSchedulerWorkflow500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSchedulerWorkflow>>, TError,{id: number;data: SchedulerWorkflowRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateSchedulerWorkflow>>,
@@ -308,7 +323,7 @@ export const deleteSchedulerWorkflow = async (id: number, options?: RequestInit)
 
 
 
-export const getDeleteSchedulerWorkflowMutationOptions = <TError = DeleteSchedulerWorkflow400 | DeleteSchedulerWorkflow404 | DeleteSchedulerWorkflow500,
+export const getDeleteSchedulerWorkflowMutationOptions = <TError = DeleteSchedulerWorkflow400 | DeleteSchedulerWorkflow404 | DeleteSchedulerWorkflow405 | DeleteSchedulerWorkflow500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSchedulerWorkflow>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteSchedulerWorkflow>>, TError,{id: number}, TContext> => {
 
@@ -337,12 +352,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteSchedulerWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSchedulerWorkflow>>>
 
-    export type DeleteSchedulerWorkflowMutationError = DeleteSchedulerWorkflow400 | DeleteSchedulerWorkflow404 | DeleteSchedulerWorkflow500
+    export type DeleteSchedulerWorkflowMutationError = DeleteSchedulerWorkflow400 | DeleteSchedulerWorkflow404 | DeleteSchedulerWorkflow405 | DeleteSchedulerWorkflow500
 
     /**
  * @summary 删除调度工作流
  */
-export const useDeleteSchedulerWorkflow = <TError = DeleteSchedulerWorkflow400 | DeleteSchedulerWorkflow404 | DeleteSchedulerWorkflow500,
+export const useDeleteSchedulerWorkflow = <TError = DeleteSchedulerWorkflow400 | DeleteSchedulerWorkflow404 | DeleteSchedulerWorkflow405 | DeleteSchedulerWorkflow500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSchedulerWorkflow>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteSchedulerWorkflow>>,
@@ -385,7 +400,7 @@ export const getGetSchedulerWorkflowDefinitionQueryKey = (id: number,) => {
     }
 
 
-export const getGetSchedulerWorkflowDefinitionQueryOptions = <TData = Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError = GetSchedulerWorkflowDefinition400 | GetSchedulerWorkflowDefinition404 | GetSchedulerWorkflowDefinition500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetSchedulerWorkflowDefinitionQueryOptions = <TData = Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError = GetSchedulerWorkflowDefinition400 | GetSchedulerWorkflowDefinition404 | GetSchedulerWorkflowDefinition405 | GetSchedulerWorkflowDefinition500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -404,10 +419,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetSchedulerWorkflowDefinitionQueryResult = NonNullable<Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>>
-export type GetSchedulerWorkflowDefinitionQueryError = GetSchedulerWorkflowDefinition400 | GetSchedulerWorkflowDefinition404 | GetSchedulerWorkflowDefinition500
+export type GetSchedulerWorkflowDefinitionQueryError = GetSchedulerWorkflowDefinition400 | GetSchedulerWorkflowDefinition404 | GetSchedulerWorkflowDefinition405 | GetSchedulerWorkflowDefinition500
 
 
-export function useGetSchedulerWorkflowDefinition<TData = Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError = GetSchedulerWorkflowDefinition400 | GetSchedulerWorkflowDefinition404 | GetSchedulerWorkflowDefinition500>(
+export function useGetSchedulerWorkflowDefinition<TData = Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError = GetSchedulerWorkflowDefinition400 | GetSchedulerWorkflowDefinition404 | GetSchedulerWorkflowDefinition405 | GetSchedulerWorkflowDefinition500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>,
@@ -417,7 +432,7 @@ export function useGetSchedulerWorkflowDefinition<TData = Awaited<ReturnType<typ
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSchedulerWorkflowDefinition<TData = Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError = GetSchedulerWorkflowDefinition400 | GetSchedulerWorkflowDefinition404 | GetSchedulerWorkflowDefinition500>(
+export function useGetSchedulerWorkflowDefinition<TData = Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError = GetSchedulerWorkflowDefinition400 | GetSchedulerWorkflowDefinition404 | GetSchedulerWorkflowDefinition405 | GetSchedulerWorkflowDefinition500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>,
@@ -427,7 +442,7 @@ export function useGetSchedulerWorkflowDefinition<TData = Awaited<ReturnType<typ
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetSchedulerWorkflowDefinition<TData = Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError = GetSchedulerWorkflowDefinition400 | GetSchedulerWorkflowDefinition404 | GetSchedulerWorkflowDefinition500>(
+export function useGetSchedulerWorkflowDefinition<TData = Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError = GetSchedulerWorkflowDefinition400 | GetSchedulerWorkflowDefinition404 | GetSchedulerWorkflowDefinition405 | GetSchedulerWorkflowDefinition500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -435,7 +450,7 @@ export function useGetSchedulerWorkflowDefinition<TData = Awaited<ReturnType<typ
  * @summary 获取调度工作流编排定义
  */
 
-export function useGetSchedulerWorkflowDefinition<TData = Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError = GetSchedulerWorkflowDefinition400 | GetSchedulerWorkflowDefinition404 | GetSchedulerWorkflowDefinition500>(
+export function useGetSchedulerWorkflowDefinition<TData = Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError = GetSchedulerWorkflowDefinition400 | GetSchedulerWorkflowDefinition404 | GetSchedulerWorkflowDefinition405 | GetSchedulerWorkflowDefinition500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedulerWorkflowDefinition>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -479,7 +494,7 @@ export const updateSchedulerWorkflowDefinition = async (id: number,
 
 
 
-export const getUpdateSchedulerWorkflowDefinitionMutationOptions = <TError = UpdateSchedulerWorkflowDefinition400 | UpdateSchedulerWorkflowDefinition404 | UpdateSchedulerWorkflowDefinition500,
+export const getUpdateSchedulerWorkflowDefinitionMutationOptions = <TError = UpdateSchedulerWorkflowDefinition400 | UpdateSchedulerWorkflowDefinition404 | UpdateSchedulerWorkflowDefinition405 | UpdateSchedulerWorkflowDefinition500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSchedulerWorkflowDefinition>>, TError,{id: number;data: SchedulerDefinitionRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateSchedulerWorkflowDefinition>>, TError,{id: number;data: SchedulerDefinitionRequest}, TContext> => {
 
@@ -508,12 +523,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateSchedulerWorkflowDefinitionMutationResult = NonNullable<Awaited<ReturnType<typeof updateSchedulerWorkflowDefinition>>>
     export type UpdateSchedulerWorkflowDefinitionMutationBody = SchedulerDefinitionRequest
-    export type UpdateSchedulerWorkflowDefinitionMutationError = UpdateSchedulerWorkflowDefinition400 | UpdateSchedulerWorkflowDefinition404 | UpdateSchedulerWorkflowDefinition500
+    export type UpdateSchedulerWorkflowDefinitionMutationError = UpdateSchedulerWorkflowDefinition400 | UpdateSchedulerWorkflowDefinition404 | UpdateSchedulerWorkflowDefinition405 | UpdateSchedulerWorkflowDefinition500
 
     /**
  * @summary 保存调度工作流编排定义
  */
-export const useUpdateSchedulerWorkflowDefinition = <TError = UpdateSchedulerWorkflowDefinition400 | UpdateSchedulerWorkflowDefinition404 | UpdateSchedulerWorkflowDefinition500,
+export const useUpdateSchedulerWorkflowDefinition = <TError = UpdateSchedulerWorkflowDefinition400 | UpdateSchedulerWorkflowDefinition404 | UpdateSchedulerWorkflowDefinition405 | UpdateSchedulerWorkflowDefinition500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSchedulerWorkflowDefinition>>, TError,{id: number;data: SchedulerDefinitionRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateSchedulerWorkflowDefinition>>,
@@ -563,7 +578,7 @@ export const getListSchedulerWorkflowsQueryKey = (params?: ListSchedulerWorkflow
     }
 
 
-export const getListSchedulerWorkflowsQueryOptions = <TData = Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError = ListSchedulerWorkflows400 | ListSchedulerWorkflows404 | ListSchedulerWorkflows500>(params?: ListSchedulerWorkflowsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListSchedulerWorkflowsQueryOptions = <TData = Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError = ListSchedulerWorkflows400 | ListSchedulerWorkflows404 | ListSchedulerWorkflows405 | ListSchedulerWorkflows500>(params?: ListSchedulerWorkflowsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -582,10 +597,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListSchedulerWorkflowsQueryResult = NonNullable<Awaited<ReturnType<typeof listSchedulerWorkflows>>>
-export type ListSchedulerWorkflowsQueryError = ListSchedulerWorkflows400 | ListSchedulerWorkflows404 | ListSchedulerWorkflows500
+export type ListSchedulerWorkflowsQueryError = ListSchedulerWorkflows400 | ListSchedulerWorkflows404 | ListSchedulerWorkflows405 | ListSchedulerWorkflows500
 
 
-export function useListSchedulerWorkflows<TData = Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError = ListSchedulerWorkflows400 | ListSchedulerWorkflows404 | ListSchedulerWorkflows500>(
+export function useListSchedulerWorkflows<TData = Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError = ListSchedulerWorkflows400 | ListSchedulerWorkflows404 | ListSchedulerWorkflows405 | ListSchedulerWorkflows500>(
  params: undefined |  ListSchedulerWorkflowsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSchedulerWorkflows>>,
@@ -595,7 +610,7 @@ export function useListSchedulerWorkflows<TData = Awaited<ReturnType<typeof list
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSchedulerWorkflows<TData = Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError = ListSchedulerWorkflows400 | ListSchedulerWorkflows404 | ListSchedulerWorkflows500>(
+export function useListSchedulerWorkflows<TData = Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError = ListSchedulerWorkflows400 | ListSchedulerWorkflows404 | ListSchedulerWorkflows405 | ListSchedulerWorkflows500>(
  params?: ListSchedulerWorkflowsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSchedulerWorkflows>>,
@@ -605,7 +620,7 @@ export function useListSchedulerWorkflows<TData = Awaited<ReturnType<typeof list
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSchedulerWorkflows<TData = Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError = ListSchedulerWorkflows400 | ListSchedulerWorkflows404 | ListSchedulerWorkflows500>(
+export function useListSchedulerWorkflows<TData = Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError = ListSchedulerWorkflows400 | ListSchedulerWorkflows404 | ListSchedulerWorkflows405 | ListSchedulerWorkflows500>(
  params?: ListSchedulerWorkflowsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -613,7 +628,7 @@ export function useListSchedulerWorkflows<TData = Awaited<ReturnType<typeof list
  * @summary 查询调度工作流列表
  */
 
-export function useListSchedulerWorkflows<TData = Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError = ListSchedulerWorkflows400 | ListSchedulerWorkflows404 | ListSchedulerWorkflows500>(
+export function useListSchedulerWorkflows<TData = Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError = ListSchedulerWorkflows400 | ListSchedulerWorkflows404 | ListSchedulerWorkflows405 | ListSchedulerWorkflows500>(
  params?: ListSchedulerWorkflowsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerWorkflows>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -656,7 +671,7 @@ export const createSchedulerWorkflow = async (schedulerWorkflowRequest: Schedule
 
 
 
-export const getCreateSchedulerWorkflowMutationOptions = <TError = CreateSchedulerWorkflow400 | CreateSchedulerWorkflow404 | CreateSchedulerWorkflow500,
+export const getCreateSchedulerWorkflowMutationOptions = <TError = CreateSchedulerWorkflow400 | CreateSchedulerWorkflow404 | CreateSchedulerWorkflow405 | CreateSchedulerWorkflow500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSchedulerWorkflow>>, TError,{data: SchedulerWorkflowRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createSchedulerWorkflow>>, TError,{data: SchedulerWorkflowRequest}, TContext> => {
 
@@ -685,12 +700,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateSchedulerWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof createSchedulerWorkflow>>>
     export type CreateSchedulerWorkflowMutationBody = SchedulerWorkflowRequest
-    export type CreateSchedulerWorkflowMutationError = CreateSchedulerWorkflow400 | CreateSchedulerWorkflow404 | CreateSchedulerWorkflow500
+    export type CreateSchedulerWorkflowMutationError = CreateSchedulerWorkflow400 | CreateSchedulerWorkflow404 | CreateSchedulerWorkflow405 | CreateSchedulerWorkflow500
 
     /**
  * @summary 创建调度工作流
  */
-export const useCreateSchedulerWorkflow = <TError = CreateSchedulerWorkflow400 | CreateSchedulerWorkflow404 | CreateSchedulerWorkflow500,
+export const useCreateSchedulerWorkflow = <TError = CreateSchedulerWorkflow400 | CreateSchedulerWorkflow404 | CreateSchedulerWorkflow405 | CreateSchedulerWorkflow500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSchedulerWorkflow>>, TError,{data: SchedulerWorkflowRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createSchedulerWorkflow>>,
@@ -726,7 +741,7 @@ export const validateSchedulerWorkflow = async (id: number, options?: RequestIni
 
 
 
-export const getValidateSchedulerWorkflowMutationOptions = <TError = ValidateSchedulerWorkflow400 | ValidateSchedulerWorkflow404 | ValidateSchedulerWorkflow500,
+export const getValidateSchedulerWorkflowMutationOptions = <TError = ValidateSchedulerWorkflow400 | ValidateSchedulerWorkflow404 | ValidateSchedulerWorkflow405 | ValidateSchedulerWorkflow500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateSchedulerWorkflow>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof validateSchedulerWorkflow>>, TError,{id: number}, TContext> => {
 
@@ -755,12 +770,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ValidateSchedulerWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof validateSchedulerWorkflow>>>
 
-    export type ValidateSchedulerWorkflowMutationError = ValidateSchedulerWorkflow400 | ValidateSchedulerWorkflow404 | ValidateSchedulerWorkflow500
+    export type ValidateSchedulerWorkflowMutationError = ValidateSchedulerWorkflow400 | ValidateSchedulerWorkflow404 | ValidateSchedulerWorkflow405 | ValidateSchedulerWorkflow500
 
     /**
  * @summary 校验调度工作流编排定义
  */
-export const useValidateSchedulerWorkflow = <TError = ValidateSchedulerWorkflow400 | ValidateSchedulerWorkflow404 | ValidateSchedulerWorkflow500,
+export const useValidateSchedulerWorkflow = <TError = ValidateSchedulerWorkflow400 | ValidateSchedulerWorkflow404 | ValidateSchedulerWorkflow405 | ValidateSchedulerWorkflow500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateSchedulerWorkflow>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof validateSchedulerWorkflow>>,
@@ -797,7 +812,7 @@ export const runSchedulerWorkflow = async (id: number,
 
 
 
-export const getRunSchedulerWorkflowMutationOptions = <TError = RunSchedulerWorkflow400 | RunSchedulerWorkflow404 | RunSchedulerWorkflow500,
+export const getRunSchedulerWorkflowMutationOptions = <TError = RunSchedulerWorkflow400 | RunSchedulerWorkflow404 | RunSchedulerWorkflow405 | RunSchedulerWorkflow500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSchedulerWorkflow>>, TError,{id: number;data?: SchedulerRunRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof runSchedulerWorkflow>>, TError,{id: number;data?: SchedulerRunRequest}, TContext> => {
 
@@ -826,12 +841,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type RunSchedulerWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof runSchedulerWorkflow>>>
     export type RunSchedulerWorkflowMutationBody = SchedulerRunRequest | undefined
-    export type RunSchedulerWorkflowMutationError = RunSchedulerWorkflow400 | RunSchedulerWorkflow404 | RunSchedulerWorkflow500
+    export type RunSchedulerWorkflowMutationError = RunSchedulerWorkflow400 | RunSchedulerWorkflow404 | RunSchedulerWorkflow405 | RunSchedulerWorkflow500
 
     /**
  * @summary 手动运行调度工作流
  */
-export const useRunSchedulerWorkflow = <TError = RunSchedulerWorkflow400 | RunSchedulerWorkflow404 | RunSchedulerWorkflow500,
+export const useRunSchedulerWorkflow = <TError = RunSchedulerWorkflow400 | RunSchedulerWorkflow404 | RunSchedulerWorkflow405 | RunSchedulerWorkflow500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSchedulerWorkflow>>, TError,{id: number;data?: SchedulerRunRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof runSchedulerWorkflow>>,
@@ -868,7 +883,7 @@ export const publishSchedulerWorkflow = async (id: number,
 
 
 
-export const getPublishSchedulerWorkflowMutationOptions = <TError = PublishSchedulerWorkflow400 | PublishSchedulerWorkflow404 | PublishSchedulerWorkflow500,
+export const getPublishSchedulerWorkflowMutationOptions = <TError = PublishSchedulerWorkflow400 | PublishSchedulerWorkflow404 | PublishSchedulerWorkflow405 | PublishSchedulerWorkflow500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishSchedulerWorkflow>>, TError,{id: number;data?: SchedulerVersionRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof publishSchedulerWorkflow>>, TError,{id: number;data?: SchedulerVersionRequest}, TContext> => {
 
@@ -897,12 +912,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PublishSchedulerWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof publishSchedulerWorkflow>>>
     export type PublishSchedulerWorkflowMutationBody = SchedulerVersionRequest | undefined
-    export type PublishSchedulerWorkflowMutationError = PublishSchedulerWorkflow400 | PublishSchedulerWorkflow404 | PublishSchedulerWorkflow500
+    export type PublishSchedulerWorkflowMutationError = PublishSchedulerWorkflow400 | PublishSchedulerWorkflow404 | PublishSchedulerWorkflow405 | PublishSchedulerWorkflow500
 
     /**
  * @summary 发布调度工作流版本
  */
-export const usePublishSchedulerWorkflow = <TError = PublishSchedulerWorkflow400 | PublishSchedulerWorkflow404 | PublishSchedulerWorkflow500,
+export const usePublishSchedulerWorkflow = <TError = PublishSchedulerWorkflow400 | PublishSchedulerWorkflow404 | PublishSchedulerWorkflow405 | PublishSchedulerWorkflow500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishSchedulerWorkflow>>, TError,{id: number;data?: SchedulerVersionRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof publishSchedulerWorkflow>>,
@@ -938,7 +953,7 @@ export const cancelSchedulerExecution = async (id: number, options?: RequestInit
 
 
 
-export const getCancelSchedulerExecutionMutationOptions = <TError = CancelSchedulerExecution400 | CancelSchedulerExecution404 | CancelSchedulerExecution500,
+export const getCancelSchedulerExecutionMutationOptions = <TError = CancelSchedulerExecution400 | CancelSchedulerExecution404 | CancelSchedulerExecution405 | CancelSchedulerExecution500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelSchedulerExecution>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof cancelSchedulerExecution>>, TError,{id: number}, TContext> => {
 
@@ -967,12 +982,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CancelSchedulerExecutionMutationResult = NonNullable<Awaited<ReturnType<typeof cancelSchedulerExecution>>>
 
-    export type CancelSchedulerExecutionMutationError = CancelSchedulerExecution400 | CancelSchedulerExecution404 | CancelSchedulerExecution500
+    export type CancelSchedulerExecutionMutationError = CancelSchedulerExecution400 | CancelSchedulerExecution404 | CancelSchedulerExecution405 | CancelSchedulerExecution500
 
     /**
  * @summary 取消调度运行实例
  */
-export const useCancelSchedulerExecution = <TError = CancelSchedulerExecution400 | CancelSchedulerExecution404 | CancelSchedulerExecution500,
+export const useCancelSchedulerExecution = <TError = CancelSchedulerExecution400 | CancelSchedulerExecution404 | CancelSchedulerExecution405 | CancelSchedulerExecution500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelSchedulerExecution>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof cancelSchedulerExecution>>,
@@ -1015,7 +1030,7 @@ export const getListSchedulerWorkflowVersionsQueryKey = (id: number,) => {
     }
 
 
-export const getListSchedulerWorkflowVersionsQueryOptions = <TData = Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError = ListSchedulerWorkflowVersions400 | ListSchedulerWorkflowVersions404 | ListSchedulerWorkflowVersions500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListSchedulerWorkflowVersionsQueryOptions = <TData = Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError = ListSchedulerWorkflowVersions400 | ListSchedulerWorkflowVersions404 | ListSchedulerWorkflowVersions405 | ListSchedulerWorkflowVersions500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1034,10 +1049,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListSchedulerWorkflowVersionsQueryResult = NonNullable<Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>>
-export type ListSchedulerWorkflowVersionsQueryError = ListSchedulerWorkflowVersions400 | ListSchedulerWorkflowVersions404 | ListSchedulerWorkflowVersions500
+export type ListSchedulerWorkflowVersionsQueryError = ListSchedulerWorkflowVersions400 | ListSchedulerWorkflowVersions404 | ListSchedulerWorkflowVersions405 | ListSchedulerWorkflowVersions500
 
 
-export function useListSchedulerWorkflowVersions<TData = Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError = ListSchedulerWorkflowVersions400 | ListSchedulerWorkflowVersions404 | ListSchedulerWorkflowVersions500>(
+export function useListSchedulerWorkflowVersions<TData = Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError = ListSchedulerWorkflowVersions400 | ListSchedulerWorkflowVersions404 | ListSchedulerWorkflowVersions405 | ListSchedulerWorkflowVersions500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>,
@@ -1047,7 +1062,7 @@ export function useListSchedulerWorkflowVersions<TData = Awaited<ReturnType<type
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSchedulerWorkflowVersions<TData = Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError = ListSchedulerWorkflowVersions400 | ListSchedulerWorkflowVersions404 | ListSchedulerWorkflowVersions500>(
+export function useListSchedulerWorkflowVersions<TData = Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError = ListSchedulerWorkflowVersions400 | ListSchedulerWorkflowVersions404 | ListSchedulerWorkflowVersions405 | ListSchedulerWorkflowVersions500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>,
@@ -1057,7 +1072,7 @@ export function useListSchedulerWorkflowVersions<TData = Awaited<ReturnType<type
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSchedulerWorkflowVersions<TData = Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError = ListSchedulerWorkflowVersions400 | ListSchedulerWorkflowVersions404 | ListSchedulerWorkflowVersions500>(
+export function useListSchedulerWorkflowVersions<TData = Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError = ListSchedulerWorkflowVersions400 | ListSchedulerWorkflowVersions404 | ListSchedulerWorkflowVersions405 | ListSchedulerWorkflowVersions500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1065,7 +1080,7 @@ export function useListSchedulerWorkflowVersions<TData = Awaited<ReturnType<type
  * @summary 查询调度工作流版本列表
  */
 
-export function useListSchedulerWorkflowVersions<TData = Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError = ListSchedulerWorkflowVersions400 | ListSchedulerWorkflowVersions404 | ListSchedulerWorkflowVersions500>(
+export function useListSchedulerWorkflowVersions<TData = Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError = ListSchedulerWorkflowVersions400 | ListSchedulerWorkflowVersions404 | ListSchedulerWorkflowVersions405 | ListSchedulerWorkflowVersions500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerWorkflowVersions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1122,7 +1137,7 @@ export const getListSchedulerExecutionsQueryKey = (params?: ListSchedulerExecuti
     }
 
 
-export const getListSchedulerExecutionsQueryOptions = <TData = Awaited<ReturnType<typeof listSchedulerExecutions>>, TError = ListSchedulerExecutions400 | ListSchedulerExecutions404 | ListSchedulerExecutions500>(params?: ListSchedulerExecutionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListSchedulerExecutionsQueryOptions = <TData = Awaited<ReturnType<typeof listSchedulerExecutions>>, TError = ListSchedulerExecutions400 | ListSchedulerExecutions404 | ListSchedulerExecutions405 | ListSchedulerExecutions500>(params?: ListSchedulerExecutionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1141,10 +1156,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListSchedulerExecutionsQueryResult = NonNullable<Awaited<ReturnType<typeof listSchedulerExecutions>>>
-export type ListSchedulerExecutionsQueryError = ListSchedulerExecutions400 | ListSchedulerExecutions404 | ListSchedulerExecutions500
+export type ListSchedulerExecutionsQueryError = ListSchedulerExecutions400 | ListSchedulerExecutions404 | ListSchedulerExecutions405 | ListSchedulerExecutions500
 
 
-export function useListSchedulerExecutions<TData = Awaited<ReturnType<typeof listSchedulerExecutions>>, TError = ListSchedulerExecutions400 | ListSchedulerExecutions404 | ListSchedulerExecutions500>(
+export function useListSchedulerExecutions<TData = Awaited<ReturnType<typeof listSchedulerExecutions>>, TError = ListSchedulerExecutions400 | ListSchedulerExecutions404 | ListSchedulerExecutions405 | ListSchedulerExecutions500>(
  params: undefined |  ListSchedulerExecutionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutions>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSchedulerExecutions>>,
@@ -1154,7 +1169,7 @@ export function useListSchedulerExecutions<TData = Awaited<ReturnType<typeof lis
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSchedulerExecutions<TData = Awaited<ReturnType<typeof listSchedulerExecutions>>, TError = ListSchedulerExecutions400 | ListSchedulerExecutions404 | ListSchedulerExecutions500>(
+export function useListSchedulerExecutions<TData = Awaited<ReturnType<typeof listSchedulerExecutions>>, TError = ListSchedulerExecutions400 | ListSchedulerExecutions404 | ListSchedulerExecutions405 | ListSchedulerExecutions500>(
  params?: ListSchedulerExecutionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutions>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSchedulerExecutions>>,
@@ -1164,7 +1179,7 @@ export function useListSchedulerExecutions<TData = Awaited<ReturnType<typeof lis
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSchedulerExecutions<TData = Awaited<ReturnType<typeof listSchedulerExecutions>>, TError = ListSchedulerExecutions400 | ListSchedulerExecutions404 | ListSchedulerExecutions500>(
+export function useListSchedulerExecutions<TData = Awaited<ReturnType<typeof listSchedulerExecutions>>, TError = ListSchedulerExecutions400 | ListSchedulerExecutions404 | ListSchedulerExecutions405 | ListSchedulerExecutions500>(
  params?: ListSchedulerExecutionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1172,7 +1187,7 @@ export function useListSchedulerExecutions<TData = Awaited<ReturnType<typeof lis
  * @summary 查询调度运行实例
  */
 
-export function useListSchedulerExecutions<TData = Awaited<ReturnType<typeof listSchedulerExecutions>>, TError = ListSchedulerExecutions400 | ListSchedulerExecutions404 | ListSchedulerExecutions500>(
+export function useListSchedulerExecutions<TData = Awaited<ReturnType<typeof listSchedulerExecutions>>, TError = ListSchedulerExecutions400 | ListSchedulerExecutions404 | ListSchedulerExecutions405 | ListSchedulerExecutions500>(
  params?: ListSchedulerExecutionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1222,7 +1237,7 @@ export const getListSchedulerNodeExecutionsQueryKey = (id: number,) => {
     }
 
 
-export const getListSchedulerNodeExecutionsQueryOptions = <TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions404 | ListSchedulerNodeExecutions500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListSchedulerNodeExecutionsQueryOptions = <TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions404 | ListSchedulerNodeExecutions405 | ListSchedulerNodeExecutions500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1241,10 +1256,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListSchedulerNodeExecutionsQueryResult = NonNullable<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>>
-export type ListSchedulerNodeExecutionsQueryError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions404 | ListSchedulerNodeExecutions500
+export type ListSchedulerNodeExecutionsQueryError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions404 | ListSchedulerNodeExecutions405 | ListSchedulerNodeExecutions500
 
 
-export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions404 | ListSchedulerNodeExecutions500>(
+export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions404 | ListSchedulerNodeExecutions405 | ListSchedulerNodeExecutions500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSchedulerNodeExecutions>>,
@@ -1254,7 +1269,7 @@ export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions404 | ListSchedulerNodeExecutions500>(
+export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions404 | ListSchedulerNodeExecutions405 | ListSchedulerNodeExecutions500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSchedulerNodeExecutions>>,
@@ -1264,7 +1279,7 @@ export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions404 | ListSchedulerNodeExecutions500>(
+export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions404 | ListSchedulerNodeExecutions405 | ListSchedulerNodeExecutions500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1272,7 +1287,7 @@ export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof
  * @summary 查询调度节点运行明细
  */
 
-export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions404 | ListSchedulerNodeExecutions500>(
+export function useListSchedulerNodeExecutions<TData = Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError = ListSchedulerNodeExecutions400 | ListSchedulerNodeExecutions404 | ListSchedulerNodeExecutions405 | ListSchedulerNodeExecutions500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerNodeExecutions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1322,7 +1337,7 @@ export const getListSchedulerExecutionLogsQueryKey = (id: number,) => {
     }
 
 
-export const getListSchedulerExecutionLogsQueryOptions = <TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs404 | ListSchedulerExecutionLogs500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListSchedulerExecutionLogsQueryOptions = <TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs404 | ListSchedulerExecutionLogs405 | ListSchedulerExecutionLogs500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1341,10 +1356,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListSchedulerExecutionLogsQueryResult = NonNullable<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>>
-export type ListSchedulerExecutionLogsQueryError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs404 | ListSchedulerExecutionLogs500
+export type ListSchedulerExecutionLogsQueryError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs404 | ListSchedulerExecutionLogs405 | ListSchedulerExecutionLogs500
 
 
-export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs404 | ListSchedulerExecutionLogs500>(
+export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs404 | ListSchedulerExecutionLogs405 | ListSchedulerExecutionLogs500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSchedulerExecutionLogs>>,
@@ -1354,7 +1369,7 @@ export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs404 | ListSchedulerExecutionLogs500>(
+export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs404 | ListSchedulerExecutionLogs405 | ListSchedulerExecutionLogs500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listSchedulerExecutionLogs>>,
@@ -1364,7 +1379,7 @@ export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof 
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs404 | ListSchedulerExecutionLogs500>(
+export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs404 | ListSchedulerExecutionLogs405 | ListSchedulerExecutionLogs500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1372,7 +1387,7 @@ export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof 
  * @summary 查询调度运行日志
  */
 
-export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs404 | ListSchedulerExecutionLogs500>(
+export function useListSchedulerExecutionLogs<TData = Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError = ListSchedulerExecutionLogs400 | ListSchedulerExecutionLogs404 | ListSchedulerExecutionLogs405 | ListSchedulerExecutionLogs500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSchedulerExecutionLogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

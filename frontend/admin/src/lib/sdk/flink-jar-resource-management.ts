@@ -28,27 +28,33 @@ import type {
   CreateFlinkJarResource200,
   CreateFlinkJarResource400,
   CreateFlinkJarResource404,
+  CreateFlinkJarResource405,
   CreateFlinkJarResource500,
   DeleteFlinkJarResource200,
   DeleteFlinkJarResource400,
   DeleteFlinkJarResource404,
+  DeleteFlinkJarResource405,
   DeleteFlinkJarResource500,
   FlinkJarResourceRequest,
   FlinkJarResourceResponse,
   GetFlinkJarResource400,
   GetFlinkJarResource404,
+  GetFlinkJarResource405,
   GetFlinkJarResource500,
   ListFlinkJarResources400,
   ListFlinkJarResources404,
+  ListFlinkJarResources405,
   ListFlinkJarResources500,
   ListFlinkJarResourcesParams,
   PageResponseFlinkJarResourceResponse,
   UpdateFlinkJarResource200,
   UpdateFlinkJarResource400,
   UpdateFlinkJarResource404,
+  UpdateFlinkJarResource405,
   UpdateFlinkJarResource500,
   UploadFlinkJarResource400,
   UploadFlinkJarResource404,
+  UploadFlinkJarResource405,
   UploadFlinkJarResource500,
   UploadFlinkJarResourceBody,
   UploadFlinkJarResourceParams
@@ -110,7 +116,7 @@ export const getGetFlinkJarResourceQueryKey = (id: number,) => {
     }
 
 
-export const getGetFlinkJarResourceQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkJarResource>>, TError = GetFlinkJarResource400 | GetFlinkJarResource404 | GetFlinkJarResource500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJarResource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetFlinkJarResourceQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkJarResource>>, TError = GetFlinkJarResource400 | GetFlinkJarResource404 | GetFlinkJarResource405 | GetFlinkJarResource500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJarResource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -129,10 +135,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetFlinkJarResourceQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkJarResource>>>
-export type GetFlinkJarResourceQueryError = GetFlinkJarResource400 | GetFlinkJarResource404 | GetFlinkJarResource500
+export type GetFlinkJarResourceQueryError = GetFlinkJarResource400 | GetFlinkJarResource404 | GetFlinkJarResource405 | GetFlinkJarResource500
 
 
-export function useGetFlinkJarResource<TData = Awaited<ReturnType<typeof getFlinkJarResource>>, TError = GetFlinkJarResource400 | GetFlinkJarResource404 | GetFlinkJarResource500>(
+export function useGetFlinkJarResource<TData = Awaited<ReturnType<typeof getFlinkJarResource>>, TError = GetFlinkJarResource400 | GetFlinkJarResource404 | GetFlinkJarResource405 | GetFlinkJarResource500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJarResource>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkJarResource>>,
@@ -142,7 +148,7 @@ export function useGetFlinkJarResource<TData = Awaited<ReturnType<typeof getFlin
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkJarResource<TData = Awaited<ReturnType<typeof getFlinkJarResource>>, TError = GetFlinkJarResource400 | GetFlinkJarResource404 | GetFlinkJarResource500>(
+export function useGetFlinkJarResource<TData = Awaited<ReturnType<typeof getFlinkJarResource>>, TError = GetFlinkJarResource400 | GetFlinkJarResource404 | GetFlinkJarResource405 | GetFlinkJarResource500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJarResource>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlinkJarResource>>,
@@ -152,7 +158,7 @@ export function useGetFlinkJarResource<TData = Awaited<ReturnType<typeof getFlin
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlinkJarResource<TData = Awaited<ReturnType<typeof getFlinkJarResource>>, TError = GetFlinkJarResource400 | GetFlinkJarResource404 | GetFlinkJarResource500>(
+export function useGetFlinkJarResource<TData = Awaited<ReturnType<typeof getFlinkJarResource>>, TError = GetFlinkJarResource400 | GetFlinkJarResource404 | GetFlinkJarResource405 | GetFlinkJarResource500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJarResource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -160,7 +166,7 @@ export function useGetFlinkJarResource<TData = Awaited<ReturnType<typeof getFlin
  * @summary 获取 Flink JAR 资源详情
  */
 
-export function useGetFlinkJarResource<TData = Awaited<ReturnType<typeof getFlinkJarResource>>, TError = GetFlinkJarResource400 | GetFlinkJarResource404 | GetFlinkJarResource500>(
+export function useGetFlinkJarResource<TData = Awaited<ReturnType<typeof getFlinkJarResource>>, TError = GetFlinkJarResource400 | GetFlinkJarResource404 | GetFlinkJarResource405 | GetFlinkJarResource500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJarResource>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -204,7 +210,7 @@ export const updateFlinkJarResource = async (id: number,
 
 
 
-export const getUpdateFlinkJarResourceMutationOptions = <TError = UpdateFlinkJarResource400 | UpdateFlinkJarResource404 | UpdateFlinkJarResource500,
+export const getUpdateFlinkJarResourceMutationOptions = <TError = UpdateFlinkJarResource400 | UpdateFlinkJarResource404 | UpdateFlinkJarResource405 | UpdateFlinkJarResource500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJarResource>>, TError,{id: number;data: FlinkJarResourceRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJarResource>>, TError,{id: number;data: FlinkJarResourceRequest}, TContext> => {
 
@@ -233,12 +239,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateFlinkJarResourceMutationResult = NonNullable<Awaited<ReturnType<typeof updateFlinkJarResource>>>
     export type UpdateFlinkJarResourceMutationBody = FlinkJarResourceRequest
-    export type UpdateFlinkJarResourceMutationError = UpdateFlinkJarResource400 | UpdateFlinkJarResource404 | UpdateFlinkJarResource500
+    export type UpdateFlinkJarResourceMutationError = UpdateFlinkJarResource400 | UpdateFlinkJarResource404 | UpdateFlinkJarResource405 | UpdateFlinkJarResource500
 
     /**
  * @summary 更新 Flink JAR 资源
  */
-export const useUpdateFlinkJarResource = <TError = UpdateFlinkJarResource400 | UpdateFlinkJarResource404 | UpdateFlinkJarResource500,
+export const useUpdateFlinkJarResource = <TError = UpdateFlinkJarResource400 | UpdateFlinkJarResource404 | UpdateFlinkJarResource405 | UpdateFlinkJarResource500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJarResource>>, TError,{id: number;data: FlinkJarResourceRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateFlinkJarResource>>,
@@ -274,7 +280,7 @@ export const deleteFlinkJarResource = async (id: number, options?: RequestInit):
 
 
 
-export const getDeleteFlinkJarResourceMutationOptions = <TError = DeleteFlinkJarResource400 | DeleteFlinkJarResource404 | DeleteFlinkJarResource500,
+export const getDeleteFlinkJarResourceMutationOptions = <TError = DeleteFlinkJarResource400 | DeleteFlinkJarResource404 | DeleteFlinkJarResource405 | DeleteFlinkJarResource500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJarResource>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJarResource>>, TError,{id: number}, TContext> => {
 
@@ -303,12 +309,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteFlinkJarResourceMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFlinkJarResource>>>
 
-    export type DeleteFlinkJarResourceMutationError = DeleteFlinkJarResource400 | DeleteFlinkJarResource404 | DeleteFlinkJarResource500
+    export type DeleteFlinkJarResourceMutationError = DeleteFlinkJarResource400 | DeleteFlinkJarResource404 | DeleteFlinkJarResource405 | DeleteFlinkJarResource500
 
     /**
  * @summary 删除 Flink JAR 资源
  */
-export const useDeleteFlinkJarResource = <TError = DeleteFlinkJarResource400 | DeleteFlinkJarResource404 | DeleteFlinkJarResource500,
+export const useDeleteFlinkJarResource = <TError = DeleteFlinkJarResource400 | DeleteFlinkJarResource404 | DeleteFlinkJarResource405 | DeleteFlinkJarResource500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJarResource>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteFlinkJarResource>>,
@@ -358,7 +364,7 @@ export const getListFlinkJarResourcesQueryKey = (params?: ListFlinkJarResourcesP
     }
 
 
-export const getListFlinkJarResourcesQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkJarResources>>, TError = ListFlinkJarResources400 | ListFlinkJarResources404 | ListFlinkJarResources500>(params?: ListFlinkJarResourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJarResources>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListFlinkJarResourcesQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkJarResources>>, TError = ListFlinkJarResources400 | ListFlinkJarResources404 | ListFlinkJarResources405 | ListFlinkJarResources500>(params?: ListFlinkJarResourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJarResources>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -377,10 +383,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListFlinkJarResourcesQueryResult = NonNullable<Awaited<ReturnType<typeof listFlinkJarResources>>>
-export type ListFlinkJarResourcesQueryError = ListFlinkJarResources400 | ListFlinkJarResources404 | ListFlinkJarResources500
+export type ListFlinkJarResourcesQueryError = ListFlinkJarResources400 | ListFlinkJarResources404 | ListFlinkJarResources405 | ListFlinkJarResources500
 
 
-export function useListFlinkJarResources<TData = Awaited<ReturnType<typeof listFlinkJarResources>>, TError = ListFlinkJarResources400 | ListFlinkJarResources404 | ListFlinkJarResources500>(
+export function useListFlinkJarResources<TData = Awaited<ReturnType<typeof listFlinkJarResources>>, TError = ListFlinkJarResources400 | ListFlinkJarResources404 | ListFlinkJarResources405 | ListFlinkJarResources500>(
  params: undefined |  ListFlinkJarResourcesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJarResources>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkJarResources>>,
@@ -390,7 +396,7 @@ export function useListFlinkJarResources<TData = Awaited<ReturnType<typeof listF
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlinkJarResources<TData = Awaited<ReturnType<typeof listFlinkJarResources>>, TError = ListFlinkJarResources400 | ListFlinkJarResources404 | ListFlinkJarResources500>(
+export function useListFlinkJarResources<TData = Awaited<ReturnType<typeof listFlinkJarResources>>, TError = ListFlinkJarResources400 | ListFlinkJarResources404 | ListFlinkJarResources405 | ListFlinkJarResources500>(
  params?: ListFlinkJarResourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJarResources>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlinkJarResources>>,
@@ -400,7 +406,7 @@ export function useListFlinkJarResources<TData = Awaited<ReturnType<typeof listF
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlinkJarResources<TData = Awaited<ReturnType<typeof listFlinkJarResources>>, TError = ListFlinkJarResources400 | ListFlinkJarResources404 | ListFlinkJarResources500>(
+export function useListFlinkJarResources<TData = Awaited<ReturnType<typeof listFlinkJarResources>>, TError = ListFlinkJarResources400 | ListFlinkJarResources404 | ListFlinkJarResources405 | ListFlinkJarResources500>(
  params?: ListFlinkJarResourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJarResources>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -408,7 +414,7 @@ export function useListFlinkJarResources<TData = Awaited<ReturnType<typeof listF
  * @summary 获取 Flink JAR 资源列表
  */
 
-export function useListFlinkJarResources<TData = Awaited<ReturnType<typeof listFlinkJarResources>>, TError = ListFlinkJarResources400 | ListFlinkJarResources404 | ListFlinkJarResources500>(
+export function useListFlinkJarResources<TData = Awaited<ReturnType<typeof listFlinkJarResources>>, TError = ListFlinkJarResources400 | ListFlinkJarResources404 | ListFlinkJarResources405 | ListFlinkJarResources500>(
  params?: ListFlinkJarResourcesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJarResources>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -451,7 +457,7 @@ export const createFlinkJarResource = async (flinkJarResourceRequest: FlinkJarRe
 
 
 
-export const getCreateFlinkJarResourceMutationOptions = <TError = CreateFlinkJarResource400 | CreateFlinkJarResource404 | CreateFlinkJarResource500,
+export const getCreateFlinkJarResourceMutationOptions = <TError = CreateFlinkJarResource400 | CreateFlinkJarResource404 | CreateFlinkJarResource405 | CreateFlinkJarResource500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkJarResource>>, TError,{data: FlinkJarResourceRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createFlinkJarResource>>, TError,{data: FlinkJarResourceRequest}, TContext> => {
 
@@ -480,12 +486,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateFlinkJarResourceMutationResult = NonNullable<Awaited<ReturnType<typeof createFlinkJarResource>>>
     export type CreateFlinkJarResourceMutationBody = FlinkJarResourceRequest
-    export type CreateFlinkJarResourceMutationError = CreateFlinkJarResource400 | CreateFlinkJarResource404 | CreateFlinkJarResource500
+    export type CreateFlinkJarResourceMutationError = CreateFlinkJarResource400 | CreateFlinkJarResource404 | CreateFlinkJarResource405 | CreateFlinkJarResource500
 
     /**
  * @summary 创建 Flink JAR 资源
  */
-export const useCreateFlinkJarResource = <TError = CreateFlinkJarResource400 | CreateFlinkJarResource404 | CreateFlinkJarResource500,
+export const useCreateFlinkJarResource = <TError = CreateFlinkJarResource400 | CreateFlinkJarResource404 | CreateFlinkJarResource405 | CreateFlinkJarResource500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlinkJarResource>>, TError,{data: FlinkJarResourceRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createFlinkJarResource>>,
@@ -533,7 +539,7 @@ if(uploadFlinkJarResourceBody?.file !== undefined) {
 
 
 
-export const getUploadFlinkJarResourceMutationOptions = <TError = UploadFlinkJarResource400 | UploadFlinkJarResource404 | UploadFlinkJarResource500,
+export const getUploadFlinkJarResourceMutationOptions = <TError = UploadFlinkJarResource400 | UploadFlinkJarResource404 | UploadFlinkJarResource405 | UploadFlinkJarResource500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadFlinkJarResource>>, TError,{data?: UploadFlinkJarResourceBody;params?: UploadFlinkJarResourceParams}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof uploadFlinkJarResource>>, TError,{data?: UploadFlinkJarResourceBody;params?: UploadFlinkJarResourceParams}, TContext> => {
 
@@ -562,12 +568,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UploadFlinkJarResourceMutationResult = NonNullable<Awaited<ReturnType<typeof uploadFlinkJarResource>>>
     export type UploadFlinkJarResourceMutationBody = UploadFlinkJarResourceBody | undefined
-    export type UploadFlinkJarResourceMutationError = UploadFlinkJarResource400 | UploadFlinkJarResource404 | UploadFlinkJarResource500
+    export type UploadFlinkJarResourceMutationError = UploadFlinkJarResource400 | UploadFlinkJarResource404 | UploadFlinkJarResource405 | UploadFlinkJarResource500
 
     /**
  * @summary 上传 Flink JAR 资源
  */
-export const useUploadFlinkJarResource = <TError = UploadFlinkJarResource400 | UploadFlinkJarResource404 | UploadFlinkJarResource500,
+export const useUploadFlinkJarResource = <TError = UploadFlinkJarResource400 | UploadFlinkJarResource404 | UploadFlinkJarResource405 | UploadFlinkJarResource500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadFlinkJarResource>>, TError,{data?: UploadFlinkJarResourceBody;params?: UploadFlinkJarResourceParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof uploadFlinkJarResource>>,

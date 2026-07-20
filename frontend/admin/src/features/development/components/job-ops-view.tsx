@@ -331,6 +331,7 @@ export function JobOpsView({
   onSavepoint,
   onSortChange,
   onStatusFilterChange,
+  onK8sStatusFilterChange,
   onTagKeywordChange,
   onUpdateJobTags,
   page,
@@ -348,6 +349,8 @@ export function JobOpsView({
   onModeFilterChange,
   statusFilterOptions,
   statusFilterValue,
+  k8sStatusFilterOptions,
+  k8sStatusFilterValue,
   tagKeyword,
   totalJobs,
   typeFilterOptions,
@@ -380,6 +383,7 @@ export function JobOpsView({
   onSavepoint: (job: FlinkJobResponse) => void;
   onSortChange: (field: OpsSortField) => void;
   onStatusFilterChange: (value: string) => void;
+  onK8sStatusFilterChange: (value: string) => void;
   onTagKeywordChange: (value: string) => void;
   onUpdateJobTags: (job: FlinkJobResponse, tags: string) => Promise<void>;
   page: number;
@@ -397,6 +401,8 @@ export function JobOpsView({
   onModeFilterChange: (value: string) => void;
   statusFilterOptions: OpsColumnFilterOption[];
   statusFilterValue: string;
+  k8sStatusFilterOptions: OpsColumnFilterOption[];
+  k8sStatusFilterValue: string;
   tagKeyword: string;
   totalJobs: number;
   typeFilterOptions: OpsColumnFilterOption[];
@@ -583,7 +589,14 @@ export function JobOpsView({
                   />
                 </th>
                 <th className="px-5 py-2 font-semibold">Flink 运行时</th>
-                <th className="px-5 py-2 font-semibold">K8s 状态</th>
+                <th className="px-5 py-2 font-semibold">
+                  <ColumnFilterHeader
+                    activeValue={k8sStatusFilterValue}
+                    label="K8s 状态"
+                    onChange={onK8sStatusFilterChange}
+                    options={k8sStatusFilterOptions}
+                  />
+                </th>
                 <th className="px-5 py-2 font-semibold">运行资源</th>
                 <th className="px-5 py-2 font-semibold">提交通道</th>
                 <th className="px-5 py-2 font-semibold">告警</th>

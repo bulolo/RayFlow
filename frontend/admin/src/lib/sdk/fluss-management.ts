@@ -28,24 +28,29 @@ import type {
   CreateFlussTopic200,
   CreateFlussTopic400,
   CreateFlussTopic404,
+  CreateFlussTopic405,
   CreateFlussTopic500,
   DeleteFlussTopic200,
   DeleteFlussTopic400,
   DeleteFlussTopic404,
+  DeleteFlussTopic405,
   DeleteFlussTopic500,
   FlussTopicRequest,
   FlussTopicResponse,
   GetFlussTopic400,
   GetFlussTopic404,
+  GetFlussTopic405,
   GetFlussTopic500,
   ListFlussTopics400,
   ListFlussTopics404,
+  ListFlussTopics405,
   ListFlussTopics500,
   ListFlussTopicsParams,
   PageResponseFlussTopicResponse,
   UpdateFlussTopic200,
   UpdateFlussTopic400,
   UpdateFlussTopic404,
+  UpdateFlussTopic405,
   UpdateFlussTopic500
 } from './sdk.schemas';
 
@@ -105,7 +110,7 @@ export const getGetFlussTopicQueryKey = (id: number,) => {
     }
 
 
-export const getGetFlussTopicQueryOptions = <TData = Awaited<ReturnType<typeof getFlussTopic>>, TError = GetFlussTopic400 | GetFlussTopic404 | GetFlussTopic500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussTopic>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetFlussTopicQueryOptions = <TData = Awaited<ReturnType<typeof getFlussTopic>>, TError = GetFlussTopic400 | GetFlussTopic404 | GetFlussTopic405 | GetFlussTopic500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussTopic>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -124,10 +129,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetFlussTopicQueryResult = NonNullable<Awaited<ReturnType<typeof getFlussTopic>>>
-export type GetFlussTopicQueryError = GetFlussTopic400 | GetFlussTopic404 | GetFlussTopic500
+export type GetFlussTopicQueryError = GetFlussTopic400 | GetFlussTopic404 | GetFlussTopic405 | GetFlussTopic500
 
 
-export function useGetFlussTopic<TData = Awaited<ReturnType<typeof getFlussTopic>>, TError = GetFlussTopic400 | GetFlussTopic404 | GetFlussTopic500>(
+export function useGetFlussTopic<TData = Awaited<ReturnType<typeof getFlussTopic>>, TError = GetFlussTopic400 | GetFlussTopic404 | GetFlussTopic405 | GetFlussTopic500>(
  id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussTopic>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlussTopic>>,
@@ -137,7 +142,7 @@ export function useGetFlussTopic<TData = Awaited<ReturnType<typeof getFlussTopic
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlussTopic<TData = Awaited<ReturnType<typeof getFlussTopic>>, TError = GetFlussTopic400 | GetFlussTopic404 | GetFlussTopic500>(
+export function useGetFlussTopic<TData = Awaited<ReturnType<typeof getFlussTopic>>, TError = GetFlussTopic400 | GetFlussTopic404 | GetFlussTopic405 | GetFlussTopic500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussTopic>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getFlussTopic>>,
@@ -147,7 +152,7 @@ export function useGetFlussTopic<TData = Awaited<ReturnType<typeof getFlussTopic
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetFlussTopic<TData = Awaited<ReturnType<typeof getFlussTopic>>, TError = GetFlussTopic400 | GetFlussTopic404 | GetFlussTopic500>(
+export function useGetFlussTopic<TData = Awaited<ReturnType<typeof getFlussTopic>>, TError = GetFlussTopic400 | GetFlussTopic404 | GetFlussTopic405 | GetFlussTopic500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussTopic>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -155,7 +160,7 @@ export function useGetFlussTopic<TData = Awaited<ReturnType<typeof getFlussTopic
  * @summary 获取 Topic 详情
  */
 
-export function useGetFlussTopic<TData = Awaited<ReturnType<typeof getFlussTopic>>, TError = GetFlussTopic400 | GetFlussTopic404 | GetFlussTopic500>(
+export function useGetFlussTopic<TData = Awaited<ReturnType<typeof getFlussTopic>>, TError = GetFlussTopic400 | GetFlussTopic404 | GetFlussTopic405 | GetFlussTopic500>(
  id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussTopic>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -199,7 +204,7 @@ export const updateFlussTopic = async (id: number,
 
 
 
-export const getUpdateFlussTopicMutationOptions = <TError = UpdateFlussTopic400 | UpdateFlussTopic404 | UpdateFlussTopic500,
+export const getUpdateFlussTopicMutationOptions = <TError = UpdateFlussTopic400 | UpdateFlussTopic404 | UpdateFlussTopic405 | UpdateFlussTopic500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlussTopic>>, TError,{id: number;data: FlussTopicRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateFlussTopic>>, TError,{id: number;data: FlussTopicRequest}, TContext> => {
 
@@ -228,12 +233,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateFlussTopicMutationResult = NonNullable<Awaited<ReturnType<typeof updateFlussTopic>>>
     export type UpdateFlussTopicMutationBody = FlussTopicRequest
-    export type UpdateFlussTopicMutationError = UpdateFlussTopic400 | UpdateFlussTopic404 | UpdateFlussTopic500
+    export type UpdateFlussTopicMutationError = UpdateFlussTopic400 | UpdateFlussTopic404 | UpdateFlussTopic405 | UpdateFlussTopic500
 
     /**
  * @summary 更新 Topic
  */
-export const useUpdateFlussTopic = <TError = UpdateFlussTopic400 | UpdateFlussTopic404 | UpdateFlussTopic500,
+export const useUpdateFlussTopic = <TError = UpdateFlussTopic400 | UpdateFlussTopic404 | UpdateFlussTopic405 | UpdateFlussTopic500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlussTopic>>, TError,{id: number;data: FlussTopicRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateFlussTopic>>,
@@ -269,7 +274,7 @@ export const deleteFlussTopic = async (id: number, options?: RequestInit): Promi
 
 
 
-export const getDeleteFlussTopicMutationOptions = <TError = DeleteFlussTopic400 | DeleteFlussTopic404 | DeleteFlussTopic500,
+export const getDeleteFlussTopicMutationOptions = <TError = DeleteFlussTopic400 | DeleteFlussTopic404 | DeleteFlussTopic405 | DeleteFlussTopic500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlussTopic>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteFlussTopic>>, TError,{id: number}, TContext> => {
 
@@ -298,12 +303,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteFlussTopicMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFlussTopic>>>
 
-    export type DeleteFlussTopicMutationError = DeleteFlussTopic400 | DeleteFlussTopic404 | DeleteFlussTopic500
+    export type DeleteFlussTopicMutationError = DeleteFlussTopic400 | DeleteFlussTopic404 | DeleteFlussTopic405 | DeleteFlussTopic500
 
     /**
  * @summary 删除 Topic
  */
-export const useDeleteFlussTopic = <TError = DeleteFlussTopic400 | DeleteFlussTopic404 | DeleteFlussTopic500,
+export const useDeleteFlussTopic = <TError = DeleteFlussTopic400 | DeleteFlussTopic404 | DeleteFlussTopic405 | DeleteFlussTopic500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlussTopic>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteFlussTopic>>,
@@ -353,7 +358,7 @@ export const getListFlussTopicsQueryKey = (params?: ListFlussTopicsParams,) => {
     }
 
 
-export const getListFlussTopicsQueryOptions = <TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics404 | ListFlussTopics500>(params?: ListFlussTopicsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListFlussTopicsQueryOptions = <TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics404 | ListFlussTopics405 | ListFlussTopics500>(params?: ListFlussTopicsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -372,10 +377,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListFlussTopicsQueryResult = NonNullable<Awaited<ReturnType<typeof listFlussTopics>>>
-export type ListFlussTopicsQueryError = ListFlussTopics400 | ListFlussTopics404 | ListFlussTopics500
+export type ListFlussTopicsQueryError = ListFlussTopics400 | ListFlussTopics404 | ListFlussTopics405 | ListFlussTopics500
 
 
-export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics404 | ListFlussTopics500>(
+export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics404 | ListFlussTopics405 | ListFlussTopics500>(
  params: undefined |  ListFlussTopicsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlussTopics>>,
@@ -385,7 +390,7 @@ export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTo
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics404 | ListFlussTopics500>(
+export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics404 | ListFlussTopics405 | ListFlussTopics500>(
  params?: ListFlussTopicsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listFlussTopics>>,
@@ -395,7 +400,7 @@ export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTo
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics404 | ListFlussTopics500>(
+export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics404 | ListFlussTopics405 | ListFlussTopics500>(
  params?: ListFlussTopicsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -403,7 +408,7 @@ export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTo
  * @summary 获取 Topic 列表
  */
 
-export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics404 | ListFlussTopics500>(
+export function useListFlussTopics<TData = Awaited<ReturnType<typeof listFlussTopics>>, TError = ListFlussTopics400 | ListFlussTopics404 | ListFlussTopics405 | ListFlussTopics500>(
  params?: ListFlussTopicsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlussTopics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -446,7 +451,7 @@ export const createFlussTopic = async (flussTopicRequest: FlussTopicRequest, opt
 
 
 
-export const getCreateFlussTopicMutationOptions = <TError = CreateFlussTopic400 | CreateFlussTopic404 | CreateFlussTopic500,
+export const getCreateFlussTopicMutationOptions = <TError = CreateFlussTopic400 | CreateFlussTopic404 | CreateFlussTopic405 | CreateFlussTopic500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlussTopic>>, TError,{data: FlussTopicRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createFlussTopic>>, TError,{data: FlussTopicRequest}, TContext> => {
 
@@ -475,12 +480,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateFlussTopicMutationResult = NonNullable<Awaited<ReturnType<typeof createFlussTopic>>>
     export type CreateFlussTopicMutationBody = FlussTopicRequest
-    export type CreateFlussTopicMutationError = CreateFlussTopic400 | CreateFlussTopic404 | CreateFlussTopic500
+    export type CreateFlussTopicMutationError = CreateFlussTopic400 | CreateFlussTopic404 | CreateFlussTopic405 | CreateFlussTopic500
 
     /**
  * @summary 创建 Topic
  */
-export const useCreateFlussTopic = <TError = CreateFlussTopic400 | CreateFlussTopic404 | CreateFlussTopic500,
+export const useCreateFlussTopic = <TError = CreateFlussTopic400 | CreateFlussTopic404 | CreateFlussTopic405 | CreateFlussTopic500,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFlussTopic>>, TError,{data: FlussTopicRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createFlussTopic>>,
