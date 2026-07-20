@@ -487,10 +487,6 @@ export function DebeziumConnectorsPanel() {
                 维护 CDC 作业配置，提交时选择目标 Kafka Connect / Debezium Connect；连接器服务可查看并管理已部署任务。
               </p>
             </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <Button size="sm" variant="primary" onClick={openCreateJob}>添加 CDC 作业</Button>
-              <Button size="sm" onClick={openCreateConnector}>添加连接器服务</Button>
-            </div>
           </div>
           <div className="mt-5 grid gap-3 md:grid-cols-4">
             <SummaryCard label="作业模板" value={jobRows.length} hint={`${activeJobCount} 个启用`} />
@@ -534,6 +530,7 @@ export function DebeziumConnectorsPanel() {
               />
               <div className="flex flex-wrap items-center gap-2">
                 {!connectorRows.length ? <div className="text-xs font-semibold text-amber-700">还没有连接器服务，作业可维护但暂不能提交。</div> : null}
+                <Button size="sm" variant="primary" onClick={openCreateJob}>添加 CDC 作业</Button>
                 <Button size="sm" disabled={saving || !connectorRows.length || !jobRows.length} onClick={() => void handleSyncAllJobDeploymentStatus()}>
                   <RefreshCw className="mr-1 h-3.5 w-3.5" />
                   一键同步状态
@@ -596,7 +593,7 @@ export function DebeziumConnectorsPanel() {
           </div>
         ) : (
           <div className="min-w-0">
-            <div className="border-b border-border-subtle p-4">
+            <div className="flex flex-col gap-3 border-b border-border-subtle p-4 md:flex-row md:items-center md:justify-between">
               <SearchInput
                 onChange={(value) => {
                   setConnectorKeyword(value);
@@ -605,6 +602,7 @@ export function DebeziumConnectorsPanel() {
                 placeholder="搜索连接器服务名称、地址或描述"
                 value={connectorKeyword}
               />
+              <Button size="sm" variant="primary" onClick={openCreateConnector}>添加连接器服务</Button>
             </div>
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_minmax(0,0.7fr)_13rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
               <span>名称</span>
