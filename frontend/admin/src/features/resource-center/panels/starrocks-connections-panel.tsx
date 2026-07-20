@@ -455,9 +455,7 @@ export function StarRocksConnectionsPanel() {
         <div className="flex flex-col gap-2 border-b border-border-subtle bg-slate-50/70 px-5 py-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
             <ConnectionStatusBadge status={connectionStatusLabel(detailConnection?.status)} />
-            <span className="min-w-0 truncate">{detailConnection ? `${detailConnection.feAddress ?? '-'}:${detailConnection.queryPort ?? 9030}` : '未选择连接'}</span>
-            <span className="text-slate-300">/</span>
-            <span className="min-w-0 truncate">默认库 {detailConnection?.defaultDatabase ?? '-'}</span>
+            <span className="min-w-0 truncate">{detailConnection?.connectionName ?? '未选择连接'}</span>
           </div>
           <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-1">
             <StarRocksCompactTabButton
