@@ -155,11 +155,13 @@ class StreamParkFlinkJobMigrationServiceTest {
         StreamParkFlinkJobMigrationService.applyK8sResourceOverrides(job, Map.of(
                 "jobmanager.memory.process.size", "2048m",
                 "kubernetes.jobmanager.cpu.amount", "0.5",
+                "taskmanager.memory.process.size", "2gb",
                 "taskmanager.numberOfTaskSlots", 4,
                 "parallelism.default", 3));
 
-        assertEquals("2048m", job.getJobManagerMemory());
+        assertEquals("2048Mi", job.getJobManagerMemory());
         assertEquals(0.5, job.getJobManagerCpu());
+        assertEquals("2Gi", job.getTaskManagerMemory());
         assertEquals(4, job.getTaskSlots());
         assertEquals(3, job.getParallelism());
         assertThrows(BusinessException.class,

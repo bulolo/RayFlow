@@ -1135,10 +1135,42 @@ def positive_integer(value: Any) -> int | None:
     return int(parsed) if parsed is not None and parsed.is_integer() else None
 
 
+def normalize_kubernetes_memory(value: Any) -> str | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)([a-zA-Z]*)", raw)
+    if not match:
+        return None
+    amount = float(match.group(1))
+    unit = match.group(2).lower()
+    if amount <= 0:
+        return None
+    if unit in {"", "m", "mb", "mi", "mib"}:
+        if not amount.is_integer():
+            return None
+        return f"{int(amount)}Mi"
+    if unit in {"g", "gb"}:
+        if amount.is_integer():
+            return f"{int(amount)}Gi"
+        mib = amount * 1024
+        return f"{int(mib)}Mi" if mib.is_integer() else None
+    if unit in {"gi", "gib"}:
+        if amount.is_integer():
+            return f"{int(amount)}Gi"
+        mib = amount * 1024
+        return f"{int(mib)}Mi" if mib.is_integer() else None
+    if unit in {"k", "kb", "ki", "kib"}:
+        return f"{int(amount)}Ki" if amount.is_integer() else None
+    if unit in {"t", "tb", "ti", "tib"}:
+        return f"{int(amount)}Ti" if amount.is_integer() else None
+    return None
+
+
 def k8s_resource_overrides(job: SourceJob) -> dict[str, Any]:
     config = merged_streampark_flink_config(job)
-    job_manager_memory = str(config.get("jobmanager.memory.process.size", "")).strip() or None
-    task_manager_memory = str(config.get("taskmanager.memory.process.size", "")).strip() or None
+    job_manager_memory = normalize_kubernetes_memory(config.get("jobmanager.memory.process.size"))
+    task_manager_memory = normalize_kubernetes_memory(config.get("taskmanager.memory.process.size"))
     overrides = {
         "job_manager_memory": job_manager_memory,
         "job_manager_cpu": positive_number(config.get("kubernetes.jobmanager.cpu.amount")),

@@ -75,6 +75,31 @@ function nonBlankText(value: unknown): string | undefined {
   return parsed || undefined;
 }
 
+function normalizeKubernetesMemory(value: unknown): string | undefined {
+  const raw = nonBlankText(value);
+  if (!raw) return undefined;
+  const match = /^(\d+(?:\.\d+)?)([a-zA-Z]*)$/.exec(raw);
+  if (!match) return undefined;
+  const amount = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  if (!Number.isFinite(amount) || amount <= 0) return undefined;
+  if (['', 'm', 'mb', 'mi', 'mib'].includes(unit)) {
+    return Number.isInteger(amount) ? `${amount}Mi` : undefined;
+  }
+  if (['g', 'gb', 'gi', 'gib'].includes(unit)) {
+    if (Number.isInteger(amount)) return `${amount}Gi`;
+    const mib = amount * 1024;
+    return Number.isInteger(mib) ? `${mib}Mi` : undefined;
+  }
+  if (['k', 'kb', 'ki', 'kib'].includes(unit)) {
+    return Number.isInteger(amount) ? `${amount}Ki` : undefined;
+  }
+  if (['t', 'tb', 'ti', 'tib'].includes(unit)) {
+    return Number.isInteger(amount) ? `${amount}Ti` : undefined;
+  }
+  return undefined;
+}
+
 export function migrateK8sResourceFlinkConfig(draft: FlinkJobRequest): {
   draft: FlinkJobRequest;
   invalidKeys: K8sResourceFlinkConfigKey[];
@@ -102,7 +127,7 @@ export function migrateK8sResourceFlinkConfig(draft: FlinkJobRequest): {
   }
 
   migrate('jobmanager.memory.process.size', (value) => {
-    const parsed = nonBlankText(value);
+    const parsed = normalizeKubernetesMemory(value);
     if (!parsed) return false;
     nextDraft.jobManagerMemory = parsed;
     return true;
@@ -114,7 +139,7 @@ export function migrateK8sResourceFlinkConfig(draft: FlinkJobRequest): {
     return true;
   });
   migrate('taskmanager.memory.process.size', (value) => {
-    const parsed = nonBlankText(value);
+    const parsed = normalizeKubernetesMemory(value);
     if (!parsed) return false;
     nextDraft.taskManagerMemory = parsed;
     return true;
