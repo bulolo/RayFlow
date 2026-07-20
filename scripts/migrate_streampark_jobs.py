@@ -28,6 +28,7 @@ RUNTIME_MANIFEST_PATH = (
     ROOT_DIR / "backend" / "rayflow-server" / "src" / "main" / "resources"
     / "flink-runtime-manifest.properties"
 )
+DEFAULT_LAKE_WEB_ENV_FILE = ROOT_DIR.parent / "lake-web" / "backend" / ".env"
 
 
 def load_runtime_manifest() -> dict[str, str]:
@@ -48,6 +49,7 @@ DEFAULT_STREAMPARK_PORT = "3306"
 DEFAULT_STREAMPARK_USER = "root"
 DEFAULT_STREAMPARK_PASSWORD = "@dakewe2022"
 DEFAULT_STREAMPARK_DATABASE = "streampark"
+_streampark_source_config: dict[str, str] | None = None
 WAREHOUSE_LAYERS = ("cdc", "ods", "dim", "dwd", "dws", "dwm", "ads")
 IGNORED_FLINK_CONFIG_KEYS = {
     "kubernetes.service-account",
@@ -270,24 +272,97 @@ def is_dry_run() -> bool:
     return os.getenv("DRY_RUN", "0").lower() not in {"0", "false", "no"}
 
 
+def read_env_file(path: Path) -> dict[str, str]:
+    if not path.exists():
+        return {}
+    values: dict[str, str] = {}
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        values[key.strip()] = value.strip().strip('"').strip("'")
+    return values
+
+
+def streampark_source_config() -> dict[str, str]:
+    global _streampark_source_config
+    if _streampark_source_config is not None:
+        return _streampark_source_config
+    source_env = os.getenv("STREAMPARK_SOURCE_ENV", "").strip().upper()
+    if not source_env:
+        _streampark_source_config = {}
+        return _streampark_source_config
+    env_file = Path(os.environ.get("LAKE_WEB_ENV_FILE", str(DEFAULT_LAKE_WEB_ENV_FILE)))
+    settings = read_env_file(env_file)
+    required = ["MYSQL_HOST", "MYSQL_PORT", "MYSQL_USER", "MYSQL_PASSWORD", "MYSQL_DB"]
+    if not all(settings.get(key) for key in required):
+        raise SystemExit("Missing lake-web MySQL settings for STREAMPARK_SOURCE_ENV migration")
+    query = (
+        "SELECT config FROM cluster_configs "
+        f"WHERE env = {sql_literal(source_env)} AND type = 'streampark' "
+        "ORDER BY id DESC LIMIT 1"
+    )
+    command = [
+        env("MYSQL_BIN", "mysql"),
+        "--batch",
+        "--raw",
+        "--skip-column-names",
+        "-h",
+        settings["MYSQL_HOST"],
+        "-P",
+        settings["MYSQL_PORT"],
+        "-u",
+        settings["MYSQL_USER"],
+        settings["MYSQL_DB"],
+        "-e",
+        query,
+    ]
+    mysql_env = os.environ.copy()
+    mysql_env["MYSQL_PWD"] = settings["MYSQL_PASSWORD"]
+    result = subprocess.run(command, text=True, capture_output=True, cwd=ROOT_DIR, env=mysql_env, check=False)
+    if result.returncode != 0:
+        raise SystemExit("Failed to read lake-web StreamPark source config")
+    raw_config = result.stdout.strip()
+    if not raw_config:
+        raise SystemExit(f"lake-web StreamPark source config not found: {source_env}")
+    data = json.loads(raw_config)
+    _streampark_source_config = {
+        "host": str(data.get("host") or ""),
+        "port": str(data.get("port") or ""),
+        "user": str(data.get("username") or data.get("user") or ""),
+        "password": str(data.get("password") or ""),
+        "database": str(data.get("database") or ""),
+    }
+    return _streampark_source_config
+
+
+def streampark_setting(env_name: str, config_key: str, default: str) -> str:
+    explicit = os.getenv(env_name)
+    if explicit:
+        return explicit
+    config = streampark_source_config()
+    return config.get(config_key) or default
+
+
 def mysql_query(sql: str) -> list[dict[str, str]]:
     command = [
         env("MYSQL_BIN", "mysql"),
         "-h",
-        env("STREAMPARK_HOST", DEFAULT_STREAMPARK_HOST),
+        streampark_setting("STREAMPARK_HOST", "host", DEFAULT_STREAMPARK_HOST),
         "-P",
-        env("STREAMPARK_PORT", DEFAULT_STREAMPARK_PORT),
+        streampark_setting("STREAMPARK_PORT", "port", DEFAULT_STREAMPARK_PORT),
         "-u",
-        env("STREAMPARK_USER", DEFAULT_STREAMPARK_USER),
+        streampark_setting("STREAMPARK_USER", "user", DEFAULT_STREAMPARK_USER),
         "--batch",
         "--raw",
         "--default-character-set=utf8mb4",
-        env("STREAMPARK_DATABASE", DEFAULT_STREAMPARK_DATABASE),
+        streampark_setting("STREAMPARK_DATABASE", "database", DEFAULT_STREAMPARK_DATABASE),
         "-e",
         sql,
     ]
     mysql_env = os.environ.copy()
-    mysql_env["MYSQL_PWD"] = env("STREAMPARK_PASSWORD", DEFAULT_STREAMPARK_PASSWORD)
+    mysql_env["MYSQL_PWD"] = streampark_setting("STREAMPARK_PASSWORD", "password", DEFAULT_STREAMPARK_PASSWORD)
     result = subprocess.run(
         command,
         text=True,
