@@ -22,7 +22,7 @@ export function ResourceConnectionTabs({
   onTabChange: (tab: ConnectionTab) => void;
 }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden border border-border/50 bg-white px-6 py-5 lg:px-8">
+    <div className="flex flex-1 flex-col border border-border/50 bg-white px-6 py-5 lg:px-8">
       <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-border-subtle pt-1 px-1 pb-3">
         {resourceTabs.map((tab) => {
           const Icon = tab.icon;
@@ -44,7 +44,7 @@ export function ResourceConnectionTabs({
         })}
       </div>
 
-      <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto pt-5">{children}</div>
+      <div className="flex-1 pt-5">{children}</div>
     </div>
   );
 }
