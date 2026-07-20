@@ -29,6 +29,13 @@ RUNTIME_MANIFEST_PATH = (
     / "flink-runtime-manifest.properties"
 )
 DEFAULT_LAKE_WEB_ENV_FILE = ROOT_DIR.parent / "lake-web" / "backend" / ".env"
+DEFAULT_LAKE_WEB_MYSQL_SETTINGS = {
+    "MYSQL_HOST": "192.168.103.113",
+    "MYSQL_PORT": "3306",
+    "MYSQL_USER": "root",
+    "MYSQL_PASSWORD": "@dakewe2022",
+    "MYSQL_DB": "lake_web",
+}
 
 
 def load_runtime_manifest() -> dict[str, str]:
@@ -302,12 +309,20 @@ def read_env_file(path: Path) -> dict[str, str]:
     return values
 
 
+def lake_web_mysql_settings() -> dict[str, str]:
+    env_file = Path(os.environ.get("LAKE_WEB_ENV_FILE", str(DEFAULT_LAKE_WEB_ENV_FILE)))
+    file_settings = read_env_file(env_file)
+    return {
+        key: os.getenv(key) or file_settings.get(key) or DEFAULT_LAKE_WEB_MYSQL_SETTINGS[key]
+        for key in DEFAULT_LAKE_WEB_MYSQL_SETTINGS
+    }
+
+
 def lake_web_cluster_config(source_env: str, config_type: str) -> dict[str, str]:
     cache_key = (source_env, config_type)
     if cache_key in _lake_web_cluster_configs:
         return _lake_web_cluster_configs[cache_key]
-    env_file = Path(os.environ.get("LAKE_WEB_ENV_FILE", str(DEFAULT_LAKE_WEB_ENV_FILE)))
-    settings = read_env_file(env_file)
+    settings = lake_web_mysql_settings()
     required = ["MYSQL_HOST", "MYSQL_PORT", "MYSQL_USER", "MYSQL_PASSWORD", "MYSQL_DB"]
     if not all(settings.get(key) for key in required):
         raise SystemExit(f"Missing lake-web MySQL settings for {config_type} source migration")

@@ -18,6 +18,13 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ENV_FILE = ROOT.parent / "lake-web" / "backend" / ".env"
+DEFAULT_LAKE_WEB_MYSQL_SETTINGS = {
+    "MYSQL_HOST": "192.168.103.113",
+    "MYSQL_PORT": "3306",
+    "MYSQL_USER": "root",
+    "MYSQL_PASSWORD": "@dakewe2022",
+    "MYSQL_DB": "lake_web",
+}
 DEFAULT_CONNECTOR_CLASS = "io.debezium.connector.sqlserver.SqlServerConnector"
 TARGET_ENV = os.environ.get("LAKE_WEB_TARGET_ENV", "TEST").strip().upper() or "TEST"
 TARGET_TENANT_SLUG = os.environ.get("RAYFLOW_TARGET_TENANT_SLUG", "dev").strip() or "dev"
@@ -35,6 +42,15 @@ def read_env(path: Path) -> dict[str, str]:
         key, value = line.split("=", 1)
         values[key.strip()] = value.strip().strip('"').strip("'")
     return values
+
+
+def lake_web_mysql_settings() -> dict[str, str]:
+    env_file = Path(os.environ.get("LAKE_WEB_ENV_FILE", str(DEFAULT_ENV_FILE)))
+    file_settings = read_env(env_file)
+    return {
+        key: os.getenv(key) or file_settings.get(key) or DEFAULT_LAKE_WEB_MYSQL_SETTINGS[key]
+        for key in DEFAULT_LAKE_WEB_MYSQL_SETTINGS
+    }
 
 
 def sql_literal(value: object) -> str:
@@ -84,12 +100,7 @@ def config_from(payload: dict[str, Any], fallback_name: str, connector_class: st
 
 
 def main() -> int:
-    env_file = Path(os.environ.get("LAKE_WEB_ENV_FILE", str(DEFAULT_ENV_FILE)))
-    settings = read_env(env_file)
-    required = ["MYSQL_HOST", "MYSQL_PORT", "MYSQL_USER", "MYSQL_PASSWORD", "MYSQL_DB"]
-    if not all(settings.get(key) for key in required):
-        print("-- lake-web Debezium deployment migration skipped: lake-web backend .env not found or incomplete")
-        return 0
+    settings = lake_web_mysql_settings()
 
     query = r"""
 SELECT
