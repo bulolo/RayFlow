@@ -326,11 +326,11 @@ export function DebeziumConnectorsPanel() {
   async function handleCreateJob() {
     try {
       await createJob.mutateAsync(normalizeDebeziumCdcJobForm(jobForm));
-      toast.success(`CDC 作业「${jobForm.jobName}」已添加`);
+      toast.success(`部署作业「${jobForm.jobName}」已添加`);
       setJobCreateOpen(false);
       await jobs.refetch();
     } catch (error) {
-      toast.error(getErrorMessage(error, '添加 CDC 作业失败'));
+      toast.error(getErrorMessage(error, '添加部署作业失败'));
     }
   }
 
@@ -338,11 +338,11 @@ export function DebeziumConnectorsPanel() {
     if (!editingJob?.id) return;
     try {
       await updateJob.mutateAsync({ id: editingJob.id, data: normalizeDebeziumCdcJobForm(jobForm) });
-      toast.success(`CDC 作业「${jobForm.jobName}」已更新`);
+      toast.success(`部署作业「${jobForm.jobName}」已更新`);
       setEditingJob(null);
       await jobs.refetch();
     } catch (error) {
-      toast.error(getErrorMessage(error, '更新 CDC 作业失败'));
+      toast.error(getErrorMessage(error, '更新部署作业失败'));
     }
   }
 
@@ -350,11 +350,11 @@ export function DebeziumConnectorsPanel() {
     if (!pendingDeleteJob?.id) return;
     try {
       await deleteJob.mutateAsync(pendingDeleteJob.id);
-      toast.success(`CDC 作业「${pendingDeleteJob.jobName}」已删除`);
+      toast.success(`部署作业「${pendingDeleteJob.jobName}」已删除`);
       setPendingDeleteJob(null);
       await jobs.refetch();
     } catch (error) {
-      toast.error(getErrorMessage(error, '删除 CDC 作业失败'));
+      toast.error(getErrorMessage(error, '删除部署作业失败'));
     }
   }
 
@@ -387,14 +387,14 @@ export function DebeziumConnectorsPanel() {
       const ok = await deployJob.mutateAsync({ jobId, connectorId });
       await jobs.refetch();
       if (ok) {
-        toast.success(`CDC 作业「${pendingDeployJob?.jobName ?? ''}」已部署到 ${connector?.connectorName ?? 'Kafka Connect'}`);
+        toast.success(`部署作业「${pendingDeployJob?.jobName ?? ''}」已部署到 ${connector?.connectorName ?? 'Kafka Connect'}`);
         setPendingDeployJob(null);
         return;
       }
-      toast.error(`CDC 作业「${pendingDeployJob?.jobName ?? ''}」部署失败`);
+      toast.error(`部署作业「${pendingDeployJob?.jobName ?? ''}」部署失败`);
     } catch (error) {
       await jobs.refetch();
-      toast.error(getErrorMessage(error, '部署 CDC 作业失败'));
+      toast.error(getErrorMessage(error, '部署作业失败'));
     }
   }
 
@@ -407,14 +407,14 @@ export function DebeziumConnectorsPanel() {
       const ok = await uninstallJob.mutateAsync({ jobId, connectorId });
       await jobs.refetch();
       if (ok) {
-        toast.success(`CDC 作业「${pendingUninstallJob?.jobName ?? ''}」已从 ${deployment?.connectorName ?? deployment?.connectUrl ?? 'Debezium Connect'} 卸载`);
+        toast.success(`部署作业「${pendingUninstallJob?.jobName ?? ''}」已从 ${deployment?.connectorName ?? deployment?.connectUrl ?? 'Debezium Connect'} 卸载`);
         setPendingUninstallJob(null);
         return;
       }
-      toast.error(`CDC 作业「${pendingUninstallJob?.jobName ?? ''}」卸载失败`);
+      toast.error(`部署作业「${pendingUninstallJob?.jobName ?? ''}」卸载失败`);
     } catch (error) {
       await jobs.refetch();
-      toast.error(getErrorMessage(error, '卸载 CDC 作业部署失败'));
+      toast.error(getErrorMessage(error, '卸载部署作业失败'));
     }
   }
 
@@ -423,9 +423,9 @@ export function DebeziumConnectorsPanel() {
     try {
       await syncJobStatus.mutateAsync(job.id);
       await jobs.refetch();
-      toast.success(`CDC 作业「${job.jobName}」部署状态已同步`);
+      toast.success(`部署作业「${job.jobName}」部署状态已同步`);
     } catch (error) {
-      toast.error(getErrorMessage(error, '同步 CDC 作业部署状态失败'));
+      toast.error(getErrorMessage(error, '同步部署作业状态失败'));
     }
   }
 
@@ -433,9 +433,9 @@ export function DebeziumConnectorsPanel() {
     try {
       await syncAllJobStatus.mutateAsync();
       await jobs.refetch();
-      toast.success('全部 CDC 作业部署状态已同步');
+      toast.success('全部部署作业状态已同步');
     } catch (error) {
-      toast.error(getErrorMessage(error, '一键同步 CDC 作业部署状态失败'));
+      toast.error(getErrorMessage(error, '一键同步部署作业状态失败'));
     }
   }
 
@@ -482,23 +482,21 @@ export function DebeziumConnectorsPanel() {
 
   return (
     initialLoading ? <ResourcePanelSkeleton rows={8} /> :
-    <div className="grid gap-5">
+    <div className="grid gap-3">
       <div className="overflow-hidden border border-border-subtle bg-white">
-        <div className="border-b border-border-subtle bg-gradient-to-br from-slate-50 to-white px-5 py-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="border-b border-border-subtle bg-gradient-to-br from-slate-50 to-white px-4 py-3">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <Cable className="h-5 w-5 text-primary" />
-                <h3 className="text-lg font-bold text-foreground">Debezium CDC</h3>
+                <Cable className="h-4 w-4 text-primary" />
+                <h3 className="text-base font-bold text-foreground">Debezium CDC</h3>
               </div>
-              <p className="mt-1 max-w-3xl text-sm font-medium leading-6 text-muted-foreground">
-                管理 Debezium 连接器与部署作业，部署时选择目标连接器。
-              </p>
+              <p className="mt-0.5 text-xs font-medium text-muted-foreground">维护 Debezium 连接器和 CDC 部署作业。</p>
             </div>
           </div>
         </div>
 
-        <div className="border-b border-border-subtle px-5 py-3">
+        <div className="border-b border-border-subtle px-4 py-2">
           <div className="flex flex-wrap gap-2">
             <SectionTabButton
               active={activeSection === 'connectors'}
@@ -521,7 +519,7 @@ export function DebeziumConnectorsPanel() {
 
         {activeSection === 'jobs' ? (
           <div className="min-w-0">
-            <div className="flex flex-col gap-3 border-b border-border-subtle p-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-col gap-2 border-b border-border-subtle px-4 py-2 md:flex-row md:items-center md:justify-between">
               <SearchInput
                 onChange={(value) => {
                   setJobKeyword(value);
@@ -532,16 +530,16 @@ export function DebeziumConnectorsPanel() {
               />
               <div className="flex flex-wrap items-center gap-2">
                 {!connectorRows.length ? <div className="text-xs font-semibold text-amber-700">还没有 Debezium 连接器，作业可维护但暂不能部署。</div> : null}
-                <Button size="sm" variant="primary" onClick={openCreateJob}>添加部署作业</Button>
-                <Button size="sm" disabled={saving || !connectorRows.length || !jobRows.length} onClick={() => void handleSyncAllJobDeploymentStatus()}>
+                <Button size="sm" className="h-8" variant="primary" onClick={openCreateJob}>添加部署作业</Button>
+                <Button size="sm" className="h-8" disabled={saving || !connectorRows.length || !jobRows.length} onClick={() => void handleSyncAllJobDeploymentStatus()}>
                   <RefreshCw className="mr-1 h-3.5 w-3.5" />
                   一键同步状态
                 </Button>
               </div>
             </div>
             <div className="overflow-x-auto">
-              <div className="min-w-[1240px]">
-                <div className="grid grid-cols-[minmax(22rem,1.5fr)_9rem_minmax(20rem,1.2fr)_10rem_20rem] gap-4 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+              <div className="min-w-[1120px]">
+                <div className="grid grid-cols-[minmax(20rem,1.6fr)_8rem_minmax(18rem,1.2fr)_9rem_17rem] gap-3 border-b border-border-subtle bg-slate-50 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
                   <span>作业名称</span>
                   <span>连接器类型</span>
                   <span>部署状态</span>
@@ -553,15 +551,15 @@ export function DebeziumConnectorsPanel() {
                     const hasUninstallableDeployment = uninstallableDeployments(row).length > 0;
                     const hasDeployableConnector = deployableConnectors(row, connectorRows).length > 0;
                     return (
-                    <div key={row.id} className="grid grid-cols-[minmax(22rem,1.5fr)_9rem_minmax(20rem,1.2fr)_10rem_20rem] items-start gap-4 border-t border-border-subtle px-4 py-3 text-sm">
+                    <div key={row.id} className="grid grid-cols-[minmax(20rem,1.6fr)_8rem_minmax(18rem,1.2fr)_9rem_17rem] items-center gap-3 border-b border-border-subtle px-4 py-2.5 text-xs transition hover:bg-slate-50/70">
                       <div className="min-w-0">
-                        <div className="break-words font-bold text-slate-900">{row.jobName}</div>
-                        {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400">{row.description}</div> : null}
+                        <div className="truncate font-bold text-slate-900" title={row.jobName}>{row.jobName}</div>
+                        {row.description ? <div className="mt-0.5 truncate text-[11px] font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
                       </div>
-                      <span className="min-w-0 break-words text-sm font-semibold text-slate-600">{connectorClassDisplayName(row.connectorClass)}</span>
+                      <span className="min-w-0 truncate font-semibold text-slate-600" title={connectorClassDisplayName(row.connectorClass)}>{connectorClassDisplayName(row.connectorClass)}</span>
                       <DeploymentSummary deployments={row.deployments ?? []} />
-                      <span className="min-w-0 break-words text-xs font-medium text-slate-500">{formatDateTime(row.updatedAt)}</span>
-                      <span className="flex justify-end gap-2">
+                      <span className="min-w-0 truncate text-[11px] font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
+                      <span className="flex justify-end gap-1.5">
                         <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnector} label={hasDeployableConnector ? '部署' : '已部署到全部服务'} onClick={() => openDeployJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
                         <ResourceActionButton disabled={saving || !hasUninstallableDeployment} label="卸载部署" onClick={() => openUninstallJob(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
                         <ResourceActionButton disabled={saving || !connectorRows.length} label="同步状态" onClick={() => void handleSyncJobDeploymentStatus(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>
@@ -594,7 +592,7 @@ export function DebeziumConnectorsPanel() {
           </div>
         ) : (
           <div className="min-w-0">
-            <div className="flex flex-col gap-3 border-b border-border-subtle p-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-col gap-2 border-b border-border-subtle px-4 py-2 md:flex-row md:items-center md:justify-between">
               <SearchInput
                 onChange={(value) => {
                   setConnectorKeyword(value);
@@ -603,9 +601,9 @@ export function DebeziumConnectorsPanel() {
                 placeholder="搜索 Debezium 连接器名称、地址或描述"
                 value={connectorKeyword}
               />
-              <Button size="sm" variant="primary" onClick={openCreateConnector}>添加 Debezium 连接器</Button>
+              <Button size="sm" className="h-8" variant="primary" onClick={openCreateConnector}>添加 Debezium 连接器</Button>
             </div>
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_minmax(0,0.7fr)_13rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_minmax(0,0.7fr)_12rem] gap-3 border-b border-border-subtle bg-slate-50 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
               <span>名称</span>
               <span>Kafka Connect 地址</span>
               <span className="text-right">状态</span>
@@ -614,15 +612,15 @@ export function DebeziumConnectorsPanel() {
             </div>
             {paginatedConnectors.length ? (
               paginatedConnectors.map((row) => (
-                <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_minmax(0,0.7fr)_13rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm">
+                <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_minmax(0,0.7fr)_12rem] items-center gap-3 border-b border-border-subtle px-4 py-2.5 text-xs transition hover:bg-slate-50/70">
                   <div className="min-w-0">
-                    <div className="break-words font-bold text-slate-900">{row.connectorName}</div>
-                    {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400">{row.description}</div> : null}
+                    <div className="truncate font-bold text-slate-900" title={row.connectorName}>{row.connectorName}</div>
+                    {row.description ? <div className="mt-0.5 truncate text-[11px] font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
                   </div>
-                  <span className="min-w-0 break-all text-slate-600">{row.connectUrl}</span>
+                  <span className="min-w-0 truncate font-medium text-slate-600" title={row.connectUrl}>{row.connectUrl}</span>
                   <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
-                  <span className="min-w-0 break-words text-xs font-medium text-slate-500">{formatDateTime(row.updatedAt)}</span>
-                  <span className="flex justify-end gap-2">
+                  <span className="min-w-0 truncate text-[11px] font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
+                  <span className="flex justify-end gap-1.5">
                     <ResourceActionButton disabled={!row.id} label="查看任务" onClick={() => setViewingRemoteConnector(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
                     <ResourceActionButton disabled={saving} label="检测服务" onClick={() => void handleCheckConnector(row)}><Activity className="h-3.5 w-3.5" /></ResourceActionButton>
                     <ResourceActionButton label="编辑" onClick={() => openEditConnector(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
@@ -718,16 +716,16 @@ function SectionTabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`flex min-w-56 items-center justify-between gap-4 rounded-xl border px-4 py-3 text-left transition ${
+      className={`flex min-w-52 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition ${
         active
           ? 'border-primary bg-primary/5 text-primary shadow-sm'
           : 'border-border-subtle bg-white text-slate-600 hover:border-primary/40 hover:bg-slate-50'
       }`}
     >
       <span className="flex min-w-0 items-center gap-3">
-        <span className={`rounded-lg p-2 ${active ? 'bg-primary/10' : 'bg-slate-100'}`}>{icon}</span>
+        <span className={`rounded-md p-1.5 ${active ? 'bg-primary/10' : 'bg-slate-100'}`}>{icon}</span>
         <span className="min-w-0">
-          <span className="block truncate text-sm font-bold">{label}</span>
+          <span className="block truncate text-xs font-bold">{label}</span>
           <span className="mt-0.5 block truncate text-xs font-semibold text-muted-foreground">{description}</span>
         </span>
       </span>
@@ -744,7 +742,7 @@ function SearchInput({ onChange, placeholder, value }: { onChange: (value: strin
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+        className="h-8 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-xs font-semibold placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
       />
     </div>
   );
@@ -878,7 +876,7 @@ function DebeziumCdcJobFormModal({
   return (
     <Modal disabled={disabled} size="xl" submitDisabled={disabled || !canSubmit} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="作业名称" value={form.jobName} onChange={(event) => onFormChange({ ...form, jobName: event.target.value })} placeholder="mysql-inventory" required error={open && !form.jobName.trim() ? '请输入 CDC 作业名称' : undefined} />
+        <Field label="作业名称" value={form.jobName} onChange={(event) => onFormChange({ ...form, jobName: event.target.value })} placeholder="mysql-inventory" required error={open && !form.jobName.trim() ? '请输入部署作业名称' : undefined} />
         <SelectField
           label="连接器类型"
           value={selectedConnectorType}
@@ -909,13 +907,13 @@ function DebeziumCdcJobFormModal({
             { label: '停用', value: 'INACTIVE' },
           ]}
         />
-        <Field label="描述" value={form.description ?? ''} onChange={(event) => onFormChange({ ...form, description: event.target.value })} placeholder="MySQL inventory CDC 作业" />
+        <Field label="描述" value={form.description ?? ''} onChange={(event) => onFormChange({ ...form, description: event.target.value })} placeholder="MySQL inventory 部署作业" />
         <div className="md:col-span-2">
           <Textarea
             className="min-h-72 font-mono text-xs"
-            error={configError || (open && !form.config.trim() ? '请输入 CDC 作业配置 JSON' : undefined)}
+            error={configError || (open && !form.config.trim() ? '请输入部署配置 JSON' : undefined)}
             hint="后端会自动写入作业名称和连接器类型。这里填写 Kafka Connect 配置 JSON 对象。"
-            label="CDC 作业配置 JSON"
+            label="部署配置 JSON"
             onChange={(event) => onFormChange({ ...form, config: event.target.value })}
             required
             value={form.config}
@@ -951,7 +949,7 @@ function DeployCdcJobModal({
       open={Boolean(job)}
       submitDisabled={disabled || !selectedConnectorId}
       submitLabel="部署"
-      title={`部署 CDC 作业${job?.jobName ? `：${job.jobName}` : ''}`}
+      title={`部署作业${job?.jobName ? `：${job.jobName}` : ''}`}
     >
       <div className="grid gap-4">
         <SelectField
@@ -984,7 +982,7 @@ function DeploymentDetailsModal({ job, onClose }: { job: DebeziumCdcJob | null; 
       title={`部署详情${job?.jobName ? `：${job.jobName}` : ''}`}
     >
       {!deployments.length ? (
-        <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">该 CDC 作业还没有部署记录。</div>
+        <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">该部署作业还没有部署记录。</div>
       ) : (
         <div className="grid gap-3">
           {deployments.map((deployment) => (
@@ -1044,7 +1042,7 @@ function UninstallCdcJobModal({
       open={Boolean(job)}
       submitDisabled={disabled || !selectedConnectorId}
       submitLabel="卸载"
-      title={`卸载 CDC 作业部署${job?.jobName ? `：${job.jobName}` : ''}`}
+      title={`卸载部署作业${job?.jobName ? `：${job.jobName}` : ''}`}
     >
       <div className="grid gap-4">
         <SelectField
@@ -1093,51 +1091,53 @@ function RemoteConnectorsModal({
 
   return (
     <Modal
+      bodyClassName="p-0"
+      headerClassName="items-center px-4 py-2.5 sm:px-4"
       onOpenChange={(open) => { if (!open) onClose(); }}
       open={Boolean(connector)}
       showSubmit={false}
-      size="wide"
-      title={`Debezium Connect 任务${connector?.connectorName ? `：${connector.connectorName}` : ''}`}
+      size="fullscreen"
+      title={connector?.connectorName ?? 'Debezium Connect 任务'}
       titleExtra={(
-        <Button size="sm" onClick={onRefresh} disabled={loading}>
+        <Button size="sm" className="h-7" onClick={onRefresh} disabled={loading}>
           <RefreshCw className="mr-1 h-3.5 w-3.5" />
           刷新
         </Button>
       )}
     >
-      <div className="grid gap-3">
-        <div className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-slate-50 px-4 py-3 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0">
-            {connector?.connectUrl ? <div className="break-all text-xs font-semibold text-muted-foreground">{connector.connectUrl}</div> : null}
-          </div>
+      <div className="grid min-h-0 h-full grid-rows-[auto_minmax(0,1fr)]">
+        <div className="flex h-10 items-center justify-between gap-3 border-b border-border-subtle bg-slate-50 px-4">
+          <div className="min-w-0 truncate text-xs font-bold text-slate-500" title={connector?.connectUrl}>{connector?.connectUrl ?? '-'}</div>
           {!loading && !error ? (
             <div className="flex shrink-0 flex-wrap gap-2 text-xs font-bold">
-              <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-slate-600">总数 {data.length}</span>
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-700">运行 {runningCount}</span>
-              {failedCount ? <span className="rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-red-700">异常 {failedCount}</span> : null}
+              <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-slate-600">总数 {data.length}</span>
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700">运行 {runningCount}</span>
+              {failedCount ? <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-red-700">异常 {failedCount}</span> : null}
             </div>
           ) : null}
         </div>
-        {loading ? <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">正在读取 Debezium Connect 任务...</div> : null}
-        {!loading && error ? <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{getErrorMessage(error, '读取 Debezium Connect 任务失败')}</div> : null}
-        {!loading && !error && !data.length ? <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">该 Debezium Connect 当前没有 connector 任务。</div> : null}
-        {!loading && !error && data.length ? (
-          <div className="grid gap-3">
-            {data.map((item) => {
-              const associatedJob = findAssociatedJob(connector?.id, item.name, jobs);
-              return (
-                <RemoteConnectorCard
-                  key={item.name ?? item.connectorClass}
-                  actionDisabled={actionDisabled}
-                  associatedJob={associatedJob}
-                  item={item}
-                  onAction={onAction}
-                  onRestartTask={onRestartTask}
-                />
-              );
-            })}
-          </div>
-        ) : null}
+        <div className="min-h-0 overflow-auto p-3">
+          {loading ? <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">正在读取 Debezium Connect 任务...</div> : null}
+          {!loading && error ? <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{getErrorMessage(error, '读取 Debezium Connect 任务失败')}</div> : null}
+          {!loading && !error && !data.length ? <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">该 Debezium Connect 当前没有 connector 任务。</div> : null}
+          {!loading && !error && data.length ? (
+            <div className="grid gap-2">
+              {data.map((item) => {
+                const associatedJob = findAssociatedJob(connector?.id, item.name, jobs);
+                return (
+                  <RemoteConnectorCard
+                    key={item.name ?? item.connectorClass}
+                    actionDisabled={actionDisabled}
+                    associatedJob={associatedJob}
+                    item={item}
+                    onAction={onAction}
+                    onRestartTask={onRestartTask}
+                  />
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
       </div>
     </Modal>
   );
@@ -1157,17 +1157,17 @@ function RemoteConnectorCard({
   onRestartTask: (name: string | undefined, taskId: number | undefined) => void;
 }) {
   return (
-    <div className="rounded-xl border border-border-subtle bg-white p-4 shadow-sm">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+    <div className="rounded-lg border border-border-subtle bg-white p-3 shadow-sm">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
-          <div className="break-words text-sm font-bold text-slate-900">{item.name ?? '-'}</div>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="truncate text-sm font-bold text-slate-900" title={item.name}>{item.name ?? '-'}</div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <RemoteStateBadge state={item.state} />
             <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-bold text-slate-600">{remoteConnectorTypeLabel(item.type)}</span>
             <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-bold text-slate-600">{connectorClassDisplayName(item.connectorClass)}</span>
           </div>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 gap-1.5">
           {item.state === 'PAUSED' ? (
             <ResourceActionButton disabled={actionDisabled || !item.name} label="恢复" onClick={() => onAction('resume', item.name)}><Play className="h-3.5 w-3.5" /></ResourceActionButton>
           ) : (
@@ -1177,7 +1177,7 @@ function RemoteConnectorCard({
           <ResourceActionButton disabled={actionDisabled || !item.name} tone="danger" label="卸载" onClick={() => onAction('delete', item.name)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
         </div>
       </div>
-      <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.1fr)]">
+      <div className="mt-2 grid gap-2 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="rounded-lg border border-border-subtle bg-slate-50 px-3 py-2">
           <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">关联作业</div>
           <div className="mt-1">
