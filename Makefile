@@ -30,6 +30,7 @@ endif
 endif
 setup_target = $(if $(strip $(SETUP_TARGET)),$(strip $(SETUP_TARGET)),$(1))
 setup_compose = $(if $(filter dev,$(1)),$(DEV_COMPOSE),$(PROD_COMPOSE))
+setup_compose_file = $(if $(filter dev,$(1)),docker-compose.dev.yml,deploy/docker-compose.yml)
 setup_env_file = $(if $(filter dev,$(1)),backend/.env,deploy/.env)
 setup_env_check = $(if $(filter dev,$(1)),check-dev-env,check-prod-env)
 SETUP_DEV_TARGET = $(call setup_target,dev)
@@ -37,7 +38,6 @@ SETUP_DEFAULT_TARGET = $(call setup_target,dev)
 SETUP_PROD_TARGET = $(call setup_target,prod)
 INIT_SYSTEM_TARGET = $(call setup_target,dev)
 MIGRATE_STREAMPARK_TARGET = $(call setup_target,dev)
-MIGRATE_STREAMPARK_PG_CONTAINER = $(if $(filter prod,$(MIGRATE_STREAMPARK_TARGET)),rayflow_postgres,rayflow_postgres_dev)
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 # ee-only:start
 DEFAULT_LICENSE_FEATURES ?= platform_branding,advanced_scheduler,multi_tenant_admin
@@ -631,10 +631,11 @@ migrate-reset:
 	@echo "✅ [RayFlow] Database reset completed"
 
 migrate-streampark-jobs:
-	@echo "[StreamPark] Target: $(MIGRATE_STREAMPARK_TARGET); PostgreSQL container: $${RAYFLOW_PG_CONTAINER:-$(MIGRATE_STREAMPARK_PG_CONTAINER)}; target workspace slug: $${TARGET_TENANT_SLUG:-dev}"
+	@echo "[StreamPark] Target: $(MIGRATE_STREAMPARK_TARGET); PostgreSQL service: postgres ($(call setup_compose_file,$(MIGRATE_STREAMPARK_TARGET))); target workspace slug: $${TARGET_TENANT_SLUG:-dev}"
 	@echo "[StreamPark] Migrating batch tagged jobs to RayFlow warehouse groups..."
 	@SOURCE_TAG=batch \
-		RAYFLOW_PG_CONTAINER=$${RAYFLOW_PG_CONTAINER:-$(MIGRATE_STREAMPARK_PG_CONTAINER)} \
+		RAYFLOW_PG_COMPOSE_ENV_FILE="$(call setup_env_file,$(MIGRATE_STREAMPARK_TARGET))" \
+		RAYFLOW_PG_COMPOSE_FILE="$(call setup_compose_file,$(MIGRATE_STREAMPARK_TARGET))" \
 		TARGET_TENANT_SLUG=$${TARGET_TENANT_SLUG:-dev} \
 		TARGET_JOB_GROUP_PREFIX=$${TARGET_BATCH_JOB_GROUP_PREFIX:-} \
 		TARGET_CLUSTER_NAME=$${TARGET_BATCH_CLUSTER_NAME:-standalone} \
@@ -646,7 +647,8 @@ migrate-streampark-jobs:
 		python3 scripts/migrate_streampark_jobs.py
 	@echo "[StreamPark] Migrating stream tagged jobs to RayFlow warehouse groups with k8s runtime..."
 	@SOURCE_TAG=stream \
-		RAYFLOW_PG_CONTAINER=$${RAYFLOW_PG_CONTAINER:-$(MIGRATE_STREAMPARK_PG_CONTAINER)} \
+		RAYFLOW_PG_COMPOSE_ENV_FILE="$(call setup_env_file,$(MIGRATE_STREAMPARK_TARGET))" \
+		RAYFLOW_PG_COMPOSE_FILE="$(call setup_compose_file,$(MIGRATE_STREAMPARK_TARGET))" \
 		TARGET_TENANT_SLUG=$${TARGET_TENANT_SLUG:-dev} \
 		TARGET_JOB_GROUP_PREFIX=$${TARGET_STREAM_JOB_GROUP_PREFIX:-} \
 		TARGET_CLUSTER_NAME=$${TARGET_STREAM_CLUSTER_NAME:-k8s} \

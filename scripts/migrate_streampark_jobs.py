@@ -378,7 +378,26 @@ def mysql_query(sql: str) -> list[dict[str, str]]:
 
 
 def psql_command() -> list[str]:
-    container = os.getenv("RAYFLOW_PG_CONTAINER", "rayflow_postgres_dev")
+    compose_file = os.getenv("RAYFLOW_PG_COMPOSE_FILE", "").strip()
+    compose_env_file = os.getenv("RAYFLOW_PG_COMPOSE_ENV_FILE", "").strip()
+    if compose_file:
+        command = ["docker", "compose"]
+        if compose_env_file:
+            command.extend(["--env-file", compose_env_file])
+        command.extend([
+            "-f",
+            compose_file,
+            "exec",
+            "-T",
+            "postgres",
+            "sh",
+            "-c",
+            'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"',
+            "psql",
+        ])
+        return command
+
+    container = os.getenv("RAYFLOW_PG_CONTAINER", "").strip()
     if container:
         return [
             "docker",
