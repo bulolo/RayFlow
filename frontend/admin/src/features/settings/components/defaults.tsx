@@ -81,7 +81,7 @@ export function DefaultSettings() {
         <SectionRow label="Savepoint 保留数量" description="每个作业保留最近的 Savepoint 记录数。">
           <NumberInput value={current.savepointRetention} onChange={(value) => setNumber('savepointRetention', value)} disabled={loading || saving} />
         </SectionRow>
-        <SectionRow label="作业版本保留数量" description="每个作业最多保留最近发布的版本快照，超出后自动清理更早版本。">
+        <SectionRow label="作业版本保留数量" description="每个作业最多保留最近发布的版本快照，超出后自动清理更早版本；K8s Application 版本会同步尝试清理对应镜像仓库镜像。">
           <NumberInput value={current.jobVersionRetention} onChange={(value) => setNumber('jobVersionRetention', value)} disabled={loading || saving} />
         </SectionRow>
         <SectionRow label="执行记录保留数量" description="每个作业最多保留最近的运行草稿和运行发布版本记录。">
