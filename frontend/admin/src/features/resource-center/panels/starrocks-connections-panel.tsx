@@ -1,6 +1,6 @@
 'use client';
 
-import { type MouseEvent as ReactMouseEvent, useCallback, useMemo, useState } from 'react';
+import { type MouseEvent as ReactMouseEvent, type ReactNode, useCallback, useMemo, useState } from 'react';
 import { Activity, ChevronDown, ChevronRight, Columns3, Database, DatabaseZap, Eye, FileClock, FileText, Layers3, ListTree, Pencil, Play, RefreshCw, Rocket, Search, Table2, Trash2, Unplug } from 'lucide-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -119,8 +119,12 @@ function deployStarRocksDeploymentJob({ jobId, connectionId }: { jobId: number; 
   return customFetch<boolean>(`/api/starrocks/deployment-jobs/${jobId}:deploy?connectionId=${connectionId}`, { method: 'POST' });
 }
 
-function checkStarRocksDeploymentJob({ jobId, connectionId }: { jobId: number; connectionId: number }) {
-  return customFetch<boolean>(`/api/starrocks/deployment-jobs/${jobId}:check?connectionId=${connectionId}`, { method: 'POST' });
+function syncStarRocksDeploymentJobStatus(jobId: number) {
+  return customFetch<StarRocksDeploymentJob>(`/api/starrocks/deployment-jobs/${jobId}:sync-deployment-status`, { method: 'POST' });
+}
+
+function syncAllStarRocksDeploymentJobStatus() {
+  return customFetch<{ list: StarRocksDeploymentJob[] }>('/api/starrocks/deployment-jobs/sync-deployment-status', { method: 'POST' });
 }
 
 function dropStarRocksDeploymentJob({ jobId, connectionId }: { jobId: number; connectionId: number }) {
@@ -156,9 +160,12 @@ export function StarRocksConnectionsPanel() {
   const deleteConnection = useDeleteStarRocksConnection();
   const checkConnection = useCheckStarRocksConnection();
   const rows = useMemo(() => starrocks.data?.list ?? [], [starrocks.data?.list]);
+  const deploymentJobs = useQuery({ queryKey: starRocksDeploymentJobsQueryKey, queryFn: listStarRocksDeploymentJobs, refetchOnMount: 'always' });
+  const deploymentRows = useMemo(() => deploymentJobs.data?.list ?? [], [deploymentJobs.data?.list]);
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [activeSection, setActiveSection] = useState<'jobs' | 'connections'>('connections');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingConnection, setEditingConnection] = useState<StarRocksConnectionResponse | null>(null);
@@ -184,7 +191,14 @@ export function StarRocksConnectionsPanel() {
   );
   const selectedConnection = paginatedRows.find((row) => row.id === selectedId) ?? paginatedRows[0];
   const saving = createConnection.isPending || updateConnection.isPending || deleteConnection.isPending || checkConnection.isPending;
-  const initialLoading = !starrocks.data && (starrocks.isLoading || starrocks.isFetching);
+  const initialLoading =
+    (!starrocks.data && (starrocks.isLoading || starrocks.isFetching)) ||
+    (!deploymentJobs.data && (deploymentJobs.isLoading || deploymentJobs.isFetching));
+  const activeConnectionCount = rows.filter((row) => row.status === 'ACTIVE').length;
+  const unavailableConnectionCount = rows.filter((row) => ['UNREACHABLE', 'INACTIVE'].includes(row.status ?? '')).length;
+  const deployedJobCount = deploymentRows.filter((row) => activeStarRocksDeployments(row).length > 0).length;
+  const failedDeploymentCount = deploymentRows.reduce((total, row) => total + (row.deployments ?? []).filter((deployment) => (deployment.deploymentStatus ?? '').toUpperCase() === 'FAILED').length, 0);
+  const undeployedJobCount = deploymentRows.filter((row) => !row.deployments?.length || (row.deployments ?? []).every((deployment) => (deployment.deploymentStatus ?? '').toUpperCase() === 'UNINSTALLED')).length;
   const autoCheckConnection = useCallback(async (connection: StarRocksConnectionResponse) => {
     if (!connection.id) return;
     await checkConnection.mutateAsync({ id: connection.id });
@@ -277,18 +291,54 @@ export function StarRocksConnectionsPanel() {
   return (
     initialLoading ? <ResourcePanelSkeleton /> :
     <div className="grid gap-5">
-      <StarRocksDeploymentJobsPanel connections={rows} />
-
-      <div className="min-w-0 border border-border-subtle bg-white">
-        <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-2">
-            <DatabaseZap className="h-4 w-4 text-primary" />
-            <h3 className="text-base font-bold text-foreground">StarRocks 仓</h3>
+      <div className="overflow-hidden border border-border-subtle bg-white">
+        <div className="border-b border-border-subtle bg-gradient-to-br from-slate-50 to-white px-5 py-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <DatabaseZap className="h-5 w-5 text-primary" />
+                <h3 className="text-lg font-bold text-foreground">StarRocks 管理</h3>
+              </div>
+              <p className="mt-1 max-w-3xl text-sm font-medium leading-6 text-muted-foreground">
+                管理 StarRocks 连接与部署作业，部署时选择目标连接。
+              </p>
+            </div>
           </div>
-          <Button size="sm" variant="primary" onClick={openCreate}>添加 StarRocks 连接</Button>
         </div>
-        <div className="border-b border-border-subtle p-4">
-          <div className="relative max-w-sm">
+
+        <div className="border-b border-border-subtle px-5 py-3">
+          <div className="flex flex-wrap gap-2">
+            <StarRocksSectionTabButton
+              active={activeSection === 'connections'}
+              count={rows.length}
+              description={`${activeConnectionCount} 可用 · ${unavailableConnectionCount} 异常`}
+              icon={<DatabaseZap className="h-4 w-4" />}
+              label="StarRocks 连接"
+              onClick={() => setActiveSection('connections')}
+            />
+            <StarRocksSectionTabButton
+              active={activeSection === 'jobs'}
+              count={deploymentRows.length}
+              description={`${deployedJobCount} 已部署 · ${failedDeploymentCount} 失败 · ${undeployedJobCount} 未部署`}
+              icon={<Rocket className="h-4 w-4" />}
+              label="部署作业"
+              onClick={() => setActiveSection('jobs')}
+            />
+          </div>
+        </div>
+
+        {activeSection === 'jobs' ? (
+          <StarRocksDeploymentJobsPanel
+            connections={rows}
+            jobsFetching={deploymentJobs.isFetching}
+            jobsLoading={deploymentJobs.isLoading}
+            onJobsRefetch={deploymentJobs.refetch}
+            rows={deploymentRows}
+          />
+        ) : (
+          <div className="min-w-0">
+            <div className="flex flex-col gap-3 border-b border-border-subtle p-4 md:flex-row md:items-center md:justify-between">
+              <div className="relative max-w-sm flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               value={keyword}
@@ -301,6 +351,7 @@ export function StarRocksConnectionsPanel() {
               className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </div>
+          <Button size="sm" variant="primary" onClick={openCreate}>添加 StarRocks 连接</Button>
         </div>
         <div className="overflow-hidden">
           <div className="w-full">
@@ -397,6 +448,8 @@ export function StarRocksConnectionsPanel() {
           start={total === 0 ? 0 : (currentPage - 1) * pageSize + 1}
           total={total}
         />
+          </div>
+        )}
       </div>
 
       <Modal
@@ -448,15 +501,63 @@ export function StarRocksConnectionsPanel() {
   );
 }
 
-function StarRocksDeploymentJobsPanel({ connections }: { connections: StarRocksConnectionResponse[] }) {
-  const jobs = useQuery({ queryKey: starRocksDeploymentJobsQueryKey, queryFn: listStarRocksDeploymentJobs, refetchOnMount: 'always' });
+function StarRocksSectionTabButton({
+  active,
+  count,
+  description,
+  icon,
+  label,
+  onClick,
+}: {
+  active: boolean;
+  count: number;
+  description: string;
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex min-w-56 items-center justify-between gap-4 rounded-xl border px-4 py-3 text-left transition ${
+        active
+          ? 'border-primary bg-primary/5 text-primary shadow-sm'
+          : 'border-border-subtle bg-white text-slate-600 hover:border-primary/40 hover:bg-slate-50'
+      }`}
+    >
+      <span className="flex min-w-0 items-center gap-3">
+        <span className={`rounded-lg p-2 ${active ? 'bg-primary/10' : 'bg-slate-100'}`}>{icon}</span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-bold">{label}</span>
+          <span className="mt-0.5 block truncate text-xs font-semibold text-muted-foreground">{description}</span>
+        </span>
+      </span>
+      <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${active ? 'bg-primary text-white' : 'bg-slate-100 text-slate-500'}`}>{count}</span>
+    </button>
+  );
+}
+
+function StarRocksDeploymentJobsPanel({
+  connections,
+  jobsFetching,
+  jobsLoading,
+  onJobsRefetch,
+  rows,
+}: {
+  connections: StarRocksConnectionResponse[];
+  jobsFetching?: boolean;
+  jobsLoading?: boolean;
+  onJobsRefetch: () => Promise<unknown>;
+  rows: StarRocksDeploymentJob[];
+}) {
   const createJob = useMutation({ mutationFn: createStarRocksDeploymentJob });
   const updateJob = useMutation({ mutationFn: updateStarRocksDeploymentJob });
   const deleteJob = useMutation({ mutationFn: deleteStarRocksDeploymentJob });
   const deployJob = useMutation({ mutationFn: deployStarRocksDeploymentJob });
-  const checkJob = useMutation({ mutationFn: checkStarRocksDeploymentJob });
+  const syncJob = useMutation({ mutationFn: syncStarRocksDeploymentJobStatus });
+  const syncAllJobs = useMutation({ mutationFn: syncAllStarRocksDeploymentJobStatus });
   const dropJob = useMutation({ mutationFn: dropStarRocksDeploymentJob });
-  const rows = useMemo(() => jobs.data?.list ?? [], [jobs.data?.list]);
   const [keyword, setKeyword] = useState('');
   const [groupFilter, setGroupFilter] = useState('ALL');
   const [createOpen, setCreateOpen] = useState(false);
@@ -467,7 +568,7 @@ function StarRocksDeploymentJobsPanel({ connections }: { connections: StarRocksC
   const [viewingJob, setViewingJob] = useState<StarRocksDeploymentJob | null>(null);
   const [selectedConnectionId, setSelectedConnectionId] = useState('');
   const [form, setForm] = useState<StarRocksDeploymentJobForm>(emptyDeploymentJobForm);
-  const saving = createJob.isPending || updateJob.isPending || deleteJob.isPending || deployJob.isPending || checkJob.isPending || dropJob.isPending;
+  const saving = createJob.isPending || updateJob.isPending || deleteJob.isPending || deployJob.isPending || syncJob.isPending || syncAllJobs.isPending || dropJob.isPending;
   const groups = useMemo(() => Array.from(new Set(rows.map((row) => row.groupName).filter(Boolean))).sort(), [rows]);
   const filteredRows = useMemo(() => {
     const normalizedKeyword = keyword.trim().toLowerCase();
@@ -507,7 +608,7 @@ function StarRocksDeploymentJobsPanel({ connections }: { connections: StarRocksC
   function openDeploy(job: StarRocksDeploymentJob) {
     const targets = deployableStarRocksConnections(job, connections);
     if (!targets.length) {
-      toast.error(`StarRocks 部署模板「${job.jobName ?? ''}」已部署到全部连接，请先卸载目标连接后再重新部署`);
+      toast.error(`StarRocks 部署作业「${job.jobName ?? ''}」已部署到全部连接，请先卸载目标连接后再重新部署`);
       return;
     }
     setPendingDeployJob(job);
@@ -523,12 +624,12 @@ function StarRocksDeploymentJobsPanel({ connections }: { connections: StarRocksC
   async function handleCreate() {
     try {
       await createJob.mutateAsync(form);
-      toast.success(`StarRocks 部署模板「${form.jobName}」已添加`);
+      toast.success(`StarRocks 部署作业「${form.jobName}」已添加`);
       setCreateOpen(false);
       resetForm();
-      await jobs.refetch();
+      await onJobsRefetch();
     } catch (error) {
-      toast.error(getErrorMessage(error, '添加 StarRocks 部署模板失败'));
+      toast.error(getErrorMessage(error, '添加 StarRocks 部署作业失败'));
     }
   }
 
@@ -536,12 +637,12 @@ function StarRocksDeploymentJobsPanel({ connections }: { connections: StarRocksC
     if (!editingJob?.id) return;
     try {
       await updateJob.mutateAsync({ id: editingJob.id, data: form });
-      toast.success(`StarRocks 部署模板「${form.jobName}」已更新`);
+      toast.success(`StarRocks 部署作业「${form.jobName}」已更新`);
       setEditingJob(null);
       resetForm();
-      await jobs.refetch();
+      await onJobsRefetch();
     } catch (error) {
-      toast.error(getErrorMessage(error, '更新 StarRocks 部署模板失败'));
+      toast.error(getErrorMessage(error, '更新 StarRocks 部署作业失败'));
     }
   }
 
@@ -549,11 +650,11 @@ function StarRocksDeploymentJobsPanel({ connections }: { connections: StarRocksC
     if (!pendingDeleteJob?.id) return;
     try {
       await deleteJob.mutateAsync(pendingDeleteJob.id);
-      toast.success(`StarRocks 部署模板「${pendingDeleteJob.jobName ?? ''}」已删除`);
+      toast.success(`StarRocks 部署作业「${pendingDeleteJob.jobName ?? ''}」已删除`);
       setPendingDeleteJob(null);
-      await jobs.refetch();
+      await onJobsRefetch();
     } catch (error) {
-      toast.error(getErrorMessage(error, '删除 StarRocks 部署模板失败'));
+      toast.error(getErrorMessage(error, '删除 StarRocks 部署作业失败'));
     }
   }
 
@@ -563,42 +664,44 @@ function StarRocksDeploymentJobsPanel({ connections }: { connections: StarRocksC
     if (!jobId || !connectionId) return;
     const connection = deployableStarRocksConnections(pendingDeployJob, connections).find((item) => item.id === connectionId);
     if (!connection) {
-      toast.error('该模板已部署到所选 StarRocks 连接，请先卸载后再重新部署');
+      toast.error('该 StarRocks 部署作业已部署到所选连接，请先卸载后再重新部署');
       return;
     }
     try {
       const ok = await deployJob.mutateAsync({ jobId, connectionId });
-      await jobs.refetch();
+      await onJobsRefetch();
       if (ok) {
-        toast.success(`StarRocks 部署模板「${pendingDeployJob?.jobName ?? ''}」已部署到 ${connection.connectionName ?? 'StarRocks'}`);
+        toast.success(`StarRocks 部署作业「${pendingDeployJob?.jobName ?? ''}」已部署到 ${connection.connectionName ?? 'StarRocks'}`);
         setPendingDeployJob(null);
         return;
       }
-      toast.error(`StarRocks 部署模板「${pendingDeployJob?.jobName ?? ''}」部署失败`);
+      toast.error(`StarRocks 部署作业「${pendingDeployJob?.jobName ?? ''}」部署失败`);
     } catch (error) {
-      await jobs.refetch();
-      toast.error(getErrorMessage(error, '部署 StarRocks 模板失败'));
+      await onJobsRefetch();
+      toast.error(getErrorMessage(error, '部署 StarRocks 作业失败'));
     }
   }
 
-  async function handleCheck(job: StarRocksDeploymentJob) {
-    const deployment = activeStarRocksDeployments(job)[0] ?? (job.deployments ?? []).find((item) => item.connectionId);
-    if (!job.id || !deployment?.connectionId) {
-      toast.error('该模板还没有可检测的部署记录');
-      return;
-    }
+  async function handleSyncJobDeploymentStatus(job: StarRocksDeploymentJob) {
+    if (!job.id) return;
     try {
-      const exists = await checkJob.mutateAsync({ jobId: job.id, connectionId: deployment.connectionId });
-      await jobs.refetch();
-      const message = `StarRocks 对象「${job.jobName ?? ''}」${exists ? '已存在' : '不存在'}`;
-      if (exists) {
-        toast.success(message);
-      } else {
-        toast.error(message);
-      }
+      await syncJob.mutateAsync(job.id);
+      await onJobsRefetch();
+      toast.success(`StarRocks 部署作业「${job.jobName ?? ''}」部署状态已同步`);
     } catch (error) {
-      await jobs.refetch();
-      toast.error(getErrorMessage(error, '检测 StarRocks 部署状态失败'));
+      await onJobsRefetch();
+      toast.error(getErrorMessage(error, '同步 StarRocks 部署状态失败'));
+    }
+  }
+
+  async function handleSyncAllJobDeploymentStatus() {
+    try {
+      await syncAllJobs.mutateAsync();
+      await onJobsRefetch();
+      toast.success('全部 StarRocks 部署作业状态已同步');
+    } catch (error) {
+      await onJobsRefetch();
+      toast.error(getErrorMessage(error, '一键同步 StarRocks 部署状态失败'));
     }
   }
 
@@ -608,62 +711,47 @@ function StarRocksDeploymentJobsPanel({ connections }: { connections: StarRocksC
     if (!jobId || !connectionId) return;
     try {
       const ok = await dropJob.mutateAsync({ jobId, connectionId });
-      await jobs.refetch();
+      await onJobsRefetch();
       if (ok) {
-        toast.success(`StarRocks 部署模板「${pendingDropJob?.jobName ?? ''}」已卸载`);
+        toast.success(`StarRocks 部署作业「${pendingDropJob?.jobName ?? ''}」已卸载`);
         setPendingDropJob(null);
         return;
       }
-      toast.error(`StarRocks 部署模板「${pendingDropJob?.jobName ?? ''}」卸载失败`);
+      toast.error(`StarRocks 部署作业「${pendingDropJob?.jobName ?? ''}」卸载失败`);
     } catch (error) {
-      await jobs.refetch();
+      await onJobsRefetch();
       toast.error(getErrorMessage(error, '卸载 StarRocks 部署失败'));
     }
   }
 
-  const activeCount = rows.filter((row) => row.status !== 'INACTIVE').length;
-  const deployedCount = rows.filter((row) => activeStarRocksDeployments(row).length > 0).length;
-  const failedCount = rows.reduce((total, row) => total + (row.deployments ?? []).filter((deployment) => (deployment.deploymentStatus ?? '').toUpperCase() === 'FAILED').length, 0);
-
   return (
-    <div className="min-w-0 border border-border-subtle bg-white">
-      <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Database className="h-4 w-4 text-primary" />
-            <h3 className="text-base font-bold text-foreground">StarRocks 部署模板</h3>
-          </div>
-          <div className="mt-1 text-xs font-semibold text-slate-400">
-            {rows.length} 个模板 · {activeCount} 个启用 · {deployedCount} 个已部署 · {failedCount} 个失败
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="secondary" onClick={() => void jobs.refetch()} disabled={jobs.isFetching || saving}>
-            <RefreshCw className={`h-3.5 w-3.5 ${jobs.isFetching ? 'animate-spin' : ''}`} />
-            刷新
-          </Button>
-          <Button size="sm" variant="primary" onClick={openCreate}>添加部署模板</Button>
-        </div>
-      </div>
-      <div className="flex flex-col gap-3 border-b border-border-subtle p-4 md:flex-row">
+    <div className="min-w-0">
+      <div className="flex flex-col gap-3 border-b border-border-subtle p-4 md:flex-row md:items-center md:justify-between">
         <div className="relative max-w-sm flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
-            placeholder="搜索模板名称、分组、SQL"
+            placeholder="搜索作业名称、分组、SQL"
             className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
         </div>
-        <select className="h-9 rounded-lg border border-border bg-white px-3 text-sm font-semibold text-slate-600 outline-none" value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
-          <option value="ALL">全部分组</option>
-          {groups.map((group) => <option key={group} value={group}>{group}</option>)}
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <select className="h-9 rounded-lg border border-border bg-white px-3 text-sm font-semibold text-slate-600 outline-none" value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
+            <option value="ALL">全部分组</option>
+            {groups.map((group) => <option key={group} value={group}>{group}</option>)}
+          </select>
+          <Button size="sm" disabled={saving || !rows.length} onClick={() => void handleSyncAllJobDeploymentStatus()}>
+            <RefreshCw className={`h-3.5 w-3.5 ${syncAllJobs.isPending || jobsFetching ? 'animate-spin' : ''}`} />
+            一键同步状态
+          </Button>
+          <Button size="sm" variant="primary" onClick={openCreate}>添加部署作业</Button>
+        </div>
       </div>
       <div className="overflow-x-auto">
         <div className="min-w-[1120px]">
           <div className="grid grid-cols-[minmax(18rem,1.4fr)_7rem_7rem_8rem_minmax(14rem,1fr)_9rem_18rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
-            <span>模板</span>
+            <span>作业</span>
             <span>分组</span>
             <span>类型</span>
             <span>目标库</span>
@@ -671,8 +759,8 @@ function StarRocksDeploymentJobsPanel({ connections }: { connections: StarRocksC
             <span>更新时间</span>
             <span className="text-right">操作</span>
           </div>
-          {jobs.isLoading ? (
-            <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">正在加载 StarRocks 部署模板...</div>
+          {jobsLoading ? (
+            <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">正在加载 StarRocks 部署作业...</div>
           ) : filteredRows.length ? filteredRows.map((row) => {
             const hasDeployableConnection = deployableStarRocksConnections(row, connections).length > 0;
             const hasActiveDeployment = activeStarRocksDeployments(row).length > 0;
@@ -690,7 +778,7 @@ function StarRocksDeploymentJobsPanel({ connections }: { connections: StarRocksC
                 <span className="flex justify-end gap-2">
                   <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnection} label={hasDeployableConnection ? '部署' : '已部署到全部连接'} onClick={() => openDeploy(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving || !hasActiveDeployment || row.objectType === 'DDL'} label={row.objectType === 'DDL' ? 'DDL 不支持卸载' : '卸载'} onClick={() => openDrop(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
-                  <ResourceActionButton disabled={saving || !(row.deployments ?? []).length} label="检测" onClick={() => void handleCheck(row)}><Activity className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton disabled={saving || !(row.deployments ?? []).length} label="同步状态" onClick={() => void handleSyncJobDeploymentStatus(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={!row.deployments?.length} label="部署详情" onClick={() => setViewingJob(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving} label="编辑" onClick={() => openEdit(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving || hasActiveDeployment} tone="danger" label={hasActiveDeployment ? '已部署不能删除' : '删除'} onClick={() => setPendingDeleteJob(row)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
@@ -699,17 +787,17 @@ function StarRocksDeploymentJobsPanel({ connections }: { connections: StarRocksC
             );
           }) : (
             <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">
-              {rows.length === 0 ? '暂无 StarRocks 部署模板。' : '没有匹配的部署模板'}
+              {rows.length === 0 ? '暂无 StarRocks 部署作业。' : '没有匹配的部署作业'}
             </div>
           )}
         </div>
       </div>
-      <StarRocksDeploymentJobModal disabled={saving} form={form} onFormChange={setForm} onOpenChange={setCreateOpen} onSubmit={handleCreate} open={createOpen} submitLabel="添加" title="添加 StarRocks 部署模板" />
+      <StarRocksDeploymentJobModal disabled={saving} form={form} onFormChange={setForm} onOpenChange={setCreateOpen} onSubmit={handleCreate} open={createOpen} submitLabel="添加" title="添加 StarRocks 部署作业" />
       <StarRocksDeploymentJobModal disabled={saving} form={form} onFormChange={setForm} onOpenChange={(open) => { if (!open) setEditingJob(null); }} onSubmit={handleUpdate} open={Boolean(editingJob)} submitLabel="保存" title={`编辑 ${editingJob?.jobName ?? ''}`} />
       <StarRocksDeployModal connections={deployableStarRocksConnections(pendingDeployJob, connections)} disabled={saving} job={pendingDeployJob} onClose={() => setPendingDeployJob(null)} onConnectionChange={setSelectedConnectionId} onSubmit={handleDeploy} selectedConnectionId={selectedConnectionId} />
       <StarRocksDropModal deployments={activeStarRocksDeployments(pendingDropJob)} disabled={saving} job={pendingDropJob} onClose={() => setPendingDropJob(null)} onConnectionChange={setSelectedConnectionId} onSubmit={handleDrop} selectedConnectionId={selectedConnectionId} />
       <StarRocksDeploymentDetailsModal job={viewingJob} onClose={() => setViewingJob(null)} />
-      <ConfirmModal confirmLabel="删除" description={`删除后将移除 StarRocks 部署模板「${pendingDeleteJob?.jobName ?? ''}」。`} onClose={() => setPendingDeleteJob(null)} onConfirm={handleDelete} open={Boolean(pendingDeleteJob)} title="删除 StarRocks 部署模板" tone="danger" />
+      <ConfirmModal confirmLabel="删除" description={`删除后将移除 StarRocks 部署作业「${pendingDeleteJob?.jobName ?? ''}」。`} onClose={() => setPendingDeleteJob(null)} onConfirm={handleDelete} open={Boolean(pendingDeleteJob)} title="删除 StarRocks 部署作业" tone="danger" />
     </div>
   );
 }
@@ -738,7 +826,7 @@ function StarRocksDeploymentJobModal({
   return (
     <Modal disabled={disabled} size="xl" submitDisabled={disabled || !canSubmit} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="模板名称" value={form.jobName} onChange={(event) => onFormChange({ ...form, jobName: event.target.value })} placeholder="ads_wms_stock_pool_mv" required error={open && !form.jobName.trim() ? '请输入模板名称' : undefined} />
+        <Field label="作业名称" value={form.jobName} onChange={(event) => onFormChange({ ...form, jobName: event.target.value })} placeholder="ads_wms_stock_pool_mv" required error={open && !form.jobName.trim() ? '请输入作业名称' : undefined} />
         <NativeSelectField
           label="对象类型"
           required
@@ -755,7 +843,7 @@ function StarRocksDeploymentJobModal({
         <Field label="分组" value={form.groupName} onChange={(event) => onFormChange({ ...form, groupName: event.target.value })} placeholder="wms / crm / sap" />
         <Field label="排序" type="number" value={form.sortOrder} onChange={(event) => onFormChange({ ...form, sortOrder: Number(event.target.value) })} placeholder="100" />
         <NativeSelectField
-          label="模板状态"
+          label="作业状态"
           required
           value={form.status}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
@@ -771,7 +859,7 @@ function StarRocksDeploymentJobModal({
           <Textarea
             className="min-h-80 font-mono text-xs"
             error={open && !form.sqlContent.trim() ? '请输入 StarRocks SQL' : undefined}
-            hint="部署时会将这段 SQL 提交到所选 StarRocks 连接；同一模板已部署的连接不会再次出现在部署目标中。"
+            hint="部署时会将这段 SQL 提交到所选 StarRocks 连接；同一作业已部署的连接不会再次出现在部署目标中。"
             label="StarRocks SQL"
             onChange={(event) => onFormChange({ ...form, sqlContent: event.target.value })}
             required
@@ -808,7 +896,7 @@ function StarRocksDeployModal({
       open={Boolean(job)}
       submitDisabled={disabled || !selectedConnectionId}
       submitLabel="部署"
-      title={`部署 StarRocks 模板${job?.jobName ? `：${job.jobName}` : ''}`}
+      title={`部署 StarRocks 作业${job?.jobName ? `：${job.jobName}` : ''}`}
     >
       <div className="grid gap-4">
         <NativeSelectField
@@ -822,7 +910,7 @@ function StarRocksDeployModal({
           }))}
         />
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-800">
-          部署会在所选 StarRocks 连接执行模板 SQL。该模板已部署的连接不会出现在这里。
+          部署会在所选 StarRocks 连接执行作业 SQL。该作业已部署的连接不会出现在这里。
         </div>
       </div>
     </Modal>
@@ -871,7 +959,7 @@ function StarRocksDropModal({
           }))}
         />
         <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold leading-5 text-red-800">
-          卸载会删除所选 StarRocks 连接上的对象「{selectedDeployment?.objectName ?? job?.jobName ?? ''}」，不会删除 RayFlow 内的部署模板。
+          卸载会删除所选 StarRocks 连接上的对象「{selectedDeployment?.objectName ?? job?.jobName ?? ''}」，不会删除 RayFlow 内的部署作业。
         </div>
       </div>
     </Modal>
@@ -890,7 +978,7 @@ function StarRocksDeploymentDetailsModal({ job, onClose }: { job: StarRocksDeplo
       title={`部署详情${job?.jobName ? `：${job.jobName}` : ''}`}
     >
       {!deployments.length ? (
-        <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">该 StarRocks 模板还没有部署记录。</div>
+        <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">该 StarRocks 部署作业还没有部署记录。</div>
       ) : (
         <div className="grid gap-3">
           {deployments.map((deployment) => (

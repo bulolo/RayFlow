@@ -173,12 +173,17 @@ export function FlinkJarResourcesPanel() {
     initialLoading ? <ResourcePanelSkeleton /> :
     <div className="grid gap-5">
       <div className="min-w-0 border border-border-subtle bg-white">
-        <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-2">
-            <Package className="h-4 w-4 text-primary" />
-            <h3 className="text-base font-bold text-foreground">Flink JAR 资源</h3>
+        <div className="flex flex-col gap-3 border-b border-border-subtle bg-gradient-to-br from-slate-50 to-white px-5 py-5 md:flex-row md:items-start md:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Package className="h-5 w-5 text-primary" />
+              <h3 className="text-lg font-bold text-foreground">Flink JAR</h3>
+            </div>
+            <p className="mt-1 max-w-3xl text-sm font-medium leading-6 text-muted-foreground">
+              管理作业主包、依赖包和运行时插件，供 Flink 作业提交和镜像构建使用。
+            </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Button size="sm" variant="primary" onClick={openUpload}>
               <Upload className="h-3.5 w-3.5" />
               上传 JAR

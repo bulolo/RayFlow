@@ -244,12 +244,17 @@ export function FlussConnectionsPanel() {
     <div className="grid gap-5">
       <div className="min-w-0 space-y-5">
         <div className="border border-border-subtle bg-white">
-          <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-center gap-2">
-              <Network className="h-4 w-4 text-primary" />
-              <h3 className="text-base font-bold text-foreground">Fluss 集群</h3>
+          <div className="flex flex-col gap-3 border-b border-border-subtle bg-gradient-to-br from-slate-50 to-white px-5 py-5 md:flex-row md:items-start md:justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <Network className="h-5 w-5 text-primary" />
+                <h3 className="text-lg font-bold text-foreground">Fluss 集群</h3>
+              </div>
+              <p className="mt-1 max-w-3xl text-sm font-medium leading-6 text-muted-foreground">
+                维护 Fluss 集群连接，并浏览或管理所选集群下的 Topic。
+              </p>
             </div>
-            <Button size="sm" variant="primary" onClick={openCreateCluster}>添加 Fluss 集群</Button>
+            <Button size="sm" variant="primary" className="shrink-0" onClick={openCreateCluster}>添加 Fluss 集群</Button>
           </div>
           <div className="border-b border-border-subtle p-4">
             <div className="relative max-w-sm">

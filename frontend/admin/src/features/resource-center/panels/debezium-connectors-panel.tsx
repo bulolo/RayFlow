@@ -185,7 +185,7 @@ export function DebeziumConnectorsPanel() {
   const [pendingRemoteDeleteName, setPendingRemoteDeleteName] = useState<string | null>(null);
   const [connectorForm, setConnectorForm] = useState<DebeziumConnectorFormState>(emptyDebeziumConnectorForm);
   const [jobForm, setJobForm] = useState<DebeziumCdcJobFormState>(emptyDebeziumCdcJobForm);
-  const [activeSection, setActiveSection] = useState<'jobs' | 'connectors'>('jobs');
+  const [activeSection, setActiveSection] = useState<'jobs' | 'connectors'>('connectors');
   const remoteConnectors = useQuery({
     queryKey: ['debezium-remote-connectors', viewingRemoteConnector?.id],
     queryFn: () => listRemoteConnectors(viewingRemoteConnector?.id ?? 0),
@@ -210,9 +210,7 @@ export function DebeziumConnectorsPanel() {
     (!jobs.data && (jobs.isLoading || jobs.isFetching));
   const activeConnectorCount = connectorRows.filter((row) => row.status === 'ACTIVE').length;
   const unreachableConnectorCount = connectorRows.filter((row) => row.status === 'UNREACHABLE').length;
-  const activeJobCount = jobRows.filter((row) => row.status !== 'INACTIVE').length;
   const deployedJobCount = jobRows.filter((row) => activeDeployments(row).length > 0).length;
-  const activeDeploymentCount = jobRows.reduce((total, row) => total + activeDeployments(row).length, 0);
   const failedDeploymentCount = jobRows.reduce((total, row) => total + (row.deployments ?? []).filter((deployment) => (deployment.deploymentStatus ?? '').toUpperCase() === 'FAILED').length, 0);
   const undeployedJobCount = jobRows.filter((row) => !row.deployments?.length || (row.deployments ?? []).every((deployment) => (deployment.deploymentStatus ?? '').toUpperCase() === 'UNINSTALLED')).length;
 
@@ -277,11 +275,11 @@ export function DebeziumConnectorsPanel() {
   async function handleCreateConnector() {
     try {
       await createConnector.mutateAsync(normalizeDebeziumConnectorForm(connectorForm));
-      toast.success(`Debezium 连接器服务「${connectorForm.connectorName}」已添加`);
+      toast.success(`Debezium 连接器「${connectorForm.connectorName}」已添加`);
       setConnectorCreateOpen(false);
       await refetchAll();
     } catch (error) {
-      toast.error(getErrorMessage(error, '添加 Debezium 连接器服务失败'));
+      toast.error(getErrorMessage(error, '添加 Debezium 连接器失败'));
     }
   }
 
@@ -289,11 +287,11 @@ export function DebeziumConnectorsPanel() {
     if (!editingConnector?.id) return;
     try {
       await updateConnector.mutateAsync({ id: editingConnector.id, data: normalizeDebeziumConnectorForm(connectorForm) });
-      toast.success(`Debezium 连接器服务「${connectorForm.connectorName}」已更新`);
+      toast.success(`Debezium 连接器「${connectorForm.connectorName}」已更新`);
       setEditingConnector(null);
       await refetchAll();
     } catch (error) {
-      toast.error(getErrorMessage(error, '更新 Debezium 连接器服务失败'));
+      toast.error(getErrorMessage(error, '更新 Debezium 连接器失败'));
     }
   }
 
@@ -301,11 +299,11 @@ export function DebeziumConnectorsPanel() {
     if (!pendingDeleteConnector?.id) return;
     try {
       await deleteConnector.mutateAsync(pendingDeleteConnector.id);
-      toast.success(`Debezium 连接器服务「${pendingDeleteConnector.connectorName}」已删除`);
+      toast.success(`Debezium 连接器「${pendingDeleteConnector.connectorName}」已删除`);
       setPendingDeleteConnector(null);
       await refetchAll();
     } catch (error) {
-      toast.error(getErrorMessage(error, '删除 Debezium 连接器服务失败'));
+      toast.error(getErrorMessage(error, '删除 Debezium 连接器失败'));
     }
   }
 
@@ -315,13 +313,13 @@ export function DebeziumConnectorsPanel() {
       const ok = await checkConnector.mutateAsync(connector.id);
       await connectors.refetch();
       if (ok) {
-        toast.success(`Debezium 连接器服务「${connector.connectorName}」连通正常`);
+        toast.success(`Debezium 连接器「${connector.connectorName}」连通正常`);
         return;
       }
-      toast.error(`Debezium 连接器服务「${connector.connectorName}」不可用`);
+      toast.error(`Debezium 连接器「${connector.connectorName}」不可用`);
     } catch (error) {
       await connectors.refetch();
-      toast.error(getErrorMessage(error, '检测 Debezium 连接器服务失败'));
+      toast.error(getErrorMessage(error, '检测 Debezium 连接器失败'));
     }
   }
 
@@ -363,7 +361,7 @@ export function DebeziumConnectorsPanel() {
   function openDeployJob(job: DebeziumCdcJob) {
     const availableConnectors = deployableConnectors(job, connectorRows);
     if (!availableConnectors.length) {
-      toast.error(`CDC 作业「${job.jobName ?? ''}」已部署到全部连接器服务，请先卸载目标服务后再重新部署`);
+      toast.error(`部署作业「${job.jobName ?? ''}」已部署到全部 Debezium 连接器，请先卸载目标 Debezium 连接器后再重新部署`);
       return;
     }
     setPendingDeployJob(job);
@@ -382,7 +380,7 @@ export function DebeziumConnectorsPanel() {
     if (!jobId || !connectorId) return;
     const connector = deployableConnectors(pendingDeployJob, connectorRows).find((row) => row.id === connectorId);
     if (!connector) {
-      toast.error('该 CDC 作业已部署到所选连接器服务，请先卸载后再重新部署');
+      toast.error('该部署作业已部署到所选 Debezium 连接器，请先卸载后再重新部署');
       return;
     }
     try {
@@ -494,35 +492,29 @@ export function DebeziumConnectorsPanel() {
                 <h3 className="text-lg font-bold text-foreground">Debezium CDC</h3>
               </div>
               <p className="mt-1 max-w-3xl text-sm font-medium leading-6 text-muted-foreground">
-                维护 CDC 作业配置，部署时选择目标 Kafka Connect / Debezium Connect；连接器服务可查看并管理已部署任务。
+                管理 Debezium 连接器与部署作业，部署时选择目标连接器。
               </p>
             </div>
-          </div>
-          <div className="mt-5 grid gap-3 md:grid-cols-4">
-            <SummaryCard label="作业模板" value={jobRows.length} hint={`${activeJobCount} 个启用`} />
-            <SummaryCard label="部署情况" value={activeDeploymentCount} hint={`${deployedJobCount} 个模板已部署 · ${failedDeploymentCount} 个失败 · ${undeployedJobCount} 个未部署`} tone={failedDeploymentCount ? 'danger' : 'default'} />
-            <SummaryCard label="连接器服务" value={connectorRows.length} hint={`${activeConnectorCount} 个可用`} />
-            <SummaryCard label="异常服务" value={unreachableConnectorCount} hint="需要检查网络或地址" tone={unreachableConnectorCount ? 'danger' : 'default'} />
           </div>
         </div>
 
         <div className="border-b border-border-subtle px-5 py-3">
           <div className="flex flex-wrap gap-2">
             <SectionTabButton
-              active={activeSection === 'jobs'}
-              count={jobRows.length}
-              description="可复用配置模板"
-              icon={<Rocket className="h-4 w-4" />}
-              label="CDC 作业模板"
-              onClick={() => setActiveSection('jobs')}
-            />
-            <SectionTabButton
               active={activeSection === 'connectors'}
               count={connectorRows.length}
-              description="Kafka Connect 环境"
+              description={`${activeConnectorCount} 可用 · ${unreachableConnectorCount} 异常`}
               icon={<Cable className="h-4 w-4" />}
-              label="连接器服务"
+              label="Debezium 连接器"
               onClick={() => setActiveSection('connectors')}
+            />
+            <SectionTabButton
+              active={activeSection === 'jobs'}
+              count={jobRows.length}
+              description={`${deployedJobCount} 已部署 · ${failedDeploymentCount} 失败 · ${undeployedJobCount} 未部署`}
+              icon={<Rocket className="h-4 w-4" />}
+              label="部署作业"
+              onClick={() => setActiveSection('jobs')}
             />
           </div>
         </div>
@@ -539,8 +531,8 @@ export function DebeziumConnectorsPanel() {
                 value={jobKeyword}
               />
               <div className="flex flex-wrap items-center gap-2">
-                {!connectorRows.length ? <div className="text-xs font-semibold text-amber-700">还没有连接器服务，作业可维护但暂不能部署。</div> : null}
-                <Button size="sm" variant="primary" onClick={openCreateJob}>添加 CDC 作业</Button>
+                {!connectorRows.length ? <div className="text-xs font-semibold text-amber-700">还没有 Debezium 连接器，作业可维护但暂不能部署。</div> : null}
+                <Button size="sm" variant="primary" onClick={openCreateJob}>添加部署作业</Button>
                 <Button size="sm" disabled={saving || !connectorRows.length || !jobRows.length} onClick={() => void handleSyncAllJobDeploymentStatus()}>
                   <RefreshCw className="mr-1 h-3.5 w-3.5" />
                   一键同步状态
@@ -549,11 +541,10 @@ export function DebeziumConnectorsPanel() {
             </div>
             <div className="overflow-x-auto">
               <div className="min-w-[1240px]">
-                <div className="grid grid-cols-[minmax(20rem,1.4fr)_9rem_minmax(18rem,1.1fr)_6rem_10rem_20rem] gap-4 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+                <div className="grid grid-cols-[minmax(22rem,1.5fr)_9rem_minmax(20rem,1.2fr)_10rem_20rem] gap-4 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
                   <span>作业名称</span>
                   <span>连接器类型</span>
                   <span>部署状态</span>
-                  <span className="text-right">模板状态</span>
                   <span>更新时间</span>
                   <span className="text-right">操作</span>
                 </div>
@@ -562,14 +553,13 @@ export function DebeziumConnectorsPanel() {
                     const hasUninstallableDeployment = uninstallableDeployments(row).length > 0;
                     const hasDeployableConnector = deployableConnectors(row, connectorRows).length > 0;
                     return (
-                    <div key={row.id} className="grid grid-cols-[minmax(20rem,1.4fr)_9rem_minmax(18rem,1.1fr)_6rem_10rem_20rem] items-start gap-4 border-t border-border-subtle px-4 py-3 text-sm">
+                    <div key={row.id} className="grid grid-cols-[minmax(22rem,1.5fr)_9rem_minmax(20rem,1.2fr)_10rem_20rem] items-start gap-4 border-t border-border-subtle px-4 py-3 text-sm">
                       <div className="min-w-0">
                         <div className="break-words font-bold text-slate-900">{row.jobName}</div>
                         {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400">{row.description}</div> : null}
                       </div>
                       <span className="min-w-0 break-words text-sm font-semibold text-slate-600">{connectorClassDisplayName(row.connectorClass)}</span>
                       <DeploymentSummary deployments={row.deployments ?? []} />
-                      <span className="text-right"><TemplateStatusBadge status={row.status} /></span>
                       <span className="min-w-0 break-words text-xs font-medium text-slate-500">{formatDateTime(row.updatedAt)}</span>
                       <span className="flex justify-end gap-2">
                         <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnector} label={hasDeployableConnector ? '部署' : '已部署到全部服务'} onClick={() => openDeployJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
@@ -583,7 +573,7 @@ export function DebeziumConnectorsPanel() {
                     );
                   })
                 ) : (
-                  <EmptyRow message={jobRows.length === 0 ? '暂无 CDC 作业模板，请先添加配置。' : '没有匹配的 CDC 作业'} />
+                  <EmptyRow message={jobRows.length === 0 ? '暂无部署作业，请先添加配置。' : '没有匹配的部署作业'} />
                 )}
               </div>
             </div>
@@ -610,10 +600,10 @@ export function DebeziumConnectorsPanel() {
                   setConnectorKeyword(value);
                   setConnectorPage(1);
                 }}
-                placeholder="搜索连接器服务名称、地址或描述"
+                placeholder="搜索 Debezium 连接器名称、地址或描述"
                 value={connectorKeyword}
               />
-              <Button size="sm" variant="primary" onClick={openCreateConnector}>添加连接器服务</Button>
+              <Button size="sm" variant="primary" onClick={openCreateConnector}>添加 Debezium 连接器</Button>
             </div>
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_minmax(0,0.7fr)_13rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
               <span>名称</span>
@@ -641,7 +631,7 @@ export function DebeziumConnectorsPanel() {
                 </div>
               ))
             ) : (
-              <EmptyRow message={connectorRows.length === 0 ? '暂无 Debezium 连接器服务，请先添加 Kafka Connect 地址。' : '没有匹配的连接器服务'} />
+              <EmptyRow message={connectorRows.length === 0 ? '暂无 Debezium 连接器，请先添加 Kafka Connect 地址。' : '没有匹配的 Debezium 连接器'} />
             )}
             <TablePagination
               disabled={connectors.isFetching || saving}
@@ -661,9 +651,9 @@ export function DebeziumConnectorsPanel() {
         )}
       </div>
 
-      <DebeziumConnectorFormModal disabled={saving} form={connectorForm} onFormChange={setConnectorForm} onOpenChange={setConnectorCreateOpen} onSubmit={handleCreateConnector} open={connectorCreateOpen} submitLabel="添加" title="添加 Debezium 连接器服务" />
+      <DebeziumConnectorFormModal disabled={saving} form={connectorForm} onFormChange={setConnectorForm} onOpenChange={setConnectorCreateOpen} onSubmit={handleCreateConnector} open={connectorCreateOpen} submitLabel="添加" title="添加 Debezium 连接器" />
       <DebeziumConnectorFormModal disabled={saving} form={connectorForm} onFormChange={setConnectorForm} onOpenChange={(open) => { if (!open) setEditingConnector(null); }} onSubmit={handleUpdateConnector} open={Boolean(editingConnector)} submitLabel="保存" title={`编辑 ${editingConnector?.connectorName ?? ''}`} />
-      <DebeziumCdcJobFormModal disabled={saving} form={jobForm} onFormChange={setJobForm} onOpenChange={setJobCreateOpen} onSubmit={handleCreateJob} open={jobCreateOpen} submitLabel="添加" title="添加 CDC 作业" />
+      <DebeziumCdcJobFormModal disabled={saving} form={jobForm} onFormChange={setJobForm} onOpenChange={setJobCreateOpen} onSubmit={handleCreateJob} open={jobCreateOpen} submitLabel="添加" title="添加部署作业" />
       <DebeziumCdcJobFormModal disabled={saving} form={jobForm} onFormChange={setJobForm} onOpenChange={(open) => { if (!open) setEditingJob(null); }} onSubmit={handleUpdateJob} open={Boolean(editingJob)} submitLabel="保存" title={`编辑 ${editingJob?.jobName ?? ''}`} />
       <RemoteConnectorsModal
         actionDisabled={saving}
@@ -694,28 +684,17 @@ export function DebeziumConnectorsPanel() {
         onSubmit={handleUninstallJob}
         selectedConnectorId={uninstallConnectorId}
       />
-      <ConfirmModal confirmLabel="删除" description={`删除后将移除 Debezium 连接器服务「${pendingDeleteConnector?.connectorName ?? ''}」。`} onClose={() => setPendingDeleteConnector(null)} onConfirm={handleDeleteConnector} open={Boolean(pendingDeleteConnector)} title="删除 Debezium 连接器服务" tone="danger" />
-      <ConfirmModal confirmLabel="删除" description={`删除后将移除 CDC 作业「${pendingDeleteJob?.jobName ?? ''}」。`} onClose={() => setPendingDeleteJob(null)} onConfirm={handleDeleteJob} open={Boolean(pendingDeleteJob)} title="删除 CDC 作业" tone="danger" />
+      <ConfirmModal confirmLabel="删除" description={`删除后将移除 Debezium 连接器「${pendingDeleteConnector?.connectorName ?? ''}」。`} onClose={() => setPendingDeleteConnector(null)} onConfirm={handleDeleteConnector} open={Boolean(pendingDeleteConnector)} title="删除 Debezium 连接器" tone="danger" />
+      <ConfirmModal confirmLabel="删除" description={`删除后将移除部署作业「${pendingDeleteJob?.jobName ?? ''}」。`} onClose={() => setPendingDeleteJob(null)} onConfirm={handleDeleteJob} open={Boolean(pendingDeleteJob)} title="删除部署作业" tone="danger" />
       <ConfirmModal
         confirmLabel="卸载"
-        description={`将从 ${viewingRemoteConnector?.connectorName ?? '当前连接器服务'} 卸载远端任务「${pendingRemoteDeleteName ?? ''}」。RayFlow 内的 CDC 作业模板不会删除。`}
+        description={`将从 ${viewingRemoteConnector?.connectorName ?? '当前 Debezium 连接器'} 卸载远端任务「${pendingRemoteDeleteName ?? ''}」。RayFlow 内的部署作业不会删除。`}
         onClose={() => setPendingRemoteDeleteName(null)}
         onConfirm={handleConfirmRemoteConnectorDelete}
         open={Boolean(pendingRemoteDeleteName)}
         title="卸载 Debezium Connect 任务"
         tone="danger"
       />
-    </div>
-  );
-}
-
-function SummaryCard({ hint, label, tone = 'default', value }: { hint: string; label: string; tone?: 'default' | 'danger'; value: number | string }) {
-  const valueClassName = tone === 'danger' ? 'text-red-600' : 'text-slate-900';
-  return (
-    <div className="rounded-xl border border-border-subtle bg-white px-4 py-3 shadow-sm">
-      <div className="text-xs font-bold text-muted-foreground">{label}</div>
-      <div className={`mt-1 text-2xl font-black ${valueClassName}`}>{value}</div>
-      <div className="mt-1 text-xs font-semibold text-slate-400">{hint}</div>
     </div>
   );
 }
@@ -785,10 +764,7 @@ function DeploymentSummary({ deployments }: { deployments: DebeziumCdcJobDeploym
     <div className="grid gap-1">
       {visibleDeployments.map((deployment) => (
         <div key={deployment.id ?? `${deployment.connectorId}-${deployment.remoteName}`} className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1">
-            <DeploymentStatusBadge status={deployment.deploymentStatus} />
-            {deployment.remoteState ? <RemoteStateBadge state={deployment.remoteState} /> : null}
-          </div>
+          <DeploymentStatusBadge status={deployment.deploymentStatus} />
           <div className="mt-0.5 truncate text-[11px] font-semibold text-slate-400" title={deployment.connectUrl}>
             {deployment.connectorName ?? deployment.connectUrl ?? '未知服务'}
           </div>
@@ -818,12 +794,6 @@ function InfoTile({ label, value }: { label: string; value?: string }) {
       <div className="mt-1 break-all text-xs font-semibold text-slate-600">{value || '-'}</div>
     </div>
   );
-}
-
-function TemplateStatusBadge({ status }: { status?: string }) {
-  const active = (status ?? '').toUpperCase() !== 'INACTIVE';
-  const className = active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-600';
-  return <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold ${className}`}>{active ? '启用' : '停用'}</span>;
 }
 
 function AssociatedJobBadge({ job }: { job?: DebeziumCdcJob }) {
@@ -930,7 +900,7 @@ function DebeziumCdcJobFormModal({
           )}
         </div>
         <SelectField
-          label="模板状态"
+          label="作业状态"
           value={form.status}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
           required
@@ -985,7 +955,7 @@ function DeployCdcJobModal({
     >
       <div className="grid gap-4">
         <SelectField
-          label="目标 Debezium 连接器服务"
+          label="目标 Debezium 连接器"
           value={selectedConnectorId}
           onValueChange={onConnectorChange}
           required
@@ -995,7 +965,7 @@ function DeployCdcJobModal({
           }))}
         />
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-800">
-          部署后会在所选服务上创建同名 connector；该作业当前已部署的连接器服务不会出现在这里。
+          部署后会在所选 Debezium 连接器上创建同名 connector；该作业当前已部署的 Debezium 连接器不会出现在这里。
         </div>
       </div>
     </Modal>
@@ -1088,7 +1058,7 @@ function UninstallCdcJobModal({
           }))}
         />
         <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold leading-5 text-red-800">
-          卸载会删除所选 Debezium Connect 服务上的远端 connector「{selectedDeployment?.remoteName ?? job?.jobName ?? ''}」，不会删除 RayFlow 内的 CDC 作业模板。
+          卸载会删除所选 Debezium Connect 服务上的远端 connector「{selectedDeployment?.remoteName ?? job?.jobName ?? ''}」，不会删除 RayFlow 内的部署作业。
         </div>
       </div>
     </Modal>
@@ -1209,7 +1179,7 @@ function RemoteConnectorCard({
       </div>
       <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="rounded-lg border border-border-subtle bg-slate-50 px-3 py-2">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">关联模板</div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">关联作业</div>
           <div className="mt-1">
             <AssociatedJobBadge job={associatedJob} />
           </div>
@@ -1318,6 +1288,8 @@ function deploymentStatusLabel(status?: string) {
       return '部署失败';
     case 'UNINSTALLED':
       return '已卸载';
+    case 'DRAFT':
+      return '未部署';
     default:
       return status || '未知';
   }

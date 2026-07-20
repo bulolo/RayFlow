@@ -33,7 +33,7 @@ public class StarRocksDeploymentJobController {
 
     private final StarRocksDeploymentJobService starRocksDeploymentJobService;
 
-    @Operation(summary = "获取 StarRocks 部署模板列表", operationId = "listStarRocksDeploymentJobs")
+    @Operation(summary = "获取 StarRocks 部署作业列表", operationId = "listStarRocksDeploymentJobs")
     @GetMapping
     public R<PageResponse<StarRocksDeploymentJobResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,
@@ -47,52 +47,64 @@ public class StarRocksDeploymentJobController {
         return R.ok(PageResponse.fromPage(jobs));
     }
 
-    @Operation(summary = "获取 StarRocks 部署模板分组", operationId = "listStarRocksDeploymentJobGroups")
+    @Operation(summary = "获取 StarRocks 部署作业分组", operationId = "listStarRocksDeploymentJobGroups")
     @GetMapping("/groups")
     public R<List<String>> groups() {
         return R.ok(starRocksDeploymentJobService.listGroups());
     }
 
-    @Operation(summary = "获取 StarRocks 部署模板详情", operationId = "getStarRocksDeploymentJob")
+    @Operation(summary = "获取 StarRocks 部署作业详情", operationId = "getStarRocksDeploymentJob")
     @GetMapping("/{id}")
     public R<StarRocksDeploymentJobResponse> detail(@PathVariable Long id) {
         return R.ok(starRocksDeploymentJobService.getResponse(id));
     }
 
-    @Operation(summary = "创建 StarRocks 部署模板", operationId = "createStarRocksDeploymentJob")
+    @Operation(summary = "创建 StarRocks 部署作业", operationId = "createStarRocksDeploymentJob")
     @PostMapping
     public R<Void> create(@Valid @RequestBody StarRocksDeploymentJobRequest request) {
         starRocksDeploymentJobService.createJob(ResourceConverter.toEntity(request));
         return R.ok();
     }
 
-    @Operation(summary = "更新 StarRocks 部署模板", operationId = "updateStarRocksDeploymentJob")
+    @Operation(summary = "更新 StarRocks 部署作业", operationId = "updateStarRocksDeploymentJob")
     @PutMapping("/{id}")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody StarRocksDeploymentJobRequest request) {
         starRocksDeploymentJobService.updateJob(id, ResourceConverter.toEntity(request));
         return R.ok();
     }
 
-    @Operation(summary = "删除 StarRocks 部署模板", operationId = "deleteStarRocksDeploymentJob")
+    @Operation(summary = "删除 StarRocks 部署作业", operationId = "deleteStarRocksDeploymentJob")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
         starRocksDeploymentJobService.deleteJob(id);
         return R.ok();
     }
 
-    @Operation(summary = "部署 StarRocks 模板到连接", operationId = "deployStarRocksDeploymentJob")
+    @Operation(summary = "部署 StarRocks 作业到连接", operationId = "deployStarRocksDeploymentJob")
     @PostMapping("/{id}:deploy")
     public R<Boolean> deploy(@PathVariable Long id, @RequestParam Long connectionId) {
         return R.ok(starRocksDeploymentJobService.deployJob(id, connectionId));
     }
 
-    @Operation(summary = "检测 StarRocks 模板部署状态", operationId = "checkStarRocksDeploymentJob")
+    @Operation(summary = "检测 StarRocks 部署作业状态", operationId = "checkStarRocksDeploymentJob")
     @PostMapping("/{id}:check")
     public R<Boolean> check(@PathVariable Long id, @RequestParam Long connectionId) {
         return R.ok(starRocksDeploymentJobService.checkDeployment(id, connectionId));
     }
 
-    @Operation(summary = "卸载 StarRocks 模板部署", operationId = "dropStarRocksDeploymentJob")
+    @Operation(summary = "同步 StarRocks 部署作业状态", operationId = "syncStarRocksDeploymentJobStatus")
+    @PostMapping("/{id}:sync-deployment-status")
+    public R<StarRocksDeploymentJobResponse> syncDeploymentStatus(@PathVariable Long id) {
+        return R.ok(starRocksDeploymentJobService.syncDeploymentStatus(id));
+    }
+
+    @Operation(summary = "同步全部 StarRocks 部署作业状态", operationId = "syncAllStarRocksDeploymentJobStatus")
+    @PostMapping("/sync-deployment-status")
+    public R<PageResponse<StarRocksDeploymentJobResponse>> syncAllDeploymentStatus() {
+        return R.ok(PageResponse.fromList(starRocksDeploymentJobService.syncAllDeploymentStatus()));
+    }
+
+    @Operation(summary = "卸载 StarRocks 部署作业", operationId = "dropStarRocksDeploymentJob")
     @PostMapping("/{id}:drop")
     public R<Boolean> drop(@PathVariable Long id, @RequestParam Long connectionId) {
         return R.ok(starRocksDeploymentJobService.dropDeployment(id, connectionId));
