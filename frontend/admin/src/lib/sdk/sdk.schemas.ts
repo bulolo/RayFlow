@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.0.3
+ * OpenAPI spec version: 1.0.4
  */
 export interface VariableRequest {
   /**
@@ -143,6 +143,12 @@ export interface SchedulerWorkflowRequest {
   /** @pattern SERIAL_RUNS|CONCURRENT */
   concurrentPolicy?: string;
   alertChannelId?: number;
+  /**
+     * 工作流级告警触发策略，逗号分隔，可选值: FAILED,CANCELED,SUCCESS,TRIGGER_FAILED
+     * @minLength 0
+     * @maxLength 128
+     */
+  alertRule?: string;
 }
 
 export interface SchedulerWorkflowResponse {
@@ -157,9 +163,13 @@ export interface SchedulerWorkflowResponse {
   failureStrategy?: string;
   concurrentPolicy?: string;
   alertChannelId?: number;
+  /** 工作流级告警触发策略，逗号分隔，可选值: FAILED,CANCELED,SUCCESS,TRIGGER_FAILED */
+  alertRule?: string;
   nodeCount?: number;
   latestVersion?: string;
   latestExecutionStatus?: string;
+  createdBy?: number;
+  creatorName?: string;
   lastRunTime?: string;
   nextRunTime?: string;
   createdAt?: string;
@@ -817,6 +827,8 @@ export interface SchedulerExecutionResponse {
   message?: string;
   startedAt?: string;
   finishedAt?: string;
+  createdBy?: number;
+  creatorName?: string;
   createdAt?: string;
 }
 
@@ -831,6 +843,8 @@ export interface SchedulerVersionResponse {
   versionName?: string;
   snapshotJson?: string;
   remark?: string;
+  createdBy?: number;
+  creatorName?: string;
   createdAt?: string;
 }
 

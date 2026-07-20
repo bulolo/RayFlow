@@ -10,12 +10,12 @@ import {
   useUpdateSchedulerWorkflow,
 } from '@/shared/api';
 import { toWorkflow, toWorkflowRequest } from '@/features/scheduler/api-adapters';
+import { DEFAULT_WORKFLOW_ALERT_RULE } from '@/features/scheduler/types';
 import { getErrorMessage } from '@/lib/error-message';
 import type {
   Workflow,
   WorkflowAlertFilter,
   WorkflowExecutionFilter,
-  WorkflowFailureStrategyFilter,
   WorkflowSortField,
   WorkflowSortOrder,
   WorkflowStatusFilter,
@@ -43,7 +43,6 @@ export function useSchedulerWorkflowState({
   const [workflowPageSize, setWorkflowPageSize] = useState(10);
   const [workflowStatusFilter, setWorkflowStatusFilter] = useState<WorkflowStatusFilter>('all');
   const [workflowExecutionFilter, setWorkflowExecutionFilter] = useState<WorkflowExecutionFilter>('all');
-  const [workflowFailureStrategyFilter, setWorkflowFailureStrategyFilter] = useState<WorkflowFailureStrategyFilter>('all');
   const [workflowAlertFilter, setWorkflowAlertFilter] = useState<WorkflowAlertFilter>('all');
   const [workflowSortField, setWorkflowSortField] = useState<WorkflowSortField>('lastRunTime');
   const [workflowSortOrder, setWorkflowSortOrder] = useState<WorkflowSortOrder>('desc');
@@ -52,7 +51,6 @@ export function useSchedulerWorkflowState({
   const workflowsQuery = useListSchedulerWorkflows({
     alertBinding: workflowAlertFilter === 'bound' || workflowAlertFilter === 'unbound' ? workflowAlertFilter : undefined,
     alertChannelId: workflowAlertFilter.startsWith('channel:') ? Number(workflowAlertFilter.slice('channel:'.length)) : undefined,
-    failureStrategy: workflowFailureStrategyFilter === 'all' ? undefined : workflowFailureStrategyFilter,
     isPager: 1,
     keyword: workflowKeyword || undefined,
     latestExecutionStatus: workflowExecutionFilter === 'all' ? undefined : workflowExecutionFilter,
@@ -95,17 +93,20 @@ export function useSchedulerWorkflowState({
       id: 0,
       name: newWorkflowName.trim(),
       description: newWorkflowDesc.trim(),
-      cron: '0 0 12 * * ?',
-      period: '每天 12:00',
+      cron: '',
+      period: '',
       status: 'PAUSED',
       latestExecutionStatus: 'UNKNOWN',
       nodeCount: 0,
       lastRunTime: '-',
       nextRunTime: '-',
+      createdAt: '-',
+      updatedAt: '-',
       executionMode: 'TOPOLOGY',
       failureStrategy: 'BLOCK_ALL',
       concurrentPolicy: 'SERIAL_RUNS',
       variables: [],
+      alertRule: DEFAULT_WORKFLOW_ALERT_RULE,
     };
 
     try {
@@ -171,11 +172,6 @@ export function useSchedulerWorkflowState({
     setWorkflowPage(1);
   }
 
-  function handleWorkflowFailureStrategyFilterChange(value: WorkflowFailureStrategyFilter) {
-    setWorkflowFailureStrategyFilter(value);
-    setWorkflowPage(1);
-  }
-
   function handleWorkflowAlertFilterChange(value: WorkflowAlertFilter) {
     setWorkflowAlertFilter(value);
     setWorkflowPage(1);
@@ -194,7 +190,6 @@ export function useSchedulerWorkflowState({
   function handleClearWorkflowFilters() {
     setWorkflowStatusFilter('all');
     setWorkflowExecutionFilter('all');
-    setWorkflowFailureStrategyFilter('all');
     setWorkflowAlertFilter('all');
     setWorkflowPage(1);
   }
@@ -239,7 +234,6 @@ export function useSchedulerWorkflowState({
     handleSaveScheduleConfig,
     handleWorkflowAlertFilterChange,
     handleWorkflowExecutionFilterChange,
-    handleWorkflowFailureStrategyFilterChange,
     handleWorkflowStatusFilterChange,
     handleWorkflowSortChange,
     handleToggleWorkflowStatus,
@@ -260,7 +254,6 @@ export function useSchedulerWorkflowState({
     workflowKeyword,
     workflowAlertFilter,
     workflowExecutionFilter,
-    workflowFailureStrategyFilter,
     workflowPage,
     workflowPageCount,
     workflowPageSize,

@@ -43,7 +43,9 @@ export function HistoryVersionsModal({
                     <span className="text-xs font-semibold text-muted-foreground">{snapshot.time}</span>
                   </div>
                   <p className="mt-1 text-xs font-medium text-foreground">{snapshot.remark}</p>
-                  <span className="mt-1 block text-[11px] font-medium text-muted-foreground">包含节点数: {snapshot.nodes.length} 个 | 连线数: {snapshot.edges.length} 条</span>
+                  <span className="mt-1 block text-[11px] font-medium text-muted-foreground">
+                    发布人：{snapshot.creatorName ?? '-'} | 节点 {snapshot.nodes.length} 个 | 连线 {snapshot.edges.length} 条
+                  </span>
                 </div>
                 <Button onClick={() => onRollback(snapshot)} variant="secondary" size="sm" className="shrink-0">
                   回滚此版本

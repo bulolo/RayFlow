@@ -8,6 +8,7 @@ import type {
   SchedulerWorkflowRequest,
   SchedulerWorkflowResponse,
 } from '@/shared/api';
+import { DEFAULT_WORKFLOW_ALERT_RULE } from '@/features/scheduler/types';
 import type { VersionSnapshot, Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import { formatBackendUtcDateTime } from '@/lib/date';
 
@@ -33,11 +34,15 @@ export function toWorkflow(response: SchedulerWorkflowResponse): Workflow {
     nodeCount: response.nodeCount ?? 0,
     lastRunTime: formatBackendUtcDateTime(response.lastRunTime),
     nextRunTime: formatBackendUtcDateTime(response.nextRunTime),
+    createdAt: formatBackendUtcDateTime(response.createdAt),
+    updatedAt: formatBackendUtcDateTime(response.updatedAt),
+    creatorName: response.creatorName,
     executionMode: response.executionMode === 'SERIAL_QUEUE' ? 'SERIAL_QUEUE' : 'TOPOLOGY',
     failureStrategy: response.failureStrategy === 'CONTINUE_NEXT' ? 'CONTINUE_NEXT' : 'BLOCK_ALL',
     concurrentPolicy: response.concurrentPolicy === 'CONCURRENT' ? 'CONCURRENT' : 'SERIAL_RUNS',
     variables: [],
     alertChannelId: response.alertChannelId,
+    alertRule: response.alertRule ?? DEFAULT_WORKFLOW_ALERT_RULE,
   };
 }
 
@@ -56,7 +61,7 @@ function normalizeExecutionStatus(status?: string): Workflow['latestExecutionSta
 }
 
 export function toWorkflowRequest(workflow: Workflow): SchedulerWorkflowRequest {
-  return {
+  const request: SchedulerWorkflowRequest = {
     workflowName: workflow.name,
     description: workflow.description,
     cron: workflow.cron,
@@ -67,7 +72,9 @@ export function toWorkflowRequest(workflow: Workflow): SchedulerWorkflowRequest 
     failureStrategy: workflow.failureStrategy,
     concurrentPolicy: workflow.concurrentPolicy,
     alertChannelId: workflow.alertChannelId,
+    alertRule: workflow.alertRule,
   };
+  return request;
 }
 
 export function toWorkflowFromDefinition(definition: SchedulerDefinitionResponse): Workflow | null {
@@ -151,6 +158,7 @@ export function toVersionSnapshot(version: SchedulerVersionResponse): VersionSna
     edges: snapshot.edges,
     variables: snapshot.variables,
     remark: version.remark ?? '',
+    creatorName: version.creatorName,
   };
 }
 

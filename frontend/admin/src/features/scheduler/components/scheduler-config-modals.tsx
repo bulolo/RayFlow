@@ -1,11 +1,13 @@
 'use client';
 
-import { HelpCircle, ShieldAlert, Sliders, Trash2 } from 'lucide-react';
+import { Clock, HelpCircle, ShieldAlert, Sliders, Trash2 } from 'lucide-react';
 import { Badge, Button, Modal, Select, Field, Textarea } from '@/components/ui';
 import type { NotificationChannelResponse } from '@/shared/api';
+import { DEFAULT_WORKFLOW_ALERT_RULE, WORKFLOW_ALERT_EVENTS } from '@/features/scheduler/types';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
 
 const CRON_PRESETS = [
+  { cron: '', label: '手动运行', period: '' },
   { cron: '0 0/5 * * * ?', label: '每 5 分钟', period: '每5分钟' },
   { cron: '0 0/15 * * * ?', label: '每 15 分钟', period: '每15分钟' },
   { cron: '0 0 * * * ?', label: '每小时', period: '每小时' },
@@ -43,6 +45,21 @@ function parseCronField(field: string, min: number, max: number, aliases?: Recor
 function formatDateTime(date: Date) {
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function alertRuleSet(rule?: string) {
+  const source = rule?.trim() ? rule : DEFAULT_WORKFLOW_ALERT_RULE;
+  return new Set(source.split(',').map((item) => item.trim()).filter(Boolean));
+}
+
+function toggleAlertRule(rule: string | undefined, eventKey: string) {
+  const next = alertRuleSet(rule);
+  if (next.has(eventKey)) {
+    next.delete(eventKey);
+  } else {
+    next.add(eventKey);
+  }
+  return WORKFLOW_ALERT_EVENTS.map((event) => event.key).filter((key) => next.has(key)).join(',');
 }
 
 function nextCronRunTimes(cron: string, count = 5) {
@@ -114,6 +131,7 @@ export function ScheduleConfigModal({
   if (!open || !workflow) return null;
   const cronPreview = nextCronRunTimes(workflow.cron);
   const canSave = Boolean(workflow.name.trim() && !cronPreview.error);
+  const selectedAlertRules = alertRuleSet(workflow.alertRule);
 
   return (
     <Modal
@@ -121,9 +139,9 @@ export function ScheduleConfigModal({
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}
-      title="运行配置与变量设置"
+      title="工作流运行配置"
       titleExtra={<Badge tone="neutral" className="text-xs font-bold">Workflow ID: {workflow.id}</Badge>}
-      submitLabel="保存配置策略"
+      submitLabel="保存配置"
       onSubmit={onSave}
       submitDisabled={!canSave}
       size="xl"
@@ -135,56 +153,82 @@ export function ScheduleConfigModal({
             <Field label="周期描述" value={workflow.period} onChange={(event) => onWorkflowChange({ ...workflow, period: event.target.value })} placeholder="e.g. 每天 01:00" />
           </div>
 
-          <div className="grid grid-cols-2 items-center gap-4">
-            <Field label="Cron 表达式（可选）" value={workflow.cron} onChange={(event) => onWorkflowChange({ ...workflow, cron: event.target.value })} className="font-mono font-bold" error={cronPreview.error} />
-            <div>
-              <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">启用状态</span>
-              <Select
-                value={workflow.status}
-                onValueChange={(value) => onWorkflowChange({ ...workflow, status: value as Workflow['status'] })}
-                options={[
-                  { label: '启用工作流 (ACTIVE)', value: 'ACTIVE' },
-                  { label: '暂停工作流 (PAUSED)', value: 'PAUSED' },
-                ]}
+          <div className="border-t border-border-subtle pt-4">
+            <span className="mb-3 flex items-center gap-1.5 text-xs font-bold text-foreground">
+              <Clock className="h-4 w-4 text-primary" />
+              定时计划
+            </span>
+
+            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
+              <Field
+                label="Cron 表达式"
+                value={workflow.cron}
+                onChange={(event) => onWorkflowChange({ ...workflow, cron: event.target.value })}
+                className="font-mono font-bold"
+                error={cronPreview.error}
+                placeholder="留空表示仅手动运行"
               />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-xs font-semibold text-muted-foreground">快捷选择</span>
-            {CRON_PRESETS.map((preset) => (
-              <button
-                key={preset.cron}
-                type="button"
-                onClick={() => onWorkflowChange({ ...workflow, cron: preset.cron, period: preset.period })}
-                className={`h-7 rounded-md border px-2.5 text-xs font-semibold transition-colors ${
-                  workflow.cron === preset.cron ? 'border-primary/30 bg-primary/10 text-primary' : 'border-border bg-white text-slate-500 hover:border-primary/30 hover:text-primary'
-                }`}
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="rounded-lg border border-border-subtle bg-slate-50/70 p-3">
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <span className="text-xs font-bold text-foreground">Cron 预览时间</span>
-              <span className="font-mono text-[11px] font-semibold text-slate-400">{workflow.cron || '-'}</span>
-            </div>
-            {!workflow.cron.trim() ? (
-              <div className="text-xs font-medium text-slate-500">未配置定时计划；该工作流可手动触发运行。</div>
-            ) : cronPreview.error ? (
-              <div className="text-xs font-medium text-rose-600">{cronPreview.error}</div>
-            ) : (
-              <div className="grid gap-1.5 sm:grid-cols-2">
-                {cronPreview.times.map((time, index) => (
-                  <div key={time.getTime()} className="flex items-center gap-2 rounded-md bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 ring-1 ring-border-subtle">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/8 text-[10px] font-bold text-primary">{index + 1}</span>
-                    <span className="font-mono">{formatDateTime(time)}</span>
-                  </div>
-                ))}
+              <div>
+                <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">定时状态</span>
+                <div className="grid h-10 grid-cols-2 overflow-hidden rounded-md border border-border bg-white p-0.5">
+                  {[
+                    { label: '启用', value: 'ACTIVE' },
+                    { label: '暂停', value: 'PAUSED' },
+                  ].map((option) => {
+                    const selected = workflow.status === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => onWorkflowChange({ ...workflow, status: option.value as Workflow['status'] })}
+                        className={`rounded px-3 text-xs font-bold transition-colors ${
+                          selected ? 'bg-primary text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            )}
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-xs font-semibold text-muted-foreground">快捷选择</span>
+              {CRON_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => onWorkflowChange({ ...workflow, cron: preset.cron, period: preset.period, status: preset.cron ? workflow.status : 'PAUSED' })}
+                  className={`h-7 rounded-md border px-2.5 text-xs font-semibold transition-colors ${
+                    workflow.cron === preset.cron ? 'border-primary/30 bg-primary/10 text-primary' : 'border-border bg-white text-slate-500 hover:border-primary/30 hover:text-primary'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-3 rounded-lg border border-border-subtle bg-slate-50/70 p-3">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <span className="text-xs font-bold text-foreground">Cron 预览时间</span>
+                <span className="truncate font-mono text-[11px] font-semibold text-slate-400">{workflow.cron || '-'}</span>
+              </div>
+              {!workflow.cron.trim() ? (
+                <div className="text-xs font-medium text-slate-500">当前为手动运行工作流；列表和编排页仍可手动运行发布版本或草稿。</div>
+              ) : cronPreview.error ? (
+                <div className="text-xs font-medium text-rose-600">{cronPreview.error}</div>
+              ) : (
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {cronPreview.times.map((time, index) => (
+                    <div key={time.getTime()} className="flex items-center gap-2 rounded-md bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 ring-1 ring-border-subtle">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/8 text-[10px] font-bold text-primary">{index + 1}</span>
+                      <span className="font-mono">{formatDateTime(time)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="mt-2 border-t border-border-subtle pt-4">
@@ -238,7 +282,7 @@ export function ScheduleConfigModal({
             </div>
 
             <div className="mt-3">
-              <span className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-muted-foreground">关联系统告警渠道</span>
+              <span className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-muted-foreground">工作流告警渠道</span>
               <Select
                 value={String(workflow.alertChannelId ?? '')}
                 onValueChange={(value) => onWorkflowChange({ ...workflow, alertChannelId: value ? Number(value) : undefined })}
@@ -250,6 +294,30 @@ export function ScheduleConfigModal({
                   })),
                 ]}
               />
+            </div>
+
+            <div className="mt-3">
+              <span className="mb-2 flex items-center gap-1 text-xs font-semibold text-muted-foreground">工作流告警策略</span>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {WORKFLOW_ALERT_EVENTS.map((event) => {
+                  const selected = selectedAlertRules.has(event.key);
+                  return (
+                    <button
+                      key={event.key}
+                      type="button"
+                      onClick={() => onWorkflowChange({ ...workflow, alertRule: toggleAlertRule(workflow.alertRule, event.key) })}
+                      className={`h-9 rounded-md border px-2 text-xs font-semibold transition-colors ${
+                        selected
+                          ? 'border-primary/30 bg-primary/10 text-primary'
+                          : 'border-border bg-white text-slate-500 hover:border-primary/30 hover:text-primary'
+                      }`}
+                    >
+                      {event.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">策略作用于整个工作流；节点只配置执行行为，通知由工作流统一发送。</p>
             </div>
           </div>
 
@@ -393,8 +461,8 @@ export function NodeConfigModal({
                 value={node.onTimeout}
                 onValueChange={(value) => onNodeChange({ ...node, onTimeout: value as WorkflowNode['onTimeout'] })}
                 options={[
-                  { label: '仅警报通知 (ALARM)', value: 'ALARM_ONLY' },
-                  { label: '警报并自动强杀 (KILL)', value: 'KILL_AND_ALARM' },
+                  { label: '仅标记节点超时', value: 'ALARM_ONLY' },
+                  { label: '超时后取消 Flink 作业', value: 'KILL_AND_ALARM' },
                 ]}
               />
             </div>

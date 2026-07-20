@@ -114,11 +114,15 @@ public class SchedulerWorkflowDefinitionService {
         request.setNodes(listNodes(workflowId, tenantId).stream().map(this::toNodeRequest).toList());
         request.setEdges(listEdges(workflowId, tenantId).stream().map(this::toEdgeRequest).toList());
         request.setVariables(listVariables(workflowId, tenantId).stream().map(this::toVariableRequest).toList());
-        return validateDefinition(request);
+        return validateDefinition(request, tenantId);
     }
 
     public SchedulerValidationResponse validateDefinition(SchedulerDefinitionRequest request) {
         return definitionValidator.validate(request);
+    }
+
+    public SchedulerValidationResponse validateDefinition(SchedulerDefinitionRequest request, Long tenantId) {
+        return definitionValidator.validate(request, tenantId);
     }
 
     public void deleteDefinition(SchedulerWorkflow workflow) {

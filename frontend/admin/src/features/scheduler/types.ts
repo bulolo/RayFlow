@@ -11,18 +11,30 @@ export interface Workflow {
   nodeCount: number;
   lastRunTime: string;
   nextRunTime: string;
+  createdAt: string;
+  updatedAt: string;
+  creatorName?: string;
   executionMode: 'TOPOLOGY' | 'SERIAL_QUEUE';
   failureStrategy: 'BLOCK_ALL' | 'CONTINUE_NEXT';
   concurrentPolicy: 'SERIAL_RUNS' | 'CONCURRENT';
   variables: Array<{ key: string; value: string }>;
   alertChannelId?: number;
+  alertRule: string;
 }
+
+export const WORKFLOW_ALERT_EVENTS = [
+  { key: 'FAILED', label: '运行失败' },
+  { key: 'CANCELED', label: '运行取消' },
+  { key: 'TRIGGER_FAILED', label: '触发失败' },
+  { key: 'SUCCESS', label: '运行成功' },
+] as const;
+
+export const DEFAULT_WORKFLOW_ALERT_RULE = 'FAILED,CANCELED,TRIGGER_FAILED';
 
 export type WorkflowStatusFilter = 'all' | Workflow['status'];
 export type WorkflowExecutionFilter = 'all' | Workflow['latestExecutionStatus'];
-export type WorkflowFailureStrategyFilter = 'all' | Workflow['failureStrategy'];
 export type WorkflowAlertFilter = 'all' | 'bound' | 'unbound' | `channel:${number}`;
-export type WorkflowSortField = 'name' | 'schedule' | 'nodeCount' | 'lastRunTime';
+export type WorkflowSortField = 'name' | 'schedule' | 'lastRunTime';
 export type WorkflowSortOrder = 'asc' | 'desc';
 
 export interface WorkflowNode {
@@ -55,4 +67,5 @@ export interface VersionSnapshot {
   edges: WorkflowEdge[];
   variables: Array<{ key: string; value: string }>;
   remark: string;
+  creatorName?: string;
 }

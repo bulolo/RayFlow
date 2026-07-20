@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.0.3
+ * OpenAPI spec version: 1.0.4
  */
 import {
   useMutation,
@@ -776,7 +776,7 @@ export const useExportFlinkJobs = <TError = ExportFlinkJobs400 | ExportFlinkJobs
  * @summary 触发 Savepoint
  */
 export const triggerFlinkSavepoint = async (id: number,
-    savepointRequest: SavepointRequest, options?: RequestInit): Promise<FlinkSavepointResponse> => {
+    savepointRequest?: SavepointRequest, options?: RequestInit): Promise<FlinkSavepointResponse> => {
 
   return customFetch<FlinkSavepointResponse>(getTriggerFlinkSavepointUrl(id),
   {
@@ -792,8 +792,8 @@ export const triggerFlinkSavepoint = async (id: number,
 
 
 export const getTriggerFlinkSavepointMutationOptions = <TError = TriggerFlinkSavepoint400 | TriggerFlinkSavepoint404 | TriggerFlinkSavepoint500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, TError,{id: number;data: SavepointRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, TError,{id: number;data: SavepointRequest}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, TError,{id: number;data?: SavepointRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, TError,{id: number;data?: SavepointRequest}, TContext> => {
 
 const mutationKey = ['triggerFlinkSavepoint'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -805,7 +805,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, {id: number;data: SavepointRequest}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, {id: number;data?: SavepointRequest}> = (props) => {
           const {id,data} = props ?? {};
 
           return  triggerFlinkSavepoint(id,data,requestOptions)
@@ -819,18 +819,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type TriggerFlinkSavepointMutationResult = NonNullable<Awaited<ReturnType<typeof triggerFlinkSavepoint>>>
-    export type TriggerFlinkSavepointMutationBody = SavepointRequest
+    export type TriggerFlinkSavepointMutationBody = SavepointRequest | undefined
     export type TriggerFlinkSavepointMutationError = TriggerFlinkSavepoint400 | TriggerFlinkSavepoint404 | TriggerFlinkSavepoint500
 
     /**
  * @summary 触发 Savepoint
  */
 export const useTriggerFlinkSavepoint = <TError = TriggerFlinkSavepoint400 | TriggerFlinkSavepoint404 | TriggerFlinkSavepoint500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, TError,{id: number;data: SavepointRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerFlinkSavepoint>>, TError,{id: number;data?: SavepointRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof triggerFlinkSavepoint>>,
         TError,
-        {id: number;data: SavepointRequest},
+        {id: number;data?: SavepointRequest},
         TContext
       > => {
       return useMutation(getTriggerFlinkSavepointMutationOptions(options), queryClient);

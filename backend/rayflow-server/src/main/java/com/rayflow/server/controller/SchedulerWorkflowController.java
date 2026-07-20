@@ -1,8 +1,6 @@
 package com.rayflow.server.controller;
 
-import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.rayflow.common.result.R;
-import com.rayflow.server.model.entity.SchedulerExecution;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerRunRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerVersionRequest;
@@ -142,12 +140,9 @@ public class SchedulerWorkflowController {
             @RequestParam(name = "status", required = false) String status) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         if (!pagination.isPaged()) {
-            return R.ok(PageResponse.fromList(
-                    schedulerWorkflowExecutionService.listExecutions(workflowId, status),
-                    SchedulerExecutionResponse::from));
+            return R.ok(PageResponse.fromList(schedulerWorkflowExecutionService.listExecutionResponses(workflowId, status)));
         }
-        IPage<SchedulerExecution> result = schedulerWorkflowExecutionService.pageExecutions(pagination.toPage(), workflowId, status);
-        return R.ok(PageResponse.fromPage(result, SchedulerExecutionResponse::from));
+        return R.ok(PageResponse.fromPage(schedulerWorkflowExecutionService.pageExecutionResponses(pagination.toPage(), workflowId, status)));
     }
 
     @Operation(summary = "查询调度节点运行明细", operationId = "listSchedulerNodeExecutions")

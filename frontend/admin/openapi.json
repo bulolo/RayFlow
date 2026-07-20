@@ -5858,8 +5858,7 @@
                 "$ref": "#/components/schemas/SavepointRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "400": {
@@ -10182,6 +10181,13 @@
           "alertChannelId": {
             "type": "integer",
             "format": "int64"
+          },
+          "alertRule": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string",
+            "description": "工作流级告警触发策略，逗号分隔，可选值: FAILED,CANCELED,SUCCESS,TRIGGER_FAILED",
+            "example": "FAILED,CANCELED,TRIGGER_FAILED"
           }
         }
       },
@@ -10223,6 +10229,11 @@
             "type": "integer",
             "format": "int64"
           },
+          "alertRule": {
+            "type": "string",
+            "description": "工作流级告警触发策略，逗号分隔，可选值: FAILED,CANCELED,SUCCESS,TRIGGER_FAILED",
+            "example": "FAILED,CANCELED,TRIGGER_FAILED"
+          },
           "nodeCount": {
             "type": "integer",
             "format": "int32"
@@ -10231,6 +10242,13 @@
             "type": "string"
           },
           "latestExecutionStatus": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creatorName": {
             "type": "string"
           },
           "lastRunTime": {
@@ -11416,6 +11434,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creatorName": {
+            "type": "string"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -11452,6 +11477,13 @@
             "type": "string"
           },
           "remark": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "creatorName": {
             "type": "string"
           },
           "createdAt": {

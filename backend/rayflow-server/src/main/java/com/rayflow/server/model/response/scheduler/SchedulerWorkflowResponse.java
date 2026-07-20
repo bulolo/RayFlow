@@ -1,6 +1,7 @@
 package com.rayflow.server.model.response.scheduler;
 
 import com.rayflow.server.model.entity.SchedulerWorkflow;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -25,15 +26,23 @@ public class SchedulerWorkflowResponse {
     private String failureStrategy;
     private String concurrentPolicy;
     private Long alertChannelId;
+    @Schema(description = "工作流级告警触发策略，逗号分隔，可选值: FAILED,CANCELED,SUCCESS,TRIGGER_FAILED", example = "FAILED,CANCELED,TRIGGER_FAILED")
+    private String alertRule;
     private Integer nodeCount;
     private String latestVersion;
     private String latestExecutionStatus;
+    private Long createdBy;
+    private String creatorName;
     private LocalDateTime lastRunTime;
     private LocalDateTime nextRunTime;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
     public static SchedulerWorkflowResponse from(SchedulerWorkflow workflow, int nodeCount, String latestVersion, String latestExecutionStatus) {
+        return from(workflow, nodeCount, latestVersion, latestExecutionStatus, null);
+    }
+
+    public static SchedulerWorkflowResponse from(SchedulerWorkflow workflow, int nodeCount, String latestVersion, String latestExecutionStatus, String creatorName) {
         return SchedulerWorkflowResponse.builder()
                 .id(workflow.getId())
                 .workflowName(workflow.getWorkflowName())
@@ -46,9 +55,12 @@ public class SchedulerWorkflowResponse {
                 .failureStrategy(workflow.getFailureStrategy())
                 .concurrentPolicy(workflow.getConcurrentPolicy())
                 .alertChannelId(workflow.getAlertChannelId())
+                .alertRule(workflow.getAlertRule())
                 .nodeCount(nodeCount)
                 .latestVersion(latestVersion)
                 .latestExecutionStatus(latestExecutionStatus)
+                .createdBy(workflow.getCreatedBy())
+                .creatorName(creatorName)
                 .lastRunTime(workflow.getLastRunTime())
                 .nextRunTime(workflow.getNextRunTime())
                 .createdAt(workflow.getCreatedAt())

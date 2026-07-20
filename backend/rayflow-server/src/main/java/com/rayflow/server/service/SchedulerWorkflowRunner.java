@@ -37,6 +37,7 @@ import static com.rayflow.server.model.enums.SchedulerConstants.FLINK_STATUS_FAI
 import static com.rayflow.server.model.enums.SchedulerConstants.FLINK_STATUS_FINISHED;
 import static com.rayflow.server.model.enums.SchedulerConstants.FLINK_STATUS_SUSPENDED;
 import static com.rayflow.server.model.enums.SchedulerConstants.NODE_EXECUTION_ENABLED_DEFAULT;
+import static com.rayflow.server.model.enums.SchedulerConstants.TIMEOUT_POLICY_KILL_AND_ALARM;
 
 @Slf4j
 @Service
@@ -50,6 +51,7 @@ public class SchedulerWorkflowRunner {
     private final SchedulerWorkflowVariableMapper workflowVariableMapper;
     private final SchedulerExecutionLogService executionLogService;
     private final SchedulerWorkflowGraphPolicy graphPolicy;
+    private final SchedulerWorkflowAlertService workflowAlertService;
 
     public void execute(
             SchedulerWorkflow workflow,
@@ -111,6 +113,7 @@ public class SchedulerWorkflowRunner {
         execution.setFinishedAt(LocalDateTime.now());
         execution.setHeartbeatAt(execution.getFinishedAt());
         executionMapper.updateById(execution);
+        workflowAlertService.notifyTerminalStatus(workflow, execution);
     }
 
     public void markPendingNodesSkipped(Map<String, SchedulerNodeExecution> nodeExecutions, String message) {
@@ -283,6 +286,12 @@ public class SchedulerWorkflowRunner {
                 return current;
             }
             ThreadSleeper.sleepOrThrow(2000L, "调度运行被中断");
+        }
+        if (TIMEOUT_POLICY_KILL_AND_ALARM.equals(node.getOnTimeout())) {
+            cancelNodeRuntimeJobQuietly(nodeExecution);
+            executionLogService.appendNodeExecutionLog(null, nodeExecution, "WARN", "NODE_TIMEOUT_KILLED", "节点运行超时，已取消 Flink 作业");
+        } else {
+            executionLogService.appendNodeExecutionLog(null, nodeExecution, "WARN", "NODE_TIMEOUT_ALARM_ONLY", "节点运行超时，未主动取消 Flink 作业");
         }
         throw new BusinessException(
                 ResultCode.BAD_REQUEST.getCode(),

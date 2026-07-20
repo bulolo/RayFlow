@@ -190,7 +190,6 @@ export function SchedulerWorkspace() {
     handleSaveScheduleConfig,
     handleWorkflowAlertFilterChange,
     handleWorkflowExecutionFilterChange,
-    handleWorkflowFailureStrategyFilterChange,
     handleWorkflowSortChange,
     handleToggleWorkflowStatus,
     handleWorkflowPageSizeChange,
@@ -209,7 +208,6 @@ export function SchedulerWorkspace() {
     setWorkflowToDelete,
     workflowAlertFilter,
     workflowExecutionFilter,
-    workflowFailureStrategyFilter,
     workflowKeyword,
     workflowPage,
     workflowPageCount,
@@ -779,7 +777,6 @@ export function SchedulerWorkspace() {
           channelsList={channelsList}
           alertFilter={workflowAlertFilter}
           executionFilter={workflowExecutionFilter}
-          failureStrategyFilter={workflowFailureStrategyFilter}
           loading={workflowsLoading}
           onAlertFilterChange={handleWorkflowAlertFilterChange}
           onClearFilters={handleClearWorkflowFilters}
@@ -789,7 +786,6 @@ export function SchedulerWorkspace() {
             void openWorkflowDesignerById(workflow.id, workflow);
           }}
           onExecutionFilterChange={handleWorkflowExecutionFilterChange}
-          onFailureStrategyFilterChange={handleWorkflowFailureStrategyFilterChange}
           onLogsOpen={(workflow) => {
             void openWorkflowExecutionLogs(workflow);
           }}

@@ -47,8 +47,10 @@ class SchedulerWorkflowExecutionServiceTest {
                 mock(SchedulerExecutionLogService.class),
                 mock(SchedulerWorkflowDefinitionService.class),
                 mock(SchedulerCronService.class),
+                mock(SchedulerWorkflowAlertService.class),
+                mock(UserService.class),
                 jdbcTemplate,
-                new RayflowSchedulerProperties("test"),
+                new RayflowSchedulerProperties("test", 900000),
                 new ObjectMapper());
         LocalDateTime dueTime = LocalDateTime.of(2026, 7, 17, 12, 0);
         SchedulerWorkflow staleWorkflow = workflow(1L, dueTime);
@@ -80,8 +82,10 @@ class SchedulerWorkflowExecutionServiceTest {
                 mock(SchedulerExecutionLogService.class),
                 mock(SchedulerWorkflowDefinitionService.class),
                 mock(SchedulerCronService.class),
+                mock(SchedulerWorkflowAlertService.class),
+                mock(UserService.class),
                 jdbcTemplate,
-                new RayflowSchedulerProperties("test"),
+                new RayflowSchedulerProperties("test", 900000),
                 new ObjectMapper());
         LocalDateTime dueTime = LocalDateTime.of(2026, 7, 17, 12, 0);
         SchedulerWorkflow workflow = workflow(1L, dueTime);

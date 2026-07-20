@@ -27,6 +27,7 @@ public class SchedulerWorkflow {
     private String failureStrategy;
     private String concurrentPolicy;
     private Long alertChannelId;
+    private String alertRule;
     private LocalDateTime lastRunTime;
     private LocalDateTime nextRunTime;
     private Long tenantId;

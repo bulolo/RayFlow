@@ -1183,6 +1183,10 @@ def build_scheduler_workflow_sql(context: TargetContext, source_tag: str) -> str
     if not should_migrate_scheduler_workflows(source_tag):
         return ""
 
+    workflow_on_conflict = os.getenv("SCHEDULER_WORKFLOW_ON_CONFLICT", "skip").lower()
+    if workflow_on_conflict not in {"skip", "update"}:
+        raise SystemExit("SCHEDULER_WORKFLOW_ON_CONFLICT must be skip or update")
+
     timezone = os.getenv("TARGET_SCHEDULER_TIMEZONE", "Asia/Shanghai")
     now = datetime.now().isoformat(timespec="seconds")
     blocks: list[str] = []
@@ -1223,6 +1227,8 @@ DECLARE
   v_workflow_id BIGINT;
   v_version_id BIGINT;
   v_missing_jobs TEXT[];
+  v_workflow_on_conflict TEXT := {sql_literal(workflow_on_conflict)};
+  v_seed_workflow_definition BOOLEAN := FALSE;
 BEGIN
   WITH expected(job_name) AS (
     VALUES {missing_check_values}
@@ -1251,8 +1257,8 @@ BEGIN
   IF v_workflow_id IS NULL THEN
     INSERT INTO rf_scheduler_workflow (
       workflow_name, description, cron, period, timezone, status, execution_mode,
-      failure_strategy, concurrent_policy, alert_channel_id, tenant_id, created_by,
-      created_at, updated_at
+      failure_strategy, concurrent_policy, alert_channel_id, alert_rule, tenant_id,
+      created_by, created_at, updated_at
     )
     VALUES (
       {sql_literal(workflow["workflow_name"])},
@@ -1265,13 +1271,15 @@ BEGIN
       'BLOCK_ALL',
       'SERIAL_RUNS',
       v_channel_id,
+      'FAILED,CANCELED,TRIGGER_FAILED',
       v_tenant_id,
       v_user_id,
       {sql_literal(now)},
       {sql_literal(now)}
     )
     RETURNING id INTO v_workflow_id;
-  ELSE
+    v_seed_workflow_definition := TRUE;
+  ELSIF v_workflow_on_conflict = 'update' THEN
     UPDATE rf_scheduler_workflow
     SET description = {sql_literal(workflow["description"])},
         cron = {sql_literal(workflow_cron)},
@@ -1282,88 +1290,90 @@ BEGIN
         failure_strategy = 'BLOCK_ALL',
         concurrent_policy = 'SERIAL_RUNS',
         alert_channel_id = v_channel_id,
+        alert_rule = 'FAILED,CANCELED,TRIGGER_FAILED',
         updated_at = {sql_literal(now)}
     WHERE id = v_workflow_id;
   END IF;
 
-  UPDATE rf_scheduler_workflow_node
-  SET deleted = 1, updated_at = {sql_literal(now)}
-  WHERE workflow_id = v_workflow_id
-    AND tenant_id = v_tenant_id;
+  IF v_seed_workflow_definition OR v_workflow_on_conflict = 'update' THEN
+    UPDATE rf_scheduler_workflow_node
+    SET deleted = 1, updated_at = {sql_literal(now)}
+    WHERE workflow_id = v_workflow_id
+      AND tenant_id = v_tenant_id;
 
-  UPDATE rf_scheduler_workflow_edge
-  SET deleted = 1, updated_at = {sql_literal(now)}
-  WHERE workflow_id = v_workflow_id
-    AND tenant_id = v_tenant_id;
+    UPDATE rf_scheduler_workflow_edge
+    SET deleted = 1, updated_at = {sql_literal(now)}
+    WHERE workflow_id = v_workflow_id
+      AND tenant_id = v_tenant_id;
 
-  UPDATE rf_scheduler_workflow_variable
-  SET deleted = 1, updated_at = {sql_literal(now)}
-  WHERE workflow_id = v_workflow_id
-    AND tenant_id = v_tenant_id;
+    UPDATE rf_scheduler_workflow_variable
+    SET deleted = 1, updated_at = {sql_literal(now)}
+    WHERE workflow_id = v_workflow_id
+      AND tenant_id = v_tenant_id;
 
-  WITH node_defs(node_order, node_key, job_name, position_x, position_y) AS (
-    VALUES
-      {node_values}
-  )
-  INSERT INTO rf_scheduler_workflow_node (
-    workflow_id, node_key, flink_job_id, job_name, job_type, max_retries,
-    retry_interval, timeout_minutes, on_timeout, execution_enabled, position_x, position_y,
-    tenant_id, created_at, updated_at
-  )
-  SELECT
-    v_workflow_id,
-    nd.node_key,
-    j.id,
-    j.job_name,
-    j.job_type,
-    1,
-    60,
-    120,
-    'ALARM_ONLY',
-    TRUE,
-    nd.position_x,
-    nd.position_y,
-    v_tenant_id,
-    {sql_literal(now)},
-    {sql_literal(now)}
-  FROM node_defs nd
-  JOIN rf_flink_job j
-    ON j.tenant_id = v_tenant_id
-   AND j.job_name = nd.job_name
-   AND j.deleted = 0
-  ORDER BY nd.node_order;
-{edge_insert}
-
-  SELECT id INTO v_version_id
-  FROM rf_scheduler_workflow_version
-  WHERE workflow_id = v_workflow_id
-    AND tenant_id = v_tenant_id
-    AND version_no = 1
-    AND deleted = 0
-  LIMIT 1;
-
-  IF v_version_id IS NULL THEN
-    INSERT INTO rf_scheduler_workflow_version (
-      workflow_id, version_no, version_name, snapshot_json, remark, tenant_id,
-      created_by, created_at, updated_at
+    WITH node_defs(node_order, node_key, job_name, position_x, position_y) AS (
+      VALUES
+        {node_values}
     )
-    VALUES (
+    INSERT INTO rf_scheduler_workflow_node (
+      workflow_id, node_key, flink_job_id, job_name, job_type, max_retries,
+      retry_interval, timeout_minutes, on_timeout, execution_enabled, position_x, position_y,
+      tenant_id, created_at, updated_at
+    )
+    SELECT
       v_workflow_id,
+      nd.node_key,
+      j.id,
+      j.job_name,
+      j.job_type,
       1,
-      'V1',
-      '{{}}',
-      {sql_literal("从 StreamPark 迁移生成的调度编排")},
+      60,
+      120,
+      'ALARM_ONLY',
+      TRUE,
+      nd.position_x,
+      nd.position_y,
       v_tenant_id,
-      v_user_id,
       {sql_literal(now)},
       {sql_literal(now)}
-    )
-    RETURNING id INTO v_version_id;
-  END IF;
+    FROM node_defs nd
+    JOIN rf_flink_job j
+      ON j.tenant_id = v_tenant_id
+     AND j.job_name = nd.job_name
+     AND j.deleted = 0
+    ORDER BY nd.node_order;
+{edge_insert}
 
-  UPDATE rf_scheduler_workflow_version
-  SET version_name = 'V1',
-      snapshot_json = jsonb_build_object(
+    SELECT id INTO v_version_id
+    FROM rf_scheduler_workflow_version
+    WHERE workflow_id = v_workflow_id
+      AND tenant_id = v_tenant_id
+      AND version_no = 1
+      AND deleted = 0
+    LIMIT 1;
+
+    IF v_version_id IS NULL THEN
+      INSERT INTO rf_scheduler_workflow_version (
+        workflow_id, version_no, version_name, snapshot_json, remark, tenant_id,
+        created_by, created_at, updated_at
+      )
+      VALUES (
+        v_workflow_id,
+        1,
+        'V1',
+        '{{}}',
+        {sql_literal("从 StreamPark 迁移生成的调度编排")},
+        v_tenant_id,
+        v_user_id,
+        {sql_literal(now)},
+        {sql_literal(now)}
+      )
+      RETURNING id INTO v_version_id;
+    END IF;
+
+    UPDATE rf_scheduler_workflow_version
+    SET version_name = 'V1',
+        snapshot_json = jsonb_build_object(
         'workflow', jsonb_build_object(
           'id', v_workflow_id,
           'workflowName', {sql_literal(workflow["workflow_name"])},
@@ -1376,6 +1386,7 @@ BEGIN
           'failureStrategy', 'BLOCK_ALL',
           'concurrentPolicy', 'SERIAL_RUNS',
           'alertChannelId', v_channel_id,
+          'alertRule', 'FAILED,CANCELED,TRIGGER_FAILED',
           'nodeCount', {len(job_names)},
           'latestVersion', 'V1',
           'latestExecutionStatus', NULL,
@@ -1415,10 +1426,11 @@ BEGIN
             AND e.deleted = 0
         ),
         'variables', '[]'::jsonb
-      )::text,
-      remark = {sql_literal("从 StreamPark 迁移生成的调度编排")},
-      updated_at = {sql_literal(now)}
-  WHERE id = v_version_id;
+        )::text,
+        remark = {sql_literal("从 StreamPark 迁移生成的调度编排")},
+        updated_at = {sql_literal(now)}
+    WHERE id = v_version_id;
+  END IF;
 END $scheduler_workflow$;
 """)
     return "\n".join(blocks)
@@ -1515,6 +1527,7 @@ def main() -> int:
     report_runtime_mode = env("TARGET_RUNTIME_MODE", "BATCH").upper()
     report_submit_type = env("TARGET_SUBMIT_TYPE", "SQL_GATEWAY")
     report_execution_mode = env("TARGET_EXECUTION_MODE", "standalone")
+    report_scheduler_workflow_on_conflict = os.getenv("SCHEDULER_WORKFLOW_ON_CONFLICT", "skip").lower()
 
     report = {
         "dry_run": is_dry_run(),
@@ -1553,6 +1566,7 @@ def main() -> int:
                 "cron": normalize_scheduler_cron(workflow["cron"]),
                 "job_count": len(workflow["job_names"]),
                 "enabled": should_migrate_scheduler_workflows(tag),
+                "on_conflict": report_scheduler_workflow_on_conflict,
             }
             for workflow in SCHEDULER_WORKFLOWS
         ],

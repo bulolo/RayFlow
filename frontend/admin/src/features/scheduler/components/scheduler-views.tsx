@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
-import { AlertCircle, ChevronLeft, ChevronRight, Clock, GitBranch, Link2, Play, Plus, Search, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
+import { AlertCircle, ChevronLeft, ChevronRight, GitBranch, Link2, Play, Plus, Search, Settings2, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
 import { Button, Badge } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
@@ -13,12 +13,12 @@ import type {
   WorkflowAlertFilter,
   WorkflowEdge,
   WorkflowExecutionFilter,
-  WorkflowFailureStrategyFilter,
   WorkflowNode,
   WorkflowSortField,
   WorkflowSortOrder,
   WorkflowStatusFilter,
 } from '@/features/scheduler/types';
+import { WORKFLOW_ALERT_EVENTS } from '@/features/scheduler/types';
 
 const workflowSkeletonRows = Array.from({ length: 7 });
 const workflowNodeWidth = 256;
@@ -26,6 +26,21 @@ const workflowNodeHeight = 164;
 const workflowNodeAnchorY = 62;
 const defaultNodeMaxRetries = 0;
 const defaultNodeRetryInterval = 60;
+
+function workflowAlertRuleLabel(rule?: string) {
+  const selected = new Set((rule ?? '').split(',').map((item) => item.trim()).filter(Boolean));
+  const labels = WORKFLOW_ALERT_EVENTS.filter((event) => selected.has(event.key)).map((event) => event.label);
+  return labels.length ? labels.join('、') : '未启用';
+}
+
+function workflowScheduleBadge(workflow: Workflow) {
+  if (!workflow.cron.trim()) {
+    return { label: '手动运行', dotClassName: 'bg-slate-300' };
+  }
+  return workflow.status === 'ACTIVE'
+    ? { label: '定时启用', dotClassName: 'bg-emerald-500' }
+    : { label: '定时暂停', dotClassName: 'bg-slate-300' };
+}
 
 function sortWorkflowNodesByExecutionOrder(nodes: WorkflowNode[], edges: WorkflowEdge[]) {
   const sortedNodes = [...nodes].sort((left, right) => left.x - right.x || left.y - right.y || left.jobName.localeCompare(right.jobName));
@@ -108,7 +123,6 @@ export function WorkflowListView({
   alertFilter,
   channelsList,
   executionFilter,
-  failureStrategyFilter,
   onCreate,
   onDelete,
   onDesignerOpen,
@@ -117,7 +131,6 @@ export function WorkflowListView({
   onAlertFilterChange,
   onClearFilters,
   onExecutionFilterChange,
-  onFailureStrategyFilterChange,
   onPageChange,
   onCancelRun,
   onRun,
@@ -141,7 +154,6 @@ export function WorkflowListView({
   alertFilter: WorkflowAlertFilter;
   channelsList: Array<{ id?: number; name?: string }>;
   executionFilter: WorkflowExecutionFilter;
-  failureStrategyFilter: WorkflowFailureStrategyFilter;
   onCreate: () => void;
   onDelete: (workflow: Workflow) => void;
   onDesignerOpen: (workflow: Workflow) => void;
@@ -150,7 +162,6 @@ export function WorkflowListView({
   onAlertFilterChange: (value: WorkflowAlertFilter) => void;
   onClearFilters: () => void;
   onExecutionFilterChange: (value: WorkflowExecutionFilter) => void;
-  onFailureStrategyFilterChange: (value: WorkflowFailureStrategyFilter) => void;
   onPageChange: (page: number) => void;
   onCancelRun: (workflow: Workflow) => void;
   onRun: (workflow: Workflow) => void;
@@ -186,11 +197,6 @@ export function WorkflowListView({
     { key: 'CANCELED', label: '已取消' },
     { key: 'UNKNOWN', label: '未运行' },
   ];
-  const failureStrategyFilterOptions: Array<ColumnFilterOption<WorkflowFailureStrategyFilter>> = [
-    { key: 'all', label: '全部' },
-    { key: 'BLOCK_ALL', label: '阻断' },
-    { key: 'CONTINUE_NEXT', label: '继续' },
-  ];
   const alertFilterOptions = useMemo<Array<ColumnFilterOption<WorkflowAlertFilter>>>(() => {
     const options: Array<ColumnFilterOption<WorkflowAlertFilter>> = [
       { key: 'all', label: '全部' },
@@ -208,7 +214,6 @@ export function WorkflowListView({
   const activeFilterCount = [
     statusFilter !== 'all',
     executionFilter !== 'all',
-    failureStrategyFilter !== 'all',
     alertFilter !== 'all',
   ].filter(Boolean).length;
 
@@ -233,7 +238,7 @@ export function WorkflowListView({
       />
 
       <TableShell>
-        <table className="min-w-[1280px] w-full border-collapse text-left text-sm">
+        <table className="min-w-[1180px] w-full border-collapse text-left text-sm">
           <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
             <tr>
               <th className="px-5 py-3 font-semibold">
@@ -259,27 +264,14 @@ export function WorkflowListView({
                 />
               </th>
               <th className="px-5 py-3 font-semibold">
-                <SortHeader field="nodeCount" label="节点" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
-              </th>
-              <th className="px-5 py-3 font-semibold">
-                <ColumnFilterHeader
-                  activeValue={failureStrategyFilter}
-                  label="失败策略"
-                  onChange={onFailureStrategyFilterChange}
-                  options={failureStrategyFilterOptions}
-                />
-              </th>
-              <th className="px-5 py-3 font-semibold">
                 <ColumnFilterHeader
                   activeValue={alertFilter}
-                  label="告警渠道"
+                  label="告警策略"
                   onChange={onAlertFilterChange}
                   options={alertFilterOptions}
                 />
               </th>
-              <th className="px-5 py-3 font-semibold">
-                <SortHeader field="lastRunTime" label="最近运行时间" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
-              </th>
+              <th className="px-5 py-3 font-semibold">时间</th>
               <th className="px-5 py-3 text-right font-semibold">操作</th>
             </tr>
           </thead>
@@ -302,10 +294,11 @@ export function WorkflowListView({
                     <div className="mt-2 h-3 w-36 animate-pulse rounded bg-slate-100" />
                   </td>
                   <td className="px-5 py-3"><div className="h-6 w-16 animate-pulse rounded-full bg-slate-100" /></td>
-                  <td className="px-5 py-3"><div className="h-3 w-8 animate-pulse rounded bg-slate-100" /></td>
-                  <td className="px-5 py-3"><div className="h-3 w-10 animate-pulse rounded bg-slate-100" /></td>
                   <td className="px-5 py-3"><div className="h-3 w-20 animate-pulse rounded bg-slate-100" /></td>
-                  <td className="px-5 py-3"><div className="h-3 w-24 animate-pulse rounded bg-slate-100" /></td>
+                  <td className="px-5 py-3">
+                    <div className="h-3 w-28 animate-pulse rounded bg-slate-100" />
+                    <div className="mt-2 h-3 w-28 animate-pulse rounded bg-slate-100" />
+                  </td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-1.5">
                       {Array.from({ length: 5 }).map((_, index) => (
@@ -318,6 +311,7 @@ export function WorkflowListView({
             ) : rows.length ? (
               rows.map((workflow) => {
                 const executionStatus = runningWorkflowId === workflow.id ? 'RUNNING' : workflow.latestExecutionStatus;
+                const scheduleBadge = workflowScheduleBadge(workflow);
                 return (
                 <tr key={workflow.id} className="transition-colors hover:bg-slate-50/50">
                   <td className="max-w-[300px] px-5 py-3">
@@ -332,7 +326,10 @@ export function WorkflowListView({
                         >
                           {workflow.name}
                         </button>
-                        <div className="mt-0.5 line-clamp-1 text-xs font-medium text-slate-400" title={workflow.description}>{workflow.description}</div>
+                        <div className="mt-1 flex min-w-0 items-center gap-2 text-xs font-medium text-slate-400">
+                          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 ring-1 ring-slate-200">{workflow.nodeCount} 个节点</span>
+                          {workflow.description ? <span className="truncate" title={workflow.description}>{workflow.description}</span> : null}
+                        </div>
                       </div>
                     </div>
                   </td>
@@ -347,41 +344,63 @@ export function WorkflowListView({
                       </Badge>
                     </button>
                   </td>
-                  <td className="max-w-[240px] px-5 py-3">
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-slate-700" title={workflow.period || workflow.cron || '未配置'}>
-                        {workflow.period || workflow.cron || '未配置'}
+                  <td className="max-w-[250px] px-5 py-3">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${scheduleBadge.dotClassName}`} />
+                        <span className="shrink-0 text-[11px] font-bold text-slate-500">{scheduleBadge.label}</span>
+                        <span className="truncate text-xs font-bold text-slate-700" title={workflow.period || workflow.cron || '手动触发'}>
+                          {workflow.period || workflow.cron || '手动触发'}
+                        </span>
                       </div>
-                      <div className="mt-0.5 truncate font-mono text-[11px] font-semibold text-slate-400" title={workflow.cron || '-'}>
-                        {workflow.cron || '-'}
+                      <div className="truncate font-mono text-[11px] font-semibold text-slate-400" title={workflow.cron || '-'}>
+                        {workflow.cron || '无 Cron'}
                       </div>
-                      <div className="mt-0.5 truncate text-[11px] font-medium text-slate-400" title={workflow.nextRunTime}>
-                        下次：{workflow.status === 'ACTIVE' ? workflow.nextRunTime : '已暂停'}
+                      <div className="truncate text-[11px] font-medium text-slate-400" title={workflow.nextRunTime}>
+                        下次：{workflow.cron.trim() ? (workflow.status === 'ACTIVE' ? workflow.nextRunTime : '已暂停') : '仅手动运行'}
                       </div>
                     </div>
                   </td>
                   <td className="px-5 py-3">
-                    <button
-                      type="button"
-                      onClick={() => onLogsOpen(workflow)}
-                      className="transition hover:opacity-80 focus:outline-none flex"
-                      title="查看执行记录和日志"
-                    >
-                      <Badge tone={executionStatusTone(executionStatus)} className="font-semibold">
-                        {executionStatus === 'UNKNOWN' ? '未运行' : schedulerStatusLabel(executionStatus)}
-                      </Badge>
-                    </button>
+                    <div className="space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => onLogsOpen(workflow)}
+                        className="flex transition hover:opacity-80 focus:outline-none"
+                        title="查看执行记录和日志"
+                      >
+                        <Badge tone={executionStatusTone(executionStatus)} className="font-semibold">
+                          {executionStatus === 'UNKNOWN' ? '未运行' : schedulerStatusLabel(executionStatus)}
+                        </Badge>
+                      </button>
+                      <div className="truncate text-[11px] font-medium text-slate-400" title={workflow.lastRunTime}>
+                        {workflow.lastRunTime}
+                      </div>
+                    </div>
                   </td>
-                  <td className="px-5 py-3 text-xs font-semibold text-slate-500">{workflow.nodeCount} 个</td>
-                  <td className="px-5 py-3 text-xs font-semibold text-slate-500">{workflow.failureStrategy === 'BLOCK_ALL' ? '阻断' : '继续'}</td>
-                  <td className="max-w-[180px] truncate px-5 py-3 text-xs font-semibold text-slate-500">
-                    {workflow.alertChannelId ? channelsList.find((channel) => channel.id === workflow.alertChannelId)?.name ?? `通道 ${workflow.alertChannelId}` : '未绑定'}
+                  <td className="max-w-[220px] px-5 py-3 text-xs font-semibold text-slate-500">
+                    <div className="min-w-0">
+                      <div className="truncate text-slate-600" title={workflow.alertChannelId ? channelsList.find((channel) => channel.id === workflow.alertChannelId)?.name ?? `通道 ${workflow.alertChannelId}` : '未绑定渠道'}>
+                        {workflow.alertChannelId ? channelsList.find((channel) => channel.id === workflow.alertChannelId)?.name ?? `通道 ${workflow.alertChannelId}` : '未绑定渠道'}
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] text-slate-400" title={workflowAlertRuleLabel(workflow.alertRule)}>
+                        {workflowAlertRuleLabel(workflow.alertRule)}
+                      </div>
+                    </div>
                   </td>
-                  <td className="px-5 py-3 text-xs font-semibold text-slate-500">{workflow.lastRunTime}</td>
+                  <td className="min-w-[170px] px-5 py-3 text-xs font-semibold text-slate-500">
+                    <div className="space-y-0.5">
+                      <div className="truncate" title={workflow.updatedAt}>更新：{workflow.updatedAt}</div>
+                      <div className="truncate text-[11px] text-slate-400" title={workflow.createdAt}>创建：{workflow.createdAt}</div>
+                      <div className="truncate text-[11px] text-slate-400" title={workflow.creatorName ?? '-'}>
+                        创建人：{workflow.creatorName ?? '-'}
+                      </div>
+                    </div>
+                  </td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-1.5">
-                      <Button onClick={() => onScheduleOpen(workflow)} variant="ghost" className="h-7 w-7 p-0" title="控制设置" aria-label="控制设置">
-                        <Clock className="h-3.5 w-3.5" />
+                      <Button onClick={() => onScheduleOpen(workflow)} variant="ghost" className="h-7 w-7 p-0" title="运行配置" aria-label="运行配置">
+                        <Settings2 className="h-3.5 w-3.5" />
                       </Button>
                       <Button onClick={() => onDesignerOpen(workflow)} variant="ghost" className="h-7 w-7 p-0" title="任务编排" aria-label="任务编排">
                         <Waypoints className="h-3.5 w-3.5" />
@@ -409,7 +428,7 @@ export function WorkflowListView({
                 );
               })
             ) : (
-              <TableEmpty colSpan={9} message={activeFilterCount > 0 || searchValue ? '当前筛选无匹配工作流' : '暂无工作流'} />
+              <TableEmpty colSpan={7} message={activeFilterCount > 0 || searchValue ? '当前筛选无匹配工作流' : '暂无工作流'} />
             )}
           </tbody>
         </table>

@@ -1,10 +1,12 @@
 package com.rayflow.server.model.request.scheduler;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import static com.rayflow.server.model.enums.SchedulerConstants.ALERT_RULE_DEFAULT;
 import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLICY_PATTERN;
 import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLICY_SERIAL_RUNS;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_MODE_PATTERN;
@@ -44,4 +46,8 @@ public class SchedulerWorkflowRequest {
     private String concurrentPolicy = CONCURRENT_POLICY_SERIAL_RUNS;
 
     private Long alertChannelId;
+
+    @Schema(description = "工作流级告警触发策略，逗号分隔，可选值: FAILED,CANCELED,SUCCESS,TRIGGER_FAILED", example = "FAILED,CANCELED,TRIGGER_FAILED")
+    @Size(max = 128, message = "告警策略不能超过 128 字符")
+    private String alertRule = ALERT_RULE_DEFAULT;
 }

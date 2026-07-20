@@ -26,6 +26,10 @@ public class SchedulerDefinitionValidator {
     private final FlinkJobService flinkJobService;
 
     public SchedulerValidationResponse validate(SchedulerDefinitionRequest request) {
+        return validate(request, null);
+    }
+
+    public SchedulerValidationResponse validate(SchedulerDefinitionRequest request, Long tenantId) {
         List<String> errors = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
         List<SchedulerNodeRequest> nodes = safeNodes(request);
@@ -36,7 +40,7 @@ public class SchedulerDefinitionValidator {
             warnings.add("当前工作流没有节点，保存草稿可通过，但不能发布或运行");
         }
 
-        Set<String> nodeKeys = validateNodes(nodes, errors);
+        Set<String> nodeKeys = validateNodes(nodes, tenantId, errors);
         validateEdges(edges, nodeKeys, errors);
         validateVariables(variables, errors);
 
@@ -47,7 +51,7 @@ public class SchedulerDefinitionValidator {
                 .build();
     }
 
-    private Set<String> validateNodes(List<SchedulerNodeRequest> nodes, List<String> errors) {
+    private Set<String> validateNodes(List<SchedulerNodeRequest> nodes, Long tenantId, List<String> errors) {
         Set<String> nodeKeys = new LinkedHashSet<>();
         Set<String> duplicateNodes = new LinkedHashSet<>();
         for (SchedulerNodeRequest node : nodes) {
@@ -63,7 +67,11 @@ public class SchedulerDefinitionValidator {
                 errors.add("节点 " + nodeKey + " 未绑定 Flink 作业");
             } else {
                 try {
-                    flinkJobService.getRequired(node.getFlinkJobId());
+                    if (tenantId == null) {
+                        flinkJobService.getRequired(node.getFlinkJobId());
+                    } else {
+                        flinkJobService.getRequiredForTenant(node.getFlinkJobId(), tenantId);
+                    }
                 } catch (BusinessException e) {
                     errors.add("节点 " + nodeKey + " 绑定的 Flink 作业不存在或无权限访问");
                 }

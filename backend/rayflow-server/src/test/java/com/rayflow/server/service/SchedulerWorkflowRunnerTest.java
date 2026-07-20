@@ -38,7 +38,8 @@ class SchedulerWorkflowRunnerTest {
                 nodeExecutionMapper,
                 workflowVariableMapper,
                 mock(SchedulerExecutionLogService.class),
-                new SchedulerWorkflowGraphPolicy());
+                new SchedulerWorkflowGraphPolicy(),
+                mock(SchedulerWorkflowAlertService.class));
 
         SchedulerWorkflow workflow = new SchedulerWorkflow();
         workflow.setId(1L);

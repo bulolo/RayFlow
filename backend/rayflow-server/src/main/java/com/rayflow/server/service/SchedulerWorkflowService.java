@@ -18,6 +18,7 @@ import com.rayflow.server.model.entity.SchedulerNodeExecution;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.SchedulerWorkflowVersion;
+import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerWorkflowRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
@@ -38,7 +39,11 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import static com.rayflow.server.model.enums.SchedulerConstants.ALERT_RULE_DEFAULT;
 import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLICY_SERIAL_RUNS;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_MODE_TOPOLOGY;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_RUNNING;
@@ -61,6 +66,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     private final ObjectMapper objectMapper;
     private final RayflowCoreProperties coreProperties;
     private final SchedulerCronService schedulerCronService;
+    private final UserService userService;
 
     public PageResponse<SchedulerWorkflowResponse> listWorkflowResponses(
             PageRequestParams pagination,
@@ -102,7 +108,8 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                 workflow,
                 summary.nodeCount(workflow.getId()),
                 summary.latestVersionName(workflow.getId()),
-                summary.latestExecutionStatus(workflow.getId())
+                summary.latestExecutionStatus(workflow.getId()),
+                summary.creatorName(workflow.getCreatedBy())
         );
     }
 
@@ -298,17 +305,22 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         version.setTenantId(workflow.getTenantId());
         version.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         versionMapper.insert(version);
-        return SchedulerVersionResponse.from(version);
+        return SchedulerVersionResponse.from(version, creatorName(version.getCreatedBy()));
     }
 
     public List<SchedulerVersionResponse> listVersions(Long workflowId) {
         getRequired(workflowId);
-        return versionMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowVersion>()
-                        .eq(SchedulerWorkflowVersion::getWorkflowId, workflowId)
-                        .eq(SchedulerWorkflowVersion::getTenantId, tenantAccessService.requireCurrentTenantId())
-                        .orderByDesc(SchedulerWorkflowVersion::getVersionNo))
+        List<SchedulerWorkflowVersion> versions = versionMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowVersion>()
+                .eq(SchedulerWorkflowVersion::getWorkflowId, workflowId)
+                .eq(SchedulerWorkflowVersion::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .orderByDesc(SchedulerWorkflowVersion::getVersionNo));
+        Map<Long, String> creatorNames = userDisplayNames(versions.stream()
+                .map(SchedulerWorkflowVersion::getCreatedBy)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
+        return versions
                 .stream()
-                .map(SchedulerVersionResponse::from)
+                .map(version -> SchedulerVersionResponse.from(version, creatorNames.get(version.getCreatedBy())))
                 .toList();
     }
 
@@ -342,6 +354,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         workflow.setFailureStrategy(defaultString(request.getFailureStrategy(), FAILURE_STRATEGY_BLOCK_ALL));
         workflow.setConcurrentPolicy(defaultString(request.getConcurrentPolicy(), CONCURRENT_POLICY_SERIAL_RUNS));
         workflow.setAlertChannelId(request.getAlertChannelId());
+        workflow.setAlertRule(defaultString(request.getAlertRule(), ALERT_RULE_DEFAULT));
         workflow.setNextRunTime(nextRunTime(workflow));
     }
 
@@ -349,7 +362,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         if (!WORKFLOW_STATUS_ACTIVE.equals(workflow.getStatus()) || !StringUtils.hasText(workflow.getCron())) {
             return null;
         }
-        return schedulerCronService.nextRunTime(workflow.getCron(), LocalDateTime.now());
+        return schedulerCronService.nextRunTime(workflow.getCron(), LocalDateTime.now(), workflow.getTimezone());
     }
 
     private void validateUniqueName(String name, Long tenantId, Long currentId) {
@@ -398,7 +411,11 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         return new WorkflowListSummary(
                 loadNodeCounts(workflowIds, tenantId),
                 loadLatestVersionNames(workflowIds, tenantId),
-                loadLatestExecutionStatuses(workflowIds, tenantId)
+                loadLatestExecutionStatuses(workflowIds, tenantId),
+                userDisplayNames(workflows.stream()
+                        .map(SchedulerWorkflow::getCreatedBy)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toSet()))
         );
     }
 
@@ -440,13 +457,33 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         return latestStatuses;
     }
 
+    private String creatorName(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        return userDisplayNames(Set.of(userId)).get(userId);
+    }
+
+    private Map<Long, String> userDisplayNames(Set<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        return userService.listByIds(userIds).stream()
+                .collect(Collectors.toMap(User::getId, SchedulerWorkflowService::displayName, (left, right) -> left));
+    }
+
+    private static String displayName(User user) {
+        return StringUtils.hasText(user.getNickname()) ? user.getNickname() : user.getUsername();
+    }
+
     private record WorkflowListSummary(
             Map<Long, Integer> nodeCounts,
             Map<Long, String> latestVersionNames,
-            Map<Long, String> latestExecutionStatuses) {
+            Map<Long, String> latestExecutionStatuses,
+            Map<Long, String> creatorNames) {
 
         static WorkflowListSummary empty() {
-            return new WorkflowListSummary(Map.of(), Map.of(), Map.of());
+            return new WorkflowListSummary(Map.of(), Map.of(), Map.of(), Map.of());
         }
 
         int nodeCount(Long workflowId) {
@@ -459,6 +496,10 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
 
         String latestExecutionStatus(Long workflowId) {
             return latestExecutionStatuses.get(workflowId);
+        }
+
+        String creatorName(Long userId) {
+            return creatorNames.get(userId);
         }
     }
 

@@ -85,8 +85,8 @@ if [[ "${AUTO_K8S_S3_ENDPOINT:-1}" == "1" ]]; then
   rustfs_api_port="${rustfs_api_port:-9000}"
   if [[ -n "$local_ip" ]]; then
     set_env RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT "http://$local_ip:$rustfs_api_port"
-    set_env RAYFLOW_RUSTFS_API_BIND "$local_ip"
-    echo "💡 已设置 K8s Pod 访问内置 RustFS 的地址和监听 IP: http://$local_ip:$rustfs_api_port"
+    echo "💡 已设置 K8s Pod 访问内置 RustFS 的地址: http://$local_ip:$rustfs_api_port"
+    echo "💡 开发 Compose 默认监听 0.0.0.0；生产或安全收敛场景可手动设置 RAYFLOW_RUSTFS_API_BIND。"
   else
     echo "⚠️  未能自动识别本机 IP，跳过 K8s RustFS Endpoint。"
   fi

@@ -2,6 +2,7 @@
 
 import { useState, type RefObject } from 'react';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
+import { WORKFLOW_ALERT_EVENTS } from '@/features/scheduler/types';
 import type { VersionSnapshot, Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import { edgeStrategyLabel, nextEdgeStrategy, wouldCauseCycle } from '@/features/scheduler/utils';
 import type { SchedulerExecutionResponse } from '@/shared/api';
@@ -21,6 +22,12 @@ interface UseSchedulerDesignerStateOptions {
 
 function formatTime() {
   return new Date().toTimeString().split(' ')[0];
+}
+
+function alertRuleLabel(rule?: string) {
+  const selected = new Set((rule ?? '').split(',').map((item) => item.trim()).filter(Boolean));
+  const labels = WORKFLOW_ALERT_EVENTS.filter((event) => selected.has(event.key)).map((event) => event.label);
+  return labels.length ? labels.join('、') : '未启用';
 }
 
 export function useSchedulerDesignerState({
@@ -182,7 +189,7 @@ export function useSchedulerDesignerState({
 
     if (selectedWorkflow.alertChannelId) {
       const channel = channelsList.find((item) => item.id === selectedWorkflow.alertChannelId);
-      setRunLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] [ALARM] 告警通道: ${channel?.name ?? selectedWorkflow.alertChannelId}`]);
+      setRunLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] [ALARM] 工作流告警: ${channel?.name ?? selectedWorkflow.alertChannelId} | 策略: ${alertRuleLabel(selectedWorkflow.alertRule)}`]);
     }
   };
 

@@ -18,9 +18,15 @@ public class SchedulerExecutionResponse {
     private String message;
     private LocalDateTime startedAt;
     private LocalDateTime finishedAt;
+    private Long createdBy;
+    private String creatorName;
     private LocalDateTime createdAt;
 
     public static SchedulerExecutionResponse from(SchedulerExecution execution) {
+        return from(execution, null);
+    }
+
+    public static SchedulerExecutionResponse from(SchedulerExecution execution, String creatorName) {
         return SchedulerExecutionResponse.builder()
                 .id(execution.getId())
                 .workflowId(execution.getWorkflowId())
@@ -30,6 +36,8 @@ public class SchedulerExecutionResponse {
                 .message(execution.getMessage())
                 .startedAt(execution.getStartedAt())
                 .finishedAt(execution.getFinishedAt())
+                .createdBy(execution.getCreatedBy())
+                .creatorName(creatorName)
                 .createdAt(execution.getCreatedAt())
                 .build();
     }

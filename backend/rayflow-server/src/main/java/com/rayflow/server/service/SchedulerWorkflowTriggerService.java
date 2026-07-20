@@ -37,8 +37,12 @@ public class SchedulerWorkflowTriggerService {
             try {
                 executionService.runWorkflowBySchedule(workflow, workflow.getNextRunTime());
             } catch (RuntimeException ex) {
-                workflow.setNextRunTime(nextRunTime(workflow, now));
-                workflowMapper.updateById(workflow);
+                try {
+                    executionService.recordScheduleTriggerFailure(workflow, workflow.getNextRunTime(), ex.getMessage());
+                } catch (RuntimeException recordEx) {
+                    log.warn("Failed to record scheduled workflow trigger failure: workflowId={}, error={}",
+                            workflow.getId(), recordEx.getMessage());
+                }
                 log.warn("Failed to trigger scheduled workflow: workflowId={}, error={}", workflow.getId(), ex.getMessage());
             }
         }
@@ -61,6 +65,6 @@ public class SchedulerWorkflowTriggerService {
     }
 
     private LocalDateTime nextRunTime(SchedulerWorkflow workflow, LocalDateTime baseTime) {
-        return StringUtils.hasText(workflow.getCron()) ? cronService.nextRunTime(workflow.getCron(), baseTime) : null;
+        return StringUtils.hasText(workflow.getCron()) ? cronService.nextRunTime(workflow.getCron(), baseTime, workflow.getTimezone()) : null;
     }
 }

@@ -18,6 +18,12 @@ public final class SchedulerConstants {
     public static final String CONCURRENT_POLICY_CONCURRENT = "CONCURRENT";
     public static final String CONCURRENT_POLICY_PATTERN = "SERIAL_RUNS|CONCURRENT";
 
+    public static final String ALERT_EVENT_FAILED = "FAILED";
+    public static final String ALERT_EVENT_CANCELED = "CANCELED";
+    public static final String ALERT_EVENT_SUCCESS = "SUCCESS";
+    public static final String ALERT_EVENT_TRIGGER_FAILED = "TRIGGER_FAILED";
+    public static final String ALERT_RULE_DEFAULT = ALERT_EVENT_FAILED + "," + ALERT_EVENT_CANCELED + "," + ALERT_EVENT_TRIGGER_FAILED;
+
     public static final String RUN_MODE_DRAFT = "DRAFT";
     public static final String RUN_MODE_PUBLISHED = "PUBLISHED";
     public static final String RUN_MODE_PATTERN = "DRAFT|PUBLISHED";

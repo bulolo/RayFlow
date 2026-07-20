@@ -7,18 +7,31 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 
 @Service
 public class SchedulerCronService {
 
     public LocalDateTime nextRunTime(String cron, LocalDateTime baseTime) {
+        return nextRunTime(cron, baseTime, null);
+    }
+
+    public LocalDateTime nextRunTime(String cron, LocalDateTime baseTime, String timezone) {
         if (!StringUtils.hasText(cron)) {
             return null;
         }
         try {
-            return CronExpression.parse(normalize(cron)).next(baseTime == null ? LocalDateTime.now() : baseTime);
+            ZoneId systemZone = ZoneId.systemDefault();
+            ZoneId scheduleZone = StringUtils.hasText(timezone) ? ZoneId.of(timezone.trim()) : systemZone;
+            LocalDateTime baseLocalTime = baseTime == null ? LocalDateTime.now(systemZone) : baseTime;
+            ZonedDateTime scheduleBaseTime = baseLocalTime.atZone(systemZone).withZoneSameInstant(scheduleZone);
+            ZonedDateTime next = CronExpression.parse(normalize(cron)).next(scheduleBaseTime);
+            return next == null ? null : next.withZoneSameInstant(systemZone).toLocalDateTime();
         } catch (IllegalArgumentException ex) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Cron 表达式格式不合法: " + cron);
+        } catch (java.time.DateTimeException ex) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Cron 时区不合法: " + timezone);
         }
     }
 

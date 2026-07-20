@@ -21,6 +21,7 @@ import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.SchedulerWorkflowVersion;
+import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerEdgeRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerNodeRequest;
@@ -36,18 +37,23 @@ import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.stream.Collectors;
 
 import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLICY_SERIAL_RUNS;
 import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WAIT_SUCCESS;
@@ -81,6 +87,8 @@ public class SchedulerWorkflowExecutionService {
     private final SchedulerExecutionLogService executionLogService;
     private final SchedulerWorkflowDefinitionService definitionService;
     private final SchedulerCronService schedulerCronService;
+    private final SchedulerWorkflowAlertService workflowAlertService;
+    private final UserService userService;
     private final JdbcTemplate jdbcTemplate;
     private final RayflowSchedulerProperties schedulerProperties;
     private final ObjectMapper objectMapper;
@@ -94,21 +102,28 @@ public class SchedulerWorkflowExecutionService {
                 .eq(SchedulerExecution::getStatus, EXECUTION_STATUS_RUNNING)
                 .eq(SchedulerExecution::getOwnerInstanceId, schedulerProperties.instanceId()));
         for (SchedulerExecution execution : runningExecutions) {
-            execution.setStatus(EXECUTION_STATUS_FAILED);
-            execution.setMessage("后端服务重启，运行实例已中断，请重新运行");
-            execution.setFinishedAt(LocalDateTime.now());
-            executionMapper.updateById(execution);
-            executionLogService.appendExecutionLog(execution, "WARN", "RECOVER_INTERRUPTED", "后端服务重启，运行实例已标记为失败");
+            failInterruptedExecution(execution, "后端服务重启，运行实例已中断，请重新运行", "RECOVER_INTERRUPTED");
+        }
+    }
 
-            List<SchedulerNodeExecution> activeNodes = nodeExecutionMapper.selectList(new LambdaQueryWrapper<SchedulerNodeExecution>()
-                    .eq(SchedulerNodeExecution::getExecutionId, execution.getId())
-                    .in(SchedulerNodeExecution::getStatus, EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_RETRYING));
-            for (SchedulerNodeExecution nodeExecution : activeNodes) {
-                nodeExecution.setStatus(EXECUTION_STATUS_SKIPPED);
-                nodeExecution.setMessage("后端服务重启，节点未完成");
-                nodeExecution.setFinishedAt(LocalDateTime.now());
-                nodeExecutionMapper.updateById(nodeExecution);
-                executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_RECOVER_SKIPPED", "后端服务重启，节点未完成");
+    @Scheduled(
+            fixedDelayString = "${rayflow.scheduler.stale-execution-scan-delay-ms:60000}",
+            initialDelayString = "${rayflow.scheduler.stale-execution-scan-initial-delay-ms:60000}")
+    public void recoverStaleExecutions() {
+        long timeoutMs = Math.max(schedulerProperties.staleExecutionTimeoutMs(), Duration.ofMinutes(15).toMillis());
+        LocalDateTime deadline = LocalDateTime.now().minus(Duration.ofMillis(timeoutMs));
+        List<SchedulerExecution> staleExecutions = executionMapper.selectList(new LambdaQueryWrapper<SchedulerExecution>()
+                .eq(SchedulerExecution::getStatus, EXECUTION_STATUS_RUNNING)
+                .and(wrapper -> wrapper
+                        .isNull(SchedulerExecution::getHeartbeatAt)
+                        .or()
+                        .le(SchedulerExecution::getHeartbeatAt, deadline))
+                .last("LIMIT 50"));
+        for (SchedulerExecution execution : staleExecutions) {
+            try {
+                failInterruptedExecution(execution, "调度运行心跳超时，已标记为失败，请确认 Flink 作业状态后重新运行", "RECOVER_STALE_EXECUTION");
+            } catch (RuntimeException e) {
+                log.warn("Failed to recover stale scheduler execution: executionId={}, error={}", execution.getId(), e.getMessage());
             }
         }
     }
@@ -132,6 +147,34 @@ public class SchedulerWorkflowExecutionService {
     @Transactional
     public SchedulerExecutionResponse runWorkflowBySchedule(SchedulerWorkflow workflow, LocalDateTime scheduledRunTime) {
         return runWorkflowInternal(claimScheduledWorkflow(workflow, scheduledRunTime), "SCHEDULE", workflow.getCreatedBy(), true);
+    }
+
+    @Transactional
+    public void recordScheduleTriggerFailure(SchedulerWorkflow workflow, LocalDateTime scheduledRunTime, String message) {
+        if (workflow == null) {
+            return;
+        }
+        SchedulerWorkflow lockedWorkflow = claimScheduledWorkflow(workflow, scheduledRunTime);
+        if (lockedWorkflow == null) {
+            return;
+        }
+        SchedulerExecution execution = new SchedulerExecution();
+        execution.setWorkflowId(lockedWorkflow.getId());
+        execution.setTriggerType("SCHEDULE");
+        execution.setStatus(EXECUTION_STATUS_FAILED);
+        execution.setMessage("定时触发失败: " + message);
+        execution.setStartedAt(LocalDateTime.now());
+        execution.setFinishedAt(execution.getStartedAt());
+        execution.setOwnerInstanceId(schedulerProperties.instanceId());
+        execution.setHeartbeatAt(execution.getFinishedAt());
+        execution.setTenantId(lockedWorkflow.getTenantId());
+        execution.setCreatedBy(lockedWorkflow.getCreatedBy());
+        executionMapper.insert(execution);
+        executionLogService.appendExecutionLog(execution, "ERROR", "SCHEDULE_TRIGGER_FAILED", execution.getMessage());
+        lockedWorkflow.setLastRunTime(execution.getStartedAt());
+        lockedWorkflow.setNextRunTime(nextRunTime(lockedWorkflow, scheduledRunTime == null ? execution.getStartedAt() : scheduledRunTime));
+        workflowMapper.updateById(lockedWorkflow);
+        workflowAlertService.notifyTriggerFailure(lockedWorkflow, message);
     }
 
     private SchedulerExecutionResponse runWorkflowInternal(SchedulerWorkflow workflow, String triggerType, Long createdBy, boolean usePublishedVersion) {
@@ -184,7 +227,7 @@ public class SchedulerWorkflowExecutionService {
         workflow.setLastRunTime(execution.getStartedAt());
         workflow.setNextRunTime(nextRunTime(workflow, execution.getStartedAt()));
         workflowMapper.updateById(workflow);
-        return SchedulerExecutionResponse.from(execution);
+        return SchedulerExecutionResponse.from(execution, creatorName(execution.getCreatedBy()));
     }
 
     private ExecutionDefinition draftDefinition(SchedulerWorkflow workflow) {
@@ -217,7 +260,7 @@ public class SchedulerWorkflowExecutionService {
                 .map(edge -> toEdgeEntity(workflow, edge))
                 .toList();
         SchedulerDefinitionRequest validationRequest = toDefinitionRequest(snapshot);
-        SchedulerValidationResponse validation = definitionService.validateDefinition(validationRequest);
+        SchedulerValidationResponse validation = definitionService.validateDefinition(validationRequest, workflow.getTenantId());
         if (!Boolean.TRUE.equals(validation.getValid()) || nodes.isEmpty()) {
             List<String> errors = new java.util.ArrayList<>(validation.getErrors());
             if (nodes.isEmpty()) {
@@ -258,13 +301,13 @@ public class SchedulerWorkflowExecutionService {
         if (!WORKFLOW_STATUS_ACTIVE.equals(workflow.getStatus()) || !StringUtils.hasText(workflow.getCron())) {
             return null;
         }
-        return schedulerCronService.nextRunTime(workflow.getCron(), baseTime);
+        return schedulerCronService.nextRunTime(workflow.getCron(), baseTime, workflow.getTimezone());
     }
 
     public SchedulerExecutionResponse cancelExecution(Long executionId) {
         SchedulerExecution execution = getExecutionRequired(executionId);
         if (isTerminalExecutionStatus(execution.getStatus())) {
-            return SchedulerExecutionResponse.from(execution);
+            return SchedulerExecutionResponse.from(execution, creatorName(execution.getCreatedBy()));
         }
         execution.setStatus(EXECUTION_STATUS_CANCELED);
         execution.setMessage("用户取消运行");
@@ -289,7 +332,8 @@ public class SchedulerWorkflowExecutionService {
             nodeExecutionMapper.updateById(nodeExecution);
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_CANCELED", nodeExecution.getMessage());
         }
-        return SchedulerExecutionResponse.from(execution);
+        workflowAlertService.notifyTerminalStatus(workflowById(execution.getWorkflowId(), execution.getTenantId()), execution);
+        return SchedulerExecutionResponse.from(execution, creatorName(execution.getCreatedBy()));
     }
 
     public IPage<SchedulerExecution> pageExecutions(Page<SchedulerExecution> page, Long workflowId, String status) {
@@ -306,6 +350,24 @@ public class SchedulerWorkflowExecutionService {
                 .eq(workflowId != null, SchedulerExecution::getWorkflowId, workflowId)
                 .eq(StringUtils.hasText(status), SchedulerExecution::getStatus, status)
                 .orderByDesc(SchedulerExecution::getId));
+    }
+
+    public Page<SchedulerExecutionResponse> pageExecutionResponses(Page<SchedulerExecution> page, Long workflowId, String status) {
+        IPage<SchedulerExecution> executions = pageExecutions(page, workflowId, status);
+        Map<Long, String> creatorNames = creatorNames(executions.getRecords());
+        Page<SchedulerExecutionResponse> responsePage = new Page<>(executions.getCurrent(), executions.getSize(), executions.getTotal());
+        responsePage.setRecords(executions.getRecords().stream()
+                .map(execution -> SchedulerExecutionResponse.from(execution, creatorNames.get(execution.getCreatedBy())))
+                .toList());
+        return responsePage;
+    }
+
+    public List<SchedulerExecutionResponse> listExecutionResponses(Long workflowId, String status) {
+        List<SchedulerExecution> executions = listExecutions(workflowId, status);
+        Map<Long, String> creatorNames = creatorNames(executions);
+        return executions.stream()
+                .map(execution -> SchedulerExecutionResponse.from(execution, creatorNames.get(execution.getCreatedBy())))
+                .toList();
     }
 
     public List<SchedulerNodeExecution> listNodeExecutions(Long executionId) {
@@ -340,6 +402,67 @@ public class SchedulerWorkflowExecutionService {
 
     private void lockWorkflowRunCreation(SchedulerWorkflow workflow) {
         jdbcTemplate.queryForList("SELECT pg_advisory_xact_lock(?)", workflow.getId());
+    }
+
+    private void failInterruptedExecution(SchedulerExecution execution, String message, String eventType) {
+        SchedulerExecution latest = executionMapper.selectById(execution.getId());
+        if (latest == null || !EXECUTION_STATUS_RUNNING.equals(latest.getStatus())) {
+            return;
+        }
+        latest.setStatus(EXECUTION_STATUS_FAILED);
+        latest.setMessage(message);
+        latest.setFinishedAt(LocalDateTime.now());
+        latest.setHeartbeatAt(latest.getFinishedAt());
+        executionMapper.updateById(latest);
+        executionLogService.appendExecutionLog(latest, "WARN", eventType, message);
+
+        List<SchedulerNodeExecution> activeNodes = nodeExecutionMapper.selectList(new LambdaQueryWrapper<SchedulerNodeExecution>()
+                .eq(SchedulerNodeExecution::getExecutionId, latest.getId())
+                .in(SchedulerNodeExecution::getStatus, EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_RETRYING));
+        for (SchedulerNodeExecution nodeExecution : activeNodes) {
+            if (EXECUTION_STATUS_RUNNING.equals(nodeExecution.getStatus()) || EXECUTION_STATUS_RETRYING.equals(nodeExecution.getStatus())) {
+                workflowRunner.cancelNodeRuntimeJobQuietly(nodeExecution);
+            }
+            nodeExecution.setStatus(EXECUTION_STATUS_SKIPPED);
+            nodeExecution.setMessage(message);
+            nodeExecution.setFinishedAt(LocalDateTime.now());
+            nodeExecutionMapper.updateById(nodeExecution);
+            executionLogService.appendNodeExecutionLog(latest, nodeExecution, "WARN", "NODE_RECOVER_SKIPPED", message);
+        }
+        workflowAlertService.notifyTerminalStatus(workflowById(latest.getWorkflowId(), latest.getTenantId()), latest);
+    }
+
+    private SchedulerWorkflow workflowById(Long workflowId, Long tenantId) {
+        return workflowMapper.selectOne(new LambdaQueryWrapper<SchedulerWorkflow>()
+                .eq(SchedulerWorkflow::getId, workflowId)
+                .eq(SchedulerWorkflow::getTenantId, tenantId)
+                .last("LIMIT 1"));
+    }
+
+    private String creatorName(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        return userDisplayNames(Set.of(userId)).get(userId);
+    }
+
+    private Map<Long, String> creatorNames(List<SchedulerExecution> executions) {
+        return userDisplayNames(executions.stream()
+                .map(SchedulerExecution::getCreatedBy)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
+    }
+
+    private Map<Long, String> userDisplayNames(Set<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        return userService.listByIds(userIds).stream()
+                .collect(Collectors.toMap(User::getId, SchedulerWorkflowExecutionService::displayName, (left, right) -> left));
+    }
+
+    private static String displayName(User user) {
+        return StringUtils.hasText(user.getNickname()) ? user.getNickname() : user.getUsername();
     }
 
     private void submitWorkflowExecution(

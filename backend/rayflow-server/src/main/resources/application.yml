@@ -115,6 +115,7 @@ rayflow:
   scheduler:
     instance-id: ${RAYFLOW_SCHEDULER_INSTANCE_ID:${HOSTNAME:local}}
     trigger-fixed-delay-ms: ${RAYFLOW_SCHEDULER_TRIGGER_FIXED_DELAY_MS:30000}
+    stale-execution-timeout-ms: ${RAYFLOW_SCHEDULER_STALE_EXECUTION_TIMEOUT_MS:900000}
   preview:
     callback-base-url:
     wait-timeout-ms: ${RAYFLOW_PREVIEW_WAIT_TIMEOUT_MS:60000}
