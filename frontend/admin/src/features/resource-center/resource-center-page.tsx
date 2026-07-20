@@ -11,6 +11,7 @@ import { FlussConnectionsPanel } from '@/features/resource-center/panels/fluss-c
 import { WorkspaceObjectStoragePanel } from '@/features/resource-center/panels/workspace-object-storage-panel';
 import { PaimonConnectionsPanel } from '@/features/resource-center/panels/paimon-connections-panel';
 import { StarRocksConnectionsPanel } from '@/features/resource-center/panels/starrocks-connections-panel';
+import { DebeziumConnectorsPanel } from '@/features/resource-center/panels/debezium-connectors-panel';
 
 const DEFAULT_TAB: ConnectionTab = 'flink';
 const TAB_PARAM = 'tab';
@@ -78,6 +79,9 @@ export function ResourceCenterPage() {
           ) : null}
           {activeConnectionTab === 'starrocks' ? (
             <StarRocksConnectionsPanel />
+          ) : null}
+          {activeConnectionTab === 'debezium' ? (
+            <DebeziumConnectorsPanel />
           ) : null}
           {activeConnectionTab === 'flink' ? (
             <FlinkRuntimePanel />

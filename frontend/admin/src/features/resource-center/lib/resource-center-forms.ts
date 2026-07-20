@@ -10,7 +10,22 @@ import type {
   StarRocksConnectionRequest,
 } from '@/shared/api';
 
-export type ConnectionTab = 'paimon' | 'fluss' | 'starrocks' | 'flink' | 'flink-jars';
+export type ConnectionTab = 'paimon' | 'fluss' | 'starrocks' | 'debezium' | 'flink' | 'flink-jars';
+
+export type DebeziumConnectorFormState = {
+  connectorName: string;
+  connectUrl: string;
+  description?: string;
+  status?: string;
+};
+
+export type DebeziumCdcJobFormState = {
+  jobName: string;
+  connectorClass: string;
+  config: string;
+  description?: string;
+  status?: string;
+};
 
 export type PaimonCatalogFormState = Omit<PaimonCatalogRequest, 'options'> & {
   advancedOptions: string;
@@ -76,6 +91,21 @@ export const emptyStarRocksForm: StarRocksConnectionRequest = {
   queryPort: 9030,
   status: 'ACTIVE',
   username: '',
+};
+
+export const emptyDebeziumConnectorForm: DebeziumConnectorFormState = {
+  connectorName: '',
+  connectUrl: '',
+  description: '',
+  status: 'ACTIVE',
+};
+
+export const emptyDebeziumCdcJobForm: DebeziumCdcJobFormState = {
+  jobName: '',
+  connectorClass: 'io.debezium.connector.mysql.MySqlConnector',
+  config: '{\n  "database.hostname": "",\n  "database.port": "3306",\n  "database.user": "",\n  "database.password": "",\n  "database.server.id": "184054",\n  "topic.prefix": "mysql",\n  "schema.history.internal.kafka.bootstrap.servers": "",\n  "schema.history.internal.kafka.topic": "schema-changes.mysql"\n}',
+  description: '',
+  status: 'ACTIVE',
 };
 
 export function parseJsonObject(value?: string) {
@@ -340,5 +370,24 @@ export function normalizeStarRocksForm(form: StarRocksConnectionRequest): StarRo
     queryPort: Number(form.queryPort) || 9030,
     status: form.status || 'ACTIVE',
     username: form.username.trim(),
+  };
+}
+
+export function normalizeDebeziumConnectorForm(form: DebeziumConnectorFormState): DebeziumConnectorFormState {
+  return {
+    connectorName: form.connectorName.trim(),
+    connectUrl: form.connectUrl.trim(),
+    description: form.description?.trim() || undefined,
+    status: form.status || 'ACTIVE',
+  };
+}
+
+export function normalizeDebeziumCdcJobForm(form: DebeziumCdcJobFormState): DebeziumCdcJobFormState {
+  return {
+    jobName: form.jobName.trim(),
+    connectorClass: form.connectorClass.trim(),
+    config: formatJsonObject(form.config).trim(),
+    description: form.description?.trim() || undefined,
+    status: form.status || 'ACTIVE',
   };
 }

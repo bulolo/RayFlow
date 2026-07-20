@@ -1,0 +1,92 @@
+package com.rayflow.server.controller;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.rayflow.common.result.R;
+import com.rayflow.server.converter.ResourceConverter;
+import com.rayflow.server.model.entity.DebeziumCdcJob;
+import com.rayflow.server.model.request.resource.DebeziumCdcJobRequest;
+import com.rayflow.server.model.response.resource.DebeziumCdcJobResponse;
+import com.rayflow.server.model.vo.PageRequestParams;
+import com.rayflow.server.model.vo.PageResponse;
+import com.rayflow.server.service.DebeziumCdcJobService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "Debezium CDC Job Management")
+@RestController
+@RequestMapping("/api/debezium/jobs")
+@RequiredArgsConstructor
+public class DebeziumCdcJobController {
+
+    private final DebeziumCdcJobService debeziumCdcJobService;
+
+    @Operation(summary = "获取 Debezium CDC 作业列表", operationId = "listDebeziumCdcJobs")
+    @GetMapping
+    public R<PageResponse<DebeziumCdcJobResponse>> list(
+            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size) {
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        if (!pagination.isPaged()) {
+            return R.ok(PageResponse.fromList(debeziumCdcJobService.listCurrentTenantJobs()));
+        }
+        IPage<DebeziumCdcJobResponse> jobs = debeziumCdcJobService.pageCurrentTenantJobs(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(pagination.page(), pagination.size()));
+        return R.ok(PageResponse.fromPage(jobs));
+    }
+
+    @Operation(summary = "获取 Debezium CDC 作业详情", operationId = "getDebeziumCdcJob")
+    @GetMapping("/{id}")
+    public R<DebeziumCdcJobResponse> detail(@PathVariable Long id) {
+        return R.ok(debeziumCdcJobService.getResponse(id));
+    }
+
+    @Operation(summary = "创建 Debezium CDC 作业", operationId = "createDebeziumCdcJob")
+    @PostMapping
+    public R<Void> create(@Valid @RequestBody DebeziumCdcJobRequest request) {
+        debeziumCdcJobService.createJob(ResourceConverter.toEntity(request));
+        return R.ok();
+    }
+
+    @Operation(summary = "更新 Debezium CDC 作业", operationId = "updateDebeziumCdcJob")
+    @PutMapping("/{id}")
+    public R<Void> update(@PathVariable Long id, @Valid @RequestBody DebeziumCdcJobRequest request) {
+        debeziumCdcJobService.updateJob(id, ResourceConverter.toEntity(request));
+        return R.ok();
+    }
+
+    @Operation(summary = "提交 Debezium CDC 作业配置到 Kafka Connect", operationId = "submitDebeziumCdcJob")
+    @PostMapping("/{id}:submit")
+    public R<Boolean> submit(@PathVariable Long id, @RequestParam Long connectorId) {
+        return R.ok(debeziumCdcJobService.submitJob(id, connectorId));
+    }
+
+    @Operation(summary = "同步 Debezium CDC 作业部署状态", operationId = "syncDebeziumCdcJobDeploymentStatus")
+    @PostMapping("/{id}:sync-deployment-status")
+    public R<DebeziumCdcJobResponse> syncDeploymentStatus(@PathVariable Long id) {
+        return R.ok(debeziumCdcJobService.syncDeploymentStatus(id));
+    }
+
+    @Operation(summary = "同步全部 Debezium CDC 作业部署状态", operationId = "syncAllDebeziumCdcJobDeploymentStatus")
+    @PostMapping("/sync-deployment-status")
+    public R<PageResponse<DebeziumCdcJobResponse>> syncAllDeploymentStatus() {
+        return R.ok(PageResponse.fromList(debeziumCdcJobService.syncAllDeploymentStatus()));
+    }
+
+    @Operation(summary = "删除 Debezium CDC 作业", operationId = "deleteDebeziumCdcJob")
+    @DeleteMapping("/{id}")
+    public R<Void> delete(@PathVariable Long id) {
+        debeziumCdcJobService.deleteJob(id);
+        return R.ok();
+    }
+}

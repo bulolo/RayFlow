@@ -6,6 +6,10 @@ import com.rayflow.server.model.entity.FlussCluster;
 import com.rayflow.server.model.entity.FlussTopic;
 import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.model.entity.StarRocksConnection;
+import com.rayflow.server.model.entity.DebeziumConnector;
+import com.rayflow.server.model.entity.DebeziumCdcJob;
+import com.rayflow.server.model.request.resource.DebeziumCdcJobRequest;
+import com.rayflow.server.model.request.resource.DebeziumConnectorRequest;
 import com.rayflow.server.model.request.resource.FlinkJarResourceRequest;
 import com.rayflow.server.model.request.resource.FlinkJobTemplateRequest;
 import com.rayflow.server.model.request.resource.FlussClusterRequest;
@@ -29,6 +33,25 @@ public final class ResourceConverter {
         resource.setLoadTarget(request.getLoadTarget());
         resource.setPluginDirectory(request.getPluginDirectory());
         return resource;
+    }
+
+    public static DebeziumConnector toEntity(DebeziumConnectorRequest request) {
+        DebeziumConnector connector = new DebeziumConnector();
+        connector.setConnectorName(request.getConnectorName());
+        connector.setConnectUrl(request.getConnectUrl());
+        connector.setStatus(request.getStatus());
+        connector.setDescription(request.getDescription());
+        return connector;
+    }
+
+    public static DebeziumCdcJob toEntity(DebeziumCdcJobRequest request) {
+        DebeziumCdcJob job = new DebeziumCdcJob();
+        job.setJobName(request.getJobName());
+        job.setConnectorClass(request.getConnectorClass());
+        job.setConfig(request.getConfig());
+        job.setStatus(request.getStatus());
+        job.setDescription(request.getDescription());
+        return job;
     }
 
     public static FlinkJobTemplate toEntity(FlinkJobTemplateRequest request) {
