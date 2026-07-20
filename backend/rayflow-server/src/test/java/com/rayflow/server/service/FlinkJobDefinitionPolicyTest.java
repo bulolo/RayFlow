@@ -40,6 +40,18 @@ class FlinkJobDefinitionPolicyTest {
     }
 
     @Test
+    void normalizesCommonK8sMemoryUnitsBeforeValidation() {
+        FlinkJob job = job("SQL", "k8s-application", "K8S_APPLICATION");
+        job.setJobManagerMemory("2048mb");
+        job.setTaskManagerMemory("2 g");
+
+        FlinkJobDefinitionPolicy.normalize(job);
+
+        assertEquals("2048Mi", job.getJobManagerMemory());
+        assertEquals("2Gi", job.getTaskManagerMemory());
+    }
+
+    @Test
     void rejectsK8sResourceKeysInAdvancedFlinkConfig() {
         FlinkJob job = job("SQL", "k8s-application", "K8S_APPLICATION");
         job.setFlinkConfig("""

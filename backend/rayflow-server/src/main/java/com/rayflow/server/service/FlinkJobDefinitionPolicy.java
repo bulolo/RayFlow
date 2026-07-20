@@ -55,6 +55,7 @@ final class FlinkJobDefinitionPolicy {
             if (!"K8S_APPLICATION".equals(submitType)) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "K8s Application 只能使用 K8s Operator 提交通道");
             }
+            normalizeK8sMemoryQuantity(job);
             KubernetesResourceSpecPolicy.validateMemoryQuantity(job.getJobManagerMemory(), "JM 内存");
             KubernetesResourceSpecPolicy.validateMemoryQuantity(job.getTaskManagerMemory(), "TM 内存");
         } else if ("K8S_APPLICATION".equals(submitType)) {
@@ -70,6 +71,21 @@ final class FlinkJobDefinitionPolicy {
         job.setJobType(jobType);
         job.setExecutionMode(executionMode);
         job.setSubmitType(submitType);
+    }
+
+    private static void normalizeK8sMemoryQuantity(FlinkJob job) {
+        if (StringUtils.hasText(job.getJobManagerMemory())) {
+            String normalized = KubernetesResourceSpecPolicy.normalizeMemoryQuantity(job.getJobManagerMemory(), "JM 内存");
+            if (normalized != null) {
+                job.setJobManagerMemory(normalized);
+            }
+        }
+        if (StringUtils.hasText(job.getTaskManagerMemory())) {
+            String normalized = KubernetesResourceSpecPolicy.normalizeMemoryQuantity(job.getTaskManagerMemory(), "TM 内存");
+            if (normalized != null) {
+                job.setTaskManagerMemory(normalized);
+            }
+        }
     }
 
     static void validateRuntimeCompatibility(FlinkJob job, FlinkCluster cluster) {
