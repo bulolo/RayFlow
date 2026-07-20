@@ -65,10 +65,10 @@ public class DebeziumCdcJobController {
         return R.ok();
     }
 
-    @Operation(summary = "提交 Debezium CDC 作业配置到 Kafka Connect", operationId = "submitDebeziumCdcJob")
-    @PostMapping("/{id}:submit")
-    public R<Boolean> submit(@PathVariable Long id, @RequestParam Long connectorId) {
-        return R.ok(debeziumCdcJobService.submitJob(id, connectorId));
+    @Operation(summary = "部署 Debezium CDC 作业配置到 Kafka Connect", operationId = "deployDebeziumCdcJob")
+    @PostMapping("/{id}:deploy")
+    public R<Boolean> deploy(@PathVariable Long id, @RequestParam Long connectorId) {
+        return R.ok(debeziumCdcJobService.deployJob(id, connectorId));
     }
 
     @Operation(summary = "卸载 Debezium CDC 作业部署", operationId = "uninstallDebeziumCdcJob")

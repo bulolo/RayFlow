@@ -495,6 +495,46 @@ CREATE TABLE IF NOT EXISTS rf_flink_job_template (
     deleted             INT          NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS rf_debezium_connector (
+    id                  BIGSERIAL PRIMARY KEY,
+    connector_name      VARCHAR(128) NOT NULL,
+    connect_url         VARCHAR(512) NOT NULL,
+    status              VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
+    description         TEXT,
+    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted             INT          NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS rf_debezium_cdc_job (
+    id                  BIGSERIAL PRIMARY KEY,
+    job_name            VARCHAR(128) NOT NULL,
+    connector_class     VARCHAR(256) NOT NULL,
+    config              TEXT         NOT NULL,
+    status              VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
+    description         TEXT,
+    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted             INT          NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS rf_debezium_cdc_job_deployment (
+    id                  BIGSERIAL PRIMARY KEY,
+    job_id              BIGINT       NOT NULL REFERENCES rf_debezium_cdc_job(id),
+    connector_id        BIGINT       NOT NULL REFERENCES rf_debezium_connector(id),
+    remote_name         VARCHAR(128) NOT NULL,
+    deployment_status   VARCHAR(32)  NOT NULL DEFAULT 'DEPLOYED',
+    remote_state        VARCHAR(32),
+    last_error          TEXT,
+    deployed_at         TIMESTAMP,
+    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted             INT          NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_user_username ON rf_user(username);
 CREATE INDEX IF NOT EXISTS idx_tenant_slug ON rf_tenant(tenant_slug);
 CREATE INDEX IF NOT EXISTS idx_tenant_user_tenant ON rf_tenant_user(tenant_id);
@@ -510,6 +550,8 @@ CREATE INDEX IF NOT EXISTS idx_fluss_topic_tenant ON rf_fluss_topic(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_paimon_catalog_name ON rf_paimon_catalog(catalog_name);
 CREATE INDEX IF NOT EXISTS idx_notification_channel_tenant ON rf_notification_channel(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_notification_record_tenant ON rf_notification_record(tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notification_record_source
+    ON rf_notification_record(tenant_id, source_type, source_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_variable_tenant ON rf_variable(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_workflow_tenant ON rf_scheduler_workflow(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_scheduler_workflow_status ON rf_scheduler_workflow(status);
@@ -531,6 +573,14 @@ CREATE INDEX IF NOT EXISTS idx_flink_jar_resource_scope ON rf_flink_jar_resource
 CREATE INDEX IF NOT EXISTS idx_flink_job_template_status
     ON rf_flink_job_template(status, template_category, sort_order)
     WHERE deleted = 0;
+CREATE INDEX IF NOT EXISTS idx_debezium_connector_tenant ON rf_debezium_connector(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_debezium_cdc_job_tenant ON rf_debezium_cdc_job(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_debezium_cdc_job_deployment_tenant
+    ON rf_debezium_cdc_job_deployment(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_debezium_cdc_job_deployment_job
+    ON rf_debezium_cdc_job_deployment(job_id);
+CREATE INDEX IF NOT EXISTS idx_debezium_cdc_job_deployment_connector
+    ON rf_debezium_cdc_job_deployment(connector_id);
 CREATE INDEX IF NOT EXISTS idx_flink_job_version_build_task
     ON rf_flink_job_version(image_build_task_id)
     WHERE image_build_task_id IS NOT NULL AND deleted = 0;
@@ -553,6 +603,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_jar_resource_tenant_name_version
     WHERE deleted = 0 AND resource_scope = 'TENANT';
 CREATE UNIQUE INDEX IF NOT EXISTS uk_flink_job_template_category_name
     ON rf_flink_job_template(template_category, template_name)
+    WHERE deleted = 0;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_debezium_connector_tenant_name
+    ON rf_debezium_connector(tenant_id, connector_name)
+    WHERE deleted = 0;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_debezium_cdc_job_tenant_name
+    ON rf_debezium_cdc_job(tenant_id, job_name)
+    WHERE deleted = 0;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_debezium_cdc_job_deployment_target
+    ON rf_debezium_cdc_job_deployment(tenant_id, job_id, connector_id)
     WHERE deleted = 0;
 
 INSERT INTO rf_platform_settings (id)

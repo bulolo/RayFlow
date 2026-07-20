@@ -108,17 +108,17 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         removeById(job.getId());
     }
 
-    public boolean submitJob(Long id, Long connectorId) {
+    public boolean deployJob(Long id, Long connectorId) {
         DebeziumCdcJob job = getRequired(id);
         if (ResourceStatus.INACTIVE.value().equals(job.getStatus())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "CDC 作业已停用，不能提交");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "CDC 作业已停用，不能部署");
         }
         DebeziumConnector connector = debeziumConnectorService.getRequired(connectorId);
         if (hasActiveDeployment(job.getId(), connector.getId())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "CDC 作业已部署到该连接器服务，请先卸载后再重新提交");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "CDC 作业已部署到该连接器服务，请先卸载后再重新部署");
         }
         boolean ok = putJobConfig(connector, job);
-        upsertDeployment(job, connector, ok ? "DEPLOYED" : "FAILED", null, ok ? null : "提交到 Debezium Connect 失败");
+        upsertDeployment(job, connector, ok ? "DEPLOYED" : "FAILED", null, ok ? null : "部署到 Debezium Connect 失败");
         return ok;
     }
 
@@ -258,7 +258,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
                 .eq(DebeziumCdcJobDeployment::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .eq(DebeziumCdcJobDeployment::getJobId, jobId)
                 .eq(DebeziumCdcJobDeployment::getConnectorId, connectorId)
-                .in(DebeziumCdcJobDeployment::getDeploymentStatus, List.of("DEPLOYED", "SUBMITTED")));
+                .eq(DebeziumCdcJobDeployment::getDeploymentStatus, "DEPLOYED"));
         return count != null && count > 0;
     }
 
@@ -302,7 +302,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         deployment.setDeploymentStatus(deploymentStatus);
         deployment.setRemoteState(remoteState);
         deployment.setLastError(lastError);
-        if ("SUBMITTED".equals(deploymentStatus)) {
+        if ("DEPLOYED".equals(deploymentStatus)) {
             deployment.setDeployedAt(LocalDateTime.now());
         }
         deploymentMapper.updateById(deployment);
@@ -416,11 +416,11 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
                 return true;
             }
-            log.warn("Failed to submit Debezium CDC job: jobName={}, connectorId={}, status={}, body={}",
+            log.warn("Failed to deploy Debezium CDC job: jobName={}, connectorId={}, status={}, body={}",
                     job.getJobName(), connector.getId(), response.statusCode(), response.body());
             return false;
         } catch (Exception e) {
-            log.warn("Failed to submit Debezium CDC job: jobName={}, connectorId={}",
+            log.warn("Failed to deploy Debezium CDC job: jobName={}, connectorId={}",
                     job.getJobName(), connector.getId(), e);
             return false;
         }
