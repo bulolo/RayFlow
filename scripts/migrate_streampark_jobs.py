@@ -13,6 +13,7 @@ import csv
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import zlib
@@ -84,6 +85,7 @@ PLATFORM_JAR_VERSIONS = {
     "flink-sql-connector-sqlserver-cdc": RUNTIME_MANIFEST["flink-cdc.version"],
     "flink-sql-connector-kafka": RUNTIME_MANIFEST["flink-kafka.version"],
     "mysql-connector-java": RUNTIME_MANIFEST["mysql-driver.version"],
+    "flink-shaded-hadoop-2-uber": RUNTIME_MANIFEST["flink-hadoop-shaded.version"],
 }
 PAIMON_CDC_CONNECTORS = {
     "mysql_sync_database": ("flink-sql-connector-mysql-cdc", True),
@@ -953,7 +955,41 @@ def resolve_platform_jar_resources(jobs: list[SourceJob]) -> dict[str, PlatformJ
 
 
 def normalize_paimon_action_args(args: str) -> str:
-    return args.replace(LEGACY_PAIMON_WAREHOUSE, RAYFLOW_PAIMON_WAREHOUSE)
+    normalized = args.replace(LEGACY_PAIMON_WAREHOUSE, RAYFLOW_PAIMON_WAREHOUSE)
+    return format_action_args(split_action_args(normalized))
+
+
+def split_action_args(args: str) -> list[str]:
+    try:
+        return shlex.split(args, posix=True)
+    except ValueError as exc:
+        raise SystemExit(f"Invalid Paimon CDC action args: {exc}") from exc
+
+
+def format_action_args(args: list[str]) -> str:
+    lines: list[str] = []
+    index = 0
+    while index < len(args):
+        token = args[index]
+        if index == 0 or not token.startswith("--"):
+            lines.append(shell_arg(token))
+            index += 1
+            continue
+        if index + 1 < len(args) and not args[index + 1].startswith("--"):
+            lines.append(f"{shell_arg(token)} {shell_arg(args[index + 1])}")
+            index += 2
+        else:
+            lines.append(shell_arg(token))
+            index += 1
+    return "\n".join(lines)
+
+
+def shell_arg(value: str) -> str:
+    if value == "":
+        return "''"
+    if re.search(r"\s", value):
+        return shlex.quote(value)
+    return value
 
 
 def paimon_action_connector_resource(action: str) -> str | None:
@@ -970,7 +1006,7 @@ def paimon_action_requires_mysql_driver(action: str) -> bool:
 
 def paimon_action_dependency_names(job: SourceJob) -> list[str]:
     action = normalize_paimon_action_args(job.args).split(maxsplit=1)[0] if job.args.strip() else ""
-    names = ["paimon-flink", "paimon-s3"]
+    names = ["paimon-flink", "paimon-s3", "flink-shaded-hadoop-2-uber"]
     connector = paimon_action_connector_resource(action)
     if connector:
         names.append("paimon-flink-cdc")

@@ -58,6 +58,7 @@ WITH resources AS (
     MAX(storage_uri) FILTER (WHERE resource_name = 'paimon-flink-action' AND resource_version = :'paimon_version') AS action_uri,
     MAX(id) FILTER (WHERE resource_name = 'paimon-flink' AND resource_version = :'paimon_version') AS paimon_id,
     MAX(id) FILTER (WHERE resource_name = 'paimon-s3' AND resource_version = :'paimon_version') AS paimon_s3_id,
+    MAX(id) FILTER (WHERE resource_name = 'flink-shaded-hadoop-2-uber' AND resource_version = :'flink_hadoop_version') AS hadoop_id,
     MAX(id) FILTER (WHERE resource_name = 'paimon-flink-cdc' AND resource_version = :'paimon_version') AS paimon_cdc_id,
     MAX(id) FILTER (WHERE resource_name = 'flink-sql-connector-mysql-cdc' AND resource_version = :'flink_cdc_version') AS mysql_cdc_id,
     MAX(id) FILTER (WHERE resource_name = 'mysql-connector-java' AND resource_version = :'mysql_driver_version') AS mysql_driver_id,
@@ -77,6 +78,7 @@ SET jar_uri = resources.action_uri,
           NULLIF(BTRIM(job.dependency_refs), ''),
           resources.paimon_id::text,
           resources.paimon_s3_id::text,
+          resources.hadoop_id::text,
           CASE WHEN SPLIT_PART(REGEXP_REPLACE(BTRIM(job.args), '\s+', ' ', 'g'), ' ', 1) IN (
             'mysql_sync_database', 'mysql_sync_table',
             'mongodb_sync_database', 'mongodb_sync_table',
@@ -114,4 +116,5 @@ WHERE job.deleted = 0
   AND resources.action_uri IS NOT NULL
   AND resources.paimon_id IS NOT NULL
   AND resources.paimon_s3_id IS NOT NULL
+  AND resources.hadoop_id IS NOT NULL
   AND resources.paimon_cdc_id IS NOT NULL;

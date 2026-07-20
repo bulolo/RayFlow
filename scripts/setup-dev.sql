@@ -811,7 +811,7 @@ WHERE NOT EXISTS (
       AND c.tenant_id = :dev_tenant_id
   );
 
--- CDC 节点池与 k8s 运行时保持一致，仅使用 env=dev 的 toleration。
+-- CDC 节点池运行在开发 Flink 节点池，避免继承普通 k8s runtime 的 dwd 节点约束。
 UPDATE rf_flink_cluster AS target
 SET
   cluster_type = source.cluster_type,
@@ -827,7 +827,32 @@ SET
   image_pull_policy = source.image_pull_policy,
   service_exposure_type = source.service_exposure_type,
   kube_config_ref = source.kube_config_ref,
-  pod_template = REPLACE(source.pod_template, 'value: "dev-flink"', 'value: "dev"'),
+  pod_template = $pod_template$
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-template
+spec:
+  nodeSelector:
+    env: "dev"
+    flink: "true"
+  tolerations:
+    - key: "env"
+      operator: "Equal"
+      value: "dev"
+      effect: "NoSchedule"
+  containers:
+    - name: flink-main-container
+      volumeMounts:
+        - mountPath: /tmp/points
+          name: flink-points-pvc
+  volumes:
+    - name: flink-points-pvc
+      persistentVolumeClaim:
+        claimName: flink-points-pvc
+  imagePullSecrets:
+    - name: image-registry-secret
+$pod_template$,
   default_parallelism = source.default_parallelism,
   default_job_manager_memory = source.default_job_manager_memory,
   default_job_manager_cpu = source.default_job_manager_cpu,
@@ -893,7 +918,32 @@ SELECT
   source.image_pull_policy,
   source.service_exposure_type,
   source.kube_config_ref,
-  REPLACE(source.pod_template, 'value: "dev-flink"', 'value: "dev"'),
+  $pod_template$
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-template
+spec:
+  nodeSelector:
+    env: "dev"
+    flink: "true"
+  tolerations:
+    - key: "env"
+      operator: "Equal"
+      value: "dev"
+      effect: "NoSchedule"
+  containers:
+    - name: flink-main-container
+      volumeMounts:
+        - mountPath: /tmp/points
+          name: flink-points-pvc
+  volumes:
+    - name: flink-points-pvc
+      persistentVolumeClaim:
+        claimName: flink-points-pvc
+  imagePullSecrets:
+    - name: image-registry-secret
+$pod_template$,
   source.default_parallelism,
   source.default_job_manager_memory,
   source.default_job_manager_cpu,
