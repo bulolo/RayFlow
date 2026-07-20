@@ -14,6 +14,11 @@ class PaimonCdcActionsTest {
         assertEquals(
                 BuiltinResourceNames.POSTGRES_CDC_JAR_RESOURCE,
                 PaimonCdcActions.resolve("postgres_sync_table --warehouse s3://bucket/path").resourceName());
+        assertEquals(
+                BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE,
+                PaimonCdcActions.resolve("mysql_sync_database\n--warehouse s3://bucket/path").resourceName());
+        assertEquals("mysql_sync_database",
+                PaimonCdcActions.actionName("mysql_sync_database\t--warehouse s3://bucket/path"));
         assertNull(PaimonCdcActions.resolve("postgres_sync_database --warehouse s3://bucket/path"));
         assertTrue(PaimonCdcActions.looksLikeCdcAction("postgres_sync_database"));
         assertFalse(PaimonCdcActions.looksLikeCdcAction("compact --warehouse s3://bucket/path"));

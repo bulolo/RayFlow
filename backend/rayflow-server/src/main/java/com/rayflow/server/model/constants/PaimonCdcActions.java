@@ -57,8 +57,10 @@ public final class PaimonCdcActions {
             return "";
         }
         String normalized = args.trim();
-        int separator = normalized.indexOf(' ');
-        return separator < 0 ? normalized : normalized.substring(0, separator);
+        if (normalized.isEmpty()) {
+            return "";
+        }
+        return normalized.split("\\s+", 2)[0];
     }
 
     public record ConnectorDependency(String resourceName, String resourceVersion, boolean mysqlDriverRequired) {
