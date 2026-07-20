@@ -59,6 +59,13 @@ export function useSchedulerWorkflowState({
     size: workflowPageSize,
     sort: workflowSortField,
     status: workflowStatusFilter === 'all' ? undefined : workflowStatusFilter,
+  }, {
+    query: {
+      refetchInterval: 5000,
+      refetchIntervalInBackground: false,
+      refetchOnWindowFocus: true,
+      staleTime: 2000,
+    },
   });
   const createWorkflowMutation = useCreateSchedulerWorkflow();
   const updateWorkflowMutation = useUpdateSchedulerWorkflow();
@@ -75,6 +82,10 @@ export function useSchedulerWorkflowState({
 
   function invalidateWorkflows() {
     void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
+  }
+
+  async function handleRefreshWorkflows() {
+    await workflowsQuery.refetch();
   }
 
   function handleOpenCreateModal() {
@@ -231,6 +242,7 @@ export function useSchedulerWorkflowState({
     handleOpenCreateModal,
     handleOpenScheduleConfig,
     handleRequestDelete,
+    handleRefreshWorkflows,
     handleSaveScheduleConfig,
     handleWorkflowAlertFilterChange,
     handleWorkflowExecutionFilterChange,
@@ -251,6 +263,7 @@ export function useSchedulerWorkflowState({
     setWorkflowToConfig,
     setWorkflowToDelete,
     workflowsLoading: workflowsQuery.isLoading,
+    workflowsRefreshing: workflowsQuery.isFetching,
     workflowKeyword,
     workflowAlertFilter,
     workflowExecutionFilter,

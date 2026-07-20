@@ -32,6 +32,7 @@ import {
 } from '@/features/scheduler/components';
 import {
   useSchedulerDesignerState,
+  useSchedulerExecutionLogsState,
   useSchedulerVersionState,
   useSchedulerWorkflowState,
 } from '@/features/scheduler/hooks';
@@ -41,8 +42,6 @@ import { formatBackendUtcDateTime, formatBackendUtcDuration } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error-message';
 import type {
   SchedulerExecutionLogResponse,
-  SchedulerExecutionResponse,
-  SchedulerNodeExecutionResponse,
   SchedulerRunRequest,
 } from '@/shared/api';
 
@@ -100,20 +99,9 @@ export function SchedulerWorkspace() {
   const [selectedWorkflow, setSelectedWorkflow] = useState<Workflow | null>(null);
   const [runningWorkflowId, setRunningWorkflowId] = useState<number | null>(null);
   const [runningExecutionId, setRunningExecutionId] = useState<number | null>(null);
-  const [executionLogsOpen, setExecutionLogsOpen] = useState(false);
-  const [executionLogsWorkflow, setExecutionLogsWorkflow] = useState<Workflow | null>(null);
-  const [executionRows, setExecutionRows] = useState<SchedulerExecutionResponse[]>([]);
-  const [selectedExecutionId, setSelectedExecutionId] = useState<number | null>(null);
-  const [executionLogRows, setExecutionLogRows] = useState<SchedulerExecutionLogResponse[]>([]);
-  const [executionNodeRows, setExecutionNodeRows] = useState<SchedulerNodeExecutionResponse[]>([]);
-  const [executionLogsLoading, setExecutionLogsLoading] = useState(false);
-  const [executionDetailsLoading, setExecutionDetailsLoading] = useState(false);
-  const [executionDetailsError, setExecutionDetailsError] = useState<string | undefined>();
   const [runMenuOpen, setRunMenuOpen] = useState(false);
   const [savedDraftFingerprint, setSavedDraftFingerprint] = useState<string | null>(null);
   const pollTokenRef = useRef(0);
-  const selectedExecutionIdRef = useRef<number | null>(null);
-  const executionLogsOpenRef = useRef(false);
   const loadingDesignerWorkflowIdRef = useRef<number | null>(null);
   const loadedDesignerWorkflowIdRef = useRef<number | null>(null);
   const runMenuRef = useRef<HTMLDivElement>(null);
@@ -136,16 +124,6 @@ export function SchedulerWorkspace() {
   }, [runMenuOpen]);
 
   const showToast = useCallback((message: string) => toast(message), []);
-
-  function setSelectedLogExecutionId(executionId: number | null) {
-    selectedExecutionIdRef.current = executionId;
-    setSelectedExecutionId(executionId);
-  }
-
-  function setExecutionLogsModalOpen(open: boolean) {
-    executionLogsOpenRef.current = open;
-    setExecutionLogsOpen(open);
-  }
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const {
@@ -179,6 +157,24 @@ export function SchedulerWorkspace() {
     showToast,
   });
   const {
+    closeExecutionLogs,
+    executionDetailsError,
+    executionDetailsLoading,
+    executionLogRows,
+    executionLogsLoading,
+    executionLogsOpen,
+    executionLogsWorkflow,
+    executionNodeRows,
+    executionRows,
+    isViewingExecution,
+    loadExecutionDetails,
+    openWorkflowExecutionLogs,
+    selectedExecutionId,
+    updateSelectedExecutionDetails,
+  } = useSchedulerExecutionLogsState({
+    setSelectedWorkflow,
+  });
+  const {
     createModalOpen,
     deleteConfirmOpen,
     handleConfirmCreateWorkflow,
@@ -187,6 +183,7 @@ export function SchedulerWorkspace() {
     handleOpenCreateModal,
     handleOpenScheduleConfig,
     handleRequestDelete,
+    handleRefreshWorkflows,
     handleSaveScheduleConfig,
     handleWorkflowAlertFilterChange,
     handleWorkflowExecutionFilterChange,
@@ -220,6 +217,7 @@ export function SchedulerWorkspace() {
     workflowToDelete,
     workflowTotal,
     workflowsLoading,
+    workflowsRefreshing,
   } = useSchedulerWorkflowState({
     selectedWorkflow,
     setSelectedWorkflow,
@@ -423,73 +421,6 @@ export function SchedulerWorkspace() {
     showToast(`已保存节点「${nodeToConfig.jobName}」的运行策略`);
   }
 
-  async function loadExecutionDetails(executionId: number) {
-    setSelectedLogExecutionId(executionId);
-    setExecutionDetailsLoading(true);
-    setExecutionDetailsError(undefined);
-    try {
-      const [nodeRows, logRows] = await Promise.all([
-        listSchedulerNodeExecutions(executionId),
-        listSchedulerExecutionLogs(executionId),
-      ]);
-      if (selectedExecutionIdRef.current !== executionId) return;
-      setExecutionNodeRows(nodeRows);
-      setExecutionLogRows(logRows);
-    } catch (error) {
-      if (selectedExecutionIdRef.current !== executionId) return;
-      setExecutionNodeRows([]);
-      setExecutionLogRows([]);
-      setExecutionDetailsError(getErrorMessage(error, '加载本次执行日志失败'));
-    } finally {
-      if (selectedExecutionIdRef.current === executionId) {
-        setExecutionDetailsLoading(false);
-      }
-    }
-  }
-
-  async function openWorkflowExecutionLogs(workflow: Workflow, preferredExecutionId?: number) {
-    setExecutionLogsWorkflow(workflow);
-    setSelectedWorkflow(workflow);
-    setExecutionLogsModalOpen(true);
-    setExecutionLogsLoading(true);
-    setExecutionDetailsError(undefined);
-    setExecutionRows([]);
-    setExecutionNodeRows([]);
-    setExecutionLogRows([]);
-    try {
-      const executions = await listSchedulerExecutions({
-        isPager: 1,
-        page: 1,
-        size: 20,
-        workflowId: workflow.id,
-      });
-      const rows = executions.list ?? [];
-      setExecutionRows(rows);
-      const targetExecutionId = preferredExecutionId ?? rows[0]?.id ?? null;
-      if (targetExecutionId) {
-        await loadExecutionDetails(targetExecutionId);
-      } else {
-        setSelectedLogExecutionId(null);
-      }
-    } catch (error) {
-      setExecutionRows([]);
-      setSelectedLogExecutionId(null);
-      setExecutionDetailsError(getErrorMessage(error, '加载执行记录失败'));
-    } finally {
-      setExecutionLogsLoading(false);
-    }
-  }
-
-  function closeExecutionLogs() {
-    setExecutionLogsModalOpen(false);
-    setExecutionLogsWorkflow(null);
-    setExecutionRows([]);
-    setSelectedLogExecutionId(null);
-    setExecutionNodeRows([]);
-    setExecutionLogRows([]);
-    setExecutionDetailsError(undefined);
-  }
-
   async function submitWorkflowRun(workflow: Workflow, mode: SchedulerRunRequest['mode']) {
     if (workflow.nodeCount === 0) {
       showToast('当前工作流没有节点，无法运行');
@@ -581,11 +512,8 @@ export function SchedulerWorkspace() {
         ]);
         if (!isCurrentPoll()) return;
         setRunLogs(formatExecutionLogs(workflow, logRows));
-        if (executionLogsOpenRef.current && selectedExecutionIdRef.current === executionId) {
-          setExecutionNodeRows(nodeRows);
-          setExecutionLogRows(logRows);
-          setExecutionDetailsLoading(false);
-          setExecutionDetailsError(undefined);
+        if (isViewingExecution(executionId)) {
+          updateSelectedExecutionDetails(nodeRows, logRows);
         }
         setDesignerNodes((prev) =>
           prev.map((node) => {
@@ -791,8 +719,10 @@ export function SchedulerWorkspace() {
           }}
           onPageChange={setWorkflowPage}
           onCancelRun={() => void cancelRunningWorkflow()}
+          onRefresh={() => void handleRefreshWorkflows()}
           onRun={runWorkflowFromList}
           runningWorkflowId={runningWorkflowId}
+          refreshing={workflowsRefreshing}
           onScheduleOpen={handleOpenScheduleConfig}
           onSearchChange={handleWorkflowSearchChange}
           onSortChange={handleWorkflowSortChange}

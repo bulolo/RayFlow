@@ -7,6 +7,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -26,6 +29,7 @@ import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS
 public class SchedulerWorkflowAlertService {
 
     private static final String SOURCE_TYPE = "SCHEDULER_WORKFLOW";
+    private static final DateTimeFormatter ALERT_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final NotificationChannelService notificationChannelService;
 
@@ -51,11 +55,11 @@ public class SchedulerWorkflowAlertService {
             return;
         }
         String content = String.format(
-                "工作流名称: %s\n工作流 ID: %d\n触发类型: SCHEDULE\n状态: FAILED\n失败原因: %s",
+                "工作流名称: %s\n工作流 ID: %d\n触发类型: 定时调度\n状态: 失败\n失败原因: %s",
                 workflow.getWorkflowName(),
                 workflow.getId(),
                 StringUtils.hasText(message) ? message : "未知错误");
-        send(workflow, "[RayFlow] 调度工作流触发失败告警", content);
+        send(workflow, "[RayFlow] 工作流触发失败告警", content);
     }
 
     private void send(SchedulerWorkflow workflow, String title, String content) {
@@ -75,12 +79,12 @@ public class SchedulerWorkflowAlertService {
 
     private static String title(String status) {
         if (EXECUTION_STATUS_SUCCESS.equals(status)) {
-            return "[RayFlow] 调度工作流运行完成通知";
+            return "[RayFlow] 工作流运行成功通知";
         }
         if (EXECUTION_STATUS_CANCELED.equals(status)) {
-            return "[RayFlow] 调度工作流取消通知";
+            return "[RayFlow] 工作流运行取消通知";
         }
-        return "[RayFlow] 调度工作流运行失败告警";
+        return "[RayFlow] 工作流运行失败告警";
     }
 
     private static String eventKey(String status) {
@@ -104,15 +108,67 @@ public class SchedulerWorkflowAlertService {
 
     private static String buildContent(SchedulerWorkflow workflow, SchedulerExecution execution) {
         return String.format(
-                "工作流名称: %s\n工作流 ID: %d\n运行实例 ID: %d\n触发类型: %s\n状态: %s\n开始时间: %s\n结束时间: %s\n结果: %s",
+                "工作流名称: %s\n工作流 ID: %d\n运行实例 ID: %d\n触发类型: %s\n状态: %s\n开始时间: %s\n结束时间: %s\n运行耗时: %s\n执行结果: %s",
                 workflow.getWorkflowName(),
                 workflow.getId(),
                 execution.getId(),
-                execution.getTriggerType(),
-                execution.getStatus(),
-                execution.getStartedAt(),
-                execution.getFinishedAt(),
-                StringUtils.hasText(execution.getMessage()) ? execution.getMessage() : "无");
+                triggerLabel(execution.getTriggerType()),
+                statusLabel(execution.getStatus()),
+                formatTime(execution.getStartedAt()),
+                formatTime(execution.getFinishedAt()),
+                formatDuration(execution.getStartedAt(), execution.getFinishedAt()),
+                resultMessage(execution.getStatus(), execution.getMessage()));
+    }
+
+    private static String resultMessage(String status, String message) {
+        if (!StringUtils.hasText(message)) {
+            return "无";
+        }
+        String trimmed = message.trim();
+        if (EXECUTION_STATUS_SUCCESS.equals(status) && trimmed.startsWith("工作流运行成功，")) {
+            return trimmed.substring("工作流运行成功，".length());
+        }
+        if (EXECUTION_STATUS_CANCELED.equals(status) && trimmed.startsWith("工作流运行")) {
+            return trimmed.replaceFirst("^工作流运行", "运行");
+        }
+        return trimmed;
+    }
+
+    private static String statusLabel(String status) {
+        if (EXECUTION_STATUS_SUCCESS.equals(status)) {
+            return "成功";
+        }
+        if (EXECUTION_STATUS_CANCELED.equals(status)) {
+            return "已取消";
+        }
+        return "失败";
+    }
+
+    private static String triggerLabel(String triggerType) {
+        if ("SCHEDULE".equalsIgnoreCase(triggerType)) {
+            return "定时调度";
+        }
+        if ("MANUAL".equalsIgnoreCase(triggerType)) {
+            return "手动触发";
+        }
+        return StringUtils.hasText(triggerType) ? triggerType : "未知";
+    }
+
+    private static String formatTime(LocalDateTime time) {
+        return time == null ? "-" : time.format(ALERT_TIME_FORMATTER);
+    }
+
+    private static String formatDuration(LocalDateTime startedAt, LocalDateTime finishedAt) {
+        if (startedAt == null || finishedAt == null || finishedAt.isBefore(startedAt)) {
+            return "-";
+        }
+        long seconds = Duration.between(startedAt, finishedAt).getSeconds();
+        if (seconds < 60) {
+            return seconds + " 秒";
+        }
+        long minutes = seconds / 60;
+        long remainingSeconds = seconds % 60;
+        return remainingSeconds == 0 ? minutes + " 分钟" : minutes + " 分 " + remainingSeconds + " 秒";
     }
 
     private static boolean isTerminalStatus(String status) {

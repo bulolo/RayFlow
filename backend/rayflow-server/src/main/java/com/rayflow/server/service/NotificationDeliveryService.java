@@ -116,7 +116,7 @@ public class NotificationDeliveryService {
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
     }
 
-    private String buildPayload(String type, String title, String content) throws JsonProcessingException {
+    String buildPayload(String type, String title, String content) throws JsonProcessingException {
         String formattedContent = title + "\n" + content;
         Map<String, Object> payload;
         switch (type) {
@@ -124,7 +124,11 @@ public class NotificationDeliveryService {
                     "msg_type", "text",
                     "content", Map.of("text", formattedContent)
             );
-            case "wecom", "dingtalk" -> payload = Map.of(
+            case "wecom" -> payload = Map.of(
+                    "msgtype", "markdown",
+                    "markdown", Map.of("content", buildWecomMarkdown(title, content))
+            );
+            case "dingtalk" -> payload = Map.of(
                     "msgtype", "text",
                     "text", Map.of("content", formattedContent)
             );
@@ -137,6 +141,52 @@ public class NotificationDeliveryService {
         return objectMapper.writeValueAsString(payload);
     }
 
+    private String buildWecomMarkdown(String title, String content) {
+        WecomAlertStyle style = wecomAlertStyle(title);
+        String displayTitle = title.replace("[RayFlow] ", "");
+        StringBuilder markdown = new StringBuilder()
+                .append("### <font color=\"").append(style.color()).append("\">")
+                .append(style.icon()).append(" ").append(displayTitle).append("</font>\n")
+                .append("> **通知类型：** ").append(style.label()).append("\n");
+
+        for (String line : content.split("\\R")) {
+            if (!StringUtils.hasText(line)) {
+                continue;
+            }
+            int separator = line.indexOf(':');
+            if (separator < 0) {
+                markdown.append("> ").append(line).append("\n");
+                continue;
+            }
+            String label = line.substring(0, separator).trim();
+            String value = line.substring(separator + 1).trim();
+            if ("状态".equals(label)) {
+                String statusColor = "成功".equals(value) ? "info" : "已取消".equals(value) ? "comment" : "warning";
+                value = "<font color=\"" + statusColor + "\">**" + value + "**</font>";
+            } else if ("执行结果".equals(label) || "失败原因".equals(label)) {
+                value = "<font color=\"" + style.color() + "\">" + value + "</font>";
+            }
+            markdown.append("> **").append(label).append("：** ").append(value).append("\n");
+        }
+        return markdown.toString().stripTrailing();
+    }
+
+    private WecomAlertStyle wecomAlertStyle(String title) {
+        if (title.contains("触发失败")) {
+            return new WecomAlertStyle("comment", "🚫", "触发失败");
+        }
+        if (title.contains("运行失败")) {
+            return new WecomAlertStyle("warning", "❌", "运行失败");
+        }
+        if (title.contains("取消")) {
+            return new WecomAlertStyle("comment", "⏹", "运行取消");
+        }
+        return new WecomAlertStyle("info", "✅", "运行成功");
+    }
+
+    private record WecomAlertStyle(String color, String icon, String label) {
+    }
+
     private String buildTestPayload(String type) throws JsonProcessingException {
         String content = "[RayFlow] 告警渠道测试成功";
         Map<String, Object> payload;
@@ -145,7 +195,11 @@ public class NotificationDeliveryService {
                     "msg_type", "text",
                     "content", Map.of("text", content)
             );
-            case "wecom", "dingtalk" -> payload = Map.of(
+            case "wecom" -> payload = Map.of(
+                    "msgtype", "markdown",
+                    "markdown", Map.of("content", "### <font color=\"info\">✅ RayFlow 告警渠道测试成功</font>\n> 企业微信 Markdown 消息发送正常")
+            );
+            case "dingtalk" -> payload = Map.of(
                     "msgtype", "text",
                     "text", Map.of("content", content)
             );

@@ -11,8 +11,6 @@ import type {
   SchedulerNodeExecutionResponse,
 } from '@/shared/api';
 
-type SchedulerExecutionResponseWithOperator = SchedulerExecutionResponse & { creatorName?: string };
-
 function logColorClass(log: SchedulerExecutionLogResponse) {
   if (log.level === 'ERROR') return 'text-rose-400 font-bold';
   if (log.level === 'WARN' || log.level === 'WARNING') return 'text-amber-400';
@@ -48,7 +46,7 @@ export function SchedulerExecutionLogsModal({
   selectedExecutionId: number | null;
   workflow: Workflow | null;
 }) {
-  const selectedExecution = executions.find((execution) => execution.id === selectedExecutionId) as SchedulerExecutionResponseWithOperator | undefined;
+  const selectedExecution = executions.find((execution) => execution.id === selectedExecutionId);
 
   return (
     <Modal
@@ -75,30 +73,27 @@ export function SchedulerExecutionLogsModal({
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
             {executions.length ? (
               <div className="space-y-2">
-                {executions.map((execution) => {
-                  const executionRow = execution as SchedulerExecutionResponseWithOperator;
-                  return (
-                    <button
-                      key={execution.id}
-                      type="button"
-                      onClick={() => execution.id && onSelectExecution(execution.id)}
-                      className={`w-full rounded-lg border p-3 text-left transition-colors ${execution.id === selectedExecutionId ? 'border-primary bg-white shadow-sm' : 'border-border bg-white/70 hover:bg-white'}`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-slate-900">#{execution.id ?? '-'}</span>
-                        <Badge tone={executionStatusTone(execution.status)} className="font-semibold">
-                          {schedulerStatusLabel(execution.status)}
-                        </Badge>
-                      </div>
-                      <div className="mt-2 grid grid-cols-2 gap-1 text-xs font-medium text-slate-500">
-                        <span>触发：{execution.triggerType ?? '-'}</span>
-                        <span className="text-right">耗时：{formatBackendUtcDuration(execution.startedAt, execution.finishedAt)}</span>
-                        <span className="col-span-2 truncate">开始：{formatBackendUtcDateTime(execution.startedAt)}</span>
-                        <span className="col-span-2 truncate">运行人：{executionRow.creatorName ?? '-'}</span>
-                      </div>
-                    </button>
-                  );
-                })}
+                {executions.map((execution) => (
+                  <button
+                    key={execution.id}
+                    type="button"
+                    onClick={() => execution.id && onSelectExecution(execution.id)}
+                    className={`w-full rounded-lg border p-3 text-left transition-colors ${execution.id === selectedExecutionId ? 'border-primary bg-white shadow-sm' : 'border-border bg-white/70 hover:bg-white'}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-semibold text-slate-400">ID {execution.id ?? '-'}</span>
+                      <Badge tone={executionStatusTone(execution.status)} className="font-semibold">
+                        {schedulerStatusLabel(execution.status)}
+                      </Badge>
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-1 text-xs font-medium text-slate-500">
+                      <span>触发：{execution.triggerType ?? '-'}</span>
+                      <span className="text-right">耗时：{formatBackendUtcDuration(execution.startedAt, execution.finishedAt)}</span>
+                      <span className="col-span-2 truncate">开始：{formatBackendUtcDateTime(execution.startedAt)}</span>
+                      <span className="col-span-2 truncate">运行人：{execution.creatorName ?? '-'}</span>
+                    </div>
+                  </button>
+                ))}
               </div>
             ) : (
               <div className="rounded-lg border border-dashed border-border bg-white p-4 text-sm font-medium text-muted-foreground">
@@ -112,7 +107,9 @@ export function SchedulerExecutionLogsModal({
           <div className="shrink-0 border-b border-border-subtle px-5 py-4">
             {selectedExecution ? (
               <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span className="font-bold text-slate-900">执行实例 #{selectedExecution.id}</span>
+                <span className="font-bold text-slate-900">执行详情</span>
+                <span className="font-mono text-xs font-semibold text-slate-400">工作流 ID {workflow?.id ?? '-'}</span>
+                <span className="font-mono text-xs font-semibold text-slate-400">运行实例 ID {selectedExecution.id}</span>
                 <Badge tone={executionStatusTone(selectedExecution.status)} className="font-semibold">
                   {schedulerStatusLabel(selectedExecution.status)}
                 </Badge>

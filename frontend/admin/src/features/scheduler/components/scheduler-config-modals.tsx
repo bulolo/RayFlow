@@ -140,7 +140,7 @@ export function ScheduleConfigModal({
         if (!nextOpen) onClose();
       }}
       title="工作流运行配置"
-      titleExtra={<Badge tone="neutral" className="text-xs font-bold">Workflow ID: {workflow.id}</Badge>}
+      titleExtra={<Badge tone="neutral" className="text-xs font-bold">工作流 ID {workflow.id}</Badge>}
       submitLabel="保存配置"
       onSubmit={onSave}
       submitDisabled={!canSave}
