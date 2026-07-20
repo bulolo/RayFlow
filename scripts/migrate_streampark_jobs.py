@@ -1459,9 +1459,6 @@ ORDER BY w.name, r.id
 def scheduler_workflows_for_source(source_tag: str, jobs: list[SourceJob]) -> list[SchedulerWorkflow]:
     if not should_migrate_scheduler_workflows(source_tag):
         return []
-    source = os.getenv("SCHEDULER_WORKFLOW_SOURCE", "dolphinscheduler").strip().lower()
-    if source != "dolphinscheduler":
-        raise SystemExit("SCHEDULER_WORKFLOW_SOURCE only supports dolphinscheduler")
     return read_dolphinscheduler_workflows(jobs)
 
 
