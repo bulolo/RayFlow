@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Activity, Cable, ListTree, Pause, Pencil, Play, RefreshCw, RotateCcw, Search, Send, Trash2 } from 'lucide-react';
+import { Activity, Cable, ListTree, Pause, Pencil, Play, RefreshCw, Rocket, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { customFetch } from '@/shared/api';
 import { Button, ConfirmModal, Field, Modal, SelectField, Textarea } from '@/components/ui';
 import { TablePagination } from '@/components/data-display/table-shell';
@@ -440,7 +440,7 @@ export function DebeziumConnectorsPanel() {
               active={activeSection === 'jobs'}
               count={jobRows.length}
               description="可复用配置模板"
-              icon={<Send className="h-4 w-4" />}
+              icon={<Rocket className="h-4 w-4" />}
               label="CDC 作业模板"
               onClick={() => setActiveSection('jobs')}
             />
@@ -496,7 +496,7 @@ export function DebeziumConnectorsPanel() {
                       <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
                       <span className="min-w-0 break-words text-xs font-medium text-slate-500">{formatDateTime(row.updatedAt)}</span>
                       <span className="flex justify-end gap-2">
-                        <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !connectorRows.length} label="提交作业" onClick={() => openSubmitJob(row)}><Send className="h-3.5 w-3.5" /></ResourceActionButton>
+                        <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !connectorRows.length} label="提交作业" onClick={() => openSubmitJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
                         <ResourceActionButton disabled={saving || !connectorRows.length} label="同步状态" onClick={() => void handleSyncJobDeploymentStatus(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>
                         <ResourceActionButton label="编辑" onClick={() => openEditJob(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
                         <ResourceActionButton tone="danger" label="删除" onClick={() => setPendingDeleteJob(row)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
