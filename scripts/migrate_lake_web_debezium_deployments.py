@@ -21,7 +21,7 @@ DEFAULT_ENV_FILE = ROOT.parent / "lake-web" / "backend" / ".env"
 DEFAULT_CONNECTOR_CLASS = "io.debezium.connector.sqlserver.SqlServerConnector"
 TARGET_ENV = os.environ.get("LAKE_WEB_TARGET_ENV", "TEST").strip().upper() or "TEST"
 TARGET_TENANT_SLUG = os.environ.get("RAYFLOW_TARGET_TENANT_SLUG", "dev").strip() or "dev"
-TARGET_CONNECTOR_NAME = os.environ.get("RAYFLOW_DEBEZIUM_CONNECTOR_NAME", "rayflow-connect-test").strip() or "rayflow-connect-test"
+TARGET_CONNECTOR_NAME = os.environ.get("RAYFLOW_DEBEZIUM_CONNECTOR_NAME", "debezium-connect-dev").strip() or "debezium-connect-dev"
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -176,7 +176,7 @@ ORDER BY sort ASC, group_name IS NULL ASC, group_name ASC, name ASC
     print("\\set ON_ERROR_STOP on")
     print(f"SELECT id AS target_tenant_id FROM rf_tenant WHERE tenant_slug = {sql_literal(TARGET_TENANT_SLUG)} AND deleted = 0 LIMIT 1")
     print("\\gset")
-    print(f"SELECT id AS target_debezium_connector_id FROM rf_debezium_connector WHERE tenant_id = :target_tenant_id AND connector_name = {sql_literal(TARGET_CONNECTOR_NAME)} AND deleted = 0 LIMIT 1")
+    print(f"SELECT COALESCE((SELECT id FROM rf_debezium_connector WHERE tenant_id = :target_tenant_id AND connector_name = {sql_literal(TARGET_CONNECTOR_NAME)} AND deleted = 0 LIMIT 1), 0) AS target_debezium_connector_id")
     print("\\gset")
     print("-- lake-web Debezium CDC job templates")
     print("WITH seed(job_name, connector_class, config, status, description) AS (")
@@ -211,7 +211,7 @@ WITH seed(job_name, deployment_status, remote_state, last_error, deployed_at) AS
 """)
     print("VALUES")
     print(",\n".join(record_values))
-    print(""")
+    print("""
 )
 INSERT INTO rf_debezium_cdc_job_deployment (
   job_id,
@@ -237,6 +237,7 @@ JOIN rf_debezium_cdc_job job
   ON job.tenant_id = :target_tenant_id
  AND job.job_name = seed.job_name
  AND job.deleted = 0
+WHERE :target_debezium_connector_id > 0
 ON CONFLICT (tenant_id, job_id, connector_id) WHERE deleted = 0 DO UPDATE
 SET remote_name = EXCLUDED.remote_name,
     deployment_status = EXCLUDED.deployment_status,

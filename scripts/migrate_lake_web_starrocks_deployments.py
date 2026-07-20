@@ -121,7 +121,7 @@ ORDER BY d.sort ASC, d.id ASC
     print("\\set ON_ERROR_STOP on")
     print(f"SELECT id AS target_tenant_id FROM rf_tenant WHERE tenant_slug = {sql_literal(TARGET_TENANT_SLUG)} AND deleted = 0 LIMIT 1")
     print("\\gset")
-    print(f"SELECT id AS target_starrocks_connection_id FROM rf_starrocks_connection WHERE tenant_id = :target_tenant_id AND connection_name = {sql_literal(TARGET_CONNECTION_NAME)} AND deleted = 0 LIMIT 1")
+    print(f"SELECT COALESCE((SELECT id FROM rf_starrocks_connection WHERE tenant_id = :target_tenant_id AND connection_name = {sql_literal(TARGET_CONNECTION_NAME)} AND deleted = 0 LIMIT 1), 0) AS target_starrocks_connection_id")
     print("\\gset")
     print("-- lake-web StarRocks deployment jobs")
     print("WITH seed(job_name, group_name, sort_order, object_type, database_name, sql_content, description, deployment_status, last_error, deployed_at) AS (")
@@ -202,7 +202,7 @@ WITH seed(job_name, deployment_status, last_error, deployed_at) AS (
         )
     print("VALUES")
     print(",\n".join(record_values))
-    print(""")
+    print("""
 )
 INSERT INTO rf_starrocks_deployment_record (
   job_id,
@@ -228,6 +228,7 @@ JOIN rf_starrocks_deployment_job job
   ON job.tenant_id = :target_tenant_id
  AND job.job_name = seed.job_name
  AND job.deleted = 0
+WHERE :target_starrocks_connection_id > 0
 ON CONFLICT (tenant_id, job_id, connection_id) WHERE deleted = 0 DO UPDATE
 SET object_name = EXCLUDED.object_name,
     deployment_status = EXCLUDED.deployment_status,
