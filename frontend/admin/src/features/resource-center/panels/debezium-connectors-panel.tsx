@@ -132,6 +132,17 @@ function activeDeployments(job: DebeziumCdcJob | null) {
   });
 }
 
+function deploymentsForConnector(job: DebeziumCdcJob | null, connectorId?: number) {
+  if (!connectorId) return job?.deployments ?? [];
+  return (job?.deployments ?? []).filter((deployment) => deployment.connectorId === connectorId);
+}
+
+function uninstallableDeploymentsForConnector(job: DebeziumCdcJob | null, connectorId?: number) {
+  return deploymentsForConnector(job, connectorId).filter((deployment): deployment is DebeziumCdcJobDeployment & { connectorId: number } => (
+    Boolean(deployment.connectorId) && (deployment.deploymentStatus ?? '').toUpperCase() !== 'UNINSTALLED'
+  ));
+}
+
 function deployableConnectors(job: DebeziumCdcJob | null, connectors: DebeziumConnector[]) {
   const deployedConnectorIds = new Set(activeDeployments(job).map((deployment) => deployment.connectorId).filter(Boolean));
   return connectors.filter((connector) => connector.id && !deployedConnectorIds.has(connector.id));
@@ -168,8 +179,6 @@ export function DebeziumConnectorsPanel() {
   const [jobKeyword, setJobKeyword] = useState('');
   const [connectorPage, setConnectorPage] = useState(1);
   const [connectorPageSize, setConnectorPageSize] = useState(10);
-  const [jobPage, setJobPage] = useState(1);
-  const [jobPageSize, setJobPageSize] = useState(10);
   const [connectorCreateOpen, setConnectorCreateOpen] = useState(false);
   const [jobCreateOpen, setJobCreateOpen] = useState(false);
   const [editingConnector, setEditingConnector] = useState<DebeziumConnector | null>(null);
@@ -185,7 +194,7 @@ export function DebeziumConnectorsPanel() {
   const [pendingRemoteDeleteName, setPendingRemoteDeleteName] = useState<string | null>(null);
   const [connectorForm, setConnectorForm] = useState<DebeziumConnectorFormState>(emptyDebeziumConnectorForm);
   const [jobForm, setJobForm] = useState<DebeziumCdcJobFormState>(emptyDebeziumCdcJobForm);
-  const [activeSection, setActiveSection] = useState<'jobs' | 'connectors'>('connectors');
+  const [detailTab, setDetailTab] = useState<'remote' | 'jobs'>('remote');
   const remoteConnectors = useQuery({
     queryKey: ['debezium-remote-connectors', viewingRemoteConnector?.id],
     queryFn: () => listRemoteConnectors(viewingRemoteConnector?.id ?? 0),
@@ -208,11 +217,10 @@ export function DebeziumConnectorsPanel() {
   const initialLoading =
     (!connectors.data && (connectors.isLoading || connectors.isFetching)) ||
     (!jobs.data && (jobs.isLoading || jobs.isFetching));
-  const activeConnectorCount = connectorRows.filter((row) => row.status === 'ACTIVE').length;
-  const unreachableConnectorCount = connectorRows.filter((row) => row.status === 'UNREACHABLE').length;
-  const deployedJobCount = jobRows.filter((row) => activeDeployments(row).length > 0).length;
   const failedDeploymentCount = jobRows.reduce((total, row) => total + (row.deployments ?? []).filter((deployment) => (deployment.deploymentStatus ?? '').toUpperCase() === 'FAILED').length, 0);
-  const undeployedJobCount = jobRows.filter((row) => !row.deployments?.length || (row.deployments ?? []).every((deployment) => (deployment.deploymentStatus ?? '').toUpperCase() === 'UNINSTALLED')).length;
+  const selectedConnectorDeployedJobCount = jobRows.filter((job) => viewingRemoteConnector?.id && (job.deployments ?? []).some((deployment) => (
+    deployment.connectorId === viewingRemoteConnector.id && (deployment.deploymentStatus ?? '').toUpperCase() === 'DEPLOYED'
+  ))).length;
 
   const filteredConnectors = useMemo(() => {
     const keyword = connectorKeyword.trim().toLowerCase();
@@ -225,16 +233,10 @@ export function DebeziumConnectorsPanel() {
     return jobRows.filter((row) => [row.jobName, connectorClassDisplayName(row.connectorClass), row.connectorClass, row.status, row.description].join(' ').toLowerCase().includes(keyword));
   }, [jobKeyword, jobRows]);
   const connectorPageCount = Math.max(1, Math.ceil(filteredConnectors.length / connectorPageSize));
-  const jobPageCount = Math.max(1, Math.ceil(filteredJobs.length / jobPageSize));
   const currentConnectorPage = Math.min(connectorPage, connectorPageCount);
-  const currentJobPage = Math.min(jobPage, jobPageCount);
   const paginatedConnectors = useMemo(
     () => filteredConnectors.slice((currentConnectorPage - 1) * connectorPageSize, currentConnectorPage * connectorPageSize),
     [connectorPageSize, currentConnectorPage, filteredConnectors],
-  );
-  const paginatedJobs = useMemo(
-    () => filteredJobs.slice((currentJobPage - 1) * jobPageSize, currentJobPage * jobPageSize),
-    [currentJobPage, filteredJobs, jobPageSize],
   );
 
   async function refetchAll() {
@@ -368,8 +370,22 @@ export function DebeziumConnectorsPanel() {
     setDeployConnectorId(String(availableConnectors[0]?.id ?? ''));
   }
 
-  function openUninstallJob(job: DebeziumCdcJob) {
-    const deployments = uninstallableDeployments(job);
+  function openDeployJobToConnector(job: DebeziumCdcJob, connector?: DebeziumConnector | null) {
+    if (!connector?.id) {
+      openDeployJob(job);
+      return;
+    }
+    const availableConnectors = deployableConnectors(job, connectorRows);
+    if (!availableConnectors.some((item) => item.id === connector.id)) {
+      toast.error(`部署作业「${job.jobName ?? ''}」已部署到当前 Debezium 连接器，请先卸载后再重新部署`);
+      return;
+    }
+    setPendingDeployJob(job);
+    setDeployConnectorId(String(connector.id));
+  }
+
+  function openUninstallJobFromConnector(job: DebeziumCdcJob, connector?: DebeziumConnector | null) {
+    const deployments = connector?.id ? uninstallableDeploymentsForConnector(job, connector.id) : uninstallableDeployments(job);
     setPendingUninstallJob(job);
     setUninstallConnectorId(String(deployments[0]?.connectorId ?? ''));
   }
@@ -496,101 +512,6 @@ export function DebeziumConnectorsPanel() {
           </div>
         </div>
 
-        <div className="border-b border-border-subtle px-4 py-2">
-          <div className="flex flex-wrap gap-2">
-            <SectionTabButton
-              active={activeSection === 'connectors'}
-              count={connectorRows.length}
-              description={`${activeConnectorCount} 可用 · ${unreachableConnectorCount} 异常`}
-              icon={<Cable className="h-4 w-4" />}
-              label="Debezium 连接器"
-              onClick={() => setActiveSection('connectors')}
-            />
-            <SectionTabButton
-              active={activeSection === 'jobs'}
-              count={jobRows.length}
-              description={`${deployedJobCount} 已部署 · ${failedDeploymentCount} 失败 · ${undeployedJobCount} 未部署`}
-              icon={<Rocket className="h-4 w-4" />}
-              label="部署作业"
-              onClick={() => setActiveSection('jobs')}
-            />
-          </div>
-        </div>
-
-        {activeSection === 'jobs' ? (
-          <div className="min-w-0">
-            <div className="flex flex-col gap-2 border-b border-border-subtle px-4 py-2 md:flex-row md:items-center md:justify-between">
-              <SearchInput
-                onChange={(value) => {
-                  setJobKeyword(value);
-                  setJobPage(1);
-                }}
-                placeholder="搜索作业名称、描述或连接器类型"
-                value={jobKeyword}
-              />
-              <div className="flex flex-wrap items-center gap-2">
-                {!connectorRows.length ? <div className="text-xs font-semibold text-amber-700">还没有 Debezium 连接器，作业可维护但暂不能部署。</div> : null}
-                <Button size="sm" className="h-8" variant="primary" onClick={openCreateJob}>添加部署作业</Button>
-                <Button size="sm" className="h-8" disabled={saving || !connectorRows.length || !jobRows.length} onClick={() => void handleSyncAllJobDeploymentStatus()}>
-                  <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                  一键同步状态
-                </Button>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <div className="min-w-[1120px]">
-                <div className="grid grid-cols-[minmax(20rem,1.6fr)_8rem_minmax(18rem,1.2fr)_9rem_17rem] gap-3 border-b border-border-subtle bg-slate-50 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                  <span>作业名称</span>
-                  <span>连接器类型</span>
-                  <span>部署状态</span>
-                  <span>更新时间</span>
-                  <span className="text-right">操作</span>
-                </div>
-                {paginatedJobs.length ? (
-                  paginatedJobs.map((row) => {
-                    const hasUninstallableDeployment = uninstallableDeployments(row).length > 0;
-                    const hasDeployableConnector = deployableConnectors(row, connectorRows).length > 0;
-                    return (
-                    <div key={row.id} className="grid grid-cols-[minmax(20rem,1.6fr)_8rem_minmax(18rem,1.2fr)_9rem_17rem] items-center gap-3 border-b border-border-subtle px-4 py-2.5 text-xs transition hover:bg-slate-50/70">
-                      <div className="min-w-0">
-                        <div className="truncate font-bold text-slate-900" title={row.jobName}>{row.jobName}</div>
-                        {row.description ? <div className="mt-0.5 truncate text-[11px] font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
-                      </div>
-                      <span className="min-w-0 truncate font-semibold text-slate-600" title={connectorClassDisplayName(row.connectorClass)}>{connectorClassDisplayName(row.connectorClass)}</span>
-                      <DeploymentSummary deployments={row.deployments ?? []} />
-                      <span className="min-w-0 truncate text-[11px] font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
-                      <span className="flex justify-end gap-1.5">
-                        <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnector} label={hasDeployableConnector ? '部署' : '已部署到全部服务'} onClick={() => openDeployJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
-                        <ResourceActionButton disabled={saving || !hasUninstallableDeployment} label="卸载部署" onClick={() => openUninstallJob(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
-                        <ResourceActionButton disabled={saving || !connectorRows.length} label="同步状态" onClick={() => void handleSyncJobDeploymentStatus(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>
-                        <ResourceActionButton disabled={!row.deployments?.length} label="部署详情" onClick={() => setViewingDeploymentJob(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
-                        <ResourceActionButton label="编辑" onClick={() => openEditJob(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
-                        <ResourceActionButton tone="danger" label="删除" onClick={() => setPendingDeleteJob(row)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
-                      </span>
-                    </div>
-                    );
-                  })
-                ) : (
-                  <EmptyRow message={jobRows.length === 0 ? '暂无部署作业，请先添加配置。' : '没有匹配的部署作业'} />
-                )}
-              </div>
-            </div>
-            <TablePagination
-              disabled={jobs.isFetching || saving}
-              end={Math.min(currentJobPage * jobPageSize, filteredJobs.length)}
-              onPageChange={setJobPage}
-              onPageSizeChange={(size) => {
-                setJobPage(1);
-                setJobPageSize(size);
-              }}
-              page={currentJobPage}
-              pageCount={jobPageCount}
-              pageSize={jobPageSize}
-              start={filteredJobs.length === 0 ? 0 : (currentJobPage - 1) * jobPageSize + 1}
-              total={filteredJobs.length}
-            />
-          </div>
-        ) : (
           <div className="min-w-0">
             <div className="flex flex-col gap-2 border-b border-border-subtle px-4 py-2 md:flex-row md:items-center md:justify-between">
               <SearchInput
@@ -612,7 +533,7 @@ export function DebeziumConnectorsPanel() {
             </div>
             {paginatedConnectors.length ? (
               paginatedConnectors.map((row) => (
-                <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_minmax(0,0.7fr)_12rem] items-center gap-3 border-b border-border-subtle px-4 py-2.5 text-xs transition hover:bg-slate-50/70">
+                <div key={row.id} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_minmax(0,0.7fr)_12rem] items-center gap-3 border-b border-border-subtle px-4 py-2.5 text-xs transition hover:bg-slate-50/70" onClick={() => setViewingRemoteConnector(row)}>
                   <div className="min-w-0">
                     <div className="truncate font-bold text-slate-900" title={row.connectorName}>{row.connectorName}</div>
                     {row.description ? <div className="mt-0.5 truncate text-[11px] font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
@@ -620,8 +541,8 @@ export function DebeziumConnectorsPanel() {
                   <span className="min-w-0 truncate font-medium text-slate-600" title={row.connectUrl}>{row.connectUrl}</span>
                   <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
                   <span className="min-w-0 truncate text-[11px] font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
-                  <span className="flex justify-end gap-1.5">
-                    <ResourceActionButton disabled={!row.id} label="查看任务" onClick={() => setViewingRemoteConnector(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <span className="flex justify-end gap-1.5" onClick={(event) => event.stopPropagation()}>
+                    <ResourceActionButton disabled={!row.id} label="详情" onClick={() => setViewingRemoteConnector(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
                     <ResourceActionButton disabled={saving} label="检测服务" onClick={() => void handleCheckConnector(row)}><Activity className="h-3.5 w-3.5" /></ResourceActionButton>
                     <ResourceActionButton label="编辑" onClick={() => openEditConnector(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
                     <ResourceActionButton tone="danger" label="删除" onClick={() => setPendingDeleteConnector(row)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
@@ -646,7 +567,6 @@ export function DebeziumConnectorsPanel() {
               total={filteredConnectors.length}
             />
           </div>
-        )}
       </div>
 
       <DebeziumConnectorFormModal disabled={saving} form={connectorForm} onFormChange={setConnectorForm} onOpenChange={setConnectorCreateOpen} onSubmit={handleCreateConnector} open={connectorCreateOpen} submitLabel="添加" title="添加 Debezium 连接器" />
@@ -656,8 +576,14 @@ export function DebeziumConnectorsPanel() {
       <RemoteConnectorsModal
         actionDisabled={saving}
         connector={viewingRemoteConnector}
+        connectorRows={connectorRows}
         data={remoteConnectors.data ?? []}
+        detailTab={detailTab}
         error={remoteConnectors.error}
+        failedDeploymentCount={failedDeploymentCount}
+        filteredJobs={filteredJobs}
+        jobKeyword={jobKeyword}
+        jobRows={jobRows}
         jobs={jobRows}
         loading={remoteConnectors.isLoading || remoteConnectors.isFetching}
         onAction={(action, name) => {
@@ -667,9 +593,21 @@ export function DebeziumConnectorsPanel() {
           }
           void handleRemoteConnectorAction(action, name);
         }}
+        onCreateJob={openCreateJob}
+        onDeleteJob={setPendingDeleteJob}
+        onDeployJob={(job) => openDeployJobToConnector(job, viewingRemoteConnector)}
+        onDetailTabChange={setDetailTab}
+        onEditJob={openEditJob}
+        onJobKeywordChange={setJobKeyword}
+        onJobStatusSync={(job) => void handleSyncJobDeploymentStatus(job)}
         onClose={() => setViewingRemoteConnector(null)}
         onRefresh={() => void remoteConnectors.refetch()}
         onRestartTask={(name, taskId) => void handleRestartRemoteTask(name, taskId)}
+        onSyncAllJobs={() => void handleSyncAllJobDeploymentStatus()}
+        onUninstallJob={(job) => openUninstallJobFromConnector(job, viewingRemoteConnector)}
+        onViewDeploymentJob={setViewingDeploymentJob}
+        saving={saving}
+        selectedConnectorDeployedJobCount={selectedConnectorDeployedJobCount}
       />
       <DeployCdcJobModal connectors={deployableConnectors(pendingDeployJob, connectorRows)} disabled={saving} job={pendingDeployJob} onClose={() => setPendingDeployJob(null)} onConnectorChange={setDeployConnectorId} onSubmit={handleDeployJob} selectedConnectorId={deployConnectorId} />
       <DeploymentDetailsModal job={viewingDeploymentJob} onClose={() => setViewingDeploymentJob(null)} />
@@ -697,17 +635,13 @@ export function DebeziumConnectorsPanel() {
   );
 }
 
-function SectionTabButton({
+function DebeziumCompactTabButton({
   active,
-  count,
-  description,
   icon,
   label,
   onClick,
 }: {
   active: boolean;
-  count: number;
-  description: string;
   icon: ReactNode;
   label: string;
   onClick: () => void;
@@ -716,20 +650,12 @@ function SectionTabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`flex min-w-52 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition ${
-        active
-          ? 'border-primary bg-primary/5 text-primary shadow-sm'
-          : 'border-border-subtle bg-white text-slate-600 hover:border-primary/40 hover:bg-slate-50'
+      className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-bold transition ${
+        active ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-800'
       }`}
     >
-      <span className="flex min-w-0 items-center gap-3">
-        <span className={`rounded-md p-1.5 ${active ? 'bg-primary/10' : 'bg-slate-100'}`}>{icon}</span>
-        <span className="min-w-0">
-          <span className="block truncate text-xs font-bold">{label}</span>
-          <span className="mt-0.5 block truncate text-xs font-semibold text-muted-foreground">{description}</span>
-        </span>
-      </span>
-      <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${active ? 'bg-primary text-white' : 'bg-slate-100 text-slate-500'}`}>{count}</span>
+      {icon}
+      {label}
     </button>
   );
 }
@@ -750,6 +676,100 @@ function SearchInput({ onChange, placeholder, value }: { onChange: (value: strin
 
 function EmptyRow({ message }: { message: string }) {
   return <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">{message}</div>;
+}
+
+function DebeziumDeploymentJobsPanel({
+  connector,
+  connectorRows,
+  failedDeploymentCount,
+  filteredJobs,
+  jobKeyword,
+  jobs,
+  onCreateJob,
+  onDeleteJob,
+  onDeployJob,
+  onEditJob,
+  onJobKeywordChange,
+  onJobStatusSync,
+  onSyncAllJobs,
+  onUninstallJob,
+  onViewDeploymentJob,
+  saving,
+}: {
+  connector: DebeziumConnector | null;
+  connectorRows: DebeziumConnector[];
+  failedDeploymentCount: number;
+  filteredJobs: DebeziumCdcJob[];
+  jobKeyword: string;
+  jobs: DebeziumCdcJob[];
+  onCreateJob: () => void;
+  onDeleteJob: (job: DebeziumCdcJob) => void;
+  onDeployJob: (job: DebeziumCdcJob) => void;
+  onEditJob: (job: DebeziumCdcJob) => void;
+  onJobKeywordChange: (value: string) => void;
+  onJobStatusSync: (job: DebeziumCdcJob) => void;
+  onSyncAllJobs: () => void;
+  onUninstallJob: (job: DebeziumCdcJob) => void;
+  onViewDeploymentJob: (job: DebeziumCdcJob) => void;
+  saving: boolean;
+}) {
+  const connectorId = connector?.id;
+  const visibleJobs = filteredJobs;
+
+  return (
+    <div className="min-w-0">
+      <div className="flex flex-col gap-2 border border-border-subtle bg-white px-3 py-2 md:flex-row md:items-center md:justify-between">
+        <SearchInput onChange={onJobKeywordChange} placeholder="搜索部署作业、描述或连接器类型" value={jobKeyword} />
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-bold text-slate-500">
+            失败 {failedDeploymentCount}
+          </span>
+          <Button size="sm" className="h-8" disabled={saving || !connectorRows.length || !jobs.length} onClick={onSyncAllJobs}>
+            <RefreshCw className="mr-1 h-3.5 w-3.5" />
+            一键同步状态
+          </Button>
+          <Button size="sm" className="h-8" variant="primary" onClick={onCreateJob}>添加部署作业</Button>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <div className="min-w-[1120px]">
+          <div className="grid grid-cols-[minmax(20rem,1.6fr)_8rem_minmax(18rem,1.2fr)_9rem_17rem] gap-3 border-b border-border-subtle bg-slate-50 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+            <span>作业名称</span>
+            <span>连接器类型</span>
+            <span>当前连接部署</span>
+            <span>更新时间</span>
+            <span className="text-right">操作</span>
+          </div>
+          {visibleJobs.length ? visibleJobs.map((row) => {
+            const deployments = deploymentsForConnector(row, connectorId);
+            const hasUninstallableDeployment = uninstallableDeploymentsForConnector(row, connectorId).length > 0;
+            const hasDeployableConnector = connectorId ? deployableConnectors(row, connectorRows).some((item) => item.id === connectorId) : deployableConnectors(row, connectorRows).length > 0;
+            return (
+              <div key={row.id} className="grid grid-cols-[minmax(20rem,1.6fr)_8rem_minmax(18rem,1.2fr)_9rem_17rem] items-center gap-3 border-b border-border-subtle px-4 py-2.5 text-xs transition hover:bg-slate-50/70">
+                <div className="min-w-0">
+                  <div className="truncate font-bold text-slate-900" title={row.jobName}>{row.jobName}</div>
+                  {row.description ? <div className="mt-0.5 truncate text-[11px] font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
+                </div>
+                <span className="min-w-0 truncate font-semibold text-slate-600" title={connectorClassDisplayName(row.connectorClass)}>{connectorClassDisplayName(row.connectorClass)}</span>
+                <DeploymentSummary deployments={deployments} />
+                <span className="min-w-0 truncate text-[11px] font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
+                <span className="flex justify-end gap-1.5">
+                  <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnector} label={hasDeployableConnector ? '部署到当前连接器' : '已部署到当前连接器'} onClick={() => onDeployJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton disabled={saving || !hasUninstallableDeployment} label="从当前连接器卸载" onClick={() => onUninstallJob(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton disabled={saving || !connectorRows.length} label="同步状态" onClick={() => onJobStatusSync(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton disabled={!row.deployments?.length} label="部署详情" onClick={() => onViewDeploymentJob(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton label="编辑" onClick={() => onEditJob(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton tone="danger" label="删除" onClick={() => onDeleteJob(row)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
+                </span>
+              </div>
+            );
+          }) : (
+            <EmptyRow message={jobs.length === 0 ? '暂无部署作业，请先添加配置。' : '没有匹配的部署作业'} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function DeploymentSummary({ deployments }: { deployments: DebeziumCdcJobDeployment[] }) {
@@ -1066,25 +1086,61 @@ function UninstallCdcJobModal({
 function RemoteConnectorsModal({
   actionDisabled,
   connector,
+  connectorRows,
   data,
+  detailTab,
   error,
+  failedDeploymentCount,
+  filteredJobs,
+  jobKeyword,
+  jobRows,
   jobs,
   loading,
   onAction,
   onClose,
+  onCreateJob,
+  onDeleteJob,
+  onDeployJob,
+  onDetailTabChange,
+  onEditJob,
+  onJobKeywordChange,
+  onJobStatusSync,
   onRefresh,
   onRestartTask,
+  onSyncAllJobs,
+  onUninstallJob,
+  onViewDeploymentJob,
+  saving,
+  selectedConnectorDeployedJobCount,
 }: {
   actionDisabled?: boolean;
   connector: DebeziumConnector | null;
+  connectorRows: DebeziumConnector[];
   data: DebeziumRemoteConnector[];
+  detailTab: 'remote' | 'jobs';
   error: unknown;
+  failedDeploymentCount: number;
+  filteredJobs: DebeziumCdcJob[];
+  jobKeyword: string;
+  jobRows: DebeziumCdcJob[];
   jobs: DebeziumCdcJob[];
   loading?: boolean;
   onAction: (action: 'pause' | 'resume' | 'restart' | 'delete', name?: string) => void;
   onClose: () => void;
+  onCreateJob: () => void;
+  onDeleteJob: (job: DebeziumCdcJob) => void;
+  onDeployJob: (job: DebeziumCdcJob) => void;
+  onDetailTabChange: (tab: 'remote' | 'jobs') => void;
+  onEditJob: (job: DebeziumCdcJob) => void;
+  onJobKeywordChange: (value: string) => void;
+  onJobStatusSync: (job: DebeziumCdcJob) => void;
   onRefresh: () => void;
   onRestartTask: (name: string | undefined, taskId: number | undefined) => void;
+  onSyncAllJobs: () => void;
+  onUninstallJob: (job: DebeziumCdcJob) => void;
+  onViewDeploymentJob: (job: DebeziumCdcJob) => void;
+  saving: boolean;
+  selectedConnectorDeployedJobCount: number;
 }) {
   const runningCount = data.filter((item) => item.state === 'RUNNING').length;
   const failedCount = data.filter((item) => item.state === 'FAILED' || (item.tasks ?? []).some((task) => task.state === 'FAILED')).length;
@@ -1099,7 +1155,7 @@ function RemoteConnectorsModal({
       size="fullscreen"
       title={connector?.connectorName ?? 'Debezium Connect 任务'}
       titleExtra={(
-        <Button size="sm" className="h-7" onClick={onRefresh} disabled={loading}>
+        <Button size="sm" className="h-7" onClick={onRefresh} disabled={loading || detailTab !== 'remote'}>
           <RefreshCw className="mr-1 h-3.5 w-3.5" />
           刷新
         </Button>
@@ -1108,35 +1164,62 @@ function RemoteConnectorsModal({
       <div className="grid min-h-0 h-full grid-rows-[auto_minmax(0,1fr)]">
         <div className="flex h-10 items-center justify-between gap-3 border-b border-border-subtle bg-slate-50 px-4">
           <div className="min-w-0 truncate text-xs font-bold text-slate-500" title={connector?.connectUrl}>{connector?.connectUrl ?? '-'}</div>
-          {!loading && !error ? (
-            <div className="flex shrink-0 flex-wrap gap-2 text-xs font-bold">
-              <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-slate-600">总数 {data.length}</span>
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700">运行 {runningCount}</span>
-              {failedCount ? <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-red-700">异常 {failedCount}</span> : null}
-            </div>
-          ) : null}
+          <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-0.5">
+            <DebeziumCompactTabButton active={detailTab === 'remote'} icon={<ListTree className="h-3.5 w-3.5" />} label={`远端任务 ${runningCount}/${data.length}`} onClick={() => onDetailTabChange('remote')} />
+            <DebeziumCompactTabButton active={detailTab === 'jobs'} icon={<Rocket className="h-3.5 w-3.5" />} label={`部署作业 ${selectedConnectorDeployedJobCount}/${jobRows.length}`} onClick={() => onDetailTabChange('jobs')} />
+          </div>
         </div>
         <div className="min-h-0 overflow-auto p-3">
-          {loading ? <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">正在读取 Debezium Connect 任务...</div> : null}
-          {!loading && error ? <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{getErrorMessage(error, '读取 Debezium Connect 任务失败')}</div> : null}
-          {!loading && !error && !data.length ? <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">该 Debezium Connect 当前没有 connector 任务。</div> : null}
-          {!loading && !error && data.length ? (
-            <div className="grid gap-2">
-              {data.map((item) => {
-                const associatedJob = findAssociatedJob(connector?.id, item.name, jobs);
-                return (
-                  <RemoteConnectorCard
-                    key={item.name ?? item.connectorClass}
-                    actionDisabled={actionDisabled}
-                    associatedJob={associatedJob}
-                    item={item}
-                    onAction={onAction}
-                    onRestartTask={onRestartTask}
-                  />
-                );
-              })}
-            </div>
-          ) : null}
+          {detailTab === 'jobs' ? (
+            <DebeziumDeploymentJobsPanel
+              connector={connector}
+              connectorRows={connectorRows}
+              failedDeploymentCount={failedDeploymentCount}
+              filteredJobs={filteredJobs}
+              jobKeyword={jobKeyword}
+              jobs={jobRows}
+              onCreateJob={onCreateJob}
+              onDeleteJob={onDeleteJob}
+              onDeployJob={onDeployJob}
+              onEditJob={onEditJob}
+              onJobKeywordChange={onJobKeywordChange}
+              onJobStatusSync={onJobStatusSync}
+              onSyncAllJobs={onSyncAllJobs}
+              onUninstallJob={onUninstallJob}
+              onViewDeploymentJob={onViewDeploymentJob}
+              saving={saving}
+            />
+          ) : (
+            <>
+              {!loading && !error ? (
+                <div className="mb-3 flex flex-wrap gap-2 text-xs font-bold">
+                  <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-slate-600">总数 {data.length}</span>
+                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700">运行 {runningCount}</span>
+                  {failedCount ? <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-red-700">异常 {failedCount}</span> : null}
+                </div>
+              ) : null}
+              {loading ? <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">正在读取 Debezium Connect 任务...</div> : null}
+              {!loading && error ? <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{getErrorMessage(error, '读取 Debezium Connect 任务失败')}</div> : null}
+              {!loading && !error && !data.length ? <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">该 Debezium Connect 当前没有 connector 任务。</div> : null}
+              {!loading && !error && data.length ? (
+                <div className="grid gap-2">
+                  {data.map((item) => {
+                    const associatedJob = findAssociatedJob(connector?.id, item.name, jobs);
+                    return (
+                      <RemoteConnectorCard
+                        key={item.name ?? item.connectorClass}
+                        actionDisabled={actionDisabled}
+                        associatedJob={associatedJob}
+                        item={item}
+                        onAction={onAction}
+                        onRestartTask={onRestartTask}
+                      />
+                    );
+                  })}
+                </div>
+              ) : null}
+            </>
+          )}
         </div>
       </div>
     </Modal>
