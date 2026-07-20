@@ -716,31 +716,26 @@ function StarRocksDeploymentJobsPanel({
 
   return (
     <div className="min-w-0">
-      <div className="flex flex-col gap-3 border-b border-border-subtle p-4 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-2 border-b border-border-subtle px-4 py-2 md:flex-row md:items-center md:justify-between">
         <div className="relative max-w-sm flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             placeholder="搜索作业名称、分组、SQL"
-            className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+            className="h-8 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-xs font-semibold placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {selectedConnection ? (
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-slate-600">
-              当前连接：{selectedConnection.connectionName ?? selectedConnection.feAddress ?? '-'}
-            </span>
-          ) : null}
-          <select className="h-9 rounded-lg border border-border bg-white px-3 text-sm font-semibold text-slate-600 outline-none" value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
+          <select className="h-8 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-slate-600 outline-none" value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
             <option value="ALL">全部分组</option>
             {groups.map((group) => <option key={group} value={group}>{group}</option>)}
           </select>
-          <Button size="sm" disabled={saving || !rows.length} onClick={() => void handleSyncAllJobDeploymentStatus()}>
+          <Button size="sm" className="h-8" disabled={saving || !rows.length} onClick={() => void handleSyncAllJobDeploymentStatus()}>
             <RefreshCw className={`h-3.5 w-3.5 ${syncAllJobs.isPending || jobsFetching ? 'animate-spin' : ''}`} />
             一键同步状态
           </Button>
-          <Button size="sm" variant="primary" onClick={openCreate}>添加部署作业</Button>
+          <Button size="sm" className="h-8" variant="primary" onClick={openCreate}>添加部署作业</Button>
         </div>
       </div>
       <div className="overflow-x-auto">
@@ -1374,7 +1369,7 @@ function StarRocksBrowserSection({
               className="h-full w-full cursor-col-resize bg-zinc-100 transition hover:bg-primary/20"
             />
           </Tooltip>
-          <div className="flex h-11 items-center justify-between gap-2 border-b border-border-subtle px-3">
+          <div className="flex h-10 items-center justify-between gap-2 border-b border-border-subtle px-3">
             <div className="flex min-w-0 items-center gap-2">
               <Layers3 className="h-4 w-4 shrink-0 text-primary" />
               <span className="truncate text-sm font-bold text-slate-900">Catalog 目录</span>
@@ -1385,7 +1380,7 @@ function StarRocksBrowserSection({
               side="right"
               tooltipClassName="whitespace-normal w-60 text-left leading-4"
             >
-              <Button size="sm" variant="ghost" className="h-7 w-7 px-0" onClick={refreshBrowser} disabled={loadingTree || detailLoading}>
+              <Button size="sm" variant="ghost" className="h-7 w-7 rounded-md px-0" onClick={refreshBrowser} disabled={loadingTree || detailLoading}>
                 <RefreshCw className={`h-3.5 w-3.5 ${loadingTree || detailLoading ? 'animate-spin' : ''}`} />
               </Button>
             </Tooltip>
@@ -1514,7 +1509,7 @@ function StarRocksBrowserSection({
         </div>
 
         <div className="grid min-h-0 min-w-0 flex-1 grid-rows-[auto_minmax(0,1fr)] bg-white">
-          <div className="flex h-11 items-center justify-between gap-3 border-b border-border-subtle px-4">
+          <div className="flex h-10 items-center justify-between gap-3 border-b border-border-subtle px-4">
             <div className="min-w-0 truncate text-xs font-bold text-slate-500">{rightPanelContext}</div>
             <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-0.5">
               <StarRocksCompactTabButton
