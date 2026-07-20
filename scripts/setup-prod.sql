@@ -214,6 +214,30 @@ SET fe_address = EXCLUDED.fe_address,
     updated_at = CURRENT_TIMESTAMP;
 
 -- ------------------------------------------------------------------------------
+-- Debezium Connect 生产服务
+-- ------------------------------------------------------------------------------
+
+INSERT INTO rf_debezium_connector (
+  connector_name,
+  connect_url,
+  status,
+  description,
+  tenant_id
+)
+VALUES (
+  'rayflow-connect-prod',
+  'http://192.168.103.162:18083',
+  'UNTESTED',
+  '生产环境 Debezium / Kafka Connect 服务',
+  :prod_tenant_id
+)
+ON CONFLICT (tenant_id, connector_name) WHERE deleted = 0 DO UPDATE
+SET connect_url = EXCLUDED.connect_url,
+    status = EXCLUDED.status,
+    description = EXCLUDED.description,
+    updated_at = CURRENT_TIMESTAMP;
+
+-- ------------------------------------------------------------------------------
 -- 模型提供商
 -- ------------------------------------------------------------------------------
 

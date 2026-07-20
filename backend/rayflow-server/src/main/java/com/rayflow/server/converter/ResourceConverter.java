@@ -6,6 +6,7 @@ import com.rayflow.server.model.entity.FlussCluster;
 import com.rayflow.server.model.entity.FlussTopic;
 import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.model.entity.StarRocksConnection;
+import com.rayflow.server.model.entity.StarRocksDeploymentJob;
 import com.rayflow.server.model.entity.DebeziumConnector;
 import com.rayflow.server.model.entity.DebeziumCdcJob;
 import com.rayflow.server.model.request.resource.DebeziumCdcJobRequest;
@@ -16,6 +17,7 @@ import com.rayflow.server.model.request.resource.FlussClusterRequest;
 import com.rayflow.server.model.request.resource.FlussTopicRequest;
 import com.rayflow.server.model.request.resource.PaimonCatalogRequest;
 import com.rayflow.server.model.request.resource.StarRocksConnectionRequest;
+import com.rayflow.server.model.request.resource.StarRocksDeploymentJobRequest;
 
 public final class ResourceConverter {
 
@@ -110,5 +112,18 @@ public final class ResourceConverter {
         connection.setStatus(request.getStatus());
         connection.setDescription(request.getDescription());
         return connection;
+    }
+
+    public static StarRocksDeploymentJob toEntity(StarRocksDeploymentJobRequest request) {
+        StarRocksDeploymentJob job = new StarRocksDeploymentJob();
+        job.setJobName(request.getJobName());
+        job.setGroupName(request.getGroupName());
+        job.setSortOrder(request.getSortOrder());
+        job.setObjectType(request.getObjectType());
+        job.setDatabaseName(request.getDatabaseName());
+        job.setSqlContent(request.getSqlContent());
+        job.setStatus(request.getStatus());
+        job.setDescription(request.getDescription());
+        return job;
     }
 }

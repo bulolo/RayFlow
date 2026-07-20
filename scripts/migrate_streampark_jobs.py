@@ -604,13 +604,13 @@ def resolve_target_context(jobs: list[SourceJob]) -> TargetContext:
     alert_channel_rows = psql_query(
         "SELECT id FROM rf_notification_channel "
         f"WHERE deleted = 0 AND enabled = 1 AND tenant_id = {tenant_id} "
-        f"AND type = 'wecom' AND name = {sql_literal(alert_channel_name)} "
+        f"AND name = {sql_literal(alert_channel_name)} "
         "ORDER BY id LIMIT 1"
     )
     if not alert_channel_rows:
         raise SystemExit(
             f"Target alert channel not found or disabled: {alert_channel_name}. "
-            "Run make setup-dev first or set TARGET_ALERT_CHANNEL_NAME."
+            "Run setup first or set TARGET_ALERT_CHANNEL_NAME."
         )
 
     return TargetContext(

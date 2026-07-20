@@ -1,0 +1,331 @@
+package com.rayflow.server.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.mapper.StarRocksDeploymentJobMapper;
+import com.rayflow.server.mapper.StarRocksDeploymentRecordMapper;
+import com.rayflow.server.model.entity.StarRocksConnection;
+import com.rayflow.server.model.entity.StarRocksDeploymentJob;
+import com.rayflow.server.model.entity.StarRocksDeploymentRecord;
+import com.rayflow.server.model.enums.ResourceStatus;
+import com.rayflow.server.model.response.resource.StarRocksDeploymentJobResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeploymentJobMapper, StarRocksDeploymentJob> {
+
+    private final TenantAccessService tenantAccessService;
+    private final StarRocksConnectionService connectionService;
+    private final StarRocksDeploymentRecordMapper recordMapper;
+
+    public List<StarRocksDeploymentJobResponse> listCurrentTenantJobs() {
+        List<StarRocksDeploymentJob> jobs = buildTenantJobQuery().list();
+        Map<Long, List<StarRocksDeploymentJobResponse.Deployment>> deploymentsByJobId = loadDeployments(jobs);
+        return jobs.stream()
+                .map(job -> toResponse(job, deploymentsByJobId))
+                .toList();
+    }
+
+    public IPage<StarRocksDeploymentJobResponse> pageCurrentTenantJobs(Page<StarRocksDeploymentJob> page) {
+        IPage<StarRocksDeploymentJob> jobs = buildTenantJobQuery().page(page);
+        Map<Long, List<StarRocksDeploymentJobResponse.Deployment>> deploymentsByJobId = loadDeployments(jobs.getRecords());
+        return jobs.convert(job -> toResponse(job, deploymentsByJobId));
+    }
+
+    public List<String> listGroups() {
+        return listCurrentTenantJobs().stream()
+                .map(StarRocksDeploymentJobResponse::getGroupName)
+                .filter(StringUtils::hasText)
+                .distinct()
+                .sorted()
+                .toList();
+    }
+
+    public StarRocksDeploymentJob getRequired(Long id) {
+        StarRocksDeploymentJob job = lambdaQuery()
+                .eq(StarRocksDeploymentJob::getId, id)
+                .eq(StarRocksDeploymentJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .last("LIMIT 1")
+                .one();
+        if (job == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        return job;
+    }
+
+    public StarRocksDeploymentJobResponse getResponse(Long id) {
+        StarRocksDeploymentJob job = getRequired(id);
+        return toResponse(job, loadDeployments(List.of(job)));
+    }
+
+    public void createJob(StarRocksDeploymentJob job) {
+        validateJob(job, null);
+        job.setTenantId(tenantAccessService.requireCurrentTenantId());
+        job.setObjectType(normalizeObjectType(job.getObjectType()));
+        job.setStatus(normalizeStatus(job.getStatus()));
+        job.setSortOrder(job.getSortOrder() == null ? 100 : job.getSortOrder());
+        save(job);
+    }
+
+    public void updateJob(Long id, StarRocksDeploymentJob job) {
+        StarRocksDeploymentJob existing = getRequired(id);
+        validateJob(job, id);
+        job.setId(existing.getId());
+        job.setTenantId(existing.getTenantId());
+        job.setObjectType(normalizeObjectType(job.getObjectType()));
+        job.setStatus(normalizeStatus(job.getStatus()));
+        job.setSortOrder(job.getSortOrder() == null ? 100 : job.getSortOrder());
+        updateById(job);
+    }
+
+    public void deleteJob(Long id) {
+        StarRocksDeploymentJob job = getRequired(id);
+        removeById(job.getId());
+    }
+
+    public boolean deployJob(Long id, Long connectionId) {
+        StarRocksDeploymentJob job = getRequired(id);
+        if (ResourceStatus.INACTIVE.value().equals(job.getStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks 部署模板已停用，不能部署");
+        }
+        StarRocksConnection connection = connectionService.getRequired(connectionId);
+        if (hasActiveDeployment(job.getId(), connection.getId())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该模板已部署到所选 StarRocks 连接，请先卸载后再重新部署");
+        }
+        try {
+            executeSql(connection, job.getSqlContent());
+            upsertDeployment(job, connection, "DEPLOYED", null, true, false);
+            return true;
+        } catch (Exception e) {
+            log.warn("Failed to deploy StarRocks job: jobName={}, connectionId={}", job.getJobName(), connection.getId(), e);
+            upsertDeployment(job, connection, "FAILED", e.getMessage(), false, false);
+            return false;
+        }
+    }
+
+    public boolean checkDeployment(Long id, Long connectionId) {
+        StarRocksDeploymentJob job = getRequired(id);
+        StarRocksConnection connection = connectionService.getRequired(connectionId);
+        try {
+            boolean exists = objectExists(connection, job);
+            upsertDeployment(job, connection, exists ? "DEPLOYED" : "UNINSTALLED", null, false, true);
+            return exists;
+        } catch (Exception e) {
+            log.warn("Failed to check StarRocks deployment: jobName={}, connectionId={}", job.getJobName(), connection.getId(), e);
+            upsertDeployment(job, connection, "FAILED", e.getMessage(), false, true);
+            return false;
+        }
+    }
+
+    public boolean dropDeployment(Long id, Long connectionId) {
+        StarRocksDeploymentJob job = getRequired(id);
+        StarRocksConnection connection = connectionService.getRequired(connectionId);
+        try {
+            executeSql(connection, dropSql(job));
+            upsertDeployment(job, connection, "UNINSTALLED", null, false, true);
+            return true;
+        } catch (Exception e) {
+            log.warn("Failed to drop StarRocks deployment: jobName={}, connectionId={}", job.getJobName(), connection.getId(), e);
+            upsertDeployment(job, connection, "FAILED", e.getMessage(), false, true);
+            return false;
+        }
+    }
+
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<StarRocksDeploymentJob> buildTenantJobQuery() {
+        return lambdaQuery()
+                .eq(StarRocksDeploymentJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .orderByAsc(StarRocksDeploymentJob::getSortOrder)
+                .orderByDesc(StarRocksDeploymentJob::getId);
+    }
+
+    private Map<Long, List<StarRocksDeploymentJobResponse.Deployment>> loadDeployments(List<StarRocksDeploymentJob> jobs) {
+        if (jobs == null || jobs.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> jobIds = jobs.stream().map(StarRocksDeploymentJob::getId).toList();
+        List<StarRocksDeploymentRecord> records = recordMapper.selectList(new LambdaQueryWrapper<StarRocksDeploymentRecord>()
+                .eq(StarRocksDeploymentRecord::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .in(StarRocksDeploymentRecord::getJobId, jobIds)
+                .orderByDesc(StarRocksDeploymentRecord::getUpdatedAt));
+        Set<Long> connectionIds = records.stream()
+                .map(StarRocksDeploymentRecord::getConnectionId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, StarRocksConnection> connectionsById = connectionIds.isEmpty()
+                ? Map.of()
+                : connectionService.listByIds(connectionIds).stream()
+                .collect(Collectors.toMap(StarRocksConnection::getId, connection -> connection, (left, right) -> left));
+        return records.stream()
+                .map(record -> toDeploymentResponse(record, connectionsById.get(record.getConnectionId())))
+                .collect(Collectors.groupingBy(StarRocksDeploymentJobResponse.Deployment::getJobId));
+    }
+
+    private StarRocksDeploymentJobResponse toResponse(StarRocksDeploymentJob job, Map<Long, List<StarRocksDeploymentJobResponse.Deployment>> deploymentsByJobId) {
+        StarRocksDeploymentJobResponse response = StarRocksDeploymentJobResponse.from(job);
+        response.setDeployments(deploymentsByJobId.getOrDefault(job.getId(), List.of()));
+        return response;
+    }
+
+    private StarRocksDeploymentJobResponse.Deployment toDeploymentResponse(StarRocksDeploymentRecord record, StarRocksConnection connection) {
+        return StarRocksDeploymentJobResponse.Deployment.builder()
+                .id(record.getId())
+                .jobId(record.getJobId())
+                .connectionId(record.getConnectionId())
+                .connectionName(connection == null ? null : connection.getConnectionName())
+                .feAddress(connection == null ? null : connection.getFeAddress())
+                .queryPort(connection == null ? null : connection.getQueryPort())
+                .objectName(record.getObjectName())
+                .deploymentStatus(record.getDeploymentStatus())
+                .lastError(record.getLastError())
+                .deployedAt(record.getDeployedAt())
+                .checkedAt(record.getCheckedAt())
+                .updatedAt(record.getUpdatedAt())
+                .build();
+    }
+
+    private boolean hasActiveDeployment(Long jobId, Long connectionId) {
+        Long count = recordMapper.selectCount(new LambdaQueryWrapper<StarRocksDeploymentRecord>()
+                .eq(StarRocksDeploymentRecord::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(StarRocksDeploymentRecord::getJobId, jobId)
+                .eq(StarRocksDeploymentRecord::getConnectionId, connectionId)
+                .eq(StarRocksDeploymentRecord::getDeploymentStatus, "DEPLOYED"));
+        return count != null && count > 0;
+    }
+
+    private void upsertDeployment(StarRocksDeploymentJob job, StarRocksConnection connection, String status, String lastError, boolean refreshDeployedAt, boolean refreshCheckedAt) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        StarRocksDeploymentRecord record = recordMapper.selectOne(new LambdaQueryWrapper<StarRocksDeploymentRecord>()
+                .eq(StarRocksDeploymentRecord::getTenantId, tenantId)
+                .eq(StarRocksDeploymentRecord::getJobId, job.getId())
+                .eq(StarRocksDeploymentRecord::getConnectionId, connection.getId())
+                .last("LIMIT 1"));
+        if (record == null) {
+            record = new StarRocksDeploymentRecord();
+            record.setTenantId(tenantId);
+            record.setJobId(job.getId());
+            record.setConnectionId(connection.getId());
+            record.setObjectName(job.getJobName());
+            record.setDeploymentStatus(status);
+            record.setLastError(lastError);
+            if (refreshDeployedAt) record.setDeployedAt(LocalDateTime.now());
+            if (refreshCheckedAt) record.setCheckedAt(LocalDateTime.now());
+            recordMapper.insert(record);
+            return;
+        }
+        record.setObjectName(job.getJobName());
+        record.setDeploymentStatus(status);
+        record.setLastError(lastError);
+        if (refreshDeployedAt) record.setDeployedAt(LocalDateTime.now());
+        if (refreshCheckedAt) record.setCheckedAt(LocalDateTime.now());
+        recordMapper.updateById(record);
+    }
+
+    private void executeSql(StarRocksConnection connection, String rawSql) throws Exception {
+        String sql = normalizeSingleSql(rawSql);
+        try (Connection jdbcConnection = connectionService.openJdbcConnection(connection);
+             Statement statement = jdbcConnection.createStatement()) {
+            statement.execute(sql);
+        }
+    }
+
+    private boolean objectExists(StarRocksConnection connection, StarRocksDeploymentJob job) throws Exception {
+        if ("DDL".equals(normalizeObjectType(job.getObjectType()))) {
+            return hasActiveDeployment(job.getId(), connection.getId());
+        }
+        String table = "MATERIALIZED_VIEW".equals(normalizeObjectType(job.getObjectType()))
+                ? "information_schema.materialized_views"
+                : "information_schema.tables";
+        String sql = "SELECT TABLE_NAME FROM " + table
+                + " WHERE TABLE_SCHEMA='" + escapeSqlLiteral(databaseName(job)) + "'"
+                + " AND TABLE_NAME='" + escapeSqlLiteral(job.getJobName()) + "'";
+        try (Connection jdbcConnection = connectionService.openJdbcConnection(connection);
+             Statement statement = jdbcConnection.createStatement();
+             ResultSet resultSet = statement.executeQuery(sql)) {
+            return resultSet.next();
+        }
+    }
+
+    private String dropSql(StarRocksDeploymentJob job) {
+        String prefix = databaseName(job).isBlank() ? "" : "`" + databaseName(job).replace("`", "``") + "`.";
+        String objectName = "`" + job.getJobName().replace("`", "``") + "`";
+        return switch (normalizeObjectType(job.getObjectType())) {
+            case "MATERIALIZED_VIEW" -> "DROP MATERIALIZED VIEW IF EXISTS " + prefix + objectName;
+            case "VIEW" -> "DROP VIEW IF EXISTS " + prefix + objectName;
+            case "TABLE" -> "DROP TABLE IF EXISTS " + prefix + objectName;
+            default -> throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "DDL 脚本类型不支持自动卸载");
+        };
+    }
+
+    private String normalizeSingleSql(String rawSql) {
+        String sql = rawSql == null ? "" : rawSql.trim();
+        if (sql.isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 脚本不能为空");
+        }
+        if (sql.endsWith(";")) {
+            sql = sql.substring(0, sql.length() - 1).trim();
+        }
+        if (sql.contains(";")) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "部署模板暂只支持单条 SQL");
+        }
+        return sql;
+    }
+
+    private String databaseName(StarRocksDeploymentJob job) {
+        return StringUtils.hasText(job.getDatabaseName()) ? job.getDatabaseName().trim() : "scm";
+    }
+
+    private String escapeSqlLiteral(String value) {
+        return value == null ? "" : value.replace("'", "''");
+    }
+
+    private String normalizeObjectType(String objectType) {
+        if (!StringUtils.hasText(objectType)) {
+            return "MATERIALIZED_VIEW";
+        }
+        String normalized = objectType.trim().toUpperCase(Locale.ROOT);
+        return switch (normalized) {
+            case "MATERIALIZED_VIEW", "TABLE", "VIEW", "DDL" -> normalized;
+            default -> throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "对象类型不合法");
+        };
+    }
+
+    private String normalizeStatus(String status) {
+        return ResourceStatus.INACTIVE.value().equals(status) ? ResourceStatus.INACTIVE.value() : ResourceStatus.ACTIVE.value();
+    }
+
+    private void validateJob(StarRocksDeploymentJob job, Long currentId) {
+        if (!StringUtils.hasText(job.getJobName())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "部署模板名称不能为空");
+        }
+        if (!StringUtils.hasText(job.getSqlContent())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 脚本不能为空");
+        }
+        Long duplicateCount = lambdaQuery()
+                .eq(StarRocksDeploymentJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(StarRocksDeploymentJob::getJobName, job.getJobName())
+                .ne(currentId != null, StarRocksDeploymentJob::getId, currentId)
+                .count();
+        if (duplicateCount > 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks 部署模板名称已存在");
+        }
+    }
+}

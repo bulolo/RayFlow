@@ -118,7 +118,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "CDC 作业已部署到该连接器服务，请先卸载后再重新部署");
         }
         boolean ok = putJobConfig(connector, job);
-        upsertDeployment(job, connector, ok ? "DEPLOYED" : "FAILED", null, ok ? null : "部署到 Debezium Connect 失败");
+        upsertDeployment(job, connector, ok ? "DEPLOYED" : "FAILED", null, ok ? null : "部署到 Debezium Connect 失败", ok);
         return ok;
     }
 
@@ -193,7 +193,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
                     .findFirst()
                     .ifPresent(remote -> {
                         foundConnectorIds.add(connector.getId());
-                        upsertDeployment(job, connector, deploymentStatusFromRemote(remote), remote.getState(), remoteError(remote));
+                        upsertDeployment(job, connector, deploymentStatusFromRemote(remote), remote.getState(), remoteError(remote), false);
                     });
         }
         checkedConnectorIds.removeAll(foundConnectorIds);
@@ -278,7 +278,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
                 .build();
     }
 
-    private void upsertDeployment(DebeziumCdcJob job, DebeziumConnector connector, String deploymentStatus, String remoteState, String lastError) {
+    private void upsertDeployment(DebeziumCdcJob job, DebeziumConnector connector, String deploymentStatus, String remoteState, String lastError, boolean refreshDeployedAt) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         DebeziumCdcJobDeployment deployment = deploymentMapper.selectOne(new LambdaQueryWrapper<DebeziumCdcJobDeployment>()
                 .eq(DebeziumCdcJobDeployment::getTenantId, tenantId)
@@ -291,7 +291,9 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
             deployment.setConnectorId(connector.getId());
             deployment.setRemoteName(job.getJobName());
             deployment.setTenantId(tenantId);
-            deployment.setDeployedAt(LocalDateTime.now());
+            if (refreshDeployedAt) {
+                deployment.setDeployedAt(LocalDateTime.now());
+            }
             deployment.setDeploymentStatus(deploymentStatus);
             deployment.setRemoteState(remoteState);
             deployment.setLastError(lastError);
@@ -302,7 +304,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         deployment.setDeploymentStatus(deploymentStatus);
         deployment.setRemoteState(remoteState);
         deployment.setLastError(lastError);
-        if ("DEPLOYED".equals(deploymentStatus)) {
+        if (refreshDeployedAt) {
             deployment.setDeployedAt(LocalDateTime.now());
         }
         deploymentMapper.updateById(deployment);

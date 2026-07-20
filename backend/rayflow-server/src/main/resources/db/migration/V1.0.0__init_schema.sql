@@ -295,6 +295,37 @@ CREATE TABLE IF NOT EXISTS rf_starrocks_connection (
     deleted             INT          NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS rf_starrocks_deployment_job (
+    id                  BIGSERIAL PRIMARY KEY,
+    job_name            VARCHAR(128) NOT NULL,
+    group_name          VARCHAR(64),
+    sort_order          INT          NOT NULL DEFAULT 100,
+    object_type         VARCHAR(32)  NOT NULL DEFAULT 'MATERIALIZED_VIEW',
+    database_name       VARCHAR(128) NOT NULL DEFAULT 'scm',
+    sql_content         TEXT         NOT NULL,
+    status              VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
+    description         TEXT,
+    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted             INT          NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS rf_starrocks_deployment_record (
+    id                  BIGSERIAL PRIMARY KEY,
+    job_id              BIGINT       NOT NULL REFERENCES rf_starrocks_deployment_job(id),
+    connection_id       BIGINT       NOT NULL REFERENCES rf_starrocks_connection(id),
+    object_name         VARCHAR(128) NOT NULL,
+    deployment_status   VARCHAR(32)  NOT NULL DEFAULT 'DRAFT',
+    last_error          TEXT,
+    deployed_at         TIMESTAMP,
+    checked_at          TIMESTAMP,
+    tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted             INT          NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS rf_variable (
     id              BIGSERIAL PRIMARY KEY,
     variable_name   VARCHAR(128) NOT NULL,
@@ -548,6 +579,11 @@ CREATE INDEX IF NOT EXISTS idx_fluss_cluster_tenant ON rf_fluss_cluster(tenant_i
 CREATE INDEX IF NOT EXISTS idx_fluss_topic_namespace ON rf_fluss_topic(namespace_name);
 CREATE INDEX IF NOT EXISTS idx_fluss_topic_tenant ON rf_fluss_topic(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_paimon_catalog_name ON rf_paimon_catalog(catalog_name);
+CREATE INDEX IF NOT EXISTS idx_starrocks_deployment_job_tenant ON rf_starrocks_deployment_job(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_starrocks_deployment_job_group ON rf_starrocks_deployment_job(group_name);
+CREATE INDEX IF NOT EXISTS idx_starrocks_deployment_record_tenant ON rf_starrocks_deployment_record(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_starrocks_deployment_record_job ON rf_starrocks_deployment_record(job_id);
+CREATE INDEX IF NOT EXISTS idx_starrocks_deployment_record_connection ON rf_starrocks_deployment_record(connection_id);
 CREATE INDEX IF NOT EXISTS idx_notification_channel_tenant ON rf_notification_channel(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_notification_record_tenant ON rf_notification_record(tenant_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_notification_record_source
@@ -588,6 +624,12 @@ CREATE INDEX IF NOT EXISTS idx_flink_job_version_build_task
 CREATE UNIQUE INDEX IF NOT EXISTS uk_variable_tenant_name ON rf_variable(tenant_id, variable_name) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_paimon_catalog_tenant_name ON rf_paimon_catalog(tenant_id, catalog_name) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_starrocks_connection_tenant_name ON rf_starrocks_connection(tenant_id, connection_name) WHERE deleted = 0;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_starrocks_deployment_job_tenant_name
+    ON rf_starrocks_deployment_job(tenant_id, job_name)
+    WHERE deleted = 0;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_starrocks_deployment_record_target
+    ON rf_starrocks_deployment_record(tenant_id, job_id, connection_id)
+    WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_node_key ON rf_scheduler_workflow_node(workflow_id, node_key) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_edge ON rf_scheduler_workflow_edge(workflow_id, from_node_key, to_node_key) WHERE deleted = 0;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_scheduler_variable ON rf_scheduler_workflow_variable(workflow_id, variable_key) WHERE deleted = 0;
