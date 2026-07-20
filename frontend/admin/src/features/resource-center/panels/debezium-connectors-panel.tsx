@@ -201,6 +201,10 @@ export function DebeziumConnectorsPanel() {
   const activeConnectorCount = connectorRows.filter((row) => row.status === 'ACTIVE').length;
   const unreachableConnectorCount = connectorRows.filter((row) => row.status === 'UNREACHABLE').length;
   const activeJobCount = jobRows.filter((row) => row.status !== 'INACTIVE').length;
+  const deployedJobCount = jobRows.filter((row) => activeDeployments(row).length > 0).length;
+  const activeDeploymentCount = jobRows.reduce((total, row) => total + activeDeployments(row).length, 0);
+  const failedDeploymentCount = jobRows.reduce((total, row) => total + (row.deployments ?? []).filter((deployment) => (deployment.deploymentStatus ?? '').toUpperCase() === 'FAILED').length, 0);
+  const undeployedJobCount = jobRows.filter((row) => !row.deployments?.length || (row.deployments ?? []).every((deployment) => (deployment.deploymentStatus ?? '').toUpperCase() === 'UNINSTALLED')).length;
 
   const filteredConnectors = useMemo(() => {
     const keyword = connectorKeyword.trim().toLowerCase();
@@ -488,8 +492,9 @@ export function DebeziumConnectorsPanel() {
               <Button size="sm" onClick={openCreateConnector}>添加连接器服务</Button>
             </div>
           </div>
-          <div className="mt-5 grid gap-3 md:grid-cols-3">
+          <div className="mt-5 grid gap-3 md:grid-cols-4">
             <SummaryCard label="作业模板" value={jobRows.length} hint={`${activeJobCount} 个启用`} />
+            <SummaryCard label="部署情况" value={activeDeploymentCount} hint={`${deployedJobCount} 个模板已部署 · ${failedDeploymentCount} 个失败 · ${undeployedJobCount} 个未部署`} tone={failedDeploymentCount ? 'danger' : 'default'} />
             <SummaryCard label="连接器服务" value={connectorRows.length} hint={`${activeConnectorCount} 个可用`} />
             <SummaryCard label="异常服务" value={unreachableConnectorCount} hint="需要检查网络或地址" tone={unreachableConnectorCount ? 'danger' : 'default'} />
           </div>
