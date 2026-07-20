@@ -176,7 +176,7 @@ export function StarRocksConnectionsPanel() {
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [detailTab, setDetailTab] = useState<'browser' | 'jobs'>('browser');
+  const [detailTab, setDetailTab] = useState<'browser' | 'jobs' | 'sql'>('browser');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingConnection, setEditingConnection] = useState<StarRocksConnectionResponse | null>(null);
@@ -207,9 +207,6 @@ export function StarRocksConnectionsPanel() {
     (!deploymentJobs.data && (deploymentJobs.isLoading || deploymentJobs.isFetching));
   const activeConnectionCount = rows.filter((row) => row.status === 'ACTIVE').length;
   const unavailableConnectionCount = rows.filter((row) => ['UNREACHABLE', 'INACTIVE'].includes(row.status ?? '')).length;
-  const detailContextConnection = detailConnection ?? selectedConnection;
-  const contextConnectionId = detailContextConnection?.id;
-  const selectedDeployedJobCount = deploymentRows.filter((row) => activeStarRocksDeploymentsForConnection(row, contextConnectionId).length > 0).length;
   const autoCheckConnection = useCallback(async (connection: StarRocksConnectionResponse) => {
     if (!connection.id) return;
     await checkConnection.mutateAsync({ id: connection.id });
@@ -444,46 +441,26 @@ export function StarRocksConnectionsPanel() {
       <Modal
         bodyClassName="flex min-h-0 flex-col p-0"
         cancelLabel="关闭"
+        headerClassName="items-center px-4 py-2.5 sm:px-4"
         size="fullscreen"
         onOpenChange={(open) => {
           if (!open) setDetailConnection(null);
         }}
         open={Boolean(detailConnection)}
         showSubmit={false}
-        title={`StarRocks 连接详情${detailConnection?.connectionName ? `：${detailConnection.connectionName}` : ''}`}
+        title={detailConnection?.connectionName ?? 'StarRocks 连接详情'}
+        titleExtra={<ConnectionStatusBadge status={connectionStatusLabel(detailConnection?.status)} />}
       >
-        <div className="flex flex-col gap-2 border-b border-border-subtle bg-slate-50/70 px-5 py-2.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
-            <ConnectionStatusBadge status={connectionStatusLabel(detailConnection?.status)} />
-            <span className="min-w-0 truncate">{detailConnection?.connectionName ?? '未选择连接'}</span>
-          </div>
-          <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-1">
-            <StarRocksCompactTabButton
-              active={detailTab === 'browser'}
-              icon={<DatabaseZap className="h-3.5 w-3.5" />}
-              label="数据浏览"
-              onClick={() => setDetailTab('browser')}
-            />
-            <StarRocksCompactTabButton
-              active={detailTab === 'jobs'}
-              icon={<Rocket className="h-3.5 w-3.5" />}
-              label={`部署作业 ${selectedDeployedJobCount}/${deploymentRows.length}`}
-              onClick={() => setDetailTab('jobs')}
-            />
-          </div>
-        </div>
-        {detailTab === 'browser' ? (
-          <StarRocksBrowserSection key={detailConnection?.id ?? 'empty'} connection={detailConnection ?? undefined} />
-        ) : (
-          <StarRocksDeploymentJobsPanel
-            connections={detailConnection ? [detailConnection] : []}
-            jobsFetching={deploymentJobs.isFetching}
-            jobsLoading={deploymentJobs.isLoading}
-            onJobsRefetch={deploymentJobs.refetch}
-            rows={deploymentRows}
-            selectedConnection={detailConnection}
-          />
-        )}
+        <StarRocksBrowserSection
+          key={detailConnection?.id ?? 'empty'}
+          connection={detailConnection ?? undefined}
+          deploymentJobsFetching={deploymentJobs.isFetching}
+          deploymentJobsLoading={deploymentJobs.isLoading}
+          deploymentRows={deploymentRows}
+          mode={detailTab}
+          onModeChange={setDetailTab}
+          onDeploymentJobsRefetch={deploymentJobs.refetch}
+        />
       </Modal>
 
       <StarRocksFormModal
@@ -1145,14 +1122,29 @@ function formatDateTime(value?: string) {
   return date.toLocaleString('zh-CN', { hour12: false });
 }
 
-function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnectionResponse }) {
+function StarRocksBrowserSection({
+  connection,
+  deploymentJobsFetching,
+  deploymentJobsLoading,
+  deploymentRows,
+  mode,
+  onModeChange,
+  onDeploymentJobsRefetch,
+}: {
+  connection?: StarRocksConnectionResponse;
+  deploymentJobsFetching?: boolean;
+  deploymentJobsLoading?: boolean;
+  deploymentRows: StarRocksDeploymentJob[];
+  mode: 'browser' | 'jobs' | 'sql';
+  onModeChange: (mode: 'browser' | 'jobs' | 'sql') => void;
+  onDeploymentJobsRefetch: () => Promise<unknown>;
+}) {
   const connectionId = connection?.id ?? 0;
   const [selectedCatalog, setSelectedCatalog] = useState<string | null>(null);
   const [selectedDatabase, setSelectedDatabase] = useState<string | null>(null);
   const [selectedObject, setSelectedObject] = useState('');
   const [autoOpenDone, setAutoOpenDone] = useState(false);
   const [treeWidth, setTreeWidth] = useState(352);
-  const [browserMode, setBrowserMode] = useState<'browse' | 'sql'>('browse');
   const [activeDetail, setActiveDetail] = useState<StarRocksDetailTab>('definition');
   const [querySql, setQuerySql] = useState('');
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -1360,65 +1352,15 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
     }
   }
 
-  return (
-    <div className="grid min-h-0 h-full w-full flex-1 grid-rows-[auto_minmax(0,1fr)] bg-slate-50/60">
-      <div className="flex items-center justify-between gap-4 border-b border-border-subtle bg-white px-5 py-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <DatabaseZap className="h-4 w-4 text-primary" />
-            {connection.connectionName}
-          </div>
-          <div className="mt-1 truncate text-xs font-semibold text-slate-400">
-            {connection.feAddress}:{connection.queryPort ?? 9030} / 默认库 {connection.defaultDatabase || 'scm'}
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button
-            size="sm"
-            variant={browserMode === 'browse' ? 'primary' : 'ghost'}
-            className="h-8 px-3"
-            onClick={() => setBrowserMode('browse')}
-          >
-            <Database className="h-3.5 w-3.5" />
-            浏览
-          </Button>
-          <Button
-            size="sm"
-            variant={browserMode === 'sql' ? 'primary' : 'ghost'}
-            className="h-8 px-3"
-            onClick={() => setBrowserMode('sql')}
-          >
-            <Play className="h-3.5 w-3.5" />
-            SQL 命令
-          </Button>
-          <Tooltip
-            content="绕过 3 小时缓存，重新读取 Database、对象列表和当前详情"
-            side="left"
-            tooltipClassName="whitespace-normal w-60 text-left leading-4"
-          >
-            <Button size="sm" variant="ghost" className="h-8 px-3" onClick={refreshBrowser} disabled={loadingTree || detailLoading}>
-              <RefreshCw className={`h-3.5 w-3.5 ${loadingTree || detailLoading ? 'animate-spin' : ''}`} />
-              刷新
-            </Button>
-          </Tooltip>
-        </div>
-      </div>
+  const deployedJobCount = deploymentRows.filter((job) => activeStarRocksDeploymentsForConnection(job, connection?.id).length > 0).length;
+  const rightPanelContext = mode === 'browser'
+    ? (resolvedCatalog && resolvedDatabase && resolvedObject ? `${resolvedCatalog}.${resolvedDatabase}.${resolvedObject}` : '请选择左侧对象')
+    : mode === 'sql'
+      ? (resolvedCatalog && resolvedDatabase ? `${resolvedCatalog}.${resolvedDatabase}` : '请选择左侧库或对象')
+      : `当前连接：${connection.connectionName ?? connection.feAddress ?? '-'}`;
 
-      {browserMode === 'sql' ? (
-        <div className="min-h-0 overflow-auto bg-white p-5">
-          <StarRocksSqlCommandPanel
-            columns={queryColumns}
-            disabled={executeQuery.isPending}
-            onChangeSql={setQuerySql}
-            onSubmit={handleExecuteQuery}
-            quickCommands={buildStarRocksQuickCommands(resolvedCatalog, resolvedDatabase, resolvedObject)}
-            queried={Boolean(queryResult)}
-            rows={queryRows as Array<Record<string, unknown>>}
-            sql={querySql}
-          />
-        </div>
-      ) : (
-      <div className="flex min-h-0 flex-col gap-0 xl:flex-row">
+  return (
+    <div className="flex min-h-0 h-full w-full flex-1 flex-col gap-0 bg-slate-50/60 xl:flex-row">
         <div
           className="relative grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] border-r border-border-subtle bg-white xl:shrink-0"
           style={{ width: `min(100%, ${treeWidth}px)` }}
@@ -1432,12 +1374,21 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
               className="h-full w-full cursor-col-resize bg-zinc-100 transition hover:bg-primary/20"
             />
           </Tooltip>
-          <div className="flex h-11 items-center justify-between border-b border-border-subtle px-4">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <Layers3 className="h-4 w-4 text-primary" />
-              Catalog 目录
+          <div className="flex h-11 items-center justify-between gap-2 border-b border-border-subtle px-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <Layers3 className="h-4 w-4 shrink-0 text-primary" />
+              <span className="truncate text-sm font-bold text-slate-900">Catalog 目录</span>
+              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-400">{catalogRows.length}</span>
             </div>
-            <span className="text-xs font-bold text-slate-400">{catalogRows.length} Catalog</span>
+            <Tooltip
+              content="绕过 3 小时缓存，重新读取 Database、对象列表和当前详情"
+              side="right"
+              tooltipClassName="whitespace-normal w-60 text-left leading-4"
+            >
+              <Button size="sm" variant="ghost" className="h-7 w-7 px-0" onClick={refreshBrowser} disabled={loadingTree || detailLoading}>
+                <RefreshCw className={`h-3.5 w-3.5 ${loadingTree || detailLoading ? 'animate-spin' : ''}`} />
+              </Button>
+            </Tooltip>
           </div>
           <div className="min-h-0 overflow-auto p-3">
             {catalogs.isLoading ? (
@@ -1563,14 +1514,58 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
         </div>
 
         <div className="grid min-h-0 min-w-0 flex-1 grid-rows-[auto_minmax(0,1fr)] bg-white">
-          <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-3 md:flex-row md:items-center md:justify-between">
-            <div className="min-w-0">
-              <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">当前对象</div>
-              <div className="mt-1 truncate text-sm font-bold text-slate-900">
-                {resolvedCatalog && resolvedDatabase && resolvedObject ? `${resolvedCatalog}.${resolvedDatabase}.${resolvedObject}` : '请选择对象'}
-              </div>
+          <div className="flex h-11 items-center justify-between gap-3 border-b border-border-subtle px-4">
+            <div className="min-w-0 truncate text-xs font-bold text-slate-500">{rightPanelContext}</div>
+            <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-0.5">
+              <StarRocksCompactTabButton
+                active={mode === 'browser'}
+                icon={<DatabaseZap className="h-3.5 w-3.5" />}
+                label="元数据"
+                onClick={() => onModeChange('browser')}
+              />
+              <StarRocksCompactTabButton
+                active={mode === 'sql'}
+                icon={<Play className="h-3.5 w-3.5" />}
+                label="SQL 命令"
+                onClick={() => onModeChange('sql')}
+              />
+              <StarRocksCompactTabButton
+                active={mode === 'jobs'}
+                icon={<Rocket className="h-3.5 w-3.5" />}
+                label={`部署作业 ${deployedJobCount}/${deploymentRows.length}`}
+                onClick={() => onModeChange('jobs')}
+              />
             </div>
-            <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-1">
+          </div>
+
+          {mode === 'sql' ? (
+            <div className="min-h-0 overflow-auto bg-white p-5">
+              <StarRocksSqlCommandPanel
+                columns={queryColumns}
+                disabled={executeQuery.isPending}
+                onChangeSql={setQuerySql}
+                onSubmit={handleExecuteQuery}
+                quickCommands={buildStarRocksQuickCommands(resolvedCatalog, resolvedDatabase, resolvedObject)}
+                queried={Boolean(queryResult)}
+                rows={queryRows as Array<Record<string, unknown>>}
+                sql={querySql}
+              />
+            </div>
+          ) : mode === 'jobs' ? (
+            <div className="min-h-0 overflow-auto bg-white">
+              <StarRocksDeploymentJobsPanel
+                connections={connection ? [connection] : []}
+                jobsFetching={deploymentJobsFetching}
+                jobsLoading={deploymentJobsLoading}
+                onJobsRefetch={onDeploymentJobsRefetch}
+                rows={deploymentRows}
+                selectedConnection={connection}
+              />
+            </div>
+          ) : (
+            <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] bg-white">
+          <div className="flex items-center justify-end border-b border-border-subtle px-4 py-1.5">
+            <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-0.5">
               {[
                 { key: 'definition', label: '定义', icon: FileText },
                 { key: 'schema', label: 'Schema', icon: Columns3 },
@@ -1671,8 +1666,8 @@ function StarRocksBrowserSection({ connection }: { connection?: StarRocksConnect
             ) : null}
           </div>
         </div>
+          )}
       </div>
-      )}
     </div>
   );
 }

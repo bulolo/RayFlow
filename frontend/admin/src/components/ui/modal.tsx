@@ -38,6 +38,7 @@ export interface ModalProps {
   onSubmit?: () => void | Promise<void>;
   disabled?: boolean;
   className?: string;
+  headerClassName?: string;
   bodyClassName?: string;
 }
 
@@ -58,6 +59,7 @@ export function Modal({
   onSubmit,
   disabled = false,
   className,
+  headerClassName,
   bodyClassName,
 }: ModalProps) {
   if (!open || typeof document === 'undefined') return null;
@@ -84,7 +86,7 @@ export function Modal({
         className={cn('flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-white shadow-[var(--shadow-modal)]', modalSizeClass[size], className)}
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border-subtle bg-white px-4 py-4 sm:px-6">
+        <div className={cn('flex shrink-0 items-start justify-between gap-4 border-b border-border-subtle bg-white px-4 py-4 sm:px-6', headerClassName)}>
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-2">
               <h2 className="truncate text-base font-bold text-foreground">{title}</h2>
