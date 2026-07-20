@@ -497,23 +497,25 @@ export function DebeziumConnectorsPanel() {
   }
 
   return (
-    initialLoading ? <ResourcePanelSkeleton rows={8} /> :
-    <div className="grid gap-3">
+    initialLoading ? <ResourcePanelSkeleton /> :
+    <div className="grid gap-5">
       <div className="overflow-hidden border border-border-subtle bg-white">
-        <div className="border-b border-border-subtle bg-gradient-to-br from-slate-50 to-white px-4 py-3">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <Cable className="h-4 w-4 text-primary" />
-                <h3 className="text-base font-bold text-foreground">Debezium CDC</h3>
-              </div>
-              <p className="mt-0.5 text-xs font-medium text-muted-foreground">维护 Debezium 连接器和 CDC 部署作业。</p>
+        <div className="flex flex-col gap-3 border-b border-border-subtle bg-gradient-to-br from-slate-50 to-white px-5 py-5 md:flex-row md:items-start md:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Cable className="h-5 w-5 text-primary" />
+              <h3 className="text-lg font-bold text-foreground">Debezium CDC</h3>
             </div>
+            <p className="mt-1 max-w-3xl text-sm font-medium leading-6 text-muted-foreground">
+              维护 Debezium 连接器和 CDC 部署作业；进入连接器详情后查看远端任务并部署作业。
+            </p>
           </div>
+          <Button size="sm" variant="primary" className="shrink-0" onClick={openCreateConnector}>添加 Debezium 连接器</Button>
         </div>
 
-          <div className="min-w-0">
-            <div className="flex flex-col gap-2 border-b border-border-subtle px-4 py-2 md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-col gap-3 border-b border-border-subtle p-4 md:flex-row md:items-center md:justify-between">
+            <div className="relative max-w-sm flex-1">
               <SearchInput
                 onChange={(value) => {
                   setConnectorKeyword(value);
@@ -522,51 +524,55 @@ export function DebeziumConnectorsPanel() {
                 placeholder="搜索 Debezium 连接器名称、地址或描述"
                 value={connectorKeyword}
               />
-              <Button size="sm" className="h-8" variant="primary" onClick={openCreateConnector}>添加 Debezium 连接器</Button>
             </div>
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_minmax(0,0.7fr)_12rem] gap-3 border-b border-border-subtle bg-slate-50 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
-              <span>名称</span>
-              <span>Kafka Connect 地址</span>
-              <span className="text-right">状态</span>
-              <span>更新时间</span>
-              <span className="text-right">操作</span>
-            </div>
-            {paginatedConnectors.length ? (
-              paginatedConnectors.map((row) => (
-                <div key={row.id} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_minmax(0,0.7fr)_12rem] items-center gap-3 border-b border-border-subtle px-4 py-2.5 text-xs transition hover:bg-slate-50/70" onClick={() => setViewingRemoteConnector(row)}>
-                  <div className="min-w-0">
-                    <div className="truncate font-bold text-slate-900" title={row.connectorName}>{row.connectorName}</div>
-                    {row.description ? <div className="mt-0.5 truncate text-[11px] font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
-                  </div>
-                  <span className="min-w-0 truncate font-medium text-slate-600" title={row.connectUrl}>{row.connectUrl}</span>
-                  <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
-                  <span className="min-w-0 truncate text-[11px] font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
-                  <span className="flex justify-end gap-1.5" onClick={(event) => event.stopPropagation()}>
-                    <ResourceActionButton disabled={!row.id} label="详情" onClick={() => setViewingRemoteConnector(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
-                    <ResourceActionButton disabled={saving} label="检测服务" onClick={() => void handleCheckConnector(row)}><Activity className="h-3.5 w-3.5" /></ResourceActionButton>
-                    <ResourceActionButton label="编辑" onClick={() => openEditConnector(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
-                    <ResourceActionButton tone="danger" label="删除" onClick={() => setPendingDeleteConnector(row)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
-                  </span>
-                </div>
-              ))
-            ) : (
-              <EmptyRow message={connectorRows.length === 0 ? '暂无 Debezium 连接器，请先添加 Kafka Connect 地址。' : '没有匹配的 Debezium 连接器'} />
-            )}
-            <TablePagination
-              disabled={connectors.isFetching || saving}
-              end={Math.min(currentConnectorPage * connectorPageSize, filteredConnectors.length)}
-              onPageChange={setConnectorPage}
-              onPageSizeChange={(size) => {
-                setConnectorPage(1);
-                setConnectorPageSize(size);
-              }}
-              page={currentConnectorPage}
-              pageCount={connectorPageCount}
-              pageSize={connectorPageSize}
-              start={filteredConnectors.length === 0 ? 0 : (currentConnectorPage - 1) * connectorPageSize + 1}
-              total={filteredConnectors.length}
-            />
           </div>
+          <div className="overflow-hidden">
+            <div className="w-full">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_minmax(0,0.7fr)_12rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+                <span>名称</span>
+                <span>Kafka Connect 地址</span>
+                <span className="text-right">状态</span>
+                <span>更新时间</span>
+                <span className="text-right">操作</span>
+              </div>
+              {paginatedConnectors.length ? (
+                paginatedConnectors.map((row) => (
+                  <div key={row.id} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_minmax(0,0.7fr)_12rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50" onClick={() => setViewingRemoteConnector(row)}>
+                    <div className="min-w-0">
+                      <div className="break-words font-bold text-slate-900" title={row.connectorName}>{row.connectorName}</div>
+                      {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
+                    </div>
+                    <span className="min-w-0 break-all text-slate-600" title={row.connectUrl}>{row.connectUrl}</span>
+                    <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
+                    <span className="min-w-0 break-words text-xs font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
+                    <span className="flex justify-end gap-2" onClick={(event) => event.stopPropagation()}>
+                      <ResourceActionButton disabled={!row.id} label="详情" onClick={() => setViewingRemoteConnector(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
+                      <ResourceActionButton disabled={saving} label="检测服务" onClick={() => void handleCheckConnector(row)}><Activity className="h-3.5 w-3.5" /></ResourceActionButton>
+                      <ResourceActionButton label="编辑" onClick={() => openEditConnector(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
+                      <ResourceActionButton tone="danger" label="删除" onClick={() => setPendingDeleteConnector(row)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <EmptyRow message={connectorRows.length === 0 ? '暂无 Debezium 连接器，请先添加 Kafka Connect 地址。' : '没有匹配的 Debezium 连接器'} />
+              )}
+            </div>
+          </div>
+          <TablePagination
+            disabled={connectors.isFetching || saving}
+            end={Math.min(currentConnectorPage * connectorPageSize, filteredConnectors.length)}
+            onPageChange={setConnectorPage}
+            onPageSizeChange={(size) => {
+              setConnectorPage(1);
+              setConnectorPageSize(size);
+            }}
+            page={currentConnectorPage}
+            pageCount={connectorPageCount}
+            pageSize={connectorPageSize}
+            start={filteredConnectors.length === 0 ? 0 : (currentConnectorPage - 1) * connectorPageSize + 1}
+            total={filteredConnectors.length}
+          />
+        </div>
       </div>
 
       <DebeziumConnectorFormModal disabled={saving} form={connectorForm} onFormChange={setConnectorForm} onOpenChange={setConnectorCreateOpen} onSubmit={handleCreateConnector} open={connectorCreateOpen} submitLabel="添加" title="添加 Debezium 连接器" />
@@ -668,7 +674,7 @@ function SearchInput({ onChange, placeholder, value }: { onChange: (value: strin
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="h-8 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-xs font-semibold placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+        className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
       />
     </div>
   );
@@ -717,23 +723,23 @@ function DebeziumDeploymentJobsPanel({
   const visibleJobs = filteredJobs;
 
   return (
-    <div className="min-w-0">
-      <div className="flex flex-col gap-2 border border-border-subtle bg-white px-3 py-2 md:flex-row md:items-center md:justify-between">
-        <SearchInput onChange={onJobKeywordChange} placeholder="搜索部署作业、描述或连接器类型" value={jobKeyword} />
+    <div className="min-w-0 bg-white">
+      <div className="flex flex-col gap-3 border-b border-border-subtle p-4 md:flex-row md:items-center md:justify-between">
+        <div className="relative max-w-sm flex-1">
+          <SearchInput onChange={onJobKeywordChange} placeholder="搜索部署作业、描述或连接器类型" value={jobKeyword} />
+        </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-bold text-slate-500">
-            失败 {failedDeploymentCount}
-          </span>
-          <Button size="sm" className="h-8" disabled={saving || !connectorRows.length || !jobs.length} onClick={onSyncAllJobs}>
+          <span className="text-xs font-semibold text-slate-400">异常部署 {failedDeploymentCount}</span>
+          <Button size="sm" disabled={saving || !connectorRows.length || !jobs.length} onClick={onSyncAllJobs}>
             <RefreshCw className="mr-1 h-3.5 w-3.5" />
             一键同步状态
           </Button>
-          <Button size="sm" className="h-8" variant="primary" onClick={onCreateJob}>添加部署作业</Button>
+          <Button size="sm" variant="primary" onClick={onCreateJob}>添加部署作业</Button>
         </div>
       </div>
       <div className="overflow-x-auto">
         <div className="min-w-[1120px]">
-          <div className="grid grid-cols-[minmax(20rem,1.6fr)_8rem_minmax(18rem,1.2fr)_9rem_17rem] gap-3 border-b border-border-subtle bg-slate-50 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+          <div className="grid grid-cols-[minmax(20rem,1.6fr)_8rem_minmax(18rem,1.2fr)_9rem_17rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
             <span>作业名称</span>
             <span>连接器类型</span>
             <span>当前连接部署</span>
@@ -745,15 +751,15 @@ function DebeziumDeploymentJobsPanel({
             const hasUninstallableDeployment = uninstallableDeploymentsForConnector(row, connectorId).length > 0;
             const hasDeployableConnector = connectorId ? deployableConnectors(row, connectorRows).some((item) => item.id === connectorId) : deployableConnectors(row, connectorRows).length > 0;
             return (
-              <div key={row.id} className="grid grid-cols-[minmax(20rem,1.6fr)_8rem_minmax(18rem,1.2fr)_9rem_17rem] items-center gap-3 border-b border-border-subtle px-4 py-2.5 text-xs transition hover:bg-slate-50/70">
+              <div key={row.id} className="grid grid-cols-[minmax(20rem,1.6fr)_8rem_minmax(18rem,1.2fr)_9rem_17rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50">
                 <div className="min-w-0">
-                  <div className="truncate font-bold text-slate-900" title={row.jobName}>{row.jobName}</div>
-                  {row.description ? <div className="mt-0.5 truncate text-[11px] font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
+                  <div className="break-words font-bold text-slate-900" title={row.jobName}>{row.jobName}</div>
+                  {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
                 </div>
-                <span className="min-w-0 truncate font-semibold text-slate-600" title={connectorClassDisplayName(row.connectorClass)}>{connectorClassDisplayName(row.connectorClass)}</span>
+                <span className="min-w-0 break-words text-slate-600" title={connectorClassDisplayName(row.connectorClass)}>{connectorClassDisplayName(row.connectorClass)}</span>
                 <DeploymentSummary deployments={deployments} />
-                <span className="min-w-0 truncate text-[11px] font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
-                <span className="flex justify-end gap-1.5">
+                <span className="min-w-0 break-words text-xs font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
+                <span className="flex justify-end gap-2">
                   <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnector} label={hasDeployableConnector ? '部署到当前连接器' : '已部署到当前连接器'} onClick={() => onDeployJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving || !hasUninstallableDeployment} label="从当前连接器卸载" onClick={() => onUninstallJob(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving || !connectorRows.length} label="同步状态" onClick={() => onJobStatusSync(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>
