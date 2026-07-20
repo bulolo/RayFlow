@@ -124,7 +124,7 @@ function syncStarRocksDeploymentJobStatus(jobId: number) {
 }
 
 function syncAllStarRocksDeploymentJobStatus() {
-  return customFetch<{ list: StarRocksDeploymentJob[] }>('/api/starrocks/deployment-jobs:sync-deployment-status', { method: 'POST' });
+  return customFetch<{ list: StarRocksDeploymentJob[] }>('/api/starrocks/deployment-jobs/actions/sync-deployment-status', { method: 'POST' });
 }
 
 function dropStarRocksDeploymentJob({ jobId, connectionId }: { jobId: number; connectionId: number }) {
