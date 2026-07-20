@@ -49,7 +49,6 @@ DEFAULT_STREAMPARK_PORT = "3306"
 DEFAULT_STREAMPARK_USER = "root"
 DEFAULT_STREAMPARK_PASSWORD = "@dakewe2022"
 DEFAULT_STREAMPARK_DATABASE = "streampark"
-_streampark_source_config: dict[str, str] | None = None
 _lake_web_cluster_configs: dict[tuple[str, str], dict[str, str]] = {}
 WAREHOUSE_LAYERS = ("cdc", "ods", "dim", "dwd", "dws", "dwm", "ads")
 IGNORED_FLINK_CONFIG_KEYS = {
@@ -268,6 +267,7 @@ class SchedulerWorkflow:
     edges: list[tuple[str, str]]
     skipped: bool = False
     skip_reason: str = ""
+    omitted_tasks: list[str] | None = None
     release_state: str = ""
     project_name: str = ""
 
@@ -352,15 +352,10 @@ def lake_web_cluster_config(source_env: str, config_type: str) -> dict[str, str]
 
 
 def streampark_source_config() -> dict[str, str]:
-    global _streampark_source_config
-    if _streampark_source_config is not None:
-        return _streampark_source_config
     source_env = os.getenv("STREAMPARK_SOURCE_ENV", "").strip().upper()
     if not source_env:
-        _streampark_source_config = {}
-        return _streampark_source_config
-    _streampark_source_config = lake_web_cluster_config(source_env, "streampark")
-    return _streampark_source_config
+        return {}
+    return lake_web_cluster_config(source_env, "streampark")
 
 
 def streampark_setting(env_name: str, config_key: str, default: str) -> str:
@@ -1432,11 +1427,10 @@ ORDER BY w.name, r.id
                     node_names.append(pre_name)
                 edges.append((pre_name, post_name))
 
-        skipped = bool(unmapped_tasks) or not node_names
+        omitted_tasks = sorted(set(unmapped_tasks))
+        skipped = not node_names
         skip_reason = ""
-        if unmapped_tasks:
-            skip_reason = "无法映射 DS 任务到 RayFlow Flink 作业: " + ", ".join(sorted(set(unmapped_tasks)))
-        elif not node_names:
+        if not node_names:
             skip_reason = "DolphinScheduler 工作流没有可迁移任务节点"
 
         source_env = (
@@ -1455,6 +1449,7 @@ ORDER BY w.name, r.id
             edges=edges,
             skipped=skipped,
             skip_reason=skip_reason,
+            omitted_tasks=omitted_tasks,
             release_state=definition["release_state"],
             project_name=definition["project_name"],
         ))
@@ -1871,6 +1866,7 @@ def main() -> int:
                 "project_name": workflow.project_name,
                 "skipped": workflow.skipped,
                 "skip_reason": workflow.skip_reason,
+                "omitted_tasks": workflow.omitted_tasks or [],
             }
             for workflow in scheduler_workflows
         ],
