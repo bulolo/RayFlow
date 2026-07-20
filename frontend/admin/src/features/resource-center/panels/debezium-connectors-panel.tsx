@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Activity, Cable, ListTree, Pause, Pencil, Play, RefreshCw, Rocket, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Activity, Cable, ListTree, Pause, Pencil, Play, RefreshCw, Rocket, RotateCcw, Search, Trash2, Unplug } from 'lucide-react';
 import { customFetch } from '@/shared/api';
 import { Button, ConfirmModal, Field, Modal, SelectField, Textarea } from '@/components/ui';
 import { TablePagination } from '@/components/data-display/table-shell';
@@ -115,6 +115,28 @@ function syncAllJobDeploymentStatus() {
   return customFetch<PageResponse<DebeziumCdcJob>>('/api/debezium/jobs/sync-deployment-status', { method: 'POST' });
 }
 
+function uninstallJobDeployment({ jobId, connectorId }: { jobId: number; connectorId: number }) {
+  return customFetch<boolean>(`/api/debezium/jobs/${jobId}:uninstall?connectorId=${connectorId}`, { method: 'POST' });
+}
+
+function uninstallableDeployments(job: DebeziumCdcJob | null) {
+  return (job?.deployments ?? []).filter((deployment): deployment is DebeziumCdcJobDeployment & { connectorId: number } => (
+    Boolean(deployment.connectorId) && (deployment.deploymentStatus ?? '').toUpperCase() !== 'UNINSTALLED'
+  ));
+}
+
+function activeDeployments(job: DebeziumCdcJob | null) {
+  return (job?.deployments ?? []).filter((deployment) => {
+    const status = (deployment.deploymentStatus ?? '').toUpperCase();
+    return status === 'DEPLOYED' || status === 'SUBMITTED';
+  });
+}
+
+function deployableConnectors(job: DebeziumCdcJob | null, connectors: DebeziumConnector[]) {
+  const deployedConnectorIds = new Set(activeDeployments(job).map((deployment) => deployment.connectorId).filter(Boolean));
+  return connectors.filter((connector) => connector.id && !deployedConnectorIds.has(connector.id));
+}
+
 export function DebeziumConnectorsPanel() {
   const connectors = useQuery({ queryKey: connectorQueryKey, queryFn: listConnectors, refetchOnMount: 'always' });
   const jobs = useQuery({ queryKey: jobQueryKey, queryFn: listJobs, refetchOnMount: 'always' });
@@ -126,6 +148,7 @@ export function DebeziumConnectorsPanel() {
   const updateJob = useMutation({ mutationFn: ({ id, data }: { id: number; data: DebeziumCdcJobFormState }) => customFetch(`/api/debezium/jobs/${id}`, { method: 'PUT', body: JSON.stringify(data) }) });
   const deleteJob = useMutation({ mutationFn: (id: number) => customFetch(`/api/debezium/jobs/${id}`, { method: 'DELETE' }) });
   const submitJob = useMutation({ mutationFn: ({ jobId, connectorId }: { jobId: number; connectorId: number }) => customFetch<boolean>(`/api/debezium/jobs/${jobId}:submit?connectorId=${connectorId}`, { method: 'POST' }) });
+  const uninstallJob = useMutation({ mutationFn: uninstallJobDeployment });
   const syncJobStatus = useMutation({ mutationFn: syncJobDeploymentStatus });
   const syncAllJobStatus = useMutation({ mutationFn: syncAllJobDeploymentStatus });
   const remoteConnectorAction = useMutation({ mutationFn: operateRemoteConnector });
@@ -145,6 +168,8 @@ export function DebeziumConnectorsPanel() {
   const [viewingRemoteConnector, setViewingRemoteConnector] = useState<DebeziumConnector | null>(null);
   const [pendingSubmitJob, setPendingSubmitJob] = useState<DebeziumCdcJob | null>(null);
   const [submitConnectorId, setSubmitConnectorId] = useState('');
+  const [pendingUninstallJob, setPendingUninstallJob] = useState<DebeziumCdcJob | null>(null);
+  const [uninstallConnectorId, setUninstallConnectorId] = useState('');
   const [pendingDeleteConnector, setPendingDeleteConnector] = useState<DebeziumConnector | null>(null);
   const [pendingDeleteJob, setPendingDeleteJob] = useState<DebeziumCdcJob | null>(null);
   const [pendingRemoteDeleteName, setPendingRemoteDeleteName] = useState<string | null>(null);
@@ -165,6 +190,7 @@ export function DebeziumConnectorsPanel() {
     updateJob.isPending ||
     deleteJob.isPending ||
     submitJob.isPending ||
+    uninstallJob.isPending ||
     syncJobStatus.isPending ||
     syncAllJobStatus.isPending ||
     remoteConnectorAction.isPending ||
@@ -321,15 +347,30 @@ export function DebeziumConnectorsPanel() {
   }
 
   function openSubmitJob(job: DebeziumCdcJob) {
+    const availableConnectors = deployableConnectors(job, connectorRows);
+    if (!availableConnectors.length) {
+      toast.error(`CDC 作业「${job.jobName ?? ''}」已部署到全部连接器服务，请先卸载目标服务后再重新提交`);
+      return;
+    }
     setPendingSubmitJob(job);
-    setSubmitConnectorId(String(connectorRows[0]?.id ?? ''));
+    setSubmitConnectorId(String(availableConnectors[0]?.id ?? ''));
+  }
+
+  function openUninstallJob(job: DebeziumCdcJob) {
+    const deployments = uninstallableDeployments(job);
+    setPendingUninstallJob(job);
+    setUninstallConnectorId(String(deployments[0]?.connectorId ?? ''));
   }
 
   async function handleSubmitJob() {
     const jobId = pendingSubmitJob?.id;
     const connectorId = Number(submitConnectorId);
     if (!jobId || !connectorId) return;
-    const connector = connectorRows.find((row) => row.id === connectorId);
+    const connector = deployableConnectors(pendingSubmitJob, connectorRows).find((row) => row.id === connectorId);
+    if (!connector) {
+      toast.error('该 CDC 作业已部署到所选连接器服务，请先卸载后再重新提交');
+      return;
+    }
     try {
       const ok = await submitJob.mutateAsync({ jobId, connectorId });
       await jobs.refetch();
@@ -342,6 +383,26 @@ export function DebeziumConnectorsPanel() {
     } catch (error) {
       await jobs.refetch();
       toast.error(getErrorMessage(error, '提交 CDC 作业失败'));
+    }
+  }
+
+  async function handleUninstallJob() {
+    const jobId = pendingUninstallJob?.id;
+    const connectorId = Number(uninstallConnectorId);
+    if (!jobId || !connectorId) return;
+    const deployment = uninstallableDeployments(pendingUninstallJob).find((item) => item.connectorId === connectorId);
+    try {
+      const ok = await uninstallJob.mutateAsync({ jobId, connectorId });
+      await jobs.refetch();
+      if (ok) {
+        toast.success(`CDC 作业「${pendingUninstallJob?.jobName ?? ''}」已从 ${deployment?.connectorName ?? deployment?.connectUrl ?? 'Debezium Connect'} 卸载`);
+        setPendingUninstallJob(null);
+        return;
+      }
+      toast.error(`CDC 作业「${pendingUninstallJob?.jobName ?? ''}」卸载失败`);
+    } catch (error) {
+      await jobs.refetch();
+      toast.error(getErrorMessage(error, '卸载 CDC 作业部署失败'));
     }
   }
 
@@ -476,33 +537,38 @@ export function DebeziumConnectorsPanel() {
             </div>
             <div className="overflow-x-auto">
               <div className="min-w-[1180px]">
-                <div className="grid grid-cols-[minmax(20rem,1.4fr)_9rem_minmax(18rem,1.1fr)_6rem_10rem_16rem] gap-4 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+                <div className="grid grid-cols-[minmax(20rem,1.4fr)_9rem_minmax(18rem,1.1fr)_6rem_10rem_18rem] gap-4 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
                   <span>作业名称</span>
                   <span>连接器类型</span>
                   <span>部署状态</span>
-                  <span className="text-right">状态</span>
+                  <span className="text-right">模板状态</span>
                   <span>更新时间</span>
                   <span className="text-right">操作</span>
                 </div>
                 {paginatedJobs.length ? (
-                  paginatedJobs.map((row) => (
-                    <div key={row.id} className="grid grid-cols-[minmax(20rem,1.4fr)_9rem_minmax(18rem,1.1fr)_6rem_10rem_16rem] items-start gap-4 border-t border-border-subtle px-4 py-3 text-sm">
+                  paginatedJobs.map((row) => {
+                    const hasUninstallableDeployment = uninstallableDeployments(row).length > 0;
+                    const hasDeployableConnector = deployableConnectors(row, connectorRows).length > 0;
+                    return (
+                    <div key={row.id} className="grid grid-cols-[minmax(20rem,1.4fr)_9rem_minmax(18rem,1.1fr)_6rem_10rem_18rem] items-start gap-4 border-t border-border-subtle px-4 py-3 text-sm">
                       <div className="min-w-0">
                         <div className="break-words font-bold text-slate-900">{row.jobName}</div>
                         {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400">{row.description}</div> : null}
                       </div>
                       <span className="min-w-0 break-words text-sm font-semibold text-slate-600">{connectorClassDisplayName(row.connectorClass)}</span>
                       <DeploymentSummary deployments={row.deployments ?? []} />
-                      <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
+                      <span className="text-right"><TemplateStatusBadge status={row.status} /></span>
                       <span className="min-w-0 break-words text-xs font-medium text-slate-500">{formatDateTime(row.updatedAt)}</span>
                       <span className="flex justify-end gap-2">
-                        <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !connectorRows.length} label="提交作业" onClick={() => openSubmitJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
+                        <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnector} label={hasDeployableConnector ? '提交作业' : '已部署到全部服务'} onClick={() => openSubmitJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
+                        <ResourceActionButton disabled={saving || !hasUninstallableDeployment} label="卸载部署" onClick={() => openUninstallJob(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
                         <ResourceActionButton disabled={saving || !connectorRows.length} label="同步状态" onClick={() => void handleSyncJobDeploymentStatus(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>
                         <ResourceActionButton label="编辑" onClick={() => openEditJob(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
                         <ResourceActionButton tone="danger" label="删除" onClick={() => setPendingDeleteJob(row)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
                       </span>
                     </div>
-                  ))
+                    );
+                  })
                 ) : (
                   <EmptyRow message={jobRows.length === 0 ? '暂无 CDC 作业模板，请先添加配置。' : '没有匹配的 CDC 作业'} />
                 )}
@@ -602,7 +668,16 @@ export function DebeziumConnectorsPanel() {
         onRefresh={() => void remoteConnectors.refetch()}
         onRestartTask={(name, taskId) => void handleRestartRemoteTask(name, taskId)}
       />
-      <SubmitCdcJobModal connectors={connectorRows} disabled={saving} job={pendingSubmitJob} onClose={() => setPendingSubmitJob(null)} onConnectorChange={setSubmitConnectorId} onSubmit={handleSubmitJob} selectedConnectorId={submitConnectorId} />
+      <SubmitCdcJobModal connectors={deployableConnectors(pendingSubmitJob, connectorRows)} disabled={saving} job={pendingSubmitJob} onClose={() => setPendingSubmitJob(null)} onConnectorChange={setSubmitConnectorId} onSubmit={handleSubmitJob} selectedConnectorId={submitConnectorId} />
+      <UninstallCdcJobModal
+        deployments={uninstallableDeployments(pendingUninstallJob)}
+        disabled={saving}
+        job={pendingUninstallJob}
+        onClose={() => setPendingUninstallJob(null)}
+        onConnectorChange={setUninstallConnectorId}
+        onSubmit={handleUninstallJob}
+        selectedConnectorId={uninstallConnectorId}
+      />
       <ConfirmModal confirmLabel="删除" description={`删除后将移除 Debezium 连接器服务「${pendingDeleteConnector?.connectorName ?? ''}」。`} onClose={() => setPendingDeleteConnector(null)} onConfirm={handleDeleteConnector} open={Boolean(pendingDeleteConnector)} title="删除 Debezium 连接器服务" tone="danger" />
       <ConfirmModal confirmLabel="删除" description={`删除后将移除 CDC 作业「${pendingDeleteJob?.jobName ?? ''}」。`} onClose={() => setPendingDeleteJob(null)} onConfirm={handleDeleteJob} open={Boolean(pendingDeleteJob)} title="删除 CDC 作业" tone="danger" />
       <ConfirmModal
@@ -720,6 +795,12 @@ function DeploymentStatusBadge({ status }: { status?: string }) {
   return <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold ${className}`}>{deploymentStatusLabel(status)}</span>;
 }
 
+function TemplateStatusBadge({ status }: { status?: string }) {
+  const active = (status ?? '').toUpperCase() !== 'INACTIVE';
+  const className = active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-600';
+  return <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold ${className}`}>{active ? '启用' : '停用'}</span>;
+}
+
 function DebeziumConnectorFormModal({
   disabled,
   form,
@@ -811,7 +892,7 @@ function DebeziumCdcJobFormModal({
           )}
         </div>
         <SelectField
-          label="状态"
+          label="模板状态"
           value={form.status}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
           required
@@ -876,7 +957,55 @@ function SubmitCdcJobModal({
           }))}
         />
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-800">
-          提交后会在所选服务上创建或更新同名 connector；已存在的同名任务会被覆盖配置。
+          提交后会在所选服务上创建同名 connector；该作业已部署过的连接器服务不会出现在这里。
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function UninstallCdcJobModal({
+  deployments,
+  disabled,
+  job,
+  onClose,
+  onConnectorChange,
+  onSubmit,
+  selectedConnectorId,
+}: {
+  deployments: Array<DebeziumCdcJobDeployment & { connectorId: number }>;
+  disabled?: boolean;
+  job: DebeziumCdcJob | null;
+  onClose: () => void;
+  onConnectorChange: (value: string) => void;
+  onSubmit: () => void;
+  selectedConnectorId: string;
+}) {
+  const selectedDeployment = deployments.find((deployment) => String(deployment.connectorId) === selectedConnectorId);
+
+  return (
+    <Modal
+      disabled={disabled}
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      onSubmit={onSubmit}
+      open={Boolean(job)}
+      submitDisabled={disabled || !selectedConnectorId}
+      submitLabel="卸载"
+      title={`卸载 CDC 作业部署${job?.jobName ? `：${job.jobName}` : ''}`}
+    >
+      <div className="grid gap-4">
+        <SelectField
+          label="要卸载的部署目标"
+          value={selectedConnectorId}
+          onValueChange={onConnectorChange}
+          required
+          options={deployments.map((deployment) => ({
+            label: `${deployment.connectorName ?? deployment.connectUrl ?? '未知服务'} · ${deploymentStatusLabel(deployment.deploymentStatus)}`,
+            value: String(deployment.connectorId),
+          }))}
+        />
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold leading-5 text-red-800">
+          卸载会删除所选 Debezium Connect 服务上的远端 connector「{selectedDeployment?.remoteName ?? job?.jobName ?? ''}」，不会删除 RayFlow 内的 CDC 作业模板。
         </div>
       </div>
     </Modal>

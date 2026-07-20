@@ -114,9 +114,27 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "CDC 作业已停用，不能提交");
         }
         DebeziumConnector connector = debeziumConnectorService.getRequired(connectorId);
+        if (hasActiveDeployment(job.getId(), connector.getId())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "CDC 作业已部署到该连接器服务，请先卸载后再重新提交");
+        }
         boolean ok = putJobConfig(connector, job);
         upsertDeployment(job, connector, ok ? "DEPLOYED" : "FAILED", null, ok ? null : "提交到 Debezium Connect 失败");
         return ok;
+    }
+
+    public boolean uninstallJob(Long id, Long connectorId) {
+        DebeziumCdcJob job = getRequired(id);
+        DebeziumConnector connector = debeziumConnectorService.getRequired(connectorId);
+        DebeziumCdcJobDeployment deployment = deploymentMapper.selectOne(new LambdaQueryWrapper<DebeziumCdcJobDeployment>()
+                .eq(DebeziumCdcJobDeployment::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(DebeziumCdcJobDeployment::getJobId, job.getId())
+                .eq(DebeziumCdcJobDeployment::getConnectorId, connector.getId())
+                .last("LIMIT 1"));
+        if (deployment == null || "UNINSTALLED".equalsIgnoreCase(deployment.getDeploymentStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该 CDC 作业在所选连接器服务上没有可卸载部署");
+        }
+        String remoteName = StringUtils.hasText(deployment.getRemoteName()) ? deployment.getRemoteName() : job.getJobName();
+        return debeziumConnectorService.deleteRemoteConnector(connector.getId(), remoteName);
     }
 
     public DebeziumCdcJobResponse syncDeploymentStatus(Long id) {
@@ -233,6 +251,15 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         return deployments.stream()
                 .map(deployment -> toDeploymentResponse(deployment, connectorsById.get(deployment.getConnectorId())))
                 .collect(Collectors.groupingBy(DebeziumCdcJobResponse.Deployment::getJobId));
+    }
+
+    private boolean hasActiveDeployment(Long jobId, Long connectorId) {
+        Long count = deploymentMapper.selectCount(new LambdaQueryWrapper<DebeziumCdcJobDeployment>()
+                .eq(DebeziumCdcJobDeployment::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(DebeziumCdcJobDeployment::getJobId, jobId)
+                .eq(DebeziumCdcJobDeployment::getConnectorId, connectorId)
+                .in(DebeziumCdcJobDeployment::getDeploymentStatus, List.of("DEPLOYED", "SUBMITTED")));
+        return count != null && count > 0;
     }
 
     private DebeziumCdcJobResponse.Deployment toDeploymentResponse(DebeziumCdcJobDeployment deployment, DebeziumConnector connector) {

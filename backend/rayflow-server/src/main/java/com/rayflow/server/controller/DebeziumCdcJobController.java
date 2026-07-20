@@ -71,6 +71,12 @@ public class DebeziumCdcJobController {
         return R.ok(debeziumCdcJobService.submitJob(id, connectorId));
     }
 
+    @Operation(summary = "卸载 Debezium CDC 作业部署", operationId = "uninstallDebeziumCdcJob")
+    @PostMapping("/{id}:uninstall")
+    public R<Boolean> uninstall(@PathVariable Long id, @RequestParam Long connectorId) {
+        return R.ok(debeziumCdcJobService.uninstallJob(id, connectorId));
+    }
+
     @Operation(summary = "同步 Debezium CDC 作业部署状态", operationId = "syncDebeziumCdcJobDeploymentStatus")
     @PostMapping("/{id}:sync-deployment-status")
     public R<DebeziumCdcJobResponse> syncDeploymentStatus(@PathVariable Long id) {
