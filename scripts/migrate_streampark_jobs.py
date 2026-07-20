@@ -426,8 +426,68 @@ def dolphinscheduler_source_config() -> dict[str, str]:
 
 def dolphinscheduler_query(sql: str) -> list[dict[str, str]]:
     config = dolphinscheduler_source_config()
-    command = [
-        env("PSQL_BIN", "psql"),
+    command = external_psql_command(config, sql)
+    pg_env = os.environ.copy()
+    pg_env["PGPASSWORD"] = config["password"]
+    result = subprocess.run(command, text=True, capture_output=True, cwd=ROOT_DIR, env=pg_env, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(f"DolphinScheduler query failed:\n{result.stderr}\nSQL:\n{sql}")
+    return list(csv.DictReader(result.stdout.splitlines()))
+
+
+def external_psql_command(config: dict[str, str], sql: str) -> list[str]:
+    explicit_psql_bin = os.getenv("PSQL_BIN", "").strip()
+    if explicit_psql_bin:
+        return [
+            explicit_psql_bin,
+            "-h",
+            config["host"],
+            "-p",
+            config["port"] or "5432",
+            "-U",
+            config["user"],
+            "-d",
+            config["database"],
+            "-X",
+            "-q",
+            "--csv",
+            "-c",
+            sql,
+        ]
+
+    compose_file = os.getenv("RAYFLOW_PG_COMPOSE_FILE", "").strip()
+    compose_env_file = os.getenv("RAYFLOW_PG_COMPOSE_ENV_FILE", "").strip()
+    if compose_file:
+        command = ["docker", "compose"]
+        if compose_env_file:
+            command.extend(["--env-file", compose_env_file])
+        command.extend([
+            "-f",
+            compose_file,
+            "exec",
+            "-T",
+            "-e",
+            "PGPASSWORD",
+            "postgres",
+            "psql",
+            "-h",
+            config["host"],
+            "-p",
+            config["port"] or "5432",
+            "-U",
+            config["user"],
+            "-d",
+            config["database"],
+            "-X",
+            "-q",
+            "--csv",
+            "-c",
+            sql,
+        ])
+        return command
+
+    return [
+        "psql",
         "-h",
         config["host"],
         "-p",
@@ -442,12 +502,6 @@ def dolphinscheduler_query(sql: str) -> list[dict[str, str]]:
         "-c",
         sql,
     ]
-    pg_env = os.environ.copy()
-    pg_env["PGPASSWORD"] = config["password"]
-    result = subprocess.run(command, text=True, capture_output=True, cwd=ROOT_DIR, env=pg_env, check=False)
-    if result.returncode != 0:
-        raise RuntimeError(f"DolphinScheduler query failed:\n{result.stderr}\nSQL:\n{sql}")
-    return list(csv.DictReader(result.stdout.splitlines()))
 
 
 def psql_command() -> list[str]:
