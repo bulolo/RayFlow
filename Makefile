@@ -13,7 +13,7 @@
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-worker check-all \
-	gen-swagger gen-sdk init init-system-artifacts setup-default setup-dev setup-prod migrate-reset migrate-streampark-jobs \
+	gen-swagger gen-sdk init init-system-artifacts setup-default setup-dev setup-prod migrate-reset migrate-streampark-jobs backfill-k8s-sql-paimon-hadoop-dependency \
 	migration-verify mint-license dev-license prod-license sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
@@ -152,6 +152,7 @@ help:
 	@echo "  make setup-{default,dev,prod} SETUP_TARGET={dev,prod} 指定数据写入目标"
 	@echo "  make migrate-streampark-jobs                  迁移 StreamPark 作业到开发/测试 Compose 的 dev 工作空间"
 	@echo "  make migrate-streampark-jobs SETUP_TARGET=prod 迁移 StreamPark 作业到生产 Compose 的 dev 工作空间"
+	@echo "  make backfill-k8s-sql-paimon-hadoop-dependency SETUP_TARGET=prod 补齐已迁移 K8s SQL Paimon 作业的 Hadoop 依赖"
 	@echo "    只预览不写入: 在上述命令后添加 DRY_RUN=1"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
@@ -660,6 +661,11 @@ migrate-streampark-jobs:
 		REPORT_PATH=tmp/streampark-stream-migration-report.json \
 		DRY_RUN=$${DRY_RUN:-0} \
 		python3 scripts/migrate_streampark_jobs.py
+	@$(MAKE) --no-print-directory backfill-k8s-sql-paimon-hadoop-dependency SETUP_TARGET=$(MIGRATE_STREAMPARK_TARGET)
+
+backfill-k8s-sql-paimon-hadoop-dependency: $(call setup_env_check,$(MIGRATE_STREAMPARK_TARGET))
+	@echo "[StreamPark] Backfilling K8s SQL Paimon Hadoop dependency (target: $(MIGRATE_STREAMPARK_TARGET))..."
+	@$(call setup_compose,$(MIGRATE_STREAMPARK_TARGET)) exec -T postgres sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < scripts/backfill-k8s-sql-paimon-hadoop-dependency.sql
 
 migration-verify:
 	@./scripts/verify_migration_rules.sh
