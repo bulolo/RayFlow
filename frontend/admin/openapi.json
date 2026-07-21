@@ -14632,6 +14632,11 @@
           },
           "hideOpenSourceInfo": {
             "type": "boolean"
+          },
+          "buildkitImage": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
           }
         }
       },
@@ -14649,6 +14654,9 @@
           },
           "hideOpenSourceInfo": {
             "type": "boolean"
+          },
+          "buildkitImage": {
+            "type": "string"
           },
           "updatedAt": {
             "type": "string",

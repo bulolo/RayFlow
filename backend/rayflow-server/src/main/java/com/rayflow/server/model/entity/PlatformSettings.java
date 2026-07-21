@@ -24,6 +24,8 @@ public class PlatformSettings {
 
     private Boolean hideOpenSourceInfo;
 
+    private String buildkitImage;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 

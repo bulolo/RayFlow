@@ -60,6 +60,7 @@ public class ImageBuildWorkerClient {
             body.put("dependencyJars", payload.dependencyJars());
             body.put("insecureRegistry", payload.insecureRegistry());
             body.put("buildProxy", StringUtils.hasText(payload.buildProxy()) ? payload.buildProxy() : "");
+            body.put("buildkitImage", StringUtils.hasText(payload.buildkitImage()) ? payload.buildkitImage() : "");
 
             String json = objectMapper.writeValueAsString(body);
 
@@ -176,7 +177,8 @@ public class ImageBuildWorkerClient {
             String mainJarChecksum,
             List<DependencyJarPayload> dependencyJars,
             boolean insecureRegistry,
-            String buildProxy
+            String buildProxy,
+            String buildkitImage
     ) {}
 
     public record DependencyJarPayload(

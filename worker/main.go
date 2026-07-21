@@ -40,6 +40,7 @@ type BuildRequest struct {
 	DependencyJars     []DependencyJar `json:"dependencyJars"`
 	InsecureRegistry   bool            `json:"insecureRegistry"`
 	BuildProxy         string          `json:"buildProxy"`
+	BuildkitImage      string          `json:"buildkitImage"`
 }
 
 type DependencyJar struct {
@@ -80,6 +81,14 @@ func positiveEnvInt(name string, fallback int) int {
 		return parsed
 	}
 	return fallback
+}
+
+func normalizeImageRef(value string) string {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" || strings.ContainsAny(trimmed, " \n\r\t") {
+		return ""
+	}
+	return trimmed
 }
 
 func tryQueueBuild(req BuildRequest, task *TaskStatus) (queued bool, duplicate bool) {
@@ -427,6 +436,10 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 	// ── Buildx builder ────────────────────────────────────────────────────
 	// Insecure registries need a dedicated persistent builder because the
 	// registry transport is part of buildkitd configuration.
+	buildkitImage := normalizeImageRef(req.BuildkitImage)
+	if buildkitImage == "" {
+		buildkitImage = normalizeImageRef(os.Getenv("WORKER_BUILDKIT_IMAGE"))
+	}
 	builderName := "rayflow-worker-builder"
 
 	if req.InsecureRegistry {
@@ -445,7 +458,7 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 			return
 		}
 
-		registryHash := sha256.Sum256([]byte(req.RegistryAuthority + "\x00" + req.BuildProxy))
+		registryHash := sha256.Sum256([]byte(req.RegistryAuthority + "\x00" + req.BuildProxy + "\x00" + buildkitImage))
 		builderName = "rayflow-insecure-" + hex.EncodeToString(registryHash[:6])
 
 		createArgs := []string{
@@ -453,6 +466,9 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 			"--name", builderName,
 			"--driver", "docker-container",
 			"--config", tomlPath,
+		}
+		if buildkitImage != "" {
+			createArgs = append(createArgs, "--driver-opt", "image="+buildkitImage)
 		}
 		if req.BuildProxy != "" {
 			createArgs = append(createArgs,
@@ -467,6 +483,30 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 			appendLog(out)
 			if createErr != nil {
 				fail(task, &logBuf, "failed to create insecure-registry builder: "+createErr.Error())
+				return
+			}
+		}
+	} else if buildkitImage != "" {
+		builderHash := sha256.Sum256([]byte(buildkitImage))
+		builderName = "rayflow-worker-" + hex.EncodeToString(builderHash[:6])
+		createArgs := []string{
+			"buildx", "create",
+			"--name", builderName,
+			"--driver", "docker-container",
+			"--driver-opt", "image=" + buildkitImage,
+		}
+		if req.BuildProxy != "" {
+			createArgs = append(createArgs,
+				"--driver-opt", "env.http_proxy="+req.BuildProxy,
+				"--driver-opt", "env.https_proxy="+req.BuildProxy,
+			)
+		}
+		if _, err := runCmd(workDir, "docker", "buildx", "inspect", builderName); err != nil {
+			appendLog("[worker] creating persistent buildx builder: " + builderName)
+			out, createErr := runCmd(workDir, append([]string{"docker"}, createArgs...)...)
+			appendLog(out)
+			if createErr != nil {
+				fail(task, &logBuf, "failed to create buildx builder: "+createErr.Error())
 				return
 			}
 		}

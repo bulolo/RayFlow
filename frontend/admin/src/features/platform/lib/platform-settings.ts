@@ -6,6 +6,7 @@ import {
 } from '@/shared/api';
 
 export const DEFAULT_PLATFORM_BRANDING = {
+  buildkitImage: '',
   hideOpenSourceInfo: false,
   platformName: 'RayFlow',
   platformTagline: '数据开发治理平台',
@@ -17,6 +18,7 @@ export const PLATFORM_BRANDING_STORAGE_KEY = 'rayflow.platformBranding';
 
 export type PlatformSettings = PlatformSettingsResponse & {
   hideOpenSourceInfo: boolean;
+  buildkitImage: string;
   platformName: string;
   platformTagline: string;
   logoUrl: string;
@@ -29,6 +31,7 @@ const platformBrandingListeners = new Set<() => void>();
 export function normalizePlatformSettings(settings?: Partial<PlatformSettings> | null): PlatformSettings {
   return {
     hideOpenSourceInfo: Boolean(settings?.hideOpenSourceInfo),
+    buildkitImage: settings?.buildkitImage?.trim() || DEFAULT_PLATFORM_BRANDING.buildkitImage,
     platformName: settings?.platformName?.trim() || DEFAULT_PLATFORM_BRANDING.platformName,
     platformTagline: settings?.platformTagline?.trim() || DEFAULT_PLATFORM_BRANDING.platformTagline,
     logoUrl: settings?.logoUrl?.trim() || DEFAULT_PLATFORM_BRANDING.logoUrl,
@@ -50,6 +53,7 @@ export function readCachedPlatformSettings(): PlatformSettings | undefined {
       settings.platformName === DEFAULT_PLATFORM_BRANDING.platformName &&
       settings.platformTagline === DEFAULT_PLATFORM_BRANDING.platformTagline &&
       settings.logoUrl === DEFAULT_PLATFORM_BRANDING.logoUrl &&
+      settings.buildkitImage === DEFAULT_PLATFORM_BRANDING.buildkitImage &&
       settings.hideOpenSourceInfo === DEFAULT_PLATFORM_BRANDING.hideOpenSourceInfo
     ) {
       cachedPlatformSettingsSnapshot = undefined;

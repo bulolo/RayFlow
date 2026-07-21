@@ -359,6 +359,11 @@ export interface PlatformSettingsRequest {
      */
   logoUrl?: string;
   hideOpenSourceInfo?: boolean;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  buildkitImage?: string;
 }
 
 export interface PlatformSettingsResponse {
@@ -366,6 +371,7 @@ export interface PlatformSettingsResponse {
   platformTagline?: string;
   logoUrl?: string;
   hideOpenSourceInfo?: boolean;
+  buildkitImage?: string;
   updatedAt?: string;
 }
 

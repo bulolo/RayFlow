@@ -56,6 +56,7 @@ public class FlinkJobImagePublisher {
     private final FlinkClusterService flinkClusterService;
     private final RayflowFlinkProperties flinkProperties;
     private final RayflowImagePublishProperties imagePublishProperties;
+    private final PlatformSettingsService platformSettingsService;
 
     public boolean supports(FlinkJob job) {
         return ("SQL".equalsIgnoreCase(job.getJobType()) || "JAR".equalsIgnoreCase(job.getJobType()))
@@ -116,7 +117,8 @@ public class FlinkJobImagePublisher {
                 mainJarChecksum,
                 dependencyJars,
                 insecure,
-                imagePublishProperties.proxy()
+                imagePublishProperties.proxy(),
+                resolveBuildkitImage()
         );
 
         String returnedTaskId = workerClient.submitBuild(payload);
@@ -148,6 +150,17 @@ public class FlinkJobImagePublisher {
                     resource.getChecksum()));
         }
         return jars;
+    }
+
+    private String resolveBuildkitImage() {
+        String configured = platformSettingsService.getSettings().getBuildkitImage();
+        if (StringUtils.hasText(configured)) {
+            return configured.trim();
+        }
+        if (StringUtils.hasText(imagePublishProperties.buildkitImage())) {
+            return imagePublishProperties.buildkitImage().trim();
+        }
+        return "";
     }
 
     private String resolveFlinkRuntimeVersion(FlinkJob job) {

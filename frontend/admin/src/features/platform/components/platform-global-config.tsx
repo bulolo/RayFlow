@@ -22,7 +22,7 @@ export function PlatformGlobalConfig() {
     queryFn: getPlatformSettings,
   });
   const settings = useMemo(() => normalizePlatformSettings(settingsQuery.data), [settingsQuery.data]);
-  const formKey = `${settings.platformName}\n${settings.platformTagline}\n${settings.logoUrl}`;
+  const formKey = `${settings.platformName}\n${settings.platformTagline}\n${settings.logoUrl}\n${settings.buildkitImage}`;
 
   return <PlatformGlobalConfigForm key={formKey} initialSettings={settings} loading={settingsQuery.isLoading} />;
 }
@@ -39,10 +39,12 @@ function PlatformGlobalConfigForm({
   const [platformTagline, setPlatformTagline] = useState(initialSettings.platformTagline);
   const [logoUrl, setLogoUrl] = useState(initialSettings.logoUrl);
   const [hideOpenSourceInfo, setHideOpenSourceInfo] = useState(initialSettings.hideOpenSourceInfo);
+  const [buildkitImage, setBuildkitImage] = useState(initialSettings.buildkitImage);
 
   function syncDraftVisibility(nextHideOpenSourceInfo: boolean) {
     const draftSettings = normalizePlatformSettings({
       hideOpenSourceInfo: nextHideOpenSourceInfo,
+      buildkitImage,
       logoUrl,
       platformName,
       platformTagline,
@@ -70,6 +72,7 @@ function PlatformGlobalConfigForm({
   const trimmedName = platformName.trim();
   const trimmedTagline = platformTagline.trim();
   const trimmedLogoUrl = logoUrl.trim();
+  const trimmedBuildkitImage = buildkitImage.trim();
   const canSave = Boolean(trimmedName && trimmedTagline) && !saveMutation.isPending;
 
   function resetDefaults() {
@@ -77,6 +80,7 @@ function PlatformGlobalConfigForm({
     setPlatformTagline(DEFAULT_PLATFORM_BRANDING.platformTagline);
     setLogoUrl(DEFAULT_PLATFORM_BRANDING.logoUrl);
     setHideOpenSourceInfo(DEFAULT_PLATFORM_BRANDING.hideOpenSourceInfo);
+    setBuildkitImage(DEFAULT_PLATFORM_BRANDING.buildkitImage);
   }
 
   function handleSave() {
@@ -86,6 +90,7 @@ function PlatformGlobalConfigForm({
       platformTagline: trimmedTagline,
       logoUrl: trimmedLogoUrl,
       hideOpenSourceInfo,
+      buildkitImage: trimmedBuildkitImage,
     });
   }
 
@@ -163,6 +168,20 @@ function PlatformGlobalConfigForm({
                 </div>
               </div>
             </div>
+          </div>
+        </SectionCard>
+
+        <SectionCard title="镜像构建">
+          <div className="grid gap-4 p-5">
+            <Field
+              label="BuildKit 镜像"
+              value={buildkitImage}
+              maxLength={512}
+              placeholder="192.168.103.162:8088/rayflow/buildkit:buildx-stable-1"
+              hint="用于 docker buildx 启动 BuildKit。留空时使用 buildx 默认的 moby/buildkit:buildx-stable-1；生产机器无法访问 Docker Hub 时建议配置内网镜像。"
+              disabled={loading}
+              onChange={(event) => setBuildkitImage(event.target.value)}
+            />
           </div>
         </SectionCard>
 

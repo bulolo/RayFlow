@@ -42,6 +42,8 @@ import { cn } from '@/lib/utils';
 import { customFetch } from '@/shared/api/client';
 import { toast } from 'sonner';
 
+const STARROCKS_PREVIEW_LIMIT = 100;
+
 interface StarRocksDeploymentRecord {
   id?: number;
   jobId?: number;
@@ -1212,9 +1214,9 @@ function StarRocksBrowserSection({
       retry: false,
     },
   });
-  const preview = usePreviewStarRocksObject(connectionId, resolvedDatabase, resolvedObject, { catalogName: resolvedCatalog, limit: 100 }, {
+  const preview = usePreviewStarRocksObject(connectionId, resolvedDatabase, resolvedObject, { catalogName: resolvedCatalog, limit: STARROCKS_PREVIEW_LIMIT }, {
     query: {
-      enabled: false,
+      enabled: Boolean(connectionId && resolvedDatabase && resolvedObject && activeDetail === 'preview'),
       retry: false,
     },
   });
@@ -1646,16 +1648,19 @@ function StarRocksBrowserSection({
                 <div className="flex h-10 items-center justify-between gap-3 rounded-lg border border-border-subtle bg-slate-50 px-3">
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-slate-700">数据预览</div>
+                    <div className="mt-0.5 text-[11px] font-medium text-slate-500">
+                      {previewQueried ? `已返回 ${previewRows.length} 条，预览上限 ${STARROCKS_PREVIEW_LIMIT} 条` : `自动读取前 ${STARROCKS_PREVIEW_LIMIT} 条`}
+                    </div>
                   </div>
                   <Button size="sm" className="h-7" variant="primary" disabled={preview.isFetching} onClick={() => void preview.refetch()}>
-                    {preview.isFetching ? '查询中...' : '查询预览'}
+                    {preview.isFetching ? '查询中...' : '刷新预览'}
                   </Button>
                 </div>
                 {previewRows.length ? (
                   <ObjectTable columns={previewColumns} rows={previewRows as Array<Record<string, unknown>>} />
                 ) : (
                   <div className="rounded-lg border border-dashed border-slate-200 px-4 py-10 text-center text-sm font-medium text-slate-400">
-                    {previewQueried ? '查询完成，暂无数据' : '点击「查询预览」读取前 100 行数据'}
+                    {previewQueried ? `查询完成，返回 0 条，预览上限 ${STARROCKS_PREVIEW_LIMIT} 条` : preview.isFetching ? `正在读取前 ${STARROCKS_PREVIEW_LIMIT} 条数据` : `选择对象后自动读取前 ${STARROCKS_PREVIEW_LIMIT} 条数据`}
                   </div>
                 )}
               </div>

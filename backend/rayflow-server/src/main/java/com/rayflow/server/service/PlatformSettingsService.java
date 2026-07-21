@@ -32,6 +32,7 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
         defaults.setPlatformTagline(DEFAULT_PLATFORM_TAGLINE);
         defaults.setLogoUrl("");
         defaults.setHideOpenSourceInfo(false);
+        defaults.setBuildkitImage("");
         save(defaults);
         return defaults;
     }
@@ -43,6 +44,7 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
         settings.setPlatformTagline(requireText(request.getPlatformTagline(), "平台副标题不能为空"));
         settings.setLogoUrl(normalizeLogoUrl(request.getLogoUrl()));
         settings.setHideOpenSourceInfo(Boolean.TRUE.equals(request.getHideOpenSourceInfo()));
+        settings.setBuildkitImage(normalizeBuildkitImage(request.getBuildkitImage()));
         updateById(settings);
         return getSettings();
     }
@@ -60,6 +62,9 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
         if (settings.getHideOpenSourceInfo() == null) {
             settings.setHideOpenSourceInfo(false);
         }
+        if (settings.getBuildkitImage() == null) {
+            settings.setBuildkitImage("");
+        }
     }
 
     private static String requireText(String value, String message) {
@@ -76,6 +81,17 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
         String trimmed = value.trim();
         if (!(trimmed.startsWith("/") || trimmed.startsWith("http://") || trimmed.startsWith("https://"))) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Logo URL 必须以 /、http:// 或 https:// 开头");
+        }
+        return trimmed;
+    }
+
+    private static String normalizeBuildkitImage(String value) {
+        if (!StringUtils.hasText(value)) {
+            return "";
+        }
+        String trimmed = value.trim();
+        if (trimmed.contains(" ") || trimmed.contains("\n") || trimmed.contains("\r") || trimmed.contains("\t")) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "BuildKit 镜像不能包含空白字符");
         }
         return trimmed;
     }

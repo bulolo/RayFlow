@@ -19,4 +19,7 @@ public class PlatformSettingsRequest {
     private String logoUrl;
 
     private Boolean hideOpenSourceInfo;
+
+    @Size(max = 512, message = "BuildKit 镜像不能超过 512 字符")
+    private String buildkitImage;
 }
