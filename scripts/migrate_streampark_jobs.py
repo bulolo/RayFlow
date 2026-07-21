@@ -1095,6 +1095,7 @@ def sql_dependency_names(sql: str) -> list[str]:
     if "paimon" in normalized:
         add("paimon-flink")
         add("paimon-s3")
+        add("flink-shaded-hadoop-2-uber")
     if "mysql-cdc" in normalized:
         add("flink-sql-connector-mysql-cdc")
         add("mysql-connector-java")

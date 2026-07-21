@@ -51,6 +51,7 @@ public class FlinkJobRuntimeService {
     @Transactional(noRollbackFor = BusinessException.class)
     public FlinkJob startJob(Long id) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
+        Long operatorId = tenantAccessService.requireCurrentUser().getId();
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
         if (!PublishStatus.PUBLISHED.value().equals(job.getPublishStatus())) {
             String message = PublishStatus.UNPUBLISHED.value().equals(job.getPublishStatus())
@@ -59,7 +60,7 @@ public class FlinkJobRuntimeService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
         }
         FlinkJobVersion version = flinkJobVersionService.latestVersionRequired(job.getId(), job.getTenantId());
-        return startJob(job, tenantId, version, Map.of());
+        return startJob(job, tenantId, version, Map.of(), operatorId);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
@@ -69,6 +70,11 @@ public class FlinkJobRuntimeService {
 
     @Transactional(noRollbackFor = BusinessException.class)
     public FlinkJob startJobForTenant(Long id, Long tenantId, Map<String, String> variableOverrides) {
+        return startJobForTenant(id, tenantId, variableOverrides, null);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public FlinkJob startJobForTenant(Long id, Long tenantId, Map<String, String> variableOverrides, Long operatorId) {
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
         if (!PublishStatus.PUBLISHED.value().equals(job.getPublishStatus())) {
             String message = PublishStatus.UNPUBLISHED.value().equals(job.getPublishStatus())
@@ -77,14 +83,15 @@ public class FlinkJobRuntimeService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
         }
         FlinkJobVersion version = flinkJobVersionService.latestVersionRequired(job.getId(), tenantId);
-        return startJob(job, tenantId, version, variableOverrides);
+        return startJob(job, tenantId, version, variableOverrides, operatorId);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
     public FlinkJob debugJob(Long id) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
+        Long operatorId = tenantAccessService.requireCurrentUser().getId();
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
-        return startJob(job, tenantId, null, Map.of());
+        return startJob(job, tenantId, null, Map.of(), operatorId);
     }
 
     public void cancelJob(Long id) {
@@ -100,6 +107,7 @@ public class FlinkJobRuntimeService {
     @Transactional(noRollbackFor = BusinessException.class)
     public FlinkJob recoverRuntimeJob(Long id) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
+        Long operatorId = tenantAccessService.requireCurrentUser().getId();
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
         FlinkCluster cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), tenantId);
         if (!FlinkK8sMode.isApplication(cluster)) {
@@ -124,7 +132,7 @@ public class FlinkJobRuntimeService {
                     version == null ? null : version.getId(),
                     version == null ? null : version.getVersionName(),
                     tenantId,
-                    job.getCreatedBy()
+                    operatorId
             );
         }
         flinkJobExecutionService.markRunning(execution, deployment.name());
@@ -144,7 +152,12 @@ public class FlinkJobRuntimeService {
         return flinkJobMapper.selectById(job.getId());
     }
 
-    private FlinkJob startJob(FlinkJob job, Long tenantId, FlinkJobVersion version, Map<String, String> variableOverrides) {
+    private FlinkJob startJob(
+            FlinkJob job,
+            Long tenantId,
+            FlinkJobVersion version,
+            Map<String, String> variableOverrides,
+            Long operatorId) {
         if (FlinkJobStatus.RUNNING.value().equals(job.getStatus())) {
             job = flinkJobStatusSyncService.syncJobStatusForTenant(job, tenantId);
         }
@@ -168,7 +181,7 @@ public class FlinkJobRuntimeService {
                 version == null ? null : version.getId(),
                 version == null ? null : version.getVersionName(),
                 tenantId,
-                job.getCreatedBy()
+                operatorId == null ? job.getCreatedBy() : operatorId
         );
         runtimeJob.setCurrentExecutionId(execution.getId());
         job.setCurrentExecutionId(execution.getId());

@@ -216,7 +216,11 @@ public class SchedulerWorkflowRunner {
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, attempt == 0 ? "INFO" : "WARN", attempt == 0 ? "NODE_SUBMITTING" : "NODE_RETRYING", nodeExecution.getMessage());
 
             try {
-                FlinkJob runtimeJob = flinkJobRuntimeService.startJobForTenant(node.getFlinkJobId(), execution.getTenantId(), workflowVariables);
+                FlinkJob runtimeJob = flinkJobRuntimeService.startJobForTenant(
+                        node.getFlinkJobId(),
+                        execution.getTenantId(),
+                        workflowVariables,
+                        execution.getCreatedBy());
                 nodeExecution.setFlinkRuntimeJobId(runtimeJob.getFlinkJobId());
                 nodeExecution.setMessage("Flink 作业已提交，等待运行终态: " + runtimeJob.getFlinkJobId());
                 nodeExecutionMapper.updateById(nodeExecution);

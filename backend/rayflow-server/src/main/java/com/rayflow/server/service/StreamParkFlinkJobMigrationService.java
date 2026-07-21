@@ -235,6 +235,7 @@ public class StreamParkFlinkJobMigrationService {
         if (normalized.contains("paimon")) {
             names.add(BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE);
             names.add(BuiltinResourceNames.PAIMON_S3_JAR_RESOURCE);
+            names.add(BuiltinResourceNames.FLINK_HADOOP_JAR_RESOURCE);
         }
         addSqlConnectorDependency(normalized, "mysql-cdc", BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE, names);
         if (names.contains(BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE)) {
