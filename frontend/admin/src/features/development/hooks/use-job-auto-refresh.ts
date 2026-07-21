@@ -3,19 +3,22 @@ interface JobLike {
   status?: string;
 }
 
+type RefreshView = 'develop' | 'ops';
+
 export function useJobAutoRefresh(
   jobs: JobLike[],
   refetchJobs: () => Promise<unknown>,
   refetchOpsJobs: () => Promise<unknown>,
+  activeView: RefreshView,
 ) {
   useEffect(() => {
-    const hasRunningJob = jobs.some((job) => job.status === 'RUNNING');
-    if (!hasRunningJob) return;
+    const hasActiveJob = jobs.some((job) => job.status === 'RUNNING' || job.status === 'SUBMITTING');
+    if (!hasActiveJob) return;
 
     const timer = window.setInterval(() => {
-      void Promise.all([refetchJobs(), refetchOpsJobs()]);
-    }, 3000);
+      void (activeView === 'ops' ? refetchOpsJobs() : refetchJobs());
+    }, 10000);
 
     return () => window.clearInterval(timer);
-  }, [jobs, refetchJobs, refetchOpsJobs]);
+  }, [activeView, jobs, refetchJobs, refetchOpsJobs]);
 }

@@ -518,7 +518,7 @@ export function DevelopmentWorkspace({
     setPreviewHeight,
   });
 
-  useJobAutoRefresh(baseJobs, jobs.refetch, opsJobs.refetch);
+  useJobAutoRefresh(baseJobs, jobs.refetch, opsJobs.refetch, viewMode);
 
   const nextDraftSource = { clusterId: firstClusterId, jobId: selectedJob?.id ?? null };
   if (
