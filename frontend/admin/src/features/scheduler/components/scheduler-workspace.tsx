@@ -59,6 +59,10 @@ const RUN_MODE_DRAFT: SchedulerRunRequest['mode'] = 'DRAFT';
 const RUN_MODE_PUBLISHED: SchedulerRunRequest['mode'] = 'PUBLISHED';
 const UNSAVED_DRAFT_MESSAGE = '当前编排有未保存改动，确定要离开吗？';
 
+function isActiveExecutionStatus(status?: string) {
+  return Boolean(status) && !isTerminalExecutionStatus(status);
+}
+
 function draftFingerprint(workflow: Workflow, nodes: WorkflowNode[], edges: WorkflowEdge[]) {
   return JSON.stringify(toDefinitionRequest(workflow, nodes, edges));
 }
@@ -305,6 +309,7 @@ export function SchedulerWorkspace() {
       if (nextWorkflow) {
         setSelectedWorkflow(nextWorkflow);
         setSavedDraftFingerprint(draftFingerprint(nextWorkflow, loadedNodes, loadedEdges));
+        void recoverActiveWorkflowExecution(nextWorkflow);
       }
       loadedDesignerWorkflowIdRef.current = workflowId;
     } catch {
@@ -322,6 +327,29 @@ export function SchedulerWorkspace() {
       }
     }
   }, [replaceSchedulerUrl, setDesignerEdges, setDesignerNodes, showToast]);
+
+  async function recoverActiveWorkflowExecution(workflow: Workflow) {
+    try {
+      const executions = await listSchedulerExecutions({
+        isPager: 1,
+        page: 1,
+        size: 10,
+        workflowId: workflow.id,
+      });
+      const activeExecution = (executions.list ?? []).find((execution) => execution.id && isActiveExecutionStatus(execution.status));
+      if (!activeExecution?.id) return;
+      if (runningExecutionId === activeExecution.id) return;
+      setRunningWorkflowId(workflow.id);
+      setRunningExecutionId(activeExecution.id);
+      setIsRunning(true);
+      setRunLogs((prev) => prev.length ? prev : [
+        `[${formatTime()}] [SYSTEM] 已恢复工作流「${workflow.name}」的运行实例: ${activeExecution.id} | 状态: ${activeExecution.status ?? 'RUNNING'}`,
+      ]);
+      void startWorkflowPolling(workflow, activeExecution.id);
+    } catch (error) {
+      setRunLogs((prev) => [...prev, `[${formatTime()}] [WARNING] ${getErrorMessage(error, '恢复工作流运行状态失败')}`]);
+    }
+  }
 
   useEffect(() => {
     if (!hasUnsavedDraftChanges) return;
@@ -626,18 +654,24 @@ export function SchedulerWorkspace() {
               </Button>
               <div ref={runMenuRef} className="relative">
                 <Button
-                  onClick={() => setRunMenuOpen((open) => !open)}
-                  disabled={isRunning || runWorkflowMutation.isPending}
+                  onClick={() => {
+                    if (isRunning && runningExecutionId) {
+                      void openWorkflowExecutionLogs(selectedWorkflow, runningExecutionId);
+                      return;
+                    }
+                    setRunMenuOpen((open) => !open);
+                  }}
+                  disabled={runWorkflowMutation.isPending}
                   size="sm"
                   className="bg-amber-600 border-amber-700 text-white hover:bg-amber-500 active:scale-95 transition-all disabled:opacity-50"
-                  title="选择运行草稿或发布版本"
+                  title={isRunning && runningExecutionId ? '查看当前运行实例日志' : '选择运行草稿或发布版本'}
                   aria-expanded={runMenuOpen}
                 >
-                  {runWorkflowMutation.isPending ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
-                  {runWorkflowMutation.isPending ? '运行中' : '运行'}
-                  <ChevronDown className="h-3.5 w-3.5" />
+                  {runWorkflowMutation.isPending ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : isRunning ? <Terminal className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {runWorkflowMutation.isPending ? '提交中' : isRunning ? '查看运行' : '运行'}
+                  {!isRunning ? <ChevronDown className="h-3.5 w-3.5" /> : null}
                 </Button>
-                {runMenuOpen ? (
+                {runMenuOpen && !isRunning ? (
                   <div className="absolute right-0 z-50 mt-1 w-44 overflow-hidden rounded-lg border border-border bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.12)]">
                     <button
                       type="button"
