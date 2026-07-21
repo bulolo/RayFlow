@@ -1506,17 +1506,58 @@ def scheduler_node_key(job_name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", job_name.lower()).strip("_")
 
 
-def scheduler_node_layout(job_names: list[str]) -> list[tuple[int, str, int, int]]:
+def scheduler_node_layout(job_names: list[str], edges: list[tuple[str, str]]) -> list[tuple[int, str, int, int]]:
     x_start = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_X_START", "80"))
-    y_start = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_Y_START", "180"))
+    y_start = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_Y_START", "80"))
     x_gap = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_X_GAP", "320"))
-    y_amplitude = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_Y_AMPLITUDE", "90"))
-    y_wave_offsets = [0, y_amplitude, 0, -y_amplitude]
+    y_gap = int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_Y_GAP", "132"))
+    max_rows_per_column = max(1, int(os.getenv("SCHEDULER_WORKFLOW_LAYOUT_MAX_ROWS_PER_COLUMN", "6")))
+
+    job_order = {job_name: index for index, job_name in enumerate(job_names)}
+    job_set = set(job_names)
+    outgoing: dict[str, list[str]] = {job_name: [] for job_name in job_names}
+    indegree: dict[str, int] = {job_name: 0 for job_name in job_names}
+    for from_job, to_job in edges:
+        if from_job not in job_set or to_job not in job_set:
+            continue
+        outgoing[from_job].append(to_job)
+        indegree[to_job] += 1
+
+    levels: dict[str, int] = {}
+    queue = sorted((job_name for job_name in job_names if indegree[job_name] == 0), key=job_order.get)
+    while queue:
+        current = queue.pop(0)
+        current_level = levels.get(current, 0)
+        levels[current] = current_level
+        for downstream in sorted(outgoing[current], key=job_order.get):
+            levels[downstream] = max(levels.get(downstream, 0), current_level + 1)
+            indegree[downstream] -= 1
+            if indegree[downstream] == 0:
+                queue.append(downstream)
+                queue.sort(key=job_order.get)
+
+    if len(levels) < len(job_names):
+        next_level = max(levels.values(), default=0) + 1
+        for job_name in job_names:
+            if job_name not in levels:
+                levels[job_name] = next_level
+                next_level += 1
+
+    grouped: dict[int, list[str]] = {}
+    for job_name in job_names:
+        grouped.setdefault(levels.get(job_name, 0), []).append(job_name)
 
     layout: list[tuple[int, str, int, int]] = []
-    for index, job_name in enumerate(job_names):
-        position_y = max(40, y_start + y_wave_offsets[index % len(y_wave_offsets)])
-        layout.append((index + 1, job_name, x_start + index * x_gap, position_y))
+    node_order = 1
+    x_column = x_start
+    for level in sorted(grouped):
+        level_jobs = sorted(grouped[level], key=job_order.get)
+        chunks = [level_jobs[index:index + max_rows_per_column] for index in range(0, len(level_jobs), max_rows_per_column)]
+        for chunk_index, chunk in enumerate(chunks):
+            for row_index, job_name in enumerate(chunk):
+                layout.append((node_order, job_name, x_column + chunk_index * x_gap, y_start + row_index * y_gap))
+                node_order += 1
+        x_column += max(1, len(chunks)) * x_gap
     return layout
 
 
@@ -1685,7 +1726,7 @@ def build_scheduler_workflow_sql(context: TargetContext, source_tag: str, workfl
         job_names = workflow.job_names
         workflow_cron = normalize_scheduler_cron(workflow.cron)
         missing_check_values = ",".join(f"({sql_literal(name)})" for name in job_names)
-        node_layout = scheduler_node_layout(job_names)
+        node_layout = scheduler_node_layout(job_names, workflow.edges)
         node_values = ",\n      ".join(
             f"({node_order}, {sql_literal(scheduler_node_key(job_name))}, {sql_literal(job_name)}, {position_x}, {position_y})"
             for node_order, job_name, position_x, position_y in node_layout

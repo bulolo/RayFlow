@@ -642,6 +642,7 @@ migrate-streampark-jobs:
 		TARGET_RUNTIME_MODE=BATCH \
 		TARGET_SUBMIT_TYPE=$${TARGET_BATCH_SUBMIT_TYPE:-SQL_GATEWAY} \
 		TARGET_EXECUTION_MODE=$${TARGET_BATCH_EXECUTION_MODE:-standalone} \
+		SCHEDULER_WORKFLOW_ON_CONFLICT=$${SCHEDULER_WORKFLOW_ON_CONFLICT:-update} \
 		REPORT_PATH=tmp/streampark-batch-migration-report.json \
 		DRY_RUN=$${DRY_RUN:-0} \
 		python3 scripts/migrate_streampark_jobs.py
@@ -655,6 +656,7 @@ migrate-streampark-jobs:
 		TARGET_RUNTIME_MODE=STREAMING \
 		TARGET_SUBMIT_TYPE=$${TARGET_STREAM_SUBMIT_TYPE:-K8S_APPLICATION} \
 		TARGET_EXECUTION_MODE=$${TARGET_STREAM_EXECUTION_MODE:-k8s-application} \
+		SCHEDULER_WORKFLOW_ON_CONFLICT=$${SCHEDULER_WORKFLOW_ON_CONFLICT:-update} \
 		REPORT_PATH=tmp/streampark-stream-migration-report.json \
 		DRY_RUN=$${DRY_RUN:-0} \
 		python3 scripts/migrate_streampark_jobs.py
