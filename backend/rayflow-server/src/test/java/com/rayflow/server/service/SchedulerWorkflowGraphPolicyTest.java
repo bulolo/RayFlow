@@ -62,9 +62,14 @@ class SchedulerWorkflowGraphPolicyTest {
                 List.of(edge("upstream", "downstream", EDGE_STRATEGY_WAIT_ENDED)),
                 Map.of("upstream", execution(EXECUTION_STATUS_FAILED))));
 
-        assertTrue(policy.dependenciesSatisfied(
+        assertFalse(policy.dependenciesSatisfied(
                 "downstream",
                 List.of(edge("upstream", "downstream", null)),
+                Map.of("upstream", execution(EXECUTION_STATUS_SKIPPED))));
+
+        assertTrue(policy.dependenciesSatisfied(
+                "downstream",
+                List.of(edge("upstream", "downstream", EDGE_STRATEGY_WAIT_ENDED)),
                 Map.of("upstream", execution(EXECUTION_STATUS_SKIPPED))));
     }
 

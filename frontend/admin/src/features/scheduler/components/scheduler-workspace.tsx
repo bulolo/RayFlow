@@ -418,7 +418,7 @@ export function SchedulerWorkspace() {
     if (!saved) return;
     setNodeConfigModalOpen(false);
     setNodeToConfig(null);
-    showToast(`已保存节点「${nodeToConfig.jobName}」的运行策略`);
+    showToast(`已保存节点「${nodeToConfig.jobName}」的运行策略；定时调度和运行发布版本需重新发布后生效`);
   }
 
   async function submitWorkflowRun(workflow: Workflow, mode: SchedulerRunRequest['mode']) {

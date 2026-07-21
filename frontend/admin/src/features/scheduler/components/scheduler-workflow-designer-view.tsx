@@ -384,7 +384,7 @@ export function WorkflowDesignerView({
                       <foreignObject x={(startX + endX) / 2 - 62} y={(startY + endY) / 2 - 14} width="124" height="28" className="overflow-visible">
                         <div className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-border bg-white px-2 py-1 shadow-sm transition-colors select-none">
                           <button onClick={(event) => !isRunning && onToggleEdgeStrategy(event, edge)} disabled={isRunning} className={`text-xs font-bold disabled:opacity-75 ${edge.strategy === 'WAIT_SUCCESS' ? 'text-emerald-600' : edge.strategy === 'WAIT_FAILED' ? 'text-rose-600' : 'text-blue-600'}`} title="点击切换依赖执行策略">
-                            {edge.strategy === 'WAIT_SUCCESS' ? '成功触发' : edge.strategy === 'WAIT_FAILED' ? '失败触发' : '忽略失败'}
+                            {edge.strategy === 'WAIT_SUCCESS' ? '成功触发' : edge.strategy === 'WAIT_FAILED' ? '失败触发' : '结束触发'}
                           </button>
                           <div className="h-3 w-px bg-border" />
                           <button onClick={(event) => { event.stopPropagation(); onDeleteEdge(edge); }} disabled={isRunning} className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30" title="断开此依赖线">
