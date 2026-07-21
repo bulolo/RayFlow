@@ -150,6 +150,7 @@ export function VersionsPanel({
     imageUri?: string;
     log: string;
     status?: string;
+    versionId?: number;
     versionName?: string;
     versionNo?: number;
   } | null>(null);
@@ -170,6 +171,20 @@ export function VersionsPanel({
   });
   const retryImageBuild = useRetryFlinkJobVersionImageBuild();
   const rows = versions.data ?? [];
+  const liveImageLogVersion = imageLogDialog?.versionId
+    ? rows.find((version) => version.id === imageLogDialog.versionId)
+    : null;
+  const imageLogDialogView = liveImageLogVersion
+    ? {
+      ...imageLogDialog,
+      digest: liveImageLogVersion.imageDigest,
+      imageUri: liveImageLogVersion.imageUri,
+      log: liveImageLogVersion.imagePublishLog || imageLogDialog?.log || '',
+      status: liveImageLogVersion.imagePublishStatus,
+      versionName: liveImageLogVersion.versionName,
+      versionNo: liveImageLogVersion.versionNo,
+    }
+    : imageLogDialog;
   const versionRetention = systemDefaults.data?.jobVersionRetention ?? 5;
   const publishesImage = isK8sApplicationJob(draft);
 
@@ -303,11 +318,12 @@ export function VersionsPanel({
                         imageUri: version.imageUri,
                         log: version.imagePublishLog || '',
                         status: version.imagePublishStatus,
+                        versionId: version.id,
                         versionName: version.versionName,
                         versionNo: version.versionNo,
                       })}
                     >
-                      查看构建日志
+                      {version.imagePublishStatus === 'BUILDING' ? '查看实时日志' : '查看构建日志'}
                     </Button>
                   ) : null}
                   {version.imagePublishStatus === 'FAILED' ? (
@@ -364,8 +380,8 @@ export function VersionsPanel({
       onOpenChange={(open) => {
         if (!open) setImageLogDialog(null);
       }}
-      title={imageLogDialog?.versionName || imageLogDialog?.versionNo ? `镜像构建日志 · ${imageLogDialog.versionName ?? `V${imageLogDialog.versionNo}`}` : '镜像构建日志'}
-      titleExtra={imageLogDialog?.status ? <Badge tone="success">{imageLogDialog.status}</Badge> : null}
+      title={imageLogDialogView?.versionName || imageLogDialogView?.versionNo ? `镜像构建日志 · ${imageLogDialogView.versionName ?? `V${imageLogDialogView.versionNo}`}` : '镜像构建日志'}
+      titleExtra={imageLogDialogView?.status ? <Badge tone={imageLogDialogView.status === 'FAILED' ? 'danger' : imageLogDialogView.status === 'BUILDING' ? 'warning' : 'success'}>{imageLogDialogView.status}</Badge> : null}
       showSubmit={false}
       cancelLabel="关闭"
       size="xl"
@@ -374,11 +390,11 @@ export function VersionsPanel({
     >
       <div className="flex h-full min-h-0 flex-col">
         <div className="shrink-0 space-y-2 border-b border-border-subtle bg-slate-50/80 p-4 text-xs">
-          <InfoRow label="镜像地址" value={imageLogDialog?.imageUri || '-'} />
-          <InfoRow label="镜像摘要" value={imageLogDialog?.digest || '-'} />
+          <InfoRow label="镜像地址" value={imageLogDialogView?.imageUri || '-'} />
+          <InfoRow label="镜像摘要" value={imageLogDialogView?.digest || '-'} />
         </div>
         <pre className="min-h-0 flex-1 overflow-auto bg-slate-950 px-4 py-3 font-mono text-[11px] leading-5 text-slate-100">
-          {imageLogDialog?.log || '暂无构建日志'}
+          {imageLogDialogView?.log || '暂无构建日志'}
         </pre>
       </div>
     </Modal>

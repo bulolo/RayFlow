@@ -77,6 +77,7 @@ public class ImageBuildTaskPoller {
         String workerStatus = status.getStatus();
 
         if (!"SUCCEEDED".equals(workerStatus) && !"FAILED".equals(workerStatus)) {
+            syncRunningLog(version, status);
             if (isTimedOut(version)) {
                 markFailed(version, "镜像构建超过 " + imagePublishProperties.timeoutSeconds() + " 秒，请检查 Worker 日志后重试");
             }
@@ -104,6 +105,15 @@ public class ImageBuildTaskPoller {
         if (log == null) return null;
         int maxLen = 12_000;
         return log.length() > maxLen ? log.substring(log.length() - maxLen) : log;
+    }
+
+    private void syncRunningLog(FlinkJobVersion version, ImageBuildWorkerClient.WorkerTaskResponse status) {
+        String log = truncateLog(status.getLog());
+        if (!StringUtils.hasText(log)) {
+            return;
+        }
+        version.setImagePublishLog(log);
+        flinkJobVersionMapper.updateById(version);
     }
 
     private boolean isTimedOut(FlinkJobVersion version) {
