@@ -44,8 +44,8 @@ export function useSchedulerWorkflowState({
   const [workflowStatusFilter, setWorkflowStatusFilter] = useState<WorkflowStatusFilter>('all');
   const [workflowExecutionFilter, setWorkflowExecutionFilter] = useState<WorkflowExecutionFilter>('all');
   const [workflowAlertFilter, setWorkflowAlertFilter] = useState<WorkflowAlertFilter>('all');
-  const [workflowSortField, setWorkflowSortField] = useState<WorkflowSortField>('lastRunTime');
-  const [workflowSortOrder, setWorkflowSortOrder] = useState<WorkflowSortOrder>('desc');
+  const [workflowSortField, setWorkflowSortField] = useState<WorkflowSortField>('name');
+  const [workflowSortOrder, setWorkflowSortOrder] = useState<WorkflowSortOrder>('asc');
   const [workflowToConfig, setWorkflowToConfig] = useState<Workflow | null>(null);
   const [workflowToDelete, setWorkflowToDelete] = useState<Workflow | null>(null);
   const workflowsQuery = useListSchedulerWorkflows({

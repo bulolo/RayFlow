@@ -261,6 +261,7 @@ export function SchedulerWorkspace() {
   }, [pathname, router, searchParams]);
 
   const resetDesignerState = useCallback(() => {
+    pollTokenRef.current += 1;
     loadingDesignerWorkflowIdRef.current = null;
     loadedDesignerWorkflowIdRef.current = null;
     setViewMode('workflows');
@@ -270,8 +271,11 @@ export function SchedulerWorkspace() {
     setConnectingFromId(null);
     setSavedDraftFingerprint(null);
     setIsRunning(false);
+    setRunningWorkflowId(null);
+    setRunningExecutionId(null);
     setRunConsoleOpen(false);
-  }, [setConnectingFromId, setDesignerEdges, setDesignerNodes, setIsRunning, setRunConsoleOpen]);
+    setRunLogs([]);
+  }, [setConnectingFromId, setDesignerEdges, setDesignerNodes, setIsRunning, setRunConsoleOpen, setRunLogs]);
 
   const confirmDiscardUnsavedDraft = useCallback(() => {
     return !hasUnsavedDraftChanges || window.confirm(UNSAVED_DRAFT_MESSAGE);
@@ -287,12 +291,18 @@ export function SchedulerWorkspace() {
     if (workflowId <= 0) return;
 
     loadingDesignerWorkflowIdRef.current = workflowId;
+    pollTokenRef.current += 1;
     if (syncUrl) replaceSchedulerUrl('designer', workflowId);
     if (initialWorkflow) setSelectedWorkflow(initialWorkflow);
     setViewMode('designer');
     setDesignerNodes([]);
     setDesignerEdges([]);
     setSavedDraftFingerprint(null);
+    setIsRunning(false);
+    setRunningWorkflowId(null);
+    setRunningExecutionId(null);
+    setRunConsoleOpen(false);
+    setRunLogs([]);
 
     try {
       const definition = await getSchedulerWorkflowDefinition(workflowId);
@@ -305,9 +315,9 @@ export function SchedulerWorkspace() {
       if (nextWorkflow) {
         setSelectedWorkflow(nextWorkflow);
         setSavedDraftFingerprint(draftFingerprint(nextWorkflow, loadedNodes, loadedEdges));
-        void recoverActiveWorkflowExecution(nextWorkflow);
       }
       loadedDesignerWorkflowIdRef.current = workflowId;
+      if (nextWorkflow) void recoverActiveWorkflowExecution(nextWorkflow);
     } catch {
       if (loadingDesignerWorkflowIdRef.current !== workflowId) return;
       showToast('加载工作流编排失败');
@@ -317,6 +327,11 @@ export function SchedulerWorkspace() {
       setViewMode('workflows');
       setDesignerNodes([]);
       setDesignerEdges([]);
+      setIsRunning(false);
+      setRunningWorkflowId(null);
+      setRunningExecutionId(null);
+      setRunConsoleOpen(false);
+      setRunLogs([]);
     } finally {
       if (loadingDesignerWorkflowIdRef.current === workflowId) {
         loadingDesignerWorkflowIdRef.current = null;
@@ -333,6 +348,7 @@ export function SchedulerWorkspace() {
         status: 'RUNNING',
         workflowId: workflow.id,
       });
+      if (loadedDesignerWorkflowIdRef.current !== workflow.id || loadingDesignerWorkflowIdRef.current !== null) return;
       const activeExecution = (executions.list ?? []).find((execution) => execution.id);
       if (!activeExecution?.id) return;
       setRunningWorkflowId(workflow.id);
@@ -343,6 +359,7 @@ export function SchedulerWorkspace() {
         listSchedulerNodeExecutions(activeExecution.id),
         listSchedulerExecutionLogs(activeExecution.id),
       ]);
+      if (loadedDesignerWorkflowIdRef.current !== workflow.id || loadingDesignerWorkflowIdRef.current !== null) return;
       setRunLogs([
         `[${formatTime()}] [SYSTEM] 已恢复工作流「${workflow.name}」的运行实例: ${activeExecution.id} | 状态: ${activeExecution.status ?? 'RUNNING'}`,
         ...formatExecutionLogs(workflow, logRows),
