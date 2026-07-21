@@ -342,6 +342,7 @@ export function SchedulerWorkspace() {
       setRunningWorkflowId(workflow.id);
       setRunningExecutionId(activeExecution.id);
       setIsRunning(true);
+      setRunConsoleOpen(true);
       setRunLogs((prev) => prev.length ? prev : [
         `[${formatTime()}] [SYSTEM] 已恢复工作流「${workflow.name}」的运行实例: ${activeExecution.id} | 状态: ${activeExecution.status ?? 'RUNNING'}`,
       ]);
