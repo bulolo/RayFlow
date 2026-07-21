@@ -103,7 +103,7 @@ rayflow:
       interval-seconds: ${RAYFLOW_FLINK_WATCHER_INTERVAL_SECONDS:5}
     k8s-cleanup:
       finished-retention-seconds: ${RAYFLOW_FLINK_K8S_FINISHED_RETENTION_SECONDS:300}
-      failed-retention-seconds: ${RAYFLOW_FLINK_K8S_FAILED_RETENTION_SECONDS:1800}
+      failed-retention-seconds: ${RAYFLOW_FLINK_K8S_FAILED_RETENTION_SECONDS:300}
       canceled-retention-seconds: ${RAYFLOW_FLINK_K8S_CANCELED_RETENTION_SECONDS:60}
       initial-delay-ms: ${RAYFLOW_FLINK_K8S_CLEANUP_INITIAL_DELAY_MS:15000}
       scan-interval-ms: ${RAYFLOW_FLINK_K8S_CLEANUP_SCAN_INTERVAL_MS:10000}
