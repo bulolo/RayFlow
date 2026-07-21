@@ -59,10 +59,6 @@ const RUN_MODE_DRAFT: SchedulerRunRequest['mode'] = 'DRAFT';
 const RUN_MODE_PUBLISHED: SchedulerRunRequest['mode'] = 'PUBLISHED';
 const UNSAVED_DRAFT_MESSAGE = '当前编排有未保存改动，确定要离开吗？';
 
-function isActiveExecutionStatus(status?: string) {
-  return Boolean(status) && !isTerminalExecutionStatus(status);
-}
-
 function draftFingerprint(workflow: Workflow, nodes: WorkflowNode[], edges: WorkflowEdge[]) {
   return JSON.stringify(toDefinitionRequest(workflow, nodes, edges));
 }
@@ -333,19 +329,35 @@ export function SchedulerWorkspace() {
       const executions = await listSchedulerExecutions({
         isPager: 1,
         page: 1,
-        size: 10,
+        size: 1,
+        status: 'RUNNING',
         workflowId: workflow.id,
       });
-      const activeExecution = (executions.list ?? []).find((execution) => execution.id && isActiveExecutionStatus(execution.status));
+      const activeExecution = (executions.list ?? []).find((execution) => execution.id);
       if (!activeExecution?.id) return;
-      if (runningExecutionId === activeExecution.id) return;
       setRunningWorkflowId(workflow.id);
       setRunningExecutionId(activeExecution.id);
       setIsRunning(true);
       setRunConsoleOpen(true);
-      setRunLogs((prev) => prev.length ? prev : [
-        `[${formatTime()}] [SYSTEM] 已恢复工作流「${workflow.name}」的运行实例: ${activeExecution.id} | 状态: ${activeExecution.status ?? 'RUNNING'}`,
+      const [nodeRows, logRows] = await Promise.all([
+        listSchedulerNodeExecutions(activeExecution.id),
+        listSchedulerExecutionLogs(activeExecution.id),
       ]);
+      setRunLogs([
+        `[${formatTime()}] [SYSTEM] 已恢复工作流「${workflow.name}」的运行实例: ${activeExecution.id} | 状态: ${activeExecution.status ?? 'RUNNING'}`,
+        ...formatExecutionLogs(workflow, logRows),
+      ]);
+      setDesignerNodes((prev) =>
+        prev.map((node) => {
+          const nodeExecution = nodeRows.find((item) => item.nodeKey === node.id);
+          if (!nodeExecution) return node;
+          return {
+            ...node,
+            status: (nodeExecution.status ?? 'PENDING') as WorkflowNode['status'],
+            duration: formatBackendUtcDuration(nodeExecution.startedAt, nodeExecution.finishedAt),
+          };
+        }),
+      );
       void startWorkflowPolling(workflow, activeExecution.id);
     } catch (error) {
       setRunLogs((prev) => [...prev, `[${formatTime()}] [WARNING] ${getErrorMessage(error, '恢复工作流运行状态失败')}`]);
