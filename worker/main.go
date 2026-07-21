@@ -75,6 +75,7 @@ var tasks sync.Map // taskId -> *TaskStatus
 var buildSlots = make(chan struct{}, positiveEnvInt("WORKER_BUILD_CONCURRENCY", 1))
 var queuedBuilds atomic.Int64
 var dockerAuthMu sync.Mutex
+var dockerdMu sync.Mutex
 
 func positiveEnvInt(name string, fallback int) int {
 	if parsed, err := strconv.Atoi(strings.TrimSpace(os.Getenv(name))); err == nil && parsed > 0 {
@@ -89,6 +90,21 @@ func normalizeImageRef(value string) string {
 		return ""
 	}
 	return trimmed
+}
+
+func registryAuthorityFromImageRef(imageRef string) string {
+	normalized := normalizeImageRef(imageRef)
+	if normalized == "" {
+		return ""
+	}
+	firstPart := normalized
+	if slash := strings.Index(firstPart, "/"); slash >= 0 {
+		firstPart = firstPart[:slash]
+	}
+	if strings.Contains(firstPart, ".") || strings.Contains(firstPart, ":") || firstPart == "localhost" {
+		return firstPart
+	}
+	return ""
 }
 
 func tryQueueBuild(req BuildRequest, task *TaskStatus) (queued bool, duplicate bool) {
@@ -440,6 +456,12 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 	if buildkitImage == "" {
 		buildkitImage = normalizeImageRef(os.Getenv("WORKER_BUILDKIT_IMAGE"))
 	}
+	if buildkitRegistry := registryAuthorityFromImageRef(buildkitImage); buildkitRegistry != "" {
+		if err := ensureDockerdInsecureRegistry(workDir, buildkitRegistry, appendLog); err != nil {
+			fail(task, &logBuf, "failed to configure Docker daemon insecure registry: "+err.Error())
+			return
+		}
+	}
 	builderName := "rayflow-worker-builder"
 
 	if req.InsecureRegistry {
@@ -732,6 +754,84 @@ func validRegistryAuthority(value string) bool {
 		return false
 	}
 	return true
+}
+
+func ensureDockerdInsecureRegistry(workDir, registry string, appendLog func(string)) error {
+	if !validRegistryAuthority(registry) {
+		return fmt.Errorf("invalid registry authority: %s", registry)
+	}
+	dockerdMu.Lock()
+	defer dockerdMu.Unlock()
+
+	configured, err := dockerDaemonHasInsecureRegistry(workDir, registry)
+	if err == nil && configured {
+		return nil
+	}
+
+	appendLog("[worker] configuring Docker daemon insecure registry: " + registry)
+	if err := restartDockerdWithInsecureRegistry(workDir, registry); err != nil {
+		return err
+	}
+	configured, err = dockerDaemonHasInsecureRegistry(workDir, registry)
+	if err != nil {
+		return err
+	}
+	if !configured {
+		return fmt.Errorf("Docker daemon restarted but registry is not listed as insecure: %s", registry)
+	}
+	appendLog("[worker] Docker daemon accepts insecure registry: " + registry)
+	return nil
+}
+
+func dockerDaemonHasInsecureRegistry(workDir, registry string) (bool, error) {
+	out, err := runCmd(workDir, "docker", "info")
+	if err != nil {
+		return false, err
+	}
+	return strings.Contains(out, registry), nil
+}
+
+func restartDockerdWithInsecureRegistry(workDir, registry string) error {
+	_, _ = runCmd(workDir, "sh", "-lc", "pidof dockerd >/dev/null 2>&1 && kill $(pidof dockerd) || true")
+	for i := 0; i < 30; i++ {
+		if _, err := runCmd(workDir, "docker", "info"); err != nil {
+			break
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+
+	logPath := filepath.Join(os.TempDir(), "rayflow-worker-dockerd.log")
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+	if err != nil {
+		return fmt.Errorf("open dockerd log: %w", err)
+	}
+	cmd := exec.Command(
+		"dockerd-entrypoint.sh",
+		"dockerd",
+		"--host=unix:///var/run/docker.sock",
+		"--insecure-registry="+registry,
+	)
+	cmd.Stdout = logFile
+	cmd.Stderr = logFile
+	if err := cmd.Start(); err != nil {
+		_ = logFile.Close()
+		return fmt.Errorf("start dockerd: %w", err)
+	}
+	go func() {
+		_ = cmd.Wait()
+		_ = logFile.Close()
+	}()
+
+	var lastErr error
+	for i := 0; i < 60; i++ {
+		if _, err := runCmd(workDir, "docker", "info"); err == nil {
+			return nil
+		} else {
+			lastErr = err
+		}
+		time.Sleep(time.Second)
+	}
+	return fmt.Errorf("dockerd did not become ready: %v", lastErr)
 }
 
 func pruneBuilderCache(workDir, builderName string) {

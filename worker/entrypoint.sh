@@ -4,11 +4,22 @@ set -e
 build_dockerd_args() {
   DOCKERD_ARGS="--host=unix:///var/run/docker.sock"
 
+  add_insecure_registry() {
+    REGISTRY="$1"
+    if [ -z "$REGISTRY" ]; then
+      return
+    fi
+    case " $DOCKERD_ARGS " in
+      *" --insecure-registry=$REGISTRY "*) ;;
+      *) DOCKERD_ARGS="$DOCKERD_ARGS --insecure-registry=$REGISTRY" ;;
+    esac
+  }
+
   if [ -n "${WORKER_BUILDKIT_IMAGE:-}" ]; then
     BUILDKIT_REGISTRY="${WORKER_BUILDKIT_IMAGE%%/*}"
     case "$BUILDKIT_REGISTRY" in
       *.*|*:*)
-        DOCKERD_ARGS="$DOCKERD_ARGS --insecure-registry=$BUILDKIT_REGISTRY"
+        add_insecure_registry "$BUILDKIT_REGISTRY"
         ;;
     esac
   fi
