@@ -2,6 +2,7 @@ package com.rayflow.server.service;
 
 import com.rayflow.server.model.entity.SchedulerExecution;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
+import com.rayflow.server.model.entity.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -32,6 +33,7 @@ public class SchedulerWorkflowAlertService {
     private static final DateTimeFormatter ALERT_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final NotificationChannelService notificationChannelService;
+    private final UserService userService;
 
     public void notifyTerminalStatus(SchedulerWorkflow workflow, SchedulerExecution execution) {
         if (workflow == null || execution == null || workflow.getAlertChannelId() == null) {
@@ -55,9 +57,10 @@ public class SchedulerWorkflowAlertService {
             return;
         }
         String content = String.format(
-                "工作流名称: %s\n工作流 ID: %d\n触发类型: 定时调度\n状态: 失败\n失败原因: %s",
+                "工作流名称: %s\n工作流 ID: %d\n触发类型: 定时调度\n触发人: %s\n状态: 失败\n失败原因: %s",
                 workflow.getWorkflowName(),
                 workflow.getId(),
+                actorName(workflow.getCreatedBy()),
                 StringUtils.hasText(message) ? message : "未知错误");
         send(workflow, "[RayFlow] 工作流触发失败告警", content);
     }
@@ -106,18 +109,36 @@ public class SchedulerWorkflowAlertService {
                 .collect(Collectors.toSet());
     }
 
-    private static String buildContent(SchedulerWorkflow workflow, SchedulerExecution execution) {
+    private String buildContent(SchedulerWorkflow workflow, SchedulerExecution execution) {
         return String.format(
-                "工作流名称: %s\n工作流 ID: %d\n运行实例 ID: %d\n触发类型: %s\n状态: %s\n开始时间: %s\n结束时间: %s\n运行耗时: %s\n执行结果: %s",
+                "工作流名称: %s\n工作流 ID: %d\n运行实例 ID: %d\n触发类型: %s\n触发人: %s\n状态: %s\n开始时间: %s\n结束时间: %s\n运行耗时: %s\n执行结果: %s",
                 workflow.getWorkflowName(),
                 workflow.getId(),
                 execution.getId(),
                 triggerLabel(execution.getTriggerType()),
+                actorName(execution.getCreatedBy()),
                 statusLabel(execution.getStatus()),
                 formatTime(execution.getStartedAt()),
                 formatTime(execution.getFinishedAt()),
                 formatDuration(execution.getStartedAt(), execution.getFinishedAt()),
                 resultMessage(execution.getStatus(), execution.getMessage()));
+    }
+
+    private String actorName(Long userId) {
+        if (userId == null) {
+            return "未知";
+        }
+        User user = userService.getById(userId);
+        if (user == null) {
+            return "用户 #" + userId;
+        }
+        if (StringUtils.hasText(user.getNickname())) {
+            return user.getNickname();
+        }
+        if (StringUtils.hasText(user.getUsername())) {
+            return user.getUsername();
+        }
+        return "用户 #" + userId;
     }
 
     private static String resultMessage(String status, String message) {
