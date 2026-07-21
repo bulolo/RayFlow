@@ -1,6 +1,8 @@
 package com.rayflow.server.service;
 
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.FlinkJobExecution;
+import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.FlinkJobStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,18 +20,30 @@ import java.util.stream.Collectors;
 public class FlinkJobAlertService {
 
     private final NotificationChannelService notificationChannelService;
+    private final FlinkJobExecutionService flinkJobExecutionService;
+    private final UserService userService;
 
     public void notifyStatusChange(FlinkJob job, String previousStatus, String currentStatus, String flinkJobId) {
-        notifyStatusChange(job, previousStatus, currentStatus, flinkJobId, null);
+        notifyStatusChange(job, previousStatus, currentStatus, flinkJobId, null, null);
     }
 
     public void notifyStatusChange(FlinkJob job, String previousStatus, String currentStatus, String flinkJobId, String errorLog) {
+        notifyStatusChange(job, previousStatus, currentStatus, flinkJobId, errorLog, null);
+    }
+
+    public void notifyStatusChange(
+            FlinkJob job,
+            String previousStatus,
+            String currentStatus,
+            String flinkJobId,
+            String errorLog,
+            Long operatorUserId) {
         if (job == null || !isAlertStatus(currentStatus)) {
             return;
         }
         String eventName = eventName(currentStatus);
         String title = String.format("[RayFlow] Flink 作业%s", eventName);
-        String content = buildContent(job, previousStatus, currentStatus, flinkJobId, errorLog);
+        String content = buildContent(job, previousStatus, currentStatus, flinkJobId, errorLog, actorName(resolveActorUserId(job, operatorUserId)));
 
         if (job.getAlertChannelId() != null) {
             if (!rules(job).contains(normalize(currentStatus))) {
@@ -78,16 +92,24 @@ public class FlinkJobAlertService {
         return "状态变更通知";
     }
 
-    private static String buildContent(FlinkJob job, String previousStatus, String currentStatus, String flinkJobId, String errorLog) {
+    private String buildContent(
+            FlinkJob job,
+            String previousStatus,
+            String currentStatus,
+            String flinkJobId,
+            String errorLog,
+            String actorName) {
         String content = String.format(
                 "作业名称: %s\n" +
                 "作业 ID: %d\n" +
                 "Flink Job ID: %s\n" +
+                "操作人: %s\n" +
                 "原状态: %s\n" +
                 "新状态: %s",
                 job.getJobName(),
                 job.getId(),
                 StringUtils.hasText(flinkJobId) ? flinkJobId : "未知",
+                actorName,
                 StringUtils.hasText(previousStatus) ? previousStatus : "未知",
                 currentStatus
         );
@@ -95,6 +117,36 @@ public class FlinkJobAlertService {
             content += "\n错误信息: " + abbreviate(errorLog.trim(), 1200);
         }
         return content;
+    }
+
+    private Long resolveActorUserId(FlinkJob job, Long operatorUserId) {
+        if (operatorUserId != null) {
+            return operatorUserId;
+        }
+        if (job != null && job.getCurrentExecutionId() != null) {
+            FlinkJobExecution execution = flinkJobExecutionService.getById(job.getCurrentExecutionId());
+            if (execution != null && execution.getCreatedBy() != null) {
+                return execution.getCreatedBy();
+            }
+        }
+        return job == null ? null : job.getCreatedBy();
+    }
+
+    private String actorName(Long userId) {
+        if (userId == null) {
+            return "未知";
+        }
+        User user = userService.getById(userId);
+        if (user == null) {
+            return "用户 #" + userId;
+        }
+        if (StringUtils.hasText(user.getNickname())) {
+            return user.getNickname();
+        }
+        if (StringUtils.hasText(user.getUsername())) {
+            return user.getUsername();
+        }
+        return "用户 #" + userId;
     }
 
     private static String normalize(String value) {

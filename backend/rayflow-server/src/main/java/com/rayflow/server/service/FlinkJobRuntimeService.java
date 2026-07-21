@@ -95,13 +95,14 @@ public class FlinkJobRuntimeService {
     }
 
     public void cancelJob(Long id) {
+        Long operatorId = tenantAccessService.requireCurrentUser().getId();
         FlinkJob job = getRequired(id);
-        cancelJob(job, tenantAccessService.requireCurrentTenantId());
+        cancelJob(job, tenantAccessService.requireCurrentTenantId(), operatorId);
     }
 
     public void cancelJobForTenant(Long id, Long tenantId) {
         FlinkJob job = getRequiredForTenant(id, tenantId);
-        cancelJob(job, tenantId);
+        cancelJob(job, tenantId, null);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
@@ -262,7 +263,7 @@ public class FlinkJobRuntimeService {
         }
     }
 
-    private void cancelJob(FlinkJob job, Long tenantId) {
+    private void cancelJob(FlinkJob job, Long tenantId, Long operatorId) {
         if (!StringUtils.hasText(job.getFlinkJobId())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink Job ID 为空，无法取消运行作业");
         }
@@ -288,7 +289,7 @@ public class FlinkJobRuntimeService {
         job.setFlinkJobId(null);
         flinkJobExecutionService.syncCanceled(job.getCurrentExecutionId());
         updateJobRuntimeState(job, true);
-        flinkJobAlertService.notifyStatusChange(job, previousStatus, FlinkJobStatus.CANCELED.value(), canceledFlinkJobId);
+        flinkJobAlertService.notifyStatusChange(job, previousStatus, FlinkJobStatus.CANCELED.value(), canceledFlinkJobId, null, operatorId);
         log.info("Job canceled: id={}, flinkJobId={}", job.getId(), canceledFlinkJobId);
     }
 
