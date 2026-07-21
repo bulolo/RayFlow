@@ -5,7 +5,6 @@ import { Activity, BookOpen, Camera, Check, CheckSquare, Copy, Download, Externa
 import {
   type FlinkJobResponse,
   type FlinkRuntimeResponse,
-  useGetFlinkK8sDiagnostics,
   useListNotificationChannels,
   useMigrateStreamParkJob,
 } from '@/shared/api';
@@ -151,19 +150,6 @@ function actionTooltip(base: string, enabled: boolean, reason: string) {
 }
 
 function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
-  const hasToken = useAuthStore((state) => state.authenticated);
-  const enabled = hasToken && Boolean(job.id && job.flinkJobId) && isK8sApplicationJob(job);
-  const diagnostics = useGetFlinkK8sDiagnostics(
-    job.id ?? 0,
-    {},
-    {
-      query: {
-        enabled,
-        refetchInterval: isActiveJobStatus(job.status) ? 8000 : false,
-        retry: false,
-      },
-    },
-  );
   if (!isK8sApplicationJob(job)) {
     return <span className="text-xs font-semibold text-slate-300 select-none">-</span>;
   }
@@ -175,126 +161,22 @@ function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
       </span>
     );
   }
-  if (diagnostics.isLoading || diagnostics.isFetching) {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-md border border-blue-100 bg-blue-50/20 px-2 py-1 text-[10px] font-bold text-blue-500 shadow-sm select-none">
-        <Loader2 className="h-3 w-3 animate-spin text-blue-500" />
-        K8s 同步中
-      </span>
-    );
-  }
-  if (diagnostics.isError) {
-    return (
-      <Tooltip content="K8s 诊断读取失败，请检查运行时权限或执行记录。" side="top">
-        <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700 shadow-sm cursor-help select-none">
-          <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
-          K8s 诊断失败
-        </span>
-      </Tooltip>
-    );
-  }
-  const data = diagnostics.data;
-  const pods = data?.pods ?? [];
-  const readyPods = pods.filter((pod) => pod.ready).length;
-  const restarts = pods.reduce((sum, pod) => sum + (pod.restartCount ?? 0), 0);
-  const latestWarning = (data?.events ?? []).find((event) => event.type === 'Warning');
-  const status = data?.operatorStatus || data?.jobState || 'UNKNOWN';
-
-  // Determine styling based on status and health
-  const normalized = status.toUpperCase();
-  let tone: 'success' | 'info' | 'warning' | 'danger' | 'neutral' = 'neutral';
-  let dotClass = 'bg-slate-400';
-
-  if (
-    normalized.includes('FAIL') ||
-    normalized.includes('ERROR') ||
-    normalized.includes('DEGRADED') ||
-    (pods.length > 0 && readyPods === 0)
-  ) {
-    tone = 'danger';
-    dotClass = 'bg-rose-500';
-  } else if (pods.length > 0 && readyPods < pods.length) {
-    tone = 'warning';
-    dotClass = 'bg-amber-500 animate-pulse';
-  } else if (
-    normalized.includes('DEPLOY') ||
-    normalized.includes('UPGRAD') ||
-    normalized.includes('RECONCILE') ||
-    normalized.includes('SUSPEND') ||
-    normalized.includes('PENDING')
-  ) {
-    tone = 'info';
-    dotClass = 'bg-blue-500 animate-pulse';
-  } else if (
-    normalized.includes('RUNN') ||
-    normalized.includes('STABL') ||
-    normalized.includes('READ') ||
-    normalized.includes('OK')
-  ) {
-    tone = 'success';
-    dotClass = 'bg-emerald-500';
-  }
-
-  const containerStyles = {
-    success: 'border-emerald-100 bg-emerald-50/30 text-emerald-700',
-    info: 'border-blue-100 bg-blue-50/30 text-blue-700',
-    warning: 'border-amber-100 bg-amber-50/30 text-amber-700',
-    danger: 'border-rose-100 bg-rose-50/30 text-rose-700',
-    neutral: 'border-slate-200 bg-slate-50 text-slate-700',
-  }[tone];
-
-  const textStyles = {
-    success: 'text-emerald-700',
-    info: 'text-blue-700',
-    warning: 'text-amber-700',
-    danger: 'text-rose-700',
-    neutral: 'text-slate-700',
-  }[tone];
-
-  const isPodWarning = pods.length > 0 && readyPods < pods.length;
-  const podClass = isPodWarning
-    ? readyPods === 0
-      ? 'text-rose-600 font-semibold'
-      : 'text-amber-600 font-semibold'
-    : 'text-slate-500';
-
-  const restartClass = restarts > 0
-    ? restarts > 5
-      ? 'text-rose-600 font-bold'
-      : 'text-amber-600 font-semibold'
-    : 'text-slate-400';
-
+  const tone = jobStatusTone(job.status);
+  const dotClass = isActiveJobStatus(job.status) ? 'bg-emerald-500' : 'bg-slate-400';
   return (
     <Tooltip
       side="top"
-      tooltipClassName="w-80 whitespace-pre-line text-left leading-5"
+      tooltipClassName="w-72 whitespace-pre-line text-left leading-5"
       content={[
-        `Operator: ${status}`,
-        `Pod: ${readyPods}/${pods.length}`,
-        `Restart: ${restarts}`,
-        latestWarning ? `最近事件: ${latestWarning.reason || '-'} ${latestWarning.message || ''}` : '最近事件: 暂无 Warning',
+        `状态: ${jobStatusLabel(job.status)}`,
+        `FlinkDeployment: ${job.flinkJobId}`,
+        '来源: 后端 watcher 定时同步数据库；诊断详情请点操作列的“诊断”。',
       ].join('\n')}
     >
-      <div className={[
-        'inline-flex min-w-[136px] flex-col gap-1 rounded-lg border px-2.5 py-1.5 shadow-sm transition hover:shadow-md cursor-help',
-        containerStyles,
-      ].join(' ')}>
-        <div className="flex items-center gap-1.5">
-          <span className={['h-1.5 w-1.5 rounded-full shrink-0', dotClass].join(' ')} />
-          <span className={['truncate text-[10px] font-bold tracking-wide uppercase', textStyles].join(' ')}>
-            {status}
-          </span>
-        </div>
-        <div className="flex items-center gap-1 text-[10px] font-medium">
-          <span className={podClass}>Pod {readyPods}/{pods.length}</span>
-          <span className="text-slate-300">·</span>
-          {restarts > 0 ? (
-            <span className={restartClass}>Restart {restarts}</span>
-          ) : (
-            <span className="text-slate-400">Stable</span>
-          )}
-        </div>
-      </div>
+      <Badge tone={tone} className="cursor-help select-none gap-1.5 px-2 py-1 text-[10px]">
+        <span className={['h-1.5 w-1.5 rounded-full shrink-0', dotClass].join(' ')} />
+        K8s {jobStatusLabel(job.status)}
+      </Badge>
     </Tooltip>
   );
 }
