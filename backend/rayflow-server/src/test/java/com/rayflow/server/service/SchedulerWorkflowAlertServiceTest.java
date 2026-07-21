@@ -18,10 +18,12 @@ class SchedulerWorkflowAlertServiceTest {
     @Test
     void sendsConciseSuccessNotification() {
         NotificationChannelService notificationChannelService = mock(NotificationChannelService.class);
-        SchedulerWorkflowAlertService service = new SchedulerWorkflowAlertService(notificationChannelService);
+        UserService userService = mock(UserService.class);
+        SchedulerWorkflowAlertService service = new SchedulerWorkflowAlertService(notificationChannelService, userService);
         SchedulerWorkflow workflow = workflow();
         SchedulerExecution execution = new SchedulerExecution();
         execution.setId(38L);
+        execution.setCreatedBy(7L);
         execution.setStatus(EXECUTION_STATUS_SUCCESS);
         execution.setTriggerType("SCHEDULE");
         execution.setStartedAt(LocalDateTime.of(2026, 7, 20, 1, 56, 27));
@@ -42,6 +44,7 @@ class SchedulerWorkflowAlertServiceTest {
         assertEquals("[RayFlow] 工作流运行成功通知", titleCaptor.getValue());
         assertTrue(contentCaptor.getValue().contains("运行实例 ID: 38"));
         assertTrue(contentCaptor.getValue().contains("触发类型: 定时调度"));
+        assertTrue(contentCaptor.getValue().contains("触发人: 用户 #7"));
         assertTrue(contentCaptor.getValue().contains("运行耗时: 1 分 8 秒"));
         assertTrue(contentCaptor.getValue().contains("执行结果: 所有节点已按依赖完成"));
     }
