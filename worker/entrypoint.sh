@@ -1,9 +1,24 @@
 #!/bin/sh
 set -e
 
+build_dockerd_args() {
+  DOCKERD_ARGS="--host=unix:///var/run/docker.sock"
+
+  if [ -n "${WORKER_BUILDKIT_IMAGE:-}" ]; then
+    BUILDKIT_REGISTRY="${WORKER_BUILDKIT_IMAGE%%/*}"
+    case "$BUILDKIT_REGISTRY" in
+      *.*|*:*)
+        DOCKERD_ARGS="$DOCKERD_ARGS --insecure-registry=$BUILDKIT_REGISTRY"
+        ;;
+    esac
+  fi
+
+  printf '%s' "$DOCKERD_ARGS"
+}
+
 # Start dockerd in background (DinD). The worker uses the local Unix socket;
 # do not expose the unauthenticated Docker API on the Compose network.
-TINI_SUBREAPER=1 dockerd-entrypoint.sh dockerd --host=unix:///var/run/docker.sock &
+TINI_SUBREAPER=1 dockerd-entrypoint.sh dockerd $(build_dockerd_args) &
 DOCKERD_PID=$!
 
 echo "[entrypoint] waiting for dockerd to be ready..."
