@@ -11,6 +11,7 @@ import {
 import { Button, Modal } from '@/components/ui';
 import { Badge } from '@/features/development/components/job-editor-shared';
 import { statusTone } from '@/shared/ui/status-tone';
+import { formatBackendUtcDateTime } from '@/lib/date';
 
 type DiagnosticsTab = 'overview' | 'pods' | 'events' | 'logs' | 'manifest';
 
@@ -121,7 +122,7 @@ function PodsPanel({ data }: { data?: FlinkK8sDiagnosticsResponse }) {
     {pods.map((pod) => <div key={pod.name} className="rounded-lg border border-border bg-slate-50 p-4 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2"><div className="break-all font-mono font-bold text-slate-800">{pod.name}</div>
         <Badge tone={pod.ready ? 'success' : pod.phase === 'Failed' ? 'danger' : 'warning'}>{pod.ready ? 'READY' : pod.phase || 'UNKNOWN'}</Badge></div>
-      <div className="mt-3 grid gap-2 md:grid-cols-3"><InfoCard label="节点" value={pod.nodeName || '-'} /><InfoCard label="重启次数" value={String(pod.restartCount ?? 0)} /><InfoCard label="启动时间" value={pod.startTime || '-'} /></div>
+      <div className="mt-3 grid gap-2 md:grid-cols-3"><InfoCard label="节点" value={pod.nodeName || '-'} /><InfoCard label="重启次数" value={String(pod.restartCount ?? 0)} /><InfoCard label="启动时间" value={formatBackendUtcDateTime(pod.startTime)} /></div>
       {pod.reason || pod.message ? <div className="mt-3 rounded-md border border-amber-100 bg-amber-50 px-3 py-2 font-semibold leading-5 text-amber-800">{[pod.reason, pod.message].filter(Boolean).join('：')}</div> : null}
     </div>)}
   </div> : <EmptyDiagnostics text="未找到相关 Pod。可能 FlinkDeployment 尚未调度，或 Operator 未给 Pod 打上可识别标签。" />}</div>;
@@ -131,7 +132,7 @@ function EventsPanel({ data }: { data?: FlinkK8sDiagnosticsResponse }) {
   const events = data?.events ?? [];
   return <div className="min-h-0 flex-1 overflow-auto bg-white p-5">{events.length ? <div className="space-y-3">
     {events.map((event, index) => <div key={`${event.timestamp}-${event.reason}-${index}`} className="rounded-lg border border-border bg-slate-50 p-4 text-xs">
-      <div className="flex flex-wrap items-center gap-2"><Badge tone={event.type === 'Warning' ? 'danger' : 'success'}>{event.type || 'Event'}</Badge><span className="font-bold text-slate-800">{event.reason || '-'}</span><span className="text-muted-foreground">{event.timestamp || '-'}</span></div>
+      <div className="flex flex-wrap items-center gap-2"><Badge tone={event.type === 'Warning' ? 'danger' : 'success'}>{event.type || 'Event'}</Badge><span className="font-bold text-slate-800">{event.reason || '-'}</span><span className="text-muted-foreground" title={event.timestamp || undefined}>{formatBackendUtcDateTime(event.timestamp)}</span></div>
       <div className="mt-2 text-[11px] font-semibold text-muted-foreground">{event.involvedObjectKind || '-'} / {event.involvedObjectName || '-'} · {event.count ?? 1} 次</div>
       <div className="mt-2 whitespace-pre-wrap break-words text-sm font-medium leading-6 text-slate-700">{event.message || '-'}</div>
     </div>)}
