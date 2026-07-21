@@ -148,5 +148,5 @@ rayflow:
   # 镜像发布配置
   image-publish:
     proxy: ${RAYFLOW_IMAGE_BUILD_PROXY:}
-    buildkit-image: ${RAYFLOW_IMAGE_BUILDKIT_IMAGE:}
+    buildkit-image: ${RAYFLOW_IMAGE_BUILDKIT_IMAGE:192.168.103.162:8088/rayflow/buildkit:buildx-stable-1}
     timeout-seconds: ${RAYFLOW_IMAGE_BUILD_TIMEOUT_SECONDS:900}

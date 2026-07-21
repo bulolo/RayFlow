@@ -792,12 +792,8 @@ func dockerDaemonHasInsecureRegistry(workDir, registry string) (bool, error) {
 }
 
 func restartDockerdWithInsecureRegistry(workDir, registry string) error {
-	_, _ = runCmd(workDir, "sh", "-lc", "pidof dockerd >/dev/null 2>&1 && kill $(pidof dockerd) || true")
-	for i := 0; i < 30; i++ {
-		if _, err := runCmd(workDir, "docker", "info"); err != nil {
-			break
-		}
-		time.Sleep(500 * time.Millisecond)
+	if err := stopDockerd(workDir); err != nil {
+		return err
 	}
 
 	logPath := filepath.Join(os.TempDir(), "rayflow-worker-dockerd.log")
@@ -813,6 +809,7 @@ func restartDockerdWithInsecureRegistry(workDir, registry string) error {
 	)
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
+	cmd.Env = append(os.Environ(), "DOCKER_TLS_CERTDIR=")
 	if err := cmd.Start(); err != nil {
 		_ = logFile.Close()
 		return fmt.Errorf("start dockerd: %w", err)
@@ -831,7 +828,38 @@ func restartDockerdWithInsecureRegistry(workDir, registry string) error {
 		}
 		time.Sleep(time.Second)
 	}
-	return fmt.Errorf("dockerd did not become ready: %v", lastErr)
+	return fmt.Errorf("dockerd did not become ready: %v; dockerd log: %s", lastErr, tailFile(logPath, 4096))
+}
+
+func stopDockerd(workDir string) error {
+	_, _ = runCmd(workDir, "sh", "-lc", "pids=$(pidof dockerd 2>/dev/null || true); if [ -n \"$pids\" ]; then kill $pids; fi")
+	for i := 0; i < 40; i++ {
+		if _, err := runCmd(workDir, "sh", "-lc", "pidof dockerd >/dev/null 2>&1"); err != nil {
+			_, _ = runCmd(workDir, "sh", "-lc", "rm -f /var/run/docker.pid /var/run/docker.sock")
+			return nil
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	_, _ = runCmd(workDir, "sh", "-lc", "pids=$(pidof dockerd 2>/dev/null || true); if [ -n \"$pids\" ]; then kill -9 $pids; fi")
+	for i := 0; i < 20; i++ {
+		if _, err := runCmd(workDir, "sh", "-lc", "pidof dockerd >/dev/null 2>&1"); err != nil {
+			_, _ = runCmd(workDir, "sh", "-lc", "rm -f /var/run/docker.pid /var/run/docker.sock")
+			return nil
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return fmt.Errorf("dockerd did not stop")
+}
+
+func tailFile(path string, maxBytes int64) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	if int64(len(data)) > maxBytes {
+		data = data[int64(len(data))-maxBytes:]
+	}
+	return strings.TrimSpace(sanitizeLog(string(data)))
 }
 
 func pruneBuilderCache(workDir, builderName string) {

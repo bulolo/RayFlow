@@ -66,7 +66,7 @@ services:
       - WORKER_BUILD_CONCURRENCY=${RAYFLOW_WORKER_BUILD_CONCURRENCY:-1}
       - WORKER_BUILD_QUEUE_SIZE=${RAYFLOW_WORKER_BUILD_QUEUE_SIZE:-20}
       - WORKER_BUILDKIT_MAX_USED_SPACE=${RAYFLOW_WORKER_BUILDKIT_MAX_USED_SPACE:-20gb}
-      - WORKER_BUILDKIT_IMAGE=${RAYFLOW_IMAGE_BUILDKIT_IMAGE:-}
+      - WORKER_BUILDKIT_IMAGE=${RAYFLOW_IMAGE_BUILDKIT_IMAGE:-192.168.103.162:8088/rayflow/buildkit:buildx-stable-1}
     volumes:
       - worker_docker_data:/var/lib/docker
       - worker_state_data:/var/lib/rayflow-worker

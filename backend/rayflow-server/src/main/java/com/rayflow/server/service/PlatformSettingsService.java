@@ -17,6 +17,7 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
     private static final int SETTINGS_ID = 1;
     private static final String DEFAULT_PLATFORM_NAME = "RayFlow";
     private static final String DEFAULT_PLATFORM_TAGLINE = "数据开发治理平台";
+    private static final String DEFAULT_BUILDKIT_IMAGE = "192.168.103.162:8088/rayflow/buildkit:buildx-stable-1";
 
     private final TenantAccessService tenantAccessService;
 
@@ -32,7 +33,7 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
         defaults.setPlatformTagline(DEFAULT_PLATFORM_TAGLINE);
         defaults.setLogoUrl("");
         defaults.setHideOpenSourceInfo(false);
-        defaults.setBuildkitImage("");
+        defaults.setBuildkitImage(DEFAULT_BUILDKIT_IMAGE);
         save(defaults);
         return defaults;
     }
@@ -62,8 +63,8 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
         if (settings.getHideOpenSourceInfo() == null) {
             settings.setHideOpenSourceInfo(false);
         }
-        if (settings.getBuildkitImage() == null) {
-            settings.setBuildkitImage("");
+        if (!StringUtils.hasText(settings.getBuildkitImage())) {
+            settings.setBuildkitImage(DEFAULT_BUILDKIT_IMAGE);
         }
     }
 

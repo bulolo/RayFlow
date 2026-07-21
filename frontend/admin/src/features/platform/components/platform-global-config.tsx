@@ -178,7 +178,7 @@ function PlatformGlobalConfigForm({
               value={buildkitImage}
               maxLength={512}
               placeholder="192.168.103.162:8088/rayflow/buildkit:buildx-stable-1"
-              hint="用于 docker buildx 启动 BuildKit。留空时使用 buildx 默认的 moby/buildkit:buildx-stable-1；生产机器无法访问 Docker Hub 时建议配置内网镜像。"
+              hint="用于 docker buildx 启动 BuildKit；默认使用当前内网镜像。生产环境如使用其他仓库，可替换为对应 BuildKit 镜像。"
               disabled={loading}
               onChange={(event) => setBuildkitImage(event.target.value)}
             />
