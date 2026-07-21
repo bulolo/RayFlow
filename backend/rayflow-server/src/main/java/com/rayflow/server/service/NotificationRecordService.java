@@ -38,12 +38,20 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
     private final TenantAccessService tenantAccessService;
     private final TenantService tenantService;
 
-    private final Map<Long, List<SseEmitter>> tenantEmitters = new ConcurrentHashMap<>();
+    private final Map<Long, List<SseSubscription>> tenantEmitters = new ConcurrentHashMap<>();
 
-    public List<NotificationRecordResponse> listRecent(Integer size) {
+    public List<NotificationRecordResponse> listRecent(
+            Integer size,
+            String keyword,
+            String channelType,
+            String sourceType,
+            String deliveryStatus,
+            String readStatus) {
         int limitedSize = Math.max(1, Math.min(size == null ? DEFAULT_LIMIT : size, MAX_LIMIT));
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        return buildTenantRecordQuery(tenantId)
+        LambdaQueryChainWrapper<NotificationRecord> query = buildTenantRecordQuery(tenantId);
+        applyRecordFilters(query, keyword, channelType, sourceType, deliveryStatus, readStatus);
+        return query
                 .last("LIMIT " + limitedSize)
                 .list()
                 .stream()
@@ -85,29 +93,31 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
     }
 
     @Transactional
-    public void markAllRead() {
+    public void markAllRead(String channelType) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         lambdaUpdate()
                 .eq(NotificationRecord::getTenantId, tenantId)
+                .eq(StringUtils.hasText(trimToNull(channelType)), NotificationRecord::getChannelType, trimToNull(channelType))
                 .isNull(NotificationRecord::getReadAt)
                 .set(NotificationRecord::getReadAt, LocalDateTime.now())
                 .update();
     }
 
-    public SseEmitter subscribe(String tenantSlug) {
+    public SseEmitter subscribe(String tenantSlug, String channelType) {
         User user = tenantAccessService.requireCurrentUser();
         Tenant tenant = tenantService.resolveTenantForUser(user.getId(), tenantSlug);
         SseEmitter emitter = new SseEmitter(0L);
-        tenantEmitters.computeIfAbsent(tenant.getId(), ignored -> new CopyOnWriteArrayList<>()).add(emitter);
-        emitter.onCompletion(() -> removeEmitter(tenant.getId(), emitter));
-        emitter.onTimeout(() -> removeEmitter(tenant.getId(), emitter));
-        emitter.onError(ignored -> removeEmitter(tenant.getId(), emitter));
+        SseSubscription subscription = new SseSubscription(emitter, trimToNull(channelType));
+        tenantEmitters.computeIfAbsent(tenant.getId(), ignored -> new CopyOnWriteArrayList<>()).add(subscription);
+        emitter.onCompletion(() -> removeEmitter(tenant.getId(), subscription));
+        emitter.onTimeout(() -> removeEmitter(tenant.getId(), subscription));
+        emitter.onError(ignored -> removeEmitter(tenant.getId(), subscription));
         try {
             emitter.send(SseEmitter.event()
                     .name("connected")
                     .data(Map.of("tenantId", tenant.getId())));
         } catch (IOException e) {
-            removeEmitter(tenant.getId(), emitter);
+            removeEmitter(tenant.getId(), subscription);
         }
         return emitter;
     }
@@ -211,32 +221,38 @@ public class NotificationRecordService extends ServiceImpl<NotificationRecordMap
     }
 
     private void broadcast(NotificationRecord record) {
-        List<SseEmitter> emitters = tenantEmitters.get(record.getTenantId());
-        if (emitters == null || emitters.isEmpty()) {
+        List<SseSubscription> subscriptions = tenantEmitters.get(record.getTenantId());
+        if (subscriptions == null || subscriptions.isEmpty()) {
             return;
         }
         NotificationRecordResponse payload = NotificationRecordResponse.from(record);
-        List<SseEmitter> failed = new ArrayList<>();
-        for (SseEmitter emitter : List.copyOf(emitters)) {
+        List<SseSubscription> failed = new ArrayList<>();
+        for (SseSubscription subscription : List.copyOf(subscriptions)) {
+            if (subscription.channelType() != null && !subscription.channelType().equals(record.getChannelType())) {
+                continue;
+            }
             try {
-                emitter.send(SseEmitter.event().name("notification").data(payload));
+                subscription.emitter().send(SseEmitter.event().name("notification").data(payload));
             } catch (IOException e) {
-                failed.add(emitter);
+                failed.add(subscription);
                 log.debug("Remove closed notification SSE emitter for tenant {}", record.getTenantId());
             }
         }
-        failed.forEach(emitter -> removeEmitter(record.getTenantId(), emitter));
+        failed.forEach(subscription -> removeEmitter(record.getTenantId(), subscription));
     }
 
-    private void removeEmitter(Long tenantId, SseEmitter emitter) {
-        List<SseEmitter> emitters = tenantEmitters.get(tenantId);
-        if (emitters == null) {
+    private void removeEmitter(Long tenantId, SseSubscription subscription) {
+        List<SseSubscription> subscriptions = tenantEmitters.get(tenantId);
+        if (subscriptions == null) {
             return;
         }
-        emitters.remove(emitter);
-        if (emitters.isEmpty()) {
+        subscriptions.remove(subscription);
+        if (subscriptions.isEmpty()) {
             tenantEmitters.remove(tenantId);
         }
+    }
+
+    private record SseSubscription(SseEmitter emitter, String channelType) {
     }
 
     private static String abbreviate(String value, int maxLength) {

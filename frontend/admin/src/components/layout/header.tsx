@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
   Building2,
@@ -22,13 +22,13 @@ import {
 } from 'lucide-react';
 import {
   getListNotificationRecordsQueryKey,
+  markAllInAppNotificationRecordsRead,
   type NotificationRecordResponse,
   type PageResponseNotificationRecordResponse,
   useGetCurrentUser,
   useListMyTenants,
   useListNotificationRecords,
   useLogout,
-  useMarkAllNotificationRecordsRead,
   useMarkNotificationRecordRead,
 } from '@/shared/api';
 import { getPlatformRoleLabel, isPlatformSuperAdmin } from '@/shared/auth/roles';
@@ -40,7 +40,7 @@ import { cn } from '@/lib/utils';
 import { formatBackendUtcDateTime } from '@/lib/date';
 import { getStoredTenantSlug } from '@/shared/tenant/storage';
 import { switchTenant } from '@/shared/tenant/switch-tenant';
-import { Badge, Button, Tooltip } from '@/components/ui';
+import { Button, Tooltip } from '@/components/ui';
 import { PlatformBrandMark } from '@/features/platform/components/platform-brand-mark';
 import { usePlatformBranding } from '@/features/platform/components/platform-branding-provider';
 
@@ -55,7 +55,8 @@ const navItems = [
 const GITHUB_REPOSITORY_URL = 'https://github.com/bulolo/RayFlow';
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
 const NOTIFICATION_LIST_SIZE = 20;
-const NOTIFICATION_LIST_PARAMS = { isPager: 0, size: NOTIFICATION_LIST_SIZE };
+const IN_APP_NOTIFICATION_CHANNEL_TYPE = 'inapp';
+const NOTIFICATION_LIST_PARAMS = { isPager: 0, size: NOTIFICATION_LIST_SIZE, channelType: IN_APP_NOTIFICATION_CHANNEL_TYPE };
 const NOTIFICATIONS_QUERY_KEY = getListNotificationRecordsQueryKey(NOTIFICATION_LIST_PARAMS);
 
 function buildNotificationPage(
@@ -73,16 +74,6 @@ function buildNotificationPage(
       pages: 1,
     },
   };
-}
-
-function deliveryStatusMeta(status?: string) {
-  if (status === 'FAILED') {
-    return { label: '发送失败', tone: 'danger' as const };
-  }
-  if (status === 'PENDING') {
-    return { label: '发送中', tone: 'warning' as const };
-  }
-  return { label: '发送成功', tone: 'success' as const };
 }
 
 export function Header() {
@@ -131,17 +122,16 @@ export function Header() {
     },
   });
 
-  const markAllNotificationsRead = useMarkAllNotificationRecordsRead({
-    mutation: {
-      onSuccess: () => {
-        const readAt = new Date().toISOString();
-        queryClient.setQueryData<PageResponseNotificationRecordResponse>(NOTIFICATIONS_QUERY_KEY, (current) =>
-          buildNotificationPage(
-            current,
-            (current?.list ?? []).map((item) => ({ ...item, readAt: item.readAt ?? readAt })),
-          ),
-        );
-      },
+  const markAllNotificationsRead = useMutation({
+    mutationFn: markAllInAppNotificationRecordsRead,
+    onSuccess: () => {
+      const readAt = new Date().toISOString();
+      queryClient.setQueryData<PageResponseNotificationRecordResponse>(NOTIFICATIONS_QUERY_KEY, (current) =>
+        buildNotificationPage(
+          current,
+          (current?.list ?? []).map((item) => ({ ...item, readAt: item.readAt ?? readAt })),
+        ),
+      );
     },
   });
 
@@ -165,12 +155,19 @@ export function Header() {
   useEffect(() => {
     if (!sessionHydrated || !authenticated) return;
     const tenantSlug = selectedTenantSlug ?? getStoredTenantSlug();
-    const query = tenantSlug ? `?tenantSlug=${encodeURIComponent(tenantSlug)}` : '';
+    const params = new URLSearchParams({ channelType: IN_APP_NOTIFICATION_CHANNEL_TYPE });
+    if (tenantSlug) {
+      params.set('tenantSlug', tenantSlug);
+    }
+    const query = `?${params.toString()}`;
     const source = new EventSource(`${API_BASE_URL}/api/notifications/stream${query}`, { withCredentials: true });
 
     source.addEventListener('notification', (event) => {
       try {
         const record = JSON.parse((event as MessageEvent).data) as NotificationRecordResponse;
+        if (record.channelType !== IN_APP_NOTIFICATION_CHANNEL_TYPE) {
+          return;
+        }
         queryClient.setQueryData<PageResponseNotificationRecordResponse>(
           NOTIFICATIONS_QUERY_KEY,
           (current) => buildNotificationPage(
@@ -330,7 +327,7 @@ export function Header() {
                     <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
                       <div>
                         <div className="text-sm font-bold text-slate-900">站内通知</div>
-                        <div className="mt-0.5 text-[11px] font-semibold text-slate-400">最近 20 条告警、系统通知与发送记录</div>
+                        <div className="mt-0.5 text-[11px] font-semibold text-slate-400">最近 20 条告警与系统通知</div>
                       </div>
                       <div className="flex items-center gap-1">
                         <button
@@ -362,12 +359,6 @@ export function Header() {
                           {notifications.map((item) => {
                             const record = item;
                             const unread = !record.readAt;
-                            const deliveryMeta = deliveryStatusMeta(record.deliveryStatus);
-                            const deliveryBadge = (
-                              <Badge tone={deliveryMeta.tone} className="shrink-0 px-1.5 py-0 text-[10px] leading-4">
-                                {deliveryMeta.label}
-                              </Badge>
-                            );
                             return (
                               <button
                                 key={record.id}
@@ -387,11 +378,9 @@ export function Header() {
                                     {unread ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" /> : null}
                                     <div className={cn('line-clamp-1 font-bold', unread ? 'text-slate-950' : 'text-slate-700')}>{record.title}</div>
                                   </div>
-                                  {record.deliveryStatus === 'FAILED' && record.deliveryError ? (
-                                    <Tooltip content={record.deliveryError} side="left">
-                                      {deliveryBadge}
-                                    </Tooltip>
-                                  ) : deliveryBadge}
+                                  <span className={cn('shrink-0 text-[10px] font-bold', unread ? 'text-primary' : 'text-slate-400')}>
+                                    {unread ? '未读' : '已读'}
+                                  </span>
                                 </div>
                                 <div className="mt-1 line-clamp-2 whitespace-pre-line text-[11px] font-medium leading-5 text-slate-500">
                                   {record.content || '无通知内容'}

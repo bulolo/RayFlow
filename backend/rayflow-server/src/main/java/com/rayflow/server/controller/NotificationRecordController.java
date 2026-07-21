@@ -38,7 +38,14 @@ public class NotificationRecordController {
             @RequestParam(name = "readStatus", required = false) String readStatus) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         if (!pagination.isPaged()) {
-            return R.ok(PageResponse.fromList(notificationRecordService.listRecent(size)));
+            return R.ok(PageResponse.fromList(notificationRecordService.listRecent(
+                    size,
+                    keyword,
+                    channelType,
+                    sourceType,
+                    deliveryStatus,
+                    readStatus
+            )));
         }
         IPage<NotificationRecordResponse> records = notificationRecordService.pageCurrentTenantRecords(
                 pagination.toPage(),
@@ -59,14 +66,16 @@ public class NotificationRecordController {
 
     @Operation(summary = "标记全部通知已读", operationId = "markAllNotificationRecordsRead")
     @PostMapping("/api/notifications:read-all")
-    public R<Void> markAllRead() {
-        notificationRecordService.markAllRead();
+    public R<Void> markAllRead(@RequestParam(name = "channelType", required = false) String channelType) {
+        notificationRecordService.markAllRead(channelType);
         return R.ok();
     }
 
     @Hidden
     @GetMapping(value = "/api/notifications/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter stream(@RequestParam(name = "tenantSlug", required = false) String tenantSlug) {
-        return notificationRecordService.subscribe(tenantSlug);
+    public SseEmitter stream(
+            @RequestParam(name = "tenantSlug", required = false) String tenantSlug,
+            @RequestParam(name = "channelType", required = false) String channelType) {
+        return notificationRecordService.subscribe(tenantSlug, channelType);
     }
 }
