@@ -627,6 +627,10 @@ def normalize_migrated_variable_value(variable_name: str, variable_value: str) -
     return variable_value.replace(LEGACY_PAIMON_WAREHOUSE, RAYFLOW_PAIMON_WAREHOUSE)
 
 
+def normalize_job_name(job_name: str | None) -> str:
+    return (job_name or "").strip().replace("_", "-")
+
+
 def normalize_migrated_sql(job_name: str, sql: str) -> str:
     if normalize_job_name(job_name) != "dim-bpm-sales-team":
         return sql
