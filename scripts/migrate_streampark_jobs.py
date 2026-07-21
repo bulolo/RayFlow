@@ -627,6 +627,69 @@ def normalize_migrated_variable_value(variable_name: str, variable_value: str) -
     return variable_value.replace(LEGACY_PAIMON_WAREHOUSE, RAYFLOW_PAIMON_WAREHOUSE)
 
 
+def normalize_migrated_sql(job_name: str, sql: str) -> str:
+    if normalize_job_name(job_name) != "dim-bpm-sales-team":
+        return sql
+    return normalize_dim_bpm_sales_team_sql(sql)
+
+
+def normalize_dim_bpm_sales_team_sql(sql: str) -> str:
+    normalized = sql
+    normalized = normalized.replace(
+        """    -- 采用标量子查询获取父团队名称，如有问题可改为 LEFT JOIN
+    (SELECT name FROM paimon.`user`.ods_sales_team WHERE id = ost.pid) AS parent_team_name,""",
+        "    parent_st.name AS parent_team_name,",
+    )
+    normalized = normalized.replace(
+        """    COALESCE(
+      (
+        SELECT CAST(COUNT(*) AS INT)
+        FROM paimon.`default`.dim_bpm_user AS u
+        JOIN paimon.`user`.ods_sales_team   AS s2
+          ON u.sales_team_id = s2.id
+          AND u.status = TRUE
+        WHERE
+          s2.id = ost.id                                     -- 根团队自身
+          OR LOCATE(
+               CONCAT(',', CAST(ost.id AS STRING), ','),    -- 转为字符串并加逗号
+               CONCAT(',', s2.pids, ',')                    -- 同上
+             ) > 0                                         -- 下级团队匹配 
+      ),
+      0
+    ) AS team_member_total,""",
+        "    COALESCE(team_member_counts.team_member_total, 0) AS team_member_total,",
+    )
+    normalized = normalized.replace(
+        """FROM paimon.`user`.ods_sales_team AS ost
+LEFT JOIN paimon.`user`.ods_sales_team AS st1 """,
+        """FROM paimon.`user`.ods_sales_team AS ost
+LEFT JOIN paimon.`user`.ods_sales_team AS parent_st
+       ON parent_st.id = ost.pid
+LEFT JOIN paimon.`user`.ods_sales_team AS st1 """,
+    )
+    normalized = normalized.replace(
+        """LEFT JOIN (SELECT 
+    sales_team_id,""",
+        """LEFT JOIN (
+    SELECT
+        root.id AS team_id,
+        CAST(COUNT(*) AS INT) AS team_member_total
+    FROM paimon.`user`.ods_sales_team AS root
+    JOIN paimon.`user`.ods_sales_team AS s2
+      ON s2.id = root.id
+      OR LOCATE(CONCAT(',', CAST(root.id AS STRING), ','), CONCAT(',', s2.pids, ',')) > 0
+    JOIN paimon.`default`.dim_bpm_user AS u
+      ON u.sales_team_id = s2.id
+     AND u.status = TRUE
+    GROUP BY root.id
+) AS team_member_counts
+    ON team_member_counts.team_id = ost.id
+LEFT JOIN (SELECT 
+    sales_team_id,""",
+    )
+    return normalized
+
+
 def read_source_jobs(tag: str) -> list[SourceJob]:
     # target_type=2 is StreamPark SQL content. Match StreamPark's own build rule:
     # migrate the newest candidate SQL first, then fall back to the effective SQL.
@@ -694,6 +757,7 @@ ORDER BY a.id
                 decoded = decode_streampark_sql(encoded_sql)
             except Exception as exc:
                 raise RuntimeError(f"Failed to decode StreamPark SQL for app_id={row['source_id']}: {exc}") from exc
+        decoded = normalize_migrated_sql(row["job_name"], decoded)
         jobs.append(
             SourceJob(
                 source_id=int(row["source_id"]),
