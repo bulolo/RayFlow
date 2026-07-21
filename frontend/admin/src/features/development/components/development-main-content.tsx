@@ -63,6 +63,7 @@ interface DevelopmentMainContentProps {
   onJobNameKeywordChange: (value: string) => void;
   onOpsBatchCancel: (jobs: ExtendedFlinkJob[]) => void;
   onOpsBatchExport: (jobs: ExtendedFlinkJob[]) => void;
+  onOpsBatchPublish: (jobs: ExtendedFlinkJob[]) => void;
   onOpsBatchRun: (jobs: ExtendedFlinkJob[]) => void;
   onOpsBatchSavepoint: (jobs: ExtendedFlinkJob[]) => void;
   onOpsPageChange: (page: number) => void;
@@ -163,6 +164,7 @@ export function DevelopmentMainContent({
   onJobNameKeywordChange,
   onOpsBatchCancel,
   onOpsBatchExport,
+  onOpsBatchPublish,
   onOpsBatchRun,
   onOpsBatchSavepoint,
   onOpsPageChange,
@@ -383,6 +385,7 @@ export function DevelopmentMainContent({
           onEdit={onEditJob}
           onBatchCancel={onOpsBatchCancel}
           onBatchExport={onOpsBatchExport}
+          onBatchPublish={onOpsBatchPublish}
           onBatchRun={onOpsBatchRun}
           onBatchSavepoint={onOpsBatchSavepoint}
           onJobNameKeywordChange={onJobNameKeywordChange}

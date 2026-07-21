@@ -288,6 +288,42 @@ export function useDevelopmentJobActions({
     }
   }
 
+  async function handleBatchPublishJobs(rows: ExtendedFlinkJob[]) {
+    const publishable = rows.filter(
+      (job): job is ExtendedFlinkJob & { id: number } =>
+        Boolean(job.id) && job.status !== 'RUNNING' && job.publishStatus !== 'PUBLISHED',
+    );
+    if (!publishable.length) {
+      toast.info('没有需要发布的作业');
+      return;
+    }
+    const jobIds = publishable.map((job) => job.id);
+    withOperatingFlag(setOperatingJobIds, jobIds, 'publish');
+    const failed: string[] = [];
+    try {
+      for (const job of publishable) {
+        try {
+          await publishJob.mutateAsync({ id: job.id, data: undefined });
+          await queryClient.invalidateQueries({ queryKey: getListFlinkJobVersionsQueryKey(job.id) });
+        } catch (error) {
+          failed.push(`${job.jobName ?? job.id}：${getErrorMessage(error, '发布失败')}`);
+        }
+      }
+      await Promise.all(jobIds.map((jobId) => queryClient.refetchQueries({ exact: true, queryKey: getListFlinkJobVersionsQueryKey(jobId) })));
+      setSelectedOpsJobIds([]);
+      await jobsRefetch();
+      if (failed.length) {
+        toast.error(`批量发布完成，成功 ${publishable.length - failed.length} 个，失败 ${failed.length} 个`, {
+          description: failed.slice(0, 3).join('；'),
+        });
+        return;
+      }
+      toast.success(`已发布 ${publishable.length} 个作业版本`);
+    } finally {
+      clearOperatingFlag(setOperatingJobIds, jobIds);
+    }
+  }
+
   async function handleBatchRunJobs(rows: ExtendedFlinkJob[]) {
     const runnable = rows.filter((job) => job.id && job.status !== 'RUNNING' && job.publishStatus === 'PUBLISHED');
     if (!runnable.length) return;
@@ -452,6 +488,7 @@ export function useDevelopmentJobActions({
     handleRun,
     handleRunJob,
     handlePublish,
+    handleBatchPublishJobs,
     handlePublishJob,
     handleSave,
     handleTriggerSavepoint,

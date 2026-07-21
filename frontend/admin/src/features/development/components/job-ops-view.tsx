@@ -198,6 +198,7 @@ export function JobOpsView({
   operatingJobIds,
   onBatchCancel,
   onBatchExport,
+  onBatchPublish,
   onBatchRun,
   onBatchSavepoint,
   onCancel,
@@ -250,6 +251,7 @@ export function JobOpsView({
   operatingJobIds: Record<number, 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | boolean>;
   onBatchCancel: (jobs: ExtendedFlinkJob[]) => void;
   onBatchExport: (jobs: ExtendedFlinkJob[]) => void;
+  onBatchPublish: (jobs: ExtendedFlinkJob[]) => void;
   onBatchRun: (jobs: ExtendedFlinkJob[]) => void;
   onBatchSavepoint: (jobs: ExtendedFlinkJob[]) => void;
   onCancel: (job: FlinkJobResponse) => void;
@@ -379,6 +381,7 @@ export function JobOpsView({
   const selectableIds = jobs.map((job) => job.id).filter((id): id is number => Boolean(id));
   const allCurrentPageSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedJobIds.includes(id));
   const selectedRunningJobs = selectedJobs.filter((job) => job.status === 'RUNNING');
+  const selectedPublishableJobs = selectedJobs.filter((job) => job.id && job.status !== 'RUNNING' && job.publishStatus !== 'PUBLISHED');
   const selectedRunnableJobs = selectedJobs.filter((job) => job.status !== 'RUNNING' && job.publishStatus === 'PUBLISHED');
 
   function toggleAllCurrentPage(checked: boolean) {
@@ -887,6 +890,16 @@ export function JobOpsView({
             >
               <Download className="h-3.5 w-3.5" />
               导出作业
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 px-2.5 text-violet-700 hover:bg-violet-50 hover:text-violet-800 disabled:text-slate-300"
+              disabled={loading || !selectedPublishableJobs.length}
+              onClick={() => onBatchPublish(selectedJobs)}
+            >
+              <Rocket className="h-3.5 w-3.5" />
+              发布版本
             </Button>
             <Button
               size="sm"

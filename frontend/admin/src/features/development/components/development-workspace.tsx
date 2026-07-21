@@ -367,6 +367,7 @@ export function DevelopmentWorkspace({
     handleRun,
     handleRunJob,
     handlePublish,
+    handleBatchPublishJobs,
     handlePublishJob,
     handleSave,
     handleTriggerSavepoint,
@@ -789,6 +790,7 @@ export function DevelopmentWorkspace({
           onUpdateJobTags={handleUpdateJobTags}
           onOpsBatchCancel={handleBatchCancelJobs}
           onOpsBatchExport={(rows) => void jobTransfer.exportJobs(rows)}
+          onOpsBatchPublish={handleBatchPublishJobs}
           onOpsBatchRun={handleBatchRunJobs}
           onOpsBatchSavepoint={openBatchSavepoint}
           onOpsPageChange={(nextPage) => {
