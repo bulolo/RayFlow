@@ -57,11 +57,12 @@ export function SchedulerExecutionLogsModal({
       title={workflow ? `运行日志 - ${workflow.name}` : '运行日志'}
       showSubmit={false}
       cancelLabel="关闭"
-      size="wide"
-      className="h-[82vh]"
+      size="fullscreen"
+      className="h-[88vh] max-w-[min(1280px,96vw)]"
+      headerClassName="px-4 py-3 sm:px-5"
       bodyClassName="overflow-hidden p-0"
     >
-      <div className="grid h-full min-h-0 grid-rows-[minmax(0,16rem)_minmax(0,1fr)] md:grid-cols-[320px_minmax(0,1fr)] md:grid-rows-1">
+      <div className="grid h-full min-h-0 grid-rows-[minmax(0,14rem)_minmax(0,1fr)] md:grid-cols-[300px_minmax(0,1fr)] md:grid-rows-1">
         <aside className="flex min-h-0 flex-col border-b border-border-subtle bg-slate-50/80 md:border-b-0 md:border-r">
           <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-4">
             <div className="text-sm font-bold text-slate-900">执行记录</div>
@@ -104,7 +105,7 @@ export function SchedulerExecutionLogsModal({
         </aside>
 
         <section className="flex min-h-0 flex-col bg-white">
-          <div className="shrink-0 border-b border-border-subtle px-5 py-4">
+          <div className="shrink-0 border-b border-border-subtle px-5 py-3">
             {selectedExecution ? (
               <div className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="font-bold text-slate-900">执行详情</span>
@@ -126,31 +127,36 @@ export function SchedulerExecutionLogsModal({
             ) : null}
           </div>
 
-          <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)]">
-            <div className="border-b border-border-subtle px-5 py-4">
-              <div className="mb-3 text-sm font-bold text-slate-900">节点明细</div>
-              {nodes.length ? (
-                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                  {nodes.map((node) => (
-                    <div key={node.id ?? node.nodeKey} className="rounded-lg border border-border bg-slate-50/70 p-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-bold text-slate-900" title={node.nodeKey}>{node.nodeKey ?? '-'}</span>
-                        <Badge tone={executionStatusTone(node.status)} className="font-semibold">
-                          {schedulerStatusLabel(node.status)}
-                        </Badge>
+          <div className="grid min-h-0 flex-1 grid-rows-[minmax(10rem,34%)_minmax(0,1fr)]">
+            <div className="flex min-h-0 flex-col border-b border-border-subtle">
+              <div className="flex shrink-0 items-center justify-between px-5 py-3">
+                <div className="text-sm font-bold text-slate-900">节点明细</div>
+                <Badge tone="neutral" className="text-[10px] font-bold">{nodes.length} 个节点</Badge>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+                {nodes.length ? (
+                  <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                    {nodes.map((node) => (
+                      <div key={node.id ?? node.nodeKey} className="rounded-lg border border-border bg-slate-50/70 p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate text-xs font-bold text-slate-900" title={node.nodeKey}>{node.nodeKey ?? '-'}</span>
+                          <Badge tone={executionStatusTone(node.status)} className="font-semibold">
+                            {schedulerStatusLabel(node.status)}
+                          </Badge>
+                        </div>
+                        <div className="mt-2 text-xs font-medium text-slate-500">
+                          重试：{node.retryIndex ?? 0} | 耗时：{formatBackendUtcDuration(node.startedAt, node.finishedAt)}
+                        </div>
+                        {node.message ? <div className="mt-1 truncate text-xs text-slate-400" title={node.message}>{node.message}</div> : null}
                       </div>
-                      <div className="mt-2 text-xs font-medium text-slate-500">
-                        重试：{node.retryIndex ?? 0} | 耗时：{formatBackendUtcDuration(node.startedAt, node.finishedAt)}
-                      </div>
-                      {node.message ? <div className="mt-1 truncate text-xs text-slate-400" title={node.message}>{node.message}</div> : null}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="rounded-lg border border-dashed border-border bg-slate-50 p-4 text-sm font-medium text-muted-foreground">
-                  {loadingDetails ? '正在加载节点明细...' : '当前执行暂无节点明细。'}
-                </div>
-              )}
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-dashed border-border bg-slate-50 p-4 text-sm font-medium text-muted-foreground">
+                    {loadingDetails ? '正在加载节点明细...' : '当前执行暂无节点明细。'}
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="flex min-h-0 flex-col bg-slate-950">
