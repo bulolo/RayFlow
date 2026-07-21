@@ -63,7 +63,7 @@ class FlinkJobExecutionServiceTest {
                 300000,
                 "",
                 new RayflowFlinkProperties.Watcher(5),
-                new RayflowFlinkProperties.K8sCleanup(300L, 1800L, 60L, 15000L, 10000L),
+                new RayflowFlinkProperties.K8sCleanup(300L, 300L, 60L, 15000L, 10000L),
                 new RayflowFlinkProperties.BuiltinRuntime("", "", "2.2.1", "flink:2.2.1"));
     }
 
