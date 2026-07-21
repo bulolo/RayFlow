@@ -247,22 +247,38 @@ public class SchedulerWorkflowRunner {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流运行已取消");
             }
 
-            nodeExecution.setStatus(attempt < maxRetries ? EXECUTION_STATUS_RETRYING : EXECUTION_STATUS_FAILED);
+            boolean retryable = isRetryableNodeSubmitError(lastError);
+            boolean willRetry = retryable && attempt < maxRetries;
+            nodeExecution.setStatus(willRetry ? EXECUTION_STATUS_RETRYING : EXECUTION_STATUS_FAILED);
             nodeExecution.setMessage(lastError == null ? "节点运行失败" : lastError.getMessage());
             nodeExecution.setFinishedAt(LocalDateTime.now());
             nodeExecutionMapper.updateById(nodeExecution);
-            executionLogService.appendNodeExecutionLog(execution, nodeExecution, attempt < maxRetries ? "WARN" : "ERROR", attempt < maxRetries ? "NODE_RETRY_WAIT" : "NODE_FAILED", nodeExecution.getMessage());
+            executionLogService.appendNodeExecutionLog(execution, nodeExecution, willRetry ? "WARN" : "ERROR", willRetry ? "NODE_RETRY_WAIT" : "NODE_FAILED", nodeExecution.getMessage());
 
-            if (attempt < maxRetries) {
+            if (willRetry) {
                 int retryInterval = Math.max(defaultInt(node.getRetryInterval(), 60), 0);
                 executionLogService.appendNodeExecutionLog(execution, nodeExecution, "INFO", "NODE_RETRY_SLEEP", "等待 " + retryInterval + " 秒后重试");
                 ThreadSleeper.sleepOrThrow(retryInterval * 1000L, "调度运行被中断");
+            } else if (!retryable) {
+                break;
             }
         }
 
         throw new BusinessException(
                 ResultCode.BAD_REQUEST.getCode(),
                 lastError == null ? "节点 " + node.getJobName() + " 运行失败" : lastError.getMessage());
+    }
+
+    private boolean isRetryableNodeSubmitError(RuntimeException error) {
+        if (error == null) {
+            return true;
+        }
+        String message = error.getMessage();
+        if (message == null) {
+            return true;
+        }
+        return !message.contains("作业还没有发布版本")
+                && !message.contains("当前作业存在未发布改动");
     }
 
     private FlinkJob waitForTerminalJobStatus(
