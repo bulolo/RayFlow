@@ -57,6 +57,7 @@ public class FlinkJobImagePublisher {
     private final RayflowFlinkProperties flinkProperties;
     private final RayflowImagePublishProperties imagePublishProperties;
     private final PlatformSettingsService platformSettingsService;
+    private final VariableService variableService;
 
     public boolean supports(FlinkJob job) {
         return ("SQL".equalsIgnoreCase(job.getJobType()) || "JAR".equalsIgnoreCase(job.getJobType()))
@@ -108,7 +109,7 @@ public class FlinkJobImagePublisher {
                 registry.username(),
                 registry.password(),
                 job.getJobType(),
-                job.getContent(),
+                resolveSqlContent(job),
                 job.getJobName(),
                 versionNo,
                 resolveFlinkBaseImage(job),
@@ -127,6 +128,13 @@ public class FlinkJobImagePublisher {
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    private String resolveSqlContent(FlinkJob job) {
+        if (!"SQL".equalsIgnoreCase(job.getJobType())) {
+            return job.getContent();
+        }
+        return variableService.renderSql(job.getContent(), job.getTenantId());
+    }
 
     private String encodeFile(File jarFile, String message) {
         try {
