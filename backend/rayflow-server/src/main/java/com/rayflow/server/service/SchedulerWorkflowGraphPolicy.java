@@ -92,7 +92,7 @@ public class SchedulerWorkflowGraphPolicy {
                     || EXECUTION_STATUS_FAILED.equals(upstreamStatus)
                     || EXECUTION_STATUS_SKIPPED.equals(upstreamStatus);
         }
-        return EXECUTION_STATUS_SUCCESS.equals(upstreamStatus);
+        return EXECUTION_STATUS_SUCCESS.equals(upstreamStatus) || EXECUTION_STATUS_SKIPPED.equals(upstreamStatus);
     }
 
     private static String defaultString(String value, String fallback) {

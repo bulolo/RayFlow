@@ -26,7 +26,7 @@ export function nextEdgeStrategy(strategy: WorkflowEdge['strategy']): WorkflowEd
 }
 
 export function edgeStrategyLabel(strategy: WorkflowEdge['strategy']) {
-  if (strategy === 'WAIT_SUCCESS') return '成功触发';
+  if (strategy === 'WAIT_SUCCESS') return '成功/跳过触发';
   if (strategy === 'WAIT_ENDED') return '结束触发(含跳过)';
   return '上游失败时触发';
 }
