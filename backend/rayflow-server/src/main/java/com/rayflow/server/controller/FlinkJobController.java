@@ -188,6 +188,12 @@ public class FlinkJobController {
         return R.ok();
     }
 
+    @Operation(summary = "恢复并重新关联运行中的 K8s Application 作业实例", operationId = "recoverFlinkJobRuntime")
+    @PostMapping("/jobs/{id}:recoverRuntime")
+    public R<FlinkJobResponse> recoverRuntime(@PathVariable Long id) {
+        return R.ok(FlinkJobResponse.from(flinkJobRuntimeService.recoverRuntimeJob(id)));
+    }
+
     @Operation(summary = "触发 Savepoint", operationId = "triggerFlinkSavepoint")
     @PostMapping("/jobs/{id}:triggerSavepoint")
     public R<FlinkSavepointResponse> triggerSavepoint(

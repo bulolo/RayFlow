@@ -97,6 +97,53 @@ public class FlinkJobRuntimeService {
         cancelJob(job, tenantId);
     }
 
+    @Transactional(noRollbackFor = BusinessException.class)
+    public FlinkJob recoverRuntimeJob(Long id) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
+        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), tenantId);
+        if (!FlinkK8sMode.isApplication(cluster)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前只支持恢复 Kubernetes Application 作业的运行实例");
+        }
+
+        if (StringUtils.hasText(job.getFlinkJobId()) && FlinkJobStatus.isActive(job.getStatus())) {
+            return flinkJobStatusSyncService.syncJobStatusForTenant(job, tenantId);
+        }
+
+        K8sOperatorApplicationSubmitter.OperatorDeployment deployment =
+                k8sOperatorApplicationSubmitter.findActiveDeploymentForJob(cluster, job.getId());
+        if (deployment == null || !StringUtils.hasText(deployment.name())) {
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到可关联的运行中 FlinkDeployment");
+        }
+
+        FlinkJobExecution execution = findReusableRuntimeExecution(job, deployment.name());
+        if (execution == null) {
+            FlinkJobVersion version = latestVersionOrNull(job);
+            execution = flinkJobExecutionService.createSubmitting(
+                    job.getId(),
+                    version == null ? null : version.getId(),
+                    version == null ? null : version.getVersionName(),
+                    tenantId,
+                    job.getCreatedBy()
+            );
+        }
+        flinkJobExecutionService.markRunning(execution, deployment.name());
+        flinkJobExecutionService.syncK8sStatus(
+                execution.getId(),
+                deployment.status(),
+                deployment.errorLog(),
+                cluster.getId(),
+                deployment.statusSnapshot());
+
+        job.setCurrentExecutionId(execution.getId());
+        job.setFlinkJobId(deployment.name());
+        job.setStatus(deployment.status());
+        updateJobRuntimeState(job, false);
+        log.info("Recovered K8s runtime job: jobId={}, executionId={}, deployment={}, status={}",
+                job.getId(), execution.getId(), deployment.name(), deployment.status());
+        return flinkJobMapper.selectById(job.getId());
+    }
+
     private FlinkJob startJob(FlinkJob job, Long tenantId, FlinkJobVersion version, Map<String, String> variableOverrides) {
         if (FlinkJobStatus.RUNNING.value().equals(job.getStatus())) {
             job = flinkJobStatusSyncService.syncJobStatusForTenant(job, tenantId);
@@ -183,6 +230,23 @@ public class FlinkJobRuntimeService {
         log.info("Job submitted successfully: id={}, name={}, flinkJobId={}, status={}",
                 job.getId(), job.getJobName(), job.getFlinkJobId(), job.getStatus());
         return job;
+    }
+
+    private FlinkJobExecution findReusableRuntimeExecution(FlinkJob job, String deploymentName) {
+        return flinkJobExecutionService.listByJob(job.getId(), job.getTenantId(), 20)
+                .stream()
+                .filter(execution -> deploymentName.equals(execution.getFlinkJobId()))
+                .filter(execution -> FlinkJobStatus.isActive(execution.getStatus()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private FlinkJobVersion latestVersionOrNull(FlinkJob job) {
+        try {
+            return flinkJobVersionService.latestVersionRequired(job.getId(), job.getTenantId());
+        } catch (BusinessException e) {
+            return null;
+        }
     }
 
     private void cancelJob(FlinkJob job, Long tenantId) {

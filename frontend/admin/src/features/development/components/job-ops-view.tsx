@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Activity, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, Layers3, Loader2, Pencil, Play, Rocket, Search, Square, Trash2, X } from 'lucide-react';
+import { Activity, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, Layers3, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
   type FlinkRuntimeResponse,
@@ -209,6 +209,7 @@ export function JobOpsView({
   onPageChange,
   onPageSizeChange,
   onPublish,
+  onRecoverRuntime,
   onRefresh,
   onRun,
   onSavepoint,
@@ -248,7 +249,7 @@ export function JobOpsView({
   jobs: ExtendedFlinkJob[];
   jobNameKeyword: string;
   loading: boolean;
-  operatingJobIds: Record<number, 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | boolean>;
+  operatingJobIds: Record<number, 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | 'recover' | boolean>;
   onBatchCancel: (jobs: ExtendedFlinkJob[]) => void;
   onBatchExport: (jobs: ExtendedFlinkJob[]) => void;
   onBatchPublish: (jobs: ExtendedFlinkJob[]) => void;
@@ -262,6 +263,7 @@ export function JobOpsView({
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
   onPublish: (job: FlinkJobResponse) => void;
+  onRecoverRuntime: (job: FlinkJobResponse) => void;
   onRefresh: () => void;
   onRun: (job: FlinkJobResponse) => void;
   onSavepoint: (job: FlinkJobResponse) => void;
@@ -508,6 +510,7 @@ export function JobOpsView({
                 const isSelected = jobId === selectedJobId;
                 const isOperating = jobId ? Boolean(operatingJobIds[jobId]) : false;
                 const currentOperation = jobId ? operatingJobIds[jobId] : undefined;
+                const isK8sApplication = isK8sApplicationJob(job);
                 const canPublish = !loading && !isRunningJob && !isOperating;
                 const canRun = !loading && !isRunningJob && !isOperating && job.publishStatus === 'PUBLISHED';
                 const canStop = !loading && isRunningJob && !isOperating;
@@ -676,8 +679,6 @@ export function JobOpsView({
                     </td>
                     {(() => {
                       const address = job.clusterId ? clusterAddressById.get(job.clusterId) : undefined;
-                      const isK8sApplication = (job.executionMode || '').toLowerCase().includes('k8s')
-                        && (job.executionMode || '').toLowerCase().includes('application');
                       const showCurrentFlinkJobId = isActiveJobStatus(job.status) && Boolean(job.flinkJobId);
                       const showFlinkUi = isK8sApplication ? Boolean(job.flinkJobId) : showCurrentFlinkJobId;
                       if (showFlinkUi && job.id && job.flinkJobId) {
@@ -777,7 +778,7 @@ export function JobOpsView({
                             ⋮
                           </button>
                           {actionMenuOpen ? (
-                            <div className="absolute right-0 top-8 z-30 w-32 rounded-lg border border-slate-200 bg-white p-1.5 text-left shadow-lg">
+                            <div className="absolute right-0 top-8 z-30 w-40 rounded-lg border border-slate-200 bg-white p-1.5 text-left shadow-lg">
                               <button
                                 type="button"
                                 disabled={!canEdit}
@@ -824,6 +825,19 @@ export function JobOpsView({
                               >
                                 {currentOperation === 'savepoint' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
                                 保存点
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!isK8sApplication || isOperating}
+                                onClick={() => {
+                                  setActionMenuJobId(null);
+                                  onRecoverRuntime(job);
+                                }}
+                                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+                                title={!isK8sApplication ? '当前只支持恢复 K8s Application 作业实例' : isOperating ? '当前正在处理其他操作' : '扫描并关联仍在运行的 FlinkDeployment'}
+                              >
+                                {currentOperation === 'recover' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                                恢复运行实例
                               </button>
                               <button
                                 type="button"

@@ -69,6 +69,7 @@ interface DevelopmentMainContentProps {
   onOpsPageChange: (page: number) => void;
   onOpsPageSizeChange: (size: number) => void;
   onOpsPublish: (job: FlinkJobResponse) => void;
+  onOpsRecoverRuntime: (job: FlinkJobResponse) => void;
   onOpsRefresh: () => void;
   onOpsSavepoint: (job: FlinkJobResponse) => void;
   onOpsSortChange: (field: OpsSortField) => void;
@@ -90,7 +91,7 @@ interface DevelopmentMainContentProps {
   onSettingsResizeStart: (event: React.MouseEvent) => void;
   onToggleSettings: () => void;
   onTriggerSavepoint: () => void;
-  operatingJobIds: Record<number, 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | boolean>;
+  operatingJobIds: Record<number, 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | 'recover' | boolean>;
   opsJobs: ExtendedFlinkJob[];
   opsJobNameKeyword: string;
   opsLoading: boolean;
@@ -170,6 +171,7 @@ export function DevelopmentMainContent({
   onOpsPageChange,
   onOpsPageSizeChange,
   onOpsPublish,
+  onOpsRecoverRuntime,
   onOpsRefresh,
   onOpsSavepoint,
   onOpsSortChange,
@@ -397,6 +399,7 @@ export function DevelopmentMainContent({
           onUpdateJobTags={onUpdateJobTags}
           onRun={onRunJob}
           onPublish={onOpsPublish}
+          onRecoverRuntime={onOpsRecoverRuntime}
           onRefresh={onOpsRefresh}
           onSavepoint={onOpsSavepoint}
           onSortChange={onOpsSortChange}

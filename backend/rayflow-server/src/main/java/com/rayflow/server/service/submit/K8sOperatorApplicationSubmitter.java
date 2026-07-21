@@ -5,6 +5,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.enums.FlinkJobStatus;
 import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.service.ImageRegistryConfigService;
 import com.rayflow.server.service.FlinkK8sMode;
@@ -102,6 +103,40 @@ public class K8sOperatorApplicationSubmitter {
         }
     }
 
+    public OperatorDeployment findActiveDeploymentForJob(FlinkCluster cluster, Long jobId) {
+        if (jobId == null) {
+            return null;
+        }
+        try (KubernetesClient client = client(cluster)) {
+            List<GenericKubernetesResource> deployments = client.genericKubernetesResources(flinkDeploymentContext())
+                    .inNamespace(namespace(cluster))
+                    .withLabel("rayflow.io/job-id", String.valueOf(jobId))
+                    .list()
+                    .getItems();
+            if (deployments.isEmpty()) {
+                deployments = client.genericKubernetesResources(flinkDeploymentContext())
+                        .inNamespace(namespace(cluster))
+                        .list()
+                        .getItems()
+                        .stream()
+                        .filter(resource -> resource.getMetadata() != null
+                                && K8sOperatorJobPolicy.deploymentNameBelongsToJob(resource.getMetadata().getName(), jobId))
+                        .toList();
+            }
+            return deployments.stream()
+                    .map(this::toOperatorDeployment)
+                    .filter(Objects::nonNull)
+                    .filter(deployment -> StringUtils.hasText(deployment.name()))
+                    .filter(deployment -> !FlinkJobStatus.isTerminal(deployment.status()))
+                    .sorted((left, right) -> right.name().compareTo(left.name()))
+                    .findFirst()
+                    .orElse(null);
+        } catch (Exception e) {
+            log.warn("Failed to find active FlinkDeployment for jobId={}: {}", jobId, e.getMessage());
+            return null;
+        }
+    }
+
     public void cancel(FlinkCluster cluster, String deploymentName) {
         if (!StringUtils.hasText(deploymentName)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "FlinkDeployment 名称为空，无法取消");
@@ -132,6 +167,27 @@ public class K8sOperatorApplicationSubmitter {
         client.services().inNamespace(namespace).withLabel("app", deploymentName).delete();
         client.pods().inNamespace(namespace).withLabel("app", deploymentName).delete();
         client.configMaps().inNamespace(namespace).withLabel("app", deploymentName).delete();
+    }
+
+    private OperatorDeployment toOperatorDeployment(GenericKubernetesResource resource) {
+        if (resource == null || resource.getMetadata() == null) {
+            return null;
+        }
+        String deploymentName = resource.getMetadata().getName();
+        String jobState = stringValue(resource.get("status", "jobStatus", "state"));
+        String lifecycleState = stringValue(resource.get("status", "lifecycleState"));
+        String jobManagerDeploymentStatus = stringValue(resource.get("status", "jobManagerDeploymentStatus"));
+        String error = firstText(
+                stringValue(resource.get("status", "error")),
+                stringValue(resource.get("status", "jobStatus", "error")),
+                stringValue(resource.get("status", "reconciliationStatus", "error"))
+        );
+        String status = K8sOperatorJobPolicy.mapStatus(jobState, lifecycleState, jobManagerDeploymentStatus, error);
+        return new OperatorDeployment(
+                deploymentName,
+                status,
+                error,
+                operatorStatusSnapshot(deploymentName, jobState, lifecycleState, jobManagerDeploymentStatus, error));
     }
 
     public RestPortForward openRestPortForward(FlinkCluster cluster, String deploymentName) {
@@ -369,4 +425,6 @@ public class K8sOperatorApplicationSubmitter {
     }
 
     public record OperatorStatus(String status, String errorLog, String statusSnapshot) {}
+
+    public record OperatorDeployment(String name, String status, String errorLog, String statusSnapshot) {}
 }

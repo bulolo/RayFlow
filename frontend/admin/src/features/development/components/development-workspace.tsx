@@ -369,6 +369,7 @@ export function DevelopmentWorkspace({
     handlePublish,
     handleBatchPublishJobs,
     handlePublishJob,
+    handleRecoverRuntimeJob,
     handleSave,
     handleTriggerSavepoint,
     newJob,
@@ -803,6 +804,7 @@ export function DevelopmentWorkspace({
             setOpsPageSize(nextSize);
           }}
           onOpsPublish={handlePublishJob}
+          onOpsRecoverRuntime={handleRecoverRuntimeJob}
           onOpsRefresh={() => void handleRefreshJobs()}
           onOpsSavepoint={openJobSavepoint}
           onOpsSortChange={handleOpsSortChange}

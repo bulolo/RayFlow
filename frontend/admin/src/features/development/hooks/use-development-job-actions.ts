@@ -10,6 +10,7 @@ import {
   type FlinkJobRequest,
   type FlinkJobVersionRequest,
   type FlinkJobVersionResponse,
+  recoverFlinkJobRuntime,
 } from '@/shared/api';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { defaultSql, emptyJobForm } from '@/features/development/lib/job-forms';
@@ -59,7 +60,7 @@ type TriggerSavepointMutation = {
   }) => Promise<unknown>;
 };
 
-type OperatingJobAction = 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | boolean;
+type OperatingJobAction = 'run' | 'debug' | 'publish' | 'cancel' | 'savepoint' | 'delete' | 'recover' | boolean;
 
 type DeleteJobOptions = {
   notify?: boolean;
@@ -288,6 +289,21 @@ export function useDevelopmentJobActions({
     }
   }
 
+  async function handleRecoverRuntimeJob(job: FlinkJobResponse) {
+    if (!job.id) return;
+    withOperatingFlag(setOperatingJobIds, [job.id], 'recover');
+    try {
+      await recoverFlinkJobRuntime(job.id);
+      await jobsRefetch();
+      toast.success(`作业「${job.jobName ?? job.id}」已恢复运行实例`);
+    } catch (error) {
+      await jobsRefetch();
+      toast.error(getErrorMessage(error, '恢复运行实例失败'));
+    } finally {
+      clearOperatingFlag(setOperatingJobIds, [job.id]);
+    }
+  }
+
   async function handleBatchPublishJobs(rows: ExtendedFlinkJob[]) {
     const publishable = rows.filter(
       (job): job is ExtendedFlinkJob & { id: number } =>
@@ -490,6 +506,7 @@ export function useDevelopmentJobActions({
     handlePublish,
     handleBatchPublishJobs,
     handlePublishJob,
+    handleRecoverRuntimeJob,
     handleSave,
     handleTriggerSavepoint,
     newJob,
