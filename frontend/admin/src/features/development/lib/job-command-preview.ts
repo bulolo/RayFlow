@@ -117,9 +117,7 @@ function splitSqlStatements(sql?: string) {
 }
 
 function statementType(statement: string) {
-  const cleaned = statement
-    .replace(/^\s*(?:--[^\n]*\n|\/\*[\s\S]*?\*\/\s*)+/g, '')
-    .trim();
+  const cleaned = cleanStatementForPreview(statement);
   if (/^\$\{[^}]+}/.test(cleaned)) {
     return 'VARIABLE';
   }
@@ -129,10 +127,20 @@ function statementType(statement: string) {
   return normalized ?? '';
 }
 
+function cleanStatementForPreview(statement: string) {
+  return statement
+    .replace(/^\s*(?:--[^\n]*\n|\/\*[\s\S]*?\*\/\s*)+/g, '')
+    .trim();
+}
+
+function variablePlaceholder(statement: string) {
+  return cleanStatementForPreview(statement).match(/^\$\{[^}]+}/)?.[0] ?? statement.trim().split(/\s+/, 1)[0] ?? '${variable}';
+}
+
 function statementPreviewLabel(statement: string, index: number) {
   const type = statementType(statement);
   if (type === 'VARIABLE') {
-    return `APPLY VARIABLE fragment ${statement.trim()} from SQL content #${index + 1};`;
+    return `APPLY VARIABLE fragment ${variablePlaceholder(statement)} from SQL content #${index + 1};`;
   }
   return `EXECUTE ${type || 'SQL'} statement from SQL content #${index + 1};`;
 }

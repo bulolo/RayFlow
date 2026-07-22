@@ -7,10 +7,11 @@ describe('job command preview', () => {
       jobName: 'ads-crm-company',
       jobType: 'SQL',
       submitType: 'SQL_GATEWAY',
-      content: "SET 'execution.runtime-mode' = 'streaming';\n${PAIMON-CATALOG};\nINSERT INTO sink SELECT * FROM src;",
+      content: "SET 'execution.runtime-mode' = 'streaming';\n${PAIMON-CATALOG}\nCREATE TABLE sink (id BIGINT) WITH ('connector' = 'paimon');\nINSERT INTO sink SELECT * FROM src;",
     }, []);
 
     expect(command).toContain('APPLY VARIABLE fragment ${PAIMON-CATALOG}');
     expect(command).not.toContain('EXECUTE ${PAIMON-CATALOG}');
+    expect(command).not.toContain('APPLY VARIABLE fragment ${PAIMON-CATALOG}\nCREATE TABLE');
   });
 });
