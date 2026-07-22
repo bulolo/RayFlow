@@ -20,6 +20,7 @@ interface DevelopmentSettingsSidebarProps {
   isRunning: boolean;
   onChangeDraft: (value: FlinkJobRequest) => void;
   onPublish: (remark?: string) => void;
+  onSelectRestorePoint: (path: string) => Promise<void> | void;
   onTriggerSavepoint: () => void;
   onToggle: () => void;
   rightPanelTab: RightPanelTab;
@@ -35,7 +36,7 @@ function rightPanelTitle(tab: RightPanelTab) {
   if (tab === 'alerts') return '告警配置';
   if (tab === 'command') return '提交命令';
   if (tab === 'versions') return '历史版本';
-  if (tab === 'savepoints') return '保存点';
+  if (tab === 'savepoints') return '状态快照';
   if (tab === 'history') return '执行记录';
   return '作业信息';
 }
@@ -48,6 +49,7 @@ export function DevelopmentSettingsSidebar({
   isRunning,
   onChangeDraft,
   onPublish,
+  onSelectRestorePoint,
   onToggle,
   onTriggerSavepoint,
   rightPanelTab,
@@ -76,10 +78,9 @@ export function DevelopmentSettingsSidebar({
             {rightPanelTab === 'versions' ? <VersionsPanel job={selectedJob} draft={draft} onPublish={onPublish} publishPending={publishPending} /> : null}
             {rightPanelTab === 'savepoints' ? (
               <SavepointsPanel
-                draft={draft}
                 isRunning={isRunning}
                 job={selectedJob}
-                onChange={onChangeDraft}
+                onSelectRestorePoint={onSelectRestorePoint}
                 onTrigger={onTriggerSavepoint}
                 clusterAddress={clusterAddress}
               />

@@ -383,6 +383,35 @@ public class FlinkRestClient {
     }
 
     @SuppressWarnings("unchecked")
+    public String findLatestJobIdByName(String jobName) {
+        Map<String, Object> overview = getJobsOverview();
+        Object rawJobs = overview == null ? null : overview.get("jobs");
+        if (rawJobs instanceof List<?> jobs) {
+            return jobs.stream()
+                    .filter(Map.class::isInstance)
+                    .map(item -> (Map<String, Object>) item)
+                    .filter(item -> Objects.equals(readString(item.get("name")), jobName))
+                    .max(Comparator.comparingLong(item -> readLong(item.get("start-time"))))
+                    .map(item -> readString(item.get("jid")))
+                    .orElse(null);
+        }
+        return null;
+    }
+
+    public String findSingleJobId() {
+        Map<String, Object> overview = getJobsOverview();
+        Object rawJobs = overview == null ? null : overview.get("jobs");
+        if (!(rawJobs instanceof List<?> jobs) || jobs.size() != 1) {
+            return null;
+        }
+        Object item = jobs.get(0);
+        if (!(item instanceof Map<?, ?> map)) {
+            return null;
+        }
+        return readString(map.get("jid"));
+    }
+
+    @SuppressWarnings("unchecked")
     public Set<String> listJobIdsByName(String jobName) {
         Set<String> jobIds = new HashSet<>();
         Map<String, Object> overview = getJobsOverview();

@@ -38,10 +38,17 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
     }
 
     public void markRunning(FlinkJobExecution execution, String flinkJobId) {
+        markRunning(execution, flinkJobId, null);
+    }
+
+    public void markRunning(FlinkJobExecution execution, String flinkJobId, String k8sDeploymentName) {
         if (execution == null) {
             return;
         }
         execution.setFlinkJobId(flinkJobId);
+        if (StringUtils.hasText(k8sDeploymentName)) {
+            execution.setK8sDeploymentName(k8sDeploymentName);
+        }
         execution.setStatus(FlinkExecutionStatus.RUNNING.value());
         this.updateById(execution);
     }
@@ -176,6 +183,25 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
                 .eq(FlinkJobExecution::getId, executionId)
                 .set(FlinkJobExecution::getOperatorStatusSnapshot, snapshot)
                 .update();
+    }
+
+    public void saveRuntimeTracking(Long executionId, String flinkJobId, String k8sDeploymentName) {
+        if (executionId == null) {
+            return;
+        }
+        boolean hasFlinkJobId = StringUtils.hasText(flinkJobId);
+        boolean hasDeploymentName = StringUtils.hasText(k8sDeploymentName);
+        if (!hasFlinkJobId && !hasDeploymentName) {
+            return;
+        }
+        var update = this.lambdaUpdate().eq(FlinkJobExecution::getId, executionId);
+        if (hasFlinkJobId) {
+            update.set(FlinkJobExecution::getFlinkJobId, flinkJobId);
+        }
+        if (hasDeploymentName) {
+            update.set(FlinkJobExecution::getK8sDeploymentName, k8sDeploymentName);
+        }
+        update.update();
     }
 
     public void markCleanupFailed(Long executionId, int attempts, String error) {

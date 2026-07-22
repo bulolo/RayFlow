@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.0.4
+ * OpenAPI spec version: 1.0.5
  */
 import {
   useMutation,
@@ -109,6 +109,10 @@ import type {
   PublishFlinkJob404,
   PublishFlinkJob405,
   PublishFlinkJob500,
+  RecoverFlinkJobRuntime400,
+  RecoverFlinkJobRuntime404,
+  RecoverFlinkJobRuntime405,
+  RecoverFlinkJobRuntime500,
   RetryFlinkJobVersionImageBuild400,
   RetryFlinkJobVersionImageBuild404,
   RetryFlinkJobVersionImageBuild405,
@@ -925,6 +929,76 @@ export const useStartFlinkJob = <TError = StartFlinkJob400 | StartFlinkJob404 | 
         TContext
       > => {
       return useMutation(getStartFlinkJobMutationOptions(options), queryClient);
+    }
+    export const getRecoverFlinkJobRuntimeUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/jobs/${id}:recoverRuntime`
+}
+
+/**
+ * @summary 恢复并重新关联运行中的 K8s Application 作业实例
+ */
+export const recoverFlinkJobRuntime = async (id: number, options?: RequestInit): Promise<FlinkJobResponse> => {
+
+  return customFetch<FlinkJobResponse>(getRecoverFlinkJobRuntimeUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRecoverFlinkJobRuntimeMutationOptions = <TError = RecoverFlinkJobRuntime400 | RecoverFlinkJobRuntime404 | RecoverFlinkJobRuntime405 | RecoverFlinkJobRuntime500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverFlinkJobRuntime>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recoverFlinkJobRuntime>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['recoverFlinkJobRuntime'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recoverFlinkJobRuntime>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  recoverFlinkJobRuntime(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecoverFlinkJobRuntimeMutationResult = NonNullable<Awaited<ReturnType<typeof recoverFlinkJobRuntime>>>
+
+    export type RecoverFlinkJobRuntimeMutationError = RecoverFlinkJobRuntime400 | RecoverFlinkJobRuntime404 | RecoverFlinkJobRuntime405 | RecoverFlinkJobRuntime500
+
+    /**
+ * @summary 恢复并重新关联运行中的 K8s Application 作业实例
+ */
+export const useRecoverFlinkJobRuntime = <TError = RecoverFlinkJobRuntime400 | RecoverFlinkJobRuntime404 | RecoverFlinkJobRuntime405 | RecoverFlinkJobRuntime500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverFlinkJobRuntime>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recoverFlinkJobRuntime>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getRecoverFlinkJobRuntimeMutationOptions(options), queryClient);
     }
     export const getPublishFlinkJobUrl = (id: number,) => {
 

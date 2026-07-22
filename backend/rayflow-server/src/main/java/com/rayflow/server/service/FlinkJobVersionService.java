@@ -175,6 +175,7 @@ public class FlinkJobVersionService {
             job.setAlertChannelId(snapshot.getAlertChannelId());
             job.setAlertRule(snapshot.getAlertRule());
             job.setFlinkJobId(currentJob.getFlinkJobId());
+            job.setK8sDeploymentName(currentJob.getK8sDeploymentName());
             job.setCurrentExecutionId(currentJob.getCurrentExecutionId());
             job.setStatus(currentJob.getStatus());
             job.setPublishStatus(currentJob.getPublishStatus());

@@ -21,6 +21,7 @@ public class FlinkJobExecution {
     private Long versionId;
     private String versionName;
     private String flinkJobId;
+    private String k8sDeploymentName;
     private String status;
     private String submitPayload;
     private String errorLog;

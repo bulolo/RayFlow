@@ -641,6 +641,25 @@ export function DevelopmentWorkspace({
     }
   }
 
+  async function handleSelectRestorePoint(path: string) {
+    if (!selectedJob?.id) {
+      toast.error('请先选择作业');
+      return;
+    }
+    const nextDraft = { ...draft, savepointPath: path };
+    const payload = { ...nextDraft };
+    delete payload.applicationImage;
+    try {
+      await updateJob.mutateAsync({ id: selectedJob.id, data: payload });
+      setDraft(nextDraft);
+      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
+      toast.success(path ? '已保存恢复点，下一次启动将从该 Savepoint 恢复' : '已清空恢复点');
+    } catch (error) {
+      toast.error(getErrorMessage(error, path ? '保存恢复点失败' : '清空恢复点失败'));
+      throw error;
+    }
+  }
+
   return (
     <>
       <div className="flex min-h-[420px] flex-col items-center justify-center rounded-lg border border-dashed border-border-subtle bg-white px-6 py-12 text-center shadow-card lg:hidden">
@@ -826,6 +845,7 @@ export function DevelopmentWorkspace({
           onRunJob={handleRunJob}
           onPublish={handlePublish}
           onSave={handleSave}
+          onSelectRestorePoint={handleSelectRestorePoint}
           onValidateSql={handleValidateSql}
           onSelectedOpsJobIdsChange={setSelectedOpsJobIds}
           onSelectionModeChange={handleOpsSelectionModeChange}

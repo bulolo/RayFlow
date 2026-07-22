@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.0.4
+ * OpenAPI spec version: 1.0.5
  */
 import {
   useMutation,
@@ -35,6 +35,7 @@ import type {
   MarkAllNotificationRecordsRead404,
   MarkAllNotificationRecordsRead405,
   MarkAllNotificationRecordsRead500,
+  MarkAllNotificationRecordsReadParams,
   MarkNotificationRecordRead400,
   MarkNotificationRecordRead404,
   MarkNotificationRecordRead405,
@@ -66,20 +67,27 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getMarkAllNotificationRecordsReadUrl = () => {
+export const getMarkAllNotificationRecordsReadUrl = (params?: MarkAllNotificationRecordsReadParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/notifications:read-all`
+  return stringifiedParams.length > 0 ? `/api/notifications:read-all?${stringifiedParams}` : `/api/notifications:read-all`
 }
 
 /**
  * @summary 标记全部通知已读
  */
-export const markAllNotificationRecordsRead = async ( options?: RequestInit): Promise<MarkAllNotificationRecordsRead200> => {
+export const markAllNotificationRecordsRead = async (params?: MarkAllNotificationRecordsReadParams, options?: RequestInit): Promise<MarkAllNotificationRecordsRead200> => {
 
-  return customFetch<MarkAllNotificationRecordsRead200>(getMarkAllNotificationRecordsReadUrl(),
+  return customFetch<MarkAllNotificationRecordsRead200>(getMarkAllNotificationRecordsReadUrl(params),
   {
     ...options,
     method: 'POST'
@@ -93,8 +101,8 @@ export const markAllNotificationRecordsRead = async ( options?: RequestInit): Pr
 
 
 export const getMarkAllNotificationRecordsReadMutationOptions = <TError = MarkAllNotificationRecordsRead400 | MarkAllNotificationRecordsRead404 | MarkAllNotificationRecordsRead405 | MarkAllNotificationRecordsRead500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, TError,{params?: MarkAllNotificationRecordsReadParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, TError,{params?: MarkAllNotificationRecordsReadParams}, TContext> => {
 
 const mutationKey = ['markAllNotificationRecordsRead'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -106,10 +114,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, {params?: MarkAllNotificationRecordsReadParams}> = (props) => {
+          const {params} = props ?? {};
 
-
-          return  markAllNotificationRecordsRead(requestOptions)
+          return  markAllNotificationRecordsRead(params,requestOptions)
         }
 
 
@@ -127,11 +135,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 标记全部通知已读
  */
 export const useMarkAllNotificationRecordsRead = <TError = MarkAllNotificationRecordsRead400 | MarkAllNotificationRecordsRead404 | MarkAllNotificationRecordsRead405 | MarkAllNotificationRecordsRead500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationRecordsRead>>, TError,{params?: MarkAllNotificationRecordsReadParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof markAllNotificationRecordsRead>>,
         TError,
-        void,
+        {params?: MarkAllNotificationRecordsReadParams},
         TContext
       > => {
       return useMutation(getMarkAllNotificationRecordsReadMutationOptions(options), queryClient);

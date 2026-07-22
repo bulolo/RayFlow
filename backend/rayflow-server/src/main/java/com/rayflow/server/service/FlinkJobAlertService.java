@@ -42,7 +42,7 @@ public class FlinkJobAlertService {
             return;
         }
         String eventName = eventName(currentStatus);
-        String title = String.format("[RayFlow] Flink 作业%s", eventName);
+        String title = String.format("[Flink作业] %s", eventName);
         String content = buildContent(job, previousStatus, currentStatus, flinkJobId, errorLog, actorName(resolveActorUserId(job, operatorUserId)));
 
         if (job.getAlertChannelId() != null) {

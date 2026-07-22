@@ -96,6 +96,7 @@ public class FlinkJobRuntimeSnapshotBuilder {
         runtime.setAlertChannelId(source.getAlertChannelId());
         runtime.setAlertRule(source.getAlertRule());
         runtime.setFlinkJobId(source.getFlinkJobId());
+        runtime.setK8sDeploymentName(source.getK8sDeploymentName());
         runtime.setCurrentExecutionId(source.getCurrentExecutionId());
         runtime.setStatus(source.getStatus());
         runtime.setPublishStatus(source.getPublishStatus());

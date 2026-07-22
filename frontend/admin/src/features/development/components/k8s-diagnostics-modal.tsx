@@ -42,7 +42,7 @@ export function K8sDiagnosticsModal({ job, onClose, open, row }: {
       <div className="flex h-full min-h-0 flex-col">
         <div className="grid shrink-0 grid-cols-1 gap-2 border-b border-border-subtle bg-slate-50/80 p-4 text-xs md:grid-cols-4">
           <InfoCard label="Namespace" value={data?.namespaceName || '-'} />
-          <InfoCard label="FlinkDeployment" value={data?.deploymentName || row?.flinkJobId || '-'} mono />
+          <InfoCard label="FlinkDeployment" value={data?.deploymentName || row?.k8sDeploymentName || '-'} mono />
           <InfoCard label="Job State" value={data?.jobState || '-'} />
           <InfoCard label="JM 状态" value={data?.jobManagerDeploymentStatus || '-'} />
         </div>

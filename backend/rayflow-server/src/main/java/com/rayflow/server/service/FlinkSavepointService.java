@@ -11,6 +11,7 @@ import com.rayflow.server.model.entity.FlinkSavepoint;
 import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointRecordResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointResponse;
+import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import com.rayflow.server.service.submit.K8sOperatorSavepointService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -30,24 +31,28 @@ public class FlinkSavepointService {
     private final FlinkSavepointMapper flinkSavepointMapper;
     private final FlinkJobExecutionService flinkJobExecutionService;
     private final SystemDefaultsService systemDefaultsService;
+    private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
     private final K8sOperatorSavepointService k8sOperatorSavepointService;
     private final RayflowFlinkProperties flinkProperties;
 
     public FlinkSavepointResponse trigger(Long jobId, String targetDirectory, boolean cancelJob) {
         FlinkJob job = flinkJobService.getRequired(jobId);
-        if (job.getFlinkJobId() == null || job.getFlinkJobId().isBlank()) {
-            throw new BusinessException(ResultCode.FLINK_SAVEPOINT_FAILED);
-        }
         FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
         Map<String, Object> response;
         if (FlinkK8sMode.isApplication(cluster)) {
+            if (job.getK8sDeploymentName() == null || job.getK8sDeploymentName().isBlank()) {
+                throw new BusinessException(ResultCode.FLINK_SAVEPOINT_FAILED);
+            }
             K8sOperatorSavepointService.OperatorSavepointTrigger trigger =
-                    k8sOperatorSavepointService.triggerSavepoint(cluster, job.getFlinkJobId(), cancelJob);
+                    k8sOperatorSavepointService.triggerSavepoint(cluster, job.getK8sDeploymentName(), cancelJob);
             response = Map.of(
                     "request-id", trigger.requestId(),
                     "status", trigger.status()
             );
         } else {
+            if (job.getFlinkJobId() == null || job.getFlinkJobId().isBlank()) {
+                throw new BusinessException(ResultCode.FLINK_SAVEPOINT_FAILED);
+            }
             response = new FlinkRestClient(
                     cluster.getAddress(),
                     flinkProperties.restConnectTimeoutMs(),
@@ -96,10 +101,10 @@ public class FlinkSavepointService {
         if (!FlinkK8sMode.isApplication(cluster)) {
             return;
         }
-        String deploymentName = job.getFlinkJobId();
+        String deploymentName = job.getK8sDeploymentName();
         if (deploymentName == null || deploymentName.isBlank()) {
             deploymentName = flinkJobExecutionService.listByJob(job.getId(), job.getTenantId(), 1).stream()
-                    .map(execution -> execution.getFlinkJobId())
+                    .map(execution -> execution.getK8sDeploymentName())
                     .filter(value -> value != null && !value.isBlank())
                     .findFirst()
                     .orElse(null);
@@ -165,19 +170,12 @@ public class FlinkSavepointService {
 
     public FlinkCheckpointResponse getCheckpoints(Long jobId) {
         FlinkJob job = flinkJobService.getRequired(jobId);
-        if (job.getFlinkJobId() == null || job.getFlinkJobId().isBlank()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink Job ID 为空，无法查询 Checkpoint");
-        }
         FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
         if (FlinkK8sMode.isApplication(cluster)) {
-            return FlinkCheckpointResponse.builder()
-                    .flinkJobId(job.getFlinkJobId())
-                    .counts(Map.of())
-                    .summary(Map.of())
-                    .latest(Map.of())
-                    .history(List.of())
-                    .raw(Map.of("message", "K8s Application 的 Checkpoint 由 Flink Operator 管理，请通过诊断面板查看"))
-                    .build();
+            return getK8sCheckpoints(job, cluster);
+        }
+        if (job.getFlinkJobId() == null || job.getFlinkJobId().isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink Job ID 为空，无法查询 Checkpoint");
         }
         Map<String, Object> response = new FlinkRestClient(
                 cluster.getAddress(),
@@ -185,6 +183,34 @@ public class FlinkSavepointService {
                 flinkProperties.restReadTimeoutMs())
                 .getJobCheckpoints(job.getFlinkJobId());
         return FlinkCheckpointResponse.from(job.getFlinkJobId(), response);
+    }
+
+    private FlinkCheckpointResponse getK8sCheckpoints(FlinkJob job, FlinkCluster cluster) {
+        String deploymentName = job.getK8sDeploymentName();
+        if (deploymentName == null || deploymentName.isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "FlinkDeployment 名称为空，无法查询 K8s 作业 Checkpoint");
+        }
+        String operatorJobId = k8sOperatorApplicationSubmitter.getRuntimeJobId(cluster, deploymentName);
+        try (K8sOperatorApplicationSubmitter.RestPortForward forward =
+                     k8sOperatorApplicationSubmitter.openRestPortForward(cluster, deploymentName)) {
+            FlinkRestClient restClient = new FlinkRestClient(
+                    forward.baseUrl(),
+                    flinkProperties.restConnectTimeoutMs(),
+                    flinkProperties.restReadTimeoutMs());
+            String runtimeJobId = operatorJobId;
+            if (runtimeJobId == null || runtimeJobId.isBlank()) {
+                runtimeJobId = restClient.findLatestJobIdByName(job.getJobName());
+            }
+            if (runtimeJobId == null || runtimeJobId.isBlank()) {
+                runtimeJobId = restClient.findSingleJobId();
+            }
+            if (runtimeJobId == null || runtimeJobId.isBlank()) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        "未在 K8s Flink REST Service 中找到可查询的 Flink Job");
+            }
+            Map<String, Object> response = restClient.getJobCheckpoints(runtimeJobId);
+            return FlinkCheckpointResponse.from(runtimeJobId, response);
+        }
     }
 
 

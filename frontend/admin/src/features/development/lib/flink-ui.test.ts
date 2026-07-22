@@ -6,9 +6,10 @@ describe('getFlinkUiUrl', () => {
     expect(getFlinkUiUrl('', {
       id: 4,
       executionMode: 'k8s-application',
-      flinkJobId: 'orders-j4-e12',
+      flinkJobId: '6b3d6d2a7f3c8f8a1f49a3d4c2b1e0aa',
+      k8sDeploymentName: 'orders-j4-e12',
       status: 'RUNNING',
-    })).toBe('/api/flink/jobs/4/ui/#/application/running/orders-j4-e12/overview');
+    })).toBe('/api/flink/jobs/4/ui/#/job/running/6b3d6d2a7f3c8f8a1f49a3d4c2b1e0aa/overview');
   });
 
   it('uses the RayFlow proxy for session runtimes too', () => {

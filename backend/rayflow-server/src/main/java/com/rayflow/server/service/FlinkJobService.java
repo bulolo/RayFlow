@@ -267,7 +267,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         if (!FlinkK8sMode.isApplication(cluster)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前作业不是 K8s Application 运行时");
         }
-        String deploymentName = execution == null ? resolveK8sDeploymentName(job, null) : execution.getFlinkJobId();
+        String deploymentName = execution == null ? resolveK8sDeploymentName(job, null) : execution.getK8sDeploymentName();
         if (!StringUtils.hasText(deploymentName)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未找到可诊断的 FlinkDeployment 名称，请先运行 K8s Application 作业");
         }
@@ -309,13 +309,13 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                     || !tenantId.equals(execution.getTenantId())) {
                 throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到作业执行记录");
             }
-            return execution.getFlinkJobId();
+            return execution.getK8sDeploymentName();
         }
-        if (StringUtils.hasText(job.getFlinkJobId())) {
-            return job.getFlinkJobId();
+        if (StringUtils.hasText(job.getK8sDeploymentName())) {
+            return job.getK8sDeploymentName();
         }
         return flinkJobExecutionService.listByJob(job.getId(), tenantId, 1).stream()
-                .map(FlinkJobExecution::getFlinkJobId)
+                .map(FlinkJobExecution::getK8sDeploymentName)
                 .filter(StringUtils::hasText)
                 .findFirst()
                 .orElse(null);
@@ -407,6 +407,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         nextJob.setTenantId(existing.getTenantId());
         nextJob.setCreatedBy(existing.getCreatedBy());
         nextJob.setFlinkJobId(existing.getFlinkJobId());
+        nextJob.setK8sDeploymentName(existing.getK8sDeploymentName());
         nextJob.setCurrentExecutionId(existing.getCurrentExecutionId());
         nextJob.setStatus(existing.getStatus());
         nextJob.setApplicationImage(existing.getApplicationImage());
@@ -422,7 +423,8 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
 
     public List<FlinkJobExecution> listExecutions(Long jobId) {
         FlinkJob job = getRequired(jobId);
-        if (StringUtils.hasText(job.getFlinkJobId()) && job.getClusterId() != null) {
+        if ((StringUtils.hasText(job.getFlinkJobId()) || StringUtils.hasText(job.getK8sDeploymentName()))
+                && job.getClusterId() != null) {
             syncJobStatus(job);
         }
         int retention = systemDefaultsService.jobExecutionRetention(job.getTenantId());

@@ -38,8 +38,9 @@ public class FlinkK8sTerminalCleanupService {
             return;
         }
         int attempts = execution.getCleanupAttempts() == null ? 1 : execution.getCleanupAttempts();
+        String deploymentName = execution.getK8sDeploymentName();
         try {
-            if (execution.getRuntimeClusterId() == null || !StringUtils.hasText(execution.getFlinkJobId())) {
+            if (execution.getRuntimeClusterId() == null || !StringUtils.hasText(deploymentName)) {
                 throw new IllegalStateException("终态执行缺少 runtimeClusterId 或 FlinkDeployment 名称");
             }
             FlinkCluster cluster = clusterService.getById(execution.getRuntimeClusterId());
@@ -47,25 +48,26 @@ public class FlinkK8sTerminalCleanupService {
                 throw new IllegalStateException("终态执行关联的运行时不是 Kubernetes Application");
             }
             captureDiagnostics(execution, cluster);
-            submitter.cancel(cluster, execution.getFlinkJobId());
+            submitter.cancel(cluster, deploymentName);
             executionService.markCleanupSucceeded(execution.getId());
             log.info("Cleaned terminal FlinkDeployment: executionId={}, deployment={}, attempts={}",
-                    execution.getId(), execution.getFlinkJobId(), attempts);
+                    execution.getId(), deploymentName, attempts);
         } catch (Exception e) {
             executionService.markCleanupFailed(execution.getId(), attempts, e.getMessage());
             log.warn("Failed to clean terminal FlinkDeployment: executionId={}, deployment={}, attempts={}, error={}",
-                    execution.getId(), execution.getFlinkJobId(), attempts, e.getMessage());
+                    execution.getId(), deploymentName, attempts, e.getMessage());
         }
     }
 
     private void captureDiagnostics(FlinkJobExecution execution, FlinkCluster cluster) {
+        String deploymentName = execution.getK8sDeploymentName();
         try {
             String snapshot = objectMapper.writeValueAsString(submitter.diagnose(
-                    cluster, execution.getFlinkJobId(), execution.getJobId()));
+                    cluster, deploymentName, execution.getJobId()));
             executionService.saveOperatorStatusSnapshot(execution.getId(), snapshot);
         } catch (Exception e) {
             log.warn("Failed to capture terminal K8s diagnostics: executionId={}, deployment={}, error={}",
-                    execution.getId(), execution.getFlinkJobId(), e.getMessage());
+                    execution.getId(), deploymentName, e.getMessage());
         }
     }
 }

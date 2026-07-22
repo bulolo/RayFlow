@@ -69,7 +69,7 @@ public class FlinkUiProxyService {
         String query = request.getQueryString();
 
         if (FlinkK8sMode.isApplication(cluster)) {
-            String deploymentName = execution == null ? job.getFlinkJobId() : execution.getFlinkJobId();
+            String deploymentName = execution == null ? job.getK8sDeploymentName() : execution.getK8sDeploymentName();
             if (!StringUtils.hasText(deploymentName)) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前作业没有可访问的 Flink UI");
             }

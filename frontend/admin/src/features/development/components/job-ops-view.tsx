@@ -153,7 +153,7 @@ function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
   if (!isK8sApplicationJob(job)) {
     return <span className="text-xs font-semibold text-slate-300 select-none">-</span>;
   }
-  if (!job.flinkJobId) {
+  if (!job.k8sDeploymentName) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-400 shadow-sm select-none">
         <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
@@ -169,7 +169,8 @@ function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
       tooltipClassName="w-72 whitespace-pre-line text-left leading-5"
       content={[
         `状态: ${jobStatusLabel(job.status)}`,
-        `FlinkDeployment: ${job.flinkJobId}`,
+        `FlinkDeployment: ${job.k8sDeploymentName}`,
+        `Flink Job ID: ${job.flinkJobId || '等待回写'}`,
         '来源: 后端 watcher 定时同步数据库；诊断详情请点操作列的“诊断”。',
       ].join('\n')}
     >
@@ -736,7 +737,7 @@ export function JobOpsView({
                     {(() => {
                       const address = job.clusterId ? clusterAddressById.get(job.clusterId) : undefined;
                       const showCurrentFlinkJobId = isActiveJobStatus(job.status) && Boolean(job.flinkJobId);
-                      const showFlinkUi = isK8sApplication ? Boolean(job.flinkJobId) : showCurrentFlinkJobId;
+                      const showFlinkUi = showCurrentFlinkJobId;
                       if (showFlinkUi && job.id && job.flinkJobId) {
                         return (
                           <td className="whitespace-nowrap px-5 py-2 text-center">
@@ -756,7 +757,7 @@ export function JobOpsView({
                       }
                       return (
                         <td className="whitespace-nowrap px-5 py-2 text-center text-xs text-slate-400">
-                          <Tooltip content={job.flinkJobId && !showCurrentFlinkJobId ? '作业已结束，历史 Flink Job ID 请查看执行记录' : '当前没有运行中的 Flink Job'}>
+                          <Tooltip content={job.flinkJobId && !showCurrentFlinkJobId ? '作业已结束，历史 Flink Job ID 请查看执行记录' : isK8sApplication && job.k8sDeploymentName ? '等待 Flink Job ID 回写后可打开 Flink UI' : '当前没有运行中的 Flink Job'}>
                             <div className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-slate-50 font-semibold">-</div>
                           </Tooltip>
                         </td>

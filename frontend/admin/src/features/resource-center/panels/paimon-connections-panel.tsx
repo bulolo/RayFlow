@@ -218,7 +218,10 @@ export function PaimonConnectionsPanel() {
                 return (
                   <div
                     key={row.id}
-                    onClick={() => setSelectedId(row.id ?? null)}
+                    onClick={() => {
+                      setSelectedId(row.id ?? null);
+                      setBrowsingCatalog(row);
+                    }}
                     className={cn(
                       'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_10rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',

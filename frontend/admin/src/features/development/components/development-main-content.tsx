@@ -85,6 +85,7 @@ interface DevelopmentMainContentProps {
   onRun: () => void;
   onRunJob: (job: FlinkJobResponse) => void;
   onSave: () => void;
+  onSelectRestorePoint: (path: string) => Promise<void> | void;
   onValidateSql: () => void;
   onSelectedOpsJobIdsChange: (ids: number[]) => void;
   onSelectionModeChange: (enabled: boolean) => void;
@@ -187,6 +188,7 @@ export function DevelopmentMainContent({
   onRun,
   onRunJob,
   onSave,
+  onSelectRestorePoint,
   onValidateSql,
   onSelectedOpsJobIdsChange,
   onSelectionModeChange,
@@ -559,6 +561,7 @@ export function DevelopmentMainContent({
             isRunning={isRunning}
             onChangeDraft={onChangeDraft}
             onPublish={onPublish}
+            onSelectRestorePoint={onSelectRestorePoint}
             onToggle={onToggleSettings}
             onTriggerSavepoint={onTriggerSavepoint}
             publishPending={publishPending || saving}

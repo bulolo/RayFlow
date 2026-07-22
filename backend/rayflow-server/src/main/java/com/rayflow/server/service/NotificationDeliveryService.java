@@ -32,8 +32,8 @@ public class NotificationDeliveryService {
     private final NotificationRecordService notificationRecordService;
 
     public boolean sendTestMessage(NotificationChannel channel, Map<String, String> config) {
-        String title = "[RayFlow] 通知渠道测试";
-        String content = "这是一条 RayFlow 通知渠道测试消息。";
+        String title = "通知渠道测试";
+        String content = "这是一条通知渠道测试消息。";
         if ("inapp".equals(channel.getType())) {
             notificationRecordService.recordInApp(channel, title, content, "CHANNEL_TEST", channel.getId(), channel.getName());
             return true;
@@ -143,10 +143,9 @@ public class NotificationDeliveryService {
 
     private String buildWecomMarkdown(String title, String content) {
         WecomAlertStyle style = wecomAlertStyle(title);
-        String displayTitle = title.replace("[RayFlow] ", "");
         StringBuilder markdown = new StringBuilder()
                 .append("### <font color=\"").append(style.color()).append("\">")
-                .append(style.icon()).append(" ").append(displayTitle).append("</font>\n")
+                .append(style.icon()).append(" ").append(title).append("</font>\n")
                 .append("> **通知类型：** ").append(style.label()).append("\n");
 
         for (String line : content.split("\\R")) {
@@ -188,7 +187,7 @@ public class NotificationDeliveryService {
     }
 
     private String buildTestPayload(String type) throws JsonProcessingException {
-        String content = "[RayFlow] 告警渠道测试成功";
+        String content = "告警渠道测试成功";
         Map<String, Object> payload;
         switch (type) {
             case "feishu" -> payload = Map.of(
@@ -197,14 +196,14 @@ public class NotificationDeliveryService {
             );
             case "wecom" -> payload = Map.of(
                     "msgtype", "markdown",
-                    "markdown", Map.of("content", "### <font color=\"info\">✅ RayFlow 告警渠道测试成功</font>\n> 企业微信 Markdown 消息发送正常")
+                    "markdown", Map.of("content", "### <font color=\"info\">✅ 告警渠道测试成功</font>\n> 企业微信 Markdown 消息发送正常")
             );
             case "dingtalk" -> payload = Map.of(
                     "msgtype", "text",
                     "text", Map.of("content", content)
             );
             case "webhook" -> payload = Map.of(
-                    "title", "RayFlow Test",
+                    "title", "通知渠道测试",
                     "message", content
             );
             default -> throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "暂不支持当前渠道类型");

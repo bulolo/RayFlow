@@ -30,6 +30,9 @@ export function JobInfoPanel({ job, clusterAddress }: { job: FlinkJobResponse | 
       <div className="mt-3 space-y-1 text-xs font-medium text-muted-foreground">
         <InfoRow label="作业 ID" value={job?.id ? String(job.id) : '-'} />
         <InfoRow label="Flink Job ID" value={flinkJobIdNode} />
+        {(job?.executionMode || '').toLowerCase().includes('k8s') ? (
+          <InfoRow label="K8s Application" value={job?.k8sDeploymentName || '-'} />
+        ) : null}
         <InfoRow label="作业名称" value={job?.jobName || '-'} />
         <InfoRow label="作业类型" value={job?.jobType || '-'} />
         <InfoRow label="提交通道" value={submitTypeLabel(job?.submitType)} />

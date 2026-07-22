@@ -15,6 +15,7 @@ public class FlinkJobExecutionResponse {
     private Long versionId;
     private String versionName;
     private String flinkJobId;
+    private String k8sDeploymentName;
     private String status;
     private String submitPayload;
     private String errorLog;
@@ -45,6 +46,7 @@ public class FlinkJobExecutionResponse {
                 .versionId(execution.getVersionId())
                 .versionName(execution.getVersionName())
                 .flinkJobId(execution.getFlinkJobId())
+                .k8sDeploymentName(execution.getK8sDeploymentName())
                 .status(execution.getStatus())
                 .submitPayload(execution.getSubmitPayload())
                 .errorLog(execution.getErrorLog())

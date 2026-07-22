@@ -82,10 +82,11 @@ public class K8sOperatorApplicationSubmitter {
                     .get();
             if (resource == null) {
                 String error = "FlinkDeployment 已不存在，按人工取消处理: " + deploymentName;
-                return new OperatorStatus("CANCELED", error,
+                return new OperatorStatus("CANCELED", null, error,
                         operatorStatusSnapshot(deploymentName, null, null, null, error));
             }
             String jobState = stringValue(resource.get("status", "jobStatus", "state"));
+            String runtimeJobId = stringValue(resource.get("status", "jobStatus", "jobId"));
             String lifecycleState = stringValue(resource.get("status", "lifecycleState"));
             String jobManagerDeploymentStatus = stringValue(resource.get("status", "jobManagerDeploymentStatus"));
             String error = firstText(
@@ -95,10 +96,31 @@ public class K8sOperatorApplicationSubmitter {
             );
             return new OperatorStatus(
                     K8sOperatorJobPolicy.mapStatus(jobState, lifecycleState, jobManagerDeploymentStatus, error),
+                    runtimeJobId,
                     error,
                     operatorStatusSnapshot(deploymentName, jobState, lifecycleState, jobManagerDeploymentStatus, error));
         } catch (Exception e) {
             log.warn("Failed to read FlinkDeployment status: deployment={}, error={}", deploymentName, e.getMessage());
+            return null;
+        }
+    }
+
+    public String getRuntimeJobId(FlinkCluster cluster, String deploymentName) {
+        if (!StringUtils.hasText(deploymentName)) {
+            return null;
+        }
+        try (KubernetesClient client = client(cluster)) {
+            GenericKubernetesResource resource = client.genericKubernetesResources(flinkDeploymentContext())
+                    .inNamespace(namespace(cluster))
+                    .withName(deploymentName)
+                    .get();
+            if (resource == null) {
+                return null;
+            }
+            return stringValue(resource.get("status", "jobStatus", "jobId"));
+        } catch (Exception e) {
+            log.warn("Failed to read FlinkDeployment runtime job id: deployment={}, error={}",
+                    deploymentName, e.getMessage());
             return null;
         }
     }
@@ -175,6 +197,7 @@ public class K8sOperatorApplicationSubmitter {
         }
         String deploymentName = resource.getMetadata().getName();
         String jobState = stringValue(resource.get("status", "jobStatus", "state"));
+        String runtimeJobId = stringValue(resource.get("status", "jobStatus", "jobId"));
         String lifecycleState = stringValue(resource.get("status", "lifecycleState"));
         String jobManagerDeploymentStatus = stringValue(resource.get("status", "jobManagerDeploymentStatus"));
         String error = firstText(
@@ -185,6 +208,7 @@ public class K8sOperatorApplicationSubmitter {
         String status = K8sOperatorJobPolicy.mapStatus(jobState, lifecycleState, jobManagerDeploymentStatus, error);
         return new OperatorDeployment(
                 deploymentName,
+                runtimeJobId,
                 status,
                 error,
                 operatorStatusSnapshot(deploymentName, jobState, lifecycleState, jobManagerDeploymentStatus, error));
@@ -424,7 +448,7 @@ public class K8sOperatorApplicationSubmitter {
         return null;
     }
 
-    public record OperatorStatus(String status, String errorLog, String statusSnapshot) {}
+    public record OperatorStatus(String status, String runtimeJobId, String errorLog, String statusSnapshot) {}
 
-    public record OperatorDeployment(String name, String status, String errorLog, String statusSnapshot) {}
+    public record OperatorDeployment(String name, String runtimeJobId, String status, String errorLog, String statusSnapshot) {}
 }

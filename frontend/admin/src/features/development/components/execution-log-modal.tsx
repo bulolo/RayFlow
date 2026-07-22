@@ -117,6 +117,14 @@ export function ExecutionLogModal({
               {row?.flinkJobId || '-'}
             </div>
           </div>
+          {row?.k8sDeploymentName ? (
+            <div className="min-w-0 rounded-md bg-white px-3 py-2">
+              <div className="text-[10px] font-bold uppercase text-muted-foreground">K8s Application</div>
+              <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700" title={row.k8sDeploymentName}>
+                {row.k8sDeploymentName}
+              </div>
+            </div>
+          ) : null}
           <div className="min-w-0 rounded-md bg-white px-3 py-2 sm:col-span-2">
             <div className="text-[10px] font-bold uppercase text-muted-foreground">运行配置</div>
             <div className="mt-1 truncate text-[11px] font-semibold text-slate-700" title={runtimeResourceText(runtimeSummary)}>

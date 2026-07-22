@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.0.4
+ * OpenAPI spec version: 1.0.5
  */
 export interface VariableRequest {
   /**
@@ -1041,6 +1041,7 @@ export interface FlinkJobResponse {
   clusterId?: number;
   currentExecutionId?: number;
   flinkJobId?: string;
+  k8sDeploymentName?: string;
   status?: string;
   publishStatus?: string;
   content?: string;
@@ -1793,6 +1794,7 @@ export interface FlinkJobExecutionResponse {
   versionId?: number;
   versionName?: string;
   flinkJobId?: string;
+  k8sDeploymentName?: string;
   status?: string;
   submitPayload?: string;
   errorLog?: string;
@@ -2679,6 +2681,10 @@ export type CheckPaimonCatalog405 = { [key: string]: unknown };
 
 export type CheckPaimonCatalog500 = { [key: string]: unknown };
 
+export type MarkAllNotificationRecordsReadParams = {
+channelType?: string;
+};
+
 export type MarkAllNotificationRecordsRead200 = { [key: string]: unknown };
 
 export type MarkAllNotificationRecordsRead400 = { [key: string]: unknown };
@@ -2919,6 +2925,14 @@ export type StartFlinkJob404 = { [key: string]: unknown };
 export type StartFlinkJob405 = { [key: string]: unknown };
 
 export type StartFlinkJob500 = { [key: string]: unknown };
+
+export type RecoverFlinkJobRuntime400 = { [key: string]: unknown };
+
+export type RecoverFlinkJobRuntime404 = { [key: string]: unknown };
+
+export type RecoverFlinkJobRuntime405 = { [key: string]: unknown };
+
+export type RecoverFlinkJobRuntime500 = { [key: string]: unknown };
 
 export type PublishFlinkJob400 = { [key: string]: unknown };
 

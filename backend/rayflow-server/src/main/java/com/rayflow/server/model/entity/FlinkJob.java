@@ -49,6 +49,9 @@ public class FlinkJob {
     /** Flink Job ID (运行后分配) */
     private String flinkJobId;
 
+    /** K8s Application 对应的 FlinkDeployment 名称 */
+    private String k8sDeploymentName;
+
     /** 作业状态: CREATED / SUBMITTING / RUNNING / FINISHED / FAILED / CANCELED / SUSPENDED */
     private String status;
 

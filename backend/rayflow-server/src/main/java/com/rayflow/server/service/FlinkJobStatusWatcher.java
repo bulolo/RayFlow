@@ -106,8 +106,8 @@ public class FlinkJobStatusWatcher {
                 try {
                     syncSingleJob(job);
                 } catch (Exception e) {
-                    log.warn("[FlinkJobStatusWatcher] failed to sync job id={}, flinkJobId={}: {}",
-                            job.getId(), job.getFlinkJobId(), e.getMessage());
+                    log.warn("[FlinkJobStatusWatcher] failed to sync job id={}, flinkJobId={}, k8sDeploymentName={}: {}",
+                            job.getId(), job.getFlinkJobId(), job.getK8sDeploymentName(), e.getMessage());
                 }
             }
         } catch (Exception e) {
@@ -127,18 +127,19 @@ public class FlinkJobStatusWatcher {
         String mappedState;
         String errorLog = null;
         String operatorStatusSnapshot = null;
+        String runtimeFlinkJobId = job.getFlinkJobId();
+        String deploymentName = job.getK8sDeploymentName();
         boolean k8sApplication = FlinkK8sMode.isApplication(cluster);
         if (k8sApplication) {
-            boolean recoveringSubmission = !StringUtils.hasText(job.getFlinkJobId())
+            boolean recoveringSubmission = !StringUtils.hasText(deploymentName)
                     && FlinkJobStatus.SUBMITTING.is(job.getStatus());
-            String deploymentName = recoveringSubmission
-                    ? K8sOperatorJobPolicy.deploymentName(job)
-                    : job.getFlinkJobId();
+            deploymentName = recoveringSubmission ? K8sOperatorJobPolicy.deploymentName(job) : deploymentName;
             K8sOperatorApplicationSubmitter.OperatorStatus status = k8sOperatorApplicationSubmitter.getStatus(cluster, deploymentName);
             if (status == null || status.status() == null || status.status().isBlank()) {
                 return;
             }
             mappedState = status.status();
+            runtimeFlinkJobId = StringUtils.hasText(status.runtimeJobId()) ? status.runtimeJobId() : runtimeFlinkJobId;
             errorLog = status.errorLog();
             operatorStatusSnapshot = status.statusSnapshot();
             if (recoveringSubmission) {
@@ -146,10 +147,11 @@ public class FlinkJobStatusWatcher {
                     mappedState = FlinkJobStatus.FAILED.value();
                     errorLog = "提交过程被中断，未找到预期的 FlinkDeployment: " + deploymentName;
                 } else {
-                    job.setFlinkJobId(deploymentName);
+                    job.setFlinkJobId(runtimeFlinkJobId);
+                    job.setK8sDeploymentName(deploymentName);
                     flinkJobMapper.updateById(job);
                     FlinkJobExecution execution = flinkJobExecutionService.getById(job.getCurrentExecutionId());
-                    flinkJobExecutionService.markRunning(execution, deploymentName);
+                    flinkJobExecutionService.markRunning(execution, runtimeFlinkJobId, deploymentName);
                 }
             }
         } else {
@@ -172,6 +174,7 @@ public class FlinkJobStatusWatcher {
         }
 
         if (k8sApplication) {
+            flinkJobExecutionService.saveRuntimeTracking(job.getCurrentExecutionId(), runtimeFlinkJobId, deploymentName);
             flinkJobExecutionService.syncK8sStatus(
                     job.getCurrentExecutionId(), mappedState, errorLog,
                     cluster.getId(), operatorStatusSnapshot);
@@ -180,22 +183,39 @@ public class FlinkJobStatusWatcher {
         }
 
         boolean statusChanged = !mappedState.equals(job.getStatus());
-        boolean clearCurrentFlinkJobId = shouldClearCurrentFlinkJobId(mappedState, job.getFlinkJobId());
-        if (statusChanged || clearCurrentFlinkJobId) {
+        boolean clearCurrentFlinkJobId = shouldClearCurrentFlinkJobId(
+                mappedState,
+                k8sApplication ? deploymentName : runtimeFlinkJobId);
+        boolean trackingChanged = k8sApplication
+                && StringUtils.hasText(runtimeFlinkJobId)
+                && !runtimeFlinkJobId.equals(job.getFlinkJobId());
+        if (statusChanged || clearCurrentFlinkJobId || trackingChanged) {
             String previousStatus = job.getStatus();
             String currentFlinkJobId = job.getFlinkJobId();
-            boolean updated = updateObservedJobState(job, currentFlinkJobId, mappedState, clearCurrentFlinkJobId);
+            String currentDeploymentName = job.getK8sDeploymentName();
+            boolean updated = updateObservedJobState(
+                    job,
+                    currentFlinkJobId,
+                    currentDeploymentName,
+                    mappedState,
+                    runtimeFlinkJobId,
+                    deploymentName,
+                    clearCurrentFlinkJobId);
             if (!updated) {
-                log.info("[FlinkJobStatusWatcher] ignored stale status update: id={}, executionId={}, flinkJobId={}, status={}",
-                        job.getId(), job.getCurrentExecutionId(), currentFlinkJobId, mappedState);
+                log.info("[FlinkJobStatusWatcher] ignored stale status update: id={}, executionId={}, flinkJobId={}, k8sDeploymentName={}, status={}",
+                        job.getId(), job.getCurrentExecutionId(), currentFlinkJobId, currentDeploymentName, mappedState);
                 return;
             }
             job.setStatus(mappedState);
             if (clearCurrentFlinkJobId) {
                 job.setFlinkJobId(null);
+                job.setK8sDeploymentName(null);
+            } else {
+                job.setFlinkJobId(runtimeFlinkJobId);
+                job.setK8sDeploymentName(deploymentName);
             }
-            log.info("[FlinkJobStatusWatcher] job status changed: id={}, flinkJobId={}, {} -> {}",
-                    job.getId(), currentFlinkJobId, previousStatus, mappedState);
+            log.info("[FlinkJobStatusWatcher] job status synced: id={}, flinkJobId={}, k8sDeploymentName={}, {} -> {}",
+                    job.getId(), runtimeFlinkJobId, deploymentName, previousStatus, mappedState);
 
             if (statusChanged) {
                 flinkJobAlertService.notifyStatusChange(job, previousStatus, mappedState, currentFlinkJobId, errorLog);
@@ -206,15 +226,30 @@ public class FlinkJobStatusWatcher {
     private boolean updateObservedJobState(
             FlinkJob job,
             String expectedFlinkJobId,
+            String expectedK8sDeploymentName,
             String status,
+            String runtimeFlinkJobId,
+            String k8sDeploymentName,
             boolean clearCurrentFlinkJobId) {
         LambdaUpdateWrapper<FlinkJob> update = new LambdaUpdateWrapper<FlinkJob>()
                 .eq(FlinkJob::getId, job.getId())
                 .eq(FlinkJob::getCurrentExecutionId, job.getCurrentExecutionId())
-                .eq(FlinkJob::getFlinkJobId, expectedFlinkJobId)
                 .set(FlinkJob::getStatus, status);
+        if (StringUtils.hasText(expectedK8sDeploymentName) || StringUtils.hasText(k8sDeploymentName)) {
+            update.eq(FlinkJob::getK8sDeploymentName, expectedK8sDeploymentName);
+        } else {
+            update.eq(FlinkJob::getFlinkJobId, expectedFlinkJobId);
+        }
         if (clearCurrentFlinkJobId) {
-            update.set(FlinkJob::getFlinkJobId, null);
+            update.set(FlinkJob::getFlinkJobId, null)
+                    .set(FlinkJob::getK8sDeploymentName, null);
+        } else {
+            if (StringUtils.hasText(runtimeFlinkJobId)) {
+                update.set(FlinkJob::getFlinkJobId, runtimeFlinkJobId);
+            }
+            if (StringUtils.hasText(k8sDeploymentName)) {
+                update.set(FlinkJob::getK8sDeploymentName, k8sDeploymentName);
+            }
         }
         return flinkJobMapper.update(null, update) == 1;
     }

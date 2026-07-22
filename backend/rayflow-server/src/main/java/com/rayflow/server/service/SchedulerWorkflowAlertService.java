@@ -62,7 +62,7 @@ public class SchedulerWorkflowAlertService {
                 workflow.getId(),
                 actorName(workflow.getCreatedBy()),
                 StringUtils.hasText(message) ? message : "未知错误");
-        send(workflow, "[RayFlow] 工作流触发失败告警", content);
+        send(workflow, "[任务调度] 工作流触发失败告警", content);
     }
 
     private void send(SchedulerWorkflow workflow, String title, String content) {
@@ -82,12 +82,12 @@ public class SchedulerWorkflowAlertService {
 
     private static String title(String status) {
         if (EXECUTION_STATUS_SUCCESS.equals(status)) {
-            return "[RayFlow] 工作流运行成功通知";
+            return "[任务调度] 工作流运行成功通知";
         }
         if (EXECUTION_STATUS_CANCELED.equals(status)) {
-            return "[RayFlow] 工作流运行取消通知";
+            return "[任务调度] 工作流运行取消通知";
         }
-        return "[RayFlow] 工作流运行失败告警";
+        return "[任务调度] 工作流运行失败告警";
     }
 
     private static String eventKey(String status) {

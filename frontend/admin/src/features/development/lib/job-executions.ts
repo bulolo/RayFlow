@@ -108,6 +108,7 @@ export function buildRayFlowExecutionInfo(row?: FlinkJobExecutionResponse | null
     `[RayFlow] version=${row.versionName ?? '草稿'}`,
     `[RayFlow] versionId=${row.versionId ?? '-'}`,
     `[RayFlow] flinkJobId=${row.flinkJobId || '-'}`,
+    `[RayFlow] k8sDeploymentName=${row.k8sDeploymentName || '-'}`,
     `[RayFlow] startTime=${formatExecutionTime(row.startTime)}`,
     `[RayFlow] endTime=${formatExecutionTime(row.endTime)}`,
     `[RayFlow] duration=${formatExecutionDuration(row.duration)}`,

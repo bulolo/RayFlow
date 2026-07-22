@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.0.4"
+    "version": "1.0.5"
   },
   "servers": [
     {
@@ -6297,6 +6297,16 @@
         ],
         "summary": "标记全部通知已读",
         "operationId": "markAllNotificationRecordsRead",
+        "parameters": [
+          {
+            "name": "channelType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "400": {
             "description": "Bad Request",
@@ -8125,6 +8135,78 @@
         ],
         "summary": "启动作业",
         "operationId": "startFlinkJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/jobs/{id}:recoverRuntime": {
+      "post": {
+        "tags": [
+          "Flink Job Management"
+        ],
+        "summary": "恢复并重新关联运行中的 K8s Application 作业实例",
+        "operationId": "recoverFlinkJobRuntime",
         "parameters": [
           {
             "name": "id",
@@ -15972,6 +16054,9 @@
           "flinkJobId": {
             "type": "string"
           },
+          "k8sDeploymentName": {
+            "type": "string"
+          },
           "status": {
             "type": "string"
           },
@@ -18120,6 +18205,9 @@
             "type": "string"
           },
           "flinkJobId": {
+            "type": "string"
+          },
+          "k8sDeploymentName": {
             "type": "string"
           },
           "status": {

@@ -41,7 +41,7 @@ class SchedulerWorkflowAlertServiceTest {
                 org.mockito.ArgumentMatchers.eq("SCHEDULER_WORKFLOW"),
                 org.mockito.ArgumentMatchers.eq(1L),
                 org.mockito.ArgumentMatchers.eq("learning-paimon-ods-dwd-dws"));
-        assertEquals("[RayFlow] 工作流运行成功通知", titleCaptor.getValue());
+        assertEquals("[任务调度] 工作流运行成功通知", titleCaptor.getValue());
         assertTrue(contentCaptor.getValue().contains("运行实例 ID: 38"));
         assertTrue(contentCaptor.getValue().contains("触发类型: 定时调度"));
         assertTrue(contentCaptor.getValue().contains("触发人: 用户 #7"));
