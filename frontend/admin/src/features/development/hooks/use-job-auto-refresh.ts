@@ -1,6 +1,10 @@
 import { useEffect } from 'react';
 interface JobLike {
+  applicationImage?: string;
+  executionMode?: string;
+  publishStatus?: string;
   status?: string;
+  submitType?: string;
 }
 
 type RefreshView = 'develop' | 'ops';
@@ -13,11 +17,16 @@ export function useJobAutoRefresh(
 ) {
   useEffect(() => {
     const hasActiveJob = jobs.some((job) => job.status === 'RUNNING' || job.status === 'SUBMITTING');
-    if (!hasActiveJob) return;
+    const hasK8sImageBuilding = jobs.some((job) => (
+      job.publishStatus === 'PUBLISHED'
+        && !job.applicationImage
+        && (job.submitType === 'K8S_APPLICATION' || job.executionMode === 'k8s-application')
+    ));
+    if (!hasActiveJob && !hasK8sImageBuilding) return;
 
     const timer = window.setInterval(() => {
       void (activeView === 'ops' ? refetchOpsJobs() : refetchJobs());
-    }, 10000);
+    }, hasK8sImageBuilding ? 2000 : 10000);
 
     return () => window.clearInterval(timer);
   }, [activeView, jobs, refetchJobs, refetchOpsJobs]);

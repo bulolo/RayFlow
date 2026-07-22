@@ -120,6 +120,13 @@ function toWritableJobRequest(data: FlinkJobRequest): FlinkJobRequest {
   return payload;
 }
 
+function canRunPublishedJob(job: FlinkJobResponse): boolean {
+  return Boolean(job.id)
+    && job.status !== 'RUNNING'
+    && job.publishStatus === 'PUBLISHED'
+    && (!isK8sApplicationJob(job) || Boolean(job.applicationImage));
+}
+
 export function useDevelopmentJobActions({
   cancelJob,
   deleteJob,
@@ -260,6 +267,10 @@ export function useDevelopmentJobActions({
 
   async function handleRunJob(job: FlinkJobResponse) {
     if (!job.id) return;
+    if (!canRunPublishedJob(job)) {
+      toast.info(isK8sApplicationJob(job) && !job.applicationImage ? '请等待作业镜像构建完成' : '请先发布版本');
+      return;
+    }
     withOperatingFlag(setOperatingJobIds, [job.id], 'run');
     try {
       await startJob.mutateAsync({ id: job.id });
@@ -341,8 +352,11 @@ export function useDevelopmentJobActions({
   }
 
   async function handleBatchRunJobs(rows: ExtendedFlinkJob[]) {
-    const runnable = rows.filter((job) => job.id && job.status !== 'RUNNING' && job.publishStatus === 'PUBLISHED');
-    if (!runnable.length) return;
+    const runnable = rows.filter(canRunPublishedJob);
+    if (!runnable.length) {
+      toast.info('没有可运行的已发布作业');
+      return;
+    }
     try {
       await Promise.all(runnable.map((job) => startJob.mutateAsync({ id: job.id! })));
       setSelectedOpsJobIds([]);

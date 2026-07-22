@@ -13,7 +13,7 @@ import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/compo
 import { useAuthStore } from '@/stores/auth-store';
 import { Badge, Button, Tooltip, Modal, Field, SelectField } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
-import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel, runtimeModeLabel, submitTypeLabel } from '@/features/development/lib/job-labels';
+import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel, runtimeModeLabel } from '@/features/development/lib/job-labels';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
@@ -177,6 +177,59 @@ function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
         <span className={['h-1.5 w-1.5 rounded-full shrink-0', dotClass].join(' ')} />
         K8s {jobStatusLabel(job.status)}
       </Badge>
+    </Tooltip>
+  );
+}
+
+const ALERT_RULE_LABELS: Record<string, string> = {
+  FAILED: '失败',
+  CANCELED: '取消',
+  FINISHED: '完成',
+};
+
+const ALERT_RULE_TONES: Record<string, string> = {
+  FAILED: 'border-rose-200 bg-rose-50 text-rose-600',
+  CANCELED: 'border-slate-200 bg-slate-50 text-slate-600',
+  FINISHED: 'border-emerald-200 bg-emerald-50 text-emerald-600',
+};
+
+function AlertCell({ channelName, job }: { channelName?: string; job: FlinkJobResponse }) {
+  if (!job.alertChannelId) {
+    return <span className="text-xs font-semibold text-slate-300">未配置</span>;
+  }
+  const rules = (job.alertRule || 'FAILED')
+    .split(',')
+    .map((rule) => rule.trim())
+    .filter(Boolean);
+  const displayName = channelName || '已启用';
+  return (
+    <Tooltip
+      tooltipClassName="max-w-xs whitespace-normal text-left"
+      content={(
+        <div className="space-y-1">
+          <div>通知渠道：{displayName}</div>
+          <div>触发策略：{rules.map((rule) => ALERT_RULE_LABELS[rule] || rule).join('、') || '未选择'}</div>
+        </div>
+      )}
+    >
+      <div className="min-w-[190px] max-w-[230px] space-y-1">
+        <div className="truncate text-xs font-bold text-slate-700">{displayName}</div>
+        <div className="flex flex-wrap gap-1">
+          {rules.length ? rules.map((rule) => (
+            <span
+              key={rule}
+              className={[
+                'inline-flex h-5 items-center rounded-full border px-1.5 text-[10px] font-bold leading-none',
+                ALERT_RULE_TONES[rule] || 'border-slate-200 bg-white text-slate-500',
+              ].join(' ')}
+            >
+              {ALERT_RULE_LABELS[rule] || rule}
+            </span>
+          )) : (
+            <span className="inline-flex h-5 items-center rounded-full border border-amber-200 bg-amber-50 px-1.5 text-[10px] font-bold text-amber-600">未选择</span>
+          )}
+        </div>
+      </div>
     </Tooltip>
   );
 }
@@ -384,7 +437,11 @@ export function JobOpsView({
   const allCurrentPageSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedJobIds.includes(id));
   const selectedRunningJobs = selectedJobs.filter((job) => job.status === 'RUNNING');
   const selectedPublishableJobs = selectedJobs.filter((job) => job.id && job.status !== 'RUNNING' && job.publishStatus !== 'PUBLISHED');
-  const selectedRunnableJobs = selectedJobs.filter((job) => job.status !== 'RUNNING' && job.publishStatus === 'PUBLISHED');
+  const selectedRunnableJobs = selectedJobs.filter((job) => (
+    job.status !== 'RUNNING'
+    && job.publishStatus === 'PUBLISHED'
+    && (!isK8sApplicationJob(job) || Boolean(job.applicationImage))
+  ));
 
   function toggleAllCurrentPage(checked: boolean) {
     if (checked) {
@@ -485,7 +542,6 @@ export function JobOpsView({
                   />
                 </th>
                 <th className="px-5 py-2 font-semibold">运行资源</th>
-                <th className="px-5 py-2 font-semibold">提交通道</th>
                 <th className="px-5 py-2 font-semibold">告警</th>
                 <th className="px-5 py-2 font-semibold">
                   <ColumnFilterHeader
@@ -498,7 +554,7 @@ export function JobOpsView({
                 <th className="px-5 py-2 font-semibold">
                   <SortHeader field="updatedAt" label="更新时间" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>
-                <th className="px-5 py-2 font-semibold">Flink UI</th>
+                <th className="whitespace-nowrap px-5 py-2 text-center font-semibold">Flink UI</th>
                 <th className="px-5 py-2 font-semibold">创建人</th>
                 <th className="px-5 py-2 text-right font-semibold">操作</th>
               </tr>
@@ -511,14 +567,27 @@ export function JobOpsView({
                 const isOperating = jobId ? Boolean(operatingJobIds[jobId]) : false;
                 const currentOperation = jobId ? operatingJobIds[jobId] : undefined;
                 const isK8sApplication = isK8sApplicationJob(job);
-                const canPublish = !loading && !isRunningJob && !isOperating;
-                const canRun = !loading && !isRunningJob && !isOperating && job.publishStatus === 'PUBLISHED';
+                const isK8sImageBuilding = isK8sApplication && job.publishStatus === 'PUBLISHED' && !job.applicationImage;
+                const hasRunnablePublishedVersion = job.publishStatus === 'PUBLISHED' && (!isK8sApplication || Boolean(job.applicationImage));
+                const canPublish = !loading && !isRunningJob && !isOperating && !isK8sImageBuilding;
+                const canRun = !loading && !isRunningJob && !isOperating && hasRunnablePublishedVersion;
                 const canStop = !loading && isRunningJob && !isOperating;
                 const canSavepoint = !loading && isRunningJob && !isOperating;
                 const canEdit = !isOperating;
                 const canDelete = !loading && !isRunningJob && !isOperating;
                 const actionMenuOpen = Boolean(jobId && actionMenuJobId === jobId);
-                const runDisabledReason = isRunningJob ? '作业正在运行' : job.publishStatus !== 'PUBLISHED' ? '请先发布版本' : '当前正在处理其他操作';
+                const publishDisabledReason = isRunningJob
+                  ? '作业正在运行'
+                  : isK8sImageBuilding
+                    ? '镜像构建中'
+                    : '当前正在处理其他操作';
+                const runDisabledReason = isRunningJob
+                  ? '作业正在运行'
+                  : job.publishStatus !== 'PUBLISHED'
+                    ? '请先发布版本'
+                    : isK8sApplication && !job.applicationImage
+                      ? '请等待作业镜像构建完成'
+                      : '当前正在处理其他操作';
                 const publishNeedsAttention = job.publishStatus !== 'PUBLISHED';
                 return (
                   <tr key={jobId ?? job.jobName} className={isSelected ? 'bg-primary/5' : 'transition-colors hover:bg-slate-50/50'}>
@@ -655,21 +724,8 @@ export function JobOpsView({
                     <td className="px-5 py-2">
                       <RuntimeResourceCell job={job} />
                     </td>
-                    <td className="px-5 py-2 text-xs font-semibold text-slate-500">{submitTypeLabel(job.submitType)}</td>
-                    <td className="max-w-[150px] px-5 py-2 text-xs">
-                      {job.alertChannelId ? (
-                        <div className="truncate font-semibold text-slate-600">
-                          {channelMap.get(job.alertChannelId) || '已启用'}
-                          <span className="ml-1 text-[10px] font-bold text-muted-foreground">
-                            ({(job.alertRule || 'FAILED').split(',').map(r => {
-                              const ruleLabels: Record<string, string> = { FAILED: '失败', CANCELED: '取消', FINISHED: '完成' };
-                              return ruleLabels[r.trim()] || r.trim();
-                            }).join('/')})
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-slate-400 font-medium">未配置</span>
-                      )}
+                    <td className="px-5 py-2 text-xs">
+                      <AlertCell channelName={job.alertChannelId ? channelMap.get(job.alertChannelId) : undefined} job={job} />
                     </td>
                     <td className="px-5 py-2">
                       <Badge tone={jobStatusTone(job.status)}>{jobStatusLabel(job.status)}</Badge>
@@ -683,25 +739,25 @@ export function JobOpsView({
                       const showFlinkUi = isK8sApplication ? Boolean(job.flinkJobId) : showCurrentFlinkJobId;
                       if (showFlinkUi && job.id && job.flinkJobId) {
                         return (
-                          <td className="px-5 py-2">
+                          <td className="whitespace-nowrap px-5 py-2 text-center">
                             <Tooltip content={`打开 Flink UI · ${job.flinkJobId}`}>
                               <a
                                 href={getFlinkUiUrl(address || '', job)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex h-7 items-center gap-1 rounded-md border border-primary/20 bg-primary/5 px-2 text-xs font-bold text-primary transition hover:bg-primary/10"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-primary/20 bg-primary/5 text-primary transition hover:bg-primary/10"
+                                aria-label="打开 Flink UI"
                               >
                                 <ExternalLink className="h-3.5 w-3.5" />
-                                打开
                               </a>
                             </Tooltip>
                           </td>
                         );
                       }
                       return (
-                        <td className="px-5 py-2 text-xs text-slate-400">
+                        <td className="whitespace-nowrap px-5 py-2 text-center text-xs text-slate-400">
                           <Tooltip content={job.flinkJobId && !showCurrentFlinkJobId ? '作业已结束，历史 Flink Job ID 请查看执行记录' : '当前没有运行中的 Flink Job'}>
-                            <div className="inline-flex h-7 items-center rounded-md border border-slate-200 bg-slate-50 px-2 font-semibold">-</div>
+                            <div className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-slate-50 font-semibold">-</div>
                           </Tooltip>
                         </td>
                       );
@@ -715,19 +771,19 @@ export function JobOpsView({
                     </td>
                     <td className="px-5 py-2">
                       <div className="flex justify-end gap-1.5">
-                        <Tooltip content={publishActionTooltip(job, canPublish, isRunningJob ? '作业正在运行' : '当前正在处理其他操作')}>
+                        <Tooltip content={publishActionTooltip(job, canPublish, publishDisabledReason)}>
                           <Button
                             size="sm"
                             variant="ghost"
                             className={`${actionButtonClass(canPublish, publishNeedsAttention ? 'violet' : 'slate')} relative h-7 w-7 p-0 flex items-center justify-center`}
                             disabled={!canPublish}
-                            aria-label="发布"
+                            aria-label={isK8sImageBuilding ? '镜像构建中' : '发布'}
                             onClick={() => onPublish(job)}
                           >
                             {publishNeedsAttention && canPublish ? (
                               <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" />
                             ) : null}
-                            {currentOperation === 'publish' ? (
+                            {currentOperation === 'publish' || isK8sImageBuilding ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             ) : (
                               <Rocket className="h-3.5 w-3.5" />
