@@ -688,6 +688,8 @@ spec:
     env: "dev"
     flink: "true"
     dwd: "true"
+    dws: "true"
+    ads: "true"
   tolerations:
     - key: "env"
       operator: "Equal"
@@ -775,6 +777,8 @@ spec:
     env: "dev"
     flink: "true"
     dwd: "true"
+    dws: "true"
+    ads: "true"
   tolerations:
     - key: "env"
       operator: "Equal"
@@ -836,6 +840,7 @@ spec:
   nodeSelector:
     env: "dev"
     flink: "true"
+    ods: "true"
   tolerations:
     - key: "env"
       operator: "Equal"
@@ -927,6 +932,7 @@ spec:
   nodeSelector:
     env: "dev"
     flink: "true"
+    ods: "true"
   tolerations:
     - key: "env"
       operator: "Equal"

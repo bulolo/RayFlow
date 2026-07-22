@@ -120,14 +120,15 @@ public class StreamParkFlinkJobMigrationService {
         String decodedSql = sourceJob.getDecodedSql();
         boolean sqlJob = StringUtils.hasText(decodedSql);
         boolean cdcJarJob = isPaimonCdcActionJob(sourceJob);
+        boolean cdcRuntimeJob = isCdcRuntimeJob(sourceJob);
         job.setJobName(sourceJob.getJobName());
         job.setJobGroup(buildJobGroup(sourceJob.getJobName(), sourceJob.getTags()));
         job.setJobType(sqlJob ? "SQL" : "JAR");
-        job.setRuntimeMode(cdcJarJob ? "STREAMING" : (isBatchJob(sourceJob) ? "BATCH" : "STREAMING"));
+        job.setRuntimeMode(cdcRuntimeJob ? "STREAMING" : (isBatchJob(sourceJob) ? "BATCH" : "STREAMING"));
         job.setClusterId(clusterId);
         job.setContent(decodedSql);
-        job.setSubmitType(cdcJarJob ? "K8S_APPLICATION" : (sqlJob ? "SQL_GATEWAY" : "REST"));
-        job.setExecutionMode(cdcJarJob ? "k8s-application" : "standalone");
+        job.setSubmitType(cdcRuntimeJob ? "K8S_APPLICATION" : (sqlJob ? "SQL_GATEWAY" : "REST"));
+        job.setExecutionMode(cdcRuntimeJob ? "k8s-application" : "standalone");
         job.setMainClass(sqlJob ? "com.rayflow.flink.sqlrunner.RayFlowSqlRunner" : sourceJob.getMainClass());
         job.setArgs(normalizePaimonActionArgs(sourceJob.getMainClass(), sourceJob.getArgs()));
         if (!sqlJob && PAIMON_ACTION_MAIN_CLASS.equals(normalizeText(sourceJob.getMainClass()))) {
@@ -137,7 +138,7 @@ public class StreamParkFlinkJobMigrationService {
         }
         job.setParallelism(sourceJob.getParallelism() != null ? sourceJob.getParallelism() : 1);
         Map<String, Object> flinkConfig = buildFlinkConfig(sourceJob);
-        if (cdcJarJob) {
+        if (cdcRuntimeJob) {
             applyK8sResourceOverrides(job, flinkConfig);
             K8S_RESOURCE_CONFIG_KEYS.forEach(flinkConfig::remove);
             K8S_RUNTIME_STORAGE_CONFIG_KEYS.forEach(flinkConfig::remove);
@@ -154,7 +155,7 @@ public class StreamParkFlinkJobMigrationService {
         job.setDescription(sourceJob.getDescription());
         job.setJobTags(buildJobTags(sourceJob.getTags()));
         job.setAlertChannelId(alertChannelId);
-        job.setAlertRule("FAILED,CANCELED,FINISHED");
+        job.setAlertRule(isBatchJob(sourceJob) ? "FAILED,CANCELED,FINISHED" : "FAILED,CANCELED");
         job.setTenantId(tenantId);
         job.setCreatedBy(userId);
 
@@ -339,11 +340,11 @@ public class StreamParkFlinkJobMigrationService {
     }
 
     private Long resolveClusterId(StreamParkSourceRepository.SourceJob sourceJob, Long requestedClusterId, Long tenantId) {
-        if (isPaimonCdcActionJob(sourceJob)) {
+        if (isCdcRuntimeJob(sourceJob)) {
             Long clusterId = resolveDefaultClusterId(CDC_K8S_RUNTIME, tenantId);
             if (clusterId == null) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
-                        "目标工作空间缺少 k8s-cdc 运行时，请先执行 make setup-dev");
+                        "目标工作空间缺少 k8s-cdc 运行时，请先执行对应环境的 setup");
             }
             return clusterId;
         }
@@ -389,6 +390,24 @@ public class StreamParkFlinkJobMigrationService {
         }
         for (String tag : sourceJob.getTags().split(",")) {
             if ("batch".equalsIgnoreCase(tag.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    boolean isCdcRuntimeJob(StreamParkSourceRepository.SourceJob sourceJob) {
+        return isPaimonCdcActionJob(sourceJob)
+                || hasTag(sourceJob.getTags(), "cdc")
+                || "cdc".equals(buildJobGroup(sourceJob.getJobName(), sourceJob.getTags()));
+    }
+
+    boolean hasTag(String tags, String expectedTag) {
+        if (!StringUtils.hasText(tags)) {
+            return false;
+        }
+        for (String tag : tags.split(",")) {
+            if (expectedTag.equalsIgnoreCase(tag.trim())) {
                 return true;
             }
         }

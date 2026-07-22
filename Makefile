@@ -613,7 +613,7 @@ setup-prod: $(call setup_env_check,$(SETUP_PROD_TARGET))
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_PROD_TARGET)) | tail -n 1); \
 	$(call setup_compose,$(SETUP_PROD_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v runtime_url='"'"'$(PROD_FLINK_REST_URL)'"'"' -v runtime_gateway_url='"'"'$(PROD_FLINK_SQL_GATEWAY_URL)'"'"' -v flink_version='"'"'$(PROD_FLINK_VERSION)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(PROD_SQL)"
 	@echo "🔁 [RayFlow] 正在迁移 StreamPark 生产作业..."
-	@STREAMPARK_SOURCE_ENV=PROD DOLPHINSCHEDULER_SOURCE_ENV=PROD TARGET_TENANT_SLUG=prod TARGET_ALERT_CHANNEL_NAME=企业微信生产 TARGET_CDC_CLUSTER_NAME=k8s $(MAKE) --no-print-directory migrate-streampark-jobs SETUP_TARGET=$(SETUP_PROD_TARGET)
+	@STREAMPARK_SOURCE_ENV=PROD DOLPHINSCHEDULER_SOURCE_ENV=PROD TARGET_TENANT_SLUG=prod TARGET_ALERT_CHANNEL_NAME=企业微信生产 TARGET_CDC_CLUSTER_NAME=k8s-cdc $(MAKE) --no-print-directory migrate-streampark-jobs SETUP_TARGET=$(SETUP_PROD_TARGET)
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_PROD_TARGET)) | tail -n 1); \
 	LAKE_WEB_TARGET_ENV=PROD RAYFLOW_TARGET_TENANT_SLUG=prod RAYFLOW_DEBEZIUM_CONNECTOR_NAME="debezium connect" python3 scripts/migrate_lake_web_debezium_deployments.py | $(call setup_compose,$(SETUP_PROD_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_PROD_TARGET)) | tail -n 1); \

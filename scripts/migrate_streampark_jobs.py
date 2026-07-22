@@ -859,7 +859,7 @@ def resolve_target_context(jobs: list[SourceJob]) -> TargetContext:
     jar_cluster_id = resolve_cluster_id(tenant_id, "TARGET_JAR_CLUSTER_ID", "TARGET_JAR_CLUSTER_NAME", default_cluster)
     cdc_cluster_id = (
         resolve_cluster_id(tenant_id, "TARGET_CDC_CLUSTER_ID", "TARGET_CDC_CLUSTER_NAME", "k8s-cdc")
-        if any(is_paimon_cdc_action_job(job) for job in jobs)
+        if any(is_cdc_runtime_job(job) for job in jobs)
         else None
     )
 
@@ -987,6 +987,14 @@ def is_paimon_cdc_action_job(job: SourceJob) -> bool:
         return False
     action = normalize_paimon_action_args(job.args).split(maxsplit=1)[0]
     return action in PAIMON_CDC_CONNECTORS
+
+
+def has_tag(job: SourceJob, tag_name: str) -> bool:
+    return any(tag.strip().lower() == tag_name for tag in job.tags.split(","))
+
+
+def is_cdc_runtime_job(job: SourceJob) -> bool:
+    return is_paimon_cdc_action_job(job) or has_tag(job, "cdc") or infer_warehouse_layer(job) == "cdc"
 
 
 def resolve_platform_jar_resources(jobs: list[SourceJob]) -> dict[str, PlatformJarResource]:
@@ -1156,6 +1164,10 @@ def build_job_tags(job: SourceJob, source_tag: str) -> str:
     return ",".join(tags)
 
 
+def flink_job_alert_rule(source_tag: str) -> str:
+    return "FAILED,CANCELED,FINISHED" if source_tag == "batch" else "FAILED,CANCELED"
+
+
 def infer_warehouse_layer(job: SourceJob) -> str:
     haystack = f"{job.job_name},{job.tags}".lower()
     for layer in WAREHOUSE_LAYERS:
@@ -1305,7 +1317,7 @@ def target_job_type(job: SourceJob) -> str:
 
 def target_job_runtime(job: SourceJob, context: TargetContext, runtime_mode: str, submit_type: str, execution_mode: str) -> dict[str, Any]:
     job_type = target_job_type(job)
-    if is_paimon_cdc_action_job(job):
+    if is_cdc_runtime_job(job):
         if context.cdc_cluster_id is None:
             raise SystemExit("Target CDC Flink runtime not found. Run setup first or set TARGET_CDC_CLUSTER_ID.")
         return {
@@ -1419,7 +1431,7 @@ def build_upsert_sql(
             "description": build_description(job),
             "job_tags": build_job_tags(job, source_tag),
             "alert_channel_id": context.alert_channel_id,
-            "alert_rule": "FAILED,CANCELED,FINISHED",
+            "alert_rule": flink_job_alert_rule(source_tag),
             "tenant_id": context.tenant_id,
             "created_by": job_created_by,
             "updated_at": now,

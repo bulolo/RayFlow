@@ -392,6 +392,8 @@ spec:
     env: "prod"
     flink: "true"
     dwd: "true"
+    dws: "true"
+    ads: "true"
   tolerations:
     - key: "env"
       operator: "Equal"
@@ -447,6 +449,8 @@ spec:
     env: "prod"
     flink: "true"
     dwd: "true"
+    dws: "true"
+    ads: "true"
   tolerations:
     - key: "env"
       operator: "Equal"
@@ -474,3 +478,161 @@ WHERE NOT EXISTS (
   SELECT 1 FROM rf_flink_cluster
   WHERE cluster_name = 'k8s' AND tenant_id = :prod_tenant_id
 );
+
+-- CDC 节点池运行在生产 ODS 节点池，避免继承普通 k8s runtime 的 dwd/dws/ads 节点约束。
+UPDATE rf_flink_cluster AS target
+SET
+  cluster_type = source.cluster_type,
+  deployment_mode = source.deployment_mode,
+  address = source.address,
+  gateway_address = source.gateway_address,
+  gateway_status = source.gateway_status,
+  status = source.status,
+  flink_version = source.flink_version,
+  namespace_name = source.namespace_name,
+  service_account = source.service_account,
+  image = source.image,
+  image_pull_policy = source.image_pull_policy,
+  service_exposure_type = source.service_exposure_type,
+  kube_config_ref = source.kube_config_ref,
+  pod_template = $pod_template$
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-template
+spec:
+  nodeSelector:
+    env: "prod"
+    flink: "true"
+    ods: "true"
+  tolerations:
+    - key: "env"
+      operator: "Equal"
+      value: "prod"
+      effect: "NoSchedule"
+  containers:
+    - name: flink-main-container
+      volumeMounts:
+        - mountPath: /tmp/points
+          name: flink-points-pvc
+  volumes:
+    - name: flink-points-pvc
+      persistentVolumeClaim:
+        claimName: flink-points-pvc
+  imagePullSecrets:
+    - name: image-registry-secret
+$pod_template$,
+  default_parallelism = source.default_parallelism,
+  default_job_manager_memory = source.default_job_manager_memory,
+  default_job_manager_cpu = source.default_job_manager_cpu,
+  default_task_manager_memory = source.default_task_manager_memory,
+  default_task_manager_cpu = source.default_task_manager_cpu,
+  default_task_slots = source.default_task_slots,
+  checkpoint_dir = source.checkpoint_dir,
+  savepoint_dir = source.savepoint_dir,
+  jar_baseline = source.jar_baseline,
+  description = source.description,
+  cluster_scope = source.cluster_scope,
+  tenant_id = source.tenant_id,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0
+FROM rf_flink_cluster AS source
+WHERE target.cluster_name = 'k8s-cdc'
+  AND target.tenant_id = :prod_tenant_id
+  AND source.cluster_name = 'k8s'
+  AND source.tenant_id = :prod_tenant_id
+  AND source.deleted = 0;
+
+INSERT INTO rf_flink_cluster (
+  cluster_name,
+  cluster_type,
+  deployment_mode,
+  address,
+  gateway_address,
+  gateway_status,
+  status,
+  flink_version,
+  namespace_name,
+  service_account,
+  image,
+  image_pull_policy,
+  service_exposure_type,
+  kube_config_ref,
+  pod_template,
+  default_parallelism,
+  default_job_manager_memory,
+  default_job_manager_cpu,
+  default_task_manager_memory,
+  default_task_manager_cpu,
+  default_task_slots,
+  checkpoint_dir,
+  savepoint_dir,
+  jar_baseline,
+  description,
+  cluster_scope,
+  tenant_id
+)
+SELECT
+  'k8s-cdc',
+  source.cluster_type,
+  source.deployment_mode,
+  source.address,
+  source.gateway_address,
+  source.gateway_status,
+  source.status,
+  source.flink_version,
+  source.namespace_name,
+  source.service_account,
+  source.image,
+  source.image_pull_policy,
+  source.service_exposure_type,
+  source.kube_config_ref,
+  $pod_template$
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-template
+spec:
+  nodeSelector:
+    env: "prod"
+    flink: "true"
+    ods: "true"
+  tolerations:
+    - key: "env"
+      operator: "Equal"
+      value: "prod"
+      effect: "NoSchedule"
+  containers:
+    - name: flink-main-container
+      volumeMounts:
+        - mountPath: /tmp/points
+          name: flink-points-pvc
+  volumes:
+    - name: flink-points-pvc
+      persistentVolumeClaim:
+        claimName: flink-points-pvc
+  imagePullSecrets:
+    - name: image-registry-secret
+$pod_template$,
+  source.default_parallelism,
+  source.default_job_manager_memory,
+  source.default_job_manager_cpu,
+  source.default_task_manager_memory,
+  source.default_task_manager_cpu,
+  source.default_task_slots,
+  source.checkpoint_dir,
+  source.savepoint_dir,
+  source.jar_baseline,
+  source.description,
+  source.cluster_scope,
+  source.tenant_id
+FROM rf_flink_cluster AS source
+WHERE source.cluster_name = 'k8s'
+  AND source.tenant_id = :prod_tenant_id
+  AND source.deleted = 0
+  AND NOT EXISTS (
+    SELECT 1
+    FROM rf_flink_cluster existing
+    WHERE existing.cluster_name = 'k8s-cdc'
+      AND existing.tenant_id = :prod_tenant_id
+  );

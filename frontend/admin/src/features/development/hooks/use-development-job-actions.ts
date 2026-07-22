@@ -419,10 +419,19 @@ export function useDevelopmentJobActions({
       description: `确认取消 ${runningRows.length} 个运行中的作业？`,
       submitLabel: '确认取消',
       onConfirm: async () => {
-        await Promise.all(runningRows.map((job) => cancelJob.mutateAsync({ id: job.id! })));
-        setSelectedOpsJobIds([]);
-        await jobsRefetch();
-        toast.success(`已取消 ${runningRows.length} 个作业`);
+        const jobIds = runningRows.map((job) => job.id!);
+        withOperatingFlag(setOperatingJobIds, jobIds, 'cancel');
+        try {
+          await Promise.all(runningRows.map((job) => cancelJob.mutateAsync({ id: job.id! })));
+          setSelectedOpsJobIds([]);
+          await jobsRefetch();
+          toast.success(`已取消 ${runningRows.length} 个作业`);
+          setConfirmDialog(null);
+        } catch (error) {
+          toast.error(getErrorMessage(error, '批量取消作业失败，请确认 Flink Job ID 已配置且 Flink 运行时在线'));
+        } finally {
+          clearOperatingFlag(setOperatingJobIds, jobIds);
+        }
       },
     });
   }

@@ -38,7 +38,6 @@ import { useUIStore } from '@/stores/ui-store';
 import { APP_VERSION } from '@/lib/config/app';
 import { cn } from '@/lib/utils';
 import { formatBackendUtcDateTime } from '@/lib/date';
-import { getStoredTenantSlug } from '@/shared/tenant/storage';
 import { switchTenant } from '@/shared/tenant/switch-tenant';
 import { Button, Tooltip } from '@/components/ui';
 import { PlatformBrandMark } from '@/features/platform/components/platform-brand-mark';
@@ -91,6 +90,13 @@ export function Header() {
 
   const currentUser = useGetCurrentUser({ query: { enabled: sessionHydrated, retry: false } });
   const myTenants = useListMyTenants(undefined, { query: { enabled: sessionHydrated && authenticated, retry: false } });
+  const tenantReady = Boolean(
+    sessionHydrated
+      && authenticated
+      && !myTenants.isLoading
+      && selectedTenantSlug
+      && tenantOptions.some((tenant) => tenant.tenantSlug === selectedTenantSlug),
+  );
   const {
     data: notificationsData,
     isLoading: notificationsLoading,
@@ -99,7 +105,7 @@ export function Header() {
     NOTIFICATION_LIST_PARAMS,
     {
       query: {
-        enabled: sessionHydrated && authenticated,
+        enabled: tenantReady,
         refetchInterval: notificationsOpen ? 30000 : false,
         refetchOnWindowFocus: false,
       },
@@ -153,12 +159,9 @@ export function Header() {
   }, [myTenants.data, setTenantOptions]);
 
   useEffect(() => {
-    if (!sessionHydrated || !authenticated) return;
-    const tenantSlug = selectedTenantSlug ?? getStoredTenantSlug();
+    if (!tenantReady || !selectedTenantSlug) return;
     const params = new URLSearchParams({ channelType: IN_APP_NOTIFICATION_CHANNEL_TYPE });
-    if (tenantSlug) {
-      params.set('tenantSlug', tenantSlug);
-    }
+    params.set('tenantSlug', selectedTenantSlug);
     const query = `?${params.toString()}`;
     const source = new EventSource(`${API_BASE_URL}/api/notifications/stream${query}`, { withCredentials: true });
 
@@ -183,7 +186,7 @@ export function Header() {
       void refetchNotifications();
     };
     return () => source.close();
-  }, [authenticated, queryClient, refetchNotifications, selectedTenantSlug, sessionHydrated]);
+  }, [queryClient, refetchNotifications, selectedTenantSlug, tenantReady]);
 
   useEffect(() => {
     if (!notificationsOpen) return;

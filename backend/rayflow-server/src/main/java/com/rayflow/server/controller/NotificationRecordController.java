@@ -1,6 +1,7 @@
 package com.rayflow.server.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.R;
 import com.rayflow.server.model.response.resource.NotificationRecordResponse;
 import com.rayflow.server.model.vo.PageRequestParams;
@@ -17,6 +18,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.io.IOException;
+import java.util.Map;
 
 @Tag(name = "Notification Records")
 @RestController
@@ -76,6 +80,22 @@ public class NotificationRecordController {
     public SseEmitter stream(
             @RequestParam(name = "tenantSlug", required = false) String tenantSlug,
             @RequestParam(name = "channelType", required = false) String channelType) {
-        return notificationRecordService.subscribe(tenantSlug, channelType);
+        try {
+            return notificationRecordService.subscribe(tenantSlug, channelType);
+        } catch (BusinessException e) {
+            SseEmitter emitter = new SseEmitter(0L);
+            try {
+                emitter.send(SseEmitter.event()
+                        .name("error")
+                        .data(Map.of(
+                                "code", e.getCode(),
+                                "message", e.getMessage()
+                        )));
+            } catch (IOException ignored) {
+                // Client closed the stream before the error event could be written.
+            }
+            emitter.complete();
+            return emitter;
+        }
     }
 }
