@@ -17,7 +17,7 @@ import { useAuthStore } from '@/stores/auth-store';
 export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
   const hasToken = useAuthStore((state) => state.authenticated);
   const [copied, setCopied] = useState(false);
-  const jarResources = useListFlinkJarResources(undefined, { query: { enabled: hasToken, refetchOnMount: 'always' } });
+  const jarResources = useListFlinkJarResources({ isPager: 0 }, { query: { enabled: hasToken, refetchOnMount: 'always' } });
   const dependencyIds = useMemo(
     () => new Set((draft.dependencyRefs ?? '').split(',').map((value) => Number(value.trim())).filter(Boolean)),
     [draft.dependencyRefs],
@@ -28,13 +28,18 @@ export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
       .map((resource) => resource.storageUri as string),
     [dependencyIds, jarResources.data?.list],
   );
+  const dependencies = useMemo(
+    () => (jarResources.data?.list ?? [])
+      .filter((resource) => resource.id && dependencyIds.has(resource.id)),
+    [dependencyIds, jarResources.data?.list],
+  );
   const flinkConfigState = useMemo(() => parseFlinkConfigObject(draft.flinkConfig), [draft.flinkConfig]);
   const command = useMemo(() => {
     if (draft.jobType === 'SQL' && draft.submitType === 'SQL_GATEWAY') {
-      return buildSqlGatewayCommand(draft);
+      return buildSqlGatewayCommand(draft, dependencies);
     }
     return buildFlinkRunCommand(draft, dependencyUris, flinkConfigState.config);
-  }, [dependencyUris, draft, flinkConfigState.config]);
+  }, [dependencies, dependencyUris, draft, flinkConfigState.config]);
   const commandType = draft.jobType === 'SQL' && draft.submitType === 'SQL_GATEWAY'
     ? 'SQL Gateway REST 提交'
     : 'Flink CLI 提交';
@@ -51,7 +56,7 @@ export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
         <div className="text-xs font-bold text-muted-foreground">提交命令预览</div>
         <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => void copyCommand()}>
           {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-          {copied ? '已复制' : '复制'}
+          {copied ? '已复制' : '复制完整命令'}
         </Button>
       </div>
       <div className="space-y-3">
@@ -60,7 +65,7 @@ export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
           <InfoRow label="作业类型" value={draft.jobType || '-'} />
           <InfoRow label="运行模式" value={draft.jobType === 'SQL' || draft.jobType === 'JAR' ? runtimeModeLabel(draft.runtimeMode || 'STREAMING', 'long') : '-'} />
           <InfoRow label="提交通道" value={submitTypeLabel(draft.submitType)} />
-          <InfoRow label="依赖 JAR" value={dependencyUris.length ? `${dependencyUris.length} 个` : '无'} />
+          <InfoRow label="依赖 JAR" value={dependencies.length ? `${dependencies.length} 个` : '无'} />
         </div>
         {flinkConfigState.invalid ? (
           <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
@@ -69,7 +74,7 @@ export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
         ) : null}
         {draft.jobType === 'SQL' && draft.submitType === 'SQL_GATEWAY' ? (
           <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-700">
-            SQL Gateway 不是 `flink run` 提交模型，最终会通过 Gateway 会话提交 SQL statement。
+            SQL Gateway 不是 `flink run` 提交模型；预览已按后端真实顺序展开：打开会话、ADD JAR、SET pipeline.name、前置语句、DML。
           </div>
         ) : null}
         <pre className="max-h-[420px] overflow-auto rounded-lg border border-slate-900 bg-slate-950 p-3 text-[11px] font-semibold leading-5 text-slate-100">

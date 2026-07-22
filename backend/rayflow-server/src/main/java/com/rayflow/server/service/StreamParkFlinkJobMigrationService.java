@@ -27,6 +27,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -56,17 +57,23 @@ public class StreamParkFlinkJobMigrationService {
     private static final Set<String> K8S_RUNTIME_STORAGE_CONFIG_KEYS = Set.of(
             "execution.checkpointing.dir",
             "execution.checkpointing.savepoint-dir");
-    private static final Map<String, String> PLATFORM_DEPENDENCY_VERSIONS = Map.ofEntries(
-            Map.entry(BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE, BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION),
-            Map.entry(BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE, BuiltinResourceNames.PAIMON_FLINK_JAR_VERSION),
-            Map.entry(BuiltinResourceNames.PAIMON_S3_JAR_RESOURCE, BuiltinResourceNames.PAIMON_S3_JAR_VERSION),
-            Map.entry(BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_RESOURCE, BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_VERSION),
-            Map.entry(BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
-            Map.entry(BuiltinResourceNames.POSTGRES_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
-            Map.entry(BuiltinResourceNames.MONGODB_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
-            Map.entry(BuiltinResourceNames.SQLSERVER_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
-            Map.entry(BuiltinResourceNames.KAFKA_CONNECTOR_JAR_RESOURCE, BuiltinResourceNames.KAFKA_CONNECTOR_JAR_VERSION),
-            Map.entry(BuiltinResourceNames.MYSQL_DRIVER_JAR_RESOURCE, BuiltinResourceNames.MYSQL_DRIVER_JAR_VERSION));
+    private static final Map<String, String> PLATFORM_DEPENDENCY_VERSIONS = platformDependencyVersions();
+
+    private static Map<String, String> platformDependencyVersions() {
+        Map<String, String> versions = new HashMap<>();
+        versions.put(BuiltinResourceNames.PAIMON_ACTION_JAR_RESOURCE, BuiltinResourceNames.PAIMON_ACTION_JAR_VERSION);
+        versions.put(BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE, BuiltinResourceNames.PAIMON_FLINK_JAR_VERSION);
+        versions.put(BuiltinResourceNames.PAIMON_S3_JAR_RESOURCE, BuiltinResourceNames.PAIMON_S3_JAR_VERSION);
+        versions.put(BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_RESOURCE, BuiltinResourceNames.PAIMON_FLINK_CDC_JAR_VERSION);
+        versions.put(BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION);
+        versions.put(BuiltinResourceNames.POSTGRES_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION);
+        versions.put(BuiltinResourceNames.MONGODB_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION);
+        versions.put(BuiltinResourceNames.SQLSERVER_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION);
+        versions.put(BuiltinResourceNames.KAFKA_CONNECTOR_JAR_RESOURCE, BuiltinResourceNames.KAFKA_CONNECTOR_JAR_VERSION);
+        versions.put(BuiltinResourceNames.MYSQL_DRIVER_JAR_RESOURCE, BuiltinResourceNames.MYSQL_DRIVER_JAR_VERSION);
+        versions.put(BuiltinResourceNames.FLINK_HADOOP_JAR_RESOURCE, BuiltinResourceNames.FLINK_HADOOP_JAR_VERSION);
+        return versions;
+    }
 
     private final FlinkJobMapper flinkJobMapper;
     private final FlinkClusterService flinkClusterService;
@@ -147,7 +154,7 @@ public class StreamParkFlinkJobMigrationService {
         job.setDescription(sourceJob.getDescription());
         job.setJobTags(buildJobTags(sourceJob.getTags()));
         job.setAlertChannelId(alertChannelId);
-        job.setAlertRule("FAILED");
+        job.setAlertRule("FAILED,CANCELED");
         job.setTenantId(tenantId);
         job.setCreatedBy(userId);
 
@@ -267,7 +274,7 @@ public class StreamParkFlinkJobMigrationService {
                         .eq(FlinkJarResource::getResourceScope, "PLATFORM")
                         .eq(FlinkJarResource::getStatus, ResourceStatus.ACTIVE.value())
                         .in(FlinkJarResource::getResourceName, PLATFORM_DEPENDENCY_VERSIONS.keySet()))) {
-            if (PLATFORM_DEPENDENCY_VERSIONS.get(resource.getResourceName()).equals(resource.getResourceVersion())) {
+            if (Objects.equals(PLATFORM_DEPENDENCY_VERSIONS.get(resource.getResourceName()), resource.getResourceVersion())) {
                 resources.put(resource.getResourceName(), resource);
             }
         }

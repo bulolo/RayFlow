@@ -108,10 +108,11 @@ class StreamParkFlinkJobMigrationServiceTest {
         String dependencyRefs = service(resourceService)
                 .resolveDependencyRefsForMigration(sourceJob, true, "99,6");
 
-        assertEquals("99,2,10,4,5", dependencyRefs);
+        assertEquals("99,2,10,11,4,5", dependencyRefs);
         assertEquals(Set.of(
                         BuiltinResourceNames.PAIMON_FLINK_JAR_RESOURCE,
                         BuiltinResourceNames.PAIMON_S3_JAR_RESOURCE,
+                        BuiltinResourceNames.FLINK_HADOOP_JAR_RESOURCE,
                         BuiltinResourceNames.MYSQL_CDC_JAR_RESOURCE,
                         BuiltinResourceNames.MYSQL_DRIVER_JAR_RESOURCE),
                 StreamParkFlinkJobMigrationService.inferSqlDependencyNames(sourceJob.getDecodedSql()));
@@ -279,7 +280,8 @@ class StreamParkFlinkJobMigrationServiceTest {
                 resource(7L, BuiltinResourceNames.POSTGRES_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
                 resource(8L, BuiltinResourceNames.MONGODB_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
                 resource(9L, BuiltinResourceNames.SQLSERVER_CDC_JAR_RESOURCE, BuiltinResourceNames.FLINK_CDC_JAR_VERSION),
-                resource(10L, BuiltinResourceNames.PAIMON_S3_JAR_RESOURCE, BuiltinResourceNames.PAIMON_S3_JAR_VERSION));
+                resource(10L, BuiltinResourceNames.PAIMON_S3_JAR_RESOURCE, BuiltinResourceNames.PAIMON_S3_JAR_VERSION),
+                resource(11L, BuiltinResourceNames.FLINK_HADOOP_JAR_RESOURCE, BuiltinResourceNames.FLINK_HADOOP_JAR_VERSION));
     }
 
     private static FlinkJarResource resource(Long id, String name, String version) {
