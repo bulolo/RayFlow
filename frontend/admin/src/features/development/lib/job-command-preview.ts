@@ -125,10 +125,6 @@ function statementType(statement: string) {
   return normalized ?? '';
 }
 
-function heredoc(path: string, content: string) {
-  return [`cat > ${shellQuote(path)} <<'SQL'`, content.trim(), 'SQL'].join('\n');
-}
-
 export function parseFlinkConfigObject(rawConfig?: string): { config: Record<string, string>; invalid: boolean } {
   if (!rawConfig?.trim()) return { config: {}, invalid: false };
   try {
@@ -178,55 +174,27 @@ export function buildFlinkRunCommand(draft: FlinkJobRequest, dependencyUris: str
 
 export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: FlinkJarResourceResponse[]) {
   const statementPath = `/tmp/rayflow/jobs/${normalizedJobName(draft.jobName)}.sql`;
-  const statementDir = `/tmp/rayflow/jobs/${normalizedJobName(draft.jobName)}-statements`;
   const sessionName = `rayflow-submit-session-${normalizedJobName(draft.jobName)}`;
   const statements = splitSqlStatements(draft.content);
   const preStatements = statements.filter((statement) => statementType(statement) !== 'INSERT');
   const insertStatements = statements.filter((statement) => statementType(statement) === 'INSERT');
-  const dmlStatement = insertStatements.length > 1
-    ? `EXECUTE STATEMENT SET BEGIN\n${insertStatements.map((statement) => `${statement};`).join('\n')}\nEND;`
-    : insertStatements[0];
   const lines = [
-    '# RayFlow SQL Gateway 提交预览，按后端运行/调试提交顺序展示。',
-    '# 运行时后端会先解析变量和版本快照，再执行以下等价步骤。',
-    'set -euo pipefail',
-    ': "${SQL_GATEWAY_URL:?请先设置 SQL_GATEWAY_URL，例如 http://flink-sql-gateway:8083}"',
+    '# RayFlow SQL Gateway 提交预览：按后端运行/调试真实顺序展示。',
+    '# 注：运行时会先解析变量和版本快照，再提交以下 statement。',
     '',
-    `SQL_FILE=${shellQuote(statementPath)}`,
-    `STATEMENT_DIR=${shellQuote(statementDir)}`,
-    `SESSION_NAME=${shellQuote(sessionName)}`,
-    'mkdir -p "$STATEMENT_DIR"',
-    '',
-    'json_escape() {',
-    "  python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))'",
-    '}',
-    '',
-    'execute_statement() {',
-    '  local statement="$1"',
-    '  local payload',
-    '  payload=$(printf "%s" "$statement" | json_escape)',
-    '  curl -fsS -X POST "$SQL_GATEWAY_URL/v1/sessions/$SESSION_HANDLE/statements" \\',
-    "    -H 'Content-Type: application/json' \\",
-    '    --data-binary "{\\"statement\\":${payload}}"',
-    '}',
-    '',
-    'SESSION_HANDLE=$(curl -fsS -X POST "$SQL_GATEWAY_URL/v1/sessions" \\',
-    "  -H 'Content-Type: application/json' \\",
-    `  --data-binary "{\\"sessionName\\":\\"${sessionName}\\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)[\\"sessionHandle\\"])')`,
-    '',
-    'trap \'curl -fsS -X DELETE "$SQL_GATEWAY_URL/v1/sessions/$SESSION_HANDLE" >/dev/null || true\' EXIT',
+    `OPEN SESSION ${sessionName}`,
   ];
 
   const dependencyUris = dependencies
     .map((resource) => resource.storageUri)
     .filter((uri): uri is string => Boolean(uri?.trim()));
   if (dependencyUris.length) {
-    lines.push('', '# 1. 加载作业依赖 JAR：对应后端 SqlGatewayFlinkJobSubmitter.executeDependencyJars()');
+    lines.push('', `# 1. 加载依赖 JAR (${dependencyUris.length})`);
     dependencies.forEach((resource) => {
       if (!resource.storageUri?.trim()) return;
       const label = [resource.resourceName, resource.resourceVersion].filter(Boolean).join(':') || `resource-${resource.id ?? 'unknown'}`;
       lines.push(`# ${label}`);
-      lines.push(`execute_statement ${shellQuote(`ADD JAR '${sqlLiteral(resource.storageUri)}'`)}`);
+      lines.push(`ADD JAR '${sqlLiteral(resource.storageUri)}';`);
     });
   } else {
     lines.push('', '# 1. 当前作业未绑定依赖 JAR。');
@@ -234,8 +202,8 @@ export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: Fli
 
   lines.push(
     '',
-    '# 2. 设置 pipeline.name：对应后端 executePipelineNameSet()',
-    `execute_statement ${shellQuote(`SET 'pipeline.name' = '${sqlLiteral(draft.jobName || 'rayflow-flink-job')}'`)}`,
+    '# 2. 设置作业名称',
+    `SET 'pipeline.name' = '${sqlLiteral(draft.jobName || 'rayflow-flink-job')}';`,
     '',
   );
 
@@ -246,13 +214,12 @@ export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: Fli
 
   lines.push(
     '',
-    '# 3. 执行前置 SQL：对应后端对 DDL / SET / CALL 等非 INSERT 语句的逐条提交。',
+    `# 3. 执行前置 SQL (${preStatements.length})`,
   );
   if (preStatements.length) {
     preStatements.forEach((statement, index) => {
-      const path = `${statementDir}/pre-${String(index + 1).padStart(2, '0')}.sql`;
-      lines.push(heredoc(path, statement));
-      lines.push(`execute_statement "$(cat ${shellQuote(path)})"`);
+      const type = statementType(statement) || 'SQL';
+      lines.push(`EXECUTE ${type} statement #${index + 1};`);
     });
   } else {
     lines.push('# 无前置 SQL。');
@@ -260,15 +227,17 @@ export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: Fli
 
   lines.push(
     '',
-    '# 4. 提交 DML：单个 INSERT 直接提交；多个 INSERT 按后端逻辑合并为 EXECUTE STATEMENT SET。',
+    '# 4. 提交 DML',
   );
-  if (dmlStatement) {
-    const dmlPath = `${statementDir}/dml.sql`;
-    lines.push(heredoc(dmlPath, dmlStatement));
-    lines.push(`execute_statement "$(cat ${shellQuote(dmlPath)})"`);
+  if (insertStatements.length === 1) {
+    lines.push(`EXECUTE INSERT FROM ${shellQuote(statementPath)};`);
+  } else if (insertStatements.length > 1) {
+    lines.push(`EXECUTE STATEMENT SET (${insertStatements.length} INSERT statements) FROM ${shellQuote(statementPath)};`);
   } else {
     lines.push('# 无 INSERT，后端会把维护/DDL 作业标记为完成。');
   }
+
+  lines.push('', 'CLOSE SESSION');
 
   return lines.join('\n');
 }
