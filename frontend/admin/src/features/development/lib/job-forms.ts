@@ -43,9 +43,11 @@ export const emptyJobForm = (firstClusterId?: number): FlinkJobRequest => ({
   jobTags: '',
   docUrl: '',
   savepointPath: '',
-  applicationImage: '',
-  jarUri: '',
-  dependencyRefs: '',
+    applicationImage: '',
+    jarUri: '',
+    dependencyRefs: '',
+    alertChannelId: undefined,
+    alertRule: 'FAILED',
 });
 
 export function formatSql(sql: string): string {
@@ -115,5 +117,7 @@ export function formFromJob(job: FlinkJobResponse | null, firstClusterId?: numbe
     applicationImage: job.applicationImage ?? '',
     jarUri: job.jarUri ?? '',
     dependencyRefs: job.dependencyRefs ?? '',
+    alertChannelId: job.alertChannelId,
+    alertRule: job.alertRule ?? 'FAILED',
   };
 }
