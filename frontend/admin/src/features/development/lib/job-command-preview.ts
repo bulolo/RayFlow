@@ -140,7 +140,7 @@ function variablePlaceholder(statement: string) {
 function statementPreviewLabel(statement: string, index: number) {
   const type = statementType(statement);
   if (type === 'VARIABLE') {
-    return `APPLY VARIABLE fragment ${variablePlaceholder(statement)} from SQL content #${index + 1};`;
+    return `APPLY VARIABLE ${variablePlaceholder(statement)} -> 前置语句 #${index + 1};`;
   }
   return `EXECUTE ${type || 'SQL'} statement from SQL content #${index + 1};`;
 }

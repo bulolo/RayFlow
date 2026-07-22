@@ -10,7 +10,7 @@ describe('job command preview', () => {
       content: "SET 'execution.runtime-mode' = 'streaming';\n${PAIMON-CATALOG}\nCREATE TABLE sink (id BIGINT) WITH ('connector' = 'paimon');\nINSERT INTO sink SELECT * FROM src;",
     }, []);
 
-    expect(command).toContain('APPLY VARIABLE fragment ${PAIMON-CATALOG}');
+    expect(command).toContain('APPLY VARIABLE ${PAIMON-CATALOG} -> 前置语句 #2;');
     expect(command).not.toContain('EXECUTE ${PAIMON-CATALOG}');
     expect(command).not.toContain('APPLY VARIABLE fragment ${PAIMON-CATALOG}\nCREATE TABLE');
   });
