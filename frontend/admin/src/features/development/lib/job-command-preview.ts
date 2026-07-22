@@ -137,12 +137,33 @@ function variablePlaceholder(statement: string) {
   return cleanStatementForPreview(statement).match(/^\$\{[^}]+}/)?.[0] ?? statement.trim().split(/\s+/, 1)[0] ?? '${variable}';
 }
 
+function statementExample(statement: string) {
+  const cleaned = cleanStatementForPreview(statement)
+    .replace(/^\$\{[^}]+\}\s*/u, '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .find((line) => !line.startsWith('--') && !line.startsWith('#'));
+  if (!cleaned) {
+    return '';
+  }
+  return cleaned.length > 96 ? `${cleaned.slice(0, 96)}...` : cleaned;
+}
+
 function statementPreviewLabel(statement: string, index: number) {
   const type = statementType(statement);
   if (type === 'VARIABLE') {
-    return `替换变量 ${variablePlaceholder(statement)} 后作为前置 SQL #${index + 1}`;
+    const example = statementExample(statement);
+    return [
+      `替换变量 ${variablePlaceholder(statement)} 后作为前置 SQL #${index + 1}`,
+      example ? `示例：${example}` : '',
+    ].filter(Boolean);
   }
-  return `提交前置 ${type || 'SQL'} 语句 #${index + 1}`;
+  const example = statementExample(statement);
+  return [
+    `提交前置 ${type || 'SQL'} 语句 #${index + 1}`,
+    example ? `示例：${example}` : '',
+  ].filter(Boolean);
 }
 
 export function parseFlinkConfigObject(rawConfig?: string): { config: Record<string, string>; invalid: boolean } {
@@ -238,7 +259,7 @@ export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: Fli
   );
   if (preStatements.length) {
     preStatements.forEach((statement, index) => {
-      lines.push(statementPreviewLabel(statement, index));
+      lines.push(...statementPreviewLabel(statement, index));
     });
   } else {
     lines.push('# 无前置 SQL。');
@@ -250,8 +271,10 @@ export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: Fli
   );
   if (insertStatements.length === 1) {
     lines.push('提交 INSERT 语句');
+    lines.push(`示例：${statementExample(insertStatements[0]) || 'INSERT ...'}`);
   } else if (insertStatements.length > 1) {
     lines.push(`合并提交 STATEMENT SET（${insertStatements.length} 条 INSERT）`);
+    lines.push(`示例：${statementExample(insertStatements[0]) || 'INSERT ...'}`);
   } else {
     lines.push('# 无 INSERT，后端会把维护/DDL 作业标记为完成。');
   }

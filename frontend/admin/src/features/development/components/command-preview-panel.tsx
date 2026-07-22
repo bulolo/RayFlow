@@ -22,6 +22,9 @@ function commandLineClass(line: string) {
   if (line.startsWith('#')) {
     return 'block text-slate-500';
   }
+  if (line.startsWith('示例：')) {
+    return 'block pl-3 text-slate-400';
+  }
   if (line.startsWith('ADD JAR')) {
     return 'block text-emerald-300';
   }
