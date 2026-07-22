@@ -120,7 +120,7 @@ function statementType(statement: string) {
   const cleaned = statement
     .replace(/^\s*(?:--[^\n]*\n|\/\*[\s\S]*?\*\/\s*)+/g, '')
     .trim();
-  if (/^\$\{[^}]+\}$/.test(cleaned)) {
+  if (/^\$\{[^}]+}/.test(cleaned)) {
     return 'VARIABLE';
   }
   const normalized = cleaned
@@ -132,7 +132,7 @@ function statementType(statement: string) {
 function statementPreviewLabel(statement: string, index: number) {
   const type = statementType(statement);
   if (type === 'VARIABLE') {
-    return `APPLY VARIABLE ${statement.trim()} within SQL content #${index + 1};`;
+    return `APPLY VARIABLE fragment ${statement.trim()} from SQL content #${index + 1};`;
   }
   return `EXECUTE ${type || 'SQL'} statement from SQL content #${index + 1};`;
 }
