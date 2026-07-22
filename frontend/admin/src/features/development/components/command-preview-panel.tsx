@@ -14,6 +14,32 @@ import { runtimeModeLabel, submitTypeLabel } from '@/features/development/lib/jo
 import { InfoRow } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';
 
+function commandLineClass(line: string) {
+  if (!line.trim()) return 'block h-5';
+  if (line.startsWith('# 1.') || line.startsWith('# 2.') || line.startsWith('# 3.') || line.startsWith('# 4.')) {
+    return 'block text-sky-300';
+  }
+  if (line.startsWith('#')) {
+    return 'block text-slate-500';
+  }
+  if (line.startsWith('ADD JAR')) {
+    return 'block text-emerald-300';
+  }
+  if (line.startsWith('SET ')) {
+    return 'block text-violet-300';
+  }
+  if (line.startsWith('APPLY VARIABLE')) {
+    return 'block text-amber-300';
+  }
+  if (line.startsWith('EXECUTE ')) {
+    return 'block text-cyan-300';
+  }
+  if (line.startsWith('OPEN SESSION') || line.startsWith('CLOSE SESSION')) {
+    return 'block text-fuchsia-300';
+  }
+  return 'block text-slate-100';
+}
+
 export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
   const hasToken = useAuthStore((state) => state.authenticated);
   const [copied, setCopied] = useState(false);
@@ -85,7 +111,13 @@ export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
             {copied ? '已复制' : '复制完整命令'}
           </Button>
           <pre className="max-h-[420px] overflow-auto rounded-lg border border-slate-900 bg-slate-950 p-3 pr-32 text-[11px] font-semibold leading-5 text-slate-100">
-            <code>{command}</code>
+            <code>
+              {command.split('\n').map((line, index) => (
+                <span key={`${index}-${line}`} className={commandLineClass(line)}>
+                  {line || ' '}
+                </span>
+              ))}
+            </code>
           </pre>
         </div>
       </div>
