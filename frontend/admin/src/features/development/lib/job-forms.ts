@@ -43,11 +43,11 @@ export const emptyJobForm = (firstClusterId?: number): FlinkJobRequest => ({
   jobTags: '',
   docUrl: '',
   savepointPath: '',
-    applicationImage: '',
-    jarUri: '',
-    dependencyRefs: '',
-    alertChannelId: undefined,
-    alertRule: 'FAILED',
+  applicationImage: '',
+  jarUri: '',
+  dependencyRefs: '',
+  alertChannelId: undefined,
+  alertRule: 'FAILED',
 });
 
 export function formatSql(sql: string): string {
