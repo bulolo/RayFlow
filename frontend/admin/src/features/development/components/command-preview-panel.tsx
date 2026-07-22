@@ -28,10 +28,10 @@ function commandLineClass(line: string) {
   if (line.startsWith('SET ')) {
     return 'block text-violet-300';
   }
-  if (line.startsWith('APPLY VARIABLE')) {
+  if (line.startsWith('替换变量')) {
     return 'block text-amber-300';
   }
-  if (line.startsWith('EXECUTE ')) {
+  if (line.startsWith('提交前置') || line.startsWith('提交 INSERT') || line.startsWith('合并提交')) {
     return 'block text-cyan-300';
   }
   if (line.startsWith('OPEN SESSION') || line.startsWith('CLOSE SESSION')) {

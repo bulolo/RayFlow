@@ -140,9 +140,9 @@ function variablePlaceholder(statement: string) {
 function statementPreviewLabel(statement: string, index: number) {
   const type = statementType(statement);
   if (type === 'VARIABLE') {
-    return `APPLY VARIABLE ${variablePlaceholder(statement)} -> 前置语句 #${index + 1};`;
+    return `替换变量 ${variablePlaceholder(statement)} 后作为前置 SQL #${index + 1}`;
   }
-  return `EXECUTE ${type || 'SQL'} statement from SQL content #${index + 1};`;
+  return `提交前置 ${type || 'SQL'} 语句 #${index + 1}`;
 }
 
 export function parseFlinkConfigObject(rawConfig?: string): { config: Record<string, string>; invalid: boolean } {
@@ -249,9 +249,9 @@ export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: Fli
     '# 4. 再从同一份 SQL 中提交 DML',
   );
   if (insertStatements.length === 1) {
-    lines.push('EXECUTE INSERT statement;');
+    lines.push('提交 INSERT 语句');
   } else if (insertStatements.length > 1) {
-    lines.push(`EXECUTE STATEMENT SET (${insertStatements.length} INSERT statements);`);
+    lines.push(`合并提交 STATEMENT SET（${insertStatements.length} 条 INSERT）`);
   } else {
     lines.push('# 无 INSERT，后端会把维护/DDL 作业标记为完成。');
   }
