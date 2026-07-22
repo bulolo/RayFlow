@@ -73,14 +73,20 @@ export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
             SQL Gateway 不是 `flink run` 提交模型；预览已按后端真实顺序展开：打开会话、ADD JAR、SET pipeline.name、前置语句、DML。
           </div>
         ) : null}
-        <pre className="max-h-[420px] overflow-auto rounded-lg border border-slate-900 bg-slate-950 p-3 text-[11px] font-semibold leading-5 text-slate-100">
-          <code>{command}</code>
-        </pre>
-        <div className="flex justify-end">
-          <Button type="button" size="sm" variant="secondary" className="h-8 px-3 text-xs" onClick={() => void copyCommand()}>
+        <div className="relative">
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="absolute right-2 top-2 z-10 h-7 bg-white/95 px-2 text-[11px] shadow-sm hover:bg-white"
+            onClick={() => void copyCommand()}
+          >
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             {copied ? '已复制' : '复制完整命令'}
           </Button>
+          <pre className="max-h-[420px] overflow-auto rounded-lg border border-slate-900 bg-slate-950 p-3 pr-32 text-[11px] font-semibold leading-5 text-slate-100">
+            <code>{command}</code>
+          </pre>
         </div>
       </div>
     </div>
