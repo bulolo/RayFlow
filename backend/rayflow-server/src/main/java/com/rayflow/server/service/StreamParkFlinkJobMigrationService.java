@@ -154,7 +154,7 @@ public class StreamParkFlinkJobMigrationService {
         job.setDescription(sourceJob.getDescription());
         job.setJobTags(buildJobTags(sourceJob.getTags()));
         job.setAlertChannelId(alertChannelId);
-        job.setAlertRule("FAILED,CANCELED");
+        job.setAlertRule("FAILED,CANCELED,FINISHED");
         job.setTenantId(tenantId);
         job.setCreatedBy(userId);
 

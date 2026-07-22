@@ -1419,7 +1419,7 @@ def build_upsert_sql(
             "description": build_description(job),
             "job_tags": build_job_tags(job, source_tag),
             "alert_channel_id": context.alert_channel_id,
-            "alert_rule": "FAILED",
+            "alert_rule": "FAILED,CANCELED,FINISHED",
             "tenant_id": context.tenant_id,
             "created_by": job_created_by,
             "updated_at": now,
