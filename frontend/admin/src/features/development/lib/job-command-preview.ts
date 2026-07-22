@@ -193,12 +193,10 @@ export function buildFlinkRunCommand(draft: FlinkJobRequest, dependencyUris: str
 }
 
 export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: FlinkJarResourceResponse[]) {
-  const statementPath = `/tmp/rayflow/jobs/${normalizedJobName(draft.jobName)}.sql`;
   const sessionName = `rayflow-submit-session-${normalizedJobName(draft.jobName)}`;
   const statements = splitSqlStatements(draft.content);
   const preStatements = statements.filter((statement) => statementType(statement) !== 'INSERT');
   const insertStatements = statements.filter((statement) => statementType(statement) === 'INSERT');
-  const sqlSourceLabel = `same SQL content (${statementPath})`;
   const lines = [
     '# RayFlow SQL Gateway 提交预览：按后端运行/调试真实顺序展示。',
     '# 注：这些语句都来自同一份作业 SQL；后端会先解析变量和版本快照，再拆分提交。',
@@ -251,9 +249,9 @@ export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: Fli
     '# 4. 再从同一份 SQL 中提交 DML',
   );
   if (insertStatements.length === 1) {
-    lines.push(`EXECUTE INSERT FROM ${sqlSourceLabel};`);
+    lines.push('EXECUTE INSERT statement;');
   } else if (insertStatements.length > 1) {
-    lines.push(`EXECUTE STATEMENT SET (${insertStatements.length} INSERT statements) FROM ${sqlSourceLabel};`);
+    lines.push(`EXECUTE STATEMENT SET (${insertStatements.length} INSERT statements);`);
   } else {
     lines.push('# 无 INSERT，后端会把维护/DDL 作业标记为完成。');
   }
