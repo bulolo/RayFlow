@@ -36,6 +36,12 @@ function latestPublishedVersionLabel(versions: Array<{ versionName?: string; ver
   return latest.versionName ?? `V${latest.versionNo}`;
 }
 
+function latestVersionImageBuilding(versions: Array<{ versionNo?: number; imagePublishStatus?: string }> | undefined) {
+  const latest = [...(versions ?? [])]
+    .sort((a, b) => (b.versionNo ?? 0) - (a.versionNo ?? 0))[0];
+  return latest?.imagePublishStatus === 'BUILDING';
+}
+
 interface DevelopmentMainContentProps {
   cancelDisabled: boolean;
   clusterAddressById: Map<number | undefined, string | undefined>;
@@ -248,8 +254,9 @@ export function DevelopmentMainContent({
     },
   });
   const latestVersionLabel = latestPublishedVersionLabel(selectedJobVersions.data);
+  const latestImageBuilding = latestVersionImageBuilding(selectedJobVersions.data);
   const k8sApplicationDraft = isK8sApplicationJob(draft);
-  const k8sApplicationRunnable = Boolean(selectedJob?.applicationImage);
+  const k8sApplicationRunnable = Boolean(selectedJob?.applicationImage) && !latestImageBuilding;
   const runDebugTooltip = k8sApplicationDraft
     ? 'K8s Application 草稿不能调试运行，请发布镜像后运行正式版本'
     : '保存并调试运行草稿';
@@ -263,7 +270,9 @@ export function DevelopmentMainContent({
     ? '作业正在运行'
     : selectedJob?.publishStatus !== 'PUBLISHED'
       ? '请先发布版本'
-      : k8sApplicationDraft && !k8sApplicationRunnable
+      : k8sApplicationDraft && latestImageBuilding
+        ? '镜像构建中，请等待完成后运行'
+        : k8sApplicationDraft && !k8sApplicationRunnable
         ? '请等待作业镜像构建完成'
         : `运行正式版本${latestVersionLabel ? ` · ${latestVersionLabel}` : ''}`;
   const selectedClusterAddress = selectedJob?.clusterId ? clusterAddressById.get(selectedJob.clusterId) : undefined;

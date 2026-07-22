@@ -16103,6 +16103,15 @@
           "applicationImage": {
             "type": "string"
           },
+          "latestVersionImageUri": {
+            "type": "string"
+          },
+          "latestVersionImagePublishStatus": {
+            "type": "string"
+          },
+          "latestVersionImageBuildTaskId": {
+            "type": "string"
+          },
           "jarUri": {
             "type": "string"
           },

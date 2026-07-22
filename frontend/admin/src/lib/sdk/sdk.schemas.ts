@@ -1056,6 +1056,9 @@ export interface FlinkJobResponse {
   taskSlots?: number;
   savepointPath?: string;
   applicationImage?: string;
+  latestVersionImageUri?: string;
+  latestVersionImagePublishStatus?: string;
+  latestVersionImageBuildTaskId?: string;
   jarUri?: string;
   dependencyRefs?: string;
   description?: string;

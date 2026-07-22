@@ -121,10 +121,11 @@ function toWritableJobRequest(data: FlinkJobRequest): FlinkJobRequest {
 }
 
 function canRunPublishedJob(job: FlinkJobResponse): boolean {
+  const latestImageBuilding = job.latestVersionImagePublishStatus === 'BUILDING';
   return Boolean(job.id)
     && job.status !== 'RUNNING'
     && job.publishStatus === 'PUBLISHED'
-    && (!isK8sApplicationJob(job) || Boolean(job.applicationImage));
+    && (!isK8sApplicationJob(job) || (!latestImageBuilding && Boolean(job.applicationImage)));
 }
 
 export function useDevelopmentJobActions({
@@ -268,7 +269,7 @@ export function useDevelopmentJobActions({
   async function handleRunJob(job: FlinkJobResponse) {
     if (!job.id) return;
     if (!canRunPublishedJob(job)) {
-      toast.info(isK8sApplicationJob(job) && !job.applicationImage ? '请等待作业镜像构建完成' : '请先发布版本');
+      toast.info(isK8sApplicationJob(job) && (job.latestVersionImagePublishStatus === 'BUILDING' || !job.applicationImage) ? '请等待作业镜像构建完成' : '请先发布版本');
       return;
     }
     withOperatingFlag(setOperatingJobIds, [job.id], 'run');

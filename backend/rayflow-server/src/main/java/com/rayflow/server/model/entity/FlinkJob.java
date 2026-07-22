@@ -119,6 +119,18 @@ public class FlinkJob {
     @TableField(exist = false)
     private String creatorName;
 
+    /** 最新发布版本镜像 URI（列表查询时填充，不写入数据库） */
+    @TableField(exist = false)
+    private String latestVersionImageUri;
+
+    /** 最新发布版本镜像构建状态（列表查询时填充，不写入数据库） */
+    @TableField(exist = false)
+    private String latestVersionImagePublishStatus;
+
+    /** 最新发布版本镜像构建任务 ID（列表查询时填充，不写入数据库） */
+    @TableField(exist = false)
+    private String latestVersionImageBuildTaskId;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 

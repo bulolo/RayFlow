@@ -74,7 +74,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             String order) {
         IPage<FlinkJob> result = buildJobQuery(keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order)
                 .page(page);
-        enrichCreatorNames(result.getRecords());
+        enrichJobList(result.getRecords());
         return result;
     }
 
@@ -90,8 +90,13 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             String order) {
         List<FlinkJob> jobs = buildJobQuery(keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order)
                 .list();
-        enrichCreatorNames(jobs);
+        enrichJobList(jobs);
         return jobs;
+    }
+
+    private void enrichJobList(List<FlinkJob> jobs) {
+        enrichCreatorNames(jobs);
+        enrichLatestVersionImageStatus(jobs);
     }
 
     private void enrichCreatorNames(List<FlinkJob> jobs) {
@@ -111,6 +116,32 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                         ? creator.getNickname()
                         : creator.getUsername());
             }
+        });
+    }
+
+    private void enrichLatestVersionImageStatus(List<FlinkJob> jobs) {
+        List<Long> jobIds = jobs.stream()
+                .map(FlinkJob::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        if (jobIds.isEmpty()) {
+            return;
+        }
+        Map<Long, FlinkJobVersion> latestVersionByJobId = flinkJobVersionMapper.selectList(
+                        new LambdaQueryWrapper<FlinkJobVersion>()
+                                .in(FlinkJobVersion::getJobId, jobIds)
+                                .orderByDesc(FlinkJobVersion::getVersionNo)
+                                .orderByDesc(FlinkJobVersion::getId))
+                .stream()
+                .collect(Collectors.toMap(FlinkJobVersion::getJobId, Function.identity(), (first, ignored) -> first));
+        jobs.forEach(job -> {
+            FlinkJobVersion version = latestVersionByJobId.get(job.getId());
+            if (version == null) {
+                return;
+            }
+            job.setLatestVersionImageUri(version.getImageUri());
+            job.setLatestVersionImagePublishStatus(version.getImagePublishStatus());
+            job.setLatestVersionImageBuildTaskId(version.getImageBuildTaskId());
         });
     }
 
@@ -240,6 +271,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         if (job == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
+        enrichJobList(List.of(job));
         return job;
     }
 
@@ -252,6 +284,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         if (job == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
+        enrichJobList(List.of(job));
         return job;
     }
 

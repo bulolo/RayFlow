@@ -194,6 +194,10 @@ const ALERT_RULE_TONES: Record<string, string> = {
   FINISHED: 'border-emerald-200 bg-emerald-50 text-emerald-600',
 };
 
+function isLatestK8sImageBuilding(job: FlinkJobResponse) {
+  return isK8sApplicationJob(job) && job.latestVersionImagePublishStatus === 'BUILDING';
+}
+
 function AlertCell({ channelName, job }: { channelName?: string; job: FlinkJobResponse }) {
   if (!job.alertChannelId) {
     return <span className="text-xs font-semibold text-slate-300">未配置</span>;
@@ -441,7 +445,7 @@ export function JobOpsView({
   const selectedRunnableJobs = selectedJobs.filter((job) => (
     job.status !== 'RUNNING'
     && job.publishStatus === 'PUBLISHED'
-    && (!isK8sApplicationJob(job) || Boolean(job.applicationImage))
+    && (!isK8sApplicationJob(job) || (!isLatestK8sImageBuilding(job) && Boolean(job.applicationImage)))
   ));
 
   function toggleAllCurrentPage(checked: boolean) {
@@ -568,8 +572,8 @@ export function JobOpsView({
                 const isOperating = jobId ? Boolean(operatingJobIds[jobId]) : false;
                 const currentOperation = jobId ? operatingJobIds[jobId] : undefined;
                 const isK8sApplication = isK8sApplicationJob(job);
-                const isK8sImageBuilding = isK8sApplication && job.publishStatus === 'PUBLISHED' && !job.applicationImage;
-                const hasRunnablePublishedVersion = job.publishStatus === 'PUBLISHED' && (!isK8sApplication || Boolean(job.applicationImage));
+                const isK8sImageBuilding = isLatestK8sImageBuilding(job);
+                const hasRunnablePublishedVersion = job.publishStatus === 'PUBLISHED' && (!isK8sApplication || (!isK8sImageBuilding && Boolean(job.applicationImage)));
                 const canPublish = !loading && !isRunningJob && !isOperating && !isK8sImageBuilding;
                 const canRun = !loading && !isRunningJob && !isOperating && hasRunnablePublishedVersion;
                 const canStop = !loading && isRunningJob && !isOperating;
@@ -586,9 +590,11 @@ export function JobOpsView({
                   ? '作业正在运行'
                   : job.publishStatus !== 'PUBLISHED'
                     ? '请先发布版本'
-                    : isK8sApplication && !job.applicationImage
-                      ? '请等待作业镜像构建完成'
-                      : '当前正在处理其他操作';
+                    : isK8sImageBuilding
+                      ? '镜像构建中'
+                      : isK8sApplication && !job.applicationImage
+                        ? '请等待作业镜像构建完成'
+                        : '当前正在处理其他操作';
                 const publishNeedsAttention = job.publishStatus !== 'PUBLISHED';
                 return (
                   <tr key={jobId ?? job.jobName} className={isSelected ? 'bg-primary/5' : 'transition-colors hover:bg-slate-50/50'}>
