@@ -22,6 +22,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * K8s SQL 作业镜像发布器。
@@ -46,6 +48,7 @@ public class FlinkJobImagePublisher {
     public static final String SQL_RUNNER_JAR_URI = "local:///opt/flink/usrlib/rayflow-flink-sql-runner.jar";
     public static final String JOB_JAR_URI = "local:///opt/flink/usrlib/job.jar";
     public static final String SQL_FILE_PATH = "/opt/rayflow/jobs/job.sql";
+    private static final Pattern UNRESOLVED_SQL_PLACEHOLDER = Pattern.compile("\\$\\{[A-Za-z_][A-Za-z0-9_-]*}");
 
     private final ImageRegistryConfigService imageRegistryConfigService;
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
@@ -133,7 +136,13 @@ public class FlinkJobImagePublisher {
         if (!"SQL".equalsIgnoreCase(job.getJobType())) {
             return job.getContent();
         }
-        return variableService.renderSql(job.getContent(), job.getTenantId());
+        String rendered = variableService.renderSql(job.getContent(), job.getTenantId());
+        Matcher matcher = UNRESOLVED_SQL_PLACEHOLDER.matcher(rendered == null ? "" : rendered);
+        if (matcher.find()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "K8s SQL 作业仍存在未解析变量，已阻止镜像发布: " + matcher.group());
+        }
+        return rendered;
     }
 
     private String encodeFile(File jarFile, String message) {
