@@ -156,13 +156,13 @@ function statementPreviewLabel(statement: string, index: number) {
     const example = statementExample(statement);
     return [
       `替换变量 ${variablePlaceholder(statement)} 后作为前置 SQL #${index + 1}`,
-      example ? `示例：${example}` : '',
+      example ? `本作业示例：${example}` : '',
     ].filter(Boolean);
   }
   const example = statementExample(statement);
   return [
     `提交前置 ${type || 'SQL'} 语句 #${index + 1}`,
-    example ? `示例：${example}` : '',
+    example ? `本作业示例：${example}` : '',
   ].filter(Boolean);
 }
 
@@ -271,10 +271,10 @@ export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: Fli
   );
   if (insertStatements.length === 1) {
     lines.push('提交 INSERT 语句');
-    lines.push(`示例：${statementExample(insertStatements[0]) || 'INSERT ...'}`);
+    lines.push(`本作业示例：${statementExample(insertStatements[0]) || '当前 INSERT 语句'}`);
   } else if (insertStatements.length > 1) {
     lines.push(`合并提交 STATEMENT SET（${insertStatements.length} 条 INSERT）`);
-    lines.push(`示例：${statementExample(insertStatements[0]) || 'INSERT ...'}`);
+    lines.push(`本作业示例：${statementExample(insertStatements[0]) || '当前 INSERT 语句'}`);
   } else {
     lines.push('# 无 INSERT，后端会把维护/DDL 作业标记为完成。');
   }

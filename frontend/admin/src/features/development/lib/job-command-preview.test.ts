@@ -11,7 +11,7 @@ describe('job command preview', () => {
     }, []);
 
     expect(command).toContain('替换变量 ${PAIMON-CATALOG} 后作为前置 SQL #2');
-    expect(command).toContain("示例：CREATE TABLE sink (id BIGINT) WITH ('connector' = 'paimon')");
+    expect(command).toContain("本作业示例：CREATE TABLE sink (id BIGINT) WITH ('connector' = 'paimon')");
     expect(command).not.toContain('EXECUTE ${PAIMON-CATALOG}');
     expect(command).not.toContain('APPLY VARIABLE fragment ${PAIMON-CATALOG}\nCREATE TABLE');
   });
