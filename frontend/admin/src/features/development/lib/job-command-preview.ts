@@ -120,7 +120,7 @@ function statementType(statement: string) {
   const cleaned = statement
     .replace(/^\s*(?:--[^\n]*\n|\/\*[\s\S]*?\*\/\s*)+/g, '')
     .trim();
-  if (/^\$\{[A-Za-z_][A-Za-z0-9_-]*\}$/.test(cleaned)) {
+  if (/^\$\{[^}]+\}$/.test(cleaned)) {
     return 'VARIABLE';
   }
   const normalized = cleaned
@@ -132,9 +132,9 @@ function statementType(statement: string) {
 function statementPreviewLabel(statement: string, index: number) {
   const type = statementType(statement);
   if (type === 'VARIABLE') {
-    return `APPLY VARIABLE ${statement.trim()} as pre-statement #${index + 1};`;
+    return `APPLY VARIABLE ${statement.trim()} within SQL content #${index + 1};`;
   }
-  return `EXECUTE ${type || 'SQL'} statement #${index + 1};`;
+  return `EXECUTE ${type || 'SQL'} statement from SQL content #${index + 1};`;
 }
 
 export function parseFlinkConfigObject(rawConfig?: string): { config: Record<string, string>; invalid: boolean } {
@@ -190,9 +190,10 @@ export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: Fli
   const statements = splitSqlStatements(draft.content);
   const preStatements = statements.filter((statement) => statementType(statement) !== 'INSERT');
   const insertStatements = statements.filter((statement) => statementType(statement) === 'INSERT');
+  const sqlSourceLabel = `same SQL content (${statementPath})`;
   const lines = [
     '# RayFlow SQL Gateway 提交预览：按后端运行/调试真实顺序展示。',
-    '# 注：运行时会先解析变量和版本快照，再提交以下 statement。',
+    '# 注：这些语句都来自同一份作业 SQL；后端会先解析变量和版本快照，再拆分提交。',
     '',
     `OPEN SESSION ${sessionName}`,
   ];
@@ -226,8 +227,8 @@ export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: Fli
 
   lines.push(
     '',
-    `# 3. 执行前置 SQL (${preStatements.length})`,
-    '# 变量占位符会在后端提交前替换为实际 SQL 片段。',
+    `# 3. 从同一份 SQL 中先执行前置语句 (${preStatements.length})`,
+    '# 变量占位符会在后端提交前替换为实际 SQL 片段；不是单独执行占位符文本。',
   );
   if (preStatements.length) {
     preStatements.forEach((statement, index) => {
@@ -239,12 +240,12 @@ export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: Fli
 
   lines.push(
     '',
-    '# 4. 提交 DML',
+    '# 4. 再从同一份 SQL 中提交 DML',
   );
   if (insertStatements.length === 1) {
-    lines.push(`EXECUTE INSERT FROM ${shellQuote(statementPath)};`);
+    lines.push(`EXECUTE INSERT FROM ${sqlSourceLabel};`);
   } else if (insertStatements.length > 1) {
-    lines.push(`EXECUTE STATEMENT SET (${insertStatements.length} INSERT statements) FROM ${shellQuote(statementPath)};`);
+    lines.push(`EXECUTE STATEMENT SET (${insertStatements.length} INSERT statements) FROM ${sqlSourceLabel};`);
   } else {
     lines.push('# 无 INSERT，后端会把维护/DDL 作业标记为完成。');
   }
