@@ -26,7 +26,7 @@ public class SchedulerWorkflowResponse {
     private String failureStrategy;
     private String concurrentPolicy;
     private Long alertChannelId;
-    @Schema(description = "工作流级告警触发策略，逗号分隔，可选值: FAILED,CANCELED,SUCCESS,TRIGGER_FAILED", example = "FAILED,CANCELED,TRIGGER_FAILED")
+    @Schema(description = "工作流级告警触发策略，逗号分隔，可选值: FAILED,CANCELED,SUCCESS,TRIGGER_FAILED", example = "FAILED,CANCELED,TRIGGER_FAILED,SUCCESS")
     private String alertRule;
     private Integer nodeCount;
     private String latestVersion;

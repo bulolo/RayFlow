@@ -641,7 +641,7 @@ $job$;
       'BLOCK_ALL',
       'SERIAL_RUNS',
       v_channel_id,
-      'FAILED,CANCELED,TRIGGER_FAILED',
+      'FAILED,CANCELED,TRIGGER_FAILED,SUCCESS',
       v_tenant_id,
       v_user_id
     )
@@ -726,7 +726,7 @@ $job$;
             'failureStrategy', 'BLOCK_ALL',
             'concurrentPolicy', 'SERIAL_RUNS',
             'alertChannelId', v_channel_id,
-            'alertRule', 'FAILED,CANCELED,TRIGGER_FAILED',
+            'alertRule', 'FAILED,CANCELED,TRIGGER_FAILED,SUCCESS',
             'nodeCount', 3,
             'latestVersion', 'V1',
             'latestExecutionStatus', NULL

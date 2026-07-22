@@ -1808,7 +1808,7 @@ BEGIN
       'BLOCK_ALL',
       'SERIAL_RUNS',
       v_channel_id,
-      'FAILED,CANCELED,TRIGGER_FAILED',
+      'FAILED,CANCELED,TRIGGER_FAILED,SUCCESS',
       v_tenant_id,
       v_user_id,
       {sql_literal(now)},
@@ -1827,7 +1827,7 @@ BEGIN
         failure_strategy = 'BLOCK_ALL',
         concurrent_policy = 'SERIAL_RUNS',
         alert_channel_id = v_channel_id,
-        alert_rule = 'FAILED,CANCELED,TRIGGER_FAILED',
+        alert_rule = 'FAILED,CANCELED,TRIGGER_FAILED,SUCCESS',
         updated_at = {sql_literal(now)}
     WHERE id = v_workflow_id;
   END IF;
@@ -1923,7 +1923,7 @@ BEGIN
           'failureStrategy', 'BLOCK_ALL',
           'concurrentPolicy', 'SERIAL_RUNS',
           'alertChannelId', v_channel_id,
-          'alertRule', 'FAILED,CANCELED,TRIGGER_FAILED',
+          'alertRule', 'FAILED,CANCELED,TRIGGER_FAILED,SUCCESS',
           'nodeCount', {len(job_names)},
           'latestVersion', 'V1',
           'latestExecutionStatus', NULL,

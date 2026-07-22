@@ -350,7 +350,7 @@ CREATE TABLE IF NOT EXISTS rf_scheduler_workflow (
     failure_strategy    VARCHAR(32)  NOT NULL DEFAULT 'BLOCK_ALL',
     concurrent_policy   VARCHAR(32)  NOT NULL DEFAULT 'SERIAL_RUNS',
     alert_channel_id    BIGINT       REFERENCES rf_notification_channel(id),
-    alert_rule          VARCHAR(128) NOT NULL DEFAULT 'FAILED,CANCELED,TRIGGER_FAILED',
+    alert_rule          VARCHAR(128) NOT NULL DEFAULT 'FAILED,CANCELED,TRIGGER_FAILED,SUCCESS',
     last_run_time       TIMESTAMP,
     next_run_time       TIMESTAMP,
     tenant_id           BIGINT       NOT NULL REFERENCES rf_tenant(id),
