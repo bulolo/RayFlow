@@ -2030,11 +2030,11 @@ function StarRocksDefinitionPanel({ definition }: { definition?: StarRocksObject
 
   return (
     <div className="space-y-3">
-      <div className="grid min-w-0 grid-cols-[7rem_minmax(14rem,1.2fr)_7rem_minmax(12rem,1fr)] overflow-hidden rounded-lg border border-border-subtle bg-white text-xs shadow-sm">
-        <StarRocksDefinitionInlineItem label="Database" value={definition.databaseName ?? '-'} />
-        <StarRocksDefinitionInlineItem label="对象名" value={definition.objectName ?? '-'} />
-        <StarRocksDefinitionInlineItem label="类型" value={objectTypeLabel(definition.objectType)} />
-        <StarRocksDefinitionInlineItem label="COMMENT" value={objectComment || '-'} last />
+      <div className="grid min-w-0 gap-2 rounded-lg border border-border-subtle bg-white p-3 text-xs shadow-sm md:grid-cols-4">
+        <StarRocksDefinitionInfoItem label="Database" value={definition.databaseName ?? '-'} />
+        <StarRocksDefinitionInfoItem label="对象名" value={definition.objectName ?? '-'} />
+        <StarRocksDefinitionInfoItem label="类型" value={objectTypeLabel(definition.objectType)} />
+        <StarRocksDefinitionInfoItem label="COMMENT" value={objectComment || '-'} />
       </div>
       <div className="rounded-lg border border-border-subtle bg-slate-950 shadow-sm">
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
@@ -2051,11 +2051,11 @@ function StarRocksDefinitionPanel({ definition }: { definition?: StarRocksObject
   );
 }
 
-function StarRocksDefinitionInlineItem({ label, value, last }: { label: string; value: string; last?: boolean }) {
+function StarRocksDefinitionInfoItem({ className, label, value }: { className?: string; label: string; value: string }) {
   return (
-    <div className={cn('flex min-w-0 items-center gap-2 border-r border-border-subtle px-3 py-2', last && 'border-r-0')}>
-      <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</span>
-      <span className="min-w-0 truncate font-semibold text-slate-800" title={value}>{value}</span>
+    <div className={cn('min-w-0 rounded-md border border-slate-100 bg-slate-50/70 px-3 py-2', className)}>
+      <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</div>
+      <div className="mt-1 min-w-0 break-words font-semibold leading-5 text-slate-800" title={value}>{value}</div>
     </div>
   );
 }
