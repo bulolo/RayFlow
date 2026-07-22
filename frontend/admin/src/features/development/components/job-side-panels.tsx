@@ -7,15 +7,17 @@ import {
   type FlinkJobResponse,
   type FlinkJobRequest,
   type FlinkRuntimeResponse,
+  type FlinkJobVersionResponse,
   useGetFlinkCheckpoints,
   useGetSystemDefaults,
+  useDeleteFlinkJobVersion,
   useListFlinkJobVersions,
   useListFlinkJobExecutions,
   useListFlinkJarResources,
   useListFlinkSavepoints,
   useRetryFlinkJobVersionImageBuild,
 } from '@/shared/api';
-import { Button, Field, Modal, SelectField, Tooltip } from '@/components/ui';
+import { Button, ConfirmModal, Field, Modal, SelectField, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
 import { type FlinkConfigEntry, parseFlinkConfigEntries, stringifyFlinkConfigEntries } from '@/features/development/lib/job-command-preview';
 import { getErrorMessage } from '@/lib/error-message';
@@ -166,11 +168,13 @@ export function VersionsPanel({
   draft,
   job,
   onPublish,
+  onVersionsChanged,
   publishPending,
 }: {
   draft: FlinkJobRequest;
   job: FlinkJobResponse | null;
   onPublish: (remark?: string) => void | Promise<void>;
+  onVersionsChanged?: () => void | Promise<void>;
   publishPending: boolean;
 }) {
   const [remark, setRemark] = useState('');
@@ -183,6 +187,7 @@ export function VersionsPanel({
     versionName?: string;
     versionNo?: number;
   } | null>(null);
+  const [pendingDeleteVersion, setPendingDeleteVersion] = useState<FlinkJobVersionResponse | null>(null);
   const systemDefaults = useGetSystemDefaults({
     query: {
       refetchOnWindowFocus: false,
@@ -199,6 +204,7 @@ export function VersionsPanel({
     },
   });
   const retryImageBuild = useRetryFlinkJobVersionImageBuild();
+  const deleteVersion = useDeleteFlinkJobVersion();
   const rows = versions.data ?? [];
   const liveImageLogVersion = imageLogDialog?.versionId
     ? rows.find((version) => version.id === imageLogDialog.versionId)
@@ -228,9 +234,36 @@ export function VersionsPanel({
       await retryImageBuild.mutateAsync({ id: job.id, versionId });
       toast.success(`已重新提交 ${versionName ?? `版本 #${versionId}`} 镜像构建`);
       await versions.refetch();
+      await onVersionsChanged?.();
     } catch (error) {
       toast.error(getErrorMessage(error, '重试镜像构建失败'));
     }
+  }
+
+  async function handleDeleteVersion() {
+    if (!job?.id || !pendingDeleteVersion?.id) return;
+    const versionLabel = pendingDeleteVersion.versionName ?? `V${pendingDeleteVersion.versionNo ?? pendingDeleteVersion.id}`;
+    if (pendingDeleteVersion.imagePublishStatus === 'BUILDING') {
+      toast.info('镜像构建中，不能删除版本，请等待构建结束后再删除');
+      return;
+    }
+    try {
+      await deleteVersion.mutateAsync({ id: job.id, versionId: pendingDeleteVersion.id });
+      toast.success(`已删除作业版本 ${versionLabel}`);
+      setPendingDeleteVersion(null);
+      await versions.refetch();
+      await onVersionsChanged?.();
+    } catch (error) {
+      toast.error(getErrorMessage(error, '删除作业版本失败'));
+    }
+  }
+
+  function openDeleteVersionConfirm(version: FlinkJobVersionResponse) {
+    if (version.imagePublishStatus === 'BUILDING') {
+      toast.info('镜像构建中，不能删除版本，请等待构建结束后再删除');
+      return;
+    }
+    setPendingDeleteVersion(version);
   }
 
   return (
@@ -368,6 +401,18 @@ export function VersionsPanel({
                       重试构建
                     </Button>
                   ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-[11px] text-rose-600 hover:bg-rose-50 hover:text-rose-700 disabled:text-slate-300"
+                    onClick={() => openDeleteVersionConfirm(version)}
+                    disabled={deleteVersion.isPending || versions.isFetching || version.imagePublishStatus === 'BUILDING'}
+                    title={version.imagePublishStatus === 'BUILDING' ? '镜像构建中，不能删除版本' : '删除版本'}
+                  >
+                    {deleteVersion.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                    删除版本
+                  </Button>
                 </div>
               </div>
               {imageStatusMeta ? (
@@ -427,6 +472,26 @@ export function VersionsPanel({
         </pre>
       </div>
     </Modal>
+    <ConfirmModal
+      confirmLabel="删除"
+      description={(
+        <div className="space-y-2">
+          <p>
+            确认删除作业版本「{pendingDeleteVersion?.versionName ?? `V${pendingDeleteVersion?.versionNo ?? pendingDeleteVersion?.id ?? '-'}`}」？
+          </p>
+          {pendingDeleteVersion?.imageUri ? (
+            <p className="font-semibold text-rose-600">该版本关联的镜像会同步从镜像仓库删除。</p>
+          ) : null}
+        </div>
+      )}
+      onClose={() => {
+        if (!deleteVersion.isPending) setPendingDeleteVersion(null);
+      }}
+      onConfirm={() => void handleDeleteVersion()}
+      open={Boolean(pendingDeleteVersion)}
+      title="删除作业版本"
+      tone="danger"
+    />
     </>
   );
 }

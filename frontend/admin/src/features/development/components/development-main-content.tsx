@@ -93,6 +93,7 @@ interface DevelopmentMainContentProps {
   onSave: () => void;
   onSelectRestorePoint: (path: string) => Promise<void> | void;
   onValidateSql: () => void;
+  onVersionsChanged?: () => void | Promise<void>;
   onSelectedOpsJobIdsChange: (ids: number[]) => void;
   onSelectionModeChange: (enabled: boolean) => void;
   onSettingsResizeStart: (event: React.MouseEvent) => void;
@@ -196,6 +197,7 @@ export function DevelopmentMainContent({
   onSave,
   onSelectRestorePoint,
   onValidateSql,
+  onVersionsChanged,
   onSelectedOpsJobIdsChange,
   onSelectionModeChange,
   onSettingsResizeStart,
@@ -573,6 +575,7 @@ export function DevelopmentMainContent({
             onSelectRestorePoint={onSelectRestorePoint}
             onToggle={onToggleSettings}
             onTriggerSavepoint={onTriggerSavepoint}
+            onVersionsChanged={onVersionsChanged}
             publishPending={publishPending || saving}
             rightPanelTab={rightPanelTab}
             selectedJob={selectedJob}

@@ -847,6 +847,9 @@ export function DevelopmentWorkspace({
           onSave={handleSave}
           onSelectRestorePoint={handleSelectRestorePoint}
           onValidateSql={handleValidateSql}
+          onVersionsChanged={async () => {
+            await Promise.all([jobs.refetch(), opsJobs.refetch()]);
+          }}
           onSelectedOpsJobIdsChange={setSelectedOpsJobIds}
           onSelectionModeChange={handleOpsSelectionModeChange}
           onSettingsResizeStart={(event) => startHorizontalResize(event, settingsWidth, setSettingsWidth, { direction: 'left', min: 440, max: 860 })}

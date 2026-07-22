@@ -19,10 +19,11 @@ interface DevelopmentSettingsSidebarProps {
   groupOptions: string[];
   isRunning: boolean;
   onChangeDraft: (value: FlinkJobRequest) => void;
-  onPublish: (remark?: string) => void;
+  onPublish: (remark?: string) => void | Promise<void>;
   onSelectRestorePoint: (path: string) => Promise<void> | void;
   onTriggerSavepoint: () => void;
   onToggle: () => void;
+  onVersionsChanged?: () => void | Promise<void>;
   rightPanelTab: RightPanelTab;
   selectedJob: FlinkJobResponse | null;
   setRightPanelTab: (tab: RightPanelTab) => void;
@@ -52,6 +53,7 @@ export function DevelopmentSettingsSidebar({
   onSelectRestorePoint,
   onToggle,
   onTriggerSavepoint,
+  onVersionsChanged,
   rightPanelTab,
   selectedJob,
   setRightPanelTab,
@@ -75,7 +77,15 @@ export function DevelopmentSettingsSidebar({
             ) : null}
             {rightPanelTab === 'alerts' ? <AlertSettingsPanel draft={draft} onChange={onChangeDraft} /> : null}
             {rightPanelTab === 'command' ? <CommandPreviewPanel draft={draft} /> : null}
-            {rightPanelTab === 'versions' ? <VersionsPanel job={selectedJob} draft={draft} onPublish={onPublish} publishPending={publishPending} /> : null}
+            {rightPanelTab === 'versions' ? (
+              <VersionsPanel
+                job={selectedJob}
+                draft={draft}
+                onPublish={onPublish}
+                onVersionsChanged={onVersionsChanged}
+                publishPending={publishPending}
+              />
+            ) : null}
             {rightPanelTab === 'savepoints' ? (
               <SavepointsPanel
                 isRunning={isRunning}

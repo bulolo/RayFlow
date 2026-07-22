@@ -3675,6 +3675,16 @@ export type DeletePaimonTable405 = { [key: string]: unknown };
 
 export type DeletePaimonTable500 = { [key: string]: unknown };
 
+export type DeleteFlinkJobVersion200 = { [key: string]: unknown };
+
+export type DeleteFlinkJobVersion400 = { [key: string]: unknown };
+
+export type DeleteFlinkJobVersion404 = { [key: string]: unknown };
+
+export type DeleteFlinkJobVersion405 = { [key: string]: unknown };
+
+export type DeleteFlinkJobVersion500 = { [key: string]: unknown };
+
 export type DeleteDebeziumRemoteConnector400 = { [key: string]: unknown };
 
 export type DeleteDebeziumRemoteConnector404 = { [key: string]: unknown };

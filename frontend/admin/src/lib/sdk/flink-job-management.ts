@@ -47,6 +47,11 @@ import type {
   DeleteFlinkJob404,
   DeleteFlinkJob405,
   DeleteFlinkJob500,
+  DeleteFlinkJobVersion200,
+  DeleteFlinkJobVersion400,
+  DeleteFlinkJobVersion404,
+  DeleteFlinkJobVersion405,
+  DeleteFlinkJobVersion500,
   ExportFlinkJobs400,
   ExportFlinkJobs404,
   ExportFlinkJobs405,
@@ -1933,3 +1938,81 @@ export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlin
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+export const getDeleteFlinkJobVersionUrl = (id: number,
+    versionId: number,) => {
+
+
+
+
+  return `/api/flink/jobs/${id}/versions/${versionId}`
+}
+
+/**
+ * @summary 删除作业版本
+ */
+export const deleteFlinkJobVersion = async (id: number,
+    versionId: number, options?: RequestInit): Promise<DeleteFlinkJobVersion200> => {
+
+  return customFetch<DeleteFlinkJobVersion200>(getDeleteFlinkJobVersionUrl(id,versionId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteFlinkJobVersionMutationOptions = <TError = DeleteFlinkJobVersion400 | DeleteFlinkJobVersion404 | DeleteFlinkJobVersion405 | DeleteFlinkJobVersion500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJobVersion>>, TError,{id: number;versionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJobVersion>>, TError,{id: number;versionId: number}, TContext> => {
+
+const mutationKey = ['deleteFlinkJobVersion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteFlinkJobVersion>>, {id: number;versionId: number}> = (props) => {
+          const {id,versionId} = props ?? {};
+
+          return  deleteFlinkJobVersion(id,versionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteFlinkJobVersionMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFlinkJobVersion>>>
+
+    export type DeleteFlinkJobVersionMutationError = DeleteFlinkJobVersion400 | DeleteFlinkJobVersion404 | DeleteFlinkJobVersion405 | DeleteFlinkJobVersion500
+
+    /**
+ * @summary 删除作业版本
+ */
+export const useDeleteFlinkJobVersion = <TError = DeleteFlinkJobVersion400 | DeleteFlinkJobVersion404 | DeleteFlinkJobVersion405 | DeleteFlinkJobVersion500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJobVersion>>, TError,{id: number;versionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteFlinkJobVersion>>,
+        TError,
+        {id: number;versionId: number},
+        TContext
+      > => {
+      return useMutation(getDeleteFlinkJobVersionMutationOptions(options), queryClient);
+    }

@@ -96,6 +96,7 @@ public class ImageBuildTaskPoller {
         if ("SUCCEEDED".equals(workerStatus) && StringUtils.hasText(status.getImageUri())) {
             flinkJobVersionService.markVersionImagePublished(version, status.getImageUri(), status.getImageDigest(), truncateLog(status.getLog()));
         }
+        flinkJobVersionService.pruneByRetention(version.getJobId(), version.getTenantId());
 
         log.info("[build-poller] taskId={} finished with status={} versionId={} imageUri={}",
                 taskId, publishStatus, version.getId(), status.getImageUri());

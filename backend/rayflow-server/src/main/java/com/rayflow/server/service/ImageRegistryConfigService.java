@@ -27,6 +27,12 @@ import java.util.Base64;
 @RequiredArgsConstructor
 public class ImageRegistryConfigService extends ServiceImpl<ImageRegistryConfigMapper, ImageRegistryConfig> {
 
+    private static final String MANIFEST_ACCEPT_HEADER = String.join(", ",
+            "application/vnd.docker.distribution.manifest.v2+json",
+            "application/vnd.docker.distribution.manifest.list.v2+json",
+            "application/vnd.oci.image.manifest.v1+json",
+            "application/vnd.oci.image.index.v1+json");
+
     private final TenantAccessService tenantAccessService;
     private final SecretCipher secretCipher;
 
@@ -53,42 +59,136 @@ public class ImageRegistryConfigService extends ServiceImpl<ImageRegistryConfigM
     }
 
     public void deletePublishedImage(Long tenantId, String imageUri, String imageDigest) {
-        if (!StringUtils.hasText(imageUri) || !StringUtils.hasText(imageDigest)) {
+        if (!StringUtils.hasText(imageUri)) {
             return;
         }
         try {
             RegistryCredential registry = requireEnabledCredential(tenantId);
-            String normalizedImage = imageUri.trim();
-            String authorityPrefix = registry.registryAuthority() + "/";
-            if (!normalizedImage.startsWith(authorityPrefix)) {
-                log.warn("Skip image cleanup outside current registry: {}", normalizedImage);
+            PublishedImageReference image = parsePublishedImage(registry, imageUri);
+            if (image == null) {
+                log.warn("Skip image cleanup outside current registry: {}", imageUri);
                 return;
             }
-            String repositoryWithTag = normalizedImage.substring(authorityPrefix.length()).split("@", 2)[0];
-            int tagSeparator = repositoryWithTag.lastIndexOf(':');
-            String repository = tagSeparator > repositoryWithTag.lastIndexOf('/')
-                    ? repositoryWithTag.substring(0, tagSeparator)
-                    : repositoryWithTag;
-            String digest = imageDigest.contains("@")
-                    ? imageDigest.substring(imageDigest.lastIndexOf('@') + 1)
-                    : imageDigest.trim();
-            if (!digest.startsWith("sha256:")) {
-                log.warn("Skip image cleanup without OCI digest: image={}", normalizedImage);
+            String digest = normalizeDigest(imageDigest);
+            if (!StringUtils.hasText(digest)) {
+                digest = resolveManifestDigest(registry, image);
+            }
+            if (!StringUtils.hasText(digest)) {
+                log.warn("Skip image cleanup without resolvable OCI digest: image={}", imageUri);
+                return;
+            }
+            if (deleteHarborArtifactIfAvailable(registry, image, digest)) {
                 return;
             }
             HttpRequest.Builder builder = HttpRequest.newBuilder(
-                            URI.create(registry.registryUrl() + "/v2/" + repository + "/manifests/" + digest))
+                            URI.create(registry.registryUrl() + "/v2/" + image.repository() + "/manifests/" + digest))
                     .timeout(Duration.ofSeconds(10))
+                    .header("Accept", MANIFEST_ACCEPT_HEADER)
                     .DELETE();
             addBasicAuth(builder, registry.username(), registry.password());
             HttpResponse<String> response = HttpClient.newHttpClient()
                     .send(builder.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200 && response.statusCode() != 202 && response.statusCode() != 404) {
-                log.warn("Image cleanup failed: image={}, status={}, body={}", normalizedImage, response.statusCode(), response.body());
+                log.warn("Image cleanup failed: image={}, digest={}, status={}, body={}", imageUri, digest, response.statusCode(), response.body());
+            } else {
+                log.info("Image cleanup completed: image={}, digest={}, status={}", imageUri, digest, response.statusCode());
             }
         } catch (Exception e) {
             log.warn("Image cleanup failed: image={}, error={}", imageUri, e.getMessage());
         }
+    }
+
+    private boolean deleteHarborArtifactIfAvailable(RegistryCredential registry, PublishedImageReference image, String digest) {
+        String[] repositoryParts = image.repository().split("/", 2);
+        if (repositoryParts.length != 2 || !StringUtils.hasText(image.reference())) {
+            return false;
+        }
+        String projectName = repositoryParts[0];
+        String repositoryName = repositoryParts[1];
+        try {
+            String url = registry.registryUrl()
+                    + "/api/v2.0/projects/" + pathEncode(projectName)
+                    + "/repositories/" + pathEncode(repositoryName)
+                    + "/artifacts/" + pathEncode(image.reference());
+            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(10))
+                    .DELETE();
+            addBasicAuth(builder, registry.username(), registry.password());
+            HttpResponse<String> response = HttpClient.newHttpClient()
+                    .send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200 || response.statusCode() == 202 || response.statusCode() == 204) {
+                log.info("Harbor artifact cleanup completed: image={}, digest={}, status={}", image.normalizedImage(), digest, response.statusCode());
+                return true;
+            }
+            if (response.statusCode() != 404 && response.statusCode() != 405) {
+                log.warn("Harbor artifact cleanup failed: image={}, status={}, body={}", image.normalizedImage(), response.statusCode(), response.body());
+            }
+        } catch (Exception e) {
+            log.debug("Harbor artifact cleanup skipped: image={}, error={}", image.normalizedImage(), e.getMessage());
+        }
+        return false;
+    }
+
+    private String resolveManifestDigest(RegistryCredential registry, PublishedImageReference image) {
+        if (!StringUtils.hasText(image.reference())) {
+            return null;
+        }
+        try {
+            HttpRequest.Builder builder = HttpRequest.newBuilder(
+                            URI.create(registry.registryUrl() + "/v2/" + image.repository() + "/manifests/" + image.reference()))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("Accept", MANIFEST_ACCEPT_HEADER)
+                    .method("HEAD", HttpRequest.BodyPublishers.noBody());
+            addBasicAuth(builder, registry.username(), registry.password());
+            HttpResponse<Void> response = HttpClient.newHttpClient()
+                    .send(builder.build(), HttpResponse.BodyHandlers.discarding());
+            if (response.statusCode() == 200) {
+                return response.headers().firstValue("Docker-Content-Digest")
+                        .map(this::normalizeDigest)
+                        .filter(StringUtils::hasText)
+                        .orElse(null);
+            }
+            log.warn("Image digest resolve failed: image={}, status={}", image.normalizedImage(), response.statusCode());
+        } catch (Exception e) {
+            log.warn("Image digest resolve failed: image={}, error={}", image.normalizedImage(), e.getMessage());
+        }
+        return null;
+    }
+
+    private PublishedImageReference parsePublishedImage(RegistryCredential registry, String imageUri) {
+        String normalizedImage = imageUri.trim();
+        String authorityPrefix = registry.registryAuthority() + "/";
+        if (!normalizedImage.startsWith(authorityPrefix)) {
+            return null;
+        }
+        String repositoryWithReference = normalizedImage.substring(authorityPrefix.length()).split("@", 2)[0];
+        int lastSlash = repositoryWithReference.lastIndexOf('/');
+        int tagSeparator = repositoryWithReference.lastIndexOf(':');
+        String repository = tagSeparator > lastSlash
+                ? repositoryWithReference.substring(0, tagSeparator)
+                : repositoryWithReference;
+        String reference = tagSeparator > lastSlash
+                ? repositoryWithReference.substring(tagSeparator + 1)
+                : null;
+        if (!StringUtils.hasText(repository)) {
+            return null;
+        }
+        return new PublishedImageReference(normalizedImage, repository, reference);
+    }
+
+    private String normalizeDigest(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        String digest = value.trim();
+        if (digest.contains("@")) {
+            digest = digest.substring(digest.lastIndexOf('@') + 1);
+        }
+        return digest.startsWith("sha256:") ? digest : null;
+    }
+
+    private String pathEncode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     public ImageRegistryConfigResponse saveCurrentTenantConfig(ImageRegistryConfigRequest request) {
@@ -283,5 +383,11 @@ public class ImageRegistryConfigService extends ServiceImpl<ImageRegistryConfigM
             String namespaceName,
             String username,
             String password
+    ) {}
+
+    private record PublishedImageReference(
+            String normalizedImage,
+            String repository,
+            String reference
     ) {}
 }

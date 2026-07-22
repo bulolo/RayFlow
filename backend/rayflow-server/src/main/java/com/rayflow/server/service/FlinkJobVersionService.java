@@ -118,6 +118,35 @@ public class FlinkJobVersionService {
         return FlinkJobVersionResponse.from(version, creatorName(version.getCreatedBy()));
     }
 
+    @Transactional
+    public void deleteVersion(Long jobId, Long versionId) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        FlinkJob job = getRequiredForTenantForUpdate(jobId, tenantId);
+        FlinkJobVersion version = flinkJobVersionMapper.selectOne(new LambdaQueryWrapper<FlinkJobVersion>()
+                .eq(FlinkJobVersion::getId, versionId)
+                .eq(FlinkJobVersion::getJobId, job.getId())
+                .eq(FlinkJobVersion::getTenantId, job.getTenantId())
+                .last("LIMIT 1 FOR UPDATE"));
+        if (version == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到作业版本");
+        }
+        if (PublishStatus.BUILDING.value().equalsIgnoreCase(version.getImagePublishStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "镜像构建中，不能删除版本，请等待构建结束后再删除");
+        }
+
+        FlinkJobVersion latest = latestVersion(job.getId(), job.getTenantId());
+        boolean deletingLatest = latest != null && latest.getId().equals(version.getId());
+        imageRegistryConfigService.deletePublishedImage(job.getTenantId(), version.getImageUri(), version.getImageDigest());
+        flinkJobVersionMapper.delete(new LambdaQueryWrapper<FlinkJobVersion>()
+                .eq(FlinkJobVersion::getId, version.getId())
+                .eq(FlinkJobVersion::getJobId, job.getId())
+                .eq(FlinkJobVersion::getTenantId, job.getTenantId()));
+
+        if (deletingLatest) {
+            reconcileJobAfterLatestVersionDeleted(job);
+        }
+    }
+
     public void markVersionImagePublished(FlinkJobVersion version, String imageUri, String imageDigest, String imagePublishLog) {
         if (version == null || !StringUtils.hasText(imageUri)) {
             return;
@@ -158,6 +187,10 @@ public class FlinkJobVersionService {
         return samePublishDefinition(nextJob, readSnapshot(latest, existing))
                 ? PublishStatus.PUBLISHED.value()
                 : PublishStatus.OUTDATED.value();
+    }
+
+    public void pruneByRetention(Long jobId, Long tenantId) {
+        pruneJobVersions(jobId, tenantId, systemDefaultsService.jobVersionRetention(tenantId));
     }
 
     public FlinkJob readSnapshot(FlinkJobVersion version, FlinkJob currentJob) {
@@ -265,7 +298,10 @@ public class FlinkJobVersionService {
                 .toList();
         LambdaQueryWrapper<FlinkJobVersion> query = new LambdaQueryWrapper<FlinkJobVersion>()
                 .eq(FlinkJobVersion::getJobId, jobId)
-                .eq(FlinkJobVersion::getTenantId, tenantId);
+                .eq(FlinkJobVersion::getTenantId, tenantId)
+                .and(wrapper -> wrapper.ne(FlinkJobVersion::getImagePublishStatus, PublishStatus.BUILDING.value())
+                        .or()
+                        .isNull(FlinkJobVersion::getImagePublishStatus));
         if (!retainedIds.isEmpty()) {
             query.notIn(FlinkJobVersion::getId, retainedIds);
         }
@@ -273,6 +309,33 @@ public class FlinkJobVersionService {
         prunedVersions.forEach(version -> imageRegistryConfigService.deletePublishedImage(
                 tenantId, version.getImageUri(), version.getImageDigest()));
         flinkJobVersionMapper.delete(query);
+    }
+
+    private void reconcileJobAfterLatestVersionDeleted(FlinkJob job) {
+        FlinkJobVersion latest = latestVersion(job.getId(), job.getTenantId());
+        if (latest == null) {
+            job.setPublishStatus(PublishStatus.UNPUBLISHED.value());
+            if (FlinkK8sMode.isApplication(job)) {
+                job.setApplicationImage(null);
+            }
+            flinkJobMapper.updateById(job);
+            return;
+        }
+
+        FlinkJob snapshot = readSnapshot(latest, job);
+        if (FlinkK8sMode.isApplication(job)) {
+            if (PublishStatus.PUBLISHED.value().equalsIgnoreCase(latest.getImagePublishStatus())
+                    && StringUtils.hasText(latest.getImageUri())) {
+                applyK8sPublishedImage(job, latest.getImageUri());
+            } else {
+                job.setApplicationImage(null);
+                applyK8sPublishedImage(job, null);
+            }
+        }
+        job.setPublishStatus(samePublishDefinition(job, snapshot)
+                ? PublishStatus.PUBLISHED.value()
+                : PublishStatus.OUTDATED.value());
+        flinkJobMapper.updateById(job);
     }
 
     private Integer nextVersionNo(Long jobId, Long tenantId) {
