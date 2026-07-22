@@ -117,12 +117,24 @@ function splitSqlStatements(sql?: string) {
 }
 
 function statementType(statement: string) {
-  const normalized = statement
+  const cleaned = statement
     .replace(/^\s*(?:--[^\n]*\n|\/\*[\s\S]*?\*\/\s*)+/g, '')
-    .trim()
+    .trim();
+  if (/^\$\{[A-Za-z_][A-Za-z0-9_-]*\}$/.test(cleaned)) {
+    return 'VARIABLE';
+  }
+  const normalized = cleaned
     .split(/\s+/, 1)[0]
     ?.toUpperCase();
   return normalized ?? '';
+}
+
+function statementPreviewLabel(statement: string, index: number) {
+  const type = statementType(statement);
+  if (type === 'VARIABLE') {
+    return `APPLY VARIABLE ${statement.trim()} as pre-statement #${index + 1};`;
+  }
+  return `EXECUTE ${type || 'SQL'} statement #${index + 1};`;
 }
 
 export function parseFlinkConfigObject(rawConfig?: string): { config: Record<string, string>; invalid: boolean } {
@@ -215,11 +227,11 @@ export function buildSqlGatewayCommand(draft: FlinkJobRequest, dependencies: Fli
   lines.push(
     '',
     `# 3. 执行前置 SQL (${preStatements.length})`,
+    '# 变量占位符会在后端提交前替换为实际 SQL 片段。',
   );
   if (preStatements.length) {
     preStatements.forEach((statement, index) => {
-      const type = statementType(statement) || 'SQL';
-      lines.push(`EXECUTE ${type} statement #${index + 1};`);
+      lines.push(statementPreviewLabel(statement, index));
     });
   } else {
     lines.push('# 无前置 SQL。');
