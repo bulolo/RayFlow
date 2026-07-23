@@ -1,10 +1,21 @@
-import { customFetch } from '@/shared/api/client';
+import {
+  createStarRocksDeploymentJob as createStarRocksDeploymentJobSdk,
+  deleteStarRocksDeploymentJob as deleteStarRocksDeploymentJobSdk,
+  deployStarRocksDeploymentJob as deployStarRocksDeploymentJobSdk,
+  dropStarRocksDeploymentJob as dropStarRocksDeploymentJobSdk,
+  getListStarRocksDeploymentJobsQueryKey,
+  listStarRocksDeploymentJobs as listStarRocksDeploymentJobsSdk,
+  syncAllStarRocksDeploymentJobStatus as syncAllStarRocksDeploymentJobStatusSdk,
+  syncStarRocksDeploymentJobStatus as syncStarRocksDeploymentJobStatusSdk,
+  updateStarRocksDeploymentJob as updateStarRocksDeploymentJobSdk,
+} from '@/shared/api';
 import type {
-  StarRocksDeploymentJob,
   StarRocksDeploymentJobForm,
 } from '@/features/resource-center/types/starrocks-deployment-jobs';
 
-export const starRocksDeploymentJobsQueryKey = ['starrocks-deployment-jobs'];
+const starRocksDeploymentJobsParams = { isPager: 0, page: 1, size: 500 };
+
+export const starRocksDeploymentJobsQueryKey = getListStarRocksDeploymentJobsQueryKey(starRocksDeploymentJobsParams);
 
 export const emptyDeploymentJobForm: StarRocksDeploymentJobForm = {
   jobName: '',
@@ -32,33 +43,33 @@ export function normalizeDeploymentJobForm(form: StarRocksDeploymentJobForm) {
 }
 
 export function listStarRocksDeploymentJobs() {
-  return customFetch<{ list: StarRocksDeploymentJob[] }>('/api/starrocks/deployment-jobs');
+  return listStarRocksDeploymentJobsSdk(starRocksDeploymentJobsParams);
 }
 
 export function createStarRocksDeploymentJob(data: StarRocksDeploymentJobForm) {
-  return customFetch('/api/starrocks/deployment-jobs', { method: 'POST', body: JSON.stringify(normalizeDeploymentJobForm(data)) });
+  return createStarRocksDeploymentJobSdk(normalizeDeploymentJobForm(data));
 }
 
 export function updateStarRocksDeploymentJob({ id, data }: { id: number; data: StarRocksDeploymentJobForm }) {
-  return customFetch(`/api/starrocks/deployment-jobs/${id}`, { method: 'PUT', body: JSON.stringify(normalizeDeploymentJobForm(data)) });
+  return updateStarRocksDeploymentJobSdk(id, normalizeDeploymentJobForm(data));
 }
 
 export function deleteStarRocksDeploymentJob(id: number) {
-  return customFetch(`/api/starrocks/deployment-jobs/${id}`, { method: 'DELETE' });
+  return deleteStarRocksDeploymentJobSdk(id);
 }
 
 export function deployStarRocksDeploymentJob({ jobId, connectionId }: { jobId: number; connectionId: number }) {
-  return customFetch<boolean>(`/api/starrocks/deployment-jobs/${jobId}:deploy?connectionId=${connectionId}`, { method: 'POST' });
+  return deployStarRocksDeploymentJobSdk(jobId, { connectionId });
 }
 
 export function syncStarRocksDeploymentJobStatus(jobId: number) {
-  return customFetch<StarRocksDeploymentJob>(`/api/starrocks/deployment-jobs/${jobId}:sync-deployment-status`, { method: 'POST' });
+  return syncStarRocksDeploymentJobStatusSdk(jobId);
 }
 
 export function syncAllStarRocksDeploymentJobStatus() {
-  return customFetch<{ list: StarRocksDeploymentJob[] }>('/api/starrocks/deployment-jobs/actions/sync-deployment-status', { method: 'POST' });
+  return syncAllStarRocksDeploymentJobStatusSdk();
 }
 
 export function dropStarRocksDeploymentJob({ jobId, connectionId }: { jobId: number; connectionId: number }) {
-  return customFetch<boolean>(`/api/starrocks/deployment-jobs/${jobId}:drop?connectionId=${connectionId}`, { method: 'POST' });
+  return dropStarRocksDeploymentJobSdk(jobId, { connectionId });
 }

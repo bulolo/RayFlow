@@ -1,34 +1,13 @@
-export interface StarRocksDeploymentRecord {
-  id?: number;
-  jobId?: number;
-  connectionId?: number;
-  connectionName?: string;
-  feAddress?: string;
-  queryPort?: number;
-  objectName?: string;
-  deploymentStatus?: string;
-  lastError?: string;
-  deployedAt?: string;
-  checkedAt?: string;
-  updatedAt?: string;
-}
+import type {
+  Deployment,
+  StarRocksDeploymentJobRequest,
+  StarRocksDeploymentJobResponse,
+} from '@/shared/api';
 
-export interface StarRocksDeploymentJob {
-  id?: number;
-  jobName?: string;
-  groupName?: string;
-  sortOrder?: number;
-  objectType?: string;
-  databaseName?: string;
-  sqlContent?: string;
-  status?: string;
-  description?: string;
-  deployments?: StarRocksDeploymentRecord[];
-  createdAt?: string;
-  updatedAt?: string;
-}
+export type StarRocksDeploymentRecord = Deployment;
+export type StarRocksDeploymentJob = StarRocksDeploymentJobResponse;
 
-export interface StarRocksDeploymentJobForm {
+export interface StarRocksDeploymentJobForm extends StarRocksDeploymentJobRequest {
   jobName: string;
   groupName: string;
   sortOrder: number;

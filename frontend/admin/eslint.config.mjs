@@ -5,6 +5,29 @@ import nextTypescript from 'eslint-config-next/typescript';
 export default defineConfig([
   ...nextVitals,
   ...nextTypescript,
+  {
+    files: ['src/app/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}', 'src/features/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [
+          {
+            name: '@/lib/sdk',
+            message: 'Import generated SDK through @/shared/api so regeneration stays isolated.',
+          },
+          {
+            name: '@/shared/api/client',
+            message: 'Feature and UI code should use generated SDK exports from @/shared/api instead of customFetch.',
+          },
+        ],
+        patterns: [
+          {
+            group: ['@/lib/sdk/*'],
+            message: 'Import generated SDK through @/shared/api so regeneration stays isolated.',
+          },
+        ],
+      }],
+    },
+  },
   globalIgnores([
     '.next/**',
     '.pnpm-store/**',

@@ -1,53 +1,24 @@
 import type {
-  DebeziumCdcJobFormState,
-  DebeziumConnectorFormState,
-} from '@/features/resource-center/lib/resource-center-forms';
+  DebeziumCdcJobResponse,
+  DebeziumConnectorResponse,
+  DebeziumRemoteConnectorResponse,
+} from '@/shared/api';
 
-export type PageResponse<T> = {
-  list?: T[];
-};
+export type DebeziumConnector = DebeziumConnectorResponse;
 
-export type DebeziumConnector = DebeziumConnectorFormState & {
-  id?: number;
-  createdAt?: string;
-  updatedAt?: string;
-};
-
-export type DebeziumCdcJob = DebeziumCdcJobFormState & {
-  id?: number;
+export type DebeziumCdcJob = Omit<DebeziumCdcJobResponse, 'deployments'> & {
   deployments?: DebeziumCdcJobDeployment[];
-  createdAt?: string;
-  updatedAt?: string;
 };
 
-export type DebeziumCdcJobDeployment = {
-  id?: number;
-  jobId?: number;
+export type DebeziumCdcJobDeployment = NonNullable<DebeziumCdcJobResponse['deployments']>[number] & {
   connectorId?: number;
   connectorName?: string;
-  connectUrl?: string;
   remoteName?: string;
-  deploymentStatus?: string;
   remoteState?: string;
-  lastError?: string;
-  deployedAt?: string;
-  updatedAt?: string;
+  connectUrl?: string;
 };
 
-export type DebeziumRemoteConnector = {
-  name?: string;
-  connectorClass?: string;
-  type?: string;
-  state?: string;
-  workerId?: string;
-  tasks?: DebeziumRemoteConnectorTask[];
-};
-
-export type DebeziumRemoteConnectorTask = {
-  id?: number;
-  state?: string;
-  workerId?: string;
-  trace?: string;
-};
+export type DebeziumRemoteConnector = DebeziumRemoteConnectorResponse;
+export type DebeziumRemoteConnectorTask = NonNullable<DebeziumRemoteConnectorResponse['tasks']>[number];
 
 export type DebeziumRemoteConnectorAction = 'pause' | 'resume' | 'restart' | 'delete';

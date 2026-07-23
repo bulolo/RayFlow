@@ -1,73 +1,100 @@
-import { customFetch } from '@/shared/api';
+import {
+  checkDebeziumConnector as checkDebeziumConnectorSdk,
+  createDebeziumCdcJob,
+  createDebeziumConnector as createDebeziumConnectorSdk,
+  deleteDebeziumCdcJob,
+  deleteDebeziumConnector as deleteDebeziumConnectorSdk,
+  deleteDebeziumRemoteConnector,
+  deployDebeziumCdcJob,
+  getListDebeziumCdcJobsQueryKey,
+  getListDebeziumConnectorsQueryKey,
+  listDebeziumCdcJobs,
+  listDebeziumConnectors as listDebeziumConnectorsSdk,
+  listDebeziumRemoteConnectors as listDebeziumRemoteConnectorsSdk,
+  pauseDebeziumRemoteConnector,
+  restartDebeziumRemoteConnector,
+  restartDebeziumRemoteConnectorTask as restartDebeziumRemoteConnectorTaskSdk,
+  resumeDebeziumRemoteConnector,
+  syncAllDebeziumCdcJobDeploymentStatus,
+  syncDebeziumCdcJobDeploymentStatus,
+  uninstallDebeziumCdcJob,
+  updateDebeziumCdcJob,
+  updateDebeziumConnector as updateDebeziumConnectorSdk,
+} from '@/shared/api';
 import type {
   DebeziumCdcJob,
   DebeziumConnector,
   DebeziumRemoteConnector,
   DebeziumRemoteConnectorAction,
-  PageResponse,
 } from '@/features/resource-center/types/debezium-connectors';
 import type {
   DebeziumCdcJobFormState,
   DebeziumConnectorFormState,
 } from '@/features/resource-center/lib/resource-center-forms';
 
-export const debeziumConnectorQueryKey = ['debezium-connectors'];
-export const debeziumJobQueryKey = ['debezium-cdc-jobs'];
+const debeziumListParams = { isPager: 0, page: 1, size: 500 };
+type DebeziumListResponse<T> = { list?: T[] };
 
-export function listDebeziumConnectors() {
-  return customFetch<PageResponse<DebeziumConnector>>('/api/debezium/connectors?isPager=0&page=1&size=500');
+export const debeziumConnectorQueryKey = getListDebeziumConnectorsQueryKey(debeziumListParams);
+export const debeziumJobQueryKey = getListDebeziumCdcJobsQueryKey(debeziumListParams);
+
+export async function listDebeziumConnectors(): Promise<DebeziumListResponse<DebeziumConnector>> {
+  const response = await listDebeziumConnectorsSdk(debeziumListParams);
+  return { ...response, list: response.list as DebeziumConnector[] | undefined };
 }
 
 export function createDebeziumConnector(data: DebeziumConnectorFormState) {
-  return customFetch('/api/debezium/connectors', { method: 'POST', body: JSON.stringify(data) });
+  return createDebeziumConnectorSdk(data);
 }
 
 export function updateDebeziumConnector({ id, data }: { id: number; data: DebeziumConnectorFormState }) {
-  return customFetch(`/api/debezium/connectors/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  return updateDebeziumConnectorSdk(id, data);
 }
 
 export function deleteDebeziumConnector(id: number) {
-  return customFetch(`/api/debezium/connectors/${id}`, { method: 'DELETE' });
+  return deleteDebeziumConnectorSdk(id);
 }
 
 export function checkDebeziumConnector(id: number) {
-  return customFetch<boolean>(`/api/debezium/connectors/${id}:check`, { method: 'POST' });
+  return checkDebeziumConnectorSdk(id);
 }
 
-export function listDebeziumJobs() {
-  return customFetch<PageResponse<DebeziumCdcJob>>('/api/debezium/jobs?isPager=0&page=1&size=500');
+export async function listDebeziumJobs(): Promise<DebeziumListResponse<DebeziumCdcJob>> {
+  const response = await listDebeziumCdcJobs(debeziumListParams);
+  return { ...response, list: response.list as DebeziumCdcJob[] | undefined };
 }
 
 export function createDebeziumJob(data: DebeziumCdcJobFormState) {
-  return customFetch('/api/debezium/jobs', { method: 'POST', body: JSON.stringify(data) });
+  return createDebeziumCdcJob(data);
 }
 
 export function updateDebeziumJob({ id, data }: { id: number; data: DebeziumCdcJobFormState }) {
-  return customFetch(`/api/debezium/jobs/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  return updateDebeziumCdcJob(id, data);
 }
 
 export function deleteDebeziumJob(id: number) {
-  return customFetch(`/api/debezium/jobs/${id}`, { method: 'DELETE' });
+  return deleteDebeziumCdcJob(id);
 }
 
 export function deployDebeziumJob({ jobId, connectorId }: { jobId: number; connectorId: number }) {
-  return customFetch<boolean>(`/api/debezium/jobs/${jobId}:deploy?connectorId=${connectorId}`, { method: 'POST' });
+  return deployDebeziumCdcJob(jobId, { connectorId });
 }
 
-export function syncDebeziumJobDeploymentStatus(jobId: number) {
-  return customFetch<DebeziumCdcJob>(`/api/debezium/jobs/${jobId}:sync-deployment-status`, { method: 'POST' });
+export async function syncDebeziumJobDeploymentStatus(jobId: number): Promise<DebeziumCdcJob> {
+  return syncDebeziumCdcJobDeploymentStatus(jobId) as Promise<DebeziumCdcJob>;
 }
 
-export function syncAllDebeziumJobDeploymentStatus() {
-  return customFetch<PageResponse<DebeziumCdcJob>>('/api/debezium/jobs/sync-deployment-status', { method: 'POST' });
+export async function syncAllDebeziumJobDeploymentStatus(): Promise<DebeziumListResponse<DebeziumCdcJob>> {
+  const response = await syncAllDebeziumCdcJobDeploymentStatus();
+  return { ...response, list: response.list as DebeziumCdcJob[] | undefined };
 }
 
 export function uninstallDebeziumJobDeployment({ jobId, connectorId }: { jobId: number; connectorId: number }) {
-  return customFetch<boolean>(`/api/debezium/jobs/${jobId}:uninstall?connectorId=${connectorId}`, { method: 'POST' });
+  return uninstallDebeziumCdcJob(jobId, { connectorId });
 }
 
-export function listDebeziumRemoteConnectors(connectorId: number) {
-  return customFetch<DebeziumRemoteConnector[]>(`/api/debezium/connectors/${connectorId}/remote-connectors`);
+export async function listDebeziumRemoteConnectors(connectorId: number): Promise<DebeziumRemoteConnector[]> {
+  return listDebeziumRemoteConnectorsSdk(connectorId);
 }
 
 export function operateDebeziumRemoteConnector({
@@ -79,11 +106,16 @@ export function operateDebeziumRemoteConnector({
   connectorId: number;
   name: string;
 }) {
-  const encodedName = encodeURIComponent(name);
   if (action === 'delete') {
-    return customFetch<boolean>(`/api/debezium/connectors/${connectorId}/remote-connectors/${encodedName}`, { method: 'DELETE' });
+    return deleteDebeziumRemoteConnector(connectorId, name);
   }
-  return customFetch<boolean>(`/api/debezium/connectors/${connectorId}/remote-connectors/${encodedName}:${action}`, { method: 'POST' });
+  if (action === 'pause') {
+    return pauseDebeziumRemoteConnector(connectorId, name);
+  }
+  if (action === 'resume') {
+    return resumeDebeziumRemoteConnector(connectorId, name);
+  }
+  return restartDebeziumRemoteConnector(connectorId, name);
 }
 
 export function restartDebeziumRemoteConnectorTask({
@@ -95,5 +127,5 @@ export function restartDebeziumRemoteConnectorTask({
   name: string;
   taskId: number;
 }) {
-  return customFetch<boolean>(`/api/debezium/connectors/${connectorId}/remote-connectors/${encodeURIComponent(name)}/tasks/${taskId}:restart`, { method: 'POST' });
+  return restartDebeziumRemoteConnectorTaskSdk(connectorId, name, taskId);
 }
