@@ -28,6 +28,7 @@ import type {
   StarRocksDeploymentJobForm,
   StarRocksDeploymentRecord,
 } from '@/features/resource-center/types/starrocks-deployment-jobs';
+import { formatDateTime } from '@/features/resource-center/lib/resource-format';
 import { getErrorMessage } from '@/lib/error-message';
 import { toast } from 'sonner';
 
@@ -620,11 +621,4 @@ function sqlPreview(sql?: string) {
     .join(' ')
     .replace(/\s+/g, ' ')
     .slice(0, 120);
-}
-
-function formatDateTime(value?: string) {
-  if (!value) return '-';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('zh-CN', { hour12: false });
 }
