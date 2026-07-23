@@ -74,7 +74,7 @@ function StarRocksCompactTabButton({
   );
 }
 
-export function StarRocksDeploymentJobsPanel({
+function StarRocksDeploymentJobsPanel({
   connections,
   jobsFetching,
   jobsLoading,

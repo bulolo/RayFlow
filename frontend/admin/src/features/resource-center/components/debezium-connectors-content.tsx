@@ -77,7 +77,7 @@ export function EmptyRow({ message }: { message: string }) {
   return <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">{message}</div>;
 }
 
-export function DebeziumDeploymentJobsPanel({
+function DebeziumDeploymentJobsPanel({
   connector,
   connectorRows,
   failedDeploymentCount,
