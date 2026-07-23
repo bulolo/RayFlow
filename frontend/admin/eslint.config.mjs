@@ -18,6 +18,11 @@ export default defineConfig([
             name: '@/shared/api/client',
             message: 'Feature and UI code should use generated SDK exports from @/shared/api instead of customFetch.',
           },
+          {
+            name: '@/shared/api',
+            importNames: ['apiClient', 'customFetch'],
+            message: 'Feature and UI code should use generated SDK exports from @/shared/api instead of apiClient/customFetch.',
+          },
         ],
         patterns: [
           {
