@@ -42,7 +42,7 @@ helm upgrade --install rayflow deploy/helm/rayflow \
   --namespace rayflow \
   --create-namespace \
   --set global.imageRegistry=ccr.ccs.tencentyun.com/rayflow \
-  --set global.imageTag=1.0.5 \
+  --set global.imageTag=1.0.6 \
   --set secrets.jwtSecret='change-this-to-a-random-secret-at-least-32-bytes' \
   --set secrets.secretEncryptionKey='change-this-to-a-random-secret-encryption-key' \
   --set postgresql.auth.password='change-me' \
