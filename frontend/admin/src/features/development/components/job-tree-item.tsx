@@ -1,6 +1,6 @@
 import { Activity, FileCode2, Layers3 } from 'lucide-react';
 import type { ExtendedFlinkJob } from '@/types/extended';
-import { jobTypeLabel, runtimeModeLabel } from '@/features/development/lib/job-labels';
+import { jobTypeLabel, runtimeModeLabel } from '@/shared/domain/job-labels';
 
 type JobTreeItemProps = {
   active: boolean;

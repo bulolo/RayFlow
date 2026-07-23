@@ -3,7 +3,7 @@
 import { Activity, Layers3 } from 'lucide-react';
 import { type FlinkJobResponse } from '@/shared/api';
 import { Badge, Tooltip } from '@/components/ui';
-import { isActiveJobStatus, jobStatusLabel, jobStatusTone, runtimeModeLabel } from '@/features/development/lib/job-labels';
+import { isActiveJobStatus, jobStatusLabel, jobStatusTone, runtimeModeLabel } from '@/shared/domain/job-labels';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 
 export function RuntimeModeIcon({ jobType, mode }: { jobType?: string; mode?: string }) {

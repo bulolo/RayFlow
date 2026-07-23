@@ -43,7 +43,7 @@ import {
   normalizeDebeziumCdcJobForm,
   normalizeDebeziumConnectorForm,
 } from '@/features/resource-center/lib/resource-center-forms';
-import { formatDateTime } from '@/features/resource-center/lib/resource-format';
+import { formatDateTime } from '@/shared/domain/resource-format';
 import type {
   DebeziumCdcJob,
   DebeziumConnector,

@@ -10,7 +10,7 @@ import {
   buildSqlGatewayCommand,
   parseFlinkConfigObject,
 } from '@/features/development/lib/job-command-preview';
-import { runtimeModeLabel, submitTypeLabel } from '@/features/development/lib/job-labels';
+import { runtimeModeLabel, submitTypeLabel } from '@/shared/domain/job-labels';
 import { InfoRow } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';
 

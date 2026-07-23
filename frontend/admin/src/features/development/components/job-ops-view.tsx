@@ -13,7 +13,7 @@ import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/compo
 import { useAuthStore } from '@/stores/auth-store';
 import { Badge, Button, Tooltip, Modal, Field, SelectField } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
-import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel, runtimeModeLabel } from '@/features/development/lib/job-labels';
+import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel, runtimeModeLabel } from '@/shared/domain/job-labels';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { AlertCell, JobTags, K8sOpsSummary, RuntimeModeIcon, RuntimeResourceCell, actionButtonClass, actionTooltip, isLatestK8sImageBuilding, publishActionTooltip, splitJobTags } from '@/features/development/components/job-ops-view-cells';

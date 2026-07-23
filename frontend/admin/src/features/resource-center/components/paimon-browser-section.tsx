@@ -21,7 +21,7 @@ import {
 import { Button, ConfirmModal, Tooltip } from '@/components/ui';
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
 import { ResourceDefinitionCard } from '@/features/resource-center/components/resource-definition-card';
-import { formatBytes, formatDateTime } from '@/features/resource-center/lib/resource-format';
+import { formatBytes, formatDateTime } from '@/shared/domain/resource-format';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';

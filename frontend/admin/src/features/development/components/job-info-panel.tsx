@@ -4,7 +4,7 @@ import type { FlinkJobResponse } from '@/shared/api';
 import { Badge } from '@/features/development/components/job-editor-shared';
 import { getJobStatusMeta, InfoRow } from '@/features/development/components/job-editor-shared';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
-import { executionModeLabel, submitTypeLabel } from '@/features/development/lib/job-labels';
+import { executionModeLabel, submitTypeLabel } from '@/shared/domain/job-labels';
 import { statusTone } from '@/shared/ui/status-tone';
 
 export function JobInfoPanel({ job, clusterAddress }: { job: FlinkJobResponse | null; clusterAddress?: string }) {

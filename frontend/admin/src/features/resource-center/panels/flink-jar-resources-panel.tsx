@@ -23,7 +23,7 @@ import {
   inferJarResourceVersion,
   normalizeFlinkJarForm,
 } from '@/features/resource-center/lib/resource-center-forms';
-import { FLINK_JAR_USAGE_OPTIONS, flinkJarUsageLabel } from '@/features/resource-center/lib/flink-jar-usage';
+import { FLINK_JAR_USAGE_OPTIONS, flinkJarUsageLabel } from '@/shared/domain/flink-jar-usage';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';

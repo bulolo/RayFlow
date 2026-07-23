@@ -28,7 +28,7 @@ import type {
   StarRocksDeploymentJobForm,
   StarRocksDeploymentRecord,
 } from '@/features/resource-center/types/starrocks-deployment-jobs';
-import { formatDateTime } from '@/features/resource-center/lib/resource-format';
+import { formatDateTime } from '@/shared/domain/resource-format';
 import { getErrorMessage } from '@/lib/error-message';
 import { toast } from 'sonner';
 
