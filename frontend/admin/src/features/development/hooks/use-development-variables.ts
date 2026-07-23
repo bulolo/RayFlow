@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import { toast } from 'sonner';
 import {
   useCreateVariable,
@@ -22,6 +23,7 @@ export function useDevelopmentVariables() {
   const createVariable = useCreateVariable();
   const updateVariable = useUpdateVariable();
   const deleteVariable = useDeleteVariable();
+  const variableRows = useMemo(() => variables.data?.list ?? [], [variables.data?.list]);
 
   async function handleCreateVariable(draftValue: VariableDraft) {
     try {
@@ -75,6 +77,6 @@ export function useDevelopmentVariables() {
     handleDeleteVariable,
     handleUpdateVariable,
     isLoading: variables.isLoading,
-    variables: variables.data?.list ?? [],
+    variables: variableRows,
   };
 }

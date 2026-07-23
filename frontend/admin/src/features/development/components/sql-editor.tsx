@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { autocompletion, type CompletionContext } from '@codemirror/autocomplete';
 import { linter } from '@codemirror/lint';
 import { sql } from '@codemirror/lang-sql';
@@ -52,6 +52,16 @@ const SQL_KEYWORDS = [
   'NULL',
   'SET',
 ];
+
+const CODE_MIRROR_BASIC_SETUP = {
+  autocompletion: true,
+  bracketMatching: true,
+  closeBrackets: true,
+  foldGutter: true,
+  highlightActiveLine: true,
+  highlightActiveLineGutter: true,
+  lineNumbers: true,
+};
 
 interface SqlEditorProps {
   cancelDisabled: boolean;
@@ -122,6 +132,13 @@ export function SqlEditor({
   docUrl,
 }: SqlEditorProps) {
   const statusMeta = getJobStatusMeta(status);
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+  const handleCodeMirrorChange = useCallback((value: string) => {
+    onChangeRef.current(value);
+  }, []);
   const lineCount = useMemo(() => Math.max(content.split('\n').length, 1), [content]);
   const completionOptions = useMemo(() => {
     const keywordOptions = SQL_KEYWORDS.map((keyword) => ({
@@ -164,7 +181,7 @@ export function SqlEditor({
       sql({ schema: sqlSchema, upperCaseKeywords: true }),
       oneDark,
       EditorView.lineWrapping,
-      linter(() => buildSqlDiagnostics(content, unresolvedPlaceholders, validationDiagnostic)),
+      linter((view) => buildSqlDiagnostics(view.state.doc.toString(), unresolvedPlaceholders, validationDiagnostic)),
       autocompletion({
         override: [
           (context: CompletionContext) => {
@@ -223,7 +240,7 @@ export function SqlEditor({
         },
       }),
     ],
-    [completionOptions, content, sqlSchema, unresolvedPlaceholders, validationDiagnostic],
+    [completionOptions, sqlSchema, unresolvedPlaceholders, validationDiagnostic],
   );
 
   return (
@@ -368,18 +385,10 @@ export function SqlEditor({
           className="h-full"
           value={content}
           height="100%"
-          basicSetup={{
-            autocompletion: true,
-            bracketMatching: true,
-            closeBrackets: true,
-            foldGutter: true,
-            highlightActiveLine: true,
-            highlightActiveLineGutter: true,
-            lineNumbers: true,
-          }}
+          basicSetup={CODE_MIRROR_BASIC_SETUP}
           extensions={editorExtensions}
           placeholder="-- 编写 Flink SQL"
-          onChange={(value) => onChange(value)}
+          onChange={handleCodeMirrorChange}
         />
       </div>
     </div>

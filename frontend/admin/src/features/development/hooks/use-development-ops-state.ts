@@ -28,8 +28,8 @@ export function useDevelopmentOpsState() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedOpsJobNameKeyword(opsJobNameKeyword);
-      setOpsPage(1);
-      setSelectedOpsJobIds([]);
+      setOpsPage((current) => (current === 1 ? current : 1));
+      setSelectedOpsJobIds((current) => (current.length ? [] : current));
     }, 300);
     return () => window.clearTimeout(timer);
   }, [opsJobNameKeyword]);
@@ -37,8 +37,8 @@ export function useDevelopmentOpsState() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedOpsTagKeyword(opsTagKeyword);
-      setOpsPage(1);
-      setSelectedOpsJobIds([]);
+      setOpsPage((current) => (current === 1 ? current : 1));
+      setSelectedOpsJobIds((current) => (current.length ? [] : current));
     }, 300);
     return () => window.clearTimeout(timer);
   }, [opsTagKeyword]);

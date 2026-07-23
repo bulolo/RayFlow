@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { autocompletion, type CompletionContext } from '@codemirror/autocomplete';
 import { linter, type Diagnostic } from '@codemirror/lint';
 import { sql } from '@codemirror/lang-sql';
@@ -53,6 +53,16 @@ const SQL_KEYWORDS = [
   'NULL',
   'SET',
 ];
+
+const CODE_MIRROR_BASIC_SETUP = {
+  autocompletion: true,
+  bracketMatching: true,
+  closeBrackets: true,
+  foldGutter: true,
+  highlightActiveLine: true,
+  highlightActiveLineGutter: true,
+  lineNumbers: true,
+};
 
 export function buildSqlDiagnostics(
   content: string,
@@ -137,6 +147,13 @@ export function SqlCodeEditor({
   unresolvedPlaceholders = [],
   validationDiagnostic,
 }: SqlCodeEditorProps) {
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+  const handleCodeMirrorChange = useCallback((value: string) => {
+    onChangeRef.current(value);
+  }, []);
   const completionOptions = useMemo(() => {
     const keywordOptions = SQL_KEYWORDS.map((keyword) => ({
       label: keyword,
@@ -168,7 +185,7 @@ export function SqlCodeEditor({
       sql({ schema: sqlSchema, upperCaseKeywords: true }),
       oneDark,
       EditorView.lineWrapping,
-      linter(() => buildSqlDiagnostics(content, unresolvedPlaceholders, validationDiagnostic)),
+      linter((view) => buildSqlDiagnostics(view.state.doc.toString(), unresolvedPlaceholders, validationDiagnostic)),
       autocompletion({
         override: [
           (context: CompletionContext) => {
@@ -237,7 +254,7 @@ export function SqlCodeEditor({
         },
       ]),
     ],
-    [completionOptions, content, onSubmit, sqlSchema, submitDisabled, unresolvedPlaceholders, validationDiagnostic],
+    [completionOptions, onSubmit, sqlSchema, submitDisabled, unresolvedPlaceholders, validationDiagnostic],
   );
 
   return (
@@ -246,18 +263,10 @@ export function SqlCodeEditor({
         className="h-full"
         value={content}
         height="100%"
-        basicSetup={{
-          autocompletion: true,
-          bracketMatching: true,
-          closeBrackets: true,
-          foldGutter: true,
-          highlightActiveLine: true,
-          highlightActiveLineGutter: true,
-          lineNumbers: true,
-        }}
+        basicSetup={CODE_MIRROR_BASIC_SETUP}
         extensions={editorExtensions}
         placeholder={placeholder}
-        onChange={(value) => onChange(value)}
+        onChange={handleCodeMirrorChange}
       />
     </div>
   );

@@ -93,6 +93,7 @@ export function DevelopmentJobSidebar({
         <div className="flex shrink-0 items-center gap-1">
           <Tooltip content="刷新">
             <Button
+              onMouseDown={(event) => event.preventDefault()}
               onClick={onRefresh}
               className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 bg-white p-0 text-slate-650 shadow-sm transition-all hover:bg-slate-50 active:scale-95"
               aria-label="刷新"

@@ -132,6 +132,7 @@ export function LeftPanelTabs({
             <Tooltip side="right" content="刷新">
               <button
                 type="button"
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={onRefresh}
                 className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-zinc-100 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
                 disabled={refreshing}
