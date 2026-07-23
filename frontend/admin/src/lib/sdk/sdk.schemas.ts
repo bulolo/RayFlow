@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.0.6
+ * OpenAPI spec version: 1.0.7
  */
 export interface VariableRequest {
   /**
@@ -837,7 +837,7 @@ export interface UserCreateRequest {
   status?: number;
 }
 
-export interface Deployment {
+export interface StarRocksDeployment {
   id?: number;
   jobId?: number;
   connectionId?: number;
@@ -862,7 +862,7 @@ export interface StarRocksDeploymentJobResponse {
   sqlContent?: string;
   status?: string;
   description?: string;
-  deployments?: Deployment[];
+  deployments?: StarRocksDeployment[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -1235,6 +1235,20 @@ export interface FlinkJarResourceResponse {
   updatedAt?: string;
 }
 
+export interface DebeziumDeployment {
+  id?: number;
+  jobId?: number;
+  connectorId?: number;
+  connectorName?: string;
+  connectUrl?: string;
+  remoteName?: string;
+  deploymentStatus?: string;
+  remoteState?: string;
+  lastError?: string;
+  deployedAt?: string;
+  updatedAt?: string;
+}
+
 export interface DebeziumCdcJobResponse {
   id?: number;
   jobName?: string;
@@ -1242,7 +1256,7 @@ export interface DebeziumCdcJobResponse {
   config?: string;
   status?: string;
   description?: string;
-  deployments?: Deployment[];
+  deployments?: DebeziumDeployment[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -2502,22 +2516,6 @@ export type SyncAllStarRocksDeploymentJobStatus404 = { [key: string]: unknown };
 export type SyncAllStarRocksDeploymentJobStatus405 = { [key: string]: unknown };
 
 export type SyncAllStarRocksDeploymentJobStatus500 = { [key: string]: unknown };
-
-export type SyncAllStarRocksDeploymentJobStatus1400 = { [key: string]: unknown };
-
-export type SyncAllStarRocksDeploymentJobStatus1404 = { [key: string]: unknown };
-
-export type SyncAllStarRocksDeploymentJobStatus1405 = { [key: string]: unknown };
-
-export type SyncAllStarRocksDeploymentJobStatus1500 = { [key: string]: unknown };
-
-export type SyncAllStarRocksDeploymentJobStatus2400 = { [key: string]: unknown };
-
-export type SyncAllStarRocksDeploymentJobStatus2404 = { [key: string]: unknown };
-
-export type SyncAllStarRocksDeploymentJobStatus2405 = { [key: string]: unknown };
-
-export type SyncAllStarRocksDeploymentJobStatus2500 = { [key: string]: unknown };
 
 export type ListStarRocksConnectionsParams = {
 isPager?: number;

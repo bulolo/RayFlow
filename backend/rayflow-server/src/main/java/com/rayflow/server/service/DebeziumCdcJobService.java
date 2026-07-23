@@ -56,7 +56,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
 
     public List<DebeziumCdcJobResponse> listCurrentTenantJobs() {
         List<DebeziumCdcJob> jobs = buildTenantJobQuery().list();
-        Map<Long, List<DebeziumCdcJobResponse.Deployment>> deploymentsByJobId = loadDeployments(jobs);
+        Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> deploymentsByJobId = loadDeployments(jobs);
         return jobs.stream()
                 .map(job -> toResponse(job, deploymentsByJobId))
                 .toList();
@@ -64,7 +64,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
 
     public IPage<DebeziumCdcJobResponse> pageCurrentTenantJobs(Page<DebeziumCdcJob> page) {
         IPage<DebeziumCdcJob> jobs = buildTenantJobQuery().page(page);
-        Map<Long, List<DebeziumCdcJobResponse.Deployment>> deploymentsByJobId = loadDeployments(jobs.getRecords());
+        Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> deploymentsByJobId = loadDeployments(jobs.getRecords());
         return jobs.convert(job -> toResponse(job, deploymentsByJobId));
     }
 
@@ -152,7 +152,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         for (DebeziumCdcJob job : jobs) {
             syncDeploymentStatus(job, connectors, scan);
         }
-        Map<Long, List<DebeziumCdcJobResponse.Deployment>> deploymentsByJobId = loadDeployments(jobs);
+        Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> deploymentsByJobId = loadDeployments(jobs);
         return jobs.stream()
                 .map(job -> toResponse(job, deploymentsByJobId))
                 .toList();
@@ -215,13 +215,13 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         return toResponse(job, Map.of());
     }
 
-    private DebeziumCdcJobResponse toResponse(DebeziumCdcJob job, Map<Long, List<DebeziumCdcJobResponse.Deployment>> deploymentsByJobId) {
+    private DebeziumCdcJobResponse toResponse(DebeziumCdcJob job, Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> deploymentsByJobId) {
         DebeziumCdcJobResponse response = DebeziumCdcJobResponse.from(job);
         response.setDeployments(deploymentsByJobId.getOrDefault(job.getId(), List.of()));
         return response;
     }
 
-    private Map<Long, List<DebeziumCdcJobResponse.Deployment>> loadDeployments(List<DebeziumCdcJob> jobs) {
+    private Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> loadDeployments(List<DebeziumCdcJob> jobs) {
         if (jobs == null || jobs.isEmpty()) {
             return Map.of();
         }
@@ -250,7 +250,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
                         .collect(Collectors.toMap(DebeziumConnector::getId, connector -> connector, (left, right) -> left));
         return deployments.stream()
                 .map(deployment -> toDeploymentResponse(deployment, connectorsById.get(deployment.getConnectorId())))
-                .collect(Collectors.groupingBy(DebeziumCdcJobResponse.Deployment::getJobId));
+                .collect(Collectors.groupingBy(DebeziumCdcJobResponse.DebeziumDeployment::getJobId));
     }
 
     private boolean hasActiveDeployment(Long jobId, Long connectorId) {
@@ -262,8 +262,8 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         return count != null && count > 0;
     }
 
-    private DebeziumCdcJobResponse.Deployment toDeploymentResponse(DebeziumCdcJobDeployment deployment, DebeziumConnector connector) {
-        return DebeziumCdcJobResponse.Deployment.builder()
+    private DebeziumCdcJobResponse.DebeziumDeployment toDeploymentResponse(DebeziumCdcJobDeployment deployment, DebeziumConnector connector) {
+        return DebeziumCdcJobResponse.DebeziumDeployment.builder()
                 .id(deployment.getId())
                 .jobId(deployment.getJobId())
                 .connectorId(deployment.getConnectorId())

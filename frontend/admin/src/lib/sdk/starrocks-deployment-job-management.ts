@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.0.6
+ * OpenAPI spec version: 1.0.7
  */
 import {
   useMutation,
@@ -66,14 +66,6 @@ import type {
   PageResponseStarRocksDeploymentJobResponse,
   StarRocksDeploymentJobRequest,
   StarRocksDeploymentJobResponse,
-  SyncAllStarRocksDeploymentJobStatus1400,
-  SyncAllStarRocksDeploymentJobStatus1404,
-  SyncAllStarRocksDeploymentJobStatus1405,
-  SyncAllStarRocksDeploymentJobStatus1500,
-  SyncAllStarRocksDeploymentJobStatus2400,
-  SyncAllStarRocksDeploymentJobStatus2404,
-  SyncAllStarRocksDeploymentJobStatus2405,
-  SyncAllStarRocksDeploymentJobStatus2500,
   SyncAllStarRocksDeploymentJobStatus400,
   SyncAllStarRocksDeploymentJobStatus404,
   SyncAllStarRocksDeploymentJobStatus405,
@@ -906,146 +898,6 @@ export const useSyncAllStarRocksDeploymentJobStatus = <TError = SyncAllStarRocks
         TContext
       > => {
       return useMutation(getSyncAllStarRocksDeploymentJobStatusMutationOptions(options), queryClient);
-    }
-    export const getSyncAllStarRocksDeploymentJobStatus1Url = () => {
-
-
-
-
-  return `/api/starrocks/deployment-jobs/:sync-deployment-status`
-}
-
-/**
- * @summary 同步全部 StarRocks 部署作业状态
- */
-export const syncAllStarRocksDeploymentJobStatus1 = async ( options?: RequestInit): Promise<PageResponseStarRocksDeploymentJobResponse> => {
-
-  return customFetch<PageResponseStarRocksDeploymentJobResponse>(getSyncAllStarRocksDeploymentJobStatus1Url(),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getSyncAllStarRocksDeploymentJobStatus1MutationOptions = <TError = SyncAllStarRocksDeploymentJobStatus1400 | SyncAllStarRocksDeploymentJobStatus1404 | SyncAllStarRocksDeploymentJobStatus1405 | SyncAllStarRocksDeploymentJobStatus1500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus1>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus1>>, TError,void, TContext> => {
-
-const mutationKey = ['syncAllStarRocksDeploymentJobStatus1'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus1>>, void> = () => {
-
-
-          return  syncAllStarRocksDeploymentJobStatus1(requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SyncAllStarRocksDeploymentJobStatus1MutationResult = NonNullable<Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus1>>>
-
-    export type SyncAllStarRocksDeploymentJobStatus1MutationError = SyncAllStarRocksDeploymentJobStatus1400 | SyncAllStarRocksDeploymentJobStatus1404 | SyncAllStarRocksDeploymentJobStatus1405 | SyncAllStarRocksDeploymentJobStatus1500
-
-    /**
- * @summary 同步全部 StarRocks 部署作业状态
- */
-export const useSyncAllStarRocksDeploymentJobStatus1 = <TError = SyncAllStarRocksDeploymentJobStatus1400 | SyncAllStarRocksDeploymentJobStatus1404 | SyncAllStarRocksDeploymentJobStatus1405 | SyncAllStarRocksDeploymentJobStatus1500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus1>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus1>>,
-        TError,
-        void,
-        TContext
-      > => {
-      return useMutation(getSyncAllStarRocksDeploymentJobStatus1MutationOptions(options), queryClient);
-    }
-    export const getSyncAllStarRocksDeploymentJobStatus2Url = () => {
-
-
-
-
-  return `/api/starrocks/deployment-jobs/sync-deployment-status`
-}
-
-/**
- * @summary 同步全部 StarRocks 部署作业状态
- */
-export const syncAllStarRocksDeploymentJobStatus2 = async ( options?: RequestInit): Promise<PageResponseStarRocksDeploymentJobResponse> => {
-
-  return customFetch<PageResponseStarRocksDeploymentJobResponse>(getSyncAllStarRocksDeploymentJobStatus2Url(),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getSyncAllStarRocksDeploymentJobStatus2MutationOptions = <TError = SyncAllStarRocksDeploymentJobStatus2400 | SyncAllStarRocksDeploymentJobStatus2404 | SyncAllStarRocksDeploymentJobStatus2405 | SyncAllStarRocksDeploymentJobStatus2500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus2>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus2>>, TError,void, TContext> => {
-
-const mutationKey = ['syncAllStarRocksDeploymentJobStatus2'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus2>>, void> = () => {
-
-
-          return  syncAllStarRocksDeploymentJobStatus2(requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SyncAllStarRocksDeploymentJobStatus2MutationResult = NonNullable<Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus2>>>
-
-    export type SyncAllStarRocksDeploymentJobStatus2MutationError = SyncAllStarRocksDeploymentJobStatus2400 | SyncAllStarRocksDeploymentJobStatus2404 | SyncAllStarRocksDeploymentJobStatus2405 | SyncAllStarRocksDeploymentJobStatus2500
-
-    /**
- * @summary 同步全部 StarRocks 部署作业状态
- */
-export const useSyncAllStarRocksDeploymentJobStatus2 = <TError = SyncAllStarRocksDeploymentJobStatus2400 | SyncAllStarRocksDeploymentJobStatus2404 | SyncAllStarRocksDeploymentJobStatus2405 | SyncAllStarRocksDeploymentJobStatus2500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus2>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof syncAllStarRocksDeploymentJobStatus2>>,
-        TError,
-        void,
-        TContext
-      > => {
-      return useMutation(getSyncAllStarRocksDeploymentJobStatus2MutationOptions(options), queryClient);
     }
     export const getListStarRocksDeploymentJobGroupsUrl = () => {
 

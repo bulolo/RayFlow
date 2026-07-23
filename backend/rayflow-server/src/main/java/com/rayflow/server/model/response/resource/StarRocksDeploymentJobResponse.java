@@ -20,7 +20,7 @@ public class StarRocksDeploymentJobResponse {
     private String sqlContent;
     private String status;
     private String description;
-    private List<Deployment> deployments;
+    private List<StarRocksDeployment> deployments;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -43,7 +43,7 @@ public class StarRocksDeploymentJobResponse {
 
     @Data
     @Builder
-    public static class Deployment {
+    public static class StarRocksDeployment {
         private Long id;
         private Long jobId;
         private Long connectionId;

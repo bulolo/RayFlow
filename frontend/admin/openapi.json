@@ -10,11 +10,11 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.0.6"
+    "version": "1.0.7"
   },
   "servers": [
     {
-      "url": "http://localhost:3000",
+      "url": "http://localhost:3001",
       "description": "Generated server url"
     }
   ],
@@ -4779,128 +4779,6 @@
         ],
         "summary": "同步全部 StarRocks 部署作业状态",
         "operationId": "syncAllStarRocksDeploymentJobStatus",
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResponseStarRocksDeploymentJobResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/starrocks/deployment-jobs/:sync-deployment-status": {
-      "post": {
-        "tags": [
-          "StarRocks Deployment Job Management"
-        ],
-        "summary": "同步全部 StarRocks 部署作业状态",
-        "operationId": "syncAllStarRocksDeploymentJobStatus_1",
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResponseStarRocksDeploymentJobResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/starrocks/deployment-jobs/sync-deployment-status": {
-      "post": {
-        "tags": [
-          "StarRocks Deployment Job Management"
-        ],
-        "summary": "同步全部 StarRocks 部署作业状态",
-        "operationId": "syncAllStarRocksDeploymentJobStatus_2",
         "responses": {
           "400": {
             "description": "Bad Request",
@@ -15640,7 +15518,7 @@
           }
         }
       },
-      "Deployment": {
+      "StarRocksDeployment": {
         "type": "object",
         "properties": {
           "id": {
@@ -15723,7 +15601,7 @@
           "deployments": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Deployment"
+              "$ref": "#/components/schemas/StarRocksDeployment"
             }
           },
           "createdAt": {
@@ -16778,10 +16656,53 @@
           "deployments": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Deployment"
+              "$ref": "#/components/schemas/DebeziumDeployment"
             }
           },
           "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DebeziumDeployment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "connectorId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "connectorName": {
+            "type": "string"
+          },
+          "connectUrl": {
+            "type": "string"
+          },
+          "remoteName": {
+            "type": "string"
+          },
+          "deploymentStatus": {
+            "type": "string"
+          },
+          "remoteState": {
+            "type": "string"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "deployedAt": {
             "type": "string",
             "format": "date-time"
           },

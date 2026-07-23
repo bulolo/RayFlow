@@ -1,10 +1,10 @@
 import type {
-  Deployment,
+  StarRocksDeployment,
   StarRocksDeploymentJobRequest,
   StarRocksDeploymentJobResponse,
 } from '@/shared/api';
 
-export type StarRocksDeploymentRecord = Deployment;
+export type StarRocksDeploymentRecord = StarRocksDeployment;
 export type StarRocksDeploymentJob = StarRocksDeploymentJobResponse;
 
 export interface StarRocksDeploymentJobForm extends StarRocksDeploymentJobRequest {

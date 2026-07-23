@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
@@ -31,6 +32,7 @@ import java.util.HexFormat;
 @Component
 @Order(35)
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "rayflow.bootstrap-flink-jar-resources.enabled", havingValue = "true", matchIfMissing = true)
 public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
 
     private static final String PLATFORM_SCOPE = "PLATFORM";

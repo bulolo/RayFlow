@@ -99,7 +99,7 @@ public class StarRocksDeploymentJobController {
     }
 
     @Operation(summary = "同步全部 StarRocks 部署作业状态", operationId = "syncAllStarRocksDeploymentJobStatus")
-    @PostMapping({"/actions/sync-deployment-status", ":sync-deployment-status", "/sync-deployment-status"})
+    @PostMapping("/actions/sync-deployment-status")
     public R<PageResponse<StarRocksDeploymentJobResponse>> syncAllDeploymentStatus() {
         return R.ok(PageResponse.fromList(starRocksDeploymentJobService.syncAllDeploymentStatus()));
     }

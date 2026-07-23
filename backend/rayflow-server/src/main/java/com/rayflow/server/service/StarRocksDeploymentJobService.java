@@ -39,7 +39,7 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
 
     public List<StarRocksDeploymentJobResponse> listCurrentTenantJobs() {
         List<StarRocksDeploymentJob> jobs = buildTenantJobQuery().list();
-        Map<Long, List<StarRocksDeploymentJobResponse.Deployment>> deploymentsByJobId = loadDeployments(jobs);
+        Map<Long, List<StarRocksDeploymentJobResponse.StarRocksDeployment>> deploymentsByJobId = loadDeployments(jobs);
         return jobs.stream()
                 .map(job -> toResponse(job, deploymentsByJobId))
                 .toList();
@@ -47,7 +47,7 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
 
     public IPage<StarRocksDeploymentJobResponse> pageCurrentTenantJobs(Page<StarRocksDeploymentJob> page) {
         IPage<StarRocksDeploymentJob> jobs = buildTenantJobQuery().page(page);
-        Map<Long, List<StarRocksDeploymentJobResponse.Deployment>> deploymentsByJobId = loadDeployments(jobs.getRecords());
+        Map<Long, List<StarRocksDeploymentJobResponse.StarRocksDeployment>> deploymentsByJobId = loadDeployments(jobs.getRecords());
         return jobs.convert(job -> toResponse(job, deploymentsByJobId));
     }
 
@@ -147,7 +147,7 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
         for (StarRocksDeploymentJob job : jobs) {
             syncJobDeploymentRecords(job);
         }
-        Map<Long, List<StarRocksDeploymentJobResponse.Deployment>> deploymentsByJobId = loadDeployments(jobs);
+        Map<Long, List<StarRocksDeploymentJobResponse.StarRocksDeployment>> deploymentsByJobId = loadDeployments(jobs);
         return jobs.stream()
                 .map(job -> toResponse(job, deploymentsByJobId))
                 .toList();
@@ -174,7 +174,7 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
                 .orderByDesc(StarRocksDeploymentJob::getId);
     }
 
-    private Map<Long, List<StarRocksDeploymentJobResponse.Deployment>> loadDeployments(List<StarRocksDeploymentJob> jobs) {
+    private Map<Long, List<StarRocksDeploymentJobResponse.StarRocksDeployment>> loadDeployments(List<StarRocksDeploymentJob> jobs) {
         if (jobs == null || jobs.isEmpty()) {
             return Map.of();
         }
@@ -193,17 +193,17 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
                 .collect(Collectors.toMap(StarRocksConnection::getId, connection -> connection, (left, right) -> left));
         return records.stream()
                 .map(record -> toDeploymentResponse(record, connectionsById.get(record.getConnectionId())))
-                .collect(Collectors.groupingBy(StarRocksDeploymentJobResponse.Deployment::getJobId));
+                .collect(Collectors.groupingBy(StarRocksDeploymentJobResponse.StarRocksDeployment::getJobId));
     }
 
-    private StarRocksDeploymentJobResponse toResponse(StarRocksDeploymentJob job, Map<Long, List<StarRocksDeploymentJobResponse.Deployment>> deploymentsByJobId) {
+    private StarRocksDeploymentJobResponse toResponse(StarRocksDeploymentJob job, Map<Long, List<StarRocksDeploymentJobResponse.StarRocksDeployment>> deploymentsByJobId) {
         StarRocksDeploymentJobResponse response = StarRocksDeploymentJobResponse.from(job);
         response.setDeployments(deploymentsByJobId.getOrDefault(job.getId(), List.of()));
         return response;
     }
 
-    private StarRocksDeploymentJobResponse.Deployment toDeploymentResponse(StarRocksDeploymentRecord record, StarRocksConnection connection) {
-        return StarRocksDeploymentJobResponse.Deployment.builder()
+    private StarRocksDeploymentJobResponse.StarRocksDeployment toDeploymentResponse(StarRocksDeploymentRecord record, StarRocksConnection connection) {
+        return StarRocksDeploymentJobResponse.StarRocksDeployment.builder()
                 .id(record.getId())
                 .jobId(record.getJobId())
                 .connectionId(record.getConnectionId())

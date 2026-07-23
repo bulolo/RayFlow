@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
 import { PlayCircle } from 'lucide-react';
 import {
-  type FlinkSqlValidateResponse,
   type FlinkJobResponse,
   type FlinkJobRequest,
   useCancelFlinkJob,
@@ -18,7 +17,6 @@ import {
   useStartFlinkJob,
   useTriggerFlinkSavepoint,
   useUpdateFlinkJob,
-  useValidateFlinkSql,
 } from '@/shared/api';
 import { Tooltip } from '@/components/ui';
 import {
@@ -32,10 +30,8 @@ import {
   type LeftPanelTab,
   VariablesPanel,
 } from '@/features/development/components';
-import { emptyJobForm, extractSqlSchema, formFromJob, formatSql } from '@/features/development/lib/job-forms';
-import { jobTypeLabel } from '@/features/development/lib/job-labels';
+import { emptyJobForm, extractSqlSchema, formFromJob } from '@/features/development/lib/job-forms';
 import { isRuntimeAvailableForExecutionMode } from '@/features/development/lib/execution-mode';
-import type { SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
 import {
   extractSqlPlaceholders,
 } from '@/features/development/lib/variables';
@@ -52,100 +48,27 @@ import {
   useDevelopmentLayoutState,
   useDevelopmentOpsState,
   useDevelopmentDraftOutput,
-  type OpsStatusFilter,
-  type OpsK8sStatusFilter,
-  type OpsTypeFilter,
-  type OpsModeFilter,
   useDevelopmentSqlPreview,
   useDevelopmentVariables,
   useJobAutoRefresh,
+  useDevelopmentSqlValidation,
 } from '@/features/development/hooks';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { getErrorMessage } from '@/lib/error-message';
+import {
+  opsK8sStatusFilterLabel,
+  opsK8sStatusFilters,
+  opsModeFilterLabel,
+  opsModeFilters,
+  opsStatusFilterLabel,
+  opsStatusFilters,
+  opsStatusParam,
+  opsTypeFilterLabel,
+  opsTypeFilters,
+} from '@/features/development/lib/ops-filters';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { toast } from 'sonner';
-
-const opsStatusFilters: OpsStatusFilter[] = ['all', 'running', 'abnormal', 'created', 'canceled', 'finished'];
-const opsK8sStatusFilters: OpsK8sStatusFilter[] = ['all', 'running', 'deploying', 'abnormal', 'finished', 'canceled', 'suspended', 'not_running', 'non_k8s'];
-const opsTypeFilters: OpsTypeFilter[] = ['all', 'SQL', 'JAR', 'PYTHON'];
-const opsModeFilters: OpsModeFilter[] = ['all', 'STREAMING', 'BATCH'];
-
-function opsModeFilterLabel(filter: OpsModeFilter) {
-  if (filter === 'all') return '全部';
-  if (filter === 'STREAMING') return '流';
-  if (filter === 'BATCH') return '批';
-  return filter;
-}
-
-function opsStatusFilterLabel(filter: OpsStatusFilter) {
-  const labels: Record<OpsStatusFilter, string> = {
-    all: '全部',
-    running: '运行中',
-    abnormal: '异常',
-    created: '已创建',
-    canceled: '已取消',
-    finished: '已完成',
-  };
-  return labels[filter];
-}
-
-function opsStatusParam(filter: OpsStatusFilter) {
-  if (filter === 'all') return undefined;
-  if (filter === 'abnormal') return 'FAILED,ERROR';
-  if (filter === 'canceled') return 'CANCELED,CANCELLED';
-  if (filter === 'finished') return 'FINISHED';
-  return filter.toUpperCase();
-}
-
-function opsK8sStatusFilterLabel(filter: OpsK8sStatusFilter) {
-  const labels: Record<OpsK8sStatusFilter, string> = {
-    all: '全部',
-    running: '运行中',
-    deploying: '部署中',
-    abnormal: '异常',
-    finished: '已完成',
-    canceled: '已取消',
-    suspended: '已暂停',
-    not_running: '未运行',
-    non_k8s: '非 K8s',
-  };
-  return labels[filter];
-}
-
-function opsTypeFilterLabel(filter: OpsTypeFilter) {
-  if (filter === 'all') return '全部';
-  return jobTypeLabel(filter);
-}
-
-function formatSqlCheckOutput(result: FlinkSqlValidateResponse) {
-  const lines: string[] = [];
-  lines.push(`SQL 检查${result.valid ? '通过' : '失败'}`);
-  if (result.message) lines.push(result.message);
-  lines.push(`语句数: ${result.statementCount ?? result.results?.length ?? 0}`);
-  lines.push('');
-
-  for (const item of result.results ?? []) {
-    const parseOk = item.parseTrue ? '通过' : '失败';
-    const explainOk = item.explainTrue ? '通过' : '失败';
-    lines.push(`[#${item.index ?? '-'}] ${item.type ?? 'SQL'}  语法: ${parseOk}  逻辑: ${explainOk}  耗时: ${item.explainTimeMs ?? 0}ms`);
-    if (item.sql) {
-      lines.push('SQL:');
-      lines.push(item.sql);
-    }
-    if (item.explain) {
-      lines.push('Plan:');
-      lines.push(item.explain);
-    }
-    if (item.error) {
-      lines.push('Error:');
-      lines.push(item.error);
-    }
-    lines.push('');
-  }
-
-  return lines.join('\n').trim();
-}
 
 export function DevelopmentWorkspace({
   selectedJobId: controlledSelectedJobId,
@@ -166,8 +89,6 @@ export function DevelopmentWorkspace({
   const [previewTab, setPreviewTab] = useState<'result' | 'output'>('result');
   const [draftSource, setDraftSource] = useState<{ clusterId?: number; jobId: number | null } | null>(null);
   const [jobSearch, setJobSearch] = useState('');
-  const [sqlCheckOutputText, setSqlCheckOutputText] = useState('');
-  const [sqlCheckLoading, setSqlCheckLoading] = useState(false);
   const {
     debouncedOpsJobNameKeyword,
     debouncedOpsTagKeyword,
@@ -198,7 +119,6 @@ export function DevelopmentWorkspace({
   } = useDevelopmentOpsState();
   const [jobGroupOverrides, setJobGroupOverrides] = useState<Record<number, string>>({});
   const [confirmDialog, setConfirmDialog] = useState<DevelopmentConfirmDialogState | null>(null);
-  const [sqlValidationDiagnostic, setSqlValidationDiagnostic] = useState<SqlValidationDiagnostic | null>(null);
 
   const setSelectedJobId = useCallback((jobId: number | null) => {
     if (controlledSelectedJobId === undefined) {
@@ -237,7 +157,6 @@ export function DevelopmentWorkspace({
   const publishJob = usePublishFlinkJob();
   const triggerSavepoint = useTriggerFlinkSavepoint();
   const previewSql = useExecuteFlinkSqlPreview();
-  const validateSql = useValidateFlinkSql();
   const {
     deletePending: deletingVariable,
     handleCreateVariable,
@@ -520,6 +439,25 @@ export function DevelopmentWorkspace({
     setPreviewHeight,
   });
 
+  const {
+    handleDraftChange,
+    handleFormatSql,
+    handleValidateSql,
+    resetSqlValidation,
+    setSqlCheckOutputText,
+    sqlCheckLoading,
+    sqlCheckOutputText,
+    sqlValidationDiagnostic,
+    validatingSql,
+  } = useDevelopmentSqlValidation({
+    draft,
+    isSql,
+    previewHeight,
+    setDraft,
+    setPreviewHeight,
+    setPreviewTab,
+  });
+
   useJobAutoRefresh(baseJobs, jobs.refetch, opsJobs.refetch, viewMode);
 
   const nextDraftSource = { clusterId: firstClusterId, jobId: selectedJob?.id ?? null };
@@ -535,8 +473,7 @@ export function DevelopmentWorkspace({
     if (selectedJobChanged) {
       resetDraftOutput();
     }
-    setSqlValidationDiagnostic(null);
-    setSqlCheckOutputText('');
+    resetSqlValidation();
   }
 
   const sqlPlaceholders = useMemo(() => extractSqlPlaceholders(draft.content), [draft.content]);
@@ -545,70 +482,6 @@ export function DevelopmentWorkspace({
     return sqlPlaceholders.filter((name) => !defined.has(name));
   }, [sqlPlaceholders, variableRows]);
   const sqlSchema = useMemo(() => extractSqlSchema(draft.content ?? ''), [draft.content]);
-
-  function handleFormatSql() {
-    if (!isSql) return;
-    const content = draft.content?.trim();
-    if (!content) {
-      toast.error('请输入 SQL 内容');
-      return;
-    }
-    try {
-      setDraft({ ...draft, content: formatSql(content) });
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'SQL 格式化失败'));
-    }
-  }
-
-  function handleDraftChange(nextDraft: FlinkJobRequest) {
-    if (nextDraft.content !== draft.content) {
-      setSqlValidationDiagnostic(null);
-      setSqlCheckOutputText('');
-    }
-    setDraft(nextDraft);
-  }
-
-  async function handleValidateSql() {
-    if (!draft.clusterId) {
-      toast.error('请先选择 Flink 运行时');
-      return;
-    }
-    if (!draft.content?.trim()) {
-      toast.error('请输入 SQL 内容');
-      return;
-    }
-    setSqlCheckOutputText('');
-    setPreviewTab('output');
-    if (previewHeight < 180) setPreviewHeight(260);
-    setSqlCheckLoading(true);
-    try {
-      const result = await validateSql.mutateAsync({
-        data: {
-          clusterId: draft.clusterId,
-          sql: draft.content,
-        },
-      });
-      setSqlCheckOutputText(formatSqlCheckOutput(result));
-      if (result.valid) {
-        setSqlValidationDiagnostic(null);
-        toast.success(result.message || `SQL 检查通过，共 ${result.statementCount ?? 0} 条语句`);
-        return;
-      }
-      const firstError = result.results?.find((item) => !item.parseTrue || !item.explainTrue);
-      setSqlValidationDiagnostic({
-        line: result.line ?? 1,
-        column: result.column ?? 1,
-        message: firstError?.error || result.message || 'SQL 检查失败',
-      });
-      toast.error(result.message || 'SQL 检查失败');
-    } catch (error) {
-      const message = getErrorMessage(error, 'SQL 检查失败');
-      setSqlCheckOutputText(message);
-      toast.error(message);
-    } finally {
-      setSqlCheckLoading(false);
-    }
-  }
 
   async function handleRefreshJobs() {
     try {
@@ -880,7 +753,7 @@ export function DevelopmentWorkspace({
           previewData={previewData}
           previewHeight={previewHeight}
           previewLoading={previewLoading}
-          previewOutputLoading={sqlCheckLoading || validateSql.isPending || (!sqlCheckOutputText && previewOutputLoading)}
+          previewOutputLoading={sqlCheckLoading || validatingSql || (!sqlCheckOutputText && previewOutputLoading)}
           previewOutputText={sqlCheckOutputText || previewOutputText}
           previewTab={previewTab}
           rightPanelTab={rightPanelTab}
@@ -899,7 +772,7 @@ export function DevelopmentWorkspace({
           sqlValidationDiagnostic={sqlValidationDiagnostic}
           status={selectedJob?.status}
           unresolvedSqlPlaceholders={unresolvedSqlPlaceholders}
-          validatingSql={validateSql.isPending}
+          validatingSql={validatingSql}
           viewMode={viewMode}
         />
       </div>

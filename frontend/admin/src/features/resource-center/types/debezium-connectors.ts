@@ -1,22 +1,13 @@
 import type {
   DebeziumCdcJobResponse,
   DebeziumConnectorResponse,
+  DebeziumDeployment,
   DebeziumRemoteConnectorResponse,
 } from '@/shared/api';
 
 export type DebeziumConnector = DebeziumConnectorResponse;
-
-export type DebeziumCdcJob = Omit<DebeziumCdcJobResponse, 'deployments'> & {
-  deployments?: DebeziumCdcJobDeployment[];
-};
-
-export type DebeziumCdcJobDeployment = NonNullable<DebeziumCdcJobResponse['deployments']>[number] & {
-  connectorId?: number;
-  connectorName?: string;
-  remoteName?: string;
-  remoteState?: string;
-  connectUrl?: string;
-};
+export type DebeziumCdcJob = DebeziumCdcJobResponse;
+export type DebeziumCdcJobDeployment = DebeziumDeployment;
 
 export type DebeziumRemoteConnector = DebeziumRemoteConnectorResponse;
 export type DebeziumRemoteConnectorTask = NonNullable<DebeziumRemoteConnectorResponse['tasks']>[number];

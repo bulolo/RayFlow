@@ -17,7 +17,7 @@ public class DebeziumCdcJobResponse {
     private String config;
     private String status;
     private String description;
-    private List<Deployment> deployments;
+    private List<DebeziumDeployment> deployments;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -37,7 +37,7 @@ public class DebeziumCdcJobResponse {
 
     @Data
     @Builder
-    public static class Deployment {
+    public static class DebeziumDeployment {
         private Long id;
         private Long jobId;
         private Long connectorId;
