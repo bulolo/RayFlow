@@ -500,7 +500,7 @@ $config$,
     ORDER BY id
     LIMIT 1
   ),
-  alert_rule = 'FAILED,CANCELED,FINISHED',
+  alert_rule = 'FAILED,CANCELED',
   updated_at = CURRENT_TIMESTAMP,
   deleted = 0
 WHERE tenant_id = :default_tenant_id
@@ -514,7 +514,7 @@ WHERE tenant_id = :default_tenant_id
     OR job_manager_cpu IS DISTINCT FROM 0.1
     OR task_manager_memory IS DISTINCT FROM '1024Mi'
     OR task_manager_cpu IS DISTINCT FROM 1
-    OR alert_rule IS DISTINCT FROM 'FAILED,CANCELED,FINISHED'
+    OR alert_rule IS DISTINCT FROM 'FAILED,CANCELED'
     OR description = '学习示例 - K8s Application SQL：使用有限 DataGen 生成 10,000 条数据，处理完成后批任务正常结束。'
   );
 
@@ -613,7 +613,7 @@ $config$,
     ORDER BY id
     LIMIT 1
   ),
-  'FAILED,CANCELED,FINISHED',
+  'FAILED,CANCELED',
   :default_tenant_id,
   (
     SELECT id

@@ -1165,7 +1165,7 @@ def build_job_tags(job: SourceJob, source_tag: str) -> str:
 
 
 def flink_job_alert_rule(source_tag: str) -> str:
-    return "FAILED,CANCELED,FINISHED" if source_tag == "batch" else "FAILED,CANCELED"
+    return "FAILED,CANCELED"
 
 
 def infer_warehouse_layer(job: SourceJob) -> str:
