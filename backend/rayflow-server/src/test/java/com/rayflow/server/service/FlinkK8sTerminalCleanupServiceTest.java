@@ -51,7 +51,7 @@ class FlinkK8sTerminalCleanupServiceTest {
         FlinkJobExecution execution = new FlinkJobExecution();
         execution.setId(id);
         execution.setRuntimeClusterId(clusterId);
-        execution.setFlinkJobId(deploymentName);
+        execution.setK8sDeploymentName(deploymentName);
         execution.setCleanupAttempts(attempts);
         return execution;
     }

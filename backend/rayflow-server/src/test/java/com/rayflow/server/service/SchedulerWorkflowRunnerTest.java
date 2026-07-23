@@ -79,7 +79,7 @@ class SchedulerWorkflowRunnerTest {
         ArgumentCaptor<SchedulerNodeExecution> nodeCaptor = ArgumentCaptor.forClass(SchedulerNodeExecution.class);
         verify(nodeExecutionMapper).updateById(nodeCaptor.capture());
         assertEquals(EXECUTION_STATUS_SKIPPED, nodeCaptor.getValue().getStatus());
-        verify(flinkJobRuntimeService, never()).startJobForTenant(any(), any(), any());
+        verify(flinkJobRuntimeService, never()).startJobForTenant(any(), any(), any(), any());
     }
 
     @Test
@@ -122,7 +122,7 @@ class SchedulerWorkflowRunnerTest {
 
         when(executionMapper.selectById(10L)).thenReturn(execution);
         when(workflowVariableMapper.selectList(any())).thenReturn(List.of());
-        when(flinkJobRuntimeService.startJobForTenant(eq(20L), eq(2L), any()))
+        when(flinkJobRuntimeService.startJobForTenant(eq(20L), eq(2L), any(), any()))
                 .thenThrow(new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业还没有发布版本，请先发布后再运行"));
 
         runner.execute(
@@ -135,7 +135,7 @@ class SchedulerWorkflowRunnerTest {
         ArgumentCaptor<SchedulerNodeExecution> nodeCaptor = ArgumentCaptor.forClass(SchedulerNodeExecution.class);
         verify(nodeExecutionMapper, times(2)).updateById(nodeCaptor.capture());
         assertEquals(EXECUTION_STATUS_FAILED, nodeCaptor.getValue().getStatus());
-        verify(flinkJobRuntimeService, times(1)).startJobForTenant(eq(20L), eq(2L), any());
+        verify(flinkJobRuntimeService, times(1)).startJobForTenant(eq(20L), eq(2L), any(), any());
         verify(executionLogService, never()).appendNodeExecutionLog(any(), any(), anyString(), eq("NODE_RETRY_SLEEP"), anyString());
     }
 }
