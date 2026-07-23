@@ -1,0 +1,630 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { ListTree, Pencil, RefreshCw, Rocket, Search, Trash2, Unplug } from 'lucide-react';
+import { useMutation } from '@tanstack/react-query';
+import { type StarRocksConnectionResponse } from '@/shared/api';
+import { Button, ConfirmModal, Field, Modal, Textarea } from '@/components/ui';
+import { ColumnFilterHeader } from '@/components/data-display/table-column-controls';
+import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
+import {
+  createStarRocksDeploymentJob,
+  deleteStarRocksDeploymentJob,
+  deployStarRocksDeploymentJob,
+  dropStarRocksDeploymentJob,
+  emptyDeploymentJobForm,
+  syncAllStarRocksDeploymentJobStatus,
+  syncStarRocksDeploymentJobStatus,
+  updateStarRocksDeploymentJob,
+} from '@/features/resource-center/api/starrocks-deployment-jobs';
+import {
+  activeStarRocksDeployments,
+  activeStarRocksDeploymentsForConnection,
+  deployableStarRocksConnections,
+  starRocksDeploymentsForConnection,
+} from '@/features/resource-center/lib/starrocks-deployment-jobs';
+import type {
+  StarRocksDeploymentJob,
+  StarRocksDeploymentJobForm,
+  StarRocksDeploymentRecord,
+} from '@/features/resource-center/types/starrocks-deployment-jobs';
+import { getErrorMessage } from '@/lib/error-message';
+import { toast } from 'sonner';
+
+export function StarRocksDeploymentJobsPanel({
+  connections,
+  jobsFetching,
+  jobsLoading,
+  onJobsRefetch,
+  rows,
+  selectedConnection,
+}: {
+  connections: StarRocksConnectionResponse[];
+  jobsFetching?: boolean;
+  jobsLoading?: boolean;
+  onJobsRefetch: () => Promise<unknown>;
+  rows: StarRocksDeploymentJob[];
+  selectedConnection?: StarRocksConnectionResponse | null;
+}) {
+  const createJob = useMutation({ mutationFn: createStarRocksDeploymentJob });
+  const updateJob = useMutation({ mutationFn: updateStarRocksDeploymentJob });
+  const deleteJob = useMutation({ mutationFn: deleteStarRocksDeploymentJob });
+  const deployJob = useMutation({ mutationFn: deployStarRocksDeploymentJob });
+  const syncJob = useMutation({ mutationFn: syncStarRocksDeploymentJobStatus });
+  const syncAllJobs = useMutation({ mutationFn: syncAllStarRocksDeploymentJobStatus });
+  const dropJob = useMutation({ mutationFn: dropStarRocksDeploymentJob });
+  const [keyword, setKeyword] = useState('');
+  const [groupFilter, setGroupFilter] = useState('all');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editingJob, setEditingJob] = useState<StarRocksDeploymentJob | null>(null);
+  const [pendingDeployJob, setPendingDeployJob] = useState<StarRocksDeploymentJob | null>(null);
+  const [pendingDropJob, setPendingDropJob] = useState<StarRocksDeploymentJob | null>(null);
+  const [pendingDeleteJob, setPendingDeleteJob] = useState<StarRocksDeploymentJob | null>(null);
+  const [viewingJob, setViewingJob] = useState<StarRocksDeploymentJob | null>(null);
+  const [selectedConnectionId, setSelectedConnectionId] = useState('');
+  const [form, setForm] = useState<StarRocksDeploymentJobForm>(emptyDeploymentJobForm);
+  const saving = createJob.isPending || updateJob.isPending || deleteJob.isPending || deployJob.isPending || syncJob.isPending || syncAllJobs.isPending || dropJob.isPending;
+  const groups = useMemo(() => Array.from(new Set(rows.map((row) => row.groupName).filter((group): group is string => Boolean(group)))).sort(), [rows]);
+  const contextConnectionId = selectedConnection?.id;
+  const filteredRows = useMemo(() => {
+    const normalizedKeyword = keyword.trim().toLowerCase();
+    return rows.filter((row) => {
+      const matchesGroup = groupFilter === 'all' || row.groupName === groupFilter;
+      const matchesKeyword = !normalizedKeyword || [row.jobName, row.groupName, row.objectType, row.databaseName, row.description, row.sqlContent]
+        .join(' ')
+        .toLowerCase()
+        .includes(normalizedKeyword);
+      return matchesGroup && matchesKeyword;
+    });
+  }, [groupFilter, keyword, rows]);
+
+  function resetForm() {
+    setForm(emptyDeploymentJobForm);
+  }
+
+  function openCreate() {
+    resetForm();
+    setCreateOpen(true);
+  }
+
+  function openEdit(job: StarRocksDeploymentJob) {
+    setForm({
+      jobName: job.jobName ?? '',
+      groupName: job.groupName ?? '',
+      sortOrder: job.sortOrder ?? 100,
+      objectType: job.objectType ?? 'MATERIALIZED_VIEW',
+      databaseName: job.databaseName ?? 'scm',
+      sqlContent: job.sqlContent ?? '',
+      status: job.status ?? 'ACTIVE',
+      description: job.description ?? '',
+    });
+    setEditingJob(job);
+  }
+
+  function openDeploy(job: StarRocksDeploymentJob) {
+    const targets = deployableStarRocksConnections(job, connections);
+    if (!targets.length) {
+      toast.error(`StarRocks 部署作业「${job.jobName ?? ''}」已部署到全部连接，请先卸载目标连接后再重新部署`);
+      return;
+    }
+    setPendingDeployJob(job);
+    setSelectedConnectionId(String(targets[0]?.id ?? ''));
+  }
+
+  function openDrop(job: StarRocksDeploymentJob) {
+    const deployed = contextConnectionId
+      ? activeStarRocksDeploymentsForConnection(job, contextConnectionId)
+      : activeStarRocksDeployments(job);
+    setPendingDropJob(job);
+    setSelectedConnectionId(String(deployed[0]?.connectionId ?? ''));
+  }
+
+  async function handleCreate() {
+    try {
+      await createJob.mutateAsync(form);
+      toast.success(`StarRocks 部署作业「${form.jobName}」已添加`);
+      setCreateOpen(false);
+      resetForm();
+      await onJobsRefetch();
+    } catch (error) {
+      toast.error(getErrorMessage(error, '添加 StarRocks 部署作业失败'));
+    }
+  }
+
+  async function handleUpdate() {
+    if (!editingJob?.id) return;
+    try {
+      await updateJob.mutateAsync({ id: editingJob.id, data: form });
+      toast.success(`StarRocks 部署作业「${form.jobName}」已更新`);
+      setEditingJob(null);
+      resetForm();
+      await onJobsRefetch();
+    } catch (error) {
+      toast.error(getErrorMessage(error, '更新 StarRocks 部署作业失败'));
+    }
+  }
+
+  async function handleDelete() {
+    if (!pendingDeleteJob?.id) return;
+    try {
+      await deleteJob.mutateAsync(pendingDeleteJob.id);
+      toast.success(`StarRocks 部署作业「${pendingDeleteJob.jobName ?? ''}」已删除`);
+      setPendingDeleteJob(null);
+      await onJobsRefetch();
+    } catch (error) {
+      toast.error(getErrorMessage(error, '删除 StarRocks 部署作业失败'));
+    }
+  }
+
+  async function handleDeploy() {
+    const jobId = pendingDeployJob?.id;
+    const connectionId = Number(selectedConnectionId);
+    if (!jobId || !connectionId) return;
+    const connection = deployableStarRocksConnections(pendingDeployJob, connections).find((item) => item.id === connectionId);
+    if (!connection) {
+      toast.error('该 StarRocks 部署作业已部署到所选连接，请先卸载后再重新部署');
+      return;
+    }
+    try {
+      const ok = await deployJob.mutateAsync({ jobId, connectionId });
+      await onJobsRefetch();
+      if (ok) {
+        toast.success(`StarRocks 部署作业「${pendingDeployJob?.jobName ?? ''}」已部署到 ${connection.connectionName ?? 'StarRocks'}`);
+        setPendingDeployJob(null);
+        return;
+      }
+      toast.error(`StarRocks 部署作业「${pendingDeployJob?.jobName ?? ''}」部署失败`);
+    } catch (error) {
+      await onJobsRefetch();
+      toast.error(getErrorMessage(error, '部署 StarRocks 作业失败'));
+    }
+  }
+
+  async function handleSyncJobDeploymentStatus(job: StarRocksDeploymentJob) {
+    if (!job.id) return;
+    try {
+      await syncJob.mutateAsync(job.id);
+      await onJobsRefetch();
+      toast.success(`StarRocks 部署作业「${job.jobName ?? ''}」部署状态已同步`);
+    } catch (error) {
+      await onJobsRefetch();
+      toast.error(getErrorMessage(error, '同步 StarRocks 部署状态失败'));
+    }
+  }
+
+  async function handleSyncAllJobDeploymentStatus() {
+    try {
+      await syncAllJobs.mutateAsync();
+      await onJobsRefetch();
+      toast.success('全部 StarRocks 部署作业状态已同步');
+    } catch (error) {
+      await onJobsRefetch();
+      toast.error(getErrorMessage(error, '一键同步 StarRocks 部署状态失败'));
+    }
+  }
+
+  async function handleDrop() {
+    const jobId = pendingDropJob?.id;
+    const connectionId = Number(selectedConnectionId);
+    if (!jobId || !connectionId) return;
+    try {
+      const ok = await dropJob.mutateAsync({ jobId, connectionId });
+      await onJobsRefetch();
+      if (ok) {
+        toast.success(`StarRocks 部署作业「${pendingDropJob?.jobName ?? ''}」已卸载`);
+        setPendingDropJob(null);
+        return;
+      }
+      toast.error(`StarRocks 部署作业「${pendingDropJob?.jobName ?? ''}」卸载失败`);
+    } catch (error) {
+      await onJobsRefetch();
+      toast.error(getErrorMessage(error, '卸载 StarRocks 部署失败'));
+    }
+  }
+
+  return (
+    <div className="min-w-0 bg-white">
+      <div className="flex flex-col gap-3 border-b border-border-subtle p-4 md:flex-row md:items-center md:justify-between">
+        <div className="relative max-w-sm flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            placeholder="搜索作业名称、分组、SQL"
+            className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" disabled={saving || !rows.length} onClick={() => void handleSyncAllJobDeploymentStatus()}>
+            <RefreshCw className={`h-3.5 w-3.5 ${syncAllJobs.isPending || jobsFetching ? 'animate-spin' : ''}`} />
+            一键同步状态
+          </Button>
+          <Button size="sm" variant="primary" onClick={openCreate}>添加部署作业</Button>
+        </div>
+      </div>
+      <div className="min-h-0 overflow-x-auto">
+        <div className="min-w-[1040px]">
+          <div className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_minmax(12rem,1fr)_8rem_14rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+            <span>作业</span>
+            <ColumnFilterHeader
+              activeValue={groupFilter}
+              label="分组"
+              onChange={setGroupFilter}
+              options={[
+                { key: 'all', label: '全部' },
+                ...groups.map((group) => ({ key: group, label: group })),
+              ]}
+            />
+            <span>类型</span>
+            <span>目标库</span>
+            <span>部署状态</span>
+            <span>更新时间</span>
+            <span className="text-right">操作</span>
+          </div>
+          {jobsLoading ? (
+            <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">正在加载 StarRocks 部署作业...</div>
+          ) : filteredRows.length ? filteredRows.map((row) => {
+            const deployments = contextConnectionId ? starRocksDeploymentsForConnection(row, contextConnectionId) : (row.deployments ?? []);
+            const hasDeployableConnection = deployableStarRocksConnections(row, connections).length > 0;
+            const hasActiveDeployment = contextConnectionId
+              ? activeStarRocksDeploymentsForConnection(row, contextConnectionId).length > 0
+              : activeStarRocksDeployments(row).length > 0;
+            return (
+              <div key={row.id ?? row.jobName} className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_minmax(12rem,1fr)_8rem_14rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50">
+                <div className="min-w-0">
+                  <div className="break-words font-bold text-slate-900" title={row.jobName}>{row.jobName}</div>
+                  <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description || sqlPreview(row.sqlContent)}>{row.description || sqlPreview(row.sqlContent)}</div>
+                </div>
+                <span className="break-words text-slate-600" title={row.groupName || '-'}>{row.groupName || '-'}</span>
+                <span><StarRocksObjectTypeBadge type={row.objectType} /></span>
+                <span className="break-words text-slate-600" title={row.databaseName || '-'}>{row.databaseName || '-'}</span>
+                <span><StarRocksDeploymentSummary deployments={deployments} /></span>
+                <span className="break-words text-xs font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
+                <span className="flex justify-end gap-2">
+                  <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnection} label={hasDeployableConnection ? '部署' : '已部署到全部连接'} onClick={() => openDeploy(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton disabled={saving || !hasActiveDeployment || row.objectType === 'DDL'} label={row.objectType === 'DDL' ? 'DDL 不支持卸载' : '卸载'} onClick={() => openDrop(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton disabled={saving || !deployments.length} label="同步状态" onClick={() => void handleSyncJobDeploymentStatus(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton disabled={!deployments.length} label="部署详情" onClick={() => setViewingJob(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton disabled={saving} label="编辑" onClick={() => openEdit(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton disabled={saving || hasActiveDeployment} tone="danger" label={hasActiveDeployment ? '已部署不能删除' : '删除'} onClick={() => setPendingDeleteJob(row)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
+                </span>
+              </div>
+            );
+          }) : (
+            <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">
+              {rows.length === 0 ? '暂无 StarRocks 部署作业。' : '没有匹配的部署作业'}
+            </div>
+          )}
+        </div>
+      </div>
+      <StarRocksDeploymentJobModal disabled={saving} form={form} onFormChange={setForm} onOpenChange={setCreateOpen} onSubmit={handleCreate} open={createOpen} submitLabel="添加" title="添加 StarRocks 部署作业" />
+      <StarRocksDeploymentJobModal disabled={saving} form={form} onFormChange={setForm} onOpenChange={(open) => { if (!open) setEditingJob(null); }} onSubmit={handleUpdate} open={Boolean(editingJob)} submitLabel="保存" title={`编辑 ${editingJob?.jobName ?? ''}`} />
+      <StarRocksDeployModal connections={deployableStarRocksConnections(pendingDeployJob, connections)} disabled={saving} job={pendingDeployJob} onClose={() => setPendingDeployJob(null)} onConnectionChange={setSelectedConnectionId} onSubmit={handleDeploy} selectedConnectionId={selectedConnectionId} />
+      <StarRocksDropModal deployments={contextConnectionId ? activeStarRocksDeploymentsForConnection(pendingDropJob, contextConnectionId) : activeStarRocksDeployments(pendingDropJob)} disabled={saving} job={pendingDropJob} onClose={() => setPendingDropJob(null)} onConnectionChange={setSelectedConnectionId} onSubmit={handleDrop} selectedConnectionId={selectedConnectionId} />
+      <StarRocksDeploymentDetailsModal job={viewingJob} onClose={() => setViewingJob(null)} />
+      <ConfirmModal confirmLabel="删除" description={`删除后将移除 StarRocks 部署作业「${pendingDeleteJob?.jobName ?? ''}」。`} onClose={() => setPendingDeleteJob(null)} onConfirm={handleDelete} open={Boolean(pendingDeleteJob)} title="删除 StarRocks 部署作业" tone="danger" />
+    </div>
+  );
+}
+
+function StarRocksDeploymentJobModal({
+  disabled,
+  form,
+  onFormChange,
+  onOpenChange,
+  onSubmit,
+  open,
+  submitLabel,
+  title,
+}: {
+  disabled?: boolean;
+  form: StarRocksDeploymentJobForm;
+  onFormChange: (form: StarRocksDeploymentJobForm) => void;
+  onOpenChange: (open: boolean) => void;
+  onSubmit: () => void;
+  open: boolean;
+  submitLabel: string;
+  title: string;
+}) {
+  const canSubmit = Boolean(form.jobName.trim() && form.databaseName.trim() && form.sqlContent.trim());
+
+  return (
+    <Modal disabled={disabled} size="xl" submitDisabled={disabled || !canSubmit} onOpenChange={onOpenChange} open={open} submitLabel={submitLabel} title={title} onSubmit={onSubmit}>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field label="作业名称" value={form.jobName} onChange={(event) => onFormChange({ ...form, jobName: event.target.value })} placeholder="ads_wms_stock_pool_mv" required error={open && !form.jobName.trim() ? '请输入作业名称' : undefined} />
+        <NativeSelectField
+          label="对象类型"
+          required
+          value={form.objectType}
+          onValueChange={(value) => onFormChange({ ...form, objectType: value })}
+          options={[
+            { label: '物化视图', value: 'MATERIALIZED_VIEW' },
+            { label: '表', value: 'TABLE' },
+            { label: '视图', value: 'VIEW' },
+            { label: 'DDL 脚本', value: 'DDL' },
+          ]}
+        />
+        <Field label="目标库" value={form.databaseName} onChange={(event) => onFormChange({ ...form, databaseName: event.target.value })} placeholder="scm" required error={open && !form.databaseName.trim() ? '请输入目标库' : undefined} />
+        <Field label="分组" value={form.groupName} onChange={(event) => onFormChange({ ...form, groupName: event.target.value })} placeholder="wms / crm / sap" />
+        <Field label="排序" type="number" value={form.sortOrder} onChange={(event) => onFormChange({ ...form, sortOrder: Number(event.target.value) })} placeholder="100" />
+        <NativeSelectField
+          label="作业状态"
+          required
+          value={form.status}
+          onValueChange={(value) => onFormChange({ ...form, status: value })}
+          options={[
+            { label: '启用', value: 'ACTIVE' },
+            { label: '停用', value: 'INACTIVE' },
+          ]}
+        />
+        <div className="md:col-span-2">
+          <Field label="描述" value={form.description} onChange={(event) => onFormChange({ ...form, description: event.target.value })} placeholder="例如：实时库存视图" />
+        </div>
+        <div className="md:col-span-2">
+          <Textarea
+            className="min-h-80 font-mono text-xs"
+            error={open && !form.sqlContent.trim() ? '请输入 StarRocks SQL' : undefined}
+            hint="部署时会将这段 SQL 提交到所选 StarRocks 连接；同一作业已部署的连接不会再次出现在部署目标中。"
+            label="StarRocks SQL"
+            onChange={(event) => onFormChange({ ...form, sqlContent: event.target.value })}
+            required
+            value={form.sqlContent}
+          />
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function StarRocksDeployModal({
+  connections,
+  disabled,
+  job,
+  onClose,
+  onConnectionChange,
+  onSubmit,
+  selectedConnectionId,
+}: {
+  connections: StarRocksConnectionResponse[];
+  disabled?: boolean;
+  job: StarRocksDeploymentJob | null;
+  onClose: () => void;
+  onConnectionChange: (value: string) => void;
+  onSubmit: () => void;
+  selectedConnectionId: string;
+}) {
+  return (
+    <Modal
+      disabled={disabled}
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      onSubmit={onSubmit}
+      open={Boolean(job)}
+      submitDisabled={disabled || !selectedConnectionId}
+      submitLabel="部署"
+      title={`部署 StarRocks 作业${job?.jobName ? `：${job.jobName}` : ''}`}
+    >
+      <div className="grid gap-4">
+        <NativeSelectField
+          label="目标 StarRocks 连接"
+          value={selectedConnectionId}
+          onValueChange={onConnectionChange}
+          required
+          options={connections.filter((connection): connection is StarRocksConnectionResponse & { id: number } => Boolean(connection.id)).map((connection) => ({
+            label: `${connection.connectionName ?? 'StarRocks'} · ${connection.feAddress ?? '-'}:${connection.queryPort ?? 9030}`,
+            value: String(connection.id),
+          }))}
+        />
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-800">
+          部署会在所选 StarRocks 连接执行作业 SQL。该作业已部署的连接不会出现在这里。
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function StarRocksDropModal({
+  deployments,
+  disabled,
+  job,
+  onClose,
+  onConnectionChange,
+  onSubmit,
+  selectedConnectionId,
+}: {
+  deployments: Array<StarRocksDeploymentRecord & { connectionId: number }>;
+  disabled?: boolean;
+  job: StarRocksDeploymentJob | null;
+  onClose: () => void;
+  onConnectionChange: (value: string) => void;
+  onSubmit: () => void;
+  selectedConnectionId: string;
+}) {
+  const selectedDeployment = deployments.find((deployment) => String(deployment.connectionId) === selectedConnectionId);
+
+  return (
+    <Modal
+      disabled={disabled}
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      onSubmit={onSubmit}
+      open={Boolean(job)}
+      submitDisabled={disabled || !selectedConnectionId}
+      submitClassName="bg-red-600 text-white hover:bg-red-700"
+      submitLabel="卸载"
+      title={`卸载 StarRocks 部署${job?.jobName ? `：${job.jobName}` : ''}`}
+    >
+      <div className="grid gap-4">
+        <NativeSelectField
+          label="要卸载的部署目标"
+          value={selectedConnectionId}
+          onValueChange={onConnectionChange}
+          required
+          options={deployments.map((deployment) => ({
+            label: `${deployment.connectionName ?? deployment.feAddress ?? '未知连接'} · ${starRocksDeploymentStatusLabel(deployment.deploymentStatus)}`,
+            value: String(deployment.connectionId),
+          }))}
+        />
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold leading-5 text-red-800">
+          卸载会删除所选 StarRocks 连接上的对象「{selectedDeployment?.objectName ?? job?.jobName ?? ''}」，不会删除 RayFlow 内的部署作业。
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function StarRocksDeploymentDetailsModal({ job, onClose }: { job: StarRocksDeploymentJob | null; onClose: () => void }) {
+  const deployments = job?.deployments ?? [];
+
+  return (
+    <Modal
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      open={Boolean(job)}
+      showSubmit={false}
+      size="wide"
+      title={`部署详情${job?.jobName ? `：${job.jobName}` : ''}`}
+    >
+      {!deployments.length ? (
+        <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">该 StarRocks 部署作业还没有部署记录。</div>
+      ) : (
+        <div className="grid gap-3">
+          {deployments.map((deployment) => (
+            <div key={deployment.id ?? `${deployment.connectionId}-${deployment.objectName}`} className="rounded-xl border border-border-subtle bg-white p-4 shadow-sm">
+              <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                <div className="min-w-0">
+                  <div className="break-words text-sm font-bold text-slate-900">{deployment.connectionName ?? '未知连接'}</div>
+                  <div className="mt-1 break-all text-xs font-semibold text-slate-500">{deployment.feAddress ? `${deployment.feAddress}:${deployment.queryPort ?? 9030}` : '-'}</div>
+                </div>
+                <StarRocksDeploymentStatusBadge status={deployment.deploymentStatus} />
+              </div>
+              <div className="mt-3 grid gap-3 md:grid-cols-4">
+                <InfoTile label="对象名称" value={deployment.objectName ?? job?.jobName ?? '-'} />
+                <InfoTile label="部署时间" value={formatDateTime(deployment.deployedAt)} />
+                <InfoTile label="检测时间" value={formatDateTime(deployment.checkedAt)} />
+                <InfoTile label="更新时间" value={formatDateTime(deployment.updatedAt)} />
+              </div>
+              {deployment.lastError ? (
+                <div className="mt-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold leading-5 text-red-700">
+                  {deployment.lastError}
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function StarRocksDeploymentSummary({ deployments }: { deployments: StarRocksDeploymentRecord[] }) {
+  if (!deployments.length) {
+    return <span className="text-xs font-semibold text-slate-400">未部署</span>;
+  }
+  const visibleDeployments = deployments.slice(0, 2);
+  const extraCount = deployments.length - visibleDeployments.length;
+  return (
+    <div className="grid gap-1">
+      {visibleDeployments.map((deployment) => (
+        <div key={deployment.id ?? `${deployment.connectionId}-${deployment.objectName}`} className="min-w-0">
+          <StarRocksDeploymentStatusBadge status={deployment.deploymentStatus} />
+          <div className="mt-0.5 truncate text-[11px] font-semibold text-slate-400" title={deployment.feAddress}>
+            {deployment.connectionName ?? deployment.feAddress ?? '未知连接'}
+          </div>
+        </div>
+      ))}
+      {extraCount > 0 ? <div className="text-[11px] font-semibold text-slate-400">另有 {extraCount} 个部署</div> : null}
+    </div>
+  );
+}
+
+function StarRocksDeploymentStatusBadge({ status }: { status?: string }) {
+  const normalized = (status ?? '').toUpperCase();
+  const className = normalized === 'DEPLOYED'
+    ? 'border-blue-200 bg-blue-50 text-blue-700'
+    : normalized === 'FAILED'
+      ? 'border-red-200 bg-red-50 text-red-700'
+      : normalized === 'UNINSTALLED'
+        ? 'border-slate-200 bg-slate-50 text-slate-600'
+        : 'border-amber-200 bg-amber-50 text-amber-700';
+  return <span className={`inline-flex w-fit rounded-full border px-2 py-0.5 text-[11px] font-bold ${className}`}>{starRocksDeploymentStatusLabel(status)}</span>;
+}
+
+function StarRocksObjectTypeBadge({ type }: { type?: string }) {
+  const normalized = (type ?? '').toUpperCase();
+  const className = normalized === 'MATERIALIZED_VIEW'
+    ? 'border-purple-200 bg-purple-50 text-purple-700'
+    : normalized === 'TABLE'
+      ? 'border-blue-200 bg-blue-50 text-blue-700'
+      : normalized === 'VIEW'
+        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+        : 'border-slate-200 bg-slate-50 text-slate-600';
+  return <span className={`inline-flex w-fit rounded-full border px-2 py-0.5 text-[11px] font-bold ${className}`}>{starRocksObjectTypeLabel(type)}</span>;
+}
+
+function NativeSelectField({
+  label,
+  onValueChange,
+  options,
+  required,
+  value,
+}: {
+  label: string;
+  onValueChange: (value: string) => void;
+  options: Array<{ label: string; value: string }>;
+  required?: boolean;
+  value: string;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+        {label}
+        {required ? <span className="text-rose-500">*</span> : null}
+      </span>
+      <select className="h-10 w-full rounded-lg border border-border bg-white px-3 text-sm font-semibold text-slate-700 outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10" value={value} onChange={(event) => onValueChange(event.target.value)}>
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function InfoTile({ label, value }: { label: string; value?: string }) {
+  return (
+    <div className="min-w-0 rounded-lg border border-border-subtle bg-slate-50 px-3 py-2">
+      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="mt-1 break-all text-xs font-semibold text-slate-600">{value || '-'}</div>
+    </div>
+  );
+}
+
+function starRocksDeploymentStatusLabel(status?: string) {
+  const normalized = (status ?? '').toUpperCase();
+  if (normalized === 'DEPLOYED') return '已部署';
+  if (normalized === 'FAILED') return '失败';
+  if (normalized === 'UNINSTALLED') return '已卸载';
+  if (normalized === 'DRAFT') return '未部署';
+  return status || '未知';
+}
+
+function starRocksObjectTypeLabel(type?: string) {
+  const normalized = (type ?? '').toUpperCase();
+  if (normalized === 'MATERIALIZED_VIEW') return '物化视图';
+  if (normalized === 'TABLE') return '表';
+  if (normalized === 'VIEW') return '视图';
+  if (normalized === 'DDL') return 'DDL';
+  return type || '-';
+}
+
+function sqlPreview(sql?: string) {
+  return (sql ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('--'))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .slice(0, 120);
+}
+
+function formatDateTime(value?: string) {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('zh-CN', { hour12: false });
+}
