@@ -76,7 +76,6 @@ interface DevelopmentMainContentProps {
   onOpsPageSizeChange: (size: number) => void;
   onOpsPublish: (job: FlinkJobResponse) => void;
   onOpsRecoverRuntime: (job: FlinkJobResponse) => void;
-  onOpsRefresh: () => void;
   onOpsSavepoint: (job: FlinkJobResponse) => void;
   onOpsSortChange: (field: OpsSortField) => void;
   onOpsStatusFilterChange: (value: string) => void;
@@ -180,7 +179,6 @@ export function DevelopmentMainContent({
   onOpsPageSizeChange,
   onOpsPublish,
   onOpsRecoverRuntime,
-  onOpsRefresh,
   onOpsSavepoint,
   onOpsSortChange,
   onOpsStatusFilterChange,
@@ -386,7 +384,6 @@ export function DevelopmentMainContent({
     <main className="flex min-h-0 min-w-0 flex-1 flex-col">
       {viewMode === 'ops' ? (
         <JobOpsView
-          clusterList={clusterList}
           clusterNameById={clusterNameById}
           clusterAddressById={clusterAddressById}
           jobs={opsJobs}
@@ -413,7 +410,6 @@ export function DevelopmentMainContent({
           onRun={onRunJob}
           onPublish={onOpsPublish}
           onRecoverRuntime={onOpsRecoverRuntime}
-          onRefresh={onOpsRefresh}
           onSavepoint={onOpsSavepoint}
           onSortChange={onOpsSortChange}
           onPageChange={onOpsPageChange}

@@ -9,7 +9,6 @@ import com.rayflow.server.model.request.flink.FlinkJobExportRequest;
 import com.rayflow.server.model.request.flink.FlinkJobImportRequest;
 import com.rayflow.server.model.request.flink.FlinkJobVersionRequest;
 import com.rayflow.server.model.request.flink.SavepointRequest;
-import com.rayflow.server.model.request.flink.StreamParkMigrateRequest;
 import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
 import com.rayflow.server.model.response.flink.FlinkJobExecutionResponse;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
@@ -28,7 +27,6 @@ import com.rayflow.server.service.FlinkJobService;
 import com.rayflow.server.service.FlinkJobTransferService;
 import com.rayflow.server.service.FlinkJobRuntimeService;
 import com.rayflow.server.service.FlinkJobVersionService;
-import com.rayflow.server.service.StreamParkFlinkJobMigrationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -59,7 +57,6 @@ public class FlinkJobController {
     private final FlinkJobRuntimeService flinkJobRuntimeService;
     private final FlinkJobVersionService flinkJobVersionService;
     private final FlinkSavepointService flinkSavepointService;
-    private final StreamParkFlinkJobMigrationService streamParkFlinkJobMigrationService;
 
     @Operation(summary = "分页查询作业列表", operationId = "listFlinkJobs")
     @GetMapping("/jobs")
@@ -122,12 +119,6 @@ public class FlinkJobController {
     @PostMapping("/jobs:import")
     public R<FlinkJobImportResponse> importJobs(@Valid @RequestBody FlinkJobImportRequest request) {
         return R.ok(flinkJobTransferService.importJobs(request.getDocument()));
-    }
-
-    @Operation(summary = "从 StreamPark 迁移/同步作业", operationId = "migrateStreamParkJob")
-    @PostMapping("/jobs/migrate-streampark")
-    public R<FlinkJobResponse> migrateStreamPark(@Valid @RequestBody StreamParkMigrateRequest request) {
-        return R.ok(FlinkJobResponse.from(streamParkFlinkJobMigrationService.migrate(request.getJobName(), request.getClusterId())));
     }
 
     @Operation(summary = "启动作业", operationId = "startFlinkJob")

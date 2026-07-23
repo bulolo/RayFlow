@@ -4,14 +4,12 @@ import { useMemo, useState } from 'react';
 import { BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
-  type FlinkRuntimeResponse,
   useListNotificationChannels,
-  useMigrateStreamParkJob,
 } from '@/shared/api';
 import { TableEmpty, TablePagination, TableShell } from '@/components/data-display/table-shell';
 import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
 import { useAuthStore } from '@/stores/auth-store';
-import { Badge, Button, Tooltip, Modal, Field, SelectField } from '@/components/ui';
+import { Badge, Button, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
 import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel, runtimeModeLabel } from '@/shared/domain/job-labels';
 import type { ExtendedFlinkJob } from '@/types/extended';
@@ -19,7 +17,6 @@ import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { AlertCell, JobTags, K8sOpsSummary, RuntimeModeIcon, RuntimeResourceCell, actionButtonClass, actionTooltip, isLatestK8sImageBuilding, publishActionTooltip, splitJobTags } from '@/features/development/components/job-ops-view-cells';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
 import { formatBackendUtcDateTime } from '@/lib/date';
-import { toast } from 'sonner';
 
 export type OpsColumnFilterOption = ColumnFilterOption;
 
@@ -44,7 +41,6 @@ export function JobOpsView({
   onPageSizeChange,
   onPublish,
   onRecoverRuntime,
-  onRefresh,
   onRun,
   onSavepoint,
   onSortChange,
@@ -75,9 +71,7 @@ export function JobOpsView({
   typeFilterValue,
   modeFilterOptions,
   modeFilterValue,
-  clusterList = [],
 }: {
-  clusterList?: FlinkRuntimeResponse[];
   clusterNameById: Map<number | undefined, string | undefined>;
   clusterAddressById: Map<number | undefined, string | undefined>;
   jobs: ExtendedFlinkJob[];
@@ -98,7 +92,6 @@ export function JobOpsView({
   onPageSizeChange: (size: number) => void;
   onPublish: (job: FlinkJobResponse) => void;
   onRecoverRuntime: (job: FlinkJobResponse) => void;
-  onRefresh: () => void;
   onRun: (job: FlinkJobResponse) => void;
   onSavepoint: (job: FlinkJobResponse) => void;
   onSortChange: (field: OpsSortField) => void;
@@ -131,39 +124,10 @@ export function JobOpsView({
   modeFilterValue: string;
 }) {
   const hasToken = useAuthStore((state) => state.authenticated);
-  const [showMigrateModal, setShowMigrateModal] = useState(false);
-  const [migrateJobName, setMigrateJobName] = useState('');
-  const [migrateClusterId, setMigrateClusterId] = useState<number | undefined>(undefined);
   const [editingTagJobId, setEditingTagJobId] = useState<number | null>(null);
   const [actionMenuJobId, setActionMenuJobId] = useState<number | null>(null);
   const [tagDraft, setTagDraft] = useState('');
   const [savingTagJobId, setSavingTagJobId] = useState<number | null>(null);
-
-  const migrateMutation = useMigrateStreamParkJob({
-    mutation: {
-      onSuccess: (data) => {
-        toast.success(`作业 [${data.jobName}] 从 StreamPark 迁移/同步成功！`);
-        setShowMigrateModal(false);
-        setMigrateJobName('');
-        onRefresh();
-      },
-      onError: (error: unknown) => {
-        toast.error(error instanceof Error ? error.message : '迁移作业失败');
-      },
-    },
-  });
-
-  const handleMigrateSubmit = () => {
-    if (!migrateJobName.trim()) {
-      toast.error('请输入 StreamPark 作业名称');
-      return;
-    }
-    if (!migrateClusterId) {
-      toast.error('请选择目标 Flink 运行时');
-      return;
-    }
-    migrateMutation.mutate({ data: { jobName: migrateJobName.trim(), clusterId: migrateClusterId } });
-  };
 
   const startEditingTags = (job: FlinkJobResponse) => {
     if (!job.id) return;
@@ -193,16 +157,6 @@ export function JobOpsView({
       setSavingTagJobId(null);
     }
   };
-
-  const clusterOptions = useMemo(() => {
-    return [
-      { label: '使用默认或内置运行时', value: '' },
-      ...(clusterList ?? []).map((cluster) => ({
-        label: cluster.clusterName ?? '-',
-        value: String(cluster.id ?? ''),
-      })),
-    ];
-  }, [clusterList]);
 
   const channels = useListNotificationChannels({ isPager: 0 }, { query: { enabled: hasToken } });
   const channelMap = useMemo(() => {
@@ -259,15 +213,6 @@ export function JobOpsView({
               className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </label>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setShowMigrateModal(true)}
-            className="h-9 px-3 gap-1.5 font-semibold text-xs border border-border bg-white text-slate-700 hover:bg-slate-50 transition"
-          >
-            <Download className="h-3.5 w-3.5" />
-            StreamPark 迁移
-          </Button>
           <label className="relative w-full max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -797,38 +742,6 @@ export function JobOpsView({
           </div>
         </div>
       ) : null}
-      <Modal
-        open={showMigrateModal}
-        onOpenChange={setShowMigrateModal}
-        title="从 StreamPark 迁移/同步作业"
-        submitLabel={migrateMutation.isPending ? '迁移中...' : '确认迁移'}
-        onSubmit={handleMigrateSubmit}
-        disabled={migrateMutation.isPending}
-        submitDisabled={migrateMutation.isPending || !migrateJobName.trim() || !migrateClusterId}
-        bodyClassName="min-h-[320px]"
-      >
-        <div className="grid gap-4 py-2">
-          <Field
-            label="作业名称 (StreamPark)"
-            placeholder="请输入 StreamPark 上的作业名称"
-            value={migrateJobName}
-            onChange={(e) => setMigrateJobName(e.target.value)}
-            required
-            error={!migrateJobName.trim() ? '请输入 StreamPark 作业名称' : undefined}
-          />
-          <SelectField
-            label="目标 Flink 运行时"
-            value={migrateClusterId ? String(migrateClusterId) : ''}
-            onValueChange={(val) => setMigrateClusterId(val ? Number(val) : undefined)}
-            options={clusterOptions}
-            required
-            error={!migrateClusterId ? '请选择目标 Flink 运行时' : undefined}
-          />
-          <p className="text-xs text-slate-400 leading-normal">
-            注意：迁移将自动从 StreamPark 中提取该作业的 SQL 内容、主类、依赖配置、并行度、动态参数配置等，并在本系统同步新建或覆盖更新对应作业，引用的变量也会同步复制。
-          </p>
-        </div>
-      </Modal>
     </section>
   );
 }

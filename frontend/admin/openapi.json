@@ -14,7 +14,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:3001",
+      "url": "http://localhost:3000",
       "description": "Generated server url"
     }
   ],
@@ -8618,77 +8618,6 @@
         }
       }
     },
-    "/api/flink/jobs/migrate-streampark": {
-      "post": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "从 StreamPark 迁移/同步作业",
-        "operationId": "migrateStreamParkJob",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StreamParkMigrateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/flink/job-templates": {
       "get": {
         "tags": [
@@ -16561,21 +16490,6 @@
           "jobGroup": {
             "maxLength": 128,
             "minLength": 0,
-            "type": "string"
-          },
-          "clusterId": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "StreamParkMigrateRequest": {
-        "required": [
-          "jobName"
-        ],
-        "type": "object",
-        "properties": {
-          "jobName": {
             "type": "string"
           },
           "clusterId": {

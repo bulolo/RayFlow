@@ -698,7 +698,6 @@ export function DevelopmentWorkspace({
           }}
           onOpsPublish={handlePublishJob}
           onOpsRecoverRuntime={handleRecoverRuntimeJob}
-          onOpsRefresh={() => void handleRefreshJobs()}
           onOpsSavepoint={openJobSavepoint}
           onOpsSortChange={handleOpsSortChange}
           onOpsStatusFilterChange={handleOpsFilterChange}

@@ -1214,11 +1214,6 @@ export interface FlinkJobCopyRequest {
   clusterId?: number;
 }
 
-export interface StreamParkMigrateRequest {
-  jobName: string;
-  clusterId?: number;
-}
-
 export interface FlinkJarResourceResponse {
   id?: number;
   resourceName?: string;
@@ -2986,14 +2981,6 @@ export type RetryFlinkJobVersionImageBuild404 = { [key: string]: unknown };
 export type RetryFlinkJobVersionImageBuild405 = { [key: string]: unknown };
 
 export type RetryFlinkJobVersionImageBuild500 = { [key: string]: unknown };
-
-export type MigrateStreamParkJob400 = { [key: string]: unknown };
-
-export type MigrateStreamParkJob404 = { [key: string]: unknown };
-
-export type MigrateStreamParkJob405 = { [key: string]: unknown };
-
-export type MigrateStreamParkJob500 = { [key: string]: unknown };
 
 export type ListFlinkJobTemplatesParams = {
 isPager?: number;
