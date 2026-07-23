@@ -33,6 +33,7 @@
 
 - `pnpm lint`
 - `pnpm typecheck`
+- `pnpm arch-check`
 - `pnpm check`
 
 Any new architectural refactor should keep all three green.

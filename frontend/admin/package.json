@@ -7,11 +7,12 @@
     "dev": "next dev --webpack -p 8001 -H 0.0.0.0",
     "build": "next build --webpack",
     "start": "next start -p 8001",
+    "arch-check": "node scripts/arch-check.mjs",
     "lint": "eslint .",
     "format": "eslint . --fix",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "check": "pnpm arch-check && pnpm lint && pnpm typecheck && pnpm test",
     "gen-sdk": "cd ../.. && make gen-sdk"
   },
   "devDependencies": {
