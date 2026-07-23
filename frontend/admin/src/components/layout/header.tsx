@@ -40,8 +40,8 @@ import { cn } from '@/lib/utils';
 import { formatBackendUtcDateTime } from '@/lib/date';
 import { switchTenant } from '@/shared/tenant/switch-tenant';
 import { Button, Tooltip } from '@/components/ui';
-import { PlatformBrandMark } from '@/features/platform/components/platform-brand-mark';
-import { usePlatformBranding } from '@/features/platform/components/platform-branding-provider';
+import { PlatformBrandMark } from '@/shared/platform/brand-mark';
+import { usePlatformBranding } from '@/shared/platform/branding-provider';
 
 const navItems = [
   { label: '总览', path: '/', icon: Gauge },

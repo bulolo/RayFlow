@@ -13,8 +13,8 @@ import {
   platformSettingsQueryKey,
   writeCachedPlatformSettings,
   updatePlatformSettings,
-} from '../lib/platform-settings';
-import { PlatformBrandMark } from './platform-brand-mark';
+} from '@/shared/platform/platform-settings';
+import { PlatformBrandMark } from '@/shared/platform/brand-mark';
 import { getErrorMessage } from '@/lib/error-message';
 import { Button, Field, SectionCard, SectionHeader, SectionRow, Toggle } from '@/components/ui';
 

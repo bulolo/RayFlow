@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { toast, Toaster } from 'sonner';
 import { ApiError } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
-import { PlatformBrandingProvider } from '@/features/platform/components/platform-branding-provider';
+import { PlatformBrandingProvider } from '@/shared/platform/branding-provider';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(

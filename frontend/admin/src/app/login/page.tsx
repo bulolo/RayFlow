@@ -8,8 +8,8 @@ import { Button } from '@/components/ui';
 import { useLogin } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { safeLoginRedirect } from '@/shared/auth/redirect';
-import { PlatformBrandMark } from '@/features/platform/components/platform-brand-mark';
-import { usePlatformBranding } from '@/features/platform/components/platform-branding-provider';
+import { PlatformBrandMark } from '@/shared/platform/brand-mark';
+import { usePlatformBranding } from '@/shared/platform/branding-provider';
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');

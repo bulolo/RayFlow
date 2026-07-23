@@ -4,12 +4,38 @@ import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Activity, Cable, ListTree, Pause, Pencil, Play, RefreshCw, Rocket, RotateCcw, Search, Trash2, Unplug } from 'lucide-react';
-import { customFetch } from '@/shared/api';
 import { Button, ConfirmModal, Field, Modal, SelectField, Textarea } from '@/components/ui';
 import { TablePagination } from '@/components/data-display/table-shell';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
+import {
+  checkDebeziumConnector,
+  createDebeziumConnector,
+  createDebeziumJob,
+  debeziumConnectorQueryKey,
+  debeziumJobQueryKey,
+  deleteDebeziumConnector,
+  deleteDebeziumJob,
+  deployDebeziumJob,
+  listDebeziumConnectors,
+  listDebeziumJobs,
+  listDebeziumRemoteConnectors,
+  operateDebeziumRemoteConnector,
+  restartDebeziumRemoteConnectorTask,
+  syncAllDebeziumJobDeploymentStatus,
+  syncDebeziumJobDeploymentStatus,
+  uninstallDebeziumJobDeployment,
+  updateDebeziumConnector,
+  updateDebeziumJob,
+} from '@/features/resource-center/api/debezium-connectors';
+import {
+  deployableConnectors,
+  deploymentsForConnector,
+  findAssociatedJob,
+  uninstallableDeployments,
+  uninstallableDeploymentsForConnector,
+} from '@/features/resource-center/lib/debezium-connectors';
 import {
   type DebeziumCdcJobFormState,
   type DebeziumConnectorFormState,
@@ -22,58 +48,17 @@ import {
   validateJsonObject,
 } from '@/features/resource-center/lib/resource-center-forms';
 import { formatDateTime } from '@/features/resource-center/lib/resource-format';
+import type {
+  DebeziumCdcJob,
+  DebeziumCdcJobDeployment,
+  DebeziumConnector,
+  DebeziumRemoteConnector,
+  DebeziumRemoteConnectorAction,
+  DebeziumRemoteConnectorTask,
+} from '@/features/resource-center/types/debezium-connectors';
 import { getErrorMessage } from '@/lib/error-message';
 import { toast } from 'sonner';
 
-type PageResponse<T> = {
-  list?: T[];
-};
-
-type DebeziumConnector = DebeziumConnectorFormState & {
-  id?: number;
-  createdAt?: string;
-  updatedAt?: string;
-};
-
-type DebeziumCdcJob = DebeziumCdcJobFormState & {
-  id?: number;
-  deployments?: DebeziumCdcJobDeployment[];
-  createdAt?: string;
-  updatedAt?: string;
-};
-
-type DebeziumCdcJobDeployment = {
-  id?: number;
-  jobId?: number;
-  connectorId?: number;
-  connectorName?: string;
-  connectUrl?: string;
-  remoteName?: string;
-  deploymentStatus?: string;
-  remoteState?: string;
-  lastError?: string;
-  deployedAt?: string;
-  updatedAt?: string;
-};
-
-type DebeziumRemoteConnector = {
-  name?: string;
-  connectorClass?: string;
-  type?: string;
-  state?: string;
-  workerId?: string;
-  tasks?: DebeziumRemoteConnectorTask[];
-};
-
-type DebeziumRemoteConnectorTask = {
-  id?: number;
-  state?: string;
-  workerId?: string;
-  trace?: string;
-};
-
-const connectorQueryKey = ['debezium-connectors'];
-const jobQueryKey = ['debezium-cdc-jobs'];
 const debeziumConnectorTypeOptions = [
   { label: 'MySQL', value: 'mysql', connectorClass: 'io.debezium.connector.mysql.MySqlConnector' },
   { label: 'SQL Server', value: 'sqlserver', connectorClass: 'io.debezium.connector.sqlserver.SqlServerConnector' },
@@ -83,96 +68,22 @@ const debeziumConnectorTypeOptions = [
   { label: '自定义', value: 'custom', connectorClass: '' },
 ];
 
-function listConnectors() {
-  return customFetch<PageResponse<DebeziumConnector>>('/api/debezium/connectors?isPager=0&page=1&size=500');
-}
-
-function listJobs() {
-  return customFetch<PageResponse<DebeziumCdcJob>>('/api/debezium/jobs?isPager=0&page=1&size=500');
-}
-
-function listRemoteConnectors(connectorId: number) {
-  return customFetch<DebeziumRemoteConnector[]>(`/api/debezium/connectors/${connectorId}/remote-connectors`);
-}
-
-function operateRemoteConnector({ action, connectorId, name }: { action: 'pause' | 'resume' | 'restart' | 'delete'; connectorId: number; name: string }) {
-  const encodedName = encodeURIComponent(name);
-  if (action === 'delete') {
-    return customFetch<boolean>(`/api/debezium/connectors/${connectorId}/remote-connectors/${encodedName}`, { method: 'DELETE' });
-  }
-  return customFetch<boolean>(`/api/debezium/connectors/${connectorId}/remote-connectors/${encodedName}:${action}`, { method: 'POST' });
-}
-
-function restartRemoteConnectorTask({ connectorId, name, taskId }: { connectorId: number; name: string; taskId: number }) {
-  return customFetch<boolean>(`/api/debezium/connectors/${connectorId}/remote-connectors/${encodeURIComponent(name)}/tasks/${taskId}:restart`, { method: 'POST' });
-}
-
-function syncJobDeploymentStatus(jobId: number) {
-  return customFetch<DebeziumCdcJob>(`/api/debezium/jobs/${jobId}:sync-deployment-status`, { method: 'POST' });
-}
-
-function syncAllJobDeploymentStatus() {
-  return customFetch<PageResponse<DebeziumCdcJob>>('/api/debezium/jobs/sync-deployment-status', { method: 'POST' });
-}
-
-function uninstallJobDeployment({ jobId, connectorId }: { jobId: number; connectorId: number }) {
-  return customFetch<boolean>(`/api/debezium/jobs/${jobId}:uninstall?connectorId=${connectorId}`, { method: 'POST' });
-}
-
-function uninstallableDeployments(job: DebeziumCdcJob | null) {
-  return (job?.deployments ?? []).filter((deployment): deployment is DebeziumCdcJobDeployment & { connectorId: number } => (
-    Boolean(deployment.connectorId) && (deployment.deploymentStatus ?? '').toUpperCase() !== 'UNINSTALLED'
-  ));
-}
-
-function activeDeployments(job: DebeziumCdcJob | null) {
-  return (job?.deployments ?? []).filter((deployment) => {
-    const status = (deployment.deploymentStatus ?? '').toUpperCase();
-    return status === 'DEPLOYED';
-  });
-}
-
-function deploymentsForConnector(job: DebeziumCdcJob | null, connectorId?: number) {
-  if (!connectorId) return job?.deployments ?? [];
-  return (job?.deployments ?? []).filter((deployment) => deployment.connectorId === connectorId);
-}
-
-function uninstallableDeploymentsForConnector(job: DebeziumCdcJob | null, connectorId?: number) {
-  return deploymentsForConnector(job, connectorId).filter((deployment): deployment is DebeziumCdcJobDeployment & { connectorId: number } => (
-    Boolean(deployment.connectorId) && (deployment.deploymentStatus ?? '').toUpperCase() !== 'UNINSTALLED'
-  ));
-}
-
-function deployableConnectors(job: DebeziumCdcJob | null, connectors: DebeziumConnector[]) {
-  const deployedConnectorIds = new Set(activeDeployments(job).map((deployment) => deployment.connectorId).filter(Boolean));
-  return connectors.filter((connector) => connector.id && !deployedConnectorIds.has(connector.id));
-}
-
-function findAssociatedJob(connectorId: number | undefined, remoteName: string | undefined, jobs: DebeziumCdcJob[]) {
-  if (!connectorId || !remoteName) {
-    return undefined;
-  }
-  return jobs.find((job) => (job.deployments ?? []).some((deployment) => (
-    deployment.connectorId === connectorId && (deployment.remoteName ?? job.jobName) === remoteName
-  )));
-}
-
 export function DebeziumConnectorsPanel() {
-  const connectors = useQuery({ queryKey: connectorQueryKey, queryFn: listConnectors, refetchOnMount: 'always' });
-  const jobs = useQuery({ queryKey: jobQueryKey, queryFn: listJobs, refetchOnMount: 'always' });
-  const createConnector = useMutation({ mutationFn: (data: DebeziumConnectorFormState) => customFetch('/api/debezium/connectors', { method: 'POST', body: JSON.stringify(data) }) });
-  const updateConnector = useMutation({ mutationFn: ({ id, data }: { id: number; data: DebeziumConnectorFormState }) => customFetch(`/api/debezium/connectors/${id}`, { method: 'PUT', body: JSON.stringify(data) }) });
-  const deleteConnector = useMutation({ mutationFn: (id: number) => customFetch(`/api/debezium/connectors/${id}`, { method: 'DELETE' }) });
-  const checkConnector = useMutation({ mutationFn: (id: number) => customFetch<boolean>(`/api/debezium/connectors/${id}:check`, { method: 'POST' }) });
-  const createJob = useMutation({ mutationFn: (data: DebeziumCdcJobFormState) => customFetch('/api/debezium/jobs', { method: 'POST', body: JSON.stringify(data) }) });
-  const updateJob = useMutation({ mutationFn: ({ id, data }: { id: number; data: DebeziumCdcJobFormState }) => customFetch(`/api/debezium/jobs/${id}`, { method: 'PUT', body: JSON.stringify(data) }) });
-  const deleteJob = useMutation({ mutationFn: (id: number) => customFetch(`/api/debezium/jobs/${id}`, { method: 'DELETE' }) });
-  const deployJob = useMutation({ mutationFn: ({ jobId, connectorId }: { jobId: number; connectorId: number }) => customFetch<boolean>(`/api/debezium/jobs/${jobId}:deploy?connectorId=${connectorId}`, { method: 'POST' }) });
-  const uninstallJob = useMutation({ mutationFn: uninstallJobDeployment });
-  const syncJobStatus = useMutation({ mutationFn: syncJobDeploymentStatus });
-  const syncAllJobStatus = useMutation({ mutationFn: syncAllJobDeploymentStatus });
-  const remoteConnectorAction = useMutation({ mutationFn: operateRemoteConnector });
-  const remoteTaskRestart = useMutation({ mutationFn: restartRemoteConnectorTask });
+  const connectors = useQuery({ queryKey: debeziumConnectorQueryKey, queryFn: listDebeziumConnectors, refetchOnMount: 'always' });
+  const jobs = useQuery({ queryKey: debeziumJobQueryKey, queryFn: listDebeziumJobs, refetchOnMount: 'always' });
+  const createConnector = useMutation({ mutationFn: createDebeziumConnector });
+  const updateConnector = useMutation({ mutationFn: updateDebeziumConnector });
+  const deleteConnector = useMutation({ mutationFn: deleteDebeziumConnector });
+  const checkConnector = useMutation({ mutationFn: checkDebeziumConnector });
+  const createJob = useMutation({ mutationFn: createDebeziumJob });
+  const updateJob = useMutation({ mutationFn: updateDebeziumJob });
+  const deleteJob = useMutation({ mutationFn: deleteDebeziumJob });
+  const deployJob = useMutation({ mutationFn: deployDebeziumJob });
+  const uninstallJob = useMutation({ mutationFn: uninstallDebeziumJobDeployment });
+  const syncJobStatus = useMutation({ mutationFn: syncDebeziumJobDeploymentStatus });
+  const syncAllJobStatus = useMutation({ mutationFn: syncAllDebeziumJobDeploymentStatus });
+  const remoteConnectorAction = useMutation({ mutationFn: operateDebeziumRemoteConnector });
+  const remoteTaskRestart = useMutation({ mutationFn: restartDebeziumRemoteConnectorTask });
   const connectorRows = useMemo(() => connectors.data?.list ?? [], [connectors.data?.list]);
   const jobRows = useMemo(() => jobs.data?.list ?? [], [jobs.data?.list]);
   const [connectorKeyword, setConnectorKeyword] = useState('');
@@ -197,7 +108,7 @@ export function DebeziumConnectorsPanel() {
   const [detailTab, setDetailTab] = useState<'remote' | 'jobs'>('remote');
   const remoteConnectors = useQuery({
     queryKey: ['debezium-remote-connectors', viewingRemoteConnector?.id],
-    queryFn: () => listRemoteConnectors(viewingRemoteConnector?.id ?? 0),
+    queryFn: () => listDebeziumRemoteConnectors(viewingRemoteConnector?.id ?? 0),
     enabled: Boolean(viewingRemoteConnector?.id),
   });
   const saving =
@@ -455,7 +366,7 @@ export function DebeziumConnectorsPanel() {
     }
   }
 
-  async function handleRemoteConnectorAction(action: 'pause' | 'resume' | 'restart' | 'delete', name?: string) {
+  async function handleRemoteConnectorAction(action: DebeziumRemoteConnectorAction, name?: string) {
     const connectorId = viewingRemoteConnector?.id;
     if (!connectorId || !name) return;
     const actionLabel = remoteActionLabel(action);
