@@ -19,17 +19,13 @@ import {
   useUpdateFlinkJob,
 } from '@/shared/api';
 import { Tooltip } from '@/components/ui';
-import {
-  DevelopmentContextMenus,
-  DevelopmentJobSidebar,
-  JobTransferModals,
-  DevelopmentMainContent,
-  DevelopmentModals,
-  LeftPanelTabs,
-  type DevelopmentViewMode,
-  type LeftPanelTab,
-  VariablesPanel,
-} from '@/features/development/components';
+import { DevelopmentContextMenus } from '@/features/development/components/development-context-menus';
+import { DevelopmentJobSidebar } from '@/features/development/components/development-job-sidebar';
+import { DevelopmentMainContent } from '@/features/development/components/development-main-content';
+import { DevelopmentModals } from '@/features/development/components/development-modals';
+import { JobTransferModals } from '@/features/development/components/job-transfer-modals';
+import { LeftPanelTabs, type LeftPanelTab } from '@/features/development/components/panel-rails';
+import { VariablesPanel } from '@/features/development/components/variables-panel';
 import { emptyJobForm, extractSqlSchema, formFromJob } from '@/features/development/lib/job-forms';
 import { isRuntimeAvailableForExecutionMode } from '@/features/development/lib/execution-mode';
 import {
@@ -40,19 +36,18 @@ import {
   normalizeGroupPath,
   normalizeJobs,
 } from '@/features/development/lib/job-groups';
-import {
-  useRuntimeIndex,
-  useDevelopmentJobActions,
-  useDevelopmentJobTransfer,
-  useDevelopmentJobGroups,
-  useDevelopmentLayoutState,
-  useDevelopmentOpsState,
-  useDevelopmentDraftOutput,
-  useDevelopmentSqlPreview,
-  useDevelopmentVariables,
-  useJobAutoRefresh,
-  useDevelopmentSqlValidation,
-} from '@/features/development/hooks';
+import { useDevelopmentDraftOutput } from '@/features/development/hooks/use-development-draft-output';
+import { useDevelopmentJobActions } from '@/features/development/hooks/use-development-job-actions';
+import { useDevelopmentJobGroups } from '@/features/development/hooks/use-development-job-groups';
+import { useDevelopmentJobTransfer } from '@/features/development/hooks/use-development-job-transfer';
+import { useDevelopmentLayoutState } from '@/features/development/hooks/use-development-layout-state';
+import { useDevelopmentOpsState } from '@/features/development/hooks/use-development-ops-state';
+import { useDevelopmentSqlPreview } from '@/features/development/hooks/use-development-sql-preview';
+import { useDevelopmentSqlValidation } from '@/features/development/hooks/use-development-sql-validation';
+import { useDevelopmentVariables } from '@/features/development/hooks/use-development-variables';
+import { useJobAutoRefresh } from '@/features/development/hooks/use-job-auto-refresh';
+import { useRuntimeIndex } from '@/features/development/hooks/use-runtime-index';
+import type { DevelopmentViewMode } from '@/features/development/lib/view-mode';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { getErrorMessage } from '@/lib/error-message';

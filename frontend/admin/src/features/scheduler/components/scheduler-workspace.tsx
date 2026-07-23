@@ -19,24 +19,17 @@ import {
   useUpdateSchedulerWorkflowDefinition,
 } from '@/shared/api';
 import { toAtomicJob, toDefinitionRequest, toEdge, toNode, toWorkflowFromDefinition } from '@/features/scheduler/api-adapters';
-import {
-  CreateWorkflowModal,
-  DeleteWorkflowModal,
-  HistoryVersionsModal,
-  NodeConfigModal,
-  SaveVersionModal,
-  ScheduleConfigModal,
-  SchedulerExecutionLogsModal,
-  WorkflowDesignerView,
-  WorkflowListView,
-} from '@/features/scheduler/components';
-import {
-  useSchedulerDesignerState,
-  useSchedulerExecutionPolling,
-  useSchedulerExecutionLogsState,
-  useSchedulerVersionState,
-  useSchedulerWorkflowState,
-} from '@/features/scheduler/hooks';
+import { CreateWorkflowModal, NodeConfigModal, ScheduleConfigModal } from '@/features/scheduler/components/scheduler-config-modals';
+import { SchedulerExecutionLogsModal } from '@/features/scheduler/components/scheduler-execution-logs-modal';
+import { DeleteWorkflowModal } from '@/features/scheduler/components/scheduler-feedback';
+import { HistoryVersionsModal, SaveVersionModal } from '@/features/scheduler/components/scheduler-history-modals';
+import { WorkflowDesignerView } from '@/features/scheduler/components/scheduler-workflow-designer-view';
+import { WorkflowListView } from '@/features/scheduler/components/scheduler-workflow-list-view';
+import { useSchedulerDesignerState } from '@/features/scheduler/hooks/use-scheduler-designer-state';
+import { useSchedulerExecutionLogsState } from '@/features/scheduler/hooks/use-scheduler-execution-logs-state';
+import { useSchedulerExecutionPolling } from '@/features/scheduler/hooks/use-scheduler-execution-polling';
+import { useSchedulerVersionState } from '@/features/scheduler/hooks/use-scheduler-version-state';
+import { useSchedulerWorkflowState } from '@/features/scheduler/hooks/use-scheduler-workflow-state';
 import type { Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import { formatBackendUtcDuration } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error-message';

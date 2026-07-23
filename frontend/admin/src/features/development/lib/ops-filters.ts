@@ -1,10 +1,9 @@
 import { jobTypeLabel } from '@/features/development/lib/job-labels';
-import type {
-  OpsK8sStatusFilter,
-  OpsModeFilter,
-  OpsStatusFilter,
-  OpsTypeFilter,
-} from '@/features/development/hooks';
+
+export type OpsStatusFilter = 'all' | 'running' | 'abnormal' | 'created' | 'canceled' | 'finished';
+export type OpsK8sStatusFilter = 'all' | 'running' | 'deploying' | 'abnormal' | 'finished' | 'canceled' | 'suspended' | 'not_running' | 'non_k8s';
+export type OpsTypeFilter = 'all' | 'SQL' | 'JAR' | 'PYTHON';
+export type OpsModeFilter = 'all' | 'STREAMING' | 'BATCH';
 
 export const opsStatusFilters: OpsStatusFilter[] = ['all', 'running', 'abnormal', 'created', 'canceled', 'finished'];
 export const opsK8sStatusFilters: OpsK8sStatusFilter[] = ['all', 'running', 'deploying', 'abnormal', 'finished', 'canceled', 'suspended', 'not_running', 'non_k8s'];

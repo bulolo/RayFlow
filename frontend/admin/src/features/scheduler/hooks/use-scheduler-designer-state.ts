@@ -2,6 +2,7 @@
 
 import { useState, type RefObject } from 'react';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
+import { formatSchedulerTime } from '@/features/scheduler/lib/runtime';
 import { WORKFLOW_ALERT_EVENTS } from '@/features/scheduler/types';
 import type { VersionSnapshot, Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import { edgeStrategyLabel, nextEdgeStrategy, wouldCauseCycle } from '@/features/scheduler/utils';
@@ -18,10 +19,6 @@ interface UseSchedulerDesignerStateOptions {
   channelsList: NotificationChannel[];
   selectedWorkflow: Workflow | null;
   showToast: (message: string) => void;
-}
-
-function formatTime() {
-  return new Date().toTimeString().split(' ')[0];
 }
 
 function alertRuleLabel(rule?: string) {
@@ -179,17 +176,17 @@ export function useSchedulerDesignerState({
     const activeVariables = selectedWorkflow.variables ?? [];
     const status = execution?.status ?? 'UNKNOWN';
 
-    setRunLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] 工作流 "${selectedWorkflow.name}" 已提交到后端调度执行器。`]);
-    setRunLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] 执行实例: ${execution?.id ?? '-'} | 状态: ${status} | 触发方式: ${execution?.triggerType ?? 'MANUAL'}`]);
-    setRunLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] 全局策略 - 拓扑模式: ${selectedWorkflow.executionMode === 'TOPOLOGY' ? '拓扑依赖执行' : '单队列强串行'} | 失败控制: ${selectedWorkflow.failureStrategy === 'BLOCK_ALL' ? '失败阻断' : '忽略失败继续'}`]);
+    setRunLogs((prev) => [...prev, `[${formatSchedulerTime()}] [SYSTEM] 工作流 "${selectedWorkflow.name}" 已提交到后端调度执行器。`]);
+    setRunLogs((prev) => [...prev, `[${formatSchedulerTime()}] [SYSTEM] 执行实例: ${execution?.id ?? '-'} | 状态: ${status} | 触发方式: ${execution?.triggerType ?? 'MANUAL'}`]);
+    setRunLogs((prev) => [...prev, `[${formatSchedulerTime()}] [SYSTEM] 全局策略 - 拓扑模式: ${selectedWorkflow.executionMode === 'TOPOLOGY' ? '拓扑依赖执行' : '单队列强串行'} | 失败控制: ${selectedWorkflow.failureStrategy === 'BLOCK_ALL' ? '失败阻断' : '忽略失败继续'}`]);
 
     if (activeVariables.length > 0) {
-      setRunLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] [VARIABLES] 本次运行携带 ${activeVariables.length} 个工作流变量。`]);
+      setRunLogs((prev) => [...prev, `[${formatSchedulerTime()}] [SYSTEM] [VARIABLES] 本次运行携带 ${activeVariables.length} 个工作流变量。`]);
     }
 
     if (selectedWorkflow.alertChannelId) {
       const channel = channelsList.find((item) => item.id === selectedWorkflow.alertChannelId);
-      setRunLogs((prev) => [...prev, `[${formatTime()}] [SYSTEM] [ALARM] 工作流告警: ${channel?.name ?? selectedWorkflow.alertChannelId} | 策略: ${alertRuleLabel(selectedWorkflow.alertRule)}`]);
+      setRunLogs((prev) => [...prev, `[${formatSchedulerTime()}] [SYSTEM] [ALARM] 工作流告警: ${channel?.name ?? selectedWorkflow.alertChannelId} | 策略: ${alertRuleLabel(selectedWorkflow.alertRule)}`]);
     }
   };
 
