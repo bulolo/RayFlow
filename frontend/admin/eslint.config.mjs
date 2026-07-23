@@ -29,6 +29,14 @@ export default defineConfig([
             group: ['@/lib/sdk/*'],
             message: 'Import generated SDK through @/shared/api so regeneration stays isolated.',
           },
+          {
+            group: [
+              '@/features/development/lib/job-labels',
+              '@/features/resource-center/lib/flink-jar-usage',
+              '@/features/resource-center/lib/resource-format',
+            ],
+            message: 'Use shared/domain for cross-feature domain labels and formatters.',
+          },
         ],
       }],
     },
