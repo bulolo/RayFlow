@@ -17,7 +17,7 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
     private static final int SETTINGS_ID = 1;
     private static final String DEFAULT_PLATFORM_NAME = "RayFlow";
     private static final String DEFAULT_PLATFORM_TAGLINE = "数据开发治理平台";
-    private static final String DEFAULT_BUILDKIT_IMAGE = "192.168.103.162:8088/rayflow/buildkit:buildx-stable-1";
+    private static final String DEFAULT_BUILDKIT_IMAGE = "moby/buildkit:buildx-stable-1";
 
     private final TenantAccessService tenantAccessService;
 

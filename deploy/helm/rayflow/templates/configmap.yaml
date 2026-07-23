@@ -1,0 +1,185 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "rayflow.fullname" . }}-config
+  labels:
+    {{- include "rayflow.labels" . | nindent 4 }}
+data:
+  SPRING_PROFILES_ACTIVE: "prod"
+  RAYFLOW_EDITION: {{ .Values.edition | quote }}
+  RAYFLOW_LICENSE_KEY: {{ .Values.licenseKey | quote }}
+  RAYFLOW_TIMEZONE: {{ .Values.global.timezone | quote }}
+  RAYFLOW_CORS_ALLOWED_ORIGINS: {{ default "" .Values.backend.env.RAYFLOW_CORS_ALLOWED_ORIGINS | quote }}
+  RAYFLOW_DB_HOST: {{ include "rayflow.postgresHost" . | quote }}
+  RAYFLOW_DB_PORT: {{ default .Values.postgresql.service.port .Values.backend.env.RAYFLOW_DB_PORT | quote }}
+  RAYFLOW_DB_NAME: {{ default .Values.postgresql.auth.database .Values.backend.env.RAYFLOW_DB_NAME | quote }}
+  RAYFLOW_DB_USER: {{ default .Values.postgresql.auth.username .Values.backend.env.RAYFLOW_DB_USER | quote }}
+  RAYFLOW_REDIS_HOST: {{ include "rayflow.redisHost" . | quote }}
+  RAYFLOW_REDIS_PORT: {{ default .Values.redis.service.port .Values.backend.env.RAYFLOW_REDIS_PORT | quote }}
+  RAYFLOW_WORKER_URL: {{ ternary (include "rayflow.workerUrl" .) (default "" .Values.backend.env.RAYFLOW_WORKER_URL) .Values.worker.enabled | quote }}
+  RAYFLOW_ARTIFACT_S3_ENDPOINT: {{ include "rayflow.rustfsEndpoint" . | quote }}
+  RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT: {{ include "rayflow.rustfsK8sEndpoint" . | quote }}
+  RAYFLOW_ARTIFACT_S3_BUCKET: {{ .Values.artifact.s3.bucket | quote }}
+  RAYFLOW_LAKE_S3_BUCKET: {{ .Values.artifact.s3.lakeBucket | quote }}
+  RAYFLOW_ARTIFACT_S3_REGION: {{ .Values.artifact.s3.region | quote }}
+  RAYFLOW_ARTIFACT_S3_PATH_STYLE: {{ .Values.artifact.s3.pathStyle | quote }}
+  RAYFLOW_BUILTIN_FLINK_REST_URL: {{ include "rayflow.flinkRestUrl" . | quote }}
+  RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL: {{ include "rayflow.flinkSqlGatewayUrl" . | quote }}
+  RAYFLOW_BUILTIN_FLINK_VERSION: {{ .Values.runtime.flinkVersion | quote }}
+  RAYFLOW_BUILTIN_FLINK_IMAGE: {{ include "rayflow.image" (dict "registry" .Values.flink.image.registry "repository" .Values.flink.image.repository "tag" .Values.flink.image.tag) | quote }}
+  RAYFLOW_FLINK_VERSION: {{ .Values.runtime.flinkVersion | quote }}
+  RAYFLOW_PAIMON_VERSION: {{ .Values.runtime.paimonVersion | quote }}
+  RAYFLOW_FLINK_CDC_VERSION: {{ .Values.runtime.flinkCdcVersion | quote }}
+  RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION: {{ .Values.runtime.flinkKafkaConnectorVersion | quote }}
+  RAYFLOW_MYSQL_DRIVER_VERSION: {{ .Values.runtime.mysqlDriverVersion | quote }}
+  RAYFLOW_FLINK_HADOOP_SHADED_VERSION: {{ .Values.runtime.flinkHadoopShadedVersion | quote }}
+  RAYFLOW_IMAGE_BUILDKIT_IMAGE: {{ .Values.worker.buildkitImage | quote }}
+  RAYFLOW_IMAGE_BUILD_PROXY: {{ .Values.worker.buildProxy | quote }}
+  RAYFLOW_IMAGE_BUILD_TIMEOUT_SECONDS: {{ default "900" .Values.backend.env.RAYFLOW_IMAGE_BUILD_TIMEOUT_SECONDS | quote }}
+  RAYFLOW_FLINK_K8S_FINISHED_RETENTION_SECONDS: {{ default "300" .Values.backend.env.RAYFLOW_FLINK_K8S_FINISHED_RETENTION_SECONDS | quote }}
+  RAYFLOW_FLINK_K8S_FAILED_RETENTION_SECONDS: {{ default "300" .Values.backend.env.RAYFLOW_FLINK_K8S_FAILED_RETENTION_SECONDS | quote }}
+  RAYFLOW_FLINK_K8S_CANCELED_RETENTION_SECONDS: {{ default "60" .Values.backend.env.RAYFLOW_FLINK_K8S_CANCELED_RETENTION_SECONDS | quote }}
+  {{- $reservedBackendEnv := list
+    "SPRING_PROFILES_ACTIVE"
+    "RAYFLOW_EDITION"
+    "RAYFLOW_LICENSE_KEY"
+    "RAYFLOW_TIMEZONE"
+    "RAYFLOW_CORS_ALLOWED_ORIGINS"
+    "RAYFLOW_DB_HOST"
+    "RAYFLOW_DB_PORT"
+    "RAYFLOW_DB_NAME"
+    "RAYFLOW_DB_USER"
+    "RAYFLOW_REDIS_HOST"
+    "RAYFLOW_REDIS_PORT"
+    "RAYFLOW_WORKER_URL"
+    "RAYFLOW_ARTIFACT_S3_ENDPOINT"
+    "RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT"
+    "RAYFLOW_ARTIFACT_S3_BUCKET"
+    "RAYFLOW_LAKE_S3_BUCKET"
+    "RAYFLOW_ARTIFACT_S3_REGION"
+    "RAYFLOW_ARTIFACT_S3_PATH_STYLE"
+    "RAYFLOW_BUILTIN_FLINK_REST_URL"
+    "RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL"
+    "RAYFLOW_BUILTIN_FLINK_VERSION"
+    "RAYFLOW_BUILTIN_FLINK_IMAGE"
+    "RAYFLOW_FLINK_VERSION"
+    "RAYFLOW_PAIMON_VERSION"
+    "RAYFLOW_FLINK_CDC_VERSION"
+    "RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION"
+    "RAYFLOW_MYSQL_DRIVER_VERSION"
+    "RAYFLOW_FLINK_HADOOP_SHADED_VERSION"
+    "RAYFLOW_IMAGE_BUILDKIT_IMAGE"
+    "RAYFLOW_IMAGE_BUILD_PROXY"
+    "RAYFLOW_IMAGE_BUILD_TIMEOUT_SECONDS"
+    "RAYFLOW_FLINK_K8S_FINISHED_RETENTION_SECONDS"
+    "RAYFLOW_FLINK_K8S_FAILED_RETENTION_SECONDS"
+    "RAYFLOW_FLINK_K8S_CANCELED_RETENTION_SECONDS"
+  }}
+  {{- range $key, $value := .Values.backend.env }}
+  {{- if not (has $key $reservedBackendEnv) }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+  {{- end }}
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "rayflow.fullname" . }}-nginx
+  labels:
+    {{- include "rayflow.labels" . | nindent 4 }}
+data:
+  default.conf: |
+    map $http_x_forwarded_proto $rayflow_forwarded_proto {
+        ""      $scheme;
+        default $http_x_forwarded_proto;
+    }
+
+    server {
+        listen 80;
+        server_name _;
+
+        location ^~ /_next/static/ {
+            proxy_pass http://{{ include "rayflow.fullname" . }}-admin:{{ .Values.admin.service.port }};
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+            proxy_set_header X-Forwarded-Host $http_host;
+            proxy_set_header X-Forwarded-Port $server_port;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $rayflow_forwarded_proto;
+            proxy_hide_header Cache-Control;
+            add_header Cache-Control "no-store, no-cache, must-revalidate, max-age=0" always;
+            add_header Clear-Site-Data "\"cache\"" always;
+        }
+
+        location / {
+            proxy_pass http://{{ include "rayflow.fullname" . }}-admin:{{ .Values.admin.service.port }};
+            proxy_http_version 1.1;
+            proxy_set_header If-None-Match "";
+            proxy_set_header If-Modified-Since "";
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+            proxy_set_header Host $http_host;
+            proxy_set_header X-Forwarded-Host $http_host;
+            proxy_set_header X-Forwarded-Port $server_port;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $rayflow_forwarded_proto;
+            proxy_hide_header Cache-Control;
+            add_header Cache-Control "no-store, no-cache, must-revalidate, max-age=0" always;
+            add_header Clear-Site-Data "\"cache\"" always;
+        }
+
+        location /api/ {
+            client_max_body_size 260m;
+            proxy_pass http://{{ include "rayflow.fullname" . }}-backend:{{ .Values.backend.service.port }}/api/;
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+            proxy_set_header X-Forwarded-Host $http_host;
+            proxy_set_header X-Forwarded-Port $server_port;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $rayflow_forwarded_proto;
+        }
+
+        location ~ ^/api/flink/jobs/[0-9]+/ui(?:/|$) {
+            proxy_pass http://{{ include "rayflow.fullname" . }}-backend:{{ .Values.backend.service.port }};
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+            proxy_set_header X-Forwarded-Host $http_host;
+            proxy_set_header X-Forwarded-Port $server_port;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $rayflow_forwarded_proto;
+            proxy_read_timeout 180s;
+            proxy_send_timeout 180s;
+            proxy_buffering off;
+        }
+
+        location /doc.html { return 404; }
+        location = /v3/api-docs { return 404; }
+        location /v3/api-docs/ { return 404; }
+        location = /swagger-ui { return 404; }
+        location /swagger-ui/ { return 404; }
+        location /swagger-ui.html { return 404; }
+        location = /webjars { return 404; }
+        location /webjars/ { return 404; }
+    }
+
+{{- if .Values.flink.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "rayflow.fullname" . }}-flink
+  labels:
+    {{- include "rayflow.labels" . | nindent 4 }}
+data:
+  start-rayflow-standalone.sh: |
+    #!/usr/bin/env bash
+    set -euo pipefail
+    /docker-entrypoint.sh jobmanager &
+    /docker-entrypoint.sh taskmanager &
+    /docker-entrypoint.sh sql-gateway
+{{- end }}

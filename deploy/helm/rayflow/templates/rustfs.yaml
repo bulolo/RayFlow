@@ -1,0 +1,105 @@
+{{- if .Values.rustfs.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rayflow.fullname" . }}-rustfs
+  labels:
+    {{- include "rayflow.componentLabels" (dict "root" . "component" "rustfs") | nindent 4 }}
+spec:
+  type: {{ .Values.rustfs.service.type }}
+  ports:
+    - name: api
+      port: {{ .Values.rustfs.service.apiPort }}
+      targetPort: api
+    - name: console
+      port: {{ .Values.rustfs.service.consolePort }}
+      targetPort: console
+  selector:
+    {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "rustfs") | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "rayflow.fullname" . }}-rustfs
+  labels:
+    {{- include "rayflow.componentLabels" (dict "root" . "component" "rustfs") | nindent 4 }}
+spec:
+  serviceName: {{ include "rayflow.fullname" . }}-rustfs
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "rustfs") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "rustfs") | nindent 8 }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: rustfs
+          {{- include "rayflow.externalImage" (dict "image" .Values.rustfs.image) | nindent 10 }}
+          ports:
+            - name: api
+              containerPort: 9000
+            - name: console
+              containerPort: 9001
+          env:
+            - name: RUSTFS_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rayflow.rustfsSecretName" . }}
+                  key: RUSTFS_ACCESS_KEY
+            - name: RUSTFS_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rayflow.rustfsSecretName" . }}
+                  key: RUSTFS_SECRET_KEY
+            - name: RUSTFS_CONSOLE_ENABLE
+              value: "true"
+            - name: TZ
+              value: {{ .Values.global.timezone | quote }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: api
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: api
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.rustfs.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      {{- if not .Values.rustfs.persistence.enabled }}
+      volumes:
+        - name: data
+          emptyDir: {}
+      {{- else if .Values.rustfs.persistence.existingClaim }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.rustfs.persistence.existingClaim }}
+      {{- end }}
+  {{- if and .Values.rustfs.persistence.enabled (not .Values.rustfs.persistence.existingClaim) }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- include "rayflow.storageClass" . | nindent 8 }}
+        resources:
+          requests:
+            storage: {{ .Values.rustfs.persistence.size }}
+  {{- end }}
+{{- end }}
+

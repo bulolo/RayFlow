@@ -1,0 +1,128 @@
+{{- if .Values.worker.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rayflow.fullname" . }}-worker
+  labels:
+    {{- include "rayflow.componentLabels" (dict "root" . "component" "worker") | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ .Values.worker.service.port }}
+      targetPort: http
+  selector:
+    {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "worker") | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "rayflow.fullname" . }}-worker
+  labels:
+    {{- include "rayflow.componentLabels" (dict "root" . "component" "worker") | nindent 4 }}
+spec:
+  serviceName: {{ include "rayflow.fullname" . }}-worker
+  replicas: {{ .Values.worker.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "worker") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "worker") | nindent 8 }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: worker
+          {{- include "rayflow.appImage" (dict "root" . "image" .Values.worker.image) | nindent 10 }}
+          securityContext:
+            privileged: {{ .Values.worker.privileged }}
+          ports:
+            - name: http
+              containerPort: 8090
+          env:
+            - name: DOCKER_TLS_CERTDIR
+              value: ""
+            - name: WORKER_PORT
+              value: {{ .Values.worker.service.port | quote }}
+            - name: WORKER_STATE_DIR
+              value: /var/lib/rayflow-worker/tasks
+            - name: WORKER_TASK_RETENTION_HOURS
+              value: {{ .Values.worker.taskRetentionHours | quote }}
+            - name: WORKER_BUILD_CONCURRENCY
+              value: {{ .Values.worker.buildConcurrency | quote }}
+            - name: WORKER_BUILD_QUEUE_SIZE
+              value: {{ .Values.worker.buildQueueSize | quote }}
+            - name: WORKER_BUILDKIT_MAX_USED_SPACE
+              value: {{ .Values.worker.buildkitMaxUsedSpace | quote }}
+            - name: WORKER_BUILDKIT_IMAGE
+              value: {{ .Values.worker.buildkitImage | quote }}
+            - name: WORKER_BUILD_PROXY
+              value: {{ .Values.worker.buildProxy | quote }}
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          volumeMounts:
+            - name: docker-data
+              mountPath: /var/lib/docker
+            - name: worker-state
+              mountPath: /var/lib/rayflow-worker
+      volumes:
+        {{- if not .Values.worker.persistence.docker.enabled }}
+        - name: docker-data
+          emptyDir: {}
+        {{- else if .Values.worker.persistence.docker.existingClaim }}
+        - name: docker-data
+          persistentVolumeClaim:
+            claimName: {{ .Values.worker.persistence.docker.existingClaim }}
+        {{- end }}
+        {{- if not .Values.worker.persistence.state.enabled }}
+        - name: worker-state
+          emptyDir: {}
+        {{- else if .Values.worker.persistence.state.existingClaim }}
+        - name: worker-state
+          persistentVolumeClaim:
+            claimName: {{ .Values.worker.persistence.state.existingClaim }}
+        {{- end }}
+  {{- if or (and .Values.worker.persistence.docker.enabled (not .Values.worker.persistence.docker.existingClaim)) (and .Values.worker.persistence.state.enabled (not .Values.worker.persistence.state.existingClaim)) }}
+  volumeClaimTemplates:
+    {{- if and .Values.worker.persistence.docker.enabled (not .Values.worker.persistence.docker.existingClaim) }}
+    - metadata:
+        name: docker-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- include "rayflow.storageClass" . | nindent 8 }}
+        resources:
+          requests:
+            storage: {{ .Values.worker.persistence.docker.size }}
+    {{- end }}
+    {{- if and .Values.worker.persistence.state.enabled (not .Values.worker.persistence.state.existingClaim) }}
+    - metadata:
+        name: worker-state
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- include "rayflow.storageClass" . | nindent 8 }}
+        resources:
+          requests:
+            storage: {{ .Values.worker.persistence.state.size }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+

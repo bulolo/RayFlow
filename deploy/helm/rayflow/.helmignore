@@ -1,0 +1,13 @@
+.git/
+.github/
+.idea/
+.vscode/
+*.swp
+*.tmp
+*.bak
+*.orig
+node_modules/
+target/
+dist/
+build/
+

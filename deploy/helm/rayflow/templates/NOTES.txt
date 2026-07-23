@@ -1,0 +1,22 @@
+RayFlow has been installed.
+
+Release: {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+
+{{- if .Values.nginx.enabled }}
+Nginx service:
+  {{ include "rayflow.fullname" . }}-nginx:{{ .Values.nginx.service.port }}
+
+Port-forward for local verification:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "rayflow.fullname" . }}-nginx 8080:{{ .Values.nginx.service.port }}
+
+Open:
+  http://localhost:8080
+{{- end }}
+
+Default users are controlled by secret values:
+  RAYFLOW_SUPER_ADMIN_USERNAME
+  RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME
+
+For production, override passwords and keys in values.yaml or an existing Secret.
+

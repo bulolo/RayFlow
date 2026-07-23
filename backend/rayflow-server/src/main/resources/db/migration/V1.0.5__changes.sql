@@ -29,3 +29,7 @@ FROM rf_flink_job j
 WHERE e.job_id = j.id
   AND e.flink_job_id = e.k8s_deployment_name
   AND (j.submit_type = 'K8S_APPLICATION' OR j.execution_mode = 'k8s-application');
+
+UPDATE rf_platform_settings
+SET buildkit_image = 'moby/buildkit:buildx-stable-1'
+WHERE buildkit_image = '192.168.103.162:8088/rayflow/buildkit:buildx-stable-1';

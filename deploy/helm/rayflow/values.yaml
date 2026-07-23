@@ -1,0 +1,263 @@
+global:
+  imageRegistry: ccr.ccs.tencentyun.com/rayflow
+  imageTag: "1.0.5"
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+  storageClass: ""
+  timezone: Asia/Shanghai
+
+nameOverride: ""
+fullnameOverride: ""
+
+edition: community
+licenseKey: ""
+
+secrets:
+  create: true
+  existingSecret: ""
+  jwtSecret: change-this-to-a-random-secret-at-least-32-bytes
+  secretEncryptionKey: change-this-to-a-random-secret-encryption-key
+  superAdminUsername: superadmin@rayflow.cn
+  superAdminPassword: superadmin123
+  defaultTenantAdminUsername: admin@rayflow.cn
+  defaultTenantAdminPassword: admin123
+
+backend:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: rayflow-backend
+    tag: ""
+    pullPolicy: ""
+  service:
+    type: ClusterIP
+    port: 3000
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1500m"
+      memory: 2Gi
+  env: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  kubeconfig:
+    enabled: false
+    existingSecret: ""
+    mountPath: /root/.kube
+  flinkLib:
+    enabled: false
+    existingClaim: ""
+    hostPath: ""
+    mountPath: /opt/rayflow/flink-lib
+
+admin:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: rayflow-admin
+    tag: ""
+    pullPolicy: ""
+  service:
+    type: ClusterIP
+    port: 8001
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 512Mi
+  env: {}
+
+nginx:
+  enabled: true
+  image:
+    repository: nginx
+    tag: alpine
+    registry: ""
+    pullPolicy: IfNotPresent
+  replicaCount: 1
+  service:
+    type: ClusterIP
+    port: 80
+    nodePort: null
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    hosts:
+      - host: rayflow.local
+        paths:
+          - path: /
+            pathType: Prefix
+    tls: []
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+postgresql:
+  enabled: true
+  image:
+    repository: postgres
+    tag: 16-alpine
+    registry: docker.io
+    pullPolicy: IfNotPresent
+  auth:
+    database: rayflow
+    username: rayflow
+    password: rayflow123
+    existingSecret: ""
+  service:
+    port: 5432
+  persistence:
+    enabled: true
+    size: 20Gi
+    existingClaim: ""
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1250m"
+      memory: 2Gi
+
+redis:
+  enabled: true
+  image:
+    repository: redis
+    tag: 7-alpine
+    registry: docker.io
+    pullPolicy: IfNotPresent
+  auth:
+    password: ""
+    existingSecret: ""
+  service:
+    port: 6379
+  persistence:
+    enabled: false
+    size: 4Gi
+    existingClaim: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+rustfs:
+  enabled: true
+  image:
+    repository: rustfs/rustfs
+    tag: 1.0.0-beta.8
+    registry: docker.io
+    pullPolicy: IfNotPresent
+  auth:
+    accessKey: rustfsadmin
+    secretKey: rustfsadmin
+    existingSecret: ""
+  service:
+    type: ClusterIP
+    apiPort: 9000
+    consolePort: 9001
+  persistence:
+    enabled: true
+    size: 50Gi
+    existingClaim: ""
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+
+flink:
+  enabled: true
+  image:
+    repository: flink
+    tag: "2.2.1"
+    registry: docker.io
+    pullPolicy: IfNotPresent
+  service:
+    restPort: 8081
+    sqlGatewayPort: 8083
+  taskSlots: 4
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "2250m"
+      memory: 5Gi
+  extraProperties: {}
+  flinkLib:
+    enabled: false
+    existingClaim: ""
+    hostPath: ""
+    mountPath: /opt/rayflow/flink-lib
+
+worker:
+  enabled: true
+  replicaCount: 1
+  privileged: true
+  image:
+    repository: rayflow-worker
+    tag: ""
+    pullPolicy: ""
+  service:
+    port: 8090
+  taskRetentionHours: 168
+  buildConcurrency: 1
+  buildQueueSize: 20
+  buildkitMaxUsedSpace: 20gb
+  buildkitImage: moby/buildkit:buildx-stable-1
+  buildProxy: ""
+  persistence:
+    docker:
+      enabled: true
+      size: 50Gi
+      existingClaim: ""
+    state:
+      enabled: true
+      size: 10Gi
+      existingClaim: ""
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      cpu: "1500m"
+      memory: 3Gi
+
+artifact:
+  s3:
+    bucket: rayflow-artifacts
+    lakeBucket: rayflow-lake
+    region: us-east-1
+    pathStyle: "true"
+    k8sEndpoint: ""
+
+runtime:
+  flinkVersion: "2.2.1"
+  paimonVersion: "1.4.2"
+  flinkCdcVersion: "3.6.0-2.2"
+  flinkKafkaConnectorVersion: "5.0.0-2.2"
+  mysqlDriverVersion: "8.0.27"
+  flinkHadoopShadedVersion: "2.8.3-10.0"
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+rbac:
+  create: true

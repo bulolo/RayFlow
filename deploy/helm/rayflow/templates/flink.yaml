@@ -1,0 +1,112 @@
+{{- if .Values.flink.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rayflow.fullname" . }}-flink
+  labels:
+    {{- include "rayflow.componentLabels" (dict "root" . "component" "flink") | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: rest
+      port: {{ .Values.flink.service.restPort }}
+      targetPort: rest
+    - name: sql-gateway
+      port: {{ .Values.flink.service.sqlGatewayPort }}
+      targetPort: sql-gateway
+  selector:
+    {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "flink") | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rayflow.fullname" . }}-flink
+  labels:
+    {{- include "rayflow.componentLabels" (dict "root" . "component" "flink") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "flink") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "flink") | nindent 8 }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: flink
+          {{- include "rayflow.externalImage" (dict "image" .Values.flink.image) | nindent 10 }}
+          command: ["bash", "/opt/flink/bin/rayflow-standalone.sh"]
+          ports:
+            - name: rest
+              containerPort: 8081
+            - name: sql-gateway
+              containerPort: 8083
+          env:
+            - name: FLINK_PROPERTIES
+              value: |
+                jobmanager.rpc.address: localhost
+                rest.address: 0.0.0.0
+                rest.port: 8081
+                taskmanager.numberOfTaskSlots: {{ .Values.flink.taskSlots }}
+                sql-gateway.endpoint.rest.address: 0.0.0.0
+                sql-gateway.endpoint.rest.port: 8083
+                s3.endpoint: {{ include "rayflow.rustfsEndpoint" . }}
+                s3.access-key: {{ .Values.rustfs.auth.accessKey }}
+                s3.secret-key: {{ .Values.rustfs.auth.secretKey }}
+                s3.path.style.access: true
+                s3.region: {{ .Values.artifact.s3.region }}
+                {{- range $key, $value := .Values.flink.extraProperties }}
+                {{ $key }}: {{ $value }}
+                {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /overview
+              port: rest
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: /overview
+              port: rest
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.flink.resources | nindent 12 }}
+          volumeMounts:
+            - name: flink-start
+              mountPath: /opt/flink/bin/rayflow-standalone.sh
+              subPath: start-rayflow-standalone.sh
+              readOnly: true
+            {{- if .Values.flink.flinkLib.enabled }}
+            - name: flink-lib
+              mountPath: {{ .Values.flink.flinkLib.mountPath }}
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: flink-start
+          configMap:
+            name: {{ include "rayflow.fullname" . }}-flink
+            defaultMode: 0755
+        {{- if .Values.flink.flinkLib.enabled }}
+        - name: flink-lib
+          {{- if .Values.flink.flinkLib.existingClaim }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.flink.flinkLib.existingClaim }}
+          {{- else if .Values.flink.flinkLib.hostPath }}
+          hostPath:
+            path: {{ .Values.flink.flinkLib.hostPath }}
+            type: Directory
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- end }}
+{{- end }}
+

@@ -1,0 +1,165 @@
+{{- if .Values.backend.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rayflow.fullname" . }}-backend
+  labels:
+    {{- include "rayflow.componentLabels" (dict "root" . "component" "backend") | nindent 4 }}
+spec:
+  type: {{ .Values.backend.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.backend.service.port }}
+      targetPort: http
+  selector:
+    {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "backend") | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rayflow.fullname" . }}-backend
+  labels:
+    {{- include "rayflow.componentLabels" (dict "root" . "component" "backend") | nindent 4 }}
+spec:
+  replicas: {{ .Values.backend.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "backend") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "backend") | nindent 8 }}
+      {{- with .Values.backend.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "rayflow.serviceAccountName" . }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.backend.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.backend.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.backend.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: backend
+          {{- include "rayflow.appImage" (dict "root" . "image" .Values.backend.image) | nindent 10 }}
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: {{ include "rayflow.fullname" . }}-config
+          env:
+            - name: RAYFLOW_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rayflow.secretName" . }}
+                  key: RAYFLOW_JWT_SECRET
+            - name: RAYFLOW_SECRET_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rayflow.secretName" . }}
+                  key: RAYFLOW_SECRET_ENCRYPTION_KEY
+            - name: RAYFLOW_SUPER_ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rayflow.secretName" . }}
+                  key: RAYFLOW_SUPER_ADMIN_USERNAME
+            - name: RAYFLOW_SUPER_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rayflow.secretName" . }}
+                  key: RAYFLOW_SUPER_ADMIN_PASSWORD
+            - name: RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rayflow.secretName" . }}
+                  key: RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME
+            - name: RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rayflow.secretName" . }}
+                  key: RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD
+            - name: RAYFLOW_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rayflow.postgresqlSecretName" . }}
+                  key: RAYFLOW_DB_PASSWORD
+            - name: RAYFLOW_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rayflow.redisSecretName" . }}
+                  key: RAYFLOW_REDIS_PASSWORD
+            - name: RAYFLOW_ARTIFACT_S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rayflow.rustfsSecretName" . }}
+                  key: RAYFLOW_ARTIFACT_S3_ACCESS_KEY
+            - name: RAYFLOW_ARTIFACT_S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rayflow.rustfsSecretName" . }}
+                  key: RAYFLOW_ARTIFACT_S3_SECRET_KEY
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}
+          {{- if or .Values.backend.flinkLib.enabled .Values.backend.kubeconfig.enabled }}
+          volumeMounts:
+            {{- if .Values.backend.flinkLib.enabled }}
+            - name: flink-lib
+              mountPath: {{ .Values.backend.flinkLib.mountPath }}
+              readOnly: true
+            {{- end }}
+            {{- if .Values.backend.kubeconfig.enabled }}
+            - name: kubeconfig
+              mountPath: {{ .Values.backend.kubeconfig.mountPath }}
+              readOnly: true
+            {{- end }}
+          {{- end }}
+      {{- if or .Values.backend.flinkLib.enabled .Values.backend.kubeconfig.enabled }}
+      volumes:
+        {{- if .Values.backend.flinkLib.enabled }}
+        - name: flink-lib
+          {{- if .Values.backend.flinkLib.existingClaim }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.backend.flinkLib.existingClaim }}
+          {{- else if .Values.backend.flinkLib.hostPath }}
+          hostPath:
+            path: {{ .Values.backend.flinkLib.hostPath }}
+            type: Directory
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- end }}
+        {{- if .Values.backend.kubeconfig.enabled }}
+        - name: kubeconfig
+          secret:
+            secretName: {{ required "backend.kubeconfig.existingSecret is required when backend.kubeconfig.enabled=true" .Values.backend.kubeconfig.existingSecret }}
+        {{- end }}
+      {{- end }}
+{{- end }}

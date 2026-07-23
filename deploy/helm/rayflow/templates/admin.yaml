@@ -1,0 +1,70 @@
+{{- if .Values.admin.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rayflow.fullname" . }}-admin
+  labels:
+    {{- include "rayflow.componentLabels" (dict "root" . "component" "admin") | nindent 4 }}
+spec:
+  type: {{ .Values.admin.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.admin.service.port }}
+      targetPort: http
+  selector:
+    {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "admin") | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rayflow.fullname" . }}-admin
+  labels:
+    {{- include "rayflow.componentLabels" (dict "root" . "component" "admin") | nindent 4 }}
+spec:
+  replicas: {{ .Values.admin.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "admin") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "rayflow.componentSelectorLabels" (dict "root" . "component" "admin") | nindent 8 }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: admin
+          {{- include "rayflow.appImage" (dict "root" . "image" .Values.admin.image) | nindent 10 }}
+          ports:
+            - name: http
+              containerPort: 8001
+          env:
+            - name: CI
+              value: "true"
+            - name: RAYFLOW_API_PROXY_TARGET
+              value: {{ include "rayflow.backendUrl" . | quote }}
+            {{- range $key, $value := .Values.admin.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /login
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 20
+          livenessProbe:
+            httpGet:
+              path: /login
+              port: http
+            initialDelaySeconds: 40
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.admin.resources | nindent 12 }}
+{{- end }}
+
