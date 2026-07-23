@@ -10,8 +10,8 @@ import {
   getListSchedulerWorkflowsQueryKey,
   getSchedulerWorkflowDefinition,
   listSchedulerExecutionLogs,
-  listSchedulerNodeExecutions,
   listSchedulerExecutions,
+  listSchedulerNodeExecutions,
   useListFlinkJobs,
   useListNotificationChannels,
   useCancelSchedulerExecution,
@@ -32,51 +32,22 @@ import {
 } from '@/features/scheduler/components';
 import {
   useSchedulerDesignerState,
+  useSchedulerExecutionPolling,
   useSchedulerExecutionLogsState,
   useSchedulerVersionState,
   useSchedulerWorkflowState,
 } from '@/features/scheduler/hooks';
-import { isTerminalExecutionStatus } from '@/features/scheduler/status';
 import type { Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
-import { formatBackendUtcDateTime, formatBackendUtcDuration } from '@/lib/date';
+import { formatBackendUtcDuration } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error-message';
-import type {
-  SchedulerExecutionLogResponse,
-  SchedulerRunRequest,
-} from '@/shared/api';
-
-function formatTime() {
-  return new Date().toTimeString().split(' ')[0];
-}
-
-function delay(ms: number) {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
+import type { SchedulerRunRequest } from '@/shared/api';
+import { draftFingerprint, formatExecutionLogs, formatSchedulerTime } from '@/features/scheduler/lib/runtime';
 
 const MODE_PARAM = 'mode';
 const WORKFLOW_ID_PARAM = 'workflowId';
 const RUN_MODE_DRAFT: SchedulerRunRequest['mode'] = 'DRAFT';
 const RUN_MODE_PUBLISHED: SchedulerRunRequest['mode'] = 'PUBLISHED';
 const UNSAVED_DRAFT_MESSAGE = '当前编排有未保存改动，确定要离开吗？';
-
-function draftFingerprint(workflow: Workflow, nodes: WorkflowNode[], edges: WorkflowEdge[]) {
-  return JSON.stringify(toDefinitionRequest(workflow, nodes, edges));
-}
-
-function formatExecutionLogs(workflow: Workflow, logs: SchedulerExecutionLogResponse[]) {
-  if (logs.length === 0) {
-    return [
-      `[${new Date().toTimeString().split(' ')[0]}] [SYSTEM] 工作流「${workflow.name}」暂无后端运行记录。`,
-      `[${new Date().toTimeString().split(' ')[0]}] [SCHEDULER] Cron：${workflow.cron || '-'} | 启用状态：${workflow.status}`,
-    ];
-  }
-
-  return logs.map((log) => {
-    const node = log.nodeKey ? ` [${log.nodeKey}]` : '';
-    const event = log.eventType ? ` ${log.eventType}` : '';
-    return `[${formatBackendUtcDateTime(log.createdAt)}] [${log.level ?? 'INFO'}]${node}${event} | ${log.message ?? '-'}`;
-  });
-}
 
 export function SchedulerWorkspace() {
   const pathname = usePathname();
@@ -101,16 +72,10 @@ export function SchedulerWorkspace() {
   const [runningExecutionId, setRunningExecutionId] = useState<number | null>(null);
   const [runMenuOpen, setRunMenuOpen] = useState(false);
   const [savedDraftFingerprint, setSavedDraftFingerprint] = useState<string | null>(null);
-  const pollTokenRef = useRef(0);
   const loadingDesignerWorkflowIdRef = useRef<number | null>(null);
   const loadedDesignerWorkflowIdRef = useRef<number | null>(null);
   const runMenuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    return () => {
-      pollTokenRef.current += 1;
-    };
-  }, []);
 
   useEffect(() => {
     if (!runMenuOpen) return;
@@ -173,6 +138,20 @@ export function SchedulerWorkspace() {
     updateSelectedExecutionDetails,
   } = useSchedulerExecutionLogsState({
     setSelectedWorkflow,
+  });
+
+  const {
+    cancelExecutionPolling,
+    startWorkflowPolling,
+  } = useSchedulerExecutionPolling({
+    isViewingExecution,
+    setDesignerNodes,
+    setIsRunning,
+    setRunLogs,
+    setRunningExecutionId,
+    setRunningWorkflowId,
+    showToast,
+    updateSelectedExecutionDetails,
   });
   const {
     createModalOpen,
@@ -261,7 +240,7 @@ export function SchedulerWorkspace() {
   }, [pathname, router, searchParams]);
 
   const resetDesignerState = useCallback(() => {
-    pollTokenRef.current += 1;
+    cancelExecutionPolling();
     loadingDesignerWorkflowIdRef.current = null;
     loadedDesignerWorkflowIdRef.current = null;
     setViewMode('workflows');
@@ -275,7 +254,7 @@ export function SchedulerWorkspace() {
     setRunningExecutionId(null);
     setRunConsoleOpen(false);
     setRunLogs([]);
-  }, [setConnectingFromId, setDesignerEdges, setDesignerNodes, setIsRunning, setRunConsoleOpen, setRunLogs]);
+  }, [cancelExecutionPolling, setConnectingFromId, setDesignerEdges, setDesignerNodes, setIsRunning, setRunConsoleOpen, setRunLogs]);
 
   const confirmDiscardUnsavedDraft = useCallback(() => {
     return !hasUnsavedDraftChanges || window.confirm(UNSAVED_DRAFT_MESSAGE);
@@ -287,81 +266,6 @@ export function SchedulerWorkspace() {
     resetDesignerState();
   }, [confirmDiscardUnsavedDraft, replaceSchedulerUrl, resetDesignerState]);
 
-  const pollWorkflowExecution = useCallback(async (workflow: Workflow, executionId: number, pollToken: number) => {
-    const isCurrentPoll = () => pollTokenRef.current === pollToken;
-    setRunningWorkflowId(workflow.id);
-    setRunningExecutionId(executionId);
-    try {
-      for (let index = 0; index < 600; index += 1) {
-        if (!isCurrentPoll()) return;
-        const executions = await listSchedulerExecutions({
-          isPager: 1,
-          page: 1,
-          size: 10,
-          workflowId: workflow.id,
-        });
-        const executionRows = executions.list ?? [];
-        const currentExecution = executionRows.find((item) => item.id === executionId) ?? executionRows[0];
-        const [nodeRows, logRows] = await Promise.all([
-          listSchedulerNodeExecutions(executionId),
-          listSchedulerExecutionLogs(executionId),
-        ]);
-        if (!isCurrentPoll()) return;
-        setRunLogs(formatExecutionLogs(workflow, logRows));
-        if (isViewingExecution(executionId)) {
-          updateSelectedExecutionDetails(nodeRows, logRows);
-        }
-        setDesignerNodes((prev) =>
-          prev.map((node) => {
-            const nodeExecution = nodeRows.find((item) => item.nodeKey === node.id);
-            if (!nodeExecution) return node;
-            return {
-              ...node,
-              status: (nodeExecution.status ?? 'PENDING') as WorkflowNode['status'],
-              duration: formatBackendUtcDuration(nodeExecution.startedAt, nodeExecution.finishedAt),
-            };
-          }),
-        );
-
-        if (isTerminalExecutionStatus(currentExecution?.status)) {
-          setIsRunning(false);
-          if (currentExecution?.status === 'SUCCESS') {
-            showToast('工作流运行完成');
-          } else if (currentExecution?.status === 'CANCELED') {
-            showToast('工作流运行已取消');
-          } else {
-            showToast(currentExecution?.message ?? '工作流运行失败，请查看运行日志');
-          }
-          return;
-        }
-        await delay(2000);
-      }
-      if (!isCurrentPoll()) return;
-      setRunLogs((prev) => [...prev, `[${formatTime()}] [WARNING] 运行状态轮询超时，请稍后手动刷新运行日志。`]);
-    } catch (error) {
-      if (!isCurrentPoll()) return;
-      setRunLogs((prev) => [...prev, `[${formatTime()}] [ERROR] ${getErrorMessage(error, '刷新运行状态失败')}`]);
-    } finally {
-      if (!isCurrentPoll()) return;
-      setRunningWorkflowId(null);
-      setRunningExecutionId(null);
-      setIsRunning(false);
-      await queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
-    }
-  }, [
-    isViewingExecution,
-    queryClient,
-    setDesignerNodes,
-    setIsRunning,
-    setRunLogs,
-    showToast,
-    updateSelectedExecutionDetails,
-  ]);
-
-  const startWorkflowPolling = useCallback((workflow: Workflow, executionId: number) => {
-    pollTokenRef.current += 1;
-    return pollWorkflowExecution(workflow, executionId, pollTokenRef.current);
-  }, [pollWorkflowExecution]);
 
   const openWorkflowDesignerById = useCallback(async (workflowId: number, initialWorkflow?: Workflow, syncUrl = true) => {
     if (workflowId <= 0) return;
@@ -388,7 +292,7 @@ export function SchedulerWorkspace() {
         ]);
         if (loadedDesignerWorkflowIdRef.current !== workflow.id || loadingDesignerWorkflowIdRef.current !== null) return;
         setRunLogs([
-          `[${formatTime()}] [SYSTEM] 已恢复工作流「${workflow.name}」的运行实例: ${activeExecution.id} | 状态: ${activeExecution.status ?? 'RUNNING'}`,
+          `[${formatSchedulerTime()}] [SYSTEM] 已恢复工作流「${workflow.name}」的运行实例: ${activeExecution.id} | 状态: ${activeExecution.status ?? 'RUNNING'}`,
           ...formatExecutionLogs(workflow, logRows),
         ]);
         setDesignerNodes((prev) =>
@@ -404,12 +308,12 @@ export function SchedulerWorkspace() {
         );
         void startWorkflowPolling(workflow, activeExecution.id);
       } catch (error) {
-        setRunLogs((prev) => [...prev, `[${formatTime()}] [WARNING] ${getErrorMessage(error, '恢复工作流运行状态失败')}`]);
+        setRunLogs((prev) => [...prev, `[${formatSchedulerTime()}] [WARNING] ${getErrorMessage(error, '恢复工作流运行状态失败')}`]);
       }
     }
 
     loadingDesignerWorkflowIdRef.current = workflowId;
-    pollTokenRef.current += 1;
+    cancelExecutionPolling();
     if (syncUrl) replaceSchedulerUrl('designer', workflowId);
     if (initialWorkflow) setSelectedWorkflow(initialWorkflow);
     setViewMode('designer');
@@ -464,6 +368,7 @@ export function SchedulerWorkspace() {
     setRunLogs,
     startWorkflowPolling,
     showToast,
+    cancelExecutionPolling,
   ]);
 
   useEffect(() => {

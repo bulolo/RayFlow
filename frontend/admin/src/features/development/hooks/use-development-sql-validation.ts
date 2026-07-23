@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import type { FlinkJobRequest } from '@/shared/api';
 import { useValidateFlinkSql } from '@/shared/api';
@@ -27,10 +27,10 @@ export function useDevelopmentSqlValidation({
   const [sqlValidationDiagnostic, setSqlValidationDiagnostic] = useState<SqlValidationDiagnostic | null>(null);
   const validateSql = useValidateFlinkSql();
 
-  function resetSqlValidation() {
+  const resetSqlValidation = useCallback(() => {
     setSqlValidationDiagnostic(null);
     setSqlCheckOutputText('');
-  }
+  }, []);
 
   function handleFormatSql() {
     if (!isSql) return;

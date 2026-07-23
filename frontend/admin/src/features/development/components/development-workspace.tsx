@@ -460,21 +460,27 @@ export function DevelopmentWorkspace({
 
   useJobAutoRefresh(baseJobs, jobs.refetch, opsJobs.refetch, viewMode);
 
-  const nextDraftSource = { clusterId: firstClusterId, jobId: selectedJob?.id ?? null };
-  if (
-    !draftSource ||
-    draftSource.clusterId !== nextDraftSource.clusterId ||
-    draftSource.jobId !== nextDraftSource.jobId
-  ) {
-    const selectedJobChanged = draftSource !== null && draftSource.jobId !== nextDraftSource.jobId;
-    setDraftSource(nextDraftSource);
-    setDraft(formFromJob(selectedJob, firstClusterId));
-    setPreviewData(null);
-    if (selectedJobChanged) {
-      resetDraftOutput();
+  useEffect(() => {
+    const nextJobId = selectedJob?.id ?? null;
+    if (
+      draftSource &&
+      draftSource.clusterId === firstClusterId &&
+      draftSource.jobId === nextJobId
+    ) {
+      return;
     }
-    resetSqlValidation();
-  }
+    const selectedJobChanged = draftSource !== null && draftSource.jobId !== nextJobId;
+    const timer = window.setTimeout(() => {
+      setDraftSource({ clusterId: firstClusterId, jobId: nextJobId });
+      setDraft(formFromJob(selectedJob, firstClusterId));
+      setPreviewData(null);
+      if (selectedJobChanged) {
+        resetDraftOutput();
+      }
+      resetSqlValidation();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [draftSource, firstClusterId, resetDraftOutput, resetSqlValidation, selectedJob, setPreviewData]);
 
   const sqlPlaceholders = useMemo(() => extractSqlPlaceholders(draft.content), [draft.content]);
   const unresolvedSqlPlaceholders = useMemo(() => {
