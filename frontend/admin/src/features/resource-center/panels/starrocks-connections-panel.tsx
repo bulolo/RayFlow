@@ -32,6 +32,29 @@ import { useAutoCheckUntestedConnections } from '@/features/resource-center/hook
 import { StarRocksSqlCommandPanel } from '@/features/resource-center/components/starrocks-operation-ui';
 import { StarRocksObjectOperationsPanel } from '@/features/resource-center/components/starrocks-object-operations';
 import {
+  createStarRocksDeploymentJob,
+  deleteStarRocksDeploymentJob,
+  deployStarRocksDeploymentJob,
+  dropStarRocksDeploymentJob,
+  emptyDeploymentJobForm,
+  listStarRocksDeploymentJobs,
+  starRocksDeploymentJobsQueryKey,
+  syncAllStarRocksDeploymentJobStatus,
+  syncStarRocksDeploymentJobStatus,
+  updateStarRocksDeploymentJob,
+} from '@/features/resource-center/api/starrocks-deployment-jobs';
+import {
+  activeStarRocksDeployments,
+  activeStarRocksDeploymentsForConnection,
+  deployableStarRocksConnections,
+  starRocksDeploymentsForConnection,
+} from '@/features/resource-center/lib/starrocks-deployment-jobs';
+import type {
+  StarRocksDeploymentJob,
+  StarRocksDeploymentJobForm,
+  StarRocksDeploymentRecord,
+} from '@/features/resource-center/types/starrocks-deployment-jobs';
+import {
   connectionStatusLabel,
   emptyStarRocksForm,
   normalizeStarRocksForm,
@@ -39,132 +62,9 @@ import {
 import { buildStarRocksQuickCommands, buildStarRocksRefreshHistorySql, buildStarRocksRefreshTaskNameSql, extractStarRocksObjectComment, extractStarRocksTaskNames, objectTypeLabel, sortStarRocksPartitionRows, stringifyPartitionValue } from '@/features/resource-center/lib/starrocks-browser-utils';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
-import { customFetch } from '@/shared/api/client';
 import { toast } from 'sonner';
 
 const STARROCKS_PREVIEW_LIMIT = 100;
-
-interface StarRocksDeploymentRecord {
-  id?: number;
-  jobId?: number;
-  connectionId?: number;
-  connectionName?: string;
-  feAddress?: string;
-  queryPort?: number;
-  objectName?: string;
-  deploymentStatus?: string;
-  lastError?: string;
-  deployedAt?: string;
-  checkedAt?: string;
-  updatedAt?: string;
-}
-
-interface StarRocksDeploymentJob {
-  id?: number;
-  jobName?: string;
-  groupName?: string;
-  sortOrder?: number;
-  objectType?: string;
-  databaseName?: string;
-  sqlContent?: string;
-  status?: string;
-  description?: string;
-  deployments?: StarRocksDeploymentRecord[];
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-interface StarRocksDeploymentJobForm {
-  jobName: string;
-  groupName: string;
-  sortOrder: number;
-  objectType: string;
-  databaseName: string;
-  sqlContent: string;
-  status: string;
-  description: string;
-}
-
-const emptyDeploymentJobForm: StarRocksDeploymentJobForm = {
-  jobName: '',
-  groupName: '',
-  sortOrder: 100,
-  objectType: 'MATERIALIZED_VIEW',
-  databaseName: 'scm',
-  sqlContent: `CREATE MATERIALIZED VIEW mv_example
-REFRESH ASYNC
-AS
-SELECT 1 AS id`,
-  status: 'ACTIVE',
-  description: '',
-};
-
-const starRocksDeploymentJobsQueryKey = ['starrocks-deployment-jobs'];
-
-function listStarRocksDeploymentJobs() {
-  return customFetch<{ list: StarRocksDeploymentJob[] }>('/api/starrocks/deployment-jobs');
-}
-
-function createStarRocksDeploymentJob(data: StarRocksDeploymentJobForm) {
-  return customFetch('/api/starrocks/deployment-jobs', { method: 'POST', body: JSON.stringify(normalizeDeploymentJobForm(data)) });
-}
-
-function updateStarRocksDeploymentJob({ id, data }: { id: number; data: StarRocksDeploymentJobForm }) {
-  return customFetch(`/api/starrocks/deployment-jobs/${id}`, { method: 'PUT', body: JSON.stringify(normalizeDeploymentJobForm(data)) });
-}
-
-function deleteStarRocksDeploymentJob(id: number) {
-  return customFetch(`/api/starrocks/deployment-jobs/${id}`, { method: 'DELETE' });
-}
-
-function deployStarRocksDeploymentJob({ jobId, connectionId }: { jobId: number; connectionId: number }) {
-  return customFetch<boolean>(`/api/starrocks/deployment-jobs/${jobId}:deploy?connectionId=${connectionId}`, { method: 'POST' });
-}
-
-function syncStarRocksDeploymentJobStatus(jobId: number) {
-  return customFetch<StarRocksDeploymentJob>(`/api/starrocks/deployment-jobs/${jobId}:sync-deployment-status`, { method: 'POST' });
-}
-
-function syncAllStarRocksDeploymentJobStatus() {
-  return customFetch<{ list: StarRocksDeploymentJob[] }>('/api/starrocks/deployment-jobs/actions/sync-deployment-status', { method: 'POST' });
-}
-
-function dropStarRocksDeploymentJob({ jobId, connectionId }: { jobId: number; connectionId: number }) {
-  return customFetch<boolean>(`/api/starrocks/deployment-jobs/${jobId}:drop?connectionId=${connectionId}`, { method: 'POST' });
-}
-
-function normalizeDeploymentJobForm(form: StarRocksDeploymentJobForm) {
-  return {
-    ...form,
-    groupName: form.groupName.trim() || undefined,
-    jobName: form.jobName.trim(),
-    databaseName: form.databaseName.trim() || 'scm',
-    sqlContent: form.sqlContent.trim(),
-    description: form.description.trim() || undefined,
-  };
-}
-
-function activeStarRocksDeployments(job: StarRocksDeploymentJob | null) {
-  return (job?.deployments ?? []).filter((deployment): deployment is StarRocksDeploymentRecord & { connectionId: number } => (
-    Boolean(deployment.connectionId) && (deployment.deploymentStatus ?? '').toUpperCase() === 'DEPLOYED'
-  ));
-}
-
-function deployableStarRocksConnections(job: StarRocksDeploymentJob | null, connections: StarRocksConnectionResponse[]) {
-  const deployedConnectionIds = new Set(activeStarRocksDeployments(job).map((deployment) => deployment.connectionId).filter(Boolean));
-  return connections.filter((connection) => connection.id && !deployedConnectionIds.has(connection.id));
-}
-
-function starRocksDeploymentsForConnection(job: StarRocksDeploymentJob | null, connectionId?: number) {
-  if (!connectionId) return job?.deployments ?? [];
-  return (job?.deployments ?? []).filter((deployment) => deployment.connectionId === connectionId);
-}
-
-function activeStarRocksDeploymentsForConnection(job: StarRocksDeploymentJob | null, connectionId?: number) {
-  return starRocksDeploymentsForConnection(job, connectionId).filter((deployment): deployment is StarRocksDeploymentRecord & { connectionId: number } => (
-    Boolean(deployment.connectionId) && (deployment.deploymentStatus ?? '').toUpperCase() === 'DEPLOYED'
-  ));
-}
 
 export function StarRocksConnectionsPanel() {
   const starrocks = useListStarRocksConnections(undefined, { query: { refetchOnMount: 'always' } });
