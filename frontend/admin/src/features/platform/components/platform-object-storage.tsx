@@ -14,7 +14,7 @@ import {
   useListPlatformObjectStorageBuckets,
   useListPlatformObjectStorageObjects,
 } from '@/shared/api';
-import { formatBytes, formatDateTime } from '@/features/resource-center/lib/resource-format';
+import { formatBytes, formatDateTime } from '@/shared/domain/resource-format';
 import { getErrorMessage } from '@/lib/error-message';
 import { cn } from '@/lib/utils';
 

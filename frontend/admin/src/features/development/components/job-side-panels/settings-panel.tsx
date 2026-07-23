@@ -17,7 +17,7 @@ import {
   migrateK8sResourceFlinkConfig,
   removeK8sRuntimeStorageConfig,
 } from '@/features/development/lib/flink-resource-config';
-import { flinkJarUsageLabel } from '@/features/resource-center/lib/flink-jar-usage';
+import { flinkJarUsageLabel } from '@/shared/domain/flink-jar-usage';
 import { useAuthStore } from '@/stores/auth-store';
 import { FieldLabelWithHelp, standaloneDependencyModeMeta } from './shared';
 

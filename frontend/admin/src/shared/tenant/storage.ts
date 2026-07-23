@@ -1,7 +1,10 @@
-import type { TenantResponse } from '@/shared/api';
-
 export const TENANT_SLUG_KEY = 'rf_tenant_slug';
 export const TENANT_NAME_KEY = 'rf_tenant_name';
+
+export interface TenantSelection {
+  tenantName?: string;
+  tenantSlug?: string;
+}
 
 export function getStoredTenantSlug() {
   if (typeof window === 'undefined') return null;
@@ -13,7 +16,7 @@ export function getStoredTenantName() {
   return window.localStorage.getItem(TENANT_NAME_KEY) ?? '默认';
 }
 
-export function persistTenantSelection(tenant: TenantResponse | null) {
+export function persistTenantSelection(tenant: TenantSelection | null) {
   if (typeof window === 'undefined') return;
   if (!tenant) {
     window.localStorage.removeItem(TENANT_SLUG_KEY);

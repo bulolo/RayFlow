@@ -1,9 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { TenantResponse } from '@/shared/api';
+import type { TenantSelection } from '@/shared/tenant/storage';
 
-export async function switchTenant(
-  tenant: TenantResponse,
-  selectTenant: (tenant: TenantResponse) => void,
+export async function switchTenant<TTenant extends TenantSelection>(
+  tenant: TTenant,
+  selectTenant: (tenant: TTenant) => void,
   queryClient: QueryClient,
 ) {
   selectTenant(tenant);

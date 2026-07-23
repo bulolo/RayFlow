@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect } from 'react';
 interface JobLike {
   applicationImage?: string;

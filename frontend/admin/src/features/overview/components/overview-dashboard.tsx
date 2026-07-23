@@ -20,7 +20,7 @@ import {
 import { Badge, Button, Card } from '@/components/ui';
 import { useAuthStore } from '@/stores/auth-store';
 import { getErrorMessage } from '@/lib/error-message';
-import { jobStatusLabel, jobTypeLabel, submitTypeLabel } from '@/features/development/lib/job-labels';
+import { jobStatusLabel, jobTypeLabel, submitTypeLabel } from '@/shared/domain/job-labels';
 import { statusTone } from '@/shared/ui/status-tone';
 
 type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
