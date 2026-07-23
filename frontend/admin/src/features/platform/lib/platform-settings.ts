@@ -6,7 +6,7 @@ import {
 } from '@/shared/api';
 
 export const DEFAULT_PLATFORM_BRANDING = {
-  buildkitImage: '192.168.103.162:8088/rayflow/buildkit:buildx-stable-1',
+  buildkitImage: 'ccr.ccs.tencentyun.com/rayflow/buildkit:buildx-stable-1',
   hideOpenSourceInfo: false,
   platformName: 'RayFlow',
   platformTagline: '数据开发治理平台',

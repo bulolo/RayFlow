@@ -11,17 +11,35 @@ import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowVersionMapper;
 import com.rayflow.server.model.entity.SchedulerExecution;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
+import com.rayflow.server.model.entity.SchedulerWorkflowVersion;
+import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
+import com.rayflow.server.model.response.scheduler.SchedulerNodeResponse;
+import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
+import com.rayflow.server.model.response.scheduler.SchedulerWorkflowResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executor;
 
+import static com.rayflow.server.model.enums.SchedulerConstants.ALERT_EVENT_FAILED;
+import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLICY_CONCURRENT;
+import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLICY_SERIAL_RUNS;
+import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_MODE_SERIAL_QUEUE;
+import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_MODE_TOPOLOGY;
+import static com.rayflow.server.model.enums.SchedulerConstants.FAILURE_STRATEGY_BLOCK_ALL;
+import static com.rayflow.server.model.enums.SchedulerConstants.FAILURE_STRATEGY_CONTINUE_NEXT;
 import static com.rayflow.server.model.enums.SchedulerConstants.WORKFLOW_STATUS_ACTIVE;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -97,6 +115,187 @@ class SchedulerWorkflowExecutionServiceTest {
 
         assertThrows(BusinessException.class, () -> service.runWorkflowBySchedule(workflow, dueTime));
         verify(executionMapper, never()).insert(any(SchedulerExecution.class));
+    }
+
+    @Test
+    void publishedRunUsesWorkflowSettingsFromVersionSnapshot() throws Exception {
+        SchedulerWorkflowMapper workflowMapper = mock(SchedulerWorkflowMapper.class);
+        SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
+        SchedulerNodeExecutionMapper nodeExecutionMapper = mock(SchedulerNodeExecutionMapper.class);
+        SchedulerWorkflowVersionMapper versionMapper = mock(SchedulerWorkflowVersionMapper.class);
+        SchedulerWorkflowRunner runner = mock(SchedulerWorkflowRunner.class);
+        SchedulerWorkflowDefinitionService definitionService = mock(SchedulerWorkflowDefinitionService.class);
+        SchedulerCronService schedulerCronService = mock(SchedulerCronService.class);
+        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        ObjectMapper objectMapper = new ObjectMapper();
+        SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
+                mock(TenantAccessService.class),
+                mock(SchedulerWorkflowService.class),
+                workflowMapper,
+                mock(SchedulerWorkflowNodeMapper.class),
+                mock(SchedulerWorkflowEdgeMapper.class),
+                versionMapper,
+                executionMapper,
+                nodeExecutionMapper,
+                runner,
+                mock(SchedulerExecutionLogService.class),
+                definitionService,
+                schedulerCronService,
+                mock(SchedulerWorkflowAlertService.class),
+                mock(UserService.class),
+                jdbcTemplate,
+                new RayflowSchedulerProperties("test", 900000),
+                objectMapper);
+        ReflectionTestUtils.setField(service, "schedulerExecutor", (Executor) Runnable::run);
+
+        LocalDateTime dueTime = LocalDateTime.of(2026, 7, 23, 1, 0);
+        SchedulerWorkflow currentWorkflow = workflow(1L, dueTime);
+        currentWorkflow.setWorkflowName("current");
+        currentWorkflow.setExecutionMode(EXECUTION_MODE_TOPOLOGY);
+        currentWorkflow.setFailureStrategy(FAILURE_STRATEGY_BLOCK_ALL);
+        currentWorkflow.setConcurrentPolicy(CONCURRENT_POLICY_SERIAL_RUNS);
+        currentWorkflow.setAlertChannelId(null);
+        currentWorkflow.setAlertRule("");
+
+        SchedulerDefinitionResponse snapshot = SchedulerDefinitionResponse.builder()
+                .workflow(SchedulerWorkflowResponse.builder()
+                        .id(1L)
+                        .workflowName("snapshot")
+                        .status(WORKFLOW_STATUS_ACTIVE)
+                        .executionMode(EXECUTION_MODE_SERIAL_QUEUE)
+                        .failureStrategy(FAILURE_STRATEGY_CONTINUE_NEXT)
+                        .concurrentPolicy(CONCURRENT_POLICY_CONCURRENT)
+                        .alertChannelId(9L)
+                        .alertRule(ALERT_EVENT_FAILED)
+                        .build())
+                .nodes(List.of(SchedulerNodeResponse.builder()
+                        .nodeKey("node_a")
+                        .flinkJobId(20L)
+                        .jobName("job-a")
+                        .jobType("SQL")
+                        .build()))
+                .edges(List.of())
+                .variables(List.of())
+                .build();
+        SchedulerWorkflowVersion version = new SchedulerWorkflowVersion();
+        version.setId(100L);
+        version.setWorkflowId(1L);
+        version.setTenantId(10L);
+        version.setVersionNo(1);
+        version.setVersionName("V1");
+        version.setSnapshotJson(objectMapper.writeValueAsString(snapshot));
+
+        when(jdbcTemplate.queryForList(anyString(), any(Object.class))).thenReturn(List.of());
+        when(workflowMapper.selectOne(any())).thenReturn(currentWorkflow);
+        when(versionMapper.selectOne(any())).thenReturn(version);
+        when(definitionService.validateDefinition(any(), eq(10L))).thenReturn(SchedulerValidationResponse.builder()
+                .valid(true)
+                .errors(List.of())
+                .warnings(List.of())
+                .build());
+        when(schedulerCronService.nextRunTime(anyString(), any(), any())).thenReturn(dueTime.plusHours(1));
+
+        service.runWorkflowBySchedule(currentWorkflow, dueTime);
+
+        var workflowCaptor = forClass(SchedulerWorkflow.class);
+        verify(runner).execute(
+                workflowCaptor.capture(),
+                any(SchedulerExecution.class),
+                any(List.class),
+                any(List.class),
+                any(Map.class),
+                any(Map.class));
+        SchedulerWorkflow runtimeWorkflow = workflowCaptor.getValue();
+        assertEquals("snapshot", runtimeWorkflow.getWorkflowName());
+        assertEquals(EXECUTION_MODE_SERIAL_QUEUE, runtimeWorkflow.getExecutionMode());
+        assertEquals(FAILURE_STRATEGY_CONTINUE_NEXT, runtimeWorkflow.getFailureStrategy());
+        assertEquals(CONCURRENT_POLICY_CONCURRENT, runtimeWorkflow.getConcurrentPolicy());
+        assertEquals(9L, runtimeWorkflow.getAlertChannelId());
+        assertEquals(ALERT_EVENT_FAILED, runtimeWorkflow.getAlertRule());
+    }
+
+    @Test
+    void publishedRunFallsBackToCurrentSettingsForOldSnapshotWithoutWorkflowFields() throws Exception {
+        SchedulerWorkflowMapper workflowMapper = mock(SchedulerWorkflowMapper.class);
+        SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
+        SchedulerNodeExecutionMapper nodeExecutionMapper = mock(SchedulerNodeExecutionMapper.class);
+        SchedulerWorkflowVersionMapper versionMapper = mock(SchedulerWorkflowVersionMapper.class);
+        SchedulerWorkflowRunner runner = mock(SchedulerWorkflowRunner.class);
+        SchedulerWorkflowDefinitionService definitionService = mock(SchedulerWorkflowDefinitionService.class);
+        SchedulerCronService schedulerCronService = mock(SchedulerCronService.class);
+        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        ObjectMapper objectMapper = new ObjectMapper();
+        SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
+                mock(TenantAccessService.class),
+                mock(SchedulerWorkflowService.class),
+                workflowMapper,
+                mock(SchedulerWorkflowNodeMapper.class),
+                mock(SchedulerWorkflowEdgeMapper.class),
+                versionMapper,
+                executionMapper,
+                nodeExecutionMapper,
+                runner,
+                mock(SchedulerExecutionLogService.class),
+                definitionService,
+                schedulerCronService,
+                mock(SchedulerWorkflowAlertService.class),
+                mock(UserService.class),
+                jdbcTemplate,
+                new RayflowSchedulerProperties("test", 900000),
+                objectMapper);
+        ReflectionTestUtils.setField(service, "schedulerExecutor", (Executor) Runnable::run);
+
+        LocalDateTime dueTime = LocalDateTime.of(2026, 7, 23, 1, 0);
+        SchedulerWorkflow currentWorkflow = workflow(1L, dueTime);
+        currentWorkflow.setWorkflowName("current");
+        currentWorkflow.setExecutionMode(EXECUTION_MODE_TOPOLOGY);
+        currentWorkflow.setFailureStrategy(FAILURE_STRATEGY_BLOCK_ALL);
+        currentWorkflow.setConcurrentPolicy(CONCURRENT_POLICY_SERIAL_RUNS);
+        currentWorkflow.setAlertChannelId(9L);
+        currentWorkflow.setAlertRule(ALERT_EVENT_FAILED);
+
+        SchedulerWorkflowVersion version = new SchedulerWorkflowVersion();
+        version.setId(100L);
+        version.setWorkflowId(1L);
+        version.setTenantId(10L);
+        version.setVersionNo(1);
+        version.setVersionName("V1");
+        version.setSnapshotJson("""
+                {
+                  "workflow": {"workflowName": "old-snapshot"},
+                  "nodes": [{"nodeKey":"node_a","flinkJobId":20,"jobName":"job-a","jobType":"SQL"}],
+                  "edges": [],
+                  "variables": []
+                }
+                """);
+
+        when(jdbcTemplate.queryForList(anyString(), any(Object.class))).thenReturn(List.of());
+        when(workflowMapper.selectOne(any())).thenReturn(currentWorkflow);
+        when(versionMapper.selectOne(any())).thenReturn(version);
+        when(definitionService.validateDefinition(any(), eq(10L))).thenReturn(SchedulerValidationResponse.builder()
+                .valid(true)
+                .errors(List.of())
+                .warnings(List.of())
+                .build());
+        when(schedulerCronService.nextRunTime(anyString(), any(), any())).thenReturn(dueTime.plusHours(1));
+
+        service.runWorkflowBySchedule(currentWorkflow, dueTime);
+
+        var workflowCaptor = forClass(SchedulerWorkflow.class);
+        verify(runner).execute(
+                workflowCaptor.capture(),
+                any(SchedulerExecution.class),
+                any(List.class),
+                any(List.class),
+                any(Map.class),
+                any(Map.class));
+        SchedulerWorkflow runtimeWorkflow = workflowCaptor.getValue();
+        assertEquals("old-snapshot", runtimeWorkflow.getWorkflowName());
+        assertEquals(EXECUTION_MODE_TOPOLOGY, runtimeWorkflow.getExecutionMode());
+        assertEquals(FAILURE_STRATEGY_BLOCK_ALL, runtimeWorkflow.getFailureStrategy());
+        assertEquals(CONCURRENT_POLICY_SERIAL_RUNS, runtimeWorkflow.getConcurrentPolicy());
+        assertEquals(9L, runtimeWorkflow.getAlertChannelId());
+        assertEquals(ALERT_EVENT_FAILED, runtimeWorkflow.getAlertRule());
     }
 
     private static SchedulerWorkflow workflow(Long id, LocalDateTime nextRunTime) {

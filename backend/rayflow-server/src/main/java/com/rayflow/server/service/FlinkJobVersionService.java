@@ -5,9 +5,11 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.mapper.FlinkJobExecutionMapper;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.mapper.FlinkJobVersionMapper;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.FlinkJobExecution;
 import com.rayflow.server.model.entity.FlinkJobVersion;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PublishStatus;
@@ -35,6 +37,7 @@ public class FlinkJobVersionService {
 
     private final FlinkJobMapper flinkJobMapper;
     private final FlinkJobVersionMapper flinkJobVersionMapper;
+    private final FlinkJobExecutionMapper flinkJobExecutionMapper;
     private final TenantAccessService tenantAccessService;
     private final SystemDefaultsService systemDefaultsService;
     private final FlinkJobImagePublisher flinkJobImagePublisher;
@@ -86,9 +89,26 @@ public class FlinkJobVersionService {
                 .map(FlinkJobVersion::getCreatedBy)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet()));
+        Long currentRunningVersionId = currentRunningVersionId(job);
         return versions.stream()
-                .map(version -> FlinkJobVersionResponse.from(version, creatorNames.get(version.getCreatedBy())))
+                .map(version -> FlinkJobVersionResponse.from(
+                        version,
+                        creatorNames.get(version.getCreatedBy()),
+                        Objects.equals(version.getId(), currentRunningVersionId)))
                 .toList();
+    }
+
+    private Long currentRunningVersionId(FlinkJob job) {
+        if (job == null || job.getCurrentExecutionId() == null) {
+            return null;
+        }
+        FlinkJobExecution execution = flinkJobExecutionMapper.selectOne(new LambdaQueryWrapper<FlinkJobExecution>()
+                .select(FlinkJobExecution::getVersionId)
+                .eq(FlinkJobExecution::getId, job.getCurrentExecutionId())
+                .eq(FlinkJobExecution::getJobId, job.getId())
+                .eq(FlinkJobExecution::getTenantId, job.getTenantId())
+                .last("LIMIT 1"));
+        return execution == null ? null : execution.getVersionId();
     }
 
     public FlinkJobVersionResponse retryVersionImageBuild(Long jobId, Long versionId) {
@@ -175,6 +195,18 @@ public class FlinkJobVersionService {
         FlinkJobVersion version = latestVersion(jobId, tenantId);
         if (version == null) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业还没有发布版本，请先发布后再运行");
+        }
+        return version;
+    }
+
+    public FlinkJobVersion getVersionRequired(Long jobId, Long versionId, Long tenantId) {
+        FlinkJobVersion version = flinkJobVersionMapper.selectOne(new LambdaQueryWrapper<FlinkJobVersion>()
+                .eq(FlinkJobVersion::getId, versionId)
+                .eq(FlinkJobVersion::getJobId, jobId)
+                .eq(FlinkJobVersion::getTenantId, tenantId)
+                .last("LIMIT 1"));
+        if (version == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到作业版本");
         }
         return version;
     }

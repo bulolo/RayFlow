@@ -8,6 +8,7 @@ set -euo pipefail
 #   make publish-ee-images
 #   make publish-ee-images v=1.0.0
 #   make publish-ee-images s=backend v=1.0.0
+#   make publish-ee-images s=buildkit
 #   ALLOW_DIRTY=1 make publish-ee-images v=1.0.0  # 显式允许发布未提交内容
 #
 # 可选环境变量:
@@ -18,6 +19,11 @@ set -euo pipefail
 #   REMOTE_CACHE=0  设为 1 时启用 registry build cache
 #   BUILD_RETRIES=3 构建或推送失败时的最大尝试次数
 #   ALLOW_DIRTY=0   设为 1 时允许从存在未提交修改的工作区发布
+#   PUBLISH_BUILDKIT=1  全量发布时同步 BuildKit 镜像；设为 0 可跳过
+#   BUILDKIT_SOURCE=moby/buildkit:buildx-stable-1
+#   BUILDKIT_IMAGE_NAME=buildkit
+#   BUILDKIT_TAG=buildx-stable-1
+#   BUILDKIT_PLATFORM=linux/amd64
 #   TCR_USERNAME=...  不传则使用脚本内置腾讯云 TCR 默认账号
 #   TCR_PASSWORD=...  不传则使用脚本内置腾讯云 TCR 默认密码
 # ==============================================================================
@@ -33,6 +39,11 @@ TCR_PASSWORD="${TCR_PASSWORD:-@Junyao2025}"
 REMOTE_CACHE="${REMOTE_CACHE:-0}"
 BUILD_RETRIES="${BUILD_RETRIES:-3}"
 ALLOW_DIRTY="${ALLOW_DIRTY:-0}"
+PUBLISH_BUILDKIT="${PUBLISH_BUILDKIT:-1}"
+BUILDKIT_SOURCE="${BUILDKIT_SOURCE:-moby/buildkit:buildx-stable-1}"
+BUILDKIT_IMAGE_NAME="${BUILDKIT_IMAGE_NAME:-buildkit}"
+BUILDKIT_TAG="${BUILDKIT_TAG:-buildx-stable-1}"
+BUILDKIT_PLATFORM="${BUILDKIT_PLATFORM:-linux/amd64}"
 
 if ! [[ "$BUILD_RETRIES" =~ ^[1-9][0-9]*$ ]]; then
   echo "❌ BUILD_RETRIES 必须是正整数，当前值: ${BUILD_RETRIES}"
@@ -57,7 +68,7 @@ if {
   WORKTREE_DIRTY=1
 fi
 
-if [[ "$ALLOW_DIRTY" != "1" && "$WORKTREE_DIRTY" == "1" ]]; then
+if [[ "$ALLOW_DIRTY" != "1" && "$WORKTREE_DIRTY" == "1" && "$TARGET_SERVICE" != "buildkit" ]]; then
   echo "❌ 工作区存在未提交修改，禁止发布镜像。"
   git status --short
   echo "如确需发布当前工作区内容，请显式设置 ALLOW_DIRTY=1。"
@@ -77,6 +88,9 @@ SERVICES=(
 
 if [[ -n "$TARGET_SERVICE" ]]; then
   MATCHED_SERVICE=0
+  if [[ "$TARGET_SERVICE" == "buildkit" ]]; then
+    MATCHED_SERVICE=1
+  fi
   for SERVICE_CONFIG in "${SERVICES[@]}"; do
     IFS=':' read -r SERVICE_NAME _ <<< "$SERVICE_CONFIG"
     if [[ "$TARGET_SERVICE" == "$SERVICE_NAME" ]]; then
@@ -86,7 +100,7 @@ if [[ -n "$TARGET_SERVICE" ]]; then
   done
   if [[ "$MATCHED_SERVICE" -eq 0 ]]; then
     echo "❌ 未找到服务: ${TARGET_SERVICE}"
-    echo "可选服务: backend admin worker"
+    echo "可选服务: backend admin worker buildkit"
     exit 1
   fi
 fi
@@ -95,9 +109,51 @@ echo "✅ 分支安全校验通过: ${CURRENT_BRANCH:-unknown}"
 echo "🌐 镜像仓库: ${REGISTRY}/${NAMESPACE}"
 echo "🏷️  镜像版本: ${VERSION}"
 echo "🧱 目标架构: ${PLATFORMS}"
+echo "🧰 BuildKit: ${BUILDKIT_SOURCE} -> ${REGISTRY}/${NAMESPACE}/${BUILDKIT_IMAGE_NAME}:${BUILDKIT_TAG} (${BUILDKIT_PLATFORM})"
+if [[ "$TARGET_SERVICE" == "buildkit" ]]; then
+  echo "📦 应用镜像: 跳过，仅发布 BuildKit"
+elif [[ -n "$TARGET_SERVICE" ]]; then
+  echo "📦 应用镜像: rayflow-${TARGET_SERVICE}"
+else
+  echo "📦 应用镜像: rayflow-backend, rayflow-admin, rayflow-worker"
+fi
 echo "🔖 Git 提交: ${GIT_SHA}"
 echo "🕐 构建时间: ${BUILD_DATE}"
 echo "🧹 工作区修改: $([[ "$WORKTREE_DIRTY" == "1" ]] && echo yes || echo no)"
+
+echo "🔑 登录镜像仓库: ${REGISTRY}"
+printf '%s' "$TCR_PASSWORD" | docker login "$REGISTRY" -u "$TCR_USERNAME" --password-stdin
+
+if [[ -n "$TARGET_SERVICE" ]]; then
+  echo "🎯 仅发布服务: ${TARGET_SERVICE}"
+fi
+
+publish_buildkit_image() {
+  local target_image="${REGISTRY}/${NAMESPACE}/${BUILDKIT_IMAGE_NAME}:${BUILDKIT_TAG}"
+  echo ""
+  echo "------------------------------------------"
+  echo "🧰 [buildkit] 同步并推送 BuildKit 镜像"
+  echo "📥 Source: ${BUILDKIT_SOURCE}"
+  echo "📤 Target: ${target_image}"
+  echo "🌐 Platform: ${BUILDKIT_PLATFORM}"
+  echo "------------------------------------------"
+  docker pull --platform "$BUILDKIT_PLATFORM" "$BUILDKIT_SOURCE"
+  docker tag "$BUILDKIT_SOURCE" "$target_image"
+  docker push "$target_image"
+  echo "✅ [buildkit] 推送成功"
+  docker image inspect "$target_image" --format '🔎 [buildkit] Local image: {{.Id}} {{.Os}}/{{.Architecture}}'
+}
+
+if [[ "$TARGET_SERVICE" == "buildkit" ]]; then
+  publish_buildkit_image
+  echo ""
+  echo "🎉 EE BuildKit 镜像发布完成。"
+  exit 0
+fi
+
+if [[ -z "$TARGET_SERVICE" && "$PUBLISH_BUILDKIT" == "1" ]]; then
+  publish_buildkit_image
+fi
 
 export DOCKER_CLI_EXPERIMENTAL=enabled
 if ! docker buildx inspect "$BUILDER_NAME" >/dev/null 2>&1; then
@@ -107,13 +163,6 @@ else
   docker buildx use "$BUILDER_NAME"
 fi
 docker buildx inspect --bootstrap >/dev/null
-
-echo "🔑 登录镜像仓库: ${REGISTRY}"
-printf '%s' "$TCR_PASSWORD" | docker login "$REGISTRY" -u "$TCR_USERNAME" --password-stdin
-
-if [[ -n "$TARGET_SERVICE" ]]; then
-  echo "🎯 仅发布服务: ${TARGET_SERVICE}"
-fi
 
 for SERVICE_CONFIG in "${SERVICES[@]}"; do
   IFS=':' read -r SERVICE_NAME CONTEXT_DIR DOCKERFILE IMAGE_NAME <<< "$SERVICE_CONFIG"

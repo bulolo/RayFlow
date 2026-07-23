@@ -20,6 +20,7 @@ public class FlinkJobVersionResponse {
     private String imagePublishStatus;
     private String imagePublishLog;
     private String imageBuildTaskId;
+    private Boolean currentRunning;
     private Long createdBy;
     private String creatorName;
     private LocalDateTime createdAt;
@@ -29,6 +30,10 @@ public class FlinkJobVersionResponse {
     }
 
     public static FlinkJobVersionResponse from(FlinkJobVersion version, String creatorName) {
+        return from(version, creatorName, false);
+    }
+
+    public static FlinkJobVersionResponse from(FlinkJobVersion version, String creatorName, boolean currentRunning) {
         return FlinkJobVersionResponse.builder()
                 .id(version.getId())
                 .jobId(version.getJobId())
@@ -40,6 +45,7 @@ public class FlinkJobVersionResponse {
                 .imagePublishStatus(version.getImagePublishStatus())
                 .imagePublishLog(version.getImagePublishLog())
                 .imageBuildTaskId(version.getImageBuildTaskId())
+                .currentRunning(currentRunning)
                 .createdBy(version.getCreatedBy())
                 .creatorName(creatorName)
                 .createdAt(version.getCreatedAt())

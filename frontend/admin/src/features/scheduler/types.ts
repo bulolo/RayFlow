@@ -67,5 +67,6 @@ export interface VersionSnapshot {
   edges: WorkflowEdge[];
   variables: Array<{ key: string; value: string }>;
   remark: string;
+  currentRunning?: boolean;
   creatorName?: string;
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ==============================================================================
 # RayFlow DevOps 版本控制引擎
-# 一键修改前端、后端 Java pom、Compose 默认镜像 tag 及 Makefile 的发布版本号
+# 一键修改前端、后端 Java pom、Compose/Helm 默认镜像 tag 及 Makefile 的发布版本号
 # ==============================================================================
 import os
 import re
@@ -118,6 +118,26 @@ def set_version(version):
         f'RAYFLOW_STATIC_IMAGE_TAG:-{v_num}',
     ):
         print(f"✅ Updated: deploy/docker-compose.static.yml (RAYFLOW_STATIC_IMAGE_TAG fallback → {v_num})")
+
+    # 7. Helm Chart 版本与默认应用镜像 tag
+    if update_file(
+        'deploy/helm/rayflow/Chart.yaml',
+        r'(?m)^version:\s*[A-Za-z0-9][A-Za-z0-9._+-]*$',
+        f'version: {v_num}',
+    ):
+        print(f"✅ Updated: deploy/helm/rayflow/Chart.yaml (chart version → {v_num})")
+    if update_file(
+        'deploy/helm/rayflow/Chart.yaml',
+        r'(?m)^appVersion:\s*["\']?[A-Za-z0-9][A-Za-z0-9._+-]*["\']?$',
+        f'appVersion: "{v_num}"',
+    ):
+        print(f"✅ Updated: deploy/helm/rayflow/Chart.yaml (appVersion → {v_num})")
+    if update_file(
+        'deploy/helm/rayflow/values.yaml',
+        r'(?m)^  imageTag:\s*["\']?[A-Za-z0-9][A-Za-z0-9._+-]*["\']?$',
+        f'  imageTag: "{v_num}"',
+    ):
+        print(f"✅ Updated: deploy/helm/rayflow/values.yaml (global.imageTag → {v_num})")
 
     print(f"\n🎉 Done. RayFlow version is now successfully set to {v_num}")
 

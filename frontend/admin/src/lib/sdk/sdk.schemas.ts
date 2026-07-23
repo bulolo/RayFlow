@@ -954,6 +954,7 @@ export interface SchedulerVersionResponse {
   versionName?: string;
   snapshotJson?: string;
   remark?: string;
+  currentRunning?: boolean;
   createdBy?: number;
   creatorName?: string;
   createdAt?: string;
@@ -1193,6 +1194,7 @@ export interface FlinkJobVersionResponse {
   imagePublishStatus?: string;
   imagePublishLog?: string;
   imageBuildTaskId?: string;
+  currentRunning?: boolean;
   createdBy?: number;
   creatorName?: string;
   createdAt?: string;
@@ -2970,6 +2972,14 @@ export type CancelFlinkJob404 = { [key: string]: unknown };
 export type CancelFlinkJob405 = { [key: string]: unknown };
 
 export type CancelFlinkJob500 = { [key: string]: unknown };
+
+export type StartFlinkJobVersion400 = { [key: string]: unknown };
+
+export type StartFlinkJobVersion404 = { [key: string]: unknown };
+
+export type StartFlinkJobVersion405 = { [key: string]: unknown };
+
+export type StartFlinkJobVersion500 = { [key: string]: unknown };
 
 export type RetryFlinkJobVersionImageBuild400 = { [key: string]: unknown };
 

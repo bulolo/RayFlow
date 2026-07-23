@@ -16,6 +16,7 @@ public class SchedulerVersionResponse {
     private String versionName;
     private String snapshotJson;
     private String remark;
+    private Boolean currentRunning;
     private Long createdBy;
     private String creatorName;
     private LocalDateTime createdAt;
@@ -25,6 +26,10 @@ public class SchedulerVersionResponse {
     }
 
     public static SchedulerVersionResponse from(SchedulerWorkflowVersion version, String creatorName) {
+        return from(version, creatorName, false);
+    }
+
+    public static SchedulerVersionResponse from(SchedulerWorkflowVersion version, String creatorName, boolean currentRunning) {
         return SchedulerVersionResponse.builder()
                 .id(version.getId())
                 .workflowId(version.getWorkflowId())
@@ -32,6 +37,7 @@ public class SchedulerVersionResponse {
                 .versionName(version.getVersionName())
                 .snapshotJson(version.getSnapshotJson())
                 .remark(version.getRemark())
+                .currentRunning(currentRunning)
                 .createdBy(version.getCreatedBy())
                 .creatorName(creatorName)
                 .createdAt(version.getCreatedAt())

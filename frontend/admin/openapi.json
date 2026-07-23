@@ -8578,6 +8578,87 @@
         }
       }
     },
+    "/api/flink/jobs/{id}/versions/{versionId}:start": {
+      "post": {
+        "tags": [
+          "Flink Job Management"
+        ],
+        "summary": "启动指定作业版本",
+        "operationId": "startFlinkJobVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/flink/jobs/{id}/versions/{versionId}:retryImageBuild": {
       "post": {
         "tags": [
@@ -15878,6 +15959,9 @@
           "remark": {
             "type": "string"
           },
+          "currentRunning": {
+            "type": "boolean"
+          },
           "createdBy": {
             "type": "integer",
             "format": "int64"
@@ -16571,6 +16655,9 @@
           },
           "imageBuildTaskId": {
             "type": "string"
+          },
+          "currentRunning": {
+            "type": "boolean"
           },
           "createdBy": {
             "type": "integer",

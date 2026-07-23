@@ -318,10 +318,26 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                 .map(SchedulerWorkflowVersion::getCreatedBy)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet()));
+        Long currentRunningVersionId = currentRunningVersionId(workflowId);
         return versions
                 .stream()
-                .map(version -> SchedulerVersionResponse.from(version, creatorNames.get(version.getCreatedBy())))
+                .map(version -> SchedulerVersionResponse.from(
+                        version,
+                        creatorNames.get(version.getCreatedBy()),
+                        Objects.equals(version.getId(), currentRunningVersionId)))
                 .toList();
+    }
+
+    private Long currentRunningVersionId(Long workflowId) {
+        SchedulerExecution execution = executionMapper.selectOne(new LambdaQueryWrapper<SchedulerExecution>()
+                .select(SchedulerExecution::getVersionId)
+                .eq(SchedulerExecution::getWorkflowId, workflowId)
+                .eq(SchedulerExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(SchedulerExecution::getStatus, EXECUTION_STATUS_RUNNING)
+                .isNotNull(SchedulerExecution::getVersionId)
+                .orderByDesc(SchedulerExecution::getId)
+                .last("LIMIT 1"));
+        return execution == null ? null : execution.getVersionId();
     }
 
     private void assertNoRunningExecution(SchedulerWorkflow workflow) {

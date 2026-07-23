@@ -40,6 +40,7 @@ export function HistoryVersionsModal({
                 <div>
                   <div className="flex items-center gap-2">
                     <Badge tone="info" className="text-xs font-bold">{snapshot.version}</Badge>
+                    {snapshot.currentRunning ? <Badge tone="success" className="text-xs font-bold">当前运行</Badge> : null}
                     <span className="text-xs font-semibold text-muted-foreground">{snapshot.time}</span>
                   </div>
                   <p className="mt-1 text-xs font-medium text-foreground">{snapshot.remark}</p>

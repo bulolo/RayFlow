@@ -160,6 +160,12 @@ public class FlinkJobController {
         return R.ok(flinkJobVersionService.retryVersionImageBuild(id, versionId));
     }
 
+    @Operation(summary = "启动指定作业版本", operationId = "startFlinkJobVersion")
+    @PostMapping("/jobs/{id}/versions/{versionId}:start")
+    public R<FlinkJobResponse> startVersion(@PathVariable Long id, @PathVariable Long versionId) {
+        return R.ok(FlinkJobResponse.from(flinkJobRuntimeService.startJobVersion(id, versionId)));
+    }
+
     @Operation(summary = "删除作业版本", operationId = "deleteFlinkJobVersion")
     @DeleteMapping("/jobs/{id}/versions/{versionId}")
     public R<Void> deleteVersion(@PathVariable Long id, @PathVariable Long versionId) {

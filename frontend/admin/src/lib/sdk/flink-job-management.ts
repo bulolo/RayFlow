@@ -127,6 +127,10 @@ import type {
   StartFlinkJob404,
   StartFlinkJob405,
   StartFlinkJob500,
+  StartFlinkJobVersion400,
+  StartFlinkJobVersion404,
+  StartFlinkJobVersion405,
+  StartFlinkJobVersion500,
   StreamParkMigrateRequest,
   TriggerFlinkSavepoint400,
   TriggerFlinkSavepoint404,
@@ -1286,6 +1290,78 @@ export const useCancelFlinkJob = <TError = CancelFlinkJob400 | CancelFlinkJob404
         TContext
       > => {
       return useMutation(getCancelFlinkJobMutationOptions(options), queryClient);
+    }
+    export const getStartFlinkJobVersionUrl = (id: number,
+    versionId: number,) => {
+
+
+
+
+  return `/api/flink/jobs/${id}/versions/${versionId}:start`
+}
+
+/**
+ * @summary 启动指定作业版本
+ */
+export const startFlinkJobVersion = async (id: number,
+    versionId: number, options?: RequestInit): Promise<FlinkJobResponse> => {
+
+  return customFetch<FlinkJobResponse>(getStartFlinkJobVersionUrl(id,versionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartFlinkJobVersionMutationOptions = <TError = StartFlinkJobVersion400 | StartFlinkJobVersion404 | StartFlinkJobVersion405 | StartFlinkJobVersion500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkJobVersion>>, TError,{id: number;versionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startFlinkJobVersion>>, TError,{id: number;versionId: number}, TContext> => {
+
+const mutationKey = ['startFlinkJobVersion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startFlinkJobVersion>>, {id: number;versionId: number}> = (props) => {
+          const {id,versionId} = props ?? {};
+
+          return  startFlinkJobVersion(id,versionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartFlinkJobVersionMutationResult = NonNullable<Awaited<ReturnType<typeof startFlinkJobVersion>>>
+
+    export type StartFlinkJobVersionMutationError = StartFlinkJobVersion400 | StartFlinkJobVersion404 | StartFlinkJobVersion405 | StartFlinkJobVersion500
+
+    /**
+ * @summary 启动指定作业版本
+ */
+export const useStartFlinkJobVersion = <TError = StartFlinkJobVersion400 | StartFlinkJobVersion404 | StartFlinkJobVersion405 | StartFlinkJobVersion500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFlinkJobVersion>>, TError,{id: number;versionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startFlinkJobVersion>>,
+        TError,
+        {id: number;versionId: number},
+        TContext
+      > => {
+      return useMutation(getStartFlinkJobVersionMutationOptions(options), queryClient);
     }
     export const getRetryFlinkJobVersionImageBuildUrl = (id: number,
     versionId: number,) => {

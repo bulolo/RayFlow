@@ -1,9 +1,15 @@
 package com.rayflow.server.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.rayflow.server.mapper.FlinkJobVersionMapper;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobExecution;
+import com.rayflow.server.model.entity.FlinkJobVersion;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.FlinkJobStatus;
+import com.rayflow.server.model.response.flink.FlinkJobResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,6 +27,8 @@ public class FlinkJobAlertService {
 
     private final NotificationChannelService notificationChannelService;
     private final FlinkJobExecutionService flinkJobExecutionService;
+    private final FlinkJobVersionMapper flinkJobVersionMapper;
+    private final ObjectMapper objectMapper;
     private final UserService userService;
 
     public void notifyStatusChange(FlinkJob job, String previousStatus, String currentStatus, String flinkJobId) {
@@ -41,28 +49,72 @@ public class FlinkJobAlertService {
         if (job == null || !isAlertStatus(currentStatus)) {
             return;
         }
+        FlinkJob alertJob = resolveAlertJob(job);
         String eventName = eventName(currentStatus);
         String title = String.format("[Flink作业] %s", eventName);
-        String content = buildContent(job, previousStatus, currentStatus, flinkJobId, errorLog, actorName(resolveActorUserId(job, operatorUserId)));
+        String content = buildContent(alertJob, previousStatus, currentStatus, flinkJobId, errorLog, actorName(resolveActorUserId(job, operatorUserId)));
 
-        if (job.getAlertChannelId() != null) {
-            if (!rules(job).contains(normalize(currentStatus))) {
+        if (alertJob.getAlertChannelId() != null) {
+            if (!rules(alertJob).contains(normalize(currentStatus))) {
                 return;
             }
             try {
                 notificationChannelService.sendAlert(
-                        job.getAlertChannelId(),
+                        alertJob.getAlertChannelId(),
                         title,
                         content,
                         "FLINK_JOB",
                         job.getId(),
-                        job.getJobName());
+                        alertJob.getJobName());
             } catch (Exception e) {
                 log.error("[FlinkJobAlertService] failed to send job alert: jobId={}, channelId={}, status={}, error={}",
-                        job.getId(), job.getAlertChannelId(), currentStatus, e.getMessage());
+                        job.getId(), alertJob.getAlertChannelId(), currentStatus, e.getMessage());
             }
             return;
         }
+    }
+
+    private FlinkJob resolveAlertJob(FlinkJob currentJob) {
+        if (currentJob == null || currentJob.getCurrentExecutionId() == null) {
+            return currentJob;
+        }
+        FlinkJobExecution execution = flinkJobExecutionService.getById(currentJob.getCurrentExecutionId());
+        if (execution == null || execution.getVersionId() == null) {
+            return currentJob;
+        }
+        FlinkJobVersion version = flinkJobVersionMapper.selectOne(new LambdaQueryWrapper<FlinkJobVersion>()
+                .eq(FlinkJobVersion::getId, execution.getVersionId())
+                .eq(FlinkJobVersion::getJobId, currentJob.getId())
+                .eq(FlinkJobVersion::getTenantId, currentJob.getTenantId())
+                .last("LIMIT 1"));
+        if (version == null || !StringUtils.hasText(version.getSnapshotJson())) {
+            return currentJob;
+        }
+        try {
+            JsonNode snapshotNode = objectMapper.readTree(version.getSnapshotJson());
+            FlinkJobResponse snapshot = objectMapper.readValue(version.getSnapshotJson(), FlinkJobResponse.class);
+            FlinkJob alertJob = copyCurrentIdentity(currentJob);
+            alertJob.setJobName(StringUtils.hasText(snapshot.getJobName()) ? snapshot.getJobName() : currentJob.getJobName());
+            alertJob.setAlertChannelId(snapshotNode.has("alertChannelId") ? snapshot.getAlertChannelId() : currentJob.getAlertChannelId());
+            alertJob.setAlertRule(snapshotNode.has("alertRule") ? snapshot.getAlertRule() : currentJob.getAlertRule());
+            return alertJob;
+        } catch (Exception e) {
+            log.warn("[FlinkJobAlertService] failed to read version alert snapshot: jobId={}, versionId={}, error={}",
+                    currentJob.getId(), execution.getVersionId(), e.getMessage());
+            return currentJob;
+        }
+    }
+
+    private static FlinkJob copyCurrentIdentity(FlinkJob currentJob) {
+        FlinkJob copy = new FlinkJob();
+        copy.setId(currentJob.getId());
+        copy.setTenantId(currentJob.getTenantId());
+        copy.setJobName(currentJob.getJobName());
+        copy.setCurrentExecutionId(currentJob.getCurrentExecutionId());
+        copy.setCreatedBy(currentJob.getCreatedBy());
+        copy.setAlertChannelId(currentJob.getAlertChannelId());
+        copy.setAlertRule(currentJob.getAlertRule());
+        return copy;
     }
 
     private static Set<String> rules(FlinkJob job) {

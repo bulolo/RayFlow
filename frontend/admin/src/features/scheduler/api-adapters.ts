@@ -158,6 +158,7 @@ export function toVersionSnapshot(version: SchedulerVersionResponse): VersionSna
     edges: snapshot.edges,
     variables: snapshot.variables,
     remark: version.remark ?? '',
+    currentRunning: version.currentRunning ?? false,
     creatorName: version.creatorName,
   };
 }

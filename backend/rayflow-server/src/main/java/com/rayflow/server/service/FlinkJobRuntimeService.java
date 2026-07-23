@@ -64,6 +64,15 @@ public class FlinkJobRuntimeService {
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
+    public FlinkJob startJobVersion(Long id, Long versionId) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        Long operatorId = tenantAccessService.requireCurrentUser().getId();
+        FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
+        FlinkJobVersion version = flinkJobVersionService.getVersionRequired(job.getId(), versionId, job.getTenantId());
+        return startJob(job, tenantId, version, Map.of(), operatorId);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
     public FlinkJob startJobForTenant(Long id, Long tenantId) {
         return startJobForTenant(id, tenantId, Map.of());
     }

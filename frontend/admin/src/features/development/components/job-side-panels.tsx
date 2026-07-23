@@ -1,6 +1,6 @@
 'use client';
 
-import { Camera, FileSearch, HelpCircle, Loader2, Maximize2, Plus, RefreshCw, Rocket, Trash2 } from 'lucide-react';
+import { Camera, FileSearch, HelpCircle, Loader2, Maximize2, Play, Plus, RefreshCw, Rocket, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -16,6 +16,7 @@ import {
   useListFlinkJarResources,
   useListFlinkSavepoints,
   useRetryFlinkJobVersionImageBuild,
+  useStartFlinkJobVersion,
 } from '@/shared/api';
 import { Button, ConfirmModal, Field, Modal, SelectField, Tooltip } from '@/components/ui';
 import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
@@ -205,6 +206,7 @@ export function VersionsPanel({
   });
   const retryImageBuild = useRetryFlinkJobVersionImageBuild();
   const deleteVersion = useDeleteFlinkJobVersion();
+  const startVersion = useStartFlinkJobVersion();
   const rows = versions.data ?? [];
   const liveImageLogVersion = imageLogDialog?.versionId
     ? rows.find((version) => version.id === imageLogDialog.versionId)
@@ -237,6 +239,35 @@ export function VersionsPanel({
       await onVersionsChanged?.();
     } catch (error) {
       toast.error(getErrorMessage(error, '重试镜像构建失败'));
+    }
+  }
+
+  function versionRunDisabledReason(version: FlinkJobVersionResponse) {
+    if (version.currentRunning) return '当前作业正在运行此版本';
+    if (job?.status === 'RUNNING' || job?.status === 'SUBMITTING') return '作业已有运行中的实例，请先取消后再运行其他版本';
+    if (version.imagePublishStatus && version.imagePublishStatus !== 'PUBLISHED') {
+      return version.imagePublishStatus === 'BUILDING'
+        ? '该版本镜像仍在构建中'
+        : '该版本镜像未构建完成，不能运行';
+    }
+    if (version.imagePublishStatus === 'PUBLISHED' && !version.imageUri) return '该版本缺少镜像地址，不能运行';
+    return null;
+  }
+
+  async function handleStartVersion(version: FlinkJobVersionResponse) {
+    if (!job?.id || !version.id) return;
+    const disabledReason = versionRunDisabledReason(version);
+    if (disabledReason) {
+      toast.info(disabledReason);
+      return;
+    }
+    try {
+      await startVersion.mutateAsync({ id: job.id, versionId: version.id });
+      toast.success(`已运行 ${version.versionName ?? `V${version.versionNo ?? version.id}`}`);
+      await versions.refetch();
+      await onVersionsChanged?.();
+    } catch (error) {
+      toast.error(getErrorMessage(error, '运行历史版本失败'));
     }
   }
 
@@ -352,29 +383,56 @@ export function VersionsPanel({
             const imageLogKey = String(version.id ?? version.versionNo ?? version.versionName);
             const imageStatusMeta = imagePublishStatusMeta(version.imagePublishStatus);
             const publisherName = formatActorName(version.creatorName, version.createdBy);
+            const runDisabledReason = versionRunDisabledReason(version);
             return (
-            <div key={imageLogKey} className="rounded-xl border border-border bg-white px-4 py-3 text-xs shadow-sm transition hover:border-slate-300">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone="info">{version.versionName ?? `V${version.versionNo ?? '-'}`}</Badge>
-                    <span className="font-bold text-slate-800">版本 #{version.versionNo ?? '-'}</span>
-                  </div>
-                  <div className="mt-2 break-words font-medium leading-5 text-slate-500">
-                    {version.remark || '无发布备注'}
-                  </div>
+            <div key={imageLogKey} className="rounded-xl border border-border bg-white px-3.5 py-3 text-xs shadow-sm transition hover:border-slate-300">
+              <div className="min-w-0">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Badge tone="info" className="shrink-0">{version.versionName ?? `V${version.versionNo ?? '-'}`}</Badge>
+                  {version.currentRunning ? <Badge tone="success" className="shrink-0">当前运行</Badge> : null}
+                  <span className="font-bold text-slate-800">版本 #{version.versionNo ?? '-'}</span>
+                  <span className="min-w-0 truncate text-[11px] font-semibold text-muted-foreground" title={`发布人：${publisherName} · ${formatDateTime(version.createdAt)}`}>
+                    发布人：{publisherName} · {formatDateTime(version.createdAt)}
+                  </span>
                 </div>
-                <div className="shrink-0 space-y-2 text-right">
-                  <div className="space-y-1 text-[11px] font-semibold text-muted-foreground">
-                    <div>{formatDateTime(version.createdAt)}</div>
-                    <div>发布人：{publisherName}</div>
+                <div className="mt-1.5 line-clamp-2 break-words font-medium leading-5 text-slate-600" title={version.remark || '无发布备注'}>
+                  {version.remark || '无发布备注'}
+                </div>
+                {imageStatusMeta ? (
+                  <div className={`mt-2 rounded-lg border px-2.5 py-1.5 ${imageStatusMeta.boxClassName}`}>
+                    <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] font-bold">
+                      {version.imagePublishStatus === 'BUILDING' ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" /> : null}
+                      <Badge tone={imageStatusMeta.tone}>{version.imagePublishStatus}</Badge>
+                      <span>{imageStatusMeta.label}</span>
+                      <span className={`font-semibold ${imageStatusMeta.textClassName}`}>{imageStatusMeta.description}</span>
+                    </div>
+                    {version.imageUri || version.imageDigest ? (
+                      <div className={`mt-1 truncate font-mono text-[11px] ${imageStatusMeta.textClassName}`} title={version.imageDigest || version.imageUri || ''}>
+                        {version.imageDigest || version.imageUri}
+                      </div>
+                    ) : null}
                   </div>
+                ) : null}
+                <div className="mt-2 flex flex-wrap justify-end gap-1 border-t border-border-subtle pt-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={version.currentRunning ? 'secondary' : 'ghost'}
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() => void handleStartVersion(version)}
+                    disabled={startVersion.isPending || Boolean(runDisabledReason)}
+                    title={runDisabledReason ?? '运行此历史版本'}
+                  >
+                    {startVersion.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                    {version.currentRunning ? '运行中' : '运行'}
+                  </Button>
                   {version.imagePublishLog ? (
                     <Button
                       type="button"
                       size="sm"
                       variant="ghost"
                       className="h-7 px-2 text-[11px]"
+                      title={version.imagePublishStatus === 'BUILDING' ? '查看实时日志' : '查看构建日志'}
                       onClick={() => setImageLogDialog({
                         digest: version.imageDigest,
                         imageUri: version.imageUri,
@@ -385,7 +443,8 @@ export function VersionsPanel({
                         versionNo: version.versionNo,
                       })}
                     >
-                      {version.imagePublishStatus === 'BUILDING' ? '查看实时日志' : '查看构建日志'}
+                      <FileSearch className="h-3.5 w-3.5" />
+                      日志
                     </Button>
                   ) : null}
                   {version.imagePublishStatus === 'FAILED' ? (
@@ -398,7 +457,7 @@ export function VersionsPanel({
                       disabled={retryImageBuild.isPending || versions.isFetching}
                     >
                       {retryImageBuild.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                      重试构建
+                      重试
                     </Button>
                   ) : null}
                   <Button
@@ -411,27 +470,10 @@ export function VersionsPanel({
                     title={version.imagePublishStatus === 'BUILDING' ? '镜像构建中，不能删除版本' : '删除版本'}
                   >
                     {deleteVersion.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                    删除版本
+                    删除
                   </Button>
                 </div>
               </div>
-              {imageStatusMeta ? (
-                <div className={`mt-3 rounded-lg border px-3 py-2 ${imageStatusMeta.boxClassName}`}>
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-                    {version.imagePublishStatus === 'BUILDING' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                    <Badge tone={imageStatusMeta.tone}>{version.imagePublishStatus}</Badge>
-                    <span>{imageStatusMeta.label}</span>
-                  </div>
-                  <div className={`mt-1 text-[11px] font-semibold leading-5 ${imageStatusMeta.textClassName}`}>
-                    {imageStatusMeta.description}
-                  </div>
-                  {version.imageUri || version.imageDigest ? (
-                    <div className={`mt-1 break-all font-mono text-[11px] leading-5 ${imageStatusMeta.textClassName}`}>
-                      {version.imageDigest || version.imageUri}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
             </div>
           );
           })}
