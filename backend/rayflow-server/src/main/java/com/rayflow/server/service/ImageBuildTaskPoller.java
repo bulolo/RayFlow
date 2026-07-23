@@ -30,6 +30,8 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class ImageBuildTaskPoller {
 
+    private static final int MAX_IMAGE_BUILD_LOG_LENGTH = 512 * 1024;
+
     private final FlinkJobVersionMapper flinkJobVersionMapper;
     private final ImageBuildWorkerClient workerClient;
     private final FlinkJobVersionService flinkJobVersionService;
@@ -104,8 +106,9 @@ public class ImageBuildTaskPoller {
 
     private String truncateLog(String log) {
         if (log == null) return null;
-        int maxLen = 12_000;
-        return log.length() > maxLen ? log.substring(log.length() - maxLen) : log;
+        return log.length() > MAX_IMAGE_BUILD_LOG_LENGTH
+                ? log.substring(log.length() - MAX_IMAGE_BUILD_LOG_LENGTH)
+                : log;
     }
 
     private void syncRunningLog(FlinkJobVersion version, ImageBuildWorkerClient.WorkerTaskResponse status) {

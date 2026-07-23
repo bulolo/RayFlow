@@ -62,9 +62,17 @@ type TaskStatus struct {
 	mu          *sync.RWMutex
 }
 
+type ImageRefConfig struct {
+	Ref       string
+	Registry  string
+	Insecure  bool
+	HasScheme bool
+}
+
 const (
 	maxBuildRequestBytes int64 = 32 * 1024 * 1024
 	maxJarBytes          int64 = 256 * 1024 * 1024
+	maxBuildLogBytes           = 512 * 1024
 )
 
 // ──────────────────────────────────────────────
@@ -90,6 +98,23 @@ func normalizeImageRef(value string) string {
 		return ""
 	}
 	return trimmed
+}
+
+func parseImageRefConfig(value string) ImageRefConfig {
+	trimmed := strings.TrimSpace(value)
+	config := ImageRefConfig{}
+	switch {
+	case strings.HasPrefix(strings.ToLower(trimmed), "http://"):
+		config.Insecure = true
+		config.HasScheme = true
+		trimmed = trimmed[len("http://"):]
+	case strings.HasPrefix(strings.ToLower(trimmed), "https://"):
+		config.HasScheme = true
+		trimmed = trimmed[len("https://"):]
+	}
+	config.Ref = normalizeImageRef(trimmed)
+	config.Registry = registryAuthorityFromImageRef(config.Ref)
+	return config
 }
 
 func registryAuthorityFromImageRef(imageRef string) string {
@@ -249,7 +274,7 @@ func loadPersistedTasks() {
 		if task.Status == "PENDING" || task.Status == "RUNNING" {
 			task.Status = "FAILED"
 			task.FinishedAt = time.Now().UTC().Format(time.RFC3339)
-			task.Log = truncateLog(task.Log+"\n[worker] build interrupted by worker restart", 64*1024)
+			task.Log = truncateLog(task.Log+"\n[worker] build interrupted by worker restart", maxBuildLogBytes)
 		}
 		taskCopy := task
 		tasks.Store(task.TaskID, &taskCopy)
@@ -372,7 +397,7 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 		logBuf.WriteString(msg)
 		logBuf.WriteString("\n")
 		updateTask(task, func(current *TaskStatus) {
-			current.Log = truncateLog(logBuf.String(), 64*1024)
+			current.Log = truncateLog(logBuf.String(), maxBuildLogBytes)
 		})
 	}
 
@@ -452,13 +477,15 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 	// ── Buildx builder ────────────────────────────────────────────────────
 	// Insecure registries need a dedicated persistent builder because the
 	// registry transport is part of buildkitd configuration.
-	buildkitImage := normalizeImageRef(req.BuildkitImage)
-	if buildkitImage == "" {
-		buildkitImage = normalizeImageRef(os.Getenv("WORKER_BUILDKIT_IMAGE"))
+	buildkitConfig := parseImageRefConfig(req.BuildkitImage)
+	if buildkitConfig.Ref == "" {
+		buildkitConfig = parseImageRefConfig(os.Getenv("WORKER_BUILDKIT_IMAGE"))
 	}
-	if buildkitRegistry := registryAuthorityFromImageRef(buildkitImage); buildkitRegistry != "" {
-		if err := ensureDockerdInsecureRegistry(workDir, buildkitRegistry, appendLog); err != nil {
-			fail(task, &logBuf, "failed to configure Docker daemon insecure registry: "+err.Error())
+	buildkitImage := buildkitConfig.Ref
+	if buildkitConfig.Insecure && buildkitConfig.Registry != "" {
+		appendLog("[worker] BuildKit image registry uses HTTP/insecure: " + buildkitConfig.Registry)
+		if err := ensureDockerdInsecureRegistry(workDir, buildkitConfig.Registry, appendLog); err != nil {
+			fail(task, &logBuf, "failed to configure Docker daemon insecure registry for BuildKit image: "+err.Error())
 			return
 		}
 	}
@@ -467,6 +494,10 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 	if req.InsecureRegistry {
 		if !validRegistryAuthority(req.RegistryAuthority) {
 			fail(task, &logBuf, "invalid registry authority")
+			return
+		}
+		if err := ensureDockerdInsecureRegistry(workDir, req.RegistryAuthority, appendLog); err != nil {
+			fail(task, &logBuf, "failed to configure Docker daemon insecure registry: "+err.Error())
 			return
 		}
 		// Write buildkitd.toml for this insecure registry
@@ -557,12 +588,16 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 	}
 
 	digest := extractDigest(metadataFile, imageRef)
+	if digest != "" {
+		appendLog("[worker] image digest: " + digest)
+	}
+	appendLog("[worker] build completed successfully")
 	updateTask(task, func(current *TaskStatus) {
 		current.Status = "SUCCEEDED"
 		current.ImageURI = imageRef
 		current.ImageDigest = digest
 		current.FinishedAt = time.Now().UTC().Format(time.RFC3339)
-		current.Log = truncateLog(logBuf.String(), 64*1024)
+		current.Log = truncateLog(logBuf.String(), maxBuildLogBytes)
 	})
 	log.Printf("[worker] task %s SUCCEEDED image=%s digest=%s", req.TaskID, imageRef, digest)
 }
@@ -914,7 +949,7 @@ func fail(task *TaskStatus, logBuf *strings.Builder, msg string) {
 	updateTask(task, func(current *TaskStatus) {
 		current.Status = "FAILED"
 		current.FinishedAt = time.Now().UTC().Format(time.RFC3339)
-		current.Log = truncateLog(logBuf.String(), 64*1024)
+		current.Log = truncateLog(logBuf.String(), maxBuildLogBytes)
 	})
 	log.Printf("[worker] task %s FAILED: %s", task.TaskID, msg)
 }

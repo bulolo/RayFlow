@@ -219,7 +219,7 @@ worker:
   buildConcurrency: 1
   buildQueueSize: 20
   buildkitMaxUsedSpace: 20gb
-  buildkitImage: ccr.ccs.tencentyun.com/rayflow/buildkit:buildx-stable-1
+  buildkitImage: https://ccr.ccs.tencentyun.com/rayflow/buildkit:buildx-stable-1
   buildProxy: ""
   persistence:
     docker:

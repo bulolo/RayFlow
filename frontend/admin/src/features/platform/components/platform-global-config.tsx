@@ -7,7 +7,9 @@ import { toast } from 'sonner';
 import {
   DEFAULT_PLATFORM_BRANDING,
   getPlatformSettings,
+  normalizeBuildkitImage,
   normalizePlatformSettings,
+  validateBuildkitImage,
   platformSettingsQueryKey,
   writeCachedPlatformSettings,
   updatePlatformSettings,
@@ -72,8 +74,9 @@ function PlatformGlobalConfigForm({
   const trimmedName = platformName.trim();
   const trimmedTagline = platformTagline.trim();
   const trimmedLogoUrl = logoUrl.trim();
-  const trimmedBuildkitImage = buildkitImage.trim();
-  const canSave = Boolean(trimmedName && trimmedTagline) && !saveMutation.isPending;
+  const trimmedBuildkitImage = normalizeBuildkitImage(buildkitImage);
+  const buildkitImageError = validateBuildkitImage(buildkitImage);
+  const canSave = Boolean(trimmedName && trimmedTagline && !buildkitImageError) && !saveMutation.isPending;
 
   function resetDefaults() {
     setPlatformName(DEFAULT_PLATFORM_BRANDING.platformName);
@@ -177,8 +180,8 @@ function PlatformGlobalConfigForm({
               label="BuildKit 镜像"
               value={buildkitImage}
               maxLength={512}
-              placeholder="ccr.ccs.tencentyun.com/rayflow/buildkit:buildx-stable-1"
-              hint="用于 docker buildx 启动 BuildKit；默认使用 RayFlow 公共镜像。离线或内网环境可配置为自己的私有仓库镜像。"
+              placeholder="https://ccr.ccs.tencentyun.com/rayflow/buildkit:buildx-stable-1"
+              hint={buildkitImageError || '用于 docker buildx 启动 BuildKit；必须显式填写 https:// 或 http://。HTTP 私有仓库请填写 http://registry/ns/buildkit:tag，Worker 会自动按 insecure registry 处理。'}
               disabled={loading}
               onChange={(event) => setBuildkitImage(event.target.value)}
             />

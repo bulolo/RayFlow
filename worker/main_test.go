@@ -173,3 +173,66 @@ func TestCleanupExpiredTasksRemovesMemoryAndDiskState(t *testing.T) {
 		t.Fatalf("expired task state remained on disk: %v", err)
 	}
 }
+
+func TestTruncateLogKeepsTailAndBuildCompletion(t *testing.T) {
+	prefix := "[worker] very old log line\n" + strings.Repeat("x", maxBuildLogBytes+1024)
+	log := truncateLog(prefix+"\n[worker] build completed successfully\n", maxBuildLogBytes)
+
+	if len(log) > maxBuildLogBytes {
+		t.Fatalf("log exceeded limit: %d", len(log))
+	}
+	if !strings.Contains(log, "[worker] build completed successfully") {
+		t.Fatalf("truncated log lost completion marker")
+	}
+	if strings.Contains(log, "[worker] very old log line") {
+		t.Fatalf("expected head of oversized log to be trimmed")
+	}
+}
+
+func TestBuildkitImageRegistryDoesNotDecideTargetRegistrySecurity(t *testing.T) {
+	for _, buildkitImage := range []string{
+		"ccr.ccs.tencentyun.com/rayflow/buildkit:buildx-stable-1",
+		"registry.cn-hangzhou.aliyuncs.com/rayflow/buildkit:buildx-stable-1",
+	} {
+		buildkitConfig := parseImageRefConfig(buildkitImage)
+		req := BuildRequest{
+			RegistryAuthority: "192.168.103.162:8088",
+			InsecureRegistry:  true,
+			BuildkitImage:     buildkitImage,
+		}
+		if req.RegistryAuthority == buildkitConfig.Registry {
+			t.Fatalf("target registry should not be inferred from buildkit image: %s", buildkitImage)
+		}
+		if buildkitConfig.Insecure {
+			t.Fatalf("public cloud buildkit image should not be insecure by default: %s", buildkitImage)
+		}
+	}
+}
+
+func TestBuildkitImageSupportsExplicitHttpRegistry(t *testing.T) {
+	config := parseImageRefConfig("http://192.168.103.162:8088/rayflow/buildkit:buildx-stable-1")
+
+	if config.Ref != "192.168.103.162:8088/rayflow/buildkit:buildx-stable-1" {
+		t.Fatalf("unexpected normalized buildkit image: %s", config.Ref)
+	}
+	if config.Registry != "192.168.103.162:8088" {
+		t.Fatalf("unexpected buildkit registry: %s", config.Registry)
+	}
+	if !config.Insecure {
+		t.Fatal("expected explicit http buildkit image registry to be insecure")
+	}
+}
+
+func TestBuildkitImageSupportsExplicitHttpsRegistry(t *testing.T) {
+	config := parseImageRefConfig("https://registry.cn-hangzhou.aliyuncs.com/rayflow/buildkit:buildx-stable-1")
+
+	if config.Ref != "registry.cn-hangzhou.aliyuncs.com/rayflow/buildkit:buildx-stable-1" {
+		t.Fatalf("unexpected normalized buildkit image: %s", config.Ref)
+	}
+	if config.Registry != "registry.cn-hangzhou.aliyuncs.com" {
+		t.Fatalf("unexpected buildkit registry: %s", config.Registry)
+	}
+	if config.Insecure {
+		t.Fatal("expected explicit https buildkit image registry to be secure")
+	}
+}

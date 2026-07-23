@@ -1,35 +1,42 @@
 #!/bin/sh
 set -e
 
-build_dockerd_args() {
-  DOCKERD_ARGS="--host=unix:///var/run/docker.sock"
+normalize_buildkit_image() {
+  IMAGE="$1"
+  case "$IMAGE" in
+    http://*) IMAGE="${IMAGE#http://}" ;;
+    https://*) IMAGE="${IMAGE#https://}" ;;
+  esac
+  printf '%s' "$IMAGE"
+}
 
-  add_insecure_registry() {
-    REGISTRY="$1"
-    if [ -z "$REGISTRY" ]; then
-      return
-    fi
-    case " $DOCKERD_ARGS " in
-      *" --insecure-registry=$REGISTRY "*) ;;
-      *) DOCKERD_ARGS="$DOCKERD_ARGS --insecure-registry=$REGISTRY" ;;
-    esac
-  }
+buildkit_registry() {
+  IMAGE="$(normalize_buildkit_image "$1")"
+  REGISTRY="${IMAGE%%/*}"
+  case "$REGISTRY" in
+    *.*|*:*) printf '%s' "$REGISTRY" ;;
+    *) printf '' ;;
+  esac
+}
 
-  if [ -n "${WORKER_BUILDKIT_IMAGE:-}" ]; then
-    BUILDKIT_REGISTRY="${WORKER_BUILDKIT_IMAGE%%/*}"
-    case "$BUILDKIT_REGISTRY" in
-      *.*|*:*)
-        add_insecure_registry "$BUILDKIT_REGISTRY"
-        ;;
-    esac
-  fi
-
-  printf '%s' "$DOCKERD_ARGS"
+buildkit_uses_http() {
+  case "$1" in
+    http://*) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 # Start dockerd in background (DinD). The worker uses the local Unix socket;
 # do not expose the unauthenticated Docker API on the Compose network.
-TINI_SUBREAPER=1 dockerd-entrypoint.sh dockerd $(build_dockerd_args) &
+DOCKERD_ARGS="--host=unix:///var/run/docker.sock"
+if [ -n "${WORKER_BUILDKIT_IMAGE:-}" ] && buildkit_uses_http "$WORKER_BUILDKIT_IMAGE"; then
+  BUILDKIT_REGISTRY="$(buildkit_registry "$WORKER_BUILDKIT_IMAGE")"
+  if [ -n "$BUILDKIT_REGISTRY" ]; then
+    DOCKERD_ARGS="$DOCKERD_ARGS --insecure-registry=$BUILDKIT_REGISTRY"
+  fi
+fi
+
+TINI_SUBREAPER=1 dockerd-entrypoint.sh dockerd $DOCKERD_ARGS &
 DOCKERD_PID=$!
 
 echo "[entrypoint] waiting for dockerd to be ready..."
@@ -48,10 +55,11 @@ echo "[entrypoint] dockerd is ready"
 # WORKER_BUILDKIT_IMAGE can point to an internal mirror of moby/buildkit:buildx-stable-1
 # to avoid depending on Docker Hub when buildx boots BuildKit.
 if [ -n "${WORKER_BUILDKIT_IMAGE:-}" ]; then
-  BUILDER_HASH="$(printf '%s' "$WORKER_BUILDKIT_IMAGE" | sha256sum | cut -c1-12)"
+  NORMALIZED_BUILDKIT_IMAGE="$(normalize_buildkit_image "$WORKER_BUILDKIT_IMAGE")"
+  BUILDER_HASH="$(printf '%s' "$NORMALIZED_BUILDKIT_IMAGE" | sha256sum | cut -c1-12)"
   BUILDER_NAME="rayflow-worker-${BUILDER_HASH}"
   docker buildx inspect "$BUILDER_NAME" >/dev/null 2>&1 || \
-    docker buildx create --name "$BUILDER_NAME" --driver docker-container --driver-opt "image=${WORKER_BUILDKIT_IMAGE}" --use 2>/dev/null || true
+    docker buildx create --name "$BUILDER_NAME" --driver docker-container --driver-opt "image=${NORMALIZED_BUILDKIT_IMAGE}" --use 2>/dev/null || true
 else
   docker buildx inspect rayflow-worker-builder >/dev/null 2>&1 || \
     docker buildx create --name rayflow-worker-builder --driver docker-container --use 2>/dev/null || true

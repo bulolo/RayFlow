@@ -17,7 +17,7 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
     private static final int SETTINGS_ID = 1;
     private static final String DEFAULT_PLATFORM_NAME = "RayFlow";
     private static final String DEFAULT_PLATFORM_TAGLINE = "数据开发治理平台";
-    private static final String DEFAULT_BUILDKIT_IMAGE = "ccr.ccs.tencentyun.com/rayflow/buildkit:buildx-stable-1";
+    private static final String DEFAULT_BUILDKIT_IMAGE = "https://ccr.ccs.tencentyun.com/rayflow/buildkit:buildx-stable-1";
 
     private final TenantAccessService tenantAccessService;
 
@@ -94,6 +94,18 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
         if (trimmed.contains(" ") || trimmed.contains("\n") || trimmed.contains("\r") || trimmed.contains("\t")) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "BuildKit 镜像不能包含空白字符");
         }
-        return trimmed;
+        String lower = trimmed.toLowerCase();
+        if (lower.startsWith("http://") || lower.startsWith("https://")) {
+            String withoutScheme = trimmed.substring(trimmed.indexOf("://") + 3);
+            if (!StringUtils.hasText(withoutScheme) || !withoutScheme.contains("/") || withoutScheme.endsWith("/")) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "BuildKit 镜像格式应为 https://registry/namespace/image:tag");
+            }
+            String imageName = withoutScheme.substring(withoutScheme.indexOf("/") + 1);
+            if (!imageName.contains(":")) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "BuildKit 镜像必须包含 tag，例如 :buildx-stable-1");
+            }
+            return trimmed;
+        }
+        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "BuildKit 镜像必须以 http:// 或 https:// 开头");
     }
 }
