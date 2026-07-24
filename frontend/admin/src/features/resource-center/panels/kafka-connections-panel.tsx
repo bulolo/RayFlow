@@ -720,30 +720,19 @@ function KafkaManageModal({
   return (
     <Modal
       bodyClassName="flex min-h-0 flex-col p-0"
-      cancelLabel="关闭"
       headerClassName="items-center px-4 py-2.5 sm:px-4"
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
       open={Boolean(cluster)}
+      showFooter={false}
       showSubmit={false}
       size="fullscreen"
       title={cluster?.clusterName ?? 'Kafka 集群详情'}
       titleExtra={<ConnectionStatusBadge status={connectionStatusLabel(cluster?.connectionStatus)} />}
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-slate-50 px-4">
-          <div className="min-w-0 truncate text-xs font-bold text-slate-500" title={cluster?.bootstrapServers}>
-            {cluster?.bootstrapServers ?? '-'}
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <InfoBlock label="安全协议" value={cluster?.securityProtocol} />
-            <InfoBlock label="Brokers" value={brokersLoaded ? String(brokerRows[0]?.clusterBrokerCount ?? brokerRows.length) : '-'} />
-            <InfoBlock label="Topics" value={topicsLoaded ? String(topicSummary.allTotal) : '-'} />
-            <InfoBlock label="Consumers" value={consumersLoaded ? String(consumerSummary.allTotal) : '-'} />
-          </div>
-        </div>
-        <div className="flex shrink-0 flex-col gap-3 border-b border-border-subtle px-4 py-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex shrink-0 flex-col gap-2 border-b border-border-subtle bg-slate-50 px-4 py-2 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex min-w-0 flex-1 flex-col gap-3 md:flex-row md:items-center">
             <div className="inline-flex w-fit rounded-lg bg-slate-100 p-0.5">
             {(['brokers', 'topics', 'consumers'] as const).map((tab) => (
@@ -773,7 +762,9 @@ function KafkaManageModal({
               />
             </div> : null}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center justify-end gap-2">
+            <InfoBlock label="Bootstrap" value={cluster?.bootstrapServers} />
+            <InfoBlock label="协议" value={cluster?.securityProtocol} />
             <Button size="sm" className="h-8" disabled={disabled || activeFetching} onClick={onRefresh}>
               <RefreshCw className={`h-3.5 w-3.5 ${activeFetching ? 'animate-spin' : ''}`} />
               刷新

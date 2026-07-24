@@ -29,6 +29,7 @@ export interface ModalProps {
   closeDisabled?: boolean;
   description?: string;
   showSubmit?: boolean;
+  showFooter?: boolean;
   size?: ModalSize;
   submitDisabled?: boolean;
   submitLabel?: string;
@@ -53,6 +54,7 @@ export function Modal({
   submitLabel = '创建',
   submitClassName,
   size = 'md',
+  showFooter = true,
   showSubmit = true,
   title,
   titleExtra,
@@ -99,22 +101,24 @@ export function Modal({
           </button>
         </div>
         <div className={cn('min-h-0 flex-1 overflow-y-auto p-4 sm:p-6', bodyClassName)}>{children}</div>
-        <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border-subtle bg-slate-50/80 px-4 py-4 sm:px-6">
-          <Button type="button" onClick={() => onOpenChange(false)} disabled={closeBlocked}>
-            {cancelLabel}
-          </Button>
-          {showSubmit ? (
-            <Button
-              type="button"
-              variant="primary"
-              onClick={() => void handleSubmit()}
-              disabled={submitBlocked}
-              className={submitClassName}
-            >
-              {submitLabel}
+        {showFooter ? (
+          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border-subtle bg-slate-50/80 px-4 py-4 sm:px-6">
+            <Button type="button" onClick={() => onOpenChange(false)} disabled={closeBlocked}>
+              {cancelLabel}
             </Button>
-          ) : null}
-        </div>
+            {showSubmit ? (
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => void handleSubmit()}
+                disabled={submitBlocked}
+                className={submitClassName}
+              >
+                {submitLabel}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );
