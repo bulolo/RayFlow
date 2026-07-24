@@ -144,12 +144,12 @@ function DebeziumDeploymentJobsPanel({
       </div>
       <div className="overflow-x-auto">
         <div className="min-w-[1200px]">
-          <div className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_6rem_minmax(16rem,1.1fr)_8rem_9rem_18rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+          <div className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_minmax(16rem,1.1fr)_8rem_6rem_9rem_18rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
             <span>作业名称</span>
             <span>连接器类型</span>
-            <span>作业状态</span>
             <span>当前连接部署</span>
             <span>源表 CDC</span>
+            <span>作业状态</span>
             <span>更新时间</span>
             <span className="text-right">操作</span>
           </div>
@@ -159,13 +159,12 @@ function DebeziumDeploymentJobsPanel({
             const hasDeployableConnector = connectorId ? deployableConnectors(row, connectorRows).some((item) => item.id === connectorId) : deployableConnectors(row, connectorRows).length > 0;
             const deployDisabledReason = row.status === 'INACTIVE' ? '作业已停用' : hasDeployableConnector ? '部署到当前连接器' : '已部署到当前连接器';
             return (
-              <div key={row.id} className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_6rem_minmax(16rem,1.1fr)_8rem_9rem_18rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50">
+              <div key={row.id} className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_minmax(16rem,1.1fr)_8rem_6rem_9rem_18rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50">
                 <div className="min-w-0">
                   <div className="break-words font-bold text-slate-900" title={row.jobName}>{row.jobName}</div>
                   {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
                 </div>
                 <span className="min-w-0 break-words text-slate-600" title={connectorClassDisplayName(row.connectorClass)}>{connectorClassDisplayName(row.connectorClass)}</span>
-                <DebeziumJobStatusBadge status={row.status} />
                 <DeploymentSummary deployments={deployments} />
                 <button
                   type="button"
@@ -176,6 +175,7 @@ function DebeziumDeploymentJobsPanel({
                 >
                   <CdcStatusBadge status={row.cdcStatus} />
                 </button>
+                <DebeziumJobStatusBadge status={row.status} />
                 <span className="min-w-0 break-words text-xs font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
                 <span className="flex justify-end gap-2">
                   <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnector} label={deployDisabledReason} onClick={() => onDeployJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
