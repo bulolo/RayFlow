@@ -64,7 +64,7 @@ export function FlussConnectionsPanel() {
     const normalizedKeyword = keyword.trim().toLowerCase();
     if (!normalizedKeyword) return clusterRows;
     return clusterRows.filter((row) =>
-      [row.clusterName, row.bootstrapServers, row.defaultDatabase, row.status]
+      [row.clusterName, row.bootstrapServers, row.defaultDatabase, row.connectionStatus, row.status]
         .join(' ')
         .toLowerCase()
         .includes(normalizedKeyword),
@@ -274,11 +274,12 @@ export function FlussConnectionsPanel() {
           </div>
           <div className="overflow-hidden">
             <div className="w-full">
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,0.75fr)_minmax(0,0.45fr)_7rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.55fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_7rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
                 <span>名称</span>
                 <span>Bootstrap</span>
                 <span>默认库</span>
-                <span className="text-right">状态</span>
+                <span className="text-right">连接状态</span>
+                <span className="text-right">启用状态</span>
                 <span className="text-right">操作</span>
               </div>
               {paginatedClusters.length > 0 ? (
@@ -292,14 +293,15 @@ export function FlussConnectionsPanel() {
                         setTopicPage(1);
                       }}
                       className={cn(
-                        'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,0.75fr)_minmax(0,0.45fr)_7rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
+                        'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.55fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_7rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
                         selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                       )}
                     >
                       <span className="min-w-0 break-words font-bold text-slate-900">{row.clusterName}</span>
                       <span className="min-w-0 break-all text-slate-600">{row.bootstrapServers}</span>
                       <span className="min-w-0 break-words text-slate-600">{row.defaultDatabase}</span>
-                      <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
+                      <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.connectionStatus)} /></span>
+                      <span className="text-right"><ConnectionStatusBadge status={row.status === 'INACTIVE' ? '停用' : '启用'} /></span>
                       <span className="flex justify-end gap-2">
                         <ResourceActionButton
                           disabled={saving}
@@ -378,7 +380,7 @@ export function FlussConnectionsPanel() {
                 <span>Namespace</span>
                 <span>Bucket</span>
                 <span>副本</span>
-                <span>状态</span>
+                <span>Topic 状态</span>
                 <span className="text-right">操作</span>
               </div>
               {paginatedTopics.length > 0 ? (
@@ -485,7 +487,7 @@ function FlussClusterFormModal({
         <Field label="Bootstrap Servers" value={form.bootstrapServers} onChange={(event) => onFormChange({ ...form, bootstrapServers: event.target.value })} placeholder="host:9123" required error={open && !form.bootstrapServers.trim() ? '请输入 Bootstrap Servers' : undefined} />
         </div>
         <SelectField
-          label="状态"
+          label="启用状态"
           value={form.status}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
           required
@@ -533,7 +535,7 @@ function FlussTopicFormModal({
         <Field label="Bucket 数" type="number" value={form.bucketCount ?? 1} onChange={(event) => onFormChange({ ...form, bucketCount: Number(event.target.value) })} placeholder="12" min={1} required error={open && bucketCount <= 0 ? '请输入大于 0 的 Bucket 数' : undefined} />
         <Field label="副本数" type="number" value={form.replicationFactor ?? 1} onChange={(event) => onFormChange({ ...form, replicationFactor: Number(event.target.value) })} placeholder="1" min={1} required error={open && replicationFactor <= 0 ? '请输入大于 0 的副本数' : undefined} />
         <SelectField
-          label="状态"
+          label="Topic 状态"
           value={form.status}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
           required

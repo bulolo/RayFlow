@@ -23,6 +23,8 @@ public class DebeziumConnector {
 
     private String offsetStorageTopic;
 
+    private String connectionStatus;
+
     private String status;
 
     private String description;

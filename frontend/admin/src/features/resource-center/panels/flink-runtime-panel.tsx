@@ -320,7 +320,7 @@ function FlinkRuntimeContent({
               <span>入口</span>
               <span>SQL Gateway</span>
               <span>版本</span>
-              <span className="text-right">状态</span>
+              <span className="text-right">运行状态</span>
               <span className="text-right">操作</span>
             </div>
             {paginatedRuntimes.length > 0 ? (

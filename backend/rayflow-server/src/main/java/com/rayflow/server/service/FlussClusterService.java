@@ -72,6 +72,7 @@ public class FlussClusterService extends ServiceImpl<FlussClusterMapper, FlussCl
     public void createCluster(FlussCluster cluster) {
         validateCluster(cluster, null);
         cluster.setTenantId(tenantAccessService.requireCurrentTenantId());
+        cluster.setConnectionStatus("UNTESTED");
         save(cluster);
     }
 
@@ -79,6 +80,7 @@ public class FlussClusterService extends ServiceImpl<FlussClusterMapper, FlussCl
         FlussCluster existing = getRequired(id);
         cluster.setId(existing.getId());
         cluster.setTenantId(existing.getTenantId());
+        cluster.setConnectionStatus(existing.getConnectionStatus());
         validateCluster(cluster, id);
         updateById(cluster);
     }
@@ -118,8 +120,8 @@ public class FlussClusterService extends ServiceImpl<FlussClusterMapper, FlussCl
             }
         }
         String nextStatus = ok ? ResourceStatus.ACTIVE.value() : ResourceStatus.UNREACHABLE.value();
-        if (!nextStatus.equals(cluster.getStatus())) {
-            cluster.setStatus(nextStatus);
+        if (!nextStatus.equals(cluster.getConnectionStatus())) {
+            cluster.setConnectionStatus(nextStatus);
             updateById(cluster);
         }
         return ok;

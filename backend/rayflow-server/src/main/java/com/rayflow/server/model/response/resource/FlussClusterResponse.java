@@ -14,6 +14,7 @@ public class FlussClusterResponse {
     private String clusterName;
     private String bootstrapServers;
     private String defaultDatabase;
+    private String connectionStatus;
     private String status;
     private String description;
     private LocalDateTime createdAt;
@@ -25,6 +26,7 @@ public class FlussClusterResponse {
                 .clusterName(cluster.getClusterName())
                 .bootstrapServers(cluster.getBootstrapServers())
                 .defaultDatabase(cluster.getDefaultDatabase())
+                .connectionStatus(cluster.getConnectionStatus())
                 .status(cluster.getStatus())
                 .description(cluster.getDescription())
                 .createdAt(cluster.getCreatedAt())

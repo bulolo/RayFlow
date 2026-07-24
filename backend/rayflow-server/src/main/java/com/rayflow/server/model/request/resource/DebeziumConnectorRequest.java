@@ -19,7 +19,7 @@ public class DebeziumConnectorRequest {
     @Size(max = 255, message = "Offset Storage Topic 不能超过 255 字符")
     private String offsetStorageTopic;
 
-    @Pattern(regexp = "ACTIVE|INACTIVE|UNREACHABLE", message = "Debezium 连接器状态不合法")
+    @Pattern(regexp = "ACTIVE|INACTIVE", message = "Debezium 连接器状态不合法")
     private String status = "ACTIVE";
 
     private String description;

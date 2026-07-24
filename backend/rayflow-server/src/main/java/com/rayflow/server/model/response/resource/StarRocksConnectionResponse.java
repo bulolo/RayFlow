@@ -16,6 +16,7 @@ public class StarRocksConnectionResponse {
     private Integer queryPort;
     private String username;
     private String defaultDatabase;
+    private String connectionStatus;
     private String status;
     private String description;
     private LocalDateTime createdAt;
@@ -29,6 +30,7 @@ public class StarRocksConnectionResponse {
                 .queryPort(connection.getQueryPort())
                 .username(connection.getUsername())
                 .defaultDatabase(connection.getDefaultDatabase())
+                .connectionStatus(connection.getConnectionStatus())
                 .status(connection.getStatus())
                 .description(connection.getDescription())
                 .createdAt(connection.getCreatedAt())

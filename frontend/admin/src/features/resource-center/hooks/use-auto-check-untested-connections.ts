@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 
 type AutoCheckableConnection = {
+  connectionStatus?: string | null;
   id?: number | null;
   status?: string | null;
 };
@@ -27,7 +28,7 @@ export function useAutoCheckUntestedConnections<T extends AutoCheckableConnectio
     if (!enabled || runningRef.current) return;
 
     const untestedItems = items.filter((item) => {
-      if (!item.id || item.status !== 'UNTESTED') return false;
+      if (!item.id || (item.connectionStatus ?? item.status) !== 'UNTESTED') return false;
       return !checkedIdsRef.current.has(item.id);
     });
     if (untestedItems.length === 0) return;

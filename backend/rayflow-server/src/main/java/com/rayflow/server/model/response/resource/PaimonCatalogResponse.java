@@ -16,6 +16,7 @@ public class PaimonCatalogResponse {
     private String warehouse;
     private String metastoreType;
     private String options;
+    private String connectionStatus;
     private String status;
     private String description;
     private Boolean systemBuiltIn;
@@ -29,6 +30,7 @@ public class PaimonCatalogResponse {
                 .warehouse(catalog.getWarehouse())
                 .metastoreType(catalog.getMetastoreType())
                 .options(catalog.getOptions())
+                .connectionStatus(catalog.getConnectionStatus())
                 .status(catalog.getStatus())
                 .description(catalog.getDescription())
                 .systemBuiltIn(BuiltinResourceNames.PAIMON_CATALOG.equals(catalog.getCatalogName()))

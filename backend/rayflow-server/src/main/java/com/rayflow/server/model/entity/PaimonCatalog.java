@@ -23,6 +23,8 @@ public class PaimonCatalog {
 
     private String options;
 
+    private String connectionStatus;
+
     private String status;
 
     private String description;

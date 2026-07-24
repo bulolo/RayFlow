@@ -21,6 +21,8 @@ public class FlussCluster {
 
     private String defaultDatabase;
 
+    private String connectionStatus;
+
     private String status;
 
     private String description;

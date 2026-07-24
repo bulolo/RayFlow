@@ -230,7 +230,7 @@ export function FlinkJarResourcesPanel() {
                 </Tooltip>
               </span>
               <span>S3 地址</span>
-              <span className="text-right">状态</span>
+              <span className="text-right">启用状态</span>
               <span className="text-right">操作</span>
             </div>
             {rows.length > 0 ? (
@@ -379,7 +379,7 @@ function FlinkJarUploadModal({
         <Field label="版本" value={form.resourceVersion ?? ''} onChange={(event) => onFormChange({ ...form, resourceVersion: event.target.value })} placeholder="1.0.0" required />
         <Field label="兼容 Flink 版本" value={form.compatibleFlinkVersion ?? ''} onChange={(event) => onFormChange({ ...form, compatibleFlinkVersion: event.target.value })} placeholder="2.x" />
         <SelectField
-          label="状态"
+          label="启用状态"
           value={form.status ?? 'ACTIVE'}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
           required
@@ -422,7 +422,7 @@ function FlinkJarFormModal({
         <Field label="版本" value={form.resourceVersion ?? ''} onChange={(event) => onFormChange({ ...form, resourceVersion: event.target.value })} placeholder="1.0.0" required />
         <Field label="兼容 Flink 版本" value={form.compatibleFlinkVersion ?? ''} onChange={(event) => onFormChange({ ...form, compatibleFlinkVersion: event.target.value })} placeholder="2.x" />
         <SelectField
-          label="状态"
+          label="启用状态"
           value={form.status ?? 'ACTIVE'}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
           required

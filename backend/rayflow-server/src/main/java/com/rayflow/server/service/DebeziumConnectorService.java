@@ -69,6 +69,7 @@ public class DebeziumConnectorService extends ServiceImpl<DebeziumConnectorMappe
         validateConnector(connector, null);
         connector.setTenantId(tenantAccessService.requireCurrentTenantId());
         connector.setStatus(normalizeStatus(connector.getStatus()));
+        connector.setConnectionStatus("UNTESTED");
         save(connector);
     }
 
@@ -78,6 +79,7 @@ public class DebeziumConnectorService extends ServiceImpl<DebeziumConnectorMappe
         connector.setId(existing.getId());
         connector.setTenantId(existing.getTenantId());
         connector.setStatus(normalizeStatus(connector.getStatus()));
+        connector.setConnectionStatus(existing.getConnectionStatus());
         updateById(connector);
     }
 
@@ -318,8 +320,8 @@ public class DebeziumConnectorService extends ServiceImpl<DebeziumConnectorMappe
 
     private void updateStatus(DebeziumConnector connector, boolean ok) {
         String nextStatus = ok ? ResourceStatus.ACTIVE.value() : ResourceStatus.UNREACHABLE.value();
-        if (!nextStatus.equals(connector.getStatus())) {
-            connector.setStatus(nextStatus);
+        if (!nextStatus.equals(connector.getConnectionStatus())) {
+            connector.setConnectionStatus(nextStatus);
             updateById(connector);
         }
     }

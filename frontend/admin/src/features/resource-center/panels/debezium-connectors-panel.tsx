@@ -146,7 +146,7 @@ export function DebeziumConnectorsPanel() {
   const filteredConnectors = useMemo(() => {
     const keyword = connectorKeyword.trim().toLowerCase();
     if (!keyword) return connectorRows;
-    return connectorRows.filter((row) => [row.connectorName, row.connectUrl, row.status, row.description].join(' ').toLowerCase().includes(keyword));
+    return connectorRows.filter((row) => [row.connectorName, row.connectUrl, row.connectionStatus, row.status, row.description].join(' ').toLowerCase().includes(keyword));
   }, [connectorKeyword, connectorRows]);
   const filteredJobs = useMemo(() => {
     const keyword = jobKeyword.trim().toLowerCase();
@@ -487,22 +487,24 @@ export function DebeziumConnectorsPanel() {
           </div>
           <div className="overflow-hidden">
             <div className="w-full">
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_minmax(0,0.7fr)_12rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_minmax(0,0.7fr)_12rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
                 <span>名称</span>
                 <span>Kafka Connect 地址</span>
-                <span className="text-right">状态</span>
+                <span className="text-right">连接状态</span>
+                <span className="text-right">启用状态</span>
                 <span>更新时间</span>
                 <span className="text-right">操作</span>
               </div>
               {paginatedConnectors.length ? (
                 paginatedConnectors.map((row) => (
-                  <div key={row.id} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.45fr)_minmax(0,0.7fr)_12rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50" onClick={() => setViewingRemoteConnector(row)}>
+                  <div key={row.id} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_minmax(0,0.7fr)_12rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50" onClick={() => setViewingRemoteConnector(row)}>
                     <div className="min-w-0">
                       <div className="break-words font-bold text-slate-900" title={row.connectorName}>{row.connectorName}</div>
                       {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
                     </div>
                     <span className="min-w-0 break-all text-slate-600" title={row.connectUrl}>{row.connectUrl}</span>
-                    <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
+                    <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.connectionStatus)} /></span>
+                    <span className="text-right"><ConnectionStatusBadge status={row.status === 'INACTIVE' ? '停用' : '启用'} /></span>
                     <span className="min-w-0 break-words text-xs font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
                     <span className="flex justify-end gap-2" onClick={(event) => event.stopPropagation()}>
                       <ResourceActionButton disabled={!row.id} label="详情" onClick={() => setViewingRemoteConnector(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>

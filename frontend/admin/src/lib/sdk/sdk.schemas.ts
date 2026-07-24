@@ -811,7 +811,7 @@ export interface DebeziumConnectorRequest {
      * @maxLength 255
      */
   offsetStorageTopic?: string;
-  /** @pattern ACTIVE|INACTIVE|UNREACHABLE */
+  /** @pattern ACTIVE|INACTIVE */
   status?: string;
   description?: string;
 }
@@ -1343,6 +1343,7 @@ export interface StarRocksConnectionResponse {
   queryPort?: number;
   username?: string;
   defaultDatabase?: string;
+  connectionStatus?: string;
   status?: string;
   description?: string;
   createdAt?: string;
@@ -1539,6 +1540,7 @@ export interface PaimonCatalogResponse {
   warehouse?: string;
   metastoreType?: string;
   options?: string;
+  connectionStatus?: string;
   status?: string;
   description?: string;
   systemBuiltIn?: boolean;
@@ -1703,6 +1705,7 @@ export interface FlussClusterResponse {
   clusterName?: string;
   bootstrapServers?: string;
   defaultDatabase?: string;
+  connectionStatus?: string;
   status?: string;
   description?: string;
   createdAt?: string;
@@ -1900,6 +1903,7 @@ export interface DebeziumConnectorResponse {
   connectorName?: string;
   connectUrl?: string;
   offsetStorageTopic?: string;
+  connectionStatus?: string;
   status?: string;
   description?: string;
   createdAt?: string;

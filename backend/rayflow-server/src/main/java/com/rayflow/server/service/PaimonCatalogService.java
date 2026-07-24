@@ -104,6 +104,7 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
         validateCatalog(catalog, null);
         catalog.setOptions(writeOptions(encryptSecretOptions(readOptions(catalog))));
         catalog.setTenantId(tenantAccessService.requireCurrentTenantId());
+        catalog.setConnectionStatus("UNTESTED");
         save(catalog);
     }
 
@@ -113,6 +114,7 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
         assertMutableName(catalog.getCatalogName());
         catalog.setId(existing.getId());
         catalog.setTenantId(existing.getTenantId());
+        catalog.setConnectionStatus(existing.getConnectionStatus());
         catalog.setOptions(writeOptions(mergeAndEncryptOptions(existing, catalog)));
         validateCatalog(catalog, id);
         updateById(catalog);
@@ -140,8 +142,8 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
             ok = false;
         }
         String nextStatus = ok ? ResourceStatus.ACTIVE.value() : ResourceStatus.UNREACHABLE.value();
-        if (!nextStatus.equals(catalog.getStatus())) {
-            catalog.setStatus(nextStatus);
+        if (!nextStatus.equals(catalog.getConnectionStatus())) {
+            catalog.setConnectionStatus(nextStatus);
             updateById(catalog);
         }
         return ok;
@@ -264,6 +266,7 @@ public class PaimonCatalogService extends ServiceImpl<PaimonCatalogMapper, Paimo
         copy.setWarehouse(catalog.getWarehouse());
         copy.setMetastoreType(catalog.getMetastoreType());
         copy.setOptions(catalog.getOptions());
+        copy.setConnectionStatus(catalog.getConnectionStatus());
         copy.setStatus(catalog.getStatus());
         copy.setDescription(catalog.getDescription());
         copy.setTenantId(catalog.getTenantId());

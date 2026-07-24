@@ -34,6 +34,8 @@ public class StarRocksConnection {
 
     private String defaultDatabase;
 
+    private String connectionStatus;
+
     private String status;
 
     private String description;

@@ -62,6 +62,7 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
         validateConnection(connection, null);
         connection.setPassword(secretCipher.encrypt(connection.getPassword()));
         connection.setTenantId(tenantAccessService.requireCurrentTenantId());
+        connection.setConnectionStatus("UNTESTED");
         save(connection);
     }
 
@@ -74,6 +75,7 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
         } else {
             connection.setPassword(secretCipher.encrypt(connection.getPassword()));
         }
+        connection.setConnectionStatus(existing.getConnectionStatus());
         validateConnection(connection, id);
         updateById(connection);
     }
@@ -98,8 +100,8 @@ public class StarRocksConnectionService extends ServiceImpl<StarRocksConnectionM
             ok = false;
         }
         String nextStatus = ok ? ResourceStatus.ACTIVE.value() : ResourceStatus.UNREACHABLE.value();
-        if (!nextStatus.equals(connection.getStatus())) {
-            connection.setStatus(nextStatus);
+        if (!nextStatus.equals(connection.getConnectionStatus())) {
+            connection.setConnectionStatus(nextStatus);
             updateById(connection);
         }
         return ok;

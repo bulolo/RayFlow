@@ -52,7 +52,7 @@ export function StarRocksConnectionsPanel() {
     const normalizedKeyword = keyword.trim().toLowerCase();
     if (!normalizedKeyword) return rows;
     return rows.filter((row) =>
-      [row.connectionName, row.feAddress, row.defaultDatabase, row.username, row.status]
+      [row.connectionName, row.feAddress, row.defaultDatabase, row.username, row.connectionStatus, row.status]
         .join(' ')
         .toLowerCase()
         .includes(normalizedKeyword),
@@ -70,8 +70,8 @@ export function StarRocksConnectionsPanel() {
   const initialLoading =
     (!starrocks.data && (starrocks.isLoading || starrocks.isFetching)) ||
     (!deploymentJobs.data && (deploymentJobs.isLoading || deploymentJobs.isFetching));
-  const activeConnectionCount = rows.filter((row) => row.status === 'ACTIVE').length;
-  const unavailableConnectionCount = rows.filter((row) => ['UNREACHABLE', 'INACTIVE'].includes(row.status ?? '')).length;
+  const activeConnectionCount = rows.filter((row) => row.connectionStatus === 'ACTIVE').length;
+  const unavailableConnectionCount = rows.filter((row) => row.connectionStatus === 'UNREACHABLE').length;
   const autoCheckConnection = useCallback(async (connection: StarRocksConnectionResponse) => {
     if (!connection.id) return;
     await checkConnection.mutateAsync({ id: connection.id });
@@ -199,12 +199,13 @@ export function StarRocksConnectionsPanel() {
           </div>
           <div className="overflow-hidden">
             <div className="w-full">
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.4fr)_minmax(0,0.8fr)_minmax(0,0.45fr)_11rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.4fr)_minmax(0,0.65fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_11rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
                 <span>名称</span>
                 <span>FE 地址</span>
                 <span>端口</span>
                 <span>默认库</span>
-                <span className="text-right">状态</span>
+                <span className="text-right">连接状态</span>
+                <span className="text-right">启用状态</span>
                 <span className="text-right">操作</span>
               </div>
               {paginatedRows.length > 0 ? (
@@ -219,7 +220,7 @@ export function StarRocksConnectionsPanel() {
                         setDetailTab('browser');
                       }}
                       className={cn(
-                        'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.4fr)_minmax(0,0.8fr)_minmax(0,0.45fr)_11rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
+                        'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.4fr)_minmax(0,0.65fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_11rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
                         selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                       )}
                     >
@@ -227,7 +228,8 @@ export function StarRocksConnectionsPanel() {
                       <span className="min-w-0 break-all text-slate-600">{row.feAddress}</span>
                       <span className="min-w-0 break-words text-slate-600">{row.queryPort}</span>
                       <span className="min-w-0 break-words text-slate-600">{row.defaultDatabase}</span>
-                      <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
+                      <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.connectionStatus)} /></span>
+                      <span className="text-right"><ConnectionStatusBadge status={row.status === 'INACTIVE' ? '停用' : '启用'} /></span>
                       <span className="flex justify-end gap-2">
                         <ResourceActionButton
                           label="详情"
@@ -312,7 +314,7 @@ export function StarRocksConnectionsPanel() {
         open={Boolean(detailConnection)}
         showSubmit={false}
         title={detailConnection?.connectionName ?? 'StarRocks 连接详情'}
-        titleExtra={<ConnectionStatusBadge status={connectionStatusLabel(detailConnection?.status)} />}
+        titleExtra={<ConnectionStatusBadge status={connectionStatusLabel(detailConnection?.connectionStatus)} />}
       >
         <StarRocksBrowserSection
           key={detailConnection?.id ?? 'empty'}

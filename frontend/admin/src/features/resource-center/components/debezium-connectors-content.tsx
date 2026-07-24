@@ -305,14 +305,13 @@ export function DebeziumConnectorFormModal({
         <Field label="Kafka Connect 地址" value={form.connectUrl} onChange={(event) => onFormChange({ ...form, connectUrl: event.target.value })} placeholder="http://kafka-connect:8083" required error={open && !form.connectUrl.trim() ? '请输入 Kafka Connect 地址' : undefined} />
         <Field label="Offset Storage Topic" value={form.offsetStorageTopic ?? ''} onChange={(event) => onFormChange({ ...form, offsetStorageTopic: event.target.value })} placeholder="offset.storage.topic" />
         <SelectField
-          label="状态"
+          label="启用状态"
           value={form.status}
           onValueChange={(value) => onFormChange({ ...form, status: value })}
           required
           options={[
             { label: '启用', value: 'ACTIVE' },
             { label: '停用', value: 'INACTIVE' },
-            { label: '不可用', value: 'UNREACHABLE' },
           ]}
         />
         <Field label="描述" value={form.description ?? ''} onChange={(event) => onFormChange({ ...form, description: event.target.value })} placeholder="开发环境 Kafka Connect" />
