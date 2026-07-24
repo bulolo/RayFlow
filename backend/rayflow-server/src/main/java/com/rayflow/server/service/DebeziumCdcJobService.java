@@ -50,6 +50,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
     private final DebeziumConnectorService debeziumConnectorService;
     private final DebeziumCdcJobDeploymentMapper deploymentMapper;
     private final ObjectMapper objectMapper;
+    private final DebeziumCdcSourceTableCheckService cdcSourceTableCheckService;
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(3))
             .build();
@@ -158,6 +159,33 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
                 .toList();
     }
 
+    public DebeziumCdcJobResponse.CdcCheckResult checkSourceTableCdc(Long id) {
+        DebeziumCdcJob job = getRequired(id);
+        DebeziumCdcSourceTableCheckService.CheckResult result = cdcSourceTableCheckService.check(job.getConnectorClass(), job.getConfig());
+        job.setCdcStatus(result.status());
+        try {
+            job.setCdcDetail(objectMapper.writeValueAsString(result.detail()));
+        } catch (JsonProcessingException e) {
+            job.setCdcDetail("[{\"error\":\"CDC 检测详情序列化失败\"}]");
+            job.setCdcStatus("error");
+        }
+        job.setCdcCheckedAt(LocalDateTime.now());
+        updateById(job);
+        return DebeziumCdcJobResponse.CdcCheckResult.builder()
+                .jobId(job.getId())
+                .jobName(job.getJobName())
+                .cdcStatus(job.getCdcStatus())
+                .detail(result.detail())
+                .checkedAt(job.getCdcCheckedAt())
+                .build();
+    }
+
+    public List<DebeziumCdcJobResponse.CdcCheckResult> checkAllSourceTableCdc() {
+        return buildTenantJobQuery().list().stream()
+                .map(job -> checkSourceTableCdc(job.getId()))
+                .toList();
+    }
+
     private RemoteConnectorScan scanRemoteConnectors(List<DebeziumConnector> connectors) {
         Map<Long, List<DebeziumRemoteConnectorResponse>> remoteConnectorsByConnectorId = new java.util.HashMap<>();
         Map<Long, String> failedConnectorErrors = new java.util.HashMap<>();
@@ -217,8 +245,20 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
 
     private DebeziumCdcJobResponse toResponse(DebeziumCdcJob job, Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> deploymentsByJobId) {
         DebeziumCdcJobResponse response = DebeziumCdcJobResponse.from(job);
+        response.setCdcDetail(parseCdcDetail(job.getCdcDetail()));
         response.setDeployments(deploymentsByJobId.getOrDefault(job.getId(), List.of()));
         return response;
+    }
+
+    private Object parseCdcDetail(String cdcDetail) {
+        if (!StringUtils.hasText(cdcDetail)) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(cdcDetail, Object.class);
+        } catch (JsonProcessingException e) {
+            return List.of(Map.of("error", "CDC 检测详情解析失败"));
+        }
     }
 
     private Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> loadDeployments(List<DebeziumCdcJob> jobs) {
@@ -376,8 +416,8 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
 
     String normalizeConfig(DebeziumCdcJob job) {
         try {
-            ObjectNode config = readObjectNode(job.getConfig());
-            config.put("name", job.getJobName());
+            ObjectNode config = connectorConfigObjectNode(readObjectNode(job.getConfig()));
+            config.remove("name");
             config.put("connector.class", job.getConnectorClass());
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(config);
         } catch (JsonProcessingException e) {
@@ -404,6 +444,14 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
             };
         }
         return objectNode;
+    }
+
+    private ObjectNode connectorConfigObjectNode(ObjectNode root) {
+        JsonNode nested = root.get("config");
+        if (nested instanceof ObjectNode objectNode) {
+            return objectNode.deepCopy();
+        }
+        return root;
     }
 
     private boolean putJobConfig(DebeziumConnector connector, DebeziumCdcJob job) {

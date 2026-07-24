@@ -22,20 +22,45 @@ class DebeziumCdcJobServiceTest {
             mock(TenantAccessService.class),
             connectorService,
             mock(DebeziumCdcJobDeploymentMapper.class),
-            new ObjectMapper());
+            new ObjectMapper(),
+            mock(DebeziumCdcSourceTableCheckService.class));
 
     @Test
-    void normalizeConfigInjectsKafkaConnectRequiredFields() {
+    void normalizeConfigInjectsConnectorClassAndOmitsConnectorName() {
         DebeziumCdcJob job = job();
-        job.setConfig("{\"database.hostname\":\"mysql\",\"tasks.max\":\"1\"}");
+        job.setConfig("{\"name\":\"stale-name\",\"database.hostname\":\"mysql\",\"tasks.max\":\"1\"}");
 
         String normalized = service.normalizeConfig(job);
 
         org.assertj.core.api.Assertions.assertThat(normalized)
-                .contains("\"name\" : \"mysql inventory\"")
                 .contains("\"connector.class\" : \"io.debezium.connector.mysql.MySqlConnector\"")
-                .contains("\"database.hostname\" : \"mysql\"");
+                .contains("\"database.hostname\" : \"mysql\"")
+                .doesNotContain("\"name\"");
     }
+
+    @Test
+    void normalizeConfigUnwrapsMigratedKafkaConnectPayload() {
+        DebeziumCdcJob job = job();
+        job.setConnectorClass("io.debezium.connector.sqlserver.SqlServerConnector");
+        job.setConfig("""
+                {
+                  "name": "source-sqlserver-wms-demandallocation-cdc-schemas",
+                  "config": {
+                    "database.hostname": "sqlserver",
+                    "table.include.list": "wmwhse[0-9]+.DEMANDALLOCATION"
+                  }
+                }
+                """);
+
+        String normalized = service.normalizeConfig(job);
+
+        org.assertj.core.api.Assertions.assertThat(normalized)
+                .contains("\"connector.class\" : \"io.debezium.connector.sqlserver.SqlServerConnector\"")
+                .contains("\"table.include.list\" : \"wmwhse[0-9]+.DEMANDALLOCATION\"")
+                .doesNotContain("\"name\"")
+                .doesNotContain("\"config\"");
+    }
+
 
     @Test
     void blankStatusDefaultsToActive() {

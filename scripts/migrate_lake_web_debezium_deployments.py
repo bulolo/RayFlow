@@ -94,7 +94,7 @@ def config_from(payload: dict[str, Any], fallback_name: str, connector_class: st
     if not isinstance(config, dict):
         config = {}
     config = dict(config)
-    config["name"] = fallback_name
+    config.pop("name", None)
     config["connector.class"] = connector_class
     return config
 

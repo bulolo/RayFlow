@@ -1230,6 +1230,8 @@ export interface FlinkJarResourceResponse {
   updatedAt?: string;
 }
 
+export type DebeziumCdcJobResponseCdcDetail = { [key: string]: unknown };
+
 export interface DebeziumDeployment {
   id?: number;
   jobId?: number;
@@ -1251,13 +1253,31 @@ export interface DebeziumCdcJobResponse {
   config?: string;
   status?: string;
   description?: string;
+  cdcStatus?: string;
+  cdcDetail?: DebeziumCdcJobResponseCdcDetail;
+  cdcCheckedAt?: string;
   deployments?: DebeziumDeployment[];
   createdAt?: string;
   updatedAt?: string;
 }
 
+export type CdcCheckResultDetailItem = {[key: string]: { [key: string]: unknown }};
+
+export interface CdcCheckResult {
+  jobId?: number;
+  jobName?: string;
+  cdcStatus?: string;
+  detail?: CdcCheckResultDetailItem[];
+  checkedAt?: string;
+}
+
 export interface PageResponseDebeziumCdcJobResponse {
   list?: DebeziumCdcJobResponse[];
+  pagination?: Pagination;
+}
+
+export interface PageResponseCdcCheckResult {
+  list?: CdcCheckResult[];
   pagination?: Pagination;
 }
 
@@ -3113,6 +3133,14 @@ export type DeployDebeziumCdcJob405 = { [key: string]: unknown };
 
 export type DeployDebeziumCdcJob500 = { [key: string]: unknown };
 
+export type CheckDebeziumCdcJobSourceTableCdc400 = { [key: string]: unknown };
+
+export type CheckDebeziumCdcJobSourceTableCdc404 = { [key: string]: unknown };
+
+export type CheckDebeziumCdcJobSourceTableCdc405 = { [key: string]: unknown };
+
+export type CheckDebeziumCdcJobSourceTableCdc500 = { [key: string]: unknown };
+
 export type SyncAllDebeziumCdcJobDeploymentStatus400 = { [key: string]: unknown };
 
 export type SyncAllDebeziumCdcJobDeploymentStatus404 = { [key: string]: unknown };
@@ -3120,6 +3148,14 @@ export type SyncAllDebeziumCdcJobDeploymentStatus404 = { [key: string]: unknown 
 export type SyncAllDebeziumCdcJobDeploymentStatus405 = { [key: string]: unknown };
 
 export type SyncAllDebeziumCdcJobDeploymentStatus500 = { [key: string]: unknown };
+
+export type CheckAllDebeziumCdcJobSourceTableCdc400 = { [key: string]: unknown };
+
+export type CheckAllDebeziumCdcJobSourceTableCdc404 = { [key: string]: unknown };
+
+export type CheckAllDebeziumCdcJobSourceTableCdc405 = { [key: string]: unknown };
+
+export type CheckAllDebeziumCdcJobSourceTableCdc500 = { [key: string]: unknown };
 
 export type ListDebeziumConnectorsParams = {
 isPager?: number;

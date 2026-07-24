@@ -10,6 +10,8 @@ import { ResourceActionButton } from '@/features/resource-center/components/reso
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import {
   checkDebeziumConnector,
+  checkAllDebeziumJobSourceTableCdc,
+  checkDebeziumJobSourceTableCdc,
   createDebeziumConnector,
   createDebeziumJob,
   debeziumConnectorQueryKey,
@@ -59,6 +61,7 @@ import {
   EmptyRow,
   RemoteConnectorsModal,
   SearchInput,
+  SourceCdcDetailsModal,
   UninstallCdcJobModal,
   connectorClassDisplayName,
   remoteActionLabel,
@@ -79,6 +82,8 @@ export function DebeziumConnectorsPanel() {
   const uninstallJob = useMutation({ mutationFn: uninstallDebeziumJobDeployment });
   const syncJobStatus = useMutation({ mutationFn: syncDebeziumJobDeploymentStatus });
   const syncAllJobStatus = useMutation({ mutationFn: syncAllDebeziumJobDeploymentStatus });
+  const checkJobSourceCdc = useMutation({ mutationFn: checkDebeziumJobSourceTableCdc });
+  const checkAllJobSourceCdc = useMutation({ mutationFn: checkAllDebeziumJobSourceTableCdc });
   const remoteConnectorAction = useMutation({ mutationFn: operateDebeziumRemoteConnector });
   const remoteTaskRestart = useMutation({ mutationFn: restartDebeziumRemoteConnectorTask });
   const connectorRows = useMemo(() => connectors.data?.list ?? [], [connectors.data?.list]);
@@ -92,6 +97,7 @@ export function DebeziumConnectorsPanel() {
   const [editingConnector, setEditingConnector] = useState<DebeziumConnector | null>(null);
   const [editingJob, setEditingJob] = useState<DebeziumCdcJob | null>(null);
   const [viewingDeploymentJob, setViewingDeploymentJob] = useState<DebeziumCdcJob | null>(null);
+  const [viewingCdcDetailJob, setViewingCdcDetailJob] = useState<DebeziumCdcJob | null>(null);
   const [viewingRemoteConnector, setViewingRemoteConnector] = useState<DebeziumConnector | null>(null);
   const [pendingDeployJob, setPendingDeployJob] = useState<DebeziumCdcJob | null>(null);
   const [deployConnectorId, setDeployConnectorId] = useState('');
@@ -120,6 +126,8 @@ export function DebeziumConnectorsPanel() {
     uninstallJob.isPending ||
     syncJobStatus.isPending ||
     syncAllJobStatus.isPending ||
+    checkJobSourceCdc.isPending ||
+    checkAllJobSourceCdc.isPending ||
     remoteConnectorAction.isPending ||
     remoteTaskRestart.isPending;
   const initialLoading =
@@ -363,6 +371,29 @@ export function DebeziumConnectorsPanel() {
     }
   }
 
+  async function handleCheckJobSourceCdc(job: DebeziumCdcJob) {
+    if (!job.id) return;
+    try {
+      await checkJobSourceCdc.mutateAsync(job.id);
+      await jobs.refetch();
+      toast.success(`部署作业「${job.jobName}」源表 CDC 检测完成`);
+    } catch (error) {
+      await jobs.refetch();
+      toast.error(getErrorMessage(error, '源表 CDC 检测失败'));
+    }
+  }
+
+  async function handleCheckAllJobSourceCdc() {
+    try {
+      await checkAllJobSourceCdc.mutateAsync();
+      await jobs.refetch();
+      toast.success('源表 CDC 批量检测完成');
+    } catch (error) {
+      await jobs.refetch();
+      toast.error(getErrorMessage(error, '源表 CDC 批量检测失败'));
+    }
+  }
+
   async function handleRemoteConnectorAction(action: DebeziumRemoteConnectorAction, name?: string) {
     const connectorId = viewingRemoteConnector?.id;
     if (!connectorId || !name) return;
@@ -512,19 +543,23 @@ export function DebeziumConnectorsPanel() {
         onDeployJob={(job) => openDeployJobToConnector(job, viewingRemoteConnector)}
         onDetailTabChange={setDetailTab}
         onEditJob={openEditJob}
+        onJobCdcCheck={(job) => void handleCheckJobSourceCdc(job)}
         onJobKeywordChange={setJobKeyword}
         onJobStatusSync={(job) => void handleSyncJobDeploymentStatus(job)}
         onClose={() => setViewingRemoteConnector(null)}
         onRefresh={() => void remoteConnectors.refetch()}
         onRestartTask={(name, taskId) => void handleRestartRemoteTask(name, taskId)}
         onSyncAllJobs={() => void handleSyncAllJobDeploymentStatus()}
+        onSyncAllJobSourceCdc={() => void handleCheckAllJobSourceCdc()}
         onUninstallJob={(job) => openUninstallJobFromConnector(job, viewingRemoteConnector)}
+        onViewCdcDetail={setViewingCdcDetailJob}
         onViewDeploymentJob={setViewingDeploymentJob}
         saving={saving}
         selectedConnectorDeployedJobCount={selectedConnectorDeployedJobCount}
       />
       <DeployCdcJobModal connectors={deployableConnectors(pendingDeployJob, connectorRows)} disabled={saving} job={pendingDeployJob} onClose={() => setPendingDeployJob(null)} onConnectorChange={setDeployConnectorId} onSubmit={handleDeployJob} selectedConnectorId={deployConnectorId} />
       <DeploymentDetailsModal job={viewingDeploymentJob} onClose={() => setViewingDeploymentJob(null)} />
+      <SourceCdcDetailsModal job={viewingCdcDetailJob} onClose={() => setViewingCdcDetailJob(null)} />
       <UninstallCdcJobModal
         deployments={uninstallableDeployments(pendingUninstallJob)}
         disabled={saving}

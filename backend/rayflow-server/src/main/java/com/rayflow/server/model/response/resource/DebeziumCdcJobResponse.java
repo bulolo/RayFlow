@@ -6,6 +6,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Data
 @Builder
@@ -17,6 +18,9 @@ public class DebeziumCdcJobResponse {
     private String config;
     private String status;
     private String description;
+    private String cdcStatus;
+    private Object cdcDetail;
+    private LocalDateTime cdcCheckedAt;
     private List<DebeziumDeployment> deployments;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -29,10 +33,23 @@ public class DebeziumCdcJobResponse {
                 .config(job.getConfig())
                 .status(job.getStatus())
                 .description(job.getDescription())
+                .cdcStatus(job.getCdcStatus())
+                .cdcDetail(null)
+                .cdcCheckedAt(job.getCdcCheckedAt())
                 .deployments(List.of())
                 .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
                 .build();
+    }
+
+    @Data
+    @Builder
+    public static class CdcCheckResult {
+        private Long jobId;
+        private String jobName;
+        private String cdcStatus;
+        private List<Map<String, Object>> detail;
+        private LocalDateTime checkedAt;
     }
 
     @Data

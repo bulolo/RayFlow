@@ -1,5 +1,7 @@
 import {
+  checkAllDebeziumCdcJobSourceTableCdc,
   checkDebeziumConnector as checkDebeziumConnectorSdk,
+  checkDebeziumCdcJobSourceTableCdc,
   createDebeziumCdcJob,
   createDebeziumConnector as createDebeziumConnectorSdk,
   deleteDebeziumCdcJob,
@@ -22,6 +24,7 @@ import {
   updateDebeziumConnector as updateDebeziumConnectorSdk,
 } from '@/shared/api';
 import type {
+  DebeziumCdcCheckResult,
   DebeziumCdcJob,
   DebeziumConnector,
   DebeziumRemoteConnector,
@@ -87,6 +90,15 @@ export async function syncDebeziumJobDeploymentStatus(jobId: number): Promise<De
 export async function syncAllDebeziumJobDeploymentStatus(): Promise<DebeziumListResponse<DebeziumCdcJob>> {
   const response = await syncAllDebeziumCdcJobDeploymentStatus();
   return { ...response, list: response.list as DebeziumCdcJob[] | undefined };
+}
+
+export function checkDebeziumJobSourceTableCdc(jobId: number): Promise<DebeziumCdcCheckResult> {
+  return checkDebeziumCdcJobSourceTableCdc(jobId) as Promise<DebeziumCdcCheckResult>;
+}
+
+export async function checkAllDebeziumJobSourceTableCdc(): Promise<DebeziumListResponse<DebeziumCdcCheckResult>> {
+  const response = await checkAllDebeziumCdcJobSourceTableCdc();
+  return { ...response, list: (response.list ?? []) as DebeziumCdcCheckResult[] };
 }
 
 export function uninstallDebeziumJobDeployment({ jobId, connectorId }: { jobId: number; connectorId: number }) {

@@ -9521,6 +9521,78 @@
         }
       }
     },
+    "/api/debezium/jobs/{id}/cdc-check": {
+      "post": {
+        "tags": [
+          "Debezium CDC Job Management"
+        ],
+        "summary": "检测 Debezium CDC 作业源表 CDC 状态",
+        "operationId": "checkDebeziumCdcJobSourceTableCdc",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CdcCheckResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/debezium/jobs/sync-deployment-status": {
       "post": {
         "tags": [
@@ -9575,6 +9647,67 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PageResponseDebeziumCdcJobResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/debezium/jobs/actions/cdc-check": {
+      "post": {
+        "tags": [
+          "Debezium CDC Job Management"
+        ],
+        "summary": "批量检测 Debezium CDC 作业源表 CDC 状态",
+        "operationId": "checkAllDebeziumCdcJobSourceTableCdc",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseCdcCheckResult"
                 }
               }
             }
@@ -16567,6 +16700,16 @@
           "description": {
             "type": "string"
           },
+          "cdcStatus": {
+            "type": "string"
+          },
+          "cdcDetail": {
+            "type": "object"
+          },
+          "cdcCheckedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
           "deployments": {
             "type": "array",
             "items": {
@@ -16626,6 +16769,34 @@
           }
         }
       },
+      "CdcCheckResult": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "cdcStatus": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object"
+              }
+            }
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "PageResponseDebeziumCdcJobResponse": {
         "type": "object",
         "properties": {
@@ -16633,6 +16804,20 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DebeziumCdcJobResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "PageResponseCdcCheckResult": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CdcCheckResult"
             }
           },
           "pagination": {

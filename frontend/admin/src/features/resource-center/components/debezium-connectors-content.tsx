@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { ListTree, Pause, Pencil, Play, RefreshCw, Rocket, RotateCcw, Search, Trash2, Unplug } from 'lucide-react';
+import { Activity, CheckCircle2, ListTree, Pause, Pencil, Play, RefreshCw, Rocket, RotateCcw, Search, Trash2, Unplug, XCircle } from 'lucide-react';
 import { Button, Field, Modal, SelectField, Textarea } from '@/components/ui';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import {
@@ -13,12 +13,14 @@ import {
 import {
   type DebeziumCdcJobFormState,
   type DebeziumConnectorFormState,
+  formatJsonObject,
   validateJsonObject,
 } from '@/features/resource-center/lib/resource-center-forms';
 import { formatDateTime } from '@/shared/domain/resource-format';
 import type {
   DebeziumCdcJob,
   DebeziumCdcJobDeployment,
+  DebeziumCdcDetailRow,
   DebeziumConnector,
   DebeziumRemoteConnector,
   DebeziumRemoteConnectorTask,
@@ -88,10 +90,13 @@ function DebeziumDeploymentJobsPanel({
   onDeleteJob,
   onDeployJob,
   onEditJob,
+  onJobCdcCheck,
   onJobKeywordChange,
   onJobStatusSync,
   onSyncAllJobs,
+  onSyncAllJobSourceCdc,
   onUninstallJob,
+  onViewCdcDetail,
   onViewDeploymentJob,
   saving,
 }: {
@@ -105,10 +110,13 @@ function DebeziumDeploymentJobsPanel({
   onDeleteJob: (job: DebeziumCdcJob) => void;
   onDeployJob: (job: DebeziumCdcJob) => void;
   onEditJob: (job: DebeziumCdcJob) => void;
+  onJobCdcCheck: (job: DebeziumCdcJob) => void;
   onJobKeywordChange: (value: string) => void;
   onJobStatusSync: (job: DebeziumCdcJob) => void;
   onSyncAllJobs: () => void;
+  onSyncAllJobSourceCdc: () => void;
   onUninstallJob: (job: DebeziumCdcJob) => void;
+  onViewCdcDetail: (job: DebeziumCdcJob) => void;
   onViewDeploymentJob: (job: DebeziumCdcJob) => void;
   saving: boolean;
 }) {
@@ -127,15 +135,20 @@ function DebeziumDeploymentJobsPanel({
             <RefreshCw className="mr-1 h-3.5 w-3.5" />
             一键同步状态
           </Button>
+          <Button size="sm" disabled={saving || !jobs.length} onClick={onSyncAllJobSourceCdc}>
+            <Activity className="mr-1 h-3.5 w-3.5" />
+            源表 CDC 检测
+          </Button>
           <Button size="sm" variant="primary" onClick={onCreateJob}>添加部署作业</Button>
         </div>
       </div>
       <div className="overflow-x-auto">
         <div className="min-w-[1120px]">
-          <div className="grid grid-cols-[minmax(20rem,1.6fr)_8rem_minmax(18rem,1.2fr)_9rem_17rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+          <div className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_minmax(16rem,1.1fr)_8rem_9rem_18rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
             <span>作业名称</span>
             <span>连接器类型</span>
             <span>当前连接部署</span>
+            <span>源表 CDC</span>
             <span>更新时间</span>
             <span className="text-right">操作</span>
           </div>
@@ -143,19 +156,30 @@ function DebeziumDeploymentJobsPanel({
             const deployments = deploymentsForConnector(row, connectorId);
             const hasUninstallableDeployment = uninstallableDeploymentsForConnector(row, connectorId).length > 0;
             const hasDeployableConnector = connectorId ? deployableConnectors(row, connectorRows).some((item) => item.id === connectorId) : deployableConnectors(row, connectorRows).length > 0;
+            const deployDisabledReason = row.status === 'INACTIVE' ? '作业已停用' : hasDeployableConnector ? '部署到当前连接器' : '已部署到当前连接器';
             return (
-              <div key={row.id} className="grid grid-cols-[minmax(20rem,1.6fr)_8rem_minmax(18rem,1.2fr)_9rem_17rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50">
+              <div key={row.id} className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_minmax(16rem,1.1fr)_8rem_9rem_18rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50">
                 <div className="min-w-0">
                   <div className="break-words font-bold text-slate-900" title={row.jobName}>{row.jobName}</div>
                   {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
                 </div>
                 <span className="min-w-0 break-words text-slate-600" title={connectorClassDisplayName(row.connectorClass)}>{connectorClassDisplayName(row.connectorClass)}</span>
                 <DeploymentSummary deployments={deployments} />
+                <button
+                  type="button"
+                  disabled={!row.cdcDetail}
+                  onClick={() => onViewCdcDetail(row)}
+                  className="w-fit bg-transparent p-0 text-left disabled:cursor-default"
+                  title={row.cdcCheckedAt ? `检测时间：${formatDateTime(row.cdcCheckedAt)}` : undefined}
+                >
+                  <CdcStatusBadge status={row.cdcStatus} />
+                </button>
                 <span className="min-w-0 break-words text-xs font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
                 <span className="flex justify-end gap-2">
-                  <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnector} label={hasDeployableConnector ? '部署到当前连接器' : '已部署到当前连接器'} onClick={() => onDeployJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnector} label={deployDisabledReason} onClick={() => onDeployJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving || !hasUninstallableDeployment} label="从当前连接器卸载" onClick={() => onUninstallJob(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
-                  <ResourceActionButton disabled={saving || !connectorRows.length} label="同步状态" onClick={() => onJobStatusSync(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton disabled={saving || !row.id} label="源表 CDC 检测" onClick={() => onJobCdcCheck(row)}><Activity className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <ResourceActionButton disabled={saving || !connectorRows.length} label="同步 Debezium Connect 部署状态" onClick={() => onJobStatusSync(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={!row.deployments?.length} label="部署详情" onClick={() => onViewDeploymentJob(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton label="编辑" onClick={() => onEditJob(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton tone="danger" label="删除" onClick={() => onDeleteJob(row)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
@@ -169,6 +193,20 @@ function DebeziumDeploymentJobsPanel({
       </div>
     </div>
   );
+}
+
+function CdcStatusBadge({ status }: { status?: string }) {
+  const normalized = (status ?? '').toLowerCase();
+  const meta = normalized === 'enabled'
+    ? { label: '已开启', className: 'border-emerald-200 bg-emerald-50 text-emerald-700', icon: <CheckCircle2 className="h-3 w-3" /> }
+    : normalized === 'partial'
+      ? { label: '部分开启', className: 'border-amber-200 bg-amber-50 text-amber-700', icon: <Activity className="h-3 w-3" /> }
+      : normalized === 'disabled'
+        ? { label: '未开启', className: 'border-red-200 bg-red-50 text-red-700', icon: <XCircle className="h-3 w-3" /> }
+        : normalized === 'error'
+          ? { label: '检测异常', className: 'border-slate-200 bg-slate-50 text-slate-600', icon: <XCircle className="h-3 w-3" /> }
+          : { label: '未检测', className: 'border-slate-200 bg-white text-slate-400', icon: <Activity className="h-3 w-3" /> };
+  return <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${meta.className}`}>{meta.icon}{meta.label}</span>;
 }
 
 function DeploymentSummary({ deployments }: { deployments: DebeziumCdcJobDeployment[] }) {
@@ -331,10 +369,16 @@ export function DebeziumCdcJobFormModal({
           <Textarea
             className="min-h-72 font-mono text-xs"
             error={configError || (open && !form.config.trim() ? '请输入部署配置 JSON' : undefined)}
-            hint="后端会自动写入作业名称和连接器类型。这里填写 Kafka Connect 配置 JSON 对象。"
-            label="部署配置 JSON"
+            hint="填写 Kafka Connect 的 config JSON 对象，不要包外层 { name, config }，也不需要写 name；连接器类型会由上方选择自动写入 connector.class。"
+            label="部署配置 JSON（config）"
+            onBlur={() => {
+              if (!configError && form.config.trim()) {
+                onFormChange({ ...form, config: formatJsonObject(form.config) });
+              }
+            }}
             onChange={(event) => onFormChange({ ...form, config: event.target.value })}
             required
+            spellCheck={false}
             value={form.config}
           />
         </div>
@@ -434,6 +478,69 @@ export function DeploymentDetailsModal({ job, onClose }: { job: DebeziumCdcJob |
   );
 }
 
+export function SourceCdcDetailsModal({ job, onClose }: { job: DebeziumCdcJob | null; onClose: () => void }) {
+  const detail = normalizeCdcDetail(job?.cdcDetail);
+
+  return (
+    <Modal
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      open={Boolean(job)}
+      showSubmit={false}
+      size="wide"
+      title={`SQL Server 源表 CDC 状态${job?.jobName ? `：${job.jobName}` : ''}`}
+    >
+      <div className="grid gap-3">
+        <div className="grid gap-3 md:grid-cols-3">
+          <InfoTile label="检测状态" value={cdcStatusLabel(job?.cdcStatus)} />
+          <InfoTile label="检测时间" value={formatDateTime(job?.cdcCheckedAt)} />
+          <InfoTile label="连接器类型" value={connectorClassDisplayName(job?.connectorClass)} />
+        </div>
+        {!detail.length ? (
+          <div className="rounded-lg border border-border-subtle px-4 py-8 text-center text-sm font-semibold text-muted-foreground">该部署作业还没有 CDC 检测明细。</div>
+        ) : detail[0]?.error ? (
+          <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{detail[0].error}</div>
+        ) : (
+          <div className="overflow-hidden rounded-lg border border-border-subtle">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem] bg-slate-50 px-3 py-2 text-xs font-bold text-muted-foreground">
+              <span>Schema</span>
+              <span>源表</span>
+              <span>CDC 状态</span>
+            </div>
+            {detail.map((row, index) => (
+              <div key={`${row.schema ?? '-'}-${row.table ?? '-'}-${index}`} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem] border-t border-border-subtle px-3 py-2 text-sm">
+                <span className="min-w-0 break-words font-semibold text-slate-700">{row.schema ?? '-'}</span>
+                <span className="min-w-0 break-words text-slate-600">{row.table ?? '-'}</span>
+                <span className={row.cdc ? 'font-bold text-emerald-600' : 'font-bold text-red-600'}>{row.cdc ? '已开启' : '未开启'}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function normalizeCdcDetail(detail: DebeziumCdcJob['cdcDetail']): DebeziumCdcDetailRow[] {
+  if (!detail) return [];
+  if (Array.isArray(detail)) return detail as DebeziumCdcDetailRow[];
+  return [detail as DebeziumCdcDetailRow];
+}
+
+function cdcStatusLabel(status?: string) {
+  switch ((status ?? '').toLowerCase()) {
+    case 'enabled':
+      return '已开启';
+    case 'partial':
+      return '部分开启';
+    case 'disabled':
+      return '未开启';
+    case 'error':
+      return '检测异常';
+    default:
+      return '未检测';
+  }
+}
+
 export function UninstallCdcJobModal({
   deployments,
   disabled,
@@ -502,12 +609,15 @@ export function RemoteConnectorsModal({
   onDeployJob,
   onDetailTabChange,
   onEditJob,
+  onJobCdcCheck,
   onJobKeywordChange,
   onJobStatusSync,
   onRefresh,
   onRestartTask,
   onSyncAllJobs,
+  onSyncAllJobSourceCdc,
   onUninstallJob,
+  onViewCdcDetail,
   onViewDeploymentJob,
   saving,
   selectedConnectorDeployedJobCount,
@@ -531,12 +641,15 @@ export function RemoteConnectorsModal({
   onDeployJob: (job: DebeziumCdcJob) => void;
   onDetailTabChange: (tab: 'remote' | 'jobs') => void;
   onEditJob: (job: DebeziumCdcJob) => void;
+  onJobCdcCheck: (job: DebeziumCdcJob) => void;
   onJobKeywordChange: (value: string) => void;
   onJobStatusSync: (job: DebeziumCdcJob) => void;
   onRefresh: () => void;
   onRestartTask: (name: string | undefined, taskId: number | undefined) => void;
   onSyncAllJobs: () => void;
+  onSyncAllJobSourceCdc: () => void;
   onUninstallJob: (job: DebeziumCdcJob) => void;
+  onViewCdcDetail: (job: DebeziumCdcJob) => void;
   onViewDeploymentJob: (job: DebeziumCdcJob) => void;
   saving: boolean;
   selectedConnectorDeployedJobCount: number;
@@ -581,10 +694,13 @@ export function RemoteConnectorsModal({
               onDeleteJob={onDeleteJob}
               onDeployJob={onDeployJob}
               onEditJob={onEditJob}
+              onJobCdcCheck={onJobCdcCheck}
               onJobKeywordChange={onJobKeywordChange}
               onJobStatusSync={onJobStatusSync}
               onSyncAllJobs={onSyncAllJobs}
+              onSyncAllJobSourceCdc={onSyncAllJobSourceCdc}
               onUninstallJob={onUninstallJob}
+              onViewCdcDetail={onViewCdcDetail}
               onViewDeploymentJob={onViewDeploymentJob}
               saving={saving}
             />

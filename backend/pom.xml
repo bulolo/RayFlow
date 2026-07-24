@@ -41,6 +41,7 @@
         <hadoop.version>2.8.5</hadoop.version>
         <hutool.version>5.8.32</hutool.version>
         <kubernetes-client.version>6.13.0</kubernetes-client.version>
+        <mssql-jdbc.version>12.8.1.jre11</mssql-jdbc.version>
     </properties>
 
     <dependencyManagement>
@@ -168,6 +169,11 @@
                 <groupId>cn.hutool</groupId>
                 <artifactId>hutool-all</artifactId>
                 <version>${hutool.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.microsoft.sqlserver</groupId>
+                <artifactId>mssql-jdbc</artifactId>
+                <version>${mssql-jdbc.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

@@ -25,6 +25,15 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CdcCheckResult,
+  CheckAllDebeziumCdcJobSourceTableCdc400,
+  CheckAllDebeziumCdcJobSourceTableCdc404,
+  CheckAllDebeziumCdcJobSourceTableCdc405,
+  CheckAllDebeziumCdcJobSourceTableCdc500,
+  CheckDebeziumCdcJobSourceTableCdc400,
+  CheckDebeziumCdcJobSourceTableCdc404,
+  CheckDebeziumCdcJobSourceTableCdc405,
+  CheckDebeziumCdcJobSourceTableCdc500,
   CreateDebeziumCdcJob200,
   CreateDebeziumCdcJob400,
   CreateDebeziumCdcJob404,
@@ -51,6 +60,7 @@ import type {
   ListDebeziumCdcJobs405,
   ListDebeziumCdcJobs500,
   ListDebeziumCdcJobsParams,
+  PageResponseCdcCheckResult,
   PageResponseDebeziumCdcJobResponse,
   SyncAllDebeziumCdcJobDeploymentStatus400,
   SyncAllDebeziumCdcJobDeploymentStatus404,
@@ -741,6 +751,76 @@ export const useDeployDebeziumCdcJob = <TError = DeployDebeziumCdcJob400 | Deplo
       > => {
       return useMutation(getDeployDebeziumCdcJobMutationOptions(options), queryClient);
     }
+    export const getCheckDebeziumCdcJobSourceTableCdcUrl = (id: number,) => {
+
+
+
+
+  return `/api/debezium/jobs/${id}/cdc-check`
+}
+
+/**
+ * @summary 检测 Debezium CDC 作业源表 CDC 状态
+ */
+export const checkDebeziumCdcJobSourceTableCdc = async (id: number, options?: RequestInit): Promise<CdcCheckResult> => {
+
+  return customFetch<CdcCheckResult>(getCheckDebeziumCdcJobSourceTableCdcUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCheckDebeziumCdcJobSourceTableCdcMutationOptions = <TError = CheckDebeziumCdcJobSourceTableCdc400 | CheckDebeziumCdcJobSourceTableCdc404 | CheckDebeziumCdcJobSourceTableCdc405 | CheckDebeziumCdcJobSourceTableCdc500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkDebeziumCdcJobSourceTableCdc>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkDebeziumCdcJobSourceTableCdc>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['checkDebeziumCdcJobSourceTableCdc'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkDebeziumCdcJobSourceTableCdc>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  checkDebeziumCdcJobSourceTableCdc(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckDebeziumCdcJobSourceTableCdcMutationResult = NonNullable<Awaited<ReturnType<typeof checkDebeziumCdcJobSourceTableCdc>>>
+
+    export type CheckDebeziumCdcJobSourceTableCdcMutationError = CheckDebeziumCdcJobSourceTableCdc400 | CheckDebeziumCdcJobSourceTableCdc404 | CheckDebeziumCdcJobSourceTableCdc405 | CheckDebeziumCdcJobSourceTableCdc500
+
+    /**
+ * @summary 检测 Debezium CDC 作业源表 CDC 状态
+ */
+export const useCheckDebeziumCdcJobSourceTableCdc = <TError = CheckDebeziumCdcJobSourceTableCdc400 | CheckDebeziumCdcJobSourceTableCdc404 | CheckDebeziumCdcJobSourceTableCdc405 | CheckDebeziumCdcJobSourceTableCdc500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkDebeziumCdcJobSourceTableCdc>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkDebeziumCdcJobSourceTableCdc>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getCheckDebeziumCdcJobSourceTableCdcMutationOptions(options), queryClient);
+    }
     export const getSyncAllDebeziumCdcJobDeploymentStatusUrl = () => {
 
 
@@ -810,4 +890,74 @@ export const useSyncAllDebeziumCdcJobDeploymentStatus = <TError = SyncAllDebeziu
         TContext
       > => {
       return useMutation(getSyncAllDebeziumCdcJobDeploymentStatusMutationOptions(options), queryClient);
+    }
+    export const getCheckAllDebeziumCdcJobSourceTableCdcUrl = () => {
+
+
+
+
+  return `/api/debezium/jobs/actions/cdc-check`
+}
+
+/**
+ * @summary 批量检测 Debezium CDC 作业源表 CDC 状态
+ */
+export const checkAllDebeziumCdcJobSourceTableCdc = async ( options?: RequestInit): Promise<PageResponseCdcCheckResult> => {
+
+  return customFetch<PageResponseCdcCheckResult>(getCheckAllDebeziumCdcJobSourceTableCdcUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCheckAllDebeziumCdcJobSourceTableCdcMutationOptions = <TError = CheckAllDebeziumCdcJobSourceTableCdc400 | CheckAllDebeziumCdcJobSourceTableCdc404 | CheckAllDebeziumCdcJobSourceTableCdc405 | CheckAllDebeziumCdcJobSourceTableCdc500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkAllDebeziumCdcJobSourceTableCdc>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkAllDebeziumCdcJobSourceTableCdc>>, TError,void, TContext> => {
+
+const mutationKey = ['checkAllDebeziumCdcJobSourceTableCdc'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkAllDebeziumCdcJobSourceTableCdc>>, void> = () => {
+
+
+          return  checkAllDebeziumCdcJobSourceTableCdc(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckAllDebeziumCdcJobSourceTableCdcMutationResult = NonNullable<Awaited<ReturnType<typeof checkAllDebeziumCdcJobSourceTableCdc>>>
+
+    export type CheckAllDebeziumCdcJobSourceTableCdcMutationError = CheckAllDebeziumCdcJobSourceTableCdc400 | CheckAllDebeziumCdcJobSourceTableCdc404 | CheckAllDebeziumCdcJobSourceTableCdc405 | CheckAllDebeziumCdcJobSourceTableCdc500
+
+    /**
+ * @summary 批量检测 Debezium CDC 作业源表 CDC 状态
+ */
+export const useCheckAllDebeziumCdcJobSourceTableCdc = <TError = CheckAllDebeziumCdcJobSourceTableCdc400 | CheckAllDebeziumCdcJobSourceTableCdc404 | CheckAllDebeziumCdcJobSourceTableCdc405 | CheckAllDebeziumCdcJobSourceTableCdc500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkAllDebeziumCdcJobSourceTableCdc>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkAllDebeziumCdcJobSourceTableCdc>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCheckAllDebeziumCdcJobSourceTableCdcMutationOptions(options), queryClient);
     }

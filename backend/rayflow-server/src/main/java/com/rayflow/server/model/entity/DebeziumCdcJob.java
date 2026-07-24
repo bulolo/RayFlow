@@ -27,6 +27,12 @@ public class DebeziumCdcJob {
 
     private String description;
 
+    private String cdcStatus;
+
+    private String cdcDetail;
+
+    private LocalDateTime cdcCheckedAt;
+
     private Long tenantId;
 
     @TableField(fill = FieldFill.INSERT)

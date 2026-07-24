@@ -89,6 +89,18 @@ public class DebeziumCdcJobController {
         return R.ok(PageResponse.fromList(debeziumCdcJobService.syncAllDeploymentStatus()));
     }
 
+    @Operation(summary = "检测 Debezium CDC 作业源表 CDC 状态", operationId = "checkDebeziumCdcJobSourceTableCdc")
+    @PostMapping("/{id}/cdc-check")
+    public R<DebeziumCdcJobResponse.CdcCheckResult> checkSourceTableCdc(@PathVariable Long id) {
+        return R.ok(debeziumCdcJobService.checkSourceTableCdc(id));
+    }
+
+    @Operation(summary = "批量检测 Debezium CDC 作业源表 CDC 状态", operationId = "checkAllDebeziumCdcJobSourceTableCdc")
+    @PostMapping("/actions/cdc-check")
+    public R<PageResponse<DebeziumCdcJobResponse.CdcCheckResult>> checkAllSourceTableCdc() {
+        return R.ok(PageResponse.fromList(debeziumCdcJobService.checkAllSourceTableCdc()));
+    }
+
     @Operation(summary = "删除 Debezium CDC 作业", operationId = "deleteDebeziumCdcJob")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
