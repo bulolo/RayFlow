@@ -4,13 +4,15 @@ import type {
   FlinkRuntimeResponse,
   FlussClusterRequest,
   FlussTopicRequest,
+  KafkaClusterRequest,
+  KafkaTopicRequest,
   PaimonCatalogRequest,
   PaimonCatalogDetailResponse,
   PaimonCatalogResponse,
   StarRocksConnectionRequest,
 } from '@/shared/api';
 
-export type ConnectionTab = 'paimon' | 'fluss' | 'starrocks' | 'debezium' | 'flink' | 'flink-jars';
+export type ConnectionTab = 'paimon' | 'fluss' | 'kafka' | 'starrocks' | 'debezium' | 'flink' | 'flink-jars';
 
 export type DebeziumConnectorFormState = {
   connectorName: string;
@@ -69,6 +71,17 @@ export const emptyFlussClusterForm: FlussClusterRequest = {
   defaultDatabase: 'default',
   description: '',
   status: 'ACTIVE',
+};
+
+export const emptyKafkaClusterForm: KafkaClusterRequest = {
+  bootstrapServers: '',
+  clusterName: '',
+  description: '',
+  password: '',
+  saslMechanism: 'PLAIN',
+  securityProtocol: 'PLAINTEXT',
+  status: 'ACTIVE',
+  username: '',
 };
 
 export const emptyPaimonForm: PaimonCatalogFormState = {
@@ -325,6 +338,42 @@ export function normalizeFlussTopicForm(form: FlussTopicRequest): FlussTopicRequ
     namespaceName: form.namespaceName?.trim() || 'default',
     replicationFactor: Number(form.replicationFactor) || 1,
     status: form.status || 'CREATED',
+    topicName: form.topicName.trim(),
+  };
+}
+
+export function emptyKafkaTopicForm(clusterId: number): KafkaTopicRequest & { configsJson: string } {
+  return {
+    clusterId,
+    configsJson: '',
+    partitions: 1,
+    replicationFactor: 1,
+    topicName: '',
+  };
+}
+
+export function normalizeKafkaClusterForm(form: KafkaClusterRequest): KafkaClusterRequest {
+  const securityProtocol = form.securityProtocol || 'PLAINTEXT';
+  const usesSasl = securityProtocol.startsWith('SASL_');
+  return {
+    bootstrapServers: form.bootstrapServers.trim(),
+    clusterName: form.clusterName.trim(),
+    description: form.description?.trim() || undefined,
+    password: usesSasl ? form.password?.trim() || undefined : undefined,
+    saslMechanism: usesSasl ? form.saslMechanism?.trim() || 'PLAIN' : undefined,
+    securityProtocol,
+    status: form.status || 'ACTIVE',
+    username: usesSasl ? form.username?.trim() || undefined : undefined,
+  };
+}
+
+export function normalizeKafkaTopicForm(form: KafkaTopicRequest & { configsJson?: string }): KafkaTopicRequest {
+  const configs = parseJsonObject(form.configsJson);
+  return {
+    clusterId: Number(form.clusterId),
+    configs: Object.fromEntries(Object.entries(configs).map(([key, value]) => [key, String(value)])),
+    partitions: Number(form.partitions) || 1,
+    replicationFactor: Number(form.replicationFactor) || 1,
     topicName: form.topicName.trim(),
   };
 }

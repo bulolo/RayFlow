@@ -4,6 +4,7 @@ import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJobTemplate;
 import com.rayflow.server.model.entity.FlussCluster;
 import com.rayflow.server.model.entity.FlussTopic;
+import com.rayflow.server.model.entity.KafkaCluster;
 import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.model.entity.StarRocksConnection;
 import com.rayflow.server.model.entity.StarRocksDeploymentJob;
@@ -15,6 +16,7 @@ import com.rayflow.server.model.request.resource.FlinkJarResourceRequest;
 import com.rayflow.server.model.request.resource.FlinkJobTemplateRequest;
 import com.rayflow.server.model.request.resource.FlussClusterRequest;
 import com.rayflow.server.model.request.resource.FlussTopicRequest;
+import com.rayflow.server.model.request.resource.KafkaClusterRequest;
 import com.rayflow.server.model.request.resource.PaimonCatalogRequest;
 import com.rayflow.server.model.request.resource.StarRocksConnectionRequest;
 import com.rayflow.server.model.request.resource.StarRocksDeploymentJobRequest;
@@ -89,6 +91,19 @@ public final class ResourceConverter {
         topic.setStatus(request.getStatus());
         topic.setDescription(request.getDescription());
         return topic;
+    }
+
+    public static KafkaCluster toEntity(KafkaClusterRequest request) {
+        KafkaCluster cluster = new KafkaCluster();
+        cluster.setClusterName(request.getClusterName());
+        cluster.setBootstrapServers(request.getBootstrapServers());
+        cluster.setSecurityProtocol(request.getSecurityProtocol());
+        cluster.setSaslMechanism(request.getSaslMechanism());
+        cluster.setUsername(request.getUsername());
+        cluster.setPassword(request.getPassword());
+        cluster.setStatus(request.getStatus());
+        cluster.setDescription(request.getDescription());
+        return cluster;
     }
 
     public static PaimonCatalog toEntity(PaimonCatalogRequest request) {

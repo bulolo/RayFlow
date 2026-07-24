@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { Activity, Network, Pencil, Search, Table2, Trash2 } from 'lucide-react';
+import { Activity, Eye, Network, Pencil, RefreshCw, Search, Trash2 } from 'lucide-react';
 import {
   type FlussClusterRequest,
   type FlussClusterResponse,
@@ -51,7 +51,7 @@ export function FlussConnectionsPanel() {
   const [clusterPageSize, setClusterPageSize] = useState(10);
   const [topicPage, setTopicPage] = useState(1);
   const [topicPageSize, setTopicPageSize] = useState(10);
-  const [selectedClusterId, setSelectedClusterId] = useState<number | null>(null);
+  const [managingCluster, setManagingCluster] = useState<FlussClusterResponse | null>(null);
   const [clusterCreateOpen, setClusterCreateOpen] = useState(false);
   const [editingCluster, setEditingCluster] = useState<FlussClusterResponse | null>(null);
   const [pendingDeleteCluster, setPendingDeleteCluster] = useState<FlussClusterResponse | null>(null);
@@ -77,10 +77,9 @@ export function FlussConnectionsPanel() {
     () => filteredClusters.slice((currentClusterPage - 1) * clusterPageSize, currentClusterPage * clusterPageSize),
     [clusterPageSize, currentClusterPage, filteredClusters],
   );
-  const selectedCluster = paginatedClusters.find((row) => row.id === selectedClusterId) ?? paginatedClusters[0];
   const currentTopics = useMemo(
-    () => topicRows.filter((topic) => topic.clusterId === selectedCluster?.id),
-    [selectedCluster?.id, topicRows],
+    () => topicRows.filter((topic) => topic.clusterId === managingCluster?.id),
+    [managingCluster?.id, topicRows],
   );
   const topicTotal = currentTopics.length;
   const topicPageCount = Math.max(1, Math.ceil(topicTotal / topicPageSize));
@@ -128,15 +127,15 @@ export function FlussConnectionsPanel() {
   }
 
   function openCreateTopic() {
-    if (!selectedCluster?.id) return;
-    setTopicForm(emptyFlussTopicForm(selectedCluster.id));
+    if (!managingCluster?.id) return;
+    setTopicForm(emptyFlussTopicForm(managingCluster.id));
     setTopicCreateOpen(true);
   }
 
   function openEditTopic(topic: FlussTopicResponse) {
     setTopicForm({
       bucketCount: topic.bucketCount ?? 1,
-      clusterId: topic.clusterId ?? selectedCluster?.id ?? 0,
+      clusterId: topic.clusterId ?? managingCluster?.id ?? 0,
       description: topic.description ?? '',
       namespaceName: topic.namespaceName ?? 'default',
       replicationFactor: topic.replicationFactor ?? 1,
@@ -177,8 +176,8 @@ export function FlussConnectionsPanel() {
       await deleteCluster.mutateAsync({ id: pendingDeleteCluster.id });
       toast.success(`Fluss 集群「${pendingDeleteCluster.clusterName}」已删除`);
       setPendingDeleteCluster(null);
-      if (selectedClusterId === pendingDeleteCluster.id) {
-        setSelectedClusterId(null);
+      if (managingCluster?.id === pendingDeleteCluster.id) {
+        setManagingCluster(null);
       }
       await Promise.all([clusters.refetch(), topics.refetch()]);
     } catch (error) {
@@ -207,7 +206,7 @@ export function FlussConnectionsPanel() {
       await createTopic.mutateAsync({ data: normalizeFlussTopicForm(topicForm) });
       toast.success(`Fluss Topic「${topicForm.topicName}」已创建`);
       setTopicCreateOpen(false);
-      setTopicForm(emptyFlussTopicForm(selectedCluster?.id ?? 0));
+      setTopicForm(emptyFlussTopicForm(managingCluster?.id ?? 0));
       await topics.refetch();
     } catch (error) {
       toast.error(getErrorMessage(error, '创建 Fluss Topic 失败'));
@@ -220,7 +219,7 @@ export function FlussConnectionsPanel() {
       await updateTopic.mutateAsync({ id: editingTopic.id, data: normalizeFlussTopicForm(topicForm) });
       toast.success(`Fluss Topic「${topicForm.topicName}」已更新`);
       setEditingTopic(null);
-      setTopicForm(emptyFlussTopicForm(selectedCluster?.id ?? 0));
+      setTopicForm(emptyFlussTopicForm(managingCluster?.id ?? 0));
       await topics.refetch();
     } catch (error) {
       toast.error(getErrorMessage(error, '更新 Fluss Topic 失败'));
@@ -251,7 +250,7 @@ export function FlussConnectionsPanel() {
                 <h3 className="text-lg font-bold text-foreground">Fluss 集群</h3>
               </div>
               <p className="mt-1 max-w-3xl text-sm font-medium leading-6 text-muted-foreground">
-                维护 Fluss 集群连接，并浏览或管理所选集群下的 Topic。
+                维护 Fluss 集群连接，进入集群详情后浏览或管理 Topic。
               </p>
             </div>
             <Button size="sm" variant="primary" className="shrink-0" onClick={openCreateCluster}>添加 Fluss 集群</Button>
@@ -263,9 +262,7 @@ export function FlussConnectionsPanel() {
                 value={keyword}
                 onChange={(event) => {
                   setKeyword(event.target.value);
-                  setSelectedClusterId(null);
                   setClusterPage(1);
-                  setTopicPage(1);
                 }}
                 placeholder="搜索 Fluss 集群"
                 className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
@@ -274,7 +271,7 @@ export function FlussConnectionsPanel() {
           </div>
           <div className="overflow-hidden">
             <div className="w-full">
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.55fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_7rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.55fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_11rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
                 <span>名称</span>
                 <span>Bootstrap</span>
                 <span>默认库</span>
@@ -284,16 +281,16 @@ export function FlussConnectionsPanel() {
               </div>
               {paginatedClusters.length > 0 ? (
                 paginatedClusters.map((row) => {
-                  const selected = selectedCluster?.id === row.id;
+                  const selected = managingCluster?.id === row.id;
                   return (
                     <div
                       key={row.id}
                       onClick={() => {
-                        setSelectedClusterId(row.id ?? null);
+                        setManagingCluster(row);
                         setTopicPage(1);
                       }}
                       className={cn(
-                        'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.55fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_7rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
+                        'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.55fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_11rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
                         selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                       )}
                     >
@@ -303,6 +300,17 @@ export function FlussConnectionsPanel() {
                       <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.connectionStatus)} /></span>
                       <span className="text-right"><ConnectionStatusBadge status={row.status === 'INACTIVE' ? '停用' : '启用'} /></span>
                       <span className="flex justify-end gap-2">
+                        <ResourceActionButton
+                          disabled={saving}
+                          label="详情"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setManagingCluster(row);
+                            setTopicPage(1);
+                          }}
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </ResourceActionButton>
                         <ResourceActionButton
                           disabled={saving}
                           label="测试连接"
@@ -347,15 +355,11 @@ export function FlussConnectionsPanel() {
             disabled={clusters.isLoading || clusters.isFetching || saving}
             end={Math.min(currentClusterPage * clusterPageSize, clusterTotal)}
             onPageChange={(nextPage) => {
-              setSelectedClusterId(null);
               setClusterPage(nextPage);
-              setTopicPage(1);
             }}
             onPageSizeChange={(size) => {
-              setSelectedClusterId(null);
               setClusterPage(1);
               setClusterPageSize(size);
-              setTopicPage(1);
             }}
             page={currentClusterPage}
             pageCount={clusterPageCount}
@@ -365,65 +369,30 @@ export function FlussConnectionsPanel() {
           />
         </div>
 
-        <div className="border border-border-subtle bg-white">
-          <div className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-center gap-2">
-              <Table2 className="h-4 w-4 text-primary" />
-              <h3 className="text-base font-bold text-foreground">Topic</h3>
-            </div>
-            <Button size="sm" variant="primary" disabled={!selectedCluster?.id} onClick={openCreateTopic}>创建 Topic</Button>
-          </div>
-          <div className="overflow-hidden">
-            <div className="w-full">
-              <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_5rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
-                <span>Topic</span>
-                <span>Namespace</span>
-                <span>Bucket</span>
-                <span>副本</span>
-                <span>Topic 状态</span>
-                <span className="text-right">操作</span>
-              </div>
-              {paginatedTopics.length > 0 ? (
-                paginatedTopics.map((topic) => (
-                  <div key={topic.id} className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_5rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm">
-                    <span className="min-w-0 break-words font-bold text-slate-900">{topic.topicName}</span>
-                    <span className="min-w-0 break-words text-slate-600">{topic.namespaceName}</span>
-                    <span className="text-slate-600">{topic.bucketCount}</span>
-                    <span className="text-slate-600">{topic.replicationFactor}</span>
-                    <span><ConnectionStatusBadge status={connectionStatusLabel(topic.status)} /></span>
-                    <span className="flex justify-end gap-2">
-                      <ResourceActionButton label="编辑" onClick={() => openEditTopic(topic)}>
-                        <Pencil className="h-3.5 w-3.5" />
-                      </ResourceActionButton>
-                      <ResourceActionButton tone="danger" label="删除" onClick={() => setPendingDeleteTopic(topic)}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </ResourceActionButton>
-                    </span>
-                  </div>
-                ))
-              ) : (
-                <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">
-                  {selectedCluster ? '当前 Fluss 集群暂无 Topic。' : '请先选择 Fluss 集群。'}
-                </div>
-              )}
-            </div>
-          </div>
-          <TablePagination
-            disabled={topics.isLoading || topics.isFetching || saving || !selectedCluster}
-            end={Math.min(currentTopicPage * topicPageSize, topicTotal)}
-            onPageChange={(nextPage) => setTopicPage(nextPage)}
-            onPageSizeChange={(size) => {
-              setTopicPage(1);
-              setTopicPageSize(size);
-            }}
-            page={currentTopicPage}
-            pageCount={topicPageCount}
-            pageSize={topicPageSize}
-            start={topicTotal === 0 ? 0 : (currentTopicPage - 1) * topicPageSize + 1}
-            total={topicTotal}
-          />
-        </div>
       </div>
+
+      <FlussManageModal
+        allRows={currentTopics}
+        cluster={managingCluster}
+        disabled={saving}
+        onClose={() => setManagingCluster(null)}
+        onCreateTopic={openCreateTopic}
+        onDeleteTopic={setPendingDeleteTopic}
+        onEditTopic={openEditTopic}
+        onPageChange={setTopicPage}
+        onPageSizeChange={(size) => {
+          setTopicPage(1);
+          setTopicPageSize(size);
+        }}
+        onRefresh={() => void topics.refetch()}
+        page={currentTopicPage}
+        pageCount={topicPageCount}
+        pageSize={topicPageSize}
+        rows={paginatedTopics}
+        topicsFetching={topics.isFetching}
+        topicsLoaded={Boolean(topics.data)}
+        total={topicTotal}
+      />
 
       <FlussClusterFormModal disabled={saving} form={clusterForm} onFormChange={setClusterForm} onOpenChange={setClusterCreateOpen} onSubmit={handleCreateCluster} open={clusterCreateOpen} submitLabel="添加" title="添加 Fluss 集群" />
       <FlussClusterFormModal
@@ -453,6 +422,160 @@ export function FlussConnectionsPanel() {
       />
       <ConfirmModal confirmLabel="删除" description={`删除后将移除 Fluss 集群「${pendingDeleteCluster?.clusterName ?? ''}」。`} onClose={() => setPendingDeleteCluster(null)} onConfirm={handleDeleteCluster} open={Boolean(pendingDeleteCluster)} title="删除 Fluss 集群" tone="danger" />
       <ConfirmModal confirmLabel="删除" description={`删除后将移除 Fluss Topic「${pendingDeleteTopic?.topicName ?? ''}」。`} onClose={() => setPendingDeleteTopic(null)} onConfirm={handleDeleteTopic} open={Boolean(pendingDeleteTopic)} title="删除 Fluss Topic" tone="danger" />
+    </div>
+  );
+}
+
+function FlussManageModal({
+  allRows,
+  cluster,
+  disabled,
+  onClose,
+  onCreateTopic,
+  onDeleteTopic,
+  onEditTopic,
+  onPageChange,
+  onPageSizeChange,
+  onRefresh,
+  page,
+  pageCount,
+  pageSize,
+  rows,
+  topicsFetching,
+  topicsLoaded,
+  total,
+}: {
+  allRows: FlussTopicResponse[];
+  cluster: FlussClusterResponse | null;
+  disabled?: boolean;
+  onClose: () => void;
+  onCreateTopic: () => void;
+  onDeleteTopic: (topic: FlussTopicResponse) => void;
+  onEditTopic: (topic: FlussTopicResponse) => void;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (size: number) => void;
+  onRefresh: () => void;
+  page: number;
+  pageCount: number;
+  pageSize: number;
+  rows: FlussTopicResponse[];
+  topicsFetching?: boolean;
+  topicsLoaded?: boolean;
+  total: number;
+}) {
+  return (
+    <Modal
+      bodyClassName="flex min-h-0 flex-col p-0"
+      cancelLabel="关闭"
+      headerClassName="items-center px-4 py-2.5 sm:px-4"
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      open={Boolean(cluster)}
+      showSubmit={false}
+      size="fullscreen"
+      title={cluster?.clusterName ?? 'Fluss 集群详情'}
+      titleExtra={<ConnectionStatusBadge status={connectionStatusLabel(cluster?.connectionStatus)} />}
+    >
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-slate-50 px-4">
+          <div className="min-w-0 truncate text-xs font-bold text-slate-500" title={cluster?.bootstrapServers}>
+            {cluster?.bootstrapServers ?? '-'}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <FlussInfoBlock label="默认库" value={cluster?.defaultDatabase} />
+            <FlussInfoBlock label="Topics" value={String(total)} />
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle px-4 py-2.5">
+          <div className="text-sm font-bold text-slate-700">Topic</div>
+          <div className="flex items-center gap-2">
+            <Button size="sm" className="h-8" disabled={disabled || topicsFetching} onClick={onRefresh}>
+              <RefreshCw className={`h-3.5 w-3.5 ${topicsFetching ? 'animate-spin' : ''}`} />
+              刷新
+            </Button>
+            <Button size="sm" className="h-8" variant="primary" disabled={disabled || !cluster?.id} onClick={onCreateTopic}>创建 Topic</Button>
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="grid min-w-0 gap-4 bg-slate-50 p-4">
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+              <FlussTopicStat label="Topics" value={String(total)} />
+              <FlussTopicStat label="Namespaces" value={String(new Set(allRows.map((topic) => topic.namespaceName).filter(Boolean)).size)} />
+              <FlussTopicStat label="Buckets" value={String(allRows.reduce((sum, topic) => sum + (topic.bucketCount ?? 0), 0))} />
+              <FlussTopicStat label="Replicas" value={String(allRows.reduce((sum, topic) => sum + (topic.replicationFactor ?? 0), 0))} />
+            </div>
+            <div className="overflow-hidden border border-border-subtle bg-white">
+              <div className="overflow-x-auto">
+                <div className="min-w-[900px]">
+                  <div className="sticky top-0 z-10 grid h-10 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7rem_7rem_9rem_7rem] items-center gap-3 border-b border-border-subtle bg-slate-50 px-4 text-xs font-bold text-muted-foreground">
+                    <span>Topic</span>
+                    <span>Namespace</span>
+                    <span>Bucket</span>
+                    <span>副本</span>
+                    <span>Topic 状态</span>
+                    <span className="text-right">操作</span>
+                  </div>
+                  {topicsFetching && !topicsLoaded ? (
+                    <div className="px-4 py-10 text-center text-sm font-medium text-muted-foreground">正在读取 Fluss Topic...</div>
+                  ) : rows.length > 0 ? (
+                    rows.map((topic) => (
+                      <div key={topic.id} className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7rem_7rem_9rem_7rem] items-start gap-3 border-b border-border-subtle px-4 py-3 text-sm">
+                        <span className="min-w-0 break-words font-bold text-slate-900">{topic.topicName}</span>
+                        <span className="min-w-0 break-words text-slate-600">{topic.namespaceName}</span>
+                        <span className="text-slate-600">{topic.bucketCount}</span>
+                        <span className="text-slate-600">{topic.replicationFactor}</span>
+                        <span><ConnectionStatusBadge status={connectionStatusLabel(topic.status)} /></span>
+                        <span className="flex justify-end gap-2">
+                          <ResourceActionButton label="编辑" onClick={() => onEditTopic(topic)}>
+                            <Pencil className="h-3.5 w-3.5" />
+                          </ResourceActionButton>
+                          <ResourceActionButton tone="danger" label="删除" onClick={() => onDeleteTopic(topic)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </ResourceActionButton>
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="px-4 py-10 text-center text-sm font-medium text-muted-foreground">当前 Fluss 集群暂无 Topic。</div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <TablePagination
+          disabled={topicsFetching || disabled}
+          end={Math.min(page * pageSize, total)}
+          onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
+          page={page}
+          pageCount={pageCount}
+          pageSize={pageSize}
+          start={total === 0 ? 0 : (page - 1) * pageSize + 1}
+          total={total}
+        />
+      </div>
+    </Modal>
+  );
+}
+
+function FlussInfoBlock({ label, value }: { label: string; value?: string }) {
+  return (
+    <span className="inline-flex h-6 max-w-[12rem] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2 text-xs font-bold text-slate-600">
+      <span className="shrink-0 text-slate-400">{label}</span>
+      <span className="min-w-0 truncate text-slate-700" title={value}>
+        {value || '-'}
+      </span>
+    </span>
+  );
+}
+
+function FlussTopicStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0 border border-border-subtle bg-white px-3 py-2">
+      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</div>
+      <div className="mt-1 truncate text-sm font-semibold text-slate-800" title={value}>{value}</div>
     </div>
   );
 }

@@ -1,0 +1,548 @@
+package com.rayflow.server.service;
+
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.model.entity.KafkaCluster;
+import com.rayflow.server.model.request.resource.KafkaTopicRequest;
+import com.rayflow.server.model.response.resource.KafkaBrokerResponse;
+import com.rayflow.server.model.response.resource.KafkaConsumerGroupResponse;
+import com.rayflow.server.model.response.resource.KafkaTopicResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.clients.CommonClientConfigs;
+import org.apache.kafka.clients.admin.AdminClient;
+import org.apache.kafka.clients.admin.Config;
+import org.apache.kafka.clients.admin.ConfigEntry;
+import org.apache.kafka.clients.admin.ConsumerGroupDescription;
+import org.apache.kafka.clients.admin.ConsumerGroupListing;
+import org.apache.kafka.clients.admin.CreateTopicsResult;
+import org.apache.kafka.clients.admin.DescribeTopicsResult;
+import org.apache.kafka.clients.admin.ListTopicsOptions;
+import org.apache.kafka.clients.admin.ListOffsetsResult;
+import org.apache.kafka.clients.admin.LogDirDescription;
+import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.admin.OffsetSpec;
+import org.apache.kafka.clients.admin.ReplicaInfo;
+import org.apache.kafka.clients.admin.TopicDescription;
+import org.apache.kafka.clients.consumer.OffsetAndMetadata;
+import org.apache.kafka.common.TopicPartitionInfo;
+import org.apache.kafka.common.Node;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.config.ConfigResource;
+import org.apache.kafka.common.config.SaslConfigs;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.concurrent.TimeUnit;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class KafkaAdminService {
+
+    private static final int DEFAULT_TIMEOUT_MS = 8000;
+    private static final int MIN_PARTITIONS_FOR_SKEW_CALCULATION = 50;
+
+    private final KafkaClusterService kafkaClusterService;
+
+    public boolean checkCluster(Long clusterId) {
+        KafkaCluster cluster = kafkaClusterService.getRequired(clusterId);
+        boolean ok = false;
+        try (AdminClient admin = createAdminClient(cluster)) {
+            admin.describeCluster().nodes().get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            ok = true;
+            return true;
+        } catch (Exception e) {
+            log.warn("Failed to connect to Kafka cluster {}", cluster.getClusterName(), e);
+            return false;
+        } finally {
+            kafkaClusterService.updateConnectionStatus(clusterId, ok);
+        }
+    }
+
+    public List<KafkaTopicResponse> listTopics(Long clusterId) {
+        KafkaCluster cluster = kafkaClusterService.getRequired(clusterId);
+        try (AdminClient admin = createAdminClient(cluster)) {
+            Map<String, Boolean> topicNames = admin.listTopics(new ListTopicsOptions().listInternal(true))
+                    .namesToListings()
+                    .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                    .entrySet()
+                    .stream()
+                    .collect(LinkedHashMap::new, (map, entry) -> map.put(entry.getKey(), entry.getValue().isInternal()), LinkedHashMap::putAll);
+            if (topicNames.isEmpty()) {
+                kafkaClusterService.updateConnectionStatus(clusterId, true);
+                return List.of();
+            }
+            DescribeTopicsResult describeResult = admin.describeTopics(topicNames.keySet());
+            Map<String, TopicDescription> descriptions = describeResult.allTopicNames().get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            Map<ConfigResource, Config> configs = admin.describeConfigs(topicNames.keySet().stream()
+                            .map(name -> new ConfigResource(ConfigResource.Type.TOPIC, name))
+                            .toList())
+                    .all()
+                    .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            Map<String, TopicSegmentStats> topicSegmentStats = loadTopicSegmentStats(admin);
+            Map<String, Long> topicMessageCounts = loadTopicMessageCounts(admin, descriptions);
+            kafkaClusterService.updateConnectionStatus(clusterId, true);
+            List<KafkaTopicResponse> topics = new ArrayList<>();
+            for (Map.Entry<String, TopicDescription> entry : descriptions.entrySet()) {
+                String topicName = entry.getKey();
+                TopicDescription description = entry.getValue();
+                Config config = configs.get(new ConfigResource(ConfigResource.Type.TOPIC, topicName));
+                Map<String, String> configMap = toConfigMap(config);
+                TopicSegmentStats segmentStats = topicSegmentStats.get(topicName);
+                topics.add(KafkaTopicResponse.builder()
+                        .topicName(topicName)
+                        .partitionCount(description.partitions().size())
+                        .replicationFactor(resolveReplicationFactor(description))
+                        .outOfSyncReplicaCount(resolveOutOfSyncReplicaCount(description))
+                        .segmentSizeBytes(segmentStats == null ? null : segmentStats.segmentSizeBytes)
+                        .segmentCount(segmentStats == null ? null : segmentStats.segmentCount)
+                        .messageCount(topicMessageCounts.get(topicName))
+                        .internal(topicNames.getOrDefault(topicName, false))
+                        .cleanupPolicy(configMap.get("cleanup.policy"))
+                        .retentionMs(configMap.get("retention.ms"))
+                        .configs(configMap)
+                        .build());
+            }
+            topics.sort(Comparator.comparing(KafkaTopicResponse::getTopicName));
+            return topics;
+        } catch (Exception e) {
+            kafkaClusterService.updateConnectionStatus(clusterId, false);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "读取 Kafka Topic 列表失败：" + rootMessage(e));
+        }
+    }
+
+    public List<KafkaBrokerResponse> listBrokers(Long clusterId) {
+        KafkaCluster cluster = kafkaClusterService.getRequired(clusterId);
+        try (AdminClient admin = createAdminClient(cluster)) {
+            Node controller = admin.describeCluster().controller().get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            Integer controllerId = controller == null ? null : controller.id();
+            List<Node> nodes = admin.describeCluster().nodes().get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                    .stream()
+                    .sorted(Comparator.comparing(Node::id))
+                    .toList();
+            String clusterVersion = loadClusterVersion(admin, controllerId, nodes);
+            BrokerStats stats = buildBrokerStats(admin, nodes);
+            List<KafkaBrokerResponse> brokers = nodes.stream()
+                    .map(node -> {
+                        int brokerId = node.id();
+                        int leaderCount = stats.leaderCounts.getOrDefault(brokerId, 0);
+                        int partitionCount = stats.partitionCounts.getOrDefault(brokerId, 0);
+                        return KafkaBrokerResponse.builder()
+                                .brokerId(brokerId)
+                                .host(node.host())
+                                .port(node.port())
+                                .rack(node.rack())
+                                .controller(controllerId != null && brokerId == controllerId)
+                                .diskUsageBytes(stats.diskUsageBytes.get(brokerId))
+                                .segmentCount(stats.segmentCounts.getOrDefault(brokerId, partitionCount))
+                                .partitionCount(partitionCount)
+                                .partitionSkewPercent(calculateSkew(partitionCount, stats.averagePartitionsPerBroker, stats.skewCanBeCalculated))
+                                .leaderCount(leaderCount)
+                                .leaderSkewPercent(calculateSkew(leaderCount, stats.averageLeadersPerBroker, stats.skewCanBeCalculated))
+                                .onlinePartitionCount(stats.onlinePartitionCounts.getOrDefault(brokerId, partitionCount))
+                                .clusterBrokerCount(nodes.size())
+                                .clusterActiveControllerId(controllerId)
+                                .clusterPartitionCount(stats.clusterPartitionCount)
+                                .clusterOnlinePartitionCount(stats.clusterOnlinePartitionCount)
+                                .clusterUnderReplicatedPartitionCount(stats.clusterUnderReplicatedPartitionCount)
+                                .clusterInSyncReplicaCount(stats.clusterInSyncReplicaCount)
+                                .clusterOutOfSyncReplicaCount(stats.clusterOutOfSyncReplicaCount)
+                                .clusterVersion(clusterVersion)
+                                .build();
+                    })
+                    .toList();
+            kafkaClusterService.updateConnectionStatus(clusterId, true);
+            return brokers;
+        } catch (Exception e) {
+            kafkaClusterService.updateConnectionStatus(clusterId, false);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "读取 Kafka Broker 列表失败：" + rootMessage(e));
+        }
+    }
+
+    public List<KafkaConsumerGroupResponse> listConsumerGroups(Long clusterId) {
+        KafkaCluster cluster = kafkaClusterService.getRequired(clusterId);
+        try (AdminClient admin = createAdminClient(cluster)) {
+            List<String> groupIds = admin.listConsumerGroups()
+                    .all()
+                    .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                    .stream()
+                    .map(ConsumerGroupListing::groupId)
+                    .sorted()
+                    .toList();
+            if (groupIds.isEmpty()) {
+                kafkaClusterService.updateConnectionStatus(clusterId, true);
+                return List.of();
+            }
+            Map<String, ConsumerGroupDescription> descriptions = admin.describeConsumerGroups(groupIds)
+                    .all()
+                    .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            List<KafkaConsumerGroupResponse> groups = new ArrayList<>();
+            for (String groupId : groupIds) {
+                ConsumerGroupDescription description = descriptions.get(groupId);
+                Map<TopicPartition, OffsetAndMetadata> offsets = loadConsumerGroupOffsets(admin, groupId);
+                groups.add(KafkaConsumerGroupResponse.builder()
+                        .groupId(groupId)
+                        .state(description == null ? null : description.state().toString())
+                        .memberCount(description == null ? 0 : description.members().size())
+                        .topicCount((int) offsets.keySet().stream().map(TopicPartition::topic).distinct().count())
+                        .consumerLag(loadConsumerGroupLag(admin, offsets))
+                        .coordinatorId(description == null || description.coordinator() == null ? null : description.coordinator().id())
+                        .build());
+            }
+            kafkaClusterService.updateConnectionStatus(clusterId, true);
+            return groups;
+        } catch (Exception e) {
+            kafkaClusterService.updateConnectionStatus(clusterId, false);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "读取 Kafka Consumer 列表失败：" + rootMessage(e));
+        }
+    }
+
+    public void createTopic(KafkaTopicRequest request) {
+        KafkaCluster cluster = kafkaClusterService.getRequired(request.getClusterId());
+        try (AdminClient admin = createAdminClient(cluster)) {
+            NewTopic topic = new NewTopic(request.getTopicName(), request.getPartitions(), request.getReplicationFactor());
+            if (request.getConfigs() != null && !request.getConfigs().isEmpty()) {
+                topic.configs(request.getConfigs());
+            }
+            CreateTopicsResult result = admin.createTopics(List.of(topic));
+            result.all().get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            kafkaClusterService.updateConnectionStatus(request.getClusterId(), true);
+        } catch (Exception e) {
+            kafkaClusterService.updateConnectionStatus(request.getClusterId(), false);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "创建 Kafka Topic 失败：" + rootMessage(e));
+        }
+    }
+
+    public void deleteTopic(Long clusterId, String topicName) {
+        kafkaClusterService.getRequired(clusterId);
+        try (AdminClient admin = createAdminClient(kafkaClusterService.getRequired(clusterId))) {
+            admin.deleteTopics(List.of(topicName)).all().get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            kafkaClusterService.updateConnectionStatus(clusterId, true);
+        } catch (Exception e) {
+            kafkaClusterService.updateConnectionStatus(clusterId, false);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "删除 Kafka Topic 失败：" + rootMessage(e));
+        }
+    }
+
+    private AdminClient createAdminClient(KafkaCluster cluster) {
+        return AdminClient.create(buildProperties(cluster));
+    }
+
+    private Properties buildProperties(KafkaCluster cluster) {
+        Properties properties = new Properties();
+        properties.put(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG, cluster.getBootstrapServers());
+        properties.put(CommonClientConfigs.CLIENT_ID_CONFIG, "rayflow-kafka-admin-" + cluster.getId());
+        properties.put(CommonClientConfigs.REQUEST_TIMEOUT_MS_CONFIG, DEFAULT_TIMEOUT_MS);
+        properties.put(CommonClientConfigs.DEFAULT_API_TIMEOUT_MS_CONFIG, DEFAULT_TIMEOUT_MS);
+        properties.put(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG, blankToDefault(cluster.getSecurityProtocol(), "PLAINTEXT"));
+        if (requiresSasl(cluster)) {
+            properties.put(SaslConfigs.SASL_MECHANISM, blankToDefault(cluster.getSaslMechanism(), "PLAIN"));
+            properties.put(SaslConfigs.SASL_JAAS_CONFIG, buildJaasConfig(cluster));
+        }
+        return properties;
+    }
+
+    private boolean requiresSasl(KafkaCluster cluster) {
+        String protocol = blankToDefault(cluster.getSecurityProtocol(), "PLAINTEXT").toUpperCase();
+        return protocol.startsWith("SASL_");
+    }
+
+    private String buildJaasConfig(KafkaCluster cluster) {
+        String mechanism = blankToDefault(cluster.getSaslMechanism(), "PLAIN").toUpperCase();
+        String loginModule = mechanism.startsWith("SCRAM")
+                ? "org.apache.kafka.common.security.scram.ScramLoginModule"
+                : "org.apache.kafka.common.security.plain.PlainLoginModule";
+        return loginModule + " required username=\"" + escapeJaas(cluster.getUsername()) + "\" password=\"" + escapeJaas(cluster.getPassword()) + "\";";
+    }
+
+    private String escapeJaas(String value) {
+        return (value == null ? "" : value).replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private String blankToDefault(String value, String defaultValue) {
+        return value == null || value.isBlank() ? defaultValue : value.trim();
+    }
+
+    private Integer resolveReplicationFactor(TopicDescription description) {
+        return description.partitions().stream()
+                .findFirst()
+                .map(TopicPartitionInfo::replicas)
+                .map(List::size)
+                .orElse(0);
+    }
+
+    private Integer resolveOutOfSyncReplicaCount(TopicDescription description) {
+        return description.partitions().stream()
+                .mapToInt(partition -> Math.max(0, partition.replicas().size() - partition.isr().size()))
+                .sum();
+    }
+
+    private Map<String, TopicSegmentStats> loadTopicSegmentStats(AdminClient admin) {
+        try {
+            List<Integer> brokerIds = admin.describeCluster().nodes().get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                    .stream()
+                    .map(Node::id)
+                    .toList();
+            Map<Integer, Map<String, LogDirDescription>> logDirs = admin.describeLogDirs(brokerIds)
+                    .allDescriptions()
+                    .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            Map<String, TopicSegmentStats> stats = new HashMap<>();
+            for (Map<String, LogDirDescription> brokerLogDirs : logDirs.values()) {
+                for (LogDirDescription logDir : brokerLogDirs.values()) {
+                    if (logDir.error() != null) {
+                        continue;
+                    }
+                    for (Map.Entry<TopicPartition, ReplicaInfo> replicaEntry : logDir.replicaInfos().entrySet()) {
+                        TopicSegmentStats topicStats = stats.computeIfAbsent(replicaEntry.getKey().topic(), ignored -> new TopicSegmentStats());
+                        topicStats.segmentSizeBytes += replicaEntry.getValue().size();
+                        topicStats.segmentCount++;
+                    }
+                }
+            }
+            return stats;
+        } catch (Exception e) {
+            log.debug("Failed to read Kafka topic log dir usage", e);
+            return Map.of();
+        }
+    }
+
+    private BrokerStats buildBrokerStats(AdminClient admin, List<Node> nodes) throws Exception {
+        BrokerStats stats = new BrokerStats();
+        Map<String, TopicDescription> descriptions = describeAllTopics(admin);
+        for (TopicDescription topic : descriptions.values()) {
+            for (TopicPartitionInfo partition : topic.partitions()) {
+                stats.clusterPartitionCount++;
+                if (partition.leader() != null && partition.leader().id() >= 0) {
+                    stats.clusterOnlinePartitionCount++;
+                    stats.leaderCounts.merge(partition.leader().id(), 1, Integer::sum);
+                }
+                List<Node> replicas = partition.replicas();
+                List<Node> isr = partition.isr();
+                stats.clusterInSyncReplicaCount += isr.size();
+                stats.clusterOutOfSyncReplicaCount += Math.max(0, replicas.size() - isr.size());
+                if (replicas.size() > isr.size()) {
+                    stats.clusterUnderReplicatedPartitionCount++;
+                }
+                for (Node replica : replicas) {
+                    stats.partitionCounts.merge(replica.id(), 1, Integer::sum);
+                }
+                for (Node replica : isr) {
+                    stats.onlinePartitionCounts.merge(replica.id(), 1, Integer::sum);
+                }
+            }
+        }
+        loadDiskUsage(admin, nodes, stats);
+        int nodesWithPartitions = stats.partitionCounts.size();
+        int partitionReplications = stats.partitionCounts.values().stream().mapToInt(Integer::intValue).sum();
+        stats.averagePartitionsPerBroker = nodesWithPartitions == 0 ? 0D : partitionReplications / (double) nodesWithPartitions;
+        int nodesWithLeaders = stats.leaderCounts.size();
+        int leaders = stats.leaderCounts.values().stream().mapToInt(Integer::intValue).sum();
+        stats.averageLeadersPerBroker = nodesWithLeaders == 0 ? 0D : leaders / (double) nodesWithLeaders;
+        stats.skewCanBeCalculated = stats.clusterPartitionCount >= MIN_PARTITIONS_FOR_SKEW_CALCULATION;
+        return stats;
+    }
+
+    private Map<String, TopicDescription> describeAllTopics(AdminClient admin) throws Exception {
+        Map<String, Boolean> topicNames = admin.listTopics(new ListTopicsOptions().listInternal(true))
+                .namesToListings()
+                .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .entrySet()
+                .stream()
+                .collect(LinkedHashMap::new, (map, entry) -> map.put(entry.getKey(), entry.getValue().isInternal()), LinkedHashMap::putAll);
+        if (topicNames.isEmpty()) {
+            return Map.of();
+        }
+        return admin.describeTopics(topicNames.keySet())
+                .allTopicNames()
+                .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private Map<String, Long> loadTopicMessageCounts(AdminClient admin, Map<String, TopicDescription> descriptions) {
+        try {
+            Map<TopicPartition, OffsetSpec> earliestSpecs = new HashMap<>();
+            Map<TopicPartition, OffsetSpec> latestSpecs = new HashMap<>();
+            for (TopicDescription description : descriptions.values()) {
+                for (TopicPartitionInfo partition : description.partitions()) {
+                    if (partition.leader() == null || partition.leader().id() < 0) {
+                        continue;
+                    }
+                    TopicPartition topicPartition = new TopicPartition(description.name(), partition.partition());
+                    earliestSpecs.put(topicPartition, OffsetSpec.earliest());
+                    latestSpecs.put(topicPartition, OffsetSpec.latest());
+                }
+            }
+            if (latestSpecs.isEmpty()) {
+                return Map.of();
+            }
+            Map<TopicPartition, ListOffsetsResult.ListOffsetsResultInfo> earliestOffsets = admin.listOffsets(earliestSpecs)
+                    .all()
+                    .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            Map<TopicPartition, ListOffsetsResult.ListOffsetsResultInfo> latestOffsets = admin.listOffsets(latestSpecs)
+                    .all()
+                    .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            Map<String, Long> counts = new HashMap<>();
+            for (Map.Entry<TopicPartition, ListOffsetsResult.ListOffsetsResultInfo> entry : latestOffsets.entrySet()) {
+                ListOffsetsResult.ListOffsetsResultInfo earliest = earliestOffsets.get(entry.getKey());
+                if (earliest == null) {
+                    continue;
+                }
+                long count = Math.max(0L, entry.getValue().offset() - earliest.offset());
+                counts.merge(entry.getKey().topic(), count, Long::sum);
+            }
+            return counts;
+        } catch (Exception e) {
+            log.debug("Failed to read Kafka topic message counts", e);
+            return Map.of();
+        }
+    }
+
+    private Map<TopicPartition, OffsetAndMetadata> loadConsumerGroupOffsets(AdminClient admin, String groupId) {
+        try {
+            return admin.listConsumerGroupOffsets(groupId)
+                    .partitionsToOffsetAndMetadata()
+                    .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            log.debug("Failed to read Kafka consumer group offsets for {}", groupId, e);
+            return Map.of();
+        }
+    }
+
+    private Long loadConsumerGroupLag(AdminClient admin, Map<TopicPartition, OffsetAndMetadata> offsets) {
+        try {
+            Map<TopicPartition, OffsetSpec> latestSpecs = new HashMap<>();
+            for (Map.Entry<TopicPartition, OffsetAndMetadata> entry : offsets.entrySet()) {
+                if (entry.getValue() != null && entry.getValue().offset() >= 0) {
+                    latestSpecs.put(entry.getKey(), OffsetSpec.latest());
+                }
+            }
+            if (latestSpecs.isEmpty()) {
+                return null;
+            }
+            Map<TopicPartition, ListOffsetsResult.ListOffsetsResultInfo> latestOffsets = admin.listOffsets(latestSpecs)
+                    .all()
+                    .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            long lag = 0L;
+            boolean hasLag = false;
+            for (Map.Entry<TopicPartition, ListOffsetsResult.ListOffsetsResultInfo> entry : latestOffsets.entrySet()) {
+                OffsetAndMetadata committed = offsets.get(entry.getKey());
+                if (committed == null || committed.offset() < 0) {
+                    continue;
+                }
+                lag += Math.max(0L, entry.getValue().offset() - committed.offset());
+                hasLag = true;
+            }
+            return hasLag ? lag : null;
+        } catch (Exception e) {
+            log.debug("Failed to calculate Kafka consumer group lag", e);
+            return null;
+        }
+    }
+
+    private void loadDiskUsage(AdminClient admin, List<Node> nodes, BrokerStats stats) {
+        try {
+            Map<Integer, Map<String, LogDirDescription>> logDirs = admin.describeLogDirs(nodes.stream().map(Node::id).toList())
+                    .allDescriptions()
+                    .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            for (Map.Entry<Integer, Map<String, LogDirDescription>> brokerEntry : logDirs.entrySet()) {
+                long diskUsageBytes = 0L;
+                int segmentCount = 0;
+                for (LogDirDescription logDir : brokerEntry.getValue().values()) {
+                    if (logDir.error() != null) {
+                        continue;
+                    }
+                    for (ReplicaInfo replicaInfo : logDir.replicaInfos().values()) {
+                        diskUsageBytes += replicaInfo.size();
+                        segmentCount++;
+                    }
+                }
+                stats.diskUsageBytes.put(brokerEntry.getKey(), diskUsageBytes);
+                stats.segmentCounts.put(brokerEntry.getKey(), segmentCount);
+            }
+        } catch (Exception e) {
+            log.debug("Failed to read Kafka broker log dir usage", e);
+        }
+    }
+
+    private String loadClusterVersion(AdminClient admin, Integer controllerId, List<Node> nodes) {
+        Integer targetBrokerId = controllerId != null
+                ? controllerId
+                : nodes.stream().findFirst().map(Node::id).orElse(null);
+        if (targetBrokerId == null) {
+            return "1.0-UNKNOWN";
+        }
+        try {
+            ConfigResource resource = new ConfigResource(ConfigResource.Type.BROKER, String.valueOf(targetBrokerId));
+            Config config = admin.describeConfigs(List.of(resource))
+                    .all()
+                    .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                    .get(resource);
+            if (config == null) {
+                return "1.0-UNKNOWN";
+            }
+            for (ConfigEntry entry : config.entries()) {
+                if (entry.name().contains("inter.broker.protocol.version") && entry.value() != null && !entry.value().isBlank()) {
+                    return entry.value();
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Failed to read Kafka broker protocol version", e);
+        }
+        return "1.0-UNKNOWN";
+    }
+
+    private Double calculateSkew(int value, double average, boolean skewCanBeCalculated) {
+        if (average <= 0 || !skewCanBeCalculated) {
+            return null;
+        }
+        return Math.round(((value - average) / average) * 1000D) / 10D;
+    }
+
+    private Map<String, String> toConfigMap(Config config) {
+        if (config == null) {
+            return Map.of();
+        }
+        Map<String, String> values = new HashMap<>();
+        for (ConfigEntry entry : config.entries()) {
+            if (!entry.isSensitive()) {
+                values.put(entry.name(), entry.value());
+            }
+        }
+        return values;
+    }
+
+    private String rootMessage(Exception e) {
+        Throwable current = e;
+        while (current.getCause() != null) {
+            current = current.getCause();
+        }
+        return current.getMessage() == null ? current.getClass().getSimpleName() : current.getMessage();
+    }
+
+    private static class BrokerStats {
+        private final Map<Integer, Integer> leaderCounts = new HashMap<>();
+        private final Map<Integer, Integer> partitionCounts = new HashMap<>();
+        private final Map<Integer, Integer> onlinePartitionCounts = new HashMap<>();
+        private final Map<Integer, Long> diskUsageBytes = new HashMap<>();
+        private final Map<Integer, Integer> segmentCounts = new HashMap<>();
+        private int clusterPartitionCount;
+        private int clusterOnlinePartitionCount;
+        private int clusterUnderReplicatedPartitionCount;
+        private int clusterInSyncReplicaCount;
+        private int clusterOutOfSyncReplicaCount;
+        private double averagePartitionsPerBroker;
+        private double averageLeadersPerBroker;
+        private boolean skewCanBeCalculated;
+    }
+
+    private static class TopicSegmentStats {
+        private long segmentSizeBytes;
+        private int segmentCount;
+    }
+}

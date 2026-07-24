@@ -1,0 +1,48 @@
+package com.rayflow.server.controller;
+
+import com.rayflow.common.result.R;
+import com.rayflow.server.model.request.resource.KafkaTopicRequest;
+import com.rayflow.server.model.response.resource.KafkaTopicResponse;
+import com.rayflow.server.model.vo.PageResponse;
+import com.rayflow.server.service.KafkaAdminService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "Kafka Topic Management")
+@RestController
+@RequestMapping("/api/kafka/topics")
+@RequiredArgsConstructor
+public class KafkaTopicController {
+
+    private final KafkaAdminService kafkaAdminService;
+
+    @Operation(summary = "获取 Kafka Topic 列表", operationId = "listKafkaTopics")
+    @GetMapping
+    public R<PageResponse<KafkaTopicResponse>> list(@RequestParam(name = "clusterId") Long clusterId) {
+        return R.ok(PageResponse.fromList(kafkaAdminService.listTopics(clusterId)));
+    }
+
+    @Operation(summary = "创建 Kafka Topic", operationId = "createKafkaTopic")
+    @PostMapping
+    public R<Void> create(@Valid @RequestBody KafkaTopicRequest request) {
+        kafkaAdminService.createTopic(request);
+        return R.ok();
+    }
+
+    @Operation(summary = "删除 Kafka Topic", operationId = "deleteKafkaTopic")
+    @DeleteMapping("/{topicName}")
+    public R<Void> delete(@RequestParam(name = "clusterId") Long clusterId, @PathVariable String topicName) {
+        kafkaAdminService.deleteTopic(clusterId, topicName);
+        return R.ok();
+    }
+}

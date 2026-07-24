@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.0.7
+ * OpenAPI spec version: 1.0.8
  */
 export interface VariableRequest {
   /**
@@ -453,6 +453,39 @@ export interface ModelProviderConfigResponse {
   enabled?: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface KafkaClusterRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  clusterName: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  bootstrapServers: string;
+  /** @pattern PLAINTEXT|SSL|SASL_PLAINTEXT|SASL_SSL */
+  securityProtocol?: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  saslMechanism?: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  username?: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  password?: string;
+  /** @pattern ACTIVE|INACTIVE */
+  status?: string;
+  description?: string;
 }
 
 export interface ImageRegistryConfigRequest {
@@ -979,6 +1012,28 @@ export interface NotificationRecordResponse {
   deliveryError?: string;
   readAt?: string;
   createdAt?: string;
+}
+
+export type KafkaTopicRequestConfigs = {[key: string]: string};
+
+export interface KafkaTopicRequest {
+  clusterId: number;
+  /**
+     * @minLength 0
+     * @maxLength 249
+     */
+  topicName: string;
+  /**
+     * @minimum 1
+     * @maximum 4096
+     */
+  partitions?: number;
+  /**
+     * @minimum 1
+     * @maximum 9
+     */
+  replicationFactor?: number;
+  configs?: KafkaTopicRequestConfigs;
 }
 
 export interface FlinkSqlValidateRequest {
@@ -1677,6 +1732,88 @@ export interface PageResponseNotificationChannelResponse {
   pagination?: Pagination;
 }
 
+export type KafkaTopicResponseConfigs = {[key: string]: string};
+
+export interface KafkaTopicResponse {
+  topicName?: string;
+  partitionCount?: number;
+  replicationFactor?: number;
+  outOfSyncReplicaCount?: number;
+  segmentSizeBytes?: number;
+  segmentCount?: number;
+  messageCount?: number;
+  internal?: boolean;
+  cleanupPolicy?: string;
+  retentionMs?: string;
+  configs?: KafkaTopicResponseConfigs;
+}
+
+export interface PageResponseKafkaTopicResponse {
+  list?: KafkaTopicResponse[];
+  pagination?: Pagination;
+}
+
+export interface KafkaConsumerGroupResponse {
+  groupId?: string;
+  state?: string;
+  memberCount?: number;
+  topicCount?: number;
+  consumerLag?: number;
+  coordinatorId?: number;
+}
+
+export interface PageResponseKafkaConsumerGroupResponse {
+  list?: KafkaConsumerGroupResponse[];
+  pagination?: Pagination;
+}
+
+export interface KafkaClusterResponse {
+  id?: number;
+  clusterName?: string;
+  bootstrapServers?: string;
+  securityProtocol?: string;
+  saslMechanism?: string;
+  username?: string;
+  connectionStatus?: string;
+  status?: string;
+  description?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PageResponseKafkaClusterResponse {
+  list?: KafkaClusterResponse[];
+  pagination?: Pagination;
+}
+
+export interface KafkaBrokerResponse {
+  brokerId?: number;
+  host?: string;
+  port?: number;
+  rack?: string;
+  controller?: boolean;
+  diskUsageBytes?: number;
+  segmentCount?: number;
+  partitionCount?: number;
+  partitionSkewPercent?: number;
+  leaderCount?: number;
+  leaderSkewPercent?: number;
+  onlinePartitionCount?: number;
+  clusterBrokerCount?: number;
+  clusterActiveControllerId?: number;
+  clusterPartitionCount?: number;
+  clusterOnlinePartitionCount?: number;
+  clusterUnderReplicatedPartitionCount?: number;
+  clusterInSyncReplicaCount?: number;
+  clusterOutOfSyncReplicaCount?: number;
+  clusterVersion?: string;
+}
+
+export interface PageResponseKafkaBrokerResponse {
+  list?: KafkaBrokerResponse[];
+  pagination?: Pagination;
+}
+
 export interface HealthResponse {
   status?: string;
   app?: string;
@@ -2179,6 +2316,34 @@ export type UpdateModelProviderConfig404 = { [key: string]: unknown };
 export type UpdateModelProviderConfig405 = { [key: string]: unknown };
 
 export type UpdateModelProviderConfig500 = { [key: string]: unknown };
+
+export type GetKafkaCluster400 = { [key: string]: unknown };
+
+export type GetKafkaCluster404 = { [key: string]: unknown };
+
+export type GetKafkaCluster405 = { [key: string]: unknown };
+
+export type GetKafkaCluster500 = { [key: string]: unknown };
+
+export type UpdateKafkaCluster200 = { [key: string]: unknown };
+
+export type UpdateKafkaCluster400 = { [key: string]: unknown };
+
+export type UpdateKafkaCluster404 = { [key: string]: unknown };
+
+export type UpdateKafkaCluster405 = { [key: string]: unknown };
+
+export type UpdateKafkaCluster500 = { [key: string]: unknown };
+
+export type DeleteKafkaCluster200 = { [key: string]: unknown };
+
+export type DeleteKafkaCluster400 = { [key: string]: unknown };
+
+export type DeleteKafkaCluster404 = { [key: string]: unknown };
+
+export type DeleteKafkaCluster405 = { [key: string]: unknown };
+
+export type DeleteKafkaCluster500 = { [key: string]: unknown };
 
 export type GetImageRegistryConfig400 = { [key: string]: unknown };
 
@@ -2770,6 +2935,60 @@ export type TestModelProviderConfig404 = { [key: string]: unknown };
 export type TestModelProviderConfig405 = { [key: string]: unknown };
 
 export type TestModelProviderConfig500 = { [key: string]: unknown };
+
+export type ListKafkaTopicsParams = {
+clusterId: number;
+};
+
+export type ListKafkaTopics400 = { [key: string]: unknown };
+
+export type ListKafkaTopics404 = { [key: string]: unknown };
+
+export type ListKafkaTopics405 = { [key: string]: unknown };
+
+export type ListKafkaTopics500 = { [key: string]: unknown };
+
+export type CreateKafkaTopic200 = { [key: string]: unknown };
+
+export type CreateKafkaTopic400 = { [key: string]: unknown };
+
+export type CreateKafkaTopic404 = { [key: string]: unknown };
+
+export type CreateKafkaTopic405 = { [key: string]: unknown };
+
+export type CreateKafkaTopic500 = { [key: string]: unknown };
+
+export type ListKafkaClustersParams = {
+isPager?: number;
+page?: number;
+size?: number;
+};
+
+export type ListKafkaClusters400 = { [key: string]: unknown };
+
+export type ListKafkaClusters404 = { [key: string]: unknown };
+
+export type ListKafkaClusters405 = { [key: string]: unknown };
+
+export type ListKafkaClusters500 = { [key: string]: unknown };
+
+export type CreateKafkaCluster200 = { [key: string]: unknown };
+
+export type CreateKafkaCluster400 = { [key: string]: unknown };
+
+export type CreateKafkaCluster404 = { [key: string]: unknown };
+
+export type CreateKafkaCluster405 = { [key: string]: unknown };
+
+export type CreateKafkaCluster500 = { [key: string]: unknown };
+
+export type CheckKafkaCluster400 = { [key: string]: unknown };
+
+export type CheckKafkaCluster404 = { [key: string]: unknown };
+
+export type CheckKafkaCluster405 = { [key: string]: unknown };
+
+export type CheckKafkaCluster500 = { [key: string]: unknown };
 
 export type TestImageRegistryConfig400 = { [key: string]: unknown };
 
@@ -3637,6 +3856,30 @@ export type ListNotificationRecords405 = { [key: string]: unknown };
 
 export type ListNotificationRecords500 = { [key: string]: unknown };
 
+export type ListKafkaConsumersParams = {
+clusterId: number;
+};
+
+export type ListKafkaConsumers400 = { [key: string]: unknown };
+
+export type ListKafkaConsumers404 = { [key: string]: unknown };
+
+export type ListKafkaConsumers405 = { [key: string]: unknown };
+
+export type ListKafkaConsumers500 = { [key: string]: unknown };
+
+export type ListKafkaBrokersParams = {
+clusterId: number;
+};
+
+export type ListKafkaBrokers400 = { [key: string]: unknown };
+
+export type ListKafkaBrokers404 = { [key: string]: unknown };
+
+export type ListKafkaBrokers405 = { [key: string]: unknown };
+
+export type ListKafkaBrokers500 = { [key: string]: unknown };
+
 export type GetHealth400 = { [key: string]: unknown };
 
 export type GetHealth404 = { [key: string]: unknown };
@@ -3732,6 +3975,20 @@ export type DeletePaimonTable404 = { [key: string]: unknown };
 export type DeletePaimonTable405 = { [key: string]: unknown };
 
 export type DeletePaimonTable500 = { [key: string]: unknown };
+
+export type DeleteKafkaTopicParams = {
+clusterId: number;
+};
+
+export type DeleteKafkaTopic200 = { [key: string]: unknown };
+
+export type DeleteKafkaTopic400 = { [key: string]: unknown };
+
+export type DeleteKafkaTopic404 = { [key: string]: unknown };
+
+export type DeleteKafkaTopic405 = { [key: string]: unknown };
+
+export type DeleteKafkaTopic500 = { [key: string]: unknown };
 
 export type DeleteFlinkJobVersion200 = { [key: string]: unknown };
 

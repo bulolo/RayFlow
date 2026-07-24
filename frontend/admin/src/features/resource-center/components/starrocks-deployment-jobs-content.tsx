@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { ListTree, Pencil, RefreshCw, Rocket, Search, Trash2, Unplug } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { type StarRocksConnectionResponse } from '@/shared/api';
-import { Button, ConfirmModal, Field, Modal, Textarea } from '@/components/ui';
+import { Badge, Button, ConfirmModal, Field, Modal, Textarea } from '@/components/ui';
 import { ColumnFilterHeader } from '@/components/data-display/table-column-controls';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import {
@@ -244,8 +244,8 @@ export function StarRocksDeploymentJobsPanel({
         </div>
       </div>
       <div className="min-h-0 overflow-x-auto">
-        <div className="min-w-[1040px]">
-          <div className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_minmax(12rem,1fr)_8rem_14rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+        <div className="min-w-[1120px]">
+          <div className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_14rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
             <span>作业</span>
             <ColumnFilterHeader
               activeValue={groupFilter}
@@ -258,6 +258,7 @@ export function StarRocksDeploymentJobsPanel({
             />
             <span>类型</span>
             <span>目标库</span>
+            <span>启用状态</span>
             <span>部署状态</span>
             <span>更新时间</span>
             <span className="text-right">操作</span>
@@ -271,7 +272,7 @@ export function StarRocksDeploymentJobsPanel({
               ? activeStarRocksDeploymentsForConnection(row, contextConnectionId).length > 0
               : activeStarRocksDeployments(row).length > 0;
             return (
-              <div key={row.id ?? row.jobName} className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_minmax(12rem,1fr)_8rem_14rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50">
+              <div key={row.id ?? row.jobName} className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_14rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50">
                 <div className="min-w-0">
                   <div className="break-words font-bold text-slate-900" title={row.jobName}>{row.jobName}</div>
                   <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description || sqlPreview(row.sqlContent)}>{row.description || sqlPreview(row.sqlContent)}</div>
@@ -279,6 +280,7 @@ export function StarRocksDeploymentJobsPanel({
                 <span className="break-words text-slate-600" title={row.groupName || '-'}>{row.groupName || '-'}</span>
                 <span><StarRocksObjectTypeBadge type={row.objectType} /></span>
                 <span className="break-words text-slate-600" title={row.databaseName || '-'}>{row.databaseName || '-'}</span>
+                <span><StarRocksJobStatusBadge status={row.status} /></span>
                 <span><StarRocksDeploymentSummary deployments={deployments} /></span>
                 <span className="break-words text-xs font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
                 <span className="flex justify-end gap-2">
@@ -546,6 +548,17 @@ function StarRocksDeploymentStatusBadge({ status }: { status?: string }) {
         ? 'border-slate-200 bg-slate-50 text-slate-600'
         : 'border-amber-200 bg-amber-50 text-amber-700';
   return <span className={`inline-flex w-fit rounded-full border px-2 py-0.5 text-[11px] font-bold ${className}`}>{starRocksDeploymentStatusLabel(status)}</span>;
+}
+
+function StarRocksJobStatusBadge({ status }: { status?: string }) {
+  const normalized = (status ?? '').toUpperCase();
+  if (normalized === 'ACTIVE') {
+    return <Badge tone="success" className="font-semibold">启用</Badge>;
+  }
+  if (normalized === 'INACTIVE') {
+    return <Badge tone="neutral" className="font-semibold">停用</Badge>;
+  }
+  return <Badge tone="warning" className="font-semibold">{status || '未知'}</Badge>;
 }
 
 function StarRocksObjectTypeBadge({ type }: { type?: string }) {

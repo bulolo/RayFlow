@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Cable, Database, Network, Package, Server, Waypoints } from 'lucide-react';
+import { Cable, Database, Network, Package, RadioTower, Server, Waypoints } from 'lucide-react';
 import type { ConnectionTab } from '@/features/resource-center/lib/resource-center-forms';
 import { cn } from '@/lib/utils';
 
@@ -10,6 +10,7 @@ export const resourceTabs: Array<{ icon: typeof Database; key: ConnectionTab; la
   { key: 'paimon', label: 'Paimon 湖', icon: Database },
   { key: 'starrocks', label: 'StarRocks 仓', icon: Server },
   { key: 'debezium', label: 'Debezium CDC', icon: Cable },
+  { key: 'kafka', label: 'Kafka 集群', icon: RadioTower },
 ];
 
 export function ResourceConnectionTabs({

@@ -587,6 +587,39 @@ SET connect_url = EXCLUDED.connect_url,
     status = EXCLUDED.status,
     description = EXCLUDED.description,
     updated_at = CURRENT_TIMESTAMP;
+
+-- ------------------------------------------------------------------------------
+-- Kafka 集群
+-- ------------------------------------------------------------------------------
+INSERT INTO rf_kafka_cluster (
+  cluster_name,
+  bootstrap_servers,
+  security_protocol,
+  connection_status,
+  status,
+  description,
+  tenant_id
+)
+VALUES (
+  'kafka',
+  '192.168.103.113:9192,192.168.103.113:9292,192.168.103.113:9392',
+  'PLAINTEXT',
+  'UNTESTED',
+  'ACTIVE',
+  '开发环境 Kafka 集群',
+  :dev_tenant_id
+)
+ON CONFLICT (tenant_id, cluster_name) WHERE deleted = 0 DO UPDATE
+SET bootstrap_servers = EXCLUDED.bootstrap_servers,
+    security_protocol = EXCLUDED.security_protocol,
+    sasl_mechanism = NULL,
+    username = NULL,
+    password = NULL,
+    connection_status = EXCLUDED.connection_status,
+    status = EXCLUDED.status,
+    description = EXCLUDED.description,
+    updated_at = CURRENT_TIMESTAMP;
+
 -- ------------------------------------------------------------------------------
 
 SELECT id AS platform_cluster_id
