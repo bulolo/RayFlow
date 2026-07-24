@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { useMemo } from 'react';
 import { GitBranch, Play, Plus, RefreshCw, Settings2, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
 import { Button, Badge } from '@/components/ui';
@@ -247,84 +248,84 @@ export function WorkflowListView({
                     <div className="flex min-w-0 items-start gap-2">
                       <GitBranch className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                       <div className="min-w-0">
-                        <button
+                        <Tooltip asChild content="进入任务编排"><button
                           type="button"
                           onClick={() => onDesignerOpen(workflow)}
                           className="block max-w-full truncate text-left font-bold text-slate-900 transition-colors hover:text-primary hover:underline"
-                          title="进入任务编排"
+
                         >
                           {workflow.name}
-                        </button>
+                        </button></Tooltip>
                         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2 text-xs font-medium text-slate-400">
                           <span className="shrink-0 rounded bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500 ring-1 ring-slate-200">ID {workflow.id}</span>
                           <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 ring-1 ring-slate-200">{workflow.nodeCount} 个节点</span>
-                          {workflow.description ? <span className="truncate" title={workflow.description}>{workflow.description}</span> : null}
+                          {workflow.description ? <Tooltip asChild content={workflow.description}><span className="truncate">{workflow.description}</span></Tooltip> : null}
                         </div>
                       </div>
                     </div>
                   </td>
                   <td className="px-5 py-3">
-                    <button
+                    <Tooltip asChild content="点击切换启用/暂停"><button
                       onClick={() => onToggleStatus(workflow)}
                       className="transition hover:opacity-80 focus:outline-none flex"
-                      title="点击切换启用/暂停"
+
                     >
                       <Badge tone={workflow.status === 'ACTIVE' ? 'success' : 'neutral'} className="font-semibold">
                         {workflow.status === 'ACTIVE' ? '已启用' : '已暂停'}
                       </Badge>
-                    </button>
+                    </button></Tooltip>
                   </td>
                   <td className="max-w-[250px] px-5 py-3">
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2">
                         <span className={`h-2 w-2 shrink-0 rounded-full ${scheduleBadge.dotClassName}`} />
                         <span className="shrink-0 text-[11px] font-bold text-slate-500">{scheduleBadge.label}</span>
-                        <span className="truncate text-xs font-bold text-slate-700" title={workflow.period || workflow.cron || '手动触发'}>
+                        <Tooltip asChild content={workflow.period || workflow.cron || '手动触发'}><span className="truncate text-xs font-bold text-slate-700">
                           {workflow.period || workflow.cron || '手动触发'}
-                        </span>
+                        </span></Tooltip>
                       </div>
-                      <div className="truncate font-mono text-[11px] font-semibold text-slate-400" title={workflow.cron || '-'}>
+                      <Tooltip asChild content={workflow.cron || '-'}><div className="truncate font-mono text-[11px] font-semibold text-slate-400">
                         {workflow.cron || '无 Cron'}
-                      </div>
-                      <div className="truncate text-[11px] font-medium text-slate-400" title={workflow.nextRunTime}>
+                      </div></Tooltip>
+                      <Tooltip asChild content={workflow.nextRunTime}><div className="truncate text-[11px] font-medium text-slate-400">
                         下次：{workflow.cron.trim() ? (workflow.status === 'ACTIVE' ? workflow.nextRunTime : '已暂停') : '仅手动运行'}
-                      </div>
+                      </div></Tooltip>
                     </div>
                   </td>
                   <td className="px-5 py-3">
                     <div className="space-y-1">
-                      <button
+                      <Tooltip asChild content="查看执行记录和日志"><button
                         type="button"
                         onClick={() => onLogsOpen(workflow)}
                         className="flex transition hover:opacity-80 focus:outline-none"
-                        title="查看执行记录和日志"
+
                       >
                         <Badge tone={executionStatusTone(executionStatus)} className="font-semibold">
                           {executionStatus === 'UNKNOWN' ? '未运行' : schedulerStatusLabel(executionStatus)}
                         </Badge>
-                      </button>
-                      <div className="truncate text-[11px] font-medium text-slate-400" title={workflow.lastRunTime}>
+                      </button></Tooltip>
+                      <Tooltip asChild content={workflow.lastRunTime}><div className="truncate text-[11px] font-medium text-slate-400">
                         {workflow.lastRunTime}
-                      </div>
+                      </div></Tooltip>
                     </div>
                   </td>
                   <td className="max-w-[220px] px-5 py-3 text-xs font-semibold text-slate-500">
                     <div className="min-w-0">
-                      <div className="truncate text-slate-600" title={workflow.alertChannelId ? channelsList.find((channel) => channel.id === workflow.alertChannelId)?.name ?? `通道 ${workflow.alertChannelId}` : '未绑定渠道'}>
+                      <Tooltip asChild content={workflow.alertChannelId ? channelsList.find((channel) => channel.id === workflow.alertChannelId)?.name ?? `通道 ${workflow.alertChannelId}` : '未绑定渠道'}><div className="truncate text-slate-600">
                         {workflow.alertChannelId ? channelsList.find((channel) => channel.id === workflow.alertChannelId)?.name ?? `通道 ${workflow.alertChannelId}` : '未绑定渠道'}
-                      </div>
-                      <div className="mt-0.5 truncate text-[11px] text-slate-400" title={workflowAlertRuleLabel(workflow.alertRule)}>
+                      </div></Tooltip>
+                      <Tooltip asChild content={workflowAlertRuleLabel(workflow.alertRule)}><div className="mt-0.5 truncate text-[11px] text-slate-400">
                         {workflowAlertRuleLabel(workflow.alertRule)}
-                      </div>
+                      </div></Tooltip>
                     </div>
                   </td>
                   <td className="min-w-[170px] px-5 py-3 text-xs font-semibold text-slate-500">
                     <div className="space-y-0.5">
-                      <div className="truncate" title={workflow.updatedAt}>更新：{workflow.updatedAt}</div>
-                      <div className="truncate text-[11px] text-slate-400" title={workflow.createdAt}>创建：{workflow.createdAt}</div>
-                      <div className="truncate text-[11px] text-slate-400" title={workflow.creatorName ?? '-'}>
+                      <Tooltip asChild content={workflow.updatedAt}><div className="truncate">更新：{workflow.updatedAt}</div></Tooltip>
+                      <Tooltip asChild content={workflow.createdAt}><div className="truncate text-[11px] text-slate-400">创建：{workflow.createdAt}</div></Tooltip>
+                      <Tooltip asChild content={workflow.creatorName ?? '-'}><div className="truncate text-[11px] text-slate-400">
                         创建人：{workflow.creatorName ?? '-'}
-                      </div>
+                      </div></Tooltip>
                     </div>
                   </td>
                   <td className="px-5 py-3">

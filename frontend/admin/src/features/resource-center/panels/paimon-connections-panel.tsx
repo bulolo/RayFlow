@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { useCallback, useMemo, useState } from 'react';
 import { Activity, Database, Eye, Pencil, Search, Trash2 } from 'lucide-react';
 import {
@@ -219,9 +220,9 @@ export function PaimonConnectionsPanel() {
                         {row.systemBuiltIn ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
                       </div>
                       {row.description ? (
-                        <span className="break-words text-xs text-slate-400 font-medium mt-0.5" title={row.description}>
+                        <Tooltip asChild content={row.description}><span className="break-words text-xs text-slate-400 font-medium mt-0.5">
                           {row.description}
-                        </span>
+                        </span></Tooltip>
                       ) : null}
                     </div>
                     <span className="min-w-0 break-words text-slate-600">{row.metastoreType}</span>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { Boxes, Loader2, RefreshCw, Terminal } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -82,7 +83,7 @@ export function K8sDiagnosticsModal({ job, onClose, open, row }: {
 function InfoCard({ label, mono = false, value }: { label: string; mono?: boolean; value: string }) {
   return <div className="min-w-0 rounded-md bg-white px-3 py-2">
     <div className="text-[10px] font-bold uppercase text-muted-foreground">{label}</div>
-    <div className={`mt-1 truncate text-[11px] font-semibold text-slate-700 ${mono ? 'font-mono' : ''}`} title={value}>{value}</div>
+    <Tooltip asChild content={value}><div className={`mt-1 truncate text-[11px] font-semibold text-slate-700 ${mono ? 'font-mono' : ''}`}>{value}</div></Tooltip>
   </div>;
 }
 
@@ -132,7 +133,7 @@ function EventsPanel({ data }: { data?: FlinkK8sDiagnosticsResponse }) {
   const events = data?.events ?? [];
   return <div className="min-h-0 flex-1 overflow-auto bg-white p-5">{events.length ? <div className="space-y-3">
     {events.map((event, index) => <div key={`${event.timestamp}-${event.reason}-${index}`} className="rounded-lg border border-border bg-slate-50 p-4 text-xs">
-      <div className="flex flex-wrap items-center gap-2"><Badge tone={event.type === 'Warning' ? 'danger' : 'success'}>{event.type || 'Event'}</Badge><span className="font-bold text-slate-800">{event.reason || '-'}</span><span className="text-muted-foreground" title={event.timestamp || undefined}>{formatBackendUtcDateTime(event.timestamp)}</span></div>
+      <div className="flex flex-wrap items-center gap-2"><Badge tone={event.type === 'Warning' ? 'danger' : 'success'}>{event.type || 'Event'}</Badge><span className="font-bold text-slate-800">{event.reason || '-'}</span><Tooltip asChild content={event.timestamp || undefined}><span className="text-muted-foreground">{formatBackendUtcDateTime(event.timestamp)}</span></Tooltip></div>
       <div className="mt-2 text-[11px] font-semibold text-muted-foreground">{event.involvedObjectKind || '-'} / {event.involvedObjectName || '-'} · {event.count ?? 1} 次</div>
       <div className="mt-2 whitespace-pre-wrap break-words text-sm font-medium leading-6 text-slate-700">{event.message || '-'}</div>
     </div>)}

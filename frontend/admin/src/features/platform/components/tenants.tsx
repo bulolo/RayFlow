@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { useState } from 'react';
 import { ArrowLeft, CircleAlert, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import {
@@ -394,9 +395,9 @@ export function Tenants() {
                             {tenant.status ? (statusLabel[tenant.status] ?? tenant.status) : '未知'}
                           </Badge>
                         </td>
-                        <td className="max-w-[360px] truncate px-5 py-3 text-xs font-semibold text-slate-500" title={tenant.description}>
+                        <Tooltip asChild content={tenant.description}><td className="max-w-[360px] truncate px-5 py-3 text-xs font-semibold text-slate-500">
                           {tenant.description || '暂无说明'}
-                        </td>
+                        </td></Tooltip>
                         <td className="px-5 py-3">
                           <div className="flex justify-end gap-1.5">
                             <Button

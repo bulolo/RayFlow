@@ -1,11 +1,20 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { useState } from 'react';
+import {
+  cloneElement,
+  isValidElement,
+  type FocusEvent,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 
 interface TooltipProps {
+  asChild?: boolean;
   children: ReactNode;
   className?: string;
   content: ReactNode;
@@ -20,8 +29,10 @@ interface TooltipPosition {
 }
 
 const TOOLTIP_GAP = 8;
+const TOOLTIP_OPEN_EVENT = 'rayflow:tooltip-open';
 
 export function Tooltip({
+  asChild = false,
   children,
   className,
   content,
@@ -29,8 +40,23 @@ export function Tooltip({
   tooltipClassName,
 }: TooltipProps) {
   const [position, setPosition] = useState<TooltipPosition | null>(null);
+  const [owner] = useState(() => Symbol('tooltip'));
+
+  function hideTooltip() {
+    setPosition(null);
+  }
+
+  useEffect(() => {
+    const dismissOtherTooltip = (event: Event) => {
+      if ((event as CustomEvent<symbol>).detail !== owner) setPosition(null);
+    };
+    window.addEventListener(TOOLTIP_OPEN_EVENT, dismissOtherTooltip);
+    return () => window.removeEventListener(TOOLTIP_OPEN_EVENT, dismissOtherTooltip);
+  }, [owner]);
 
   function showTooltip(target: HTMLElement) {
+    if (content === undefined || content === null || content === false || content === '') return;
+    window.dispatchEvent(new CustomEvent(TOOLTIP_OPEN_EVENT, { detail: owner }));
     const rect = target.getBoundingClientRect();
     if (side === 'top') {
       setPosition({
@@ -81,13 +107,51 @@ export function Tooltip({
       )
     : null;
 
+  if (asChild && isValidElement(children)) {
+    const child = children as ReactElement<{
+      'aria-label'?: string;
+      className?: string;
+      onBlur?: (event: FocusEvent<HTMLElement>) => void;
+      onFocus?: (event: FocusEvent<HTMLElement>) => void;
+      onMouseEnter?: (event: MouseEvent<HTMLElement>) => void;
+      onMouseLeave?: (event: MouseEvent<HTMLElement>) => void;
+    }>;
+    return (
+      <>
+        {cloneElement(child, {
+          'aria-label':
+            child.props['aria-label'] ??
+            (child.type === 'button' && typeof content === 'string' ? content : undefined),
+          className: cn(child.props.className, className),
+          onMouseEnter: (event) => {
+            child.props.onMouseEnter?.(event);
+            showTooltip(event.currentTarget);
+          },
+          onMouseLeave: (event) => {
+            child.props.onMouseLeave?.(event);
+            hideTooltip();
+          },
+          onFocus: (event) => {
+            child.props.onFocus?.(event);
+            showTooltip(event.currentTarget);
+          },
+          onBlur: (event) => {
+            child.props.onBlur?.(event);
+            hideTooltip();
+          },
+        })}
+        {tooltip}
+      </>
+    );
+  }
+
   return (
     <div
       className={cn('relative', className)}
       onMouseEnter={(event) => showTooltip(event.currentTarget)}
-      onMouseLeave={() => setPosition(null)}
+      onMouseLeave={hideTooltip}
       onFocus={(event) => showTooltip(event.currentTarget)}
-      onBlur={() => setPosition(null)}
+      onBlur={hideTooltip}
     >
       {children}
       {tooltip}

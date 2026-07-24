@@ -205,18 +205,18 @@ export function VariablesPanel({
                       <div className="flex items-center gap-2.5">
                         <div className="min-w-0 flex-1">
                           <div className="flex min-w-0 items-center gap-2">
-                            <div className="truncate text-xs font-bold leading-5 text-foreground" title={variable.variableName ?? '-'}>
+                            <Tooltip asChild content={variable.variableName ?? '-'}><div className="truncate text-xs font-bold leading-5 text-foreground">
                               {variable.variableName ?? '-'}
-                            </div>
+                            </div></Tooltip>
                             {systemBuiltIn ? <Badge tone="info" className="shrink-0 text-[10px]">系统</Badge> : null}
                           </div>
                         <div className="mt-1">
-                          <span
+                          <Tooltip asChild content={`\${${variable.variableName ?? ''}}`}><span
                             className="inline-flex max-w-full overflow-hidden rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground"
-                            title={`\${${variable.variableName ?? ''}}`}
+
                           >
                             <span className="truncate">{`\${${variable.variableName ?? ''}}`}</span>
-                          </span>
+                          </span></Tooltip>
                         </div>
                       </div>
 

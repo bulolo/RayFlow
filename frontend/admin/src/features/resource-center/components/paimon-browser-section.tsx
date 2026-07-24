@@ -496,7 +496,7 @@ function TableFilesPanel({
     <div className="space-y-3">
       <div className="rounded-lg border border-border-subtle bg-slate-50 px-3 py-2">
         <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Table Path</div>
-        <div className="mt-1 truncate font-mono text-xs font-semibold text-slate-700" title={files?.tablePath}>{files?.tablePath || '-'}</div>
+        <Tooltip asChild content={files?.tablePath}><div className="mt-1 truncate font-mono text-xs font-semibold text-slate-700">{files?.tablePath || '-'}</div></Tooltip>
       </div>
 
       <div className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-white p-3 md:flex-row md:items-center md:justify-between">
@@ -540,7 +540,7 @@ function TableFilesPanel({
                     <td className="px-3 py-2 font-medium text-slate-600">{isDirectory ? '目录' : '文件'}</td>
                     <td className="px-3 py-2 font-medium text-slate-600">{isDirectory ? '-' : formatBytes(entry.size)}</td>
                     <td className="px-3 py-2 font-medium text-slate-600">{formatDateTime(entry.lastModified)}</td>
-                    <td className="max-w-[360px] truncate px-3 py-2 font-mono text-[11px] font-medium text-slate-500" title={entry.path ?? ''}>{entry.path ?? '-'}</td>
+                    <Tooltip asChild content={entry.path ?? ''}><td className="max-w-[360px] truncate px-3 py-2 font-mono text-[11px] font-medium text-slate-500">{entry.path ?? '-'}</td></Tooltip>
                   </tr>
                 );
               })}

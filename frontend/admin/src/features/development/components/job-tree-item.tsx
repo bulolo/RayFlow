@@ -1,3 +1,4 @@
+import { Tooltip } from '@/components/ui';
 import { Activity, FileCode2, Layers3 } from 'lucide-react';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { jobTypeLabel, runtimeModeLabel } from '@/shared/domain/job-labels';
@@ -33,13 +34,13 @@ export function JobTreeItem({
       className="group relative min-w-0"
       onContextMenu={(event) => onContextMenu(event, job)}
     >
-      <button
+      <Tooltip asChild content={job.description || job.jobName || ''}><button
         type="button"
         draggable={Boolean(job.id)}
         onClick={() => onSelect(job)}
         onDragStart={(event) => onDragStart(event, job)}
         onDragEnd={onDragEnd}
-        title={job.description || job.jobName || ''}
+
         className={`flex w-full min-w-0 items-start gap-2 overflow-hidden rounded-lg border py-1.5 pr-9 text-left transition ${
           active ? 'border-primary bg-primary text-white shadow-sm' : 'border-border-subtle bg-white hover:border-primary/20 hover:shadow-sm'
         }`}
@@ -52,28 +53,28 @@ export function JobTreeItem({
             <span className={`inline-flex shrink-0 items-center gap-1.5 text-[10px] font-semibold ${active ? 'text-white/80' : 'text-muted-foreground'}`}>
               <span className="truncate">{jobTypeLabel(job.jobType)}</span>
               {runtimeMode !== '-' ? (
-                <span
+                <Tooltip asChild content={runtimeModeLabel(job.runtimeMode, 'long')}><span
                   className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${runtimeModeClass}`}
-                  title={runtimeModeLabel(job.runtimeMode, 'long')}
+
                 >
                   <RuntimeModeIcon className="h-3 w-3" />
-                </span>
+                </span></Tooltip>
               ) : null}
-              <span
+              <Tooltip asChild content={statusMeta.label}><span
                 className={`h-1.5 w-1.5 rounded-full ${active ? statusMeta.activeDotClass : statusMeta.dotClass}`}
-                title={statusMeta.label}
-              />
+
+              /></Tooltip>
             </span>
           </span>
           <span className={`block truncate text-[10px] leading-4 ${active ? 'text-white/75' : 'text-muted-foreground'}`}>
             {job.description || '暂无描述'}
           </span>
         </span>
-      </button>
-      <button
+      </button></Tooltip>
+      <Tooltip asChild content="作业操作"><button
         type="button"
         aria-label={`打开${job.jobName || ''}作业操作`}
-        title="作业操作"
+
         onClick={(event) => {
           event.stopPropagation();
           onContextMenu(event, job);
@@ -85,7 +86,7 @@ export function JobTreeItem({
         }`}
       >
         <span className="text-base font-black leading-none">⋮</span>
-      </button>
+      </button></Tooltip>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { FileSearch, Maximize2, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { type FlinkJobResponse, useListFlinkJobExecutions } from '@/shared/api';
@@ -106,16 +107,16 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
                 <div className="grid grid-cols-1 gap-2 border-t border-border/70 px-4 py-3 text-muted-foreground sm:grid-cols-2">
                   <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2 sm:col-span-2">
                     <div className="text-[10px] font-bold uppercase text-muted-foreground">Flink Job ID</div>
-                    <div className="mt-1 break-all font-mono text-[11px] font-semibold leading-5 text-slate-700" title={row.flinkJobId || '-'}>
+                    <Tooltip asChild content={row.flinkJobId || '-'}><div className="mt-1 break-all font-mono text-[11px] font-semibold leading-5 text-slate-700">
                       <FlinkJobIdLink jobId={job.id} flinkJobId={row.flinkJobId} status={row.status} />
-                    </div>
+                    </div></Tooltip>
                   </div>
                   {row.k8sDeploymentName ? (
                     <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2 sm:col-span-2">
                       <div className="text-[10px] font-bold uppercase text-muted-foreground">K8s Application</div>
-                      <div className="mt-1 break-all font-mono text-[11px] font-semibold leading-5 text-slate-700" title={row.k8sDeploymentName}>
+                      <Tooltip asChild content={row.k8sDeploymentName}><div className="mt-1 break-all font-mono text-[11px] font-semibold leading-5 text-slate-700">
                         {row.k8sDeploymentName}
-                      </div>
+                      </div></Tooltip>
                     </div>
                   ) : null}
                   <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2">
@@ -139,9 +140,9 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
                   {runtimeSummary.applicationImage ? (
                     <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2 sm:col-span-2">
                       <div className="text-[10px] font-bold uppercase text-muted-foreground">镜像</div>
-                      <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700" title={runtimeSummary.applicationImage}>
+                      <Tooltip asChild content={runtimeSummary.applicationImage}><div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700">
                         {runtimeSummary.applicationImage}
-                      </div>
+                      </div></Tooltip>
                     </div>
                   ) : null}
                 </div>

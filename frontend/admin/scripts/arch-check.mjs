@@ -1,6 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
 
 const projectRoot = process.cwd();
 const sourceRoot = path.join(projectRoot, 'src');
@@ -134,9 +138,37 @@ function checkClientDirectives() {
   return violations;
 }
 
+function checkNativeTitleAttributes() {
+  const violations = [];
+  for (const file of sourceFiles.filter((sourceFile) => sourceFile.endsWith('.tsx'))) {
+    const content = fs.readFileSync(file, 'utf8');
+    const source = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+
+    function visit(node) {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const tagName = node.tagName.getText(source);
+        if (/^[a-z]/.test(tagName)) {
+          const titleAttribute = node.attributes.properties.find(
+            (attribute) => ts.isJsxAttribute(attribute) && attribute.name.getText(source) === 'title',
+          );
+          if (titleAttribute) {
+            const position = source.getLineAndCharacterOfPosition(titleAttribute.getStart(source));
+            violations.push(`${path.relative(projectRoot, file)}:${position.line + 1} <${tagName}>`);
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+
+    visit(source);
+  }
+  return violations;
+}
+
 const boundaryViolations = checkFeatureBoundaries();
 const cycles = findCycles(buildDependencyGraph());
 const clientDirectiveViolations = checkClientDirectives();
+const nativeTitleViolations = checkNativeTitleAttributes();
 let failed = false;
 
 if (boundaryViolations.length) {
@@ -160,6 +192,12 @@ if (clientDirectiveViolations.length) {
   failed = true;
   console.error("Files using React client hooks must start with 'use client':");
   for (const violation of clientDirectiveViolations) console.error(`- ${violation}`);
+}
+
+if (nativeTitleViolations.length) {
+  failed = true;
+  console.error('Native browser title tooltips are not allowed; use the project Tooltip component:');
+  for (const violation of nativeTitleViolations) console.error(`- ${violation}`);
 }
 
 if (failed) {

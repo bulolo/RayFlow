@@ -353,7 +353,7 @@ export function StarRocksBrowserSection({
                         {activeCatalog ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
                         <Layers3 className="h-3.5 w-3.5 shrink-0" />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate" title={catalogName}>{catalogName}</span>
+                            <Tooltip asChild content={catalogName}><span className="block truncate">{catalogName}</span></Tooltip>
                             <span className="mt-0.5 block truncate text-[11px] font-semibold text-slate-400">{catalog.catalogType || 'Catalog'}</span>
                           </span>
                         {activeCatalog ? <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-400">{databaseRows.length} DB</span> : null}
@@ -384,7 +384,7 @@ export function StarRocksBrowserSection({
                                     >
                                       {activeDatabase ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
                                       <Database className="h-3.5 w-3.5 shrink-0" />
-                                      <span className="min-w-0 flex-1 truncate" title={databaseName}>{databaseName}</span>
+                                      <Tooltip asChild content={databaseName}><span className="min-w-0 flex-1 truncate">{databaseName}</span></Tooltip>
                                       {activeDatabase ? <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectRows.length} 对象</span> : null}
                                     </button>
 
@@ -415,7 +415,7 @@ export function StarRocksBrowserSection({
                                                 }`}
                                               >
                                                 <Table2 className="h-3.5 w-3.5 shrink-0" />
-                                                <span className="min-w-0 flex-1 truncate" title={objectName}>{objectName}</span>
+                                                <Tooltip asChild content={objectName}><span className="min-w-0 flex-1 truncate">{objectName}</span></Tooltip>
                                                 <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">{objectTypeLabel(object.objectType)}</span>
                                               </button>
                                             );

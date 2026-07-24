@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import { Activity, Eye, Pencil, RadioTower, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import {
@@ -885,7 +886,7 @@ function KafkaTopicsMasterDetail({
               <div className="sticky top-0 z-10 grid h-9 grid-cols-[minmax(14rem,1.6fr)_minmax(6rem,0.65fr)_minmax(7rem,0.75fr)_minmax(9rem,1fr)_minmax(7rem,0.75fr)_minmax(8rem,0.9fr)_minmax(9rem,1fr)_minmax(8rem,0.9fr)_5rem] items-center gap-3 border-b border-border-subtle bg-slate-50/95 px-4 text-xs font-semibold text-slate-500">
               <span>Topic</span>
               <span>Partitions</span>
-              <span title="Out of sync replicas">Out Of Sync</span>
+              <Tooltip asChild content="Out of sync replicas"><span>Out Of Sync</span></Tooltip>
               <span>Replication Factor</span>
               <span>Messages</span>
               <span>Size</span>
@@ -915,18 +916,18 @@ function KafkaTopicsMasterDetail({
                     onClick={() => onViewTopic(topic)}
                   >
                   <span className="flex min-w-0 items-center gap-2 font-bold text-slate-900">
-                    <span className="min-w-0 truncate" title={topic.topicName}>{topic.topicName}</span>
+                    <Tooltip asChild content={topic.topicName}><span className="min-w-0 truncate">{topic.topicName}</span></Tooltip>
                     {topic.internal ? <span className="shrink-0 border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Internal</span> : null}
                   </span>
                   <span className="text-slate-600">{topic.partitionCount ?? '-'}</span>
                   <span className={topic.outOfSyncReplicaCount ? 'font-semibold text-red-600' : 'text-slate-600'}>{topic.outOfSyncReplicaCount ?? 0}</span>
                   <span className="text-slate-600">{topic.replicationFactor ?? '-'}</span>
                   <span className="text-slate-600">{formatNumber(topic.messageCount)}</span>
-                  <span className="truncate text-slate-600" title={formatTopicSize(topic.segmentSizeBytes, topic.segmentCount)}>
+                  <Tooltip asChild content={formatTopicSize(topic.segmentSizeBytes, topic.segmentCount)}><span className="truncate text-slate-600">
                     {formatTopicSize(topic.segmentSizeBytes, topic.segmentCount)}
-                  </span>
-                  <span className="truncate text-slate-600" title={topic.cleanupPolicy}>{topic.cleanupPolicy ?? '-'}</span>
-                  <span className="truncate text-slate-600" title={topic.retentionMs}>{formatRetention(topic.retentionMs)}</span>
+                  </span></Tooltip>
+                  <Tooltip asChild content={topic.cleanupPolicy}><span className="truncate text-slate-600">{topic.cleanupPolicy ?? '-'}</span></Tooltip>
+                  <Tooltip asChild content={topic.retentionMs}><span className="truncate text-slate-600">{formatRetention(topic.retentionMs)}</span></Tooltip>
                   <span className="flex justify-end gap-2">
                     <ResourceActionButton label={selected ? '关闭详情' : '查看详情'} onClick={(event) => {
                       event.stopPropagation();
@@ -1002,7 +1003,7 @@ function KafkaTopicDetailContent({
         <div className="flex shrink-0 flex-col gap-2 border-b border-border-subtle bg-white px-4 py-3 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-2">
-              <h4 className="truncate text-sm font-bold text-slate-900" title={topic.topicName}>{topic.topicName}</h4>
+              <Tooltip asChild content={topic.topicName}><h4 className="truncate text-sm font-bold text-slate-900">{topic.topicName}</h4></Tooltip>
               {topic.internal ? <span className="shrink-0 border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Internal</span> : null}
             </div>
             <div className="mt-1 text-xs font-medium text-slate-400">
@@ -1289,19 +1290,22 @@ function MetricBlock({
 }) {
   return (
     <div className="flex h-[68px] min-w-[9rem] flex-col justify-center bg-white px-4 py-3 text-slate-800">
-      <div className="flex items-center gap-2 text-xs font-medium text-slate-400" title={title}>
-        <span>{label}</span>
-        {alert ? <span className={cn('h-1.5 w-1.5 rounded-full', alertTone === 'success' ? 'bg-emerald-500' : 'bg-red-500')} /> : null}
-      </div>
-      <div
-        className={cn(
-          'mt-1 truncate text-sm font-semibold',
-          valueTone === 'danger' ? 'text-red-600' : valueTone === 'muted' ? 'text-slate-400' : 'text-slate-800',
-        )}
-        title={value}
-      >
-        {value}
-      </div>
+      <Tooltip asChild content={title}>
+        <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
+          <span>{label}</span>
+          {alert ? <span className={cn('h-1.5 w-1.5 rounded-full', alertTone === 'success' ? 'bg-emerald-500' : 'bg-red-500')} /> : null}
+        </div>
+      </Tooltip>
+      <Tooltip asChild content={value}>
+        <div
+          className={cn(
+            'mt-1 truncate text-sm font-semibold',
+            valueTone === 'danger' ? 'text-red-600' : valueTone === 'muted' ? 'text-slate-400' : 'text-slate-800',
+          )}
+        >
+          {value}
+        </div>
+      </Tooltip>
     </div>
   );
 }
@@ -1310,9 +1314,9 @@ function InfoBlock({ label, value }: { label: string; value?: string }) {
   return (
     <span className="inline-flex h-6 max-w-[12rem] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2 text-xs font-bold text-slate-600">
       <span className="shrink-0 text-slate-400">{label}</span>
-      <span className="min-w-0 truncate text-slate-700" title={value}>
+      <Tooltip asChild content={value}><span className="min-w-0 truncate text-slate-700">
         {value || '-'}
-      </span>
+      </span></Tooltip>
     </span>
   );
 }
@@ -1335,7 +1339,7 @@ function TopicStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 border border-border-subtle bg-white px-3 py-2">
       <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</div>
-      <div className="mt-1 truncate text-sm font-semibold text-slate-800" title={value}>{value}</div>
+      <Tooltip asChild content={value}><div className="mt-1 truncate text-sm font-semibold text-slate-800">{value}</div></Tooltip>
     </div>
   );
 }

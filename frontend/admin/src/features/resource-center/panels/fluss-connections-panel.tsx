@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { useCallback, useMemo, useState } from 'react';
 import { Activity, Eye, Network, Pencil, RefreshCw, Search, Trash2 } from 'lucide-react';
 import {
@@ -479,9 +480,9 @@ function FlussManageModal({
     >
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-slate-50 px-4">
-          <div className="min-w-0 truncate text-xs font-bold text-slate-500" title={cluster?.bootstrapServers}>
+          <Tooltip asChild content={cluster?.bootstrapServers}><div className="min-w-0 truncate text-xs font-bold text-slate-500">
             {cluster?.bootstrapServers ?? '-'}
-          </div>
+          </div></Tooltip>
           <div className="flex shrink-0 items-center gap-2">
             <FlussInfoBlock label="默认库" value={cluster?.defaultDatabase} />
             <FlussInfoBlock label="Topics" value={String(total)} />
@@ -564,9 +565,9 @@ function FlussInfoBlock({ label, value }: { label: string; value?: string }) {
   return (
     <span className="inline-flex h-6 max-w-[12rem] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2 text-xs font-bold text-slate-600">
       <span className="shrink-0 text-slate-400">{label}</span>
-      <span className="min-w-0 truncate text-slate-700" title={value}>
+      <Tooltip asChild content={value}><span className="min-w-0 truncate text-slate-700">
         {value || '-'}
-      </span>
+      </span></Tooltip>
     </span>
   );
 }
@@ -575,7 +576,7 @@ function FlussTopicStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 border border-border-subtle bg-white px-3 py-2">
       <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</div>
-      <div className="mt-1 truncate text-sm font-semibold text-slate-800" title={value}>{value}</div>
+      <Tooltip asChild content={value}><div className="mt-1 truncate text-sm font-semibold text-slate-800">{value}</div></Tooltip>
     </div>
   );
 }

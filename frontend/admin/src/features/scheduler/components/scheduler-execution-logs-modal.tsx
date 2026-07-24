@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { RefreshCw, Terminal } from 'lucide-react';
 import { Button, Modal, Badge } from '@/components/ui';
 import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
@@ -140,7 +141,7 @@ export function SchedulerExecutionLogsModal({
                     {nodes.map((node) => (
                       <div key={node.id ?? node.nodeKey} className="rounded-lg border border-border bg-slate-50/70 p-3">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-xs font-bold text-slate-900" title={node.nodeKey}>{node.nodeKey ?? '-'}</span>
+                          <Tooltip asChild content={node.nodeKey}><span className="truncate text-xs font-bold text-slate-900">{node.nodeKey ?? '-'}</span></Tooltip>
                           <Badge tone={executionStatusTone(node.status)} className="font-semibold">
                             {schedulerStatusLabel(node.status)}
                           </Badge>
@@ -148,10 +149,10 @@ export function SchedulerExecutionLogsModal({
                         <div className="mt-2 text-xs font-medium text-slate-500">
                           重试：{node.retryIndex ?? 0} | 耗时：{formatBackendUtcDuration(node.startedAt, node.finishedAt)}
                         </div>
-                        <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-500" title={node.flinkRuntimeJobId || '-'}>
+                        <Tooltip asChild content={node.flinkRuntimeJobId || '-'}><div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-500">
                           Flink Job ID：<FlinkJobIdLink jobId={node.flinkJobId} flinkJobId={node.flinkRuntimeJobId} status={node.status} />
-                        </div>
-                        {node.message ? <div className="mt-1 truncate text-xs text-slate-400" title={node.message}>{node.message}</div> : null}
+                        </div></Tooltip>
+                        {node.message ? <Tooltip asChild content={node.message}><div className="mt-1 truncate text-xs text-slate-400">{node.message}</div></Tooltip> : null}
                       </div>
                     ))}
                   </div>

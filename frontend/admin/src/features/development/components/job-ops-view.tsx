@@ -562,16 +562,16 @@ export function JobOpsView({
                           </Button>
                         </Tooltip>
                         <div className="relative">
-                          <button
+                          <Tooltip asChild content="更多操作"><button
                             type="button"
                             className="inline-flex h-7 min-w-9 items-center justify-center rounded-md border border-slate-300 bg-white px-2 text-base font-black leading-none text-slate-700 shadow-sm transition hover:bg-slate-100 hover:text-slate-950"
                             aria-label="更多操作"
                             aria-expanded={actionMenuOpen}
-                            title="更多操作"
+
                             onClick={() => setActionMenuJobId(actionMenuOpen ? null : jobId ?? null)}
                           >
                             ⋮
-                          </button>
+                          </button></Tooltip>
                           {actionMenuOpen ? (
                             <div className="absolute right-0 top-8 z-30 w-40 rounded-lg border border-slate-200 bg-white p-1.5 text-left shadow-lg">
                               <button
@@ -608,7 +608,7 @@ export function JobOpsView({
                                 <Download className="h-3.5 w-3.5" />
                                 导出
                               </button>
-                              <button
+                              <Tooltip asChild content={!canSavepoint ? (isRunningJob ? '当前正在处理其他操作' : '作业未运行，不能触发保存点') : undefined}><button
                                 type="button"
                                 disabled={!canSavepoint}
                                 onClick={() => {
@@ -616,12 +616,12 @@ export function JobOpsView({
                                   onSavepoint(job);
                                 }}
                                 className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
-                                title={!canSavepoint ? (isRunningJob ? '当前正在处理其他操作' : '作业未运行，不能触发保存点') : undefined}
+
                               >
                                 {currentOperation === 'savepoint' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
                                 保存点
-                              </button>
-                              <button
+                              </button></Tooltip>
+                              <Tooltip asChild content={!isK8sApplication ? '当前只支持恢复 K8s Application 作业实例' : isOperating ? '当前正在处理其他操作' : '扫描并关联仍在运行的 FlinkDeployment'}><button
                                 type="button"
                                 disabled={!isK8sApplication || isOperating}
                                 onClick={() => {
@@ -629,12 +629,12 @@ export function JobOpsView({
                                   onRecoverRuntime(job);
                                 }}
                                 className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
-                                title={!isK8sApplication ? '当前只支持恢复 K8s Application 作业实例' : isOperating ? '当前正在处理其他操作' : '扫描并关联仍在运行的 FlinkDeployment'}
+
                               >
                                 {currentOperation === 'recover' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                                 恢复运行实例
-                              </button>
-                              <button
+                              </button></Tooltip>
+                              <Tooltip asChild content={!canDelete ? (isRunningJob ? '作业正在运行，不能删除' : '当前正在处理其他操作') : undefined}><button
                                 type="button"
                                 disabled={!canDelete}
                                 onClick={() => {
@@ -642,11 +642,11 @@ export function JobOpsView({
                                   onDelete(job);
                                 }}
                                 className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
-                                title={!canDelete ? (isRunningJob ? '作业正在运行，不能删除' : '当前正在处理其他操作') : undefined}
+
                               >
                                 {currentOperation === 'delete' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                                 删除
-                              </button>
+                              </button></Tooltip>
                             </div>
                           ) : null}
                         </div>

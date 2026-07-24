@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { ExternalLink } from 'lucide-react';
 import { getFlinkUiUrl, type FlinkJobLinkInfo } from '@/shared/domain/flink-ui';
 
@@ -32,15 +33,15 @@ export function FlinkJobIdLink({
   };
 
   return (
-    <a
+    <Tooltip asChild content={`打开 Flink UI · ${runtimeJobId}`}><a
       href={getFlinkUiUrl(address, linkJob)}
       target="_blank"
       rel="noopener noreferrer"
       className={className}
-      title={`打开 Flink UI · ${runtimeJobId}`}
+
     >
       <span>{runtimeJobId}</span>
       <ExternalLink className="ml-1 inline h-3 w-3 align-[-2px]" />
-    </a>
+    </a></Tooltip>
   );
 }

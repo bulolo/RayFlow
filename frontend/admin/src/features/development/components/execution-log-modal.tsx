@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { CheckCircle2, CircleAlert, Loader2, Terminal, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import type { FlinkJobExecutionResponse, FlinkJobResponse } from '@/shared/api';
@@ -114,29 +115,29 @@ export function ExecutionLogModal({
           </div>
           <div className="min-w-0 rounded-md bg-white px-3 py-2">
             <div className="text-[10px] font-bold uppercase text-muted-foreground">Flink Job ID</div>
-            <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700" title={row?.flinkJobId || '-'}>
+            <Tooltip asChild content={row?.flinkJobId || '-'}><div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700">
               <FlinkJobIdLink jobId={job?.id} flinkJobId={row?.flinkJobId} status={row?.status} />
-            </div>
+            </div></Tooltip>
           </div>
           {row?.k8sDeploymentName ? (
             <div className="min-w-0 rounded-md bg-white px-3 py-2">
               <div className="text-[10px] font-bold uppercase text-muted-foreground">K8s Application</div>
-              <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700" title={row.k8sDeploymentName}>
+              <Tooltip asChild content={row.k8sDeploymentName}><div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700">
                 {row.k8sDeploymentName}
-              </div>
+              </div></Tooltip>
             </div>
           ) : null}
           <div className="min-w-0 rounded-md bg-white px-3 py-2 sm:col-span-2">
             <div className="text-[10px] font-bold uppercase text-muted-foreground">运行配置</div>
-            <div className="mt-1 truncate text-[11px] font-semibold text-slate-700" title={runtimeResourceText(runtimeSummary)}>
+            <Tooltip asChild content={runtimeResourceText(runtimeSummary)}><div className="mt-1 truncate text-[11px] font-semibold text-slate-700">
               {runtimeSummary.versionName || row?.versionName || '草稿'} · 并行度 {runtimeSummary.parallelism ?? '-'} · {runtimeResourceText(runtimeSummary)}
-            </div>
+            </div></Tooltip>
           </div>
           <div className="min-w-0 rounded-md bg-white px-3 py-2 sm:col-span-2">
             <div className="text-[10px] font-bold uppercase text-muted-foreground">镜像</div>
-            <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700" title={runtimeSummary.applicationImage || '-'}>
+            <Tooltip asChild content={runtimeSummary.applicationImage || '-'}><div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700">
               {runtimeSummary.applicationImage || '-'}
-            </div>
+            </div></Tooltip>
           </div>
         </div>
         <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle bg-white px-4">

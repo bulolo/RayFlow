@@ -1,3 +1,4 @@
+import { Tooltip } from '@/components/ui';
 export function SimpleTable({ columns, empty, rows }: { columns: string[]; empty: string; rows: Array<Array<string>> }) {
   if (!rows.length) {
     return <div className="rounded-lg border border-dashed border-slate-200 px-4 py-10 text-center text-sm font-medium text-slate-400">{empty}</div>;
@@ -12,7 +13,7 @@ export function SimpleTable({ columns, empty, rows }: { columns: string[]; empty
         <tbody className="divide-y divide-border-subtle bg-white">
           {rows.map((row, index) => (
             <tr key={index}>
-              {row.map((value, valueIndex) => <td key={valueIndex} className="truncate px-3 py-2 font-medium text-slate-700" title={value}>{value}</td>)}
+              {row.map((value, valueIndex) => <Tooltip key={valueIndex} asChild content={value}><td className="truncate px-3 py-2 font-medium text-slate-700">{value}</td></Tooltip>)}
             </tr>
           ))}
         </tbody>
@@ -42,9 +43,9 @@ export function ObjectTable({ columns, rows }: { columns: string[]; rows: Array<
           {rows.map((row, index) => (
             <tr key={index}>
               {resolvedColumns.map((column) => (
-                <td key={column} className="truncate px-3 py-2 font-medium text-slate-700" title={formatCell(row[column])}>
+                <Tooltip key={column} asChild content={formatCell(row[column])}><td className="truncate px-3 py-2 font-medium text-slate-700">
                   {formatCell(row[column])}
-                </td>
+                </td></Tooltip>
               ))}
             </tr>
           ))}

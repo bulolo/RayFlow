@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import type { ReactNode } from 'react';
 import { Activity, CheckCircle2, Database, Layers3, RefreshCw, Server, Waypoints, XCircle, Zap } from 'lucide-react';
 import { Button, SectionHeader } from '@/components/ui';
@@ -44,9 +45,9 @@ function InfoRow({ label, mono, value }: { label: string; mono?: boolean; value?
   return (
     <div className="flex items-center justify-between gap-4 border-t border-white/70 py-2 first:border-t-0">
       <span className="text-xs font-semibold text-slate-500">{label}</span>
-      <span className={cn('min-w-0 truncate text-right text-xs font-bold text-slate-800', mono && 'font-mono')} title={typeof value === 'string' ? value : undefined}>
+      <Tooltip asChild content={typeof value === 'string' ? value : undefined}><span className={cn('min-w-0 truncate text-right text-xs font-bold text-slate-800', mono && 'font-mono')}>
         {value || '-'}
-      </span>
+      </span></Tooltip>
     </div>
   );
 }

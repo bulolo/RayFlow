@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { Clock, HelpCircle, ShieldAlert, Sliders, Trash2 } from 'lucide-react';
 import { Badge, Button, Modal, Select, Field, Textarea } from '@/components/ui';
 import type { NotificationChannelResponse } from '@/shared/api';
@@ -239,10 +240,10 @@ export function ScheduleConfigModal({
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <span className="mb-1.5 flex cursor-help items-center gap-1 text-xs font-semibold text-muted-foreground" title="重复提交同一工作流时，如何处理两个相同的运行实例">
+                <Tooltip asChild content="重复提交同一工作流时，如何处理两个相同的运行实例"><span className="mb-1.5 flex cursor-help items-center gap-1 text-xs font-semibold text-muted-foreground">
                   并发运行策略
                   <HelpCircle className="h-3.5 w-3.5 text-muted-foreground/60" />
-                </span>
+                </span></Tooltip>
                 <Select
                   value={workflow.concurrentPolicy}
                   onValueChange={(value) => onWorkflowChange({ ...workflow, concurrentPolicy: value as Workflow['concurrentPolicy'] })}
@@ -267,10 +268,10 @@ export function ScheduleConfigModal({
             </div>
 
             <div className="mt-3">
-              <span className="mb-1.5 flex cursor-help items-center gap-1 text-xs font-semibold text-muted-foreground" title="若前置有任务运行失败，后续任务如何流转">
+              <Tooltip asChild content="若前置有任务运行失败，后续任务如何流转"><span className="mb-1.5 flex cursor-help items-center gap-1 text-xs font-semibold text-muted-foreground">
                 全局上游失败策略
                 <HelpCircle className="h-3.5 w-3.5 text-muted-foreground/60" />
-              </span>
+              </span></Tooltip>
               <Select
                 value={workflow.failureStrategy}
                 onValueChange={(value) => onWorkflowChange({ ...workflow, failureStrategy: value as Workflow['failureStrategy'] })}
@@ -365,13 +366,13 @@ export function ScheduleConfigModal({
                       placeholder="键值 (e.g. ${yyyy-MM-dd})"
                       className="h-8 flex-1 rounded-lg border border-border bg-white px-2 text-xs text-foreground outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10"
                     />
-                    <button
+                    <Tooltip asChild content="删除参数"><button
                       onClick={() => onWorkflowChange({ ...workflow, variables: workflow.variables.filter((_, currentIndex) => currentIndex !== index) })}
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground/60 transition-colors hover:bg-rose-50/50 hover:text-rose-500"
-                      title="删除参数"
+
                     >
                       <Trash2 className="h-4 w-4" />
-                    </button>
+                    </button></Tooltip>
                   </div>
                 ))}
               </div>
@@ -420,9 +421,9 @@ export function NodeConfigModal({
             <div className="text-xs font-semibold text-muted-foreground">原子作业</div>
             <div className="mt-1 break-words text-sm font-bold text-foreground">{node.jobName}</div>
             {node.jobDescription ? (
-              <div className="mt-1.5 line-clamp-2 break-words text-xs font-medium leading-5 text-muted-foreground" title={node.jobDescription}>
+              <Tooltip asChild content={node.jobDescription}><div className="mt-1.5 line-clamp-2 break-words text-xs font-medium leading-5 text-muted-foreground">
                 {node.jobDescription}
-              </div>
+              </div></Tooltip>
             ) : null}
           </div>
           <div>

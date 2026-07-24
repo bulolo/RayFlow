@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import type { ReactNode } from 'react';
 import { Activity, CheckCircle2, ListTree, Pause, Pencil, Play, RefreshCw, Rocket, RotateCcw, Search, Trash2, Unplug, XCircle } from 'lucide-react';
 import { Badge, Button, Field, Modal, SelectField, Textarea } from '@/components/ui';
@@ -161,22 +162,22 @@ function DebeziumDeploymentJobsPanel({
             return (
               <div key={row.id} className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_minmax(16rem,1.1fr)_8rem_6rem_9rem_18rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50">
                 <div className="min-w-0">
-                  <div className="break-words font-bold text-slate-900" title={row.jobName}>{row.jobName}</div>
-                  {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
+                  <Tooltip asChild content={row.jobName}><div className="break-words font-bold text-slate-900">{row.jobName}</div></Tooltip>
+                  {row.description ? <Tooltip asChild content={row.description}><div className="mt-1 break-words text-xs font-medium text-slate-400">{row.description}</div></Tooltip> : null}
                 </div>
-                <span className="min-w-0 break-words text-slate-600" title={connectorClassDisplayName(row.connectorClass)}>{connectorClassDisplayName(row.connectorClass)}</span>
+                <Tooltip asChild content={connectorClassDisplayName(row.connectorClass)}><span className="min-w-0 break-words text-slate-600">{connectorClassDisplayName(row.connectorClass)}</span></Tooltip>
                 <DeploymentSummary deployments={deployments} />
-                <button
+                <Tooltip asChild content={row.cdcCheckedAt ? `检测时间：${formatDateTime(row.cdcCheckedAt)}` : undefined}><button
                   type="button"
                   disabled={!row.cdcDetail}
                   onClick={() => onViewCdcDetail(row)}
                   className="w-fit bg-transparent p-0 text-left disabled:cursor-default"
-                  title={row.cdcCheckedAt ? `检测时间：${formatDateTime(row.cdcCheckedAt)}` : undefined}
+
                 >
                   <CdcStatusBadge status={row.cdcStatus} />
-                </button>
+                </button></Tooltip>
                 <DebeziumJobStatusBadge status={row.status} />
-                <span className="min-w-0 break-words text-xs font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
+                <Tooltip asChild content={formatDateTime(row.updatedAt)}><span className="min-w-0 break-words text-xs font-medium text-slate-500">{formatDateTime(row.updatedAt)}</span></Tooltip>
                 <span className="flex justify-end gap-2">
                   <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnector} label={deployDisabledReason} onClick={() => onDeployJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving || !hasUninstallableDeployment} label="从当前连接器卸载" onClick={() => onUninstallJob(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
@@ -233,9 +234,9 @@ function DeploymentSummary({ deployments }: { deployments: DebeziumCdcJobDeploym
       {visibleDeployments.map((deployment) => (
         <div key={deployment.id ?? `${deployment.connectorId}-${deployment.remoteName}`} className="min-w-0">
           <DeploymentStatusBadge status={deployment.deploymentStatus} />
-          <div className="mt-0.5 truncate text-[11px] font-semibold text-slate-400" title={deployment.connectUrl}>
+          <Tooltip asChild content={deployment.connectUrl}><div className="mt-0.5 truncate text-[11px] font-semibold text-slate-400">
             {deployment.connectorName ?? deployment.connectUrl ?? '未知服务'}
-          </div>
+          </div></Tooltip>
         </div>
       ))}
       {extraCount > 0 ? <div className="text-[11px] font-semibold text-slate-400">另有 {extraCount} 个部署</div> : null}
@@ -720,7 +721,7 @@ export function RemoteConnectorsModal({
     >
       <div className="grid min-h-0 h-full grid-rows-[auto_minmax(0,1fr)]">
         <div className="flex h-10 items-center justify-between gap-3 border-b border-border-subtle bg-slate-50 px-4">
-          <div className="min-w-0 truncate text-xs font-bold text-slate-500" title={connector?.connectUrl}>{connector?.connectUrl ?? '-'}</div>
+          <Tooltip asChild content={connector?.connectUrl}><div className="min-w-0 truncate text-xs font-bold text-slate-500">{connector?.connectUrl ?? '-'}</div></Tooltip>
           <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-0.5">
             <DebeziumCompactTabButton active={detailTab === 'remote'} icon={<ListTree className="h-3.5 w-3.5" />} label={`远端任务 ${runningCount}/${data.length}`} onClick={() => onDetailTabChange('remote')} />
             <DebeziumCompactTabButton active={detailTab === 'jobs'} icon={<Rocket className="h-3.5 w-3.5" />} label={`部署作业 ${selectedConnectorDeployedJobCount}/${jobRows.length}`} onClick={() => onDetailTabChange('jobs')} />
@@ -803,7 +804,7 @@ function RemoteConnectorCard({
     <div className="rounded-lg border border-border-subtle bg-white p-3 shadow-sm">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
-          <div className="truncate text-sm font-bold text-slate-900" title={item.name}>{item.name ?? '-'}</div>
+          <Tooltip asChild content={item.name}><div className="truncate text-sm font-bold text-slate-900">{item.name ?? '-'}</div></Tooltip>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <RemoteStateBadge state={item.state} />
             <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-bold text-slate-600">{remoteConnectorTypeLabel(item.type)}</span>

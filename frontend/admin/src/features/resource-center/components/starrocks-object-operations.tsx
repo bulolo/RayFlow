@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { useMemo, useState } from 'react';
 import { Button, Field } from '@/components/ui';
 import { OperationCard, OperationSection } from '@/features/resource-center/components/starrocks-operation-ui';
@@ -51,7 +52,7 @@ export function StarRocksObjectOperationsPanel({ catalogName, databaseName, disa
           <span className="truncate text-sm font-black text-slate-950">{objectName}</span>
           <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600">{readableObjectType}</span>
         </div>
-        <div className="max-w-[55%] truncate rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-slate-100 shadow-inner" title={qualifiedName}>{qualifiedName}</div>
+        <Tooltip asChild content={qualifiedName}><div className="max-w-[55%] truncate rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-slate-100 shadow-inner">{qualifiedName}</div></Tooltip>
       </div>
     </div>
 

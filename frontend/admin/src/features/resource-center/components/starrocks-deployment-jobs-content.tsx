@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { useMemo, useState } from 'react';
 import { ListTree, Pencil, RefreshCw, Rocket, Search, Trash2, Unplug } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
@@ -274,15 +275,15 @@ export function StarRocksDeploymentJobsPanel({
             return (
               <div key={row.id ?? row.jobName} className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_14rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50">
                 <div className="min-w-0">
-                  <div className="break-words font-bold text-slate-900" title={row.jobName}>{row.jobName}</div>
-                  <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description || sqlPreview(row.sqlContent)}>{row.description || sqlPreview(row.sqlContent)}</div>
+                  <Tooltip asChild content={row.jobName}><div className="break-words font-bold text-slate-900">{row.jobName}</div></Tooltip>
+                  <Tooltip asChild content={row.description || sqlPreview(row.sqlContent)}><div className="mt-1 break-words text-xs font-medium text-slate-400">{row.description || sqlPreview(row.sqlContent)}</div></Tooltip>
                 </div>
-                <span className="break-words text-slate-600" title={row.groupName || '-'}>{row.groupName || '-'}</span>
+                <Tooltip asChild content={row.groupName || '-'}><span className="break-words text-slate-600">{row.groupName || '-'}</span></Tooltip>
                 <span><StarRocksObjectTypeBadge type={row.objectType} /></span>
-                <span className="break-words text-slate-600" title={row.databaseName || '-'}>{row.databaseName || '-'}</span>
+                <Tooltip asChild content={row.databaseName || '-'}><span className="break-words text-slate-600">{row.databaseName || '-'}</span></Tooltip>
                 <span><StarRocksJobStatusBadge status={row.status} /></span>
                 <span><StarRocksDeploymentSummary deployments={deployments} /></span>
-                <span className="break-words text-xs font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
+                <Tooltip asChild content={formatDateTime(row.updatedAt)}><span className="break-words text-xs font-medium text-slate-500">{formatDateTime(row.updatedAt)}</span></Tooltip>
                 <span className="flex justify-end gap-2">
                   <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnection} label={hasDeployableConnection ? '部署' : '已部署到全部连接'} onClick={() => openDeploy(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving || !hasActiveDeployment || row.objectType === 'DDL'} label={row.objectType === 'DDL' ? 'DDL 不支持卸载' : '卸载'} onClick={() => openDrop(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
@@ -528,9 +529,9 @@ function StarRocksDeploymentSummary({ deployments }: { deployments: StarRocksDep
       {visibleDeployments.map((deployment) => (
         <div key={deployment.id ?? `${deployment.connectionId}-${deployment.objectName}`} className="min-w-0">
           <StarRocksDeploymentStatusBadge status={deployment.deploymentStatus} />
-          <div className="mt-0.5 truncate text-[11px] font-semibold text-slate-400" title={deployment.feAddress}>
+          <Tooltip asChild content={deployment.feAddress}><div className="mt-0.5 truncate text-[11px] font-semibold text-slate-400">
             {deployment.connectionName ?? deployment.feAddress ?? '未知连接'}
-          </div>
+          </div></Tooltip>
         </div>
       ))}
       {extraCount > 0 ? <div className="text-[11px] font-semibold text-slate-400">另有 {extraCount} 个部署</div> : null}

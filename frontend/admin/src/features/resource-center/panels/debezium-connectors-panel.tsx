@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Activity, Cable, ListTree, Pencil, Trash2 } from 'lucide-react';
@@ -499,13 +500,13 @@ export function DebeziumConnectorsPanel() {
                 paginatedConnectors.map((row) => (
                   <div key={row.id} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_minmax(0,0.7fr)_12rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50" onClick={() => setViewingRemoteConnector(row)}>
                     <div className="min-w-0">
-                      <div className="break-words font-bold text-slate-900" title={row.connectorName}>{row.connectorName}</div>
-                      {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
+                      <Tooltip asChild content={row.connectorName}><div className="break-words font-bold text-slate-900">{row.connectorName}</div></Tooltip>
+                      {row.description ? <Tooltip asChild content={row.description}><div className="mt-1 break-words text-xs font-medium text-slate-400">{row.description}</div></Tooltip> : null}
                     </div>
-                    <span className="min-w-0 break-all text-slate-600" title={row.connectUrl}>{row.connectUrl}</span>
+                    <Tooltip asChild content={row.connectUrl}><span className="min-w-0 break-all text-slate-600">{row.connectUrl}</span></Tooltip>
                     <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(row.connectionStatus)} /></span>
                     <span className="text-right"><ConnectionStatusBadge status={row.status === 'INACTIVE' ? '停用' : '启用'} /></span>
-                    <span className="min-w-0 break-words text-xs font-medium text-slate-500" title={formatDateTime(row.updatedAt)}>{formatDateTime(row.updatedAt)}</span>
+                    <Tooltip asChild content={formatDateTime(row.updatedAt)}><span className="min-w-0 break-words text-xs font-medium text-slate-500">{formatDateTime(row.updatedAt)}</span></Tooltip>
                     <span className="flex justify-end gap-2" onClick={(event) => event.stopPropagation()}>
                       <ResourceActionButton disabled={!row.id} label="详情" onClick={() => setViewingRemoteConnector(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
                       <ResourceActionButton disabled={saving} label="检测服务" onClick={() => void handleCheckConnector(row)}><Activity className="h-3.5 w-3.5" /></ResourceActionButton>

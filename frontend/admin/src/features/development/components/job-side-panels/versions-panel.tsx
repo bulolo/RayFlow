@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { FileSearch, Loader2, Play, RefreshCw, Rocket, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -245,13 +246,13 @@ export function VersionsPanel({
                   <Badge tone="info" className="shrink-0">{version.versionName ?? `V${version.versionNo ?? '-'}`}</Badge>
                   {version.currentRunning ? <Badge tone="success" className="shrink-0">当前运行</Badge> : null}
                   <span className="font-bold text-slate-800">版本 #{version.versionNo ?? '-'}</span>
-                  <span className="min-w-0 truncate text-[11px] font-semibold text-muted-foreground" title={`发布人：${publisherName} · ${formatDateTime(version.createdAt)}`}>
+                  <Tooltip asChild content={`发布人：${publisherName} · ${formatDateTime(version.createdAt)}`}><span className="min-w-0 truncate text-[11px] font-semibold text-muted-foreground">
                     发布人：{publisherName} · {formatDateTime(version.createdAt)}
-                  </span>
+                  </span></Tooltip>
                 </div>
-                <div className="mt-1.5 line-clamp-2 break-words font-medium leading-5 text-slate-600" title={version.remark || '无发布备注'}>
+                <Tooltip asChild content={version.remark || '无发布备注'}><div className="mt-1.5 line-clamp-2 break-words font-medium leading-5 text-slate-600">
                   {version.remark || '无发布备注'}
-                </div>
+                </div></Tooltip>
                 {imageStatusMeta ? (
                   <div className={`mt-2 rounded-lg border px-2.5 py-1.5 ${imageStatusMeta.boxClassName}`}>
                     <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] font-bold">
@@ -261,9 +262,9 @@ export function VersionsPanel({
                       <span className={`font-semibold ${imageStatusMeta.textClassName}`}>{imageStatusMeta.description}</span>
                     </div>
                     {version.imageUri || version.imageDigest ? (
-                      <div className={`mt-1 truncate font-mono text-[11px] ${imageStatusMeta.textClassName}`} title={version.imageDigest || version.imageUri || ''}>
+                      <Tooltip asChild content={version.imageDigest || version.imageUri || ''}><div className={`mt-1 truncate font-mono text-[11px] ${imageStatusMeta.textClassName}`}>
                         {version.imageDigest || version.imageUri}
-                      </div>
+                      </div></Tooltip>
                     ) : null}
                   </div>
                 ) : null}

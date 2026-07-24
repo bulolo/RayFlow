@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { type StarRocksObjectDefinitionResponse } from '@/shared/api';
@@ -134,9 +135,9 @@ function RefreshHistoryTable({ columns, rows }: { columns: string[]; rows: Array
                             {value}
                           </pre>
                         ) : (
-                          <div className="truncate rounded-md bg-slate-50 px-2 py-1.5 font-mono text-[11px] leading-4 text-slate-600" title={value}>
+                          <Tooltip asChild content={value}><div className="truncate rounded-md bg-slate-50 px-2 py-1.5 font-mono text-[11px] leading-4 text-slate-600">
                             {value}
-                          </div>
+                          </div></Tooltip>
                         )}
                         {value !== '-' ? (
                           <div className="mt-1 flex items-center gap-2">
@@ -158,7 +159,7 @@ function RefreshHistoryTable({ columns, rows }: { columns: string[]; rows: Array
                         ) : null}
                       </div>
                     ) : (
-                      <div className={isTime ? 'whitespace-nowrap' : 'truncate'} title={value}>{formatHistoryDisplayValue(column, value)}</div>
+                      <Tooltip asChild content={value}><div className={isTime ? 'whitespace-nowrap' : 'truncate'}>{formatHistoryDisplayValue(column, value)}</div></Tooltip>
                     )}
                   </td>
                 );
@@ -389,7 +390,7 @@ function StarRocksDefinitionInfoItem({ className, label, value }: { className?: 
   return (
     <div className={cn('min-w-0 rounded-md border border-slate-100 bg-slate-50/70 px-3 py-2', className)}>
       <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</div>
-      <div className="mt-1 min-w-0 break-words font-semibold leading-5 text-slate-800" title={value}>{value}</div>
+      <Tooltip asChild content={value}><div className="mt-1 min-w-0 break-words font-semibold leading-5 text-slate-800">{value}</div></Tooltip>
     </div>
   );
 }

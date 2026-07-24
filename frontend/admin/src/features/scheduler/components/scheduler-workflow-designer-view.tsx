@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@/components/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { AlertCircle, ChevronLeft, ChevronRight, Link2, Search, Sliders, Terminal, Trash2, X } from 'lucide-react';
@@ -297,14 +298,14 @@ export function WorkflowDesignerView({
                   <span className="block text-xs font-bold text-foreground">可编排作业</span>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">拖入画布添加为工作流节点。</p>
                 </div>
-                <button
+                <Tooltip asChild content="收起可编排作业"><button
                   type="button"
                   onClick={() => setJobSidebarOpen(false)}
                   className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-slate-100 hover:text-foreground"
-                  title="收起可编排作业"
+
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
-                </button>
+                </button></Tooltip>
               </div>
             </div>
             <div className="flex min-h-0 flex-1 flex-col p-3">
@@ -327,10 +328,10 @@ export function WorkflowDesignerView({
                   >
                     <div className="flex min-w-0 w-full items-center gap-2">
                       <span className={`w-10 shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-bold leading-none ${job.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{job.type}</span>
-                      <span className="flex-1 truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary" title={job.name}>{job.name}</span>
+                      <Tooltip asChild content={job.name}><span className="flex-1 truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary">{job.name}</span></Tooltip>
                     </div>
                     {job.desc ? (
-                      <span className="block w-full truncate pl-12 text-xs text-muted-foreground" title={job.desc}>{job.desc}</span>
+                      <Tooltip asChild content={job.desc}><span className="block w-full truncate pl-12 text-xs text-muted-foreground">{job.desc}</span></Tooltip>
                     ) : null}
                   </div>
                 )) : (
@@ -343,15 +344,15 @@ export function WorkflowDesignerView({
           </div>
         ) : (
           <div className="hidden min-h-0 rounded-xl border border-border-subtle bg-white shadow-card lg:flex">
-            <button
+            <Tooltip asChild content="展开可编排作业"><button
               type="button"
               onClick={() => setJobSidebarOpen(true)}
               className="flex h-full w-full flex-col items-center gap-2 px-2 py-3 text-muted-foreground transition-colors hover:bg-slate-50 hover:text-primary"
-              title="展开可编排作业"
+
             >
               <ChevronRight className="h-3.5 w-3.5 shrink-0" />
               <span className="text-[10px] font-bold tracking-wider [writing-mode:vertical-rl]">可编排作业</span>
-            </button>
+            </button></Tooltip>
           </div>
         )}
 
@@ -383,13 +384,13 @@ export function WorkflowDesignerView({
                       <circle cx={endX} cy={endY} r="3.5" fill={strokeColor} />
                       <foreignObject x={(startX + endX) / 2 - 62} y={(startY + endY) / 2 - 14} width="124" height="28" className="overflow-visible">
                         <div className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-border bg-white px-2 py-1 shadow-sm transition-colors select-none">
-                          <button onClick={(event) => !isRunning && onToggleEdgeStrategy(event, edge)} disabled={isRunning} className={`text-xs font-bold disabled:opacity-75 ${edge.strategy === 'WAIT_SUCCESS' ? 'text-emerald-600' : edge.strategy === 'WAIT_FAILED' ? 'text-rose-600' : 'text-blue-600'}`} title="点击切换依赖执行策略">
+                          <Tooltip asChild content="点击切换依赖执行策略"><button onClick={(event) => !isRunning && onToggleEdgeStrategy(event, edge)} disabled={isRunning} className={`text-xs font-bold disabled:opacity-75 ${edge.strategy === 'WAIT_SUCCESS' ? 'text-emerald-600' : edge.strategy === 'WAIT_FAILED' ? 'text-rose-600' : 'text-blue-600'}`}>
                             {edge.strategy === 'WAIT_SUCCESS' ? '成功/跳过触发' : edge.strategy === 'WAIT_FAILED' ? '失败触发' : '结束触发'}
-                          </button>
+                          </button></Tooltip>
                           <div className="h-3 w-px bg-border" />
-                          <button onClick={(event) => { event.stopPropagation(); onDeleteEdge(edge); }} disabled={isRunning} className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30" title="断开此依赖线">
+                          <Tooltip asChild content="断开此依赖线"><button onClick={(event) => { event.stopPropagation(); onDeleteEdge(edge); }} disabled={isRunning} className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30">
                             <Trash2 className="h-2.5 w-2.5" />
-                          </button>
+                          </button></Tooltip>
                         </div>
                       </foreignObject>
                     </g>
@@ -415,19 +416,18 @@ export function WorkflowDesignerView({
                 const runtimeBadges = nodeRuntimeBadges(node);
 
                 return (
-                <div
-                  key={node.id}
+                <Tooltip key={node.id} asChild content={node.executionEnabled ? '双击配置节点级调度属性' : '此节点已禁止执行，运行时会自动跳过'}><div
                   style={{ left: `${node.x}px`, top: `${node.y}px` }}
                   onDoubleClick={() => !isRunning && onNodeConfigOpen(node)}
                   className={`group absolute z-10 flex min-h-[164px] w-64 cursor-pointer flex-col gap-2.5 rounded-xl border bg-white p-3.5 shadow-sm transition-all select-none ${!node.executionEnabled ? 'border-dashed border-amber-300 bg-amber-50/45 opacity-90' : node.status === 'SUCCESS' ? 'border-emerald-300 ring-2 ring-emerald-500/10' : node.status === 'RUNNING' ? 'animate-pulse border-amber-300 ring-2 ring-amber-500/10 shadow-[0_4px_12px_rgba(245,158,11,0.15)]' : node.status === 'FAILED' ? 'border-rose-300 ring-2 ring-rose-500/10' : node.status === 'PENDING' ? 'border-border bg-zinc-50 opacity-60' : 'hover:border-primary/25 hover:shadow-md'} ${focusedNodeId === node.id ? 'border-primary shadow-[0_0_0_2px_rgba(59,130,246,0.18),0_10px_22px_rgba(15,23,42,0.10)]' : ''}`}
-                  title={node.executionEnabled ? '双击配置节点级调度属性' : '此节点已禁止执行，运行时会自动跳过'}
+
                 >
                   <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-start justify-between gap-3 border-b border-border-subtle pb-2 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.executionEnabled ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-200'}`} title={`节点标识: ${node.id}`}>{node.executionEnabled ? '节点' : '禁用'}</span>
-                      <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 ring-1 ring-slate-200" title={node.recordId ? '调度节点数据库 ID' : '新节点保存后生成数据库 ID'}>
+                      <Tooltip asChild content={`节点标识: ${node.id}`}><span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.executionEnabled ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-200'}`}>{node.executionEnabled ? '节点' : '禁用'}</span></Tooltip>
+                      <Tooltip asChild content={node.recordId ? '调度节点数据库 ID' : '新节点保存后生成数据库 ID'}><span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 ring-1 ring-slate-200">
                         ID {node.recordId ?? '未保存'}
-                      </span>
+                      </span></Tooltip>
                       <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
                     </div>
                     <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.status === 'SUCCESS' ? 'bg-emerald-50 text-emerald-600' : node.status === 'RUNNING' ? 'bg-amber-50 text-amber-600' : node.status === 'FAILED' ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-muted-foreground/70'}`}>
@@ -439,11 +439,11 @@ export function WorkflowDesignerView({
                   </div>
                   <div className="flex min-h-0 flex-1 flex-col gap-2">
                     <div className={jobDescription ? 'min-h-[58px]' : 'min-h-10'}>
-                      <div className="truncate text-sm font-bold leading-5 text-foreground" title={node.jobName}>{node.jobName}</div>
+                      <Tooltip asChild content={node.jobName}><div className="truncate text-sm font-bold leading-5 text-foreground">{node.jobName}</div></Tooltip>
                       {jobDescription ? (
-                        <div className="mt-1 line-clamp-2 break-words text-xs font-medium leading-[18px] text-muted-foreground" title={jobDescription}>
+                        <Tooltip asChild content={jobDescription}><div className="mt-1 line-clamp-2 break-words text-xs font-medium leading-[18px] text-muted-foreground">
                           {jobDescription}
-                        </div>
+                        </div></Tooltip>
                       ) : null}
                     </div>
                     {runtimeBadges.length > 0 ? (
@@ -466,17 +466,17 @@ export function WorkflowDesignerView({
                     ) : null}
                     <div className="mt-auto flex items-center justify-between gap-2 border-t border-border-subtle pt-2">
                       <div className="flex min-w-0 items-center gap-2 text-[10px] font-semibold text-muted-foreground">
-                        <span className={`inline-flex items-center gap-1 ${hasIncomingEdge ? 'text-primary' : 'text-muted-foreground/45'}`} title={hasIncomingEdge ? '已有上游输入' : '暂无上游输入'}>
+                        <Tooltip asChild content={hasIncomingEdge ? '已有上游输入' : '暂无上游输入'}><span className={`inline-flex items-center gap-1 ${hasIncomingEdge ? 'text-primary' : 'text-muted-foreground/45'}`}>
                           <span className="h-1.5 w-1.5 rounded-full bg-current" />
                           入
-                        </span>
-                        <span className={`inline-flex items-center gap-1 ${hasOutgoingEdge ? 'text-primary' : 'text-muted-foreground/45'}`} title={hasOutgoingEdge ? '已有下游输出' : '暂无下游输出'}>
+                        </span></Tooltip>
+                        <Tooltip asChild content={hasOutgoingEdge ? '已有下游输出' : '暂无下游输出'}><span className={`inline-flex items-center gap-1 ${hasOutgoingEdge ? 'text-primary' : 'text-muted-foreground/45'}`}>
                           <span className="h-1.5 w-1.5 rounded-full bg-current" />
                           出
-                        </span>
+                        </span></Tooltip>
                         <span className="truncate">{node.executionEnabled ? `耗时 ${node.duration}` : '运行时跳过'}</span>
                       </div>
-                      <button
+                      <Tooltip asChild content="编辑运行策略"><button
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
@@ -484,42 +484,42 @@ export function WorkflowDesignerView({
                         }}
                         disabled={isRunning}
                         className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-primary/8 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
-                        title="编辑运行策略"
+
                       >
                         <Sliders className="h-3.5 w-3.5" />
-                      </button>
+                      </button></Tooltip>
                     </div>
                   </div>
                   {!isRunning ? (
                     <>
-                      <div
+                      <Tooltip asChild content={inputAnchorTitle}><div
                         onClick={(event) => {
                           event.stopPropagation();
                           if (!inputLocked) onAnchorClick(event, node.id);
                         }}
                         className={`absolute -left-1.5 top-[56px] flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${inputLocked ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-300' : connectingFromId !== null && connectingFromId !== node.id ? 'cursor-crosshair border-primary bg-primary/10 text-primary hover:bg-primary hover:text-white' : 'cursor-crosshair border-border text-muted-foreground/60 hover:border-primary'}`}
-                        title={inputAnchorTitle}
+
                       >
                         <div className="h-1.5 w-1.5 rounded-full bg-current" />
-                      </div>
-                      <div
+                      </div></Tooltip>
+                      <Tooltip asChild content={outputAnchorTitle}><div
                         onClick={(event) => {
                           event.stopPropagation();
                           if (!outputLocked) onAnchorClick(event, node.id);
                         }}
                         className={`absolute -right-1.5 top-[56px] flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-white shadow-sm transition-colors ${outputLocked ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-300' : connectingFromId === node.id ? 'cursor-crosshair border-primary bg-primary text-white' : 'cursor-crosshair border-border text-muted-foreground/60 hover:border-primary'}`}
-                        title={outputAnchorTitle}
+
                       >
                         <Link2 className="h-2 w-2" />
-                      </div>
+                      </div></Tooltip>
                     </>
                   ) : null}
                   {!isRunning ? (
-                    <button onClick={(event) => { event.stopPropagation(); onDeleteNode(node.id); }} className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-white text-muted-foreground shadow-sm transition-opacity hover:border-rose-200 hover:text-rose-600" title="从工作流中删除此任务">
+                    <Tooltip asChild content="从工作流中删除此任务"><button onClick={(event) => { event.stopPropagation(); onDeleteNode(node.id); }} className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-white text-muted-foreground shadow-sm transition-opacity hover:border-rose-200 hover:text-rose-600">
                       <Trash2 className="h-3 w-3" />
-                    </button>
+                    </button></Tooltip>
                   ) : null}
-                </div>
+                </div></Tooltip>
                 );
               })}
             </div>
@@ -536,14 +536,14 @@ export function WorkflowDesignerView({
           <aside className="hidden min-h-0 w-full shrink-0 flex-col rounded-xl border border-border-subtle bg-white shadow-card xl:flex">
             <div className="border-b border-border-subtle px-3 py-3">
               <div className="flex items-center justify-between gap-2">
-                <button
+                <Tooltip asChild content="收起节点顺序"><button
                   type="button"
                   onClick={() => setOrderSidebarOpen(false)}
                   className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-slate-100 hover:text-foreground"
-                  title="收起节点顺序"
+
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
-                </button>
+                </button></Tooltip>
                 <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
                   <span className="text-xs font-bold text-foreground">节点顺序</span>
                   <Badge tone="neutral" className="text-[10px] font-bold">{orderedDesignerNodes.length} 个节点</Badge>
@@ -561,8 +561,7 @@ export function WorkflowDesignerView({
                     const hasOutgoingEdge = edgeIndexes.outgoing.has(node.id);
                     const selected = focusedNodeId === node.id;
                     return (
-                      <button
-                        key={node.id}
+                      <Tooltip key={node.id} asChild content={canReorderExecutionOrder ? node.jobName : `${node.jobName}，非线性 DAG 不支持在顺序列表中拖拽改依赖`}><button
                         type="button"
                         draggable={!isRunning && canReorderExecutionOrder}
                         onDragStart={(event) => {
@@ -593,7 +592,7 @@ export function WorkflowDesignerView({
                           scrollToDesignerNode(node);
                         }}
                         className={`relative flex w-full min-w-0 items-start gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors ${draggingOrderNodeId === node.id ? 'cursor-grabbing opacity-50' : isRunning ? 'cursor-not-allowed' : canReorderExecutionOrder ? 'cursor-grab' : 'cursor-pointer'} ${selected ? 'border-primary/30 bg-primary/5' : 'border-transparent hover:border-border hover:bg-slate-50'}`}
-                        title={canReorderExecutionOrder ? node.jobName : `${node.jobName}，非线性 DAG 不支持在顺序列表中拖拽改依赖`}
+
                       >
                         {orderDropTarget?.nodeId === node.id && orderDropTarget.placement === 'before' ? (
                           <span className="pointer-events-none absolute left-2 right-2 top-0 h-0.5 rounded-full bg-primary shadow-[0_0_0_2px_rgba(59,130,246,0.12)]" />
@@ -614,7 +613,7 @@ export function WorkflowDesignerView({
                         {orderDropTarget?.nodeId === node.id && orderDropTarget.placement === 'after' ? (
                           <span className="pointer-events-none absolute bottom-0 left-2 right-2 h-0.5 rounded-full bg-primary shadow-[0_0_0_2px_rgba(59,130,246,0.12)]" />
                         ) : null}
-                      </button>
+                      </button></Tooltip>
                     );
                   })}
                 </div>
@@ -627,15 +626,15 @@ export function WorkflowDesignerView({
           </aside>
         ) : (
           <aside className="hidden min-h-0 w-full rounded-xl border border-border-subtle bg-white shadow-card xl:flex">
-            <button
+            <Tooltip asChild content="展开节点顺序"><button
               type="button"
               onClick={() => setOrderSidebarOpen(true)}
               className="flex h-full w-full flex-col items-center gap-2 px-2 py-3 text-muted-foreground transition-colors hover:bg-slate-50 hover:text-primary"
-              title="展开节点顺序"
+
             >
               <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
               <span className="text-[10px] font-bold tracking-wider [writing-mode:vertical-rl]">节点顺序</span>
-            </button>
+            </button></Tooltip>
           </aside>
         )}
       </div>
@@ -654,9 +653,9 @@ export function WorkflowDesignerView({
             </div>
             <div className="flex items-center gap-3">
               <button onClick={onClearLogs} className="text-zinc-550 transition-colors hover:text-zinc-300">清空日志</button>
-              <button onClick={onCloseConsole} className="text-zinc-550 transition-colors hover:text-rose-500" title="关闭控制台">
+              <Tooltip asChild content="关闭控制台"><button onClick={onCloseConsole} className="text-zinc-550 transition-colors hover:text-rose-500">
                 <X className="h-3.5 w-3.5" />
-              </button>
+              </button></Tooltip>
             </div>
           </div>
           <div ref={logViewportRef} className="flex-1 space-y-1 overflow-y-auto pr-1 font-mono leading-relaxed select-text">
