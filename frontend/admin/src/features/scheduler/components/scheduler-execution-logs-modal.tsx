@@ -2,7 +2,7 @@
 
 import { RefreshCw, Terminal } from 'lucide-react';
 import { Button, Modal, Badge } from '@/components/ui';
-import { FlinkJobIdLink } from '@/features/development/components/flink-job-id-link';
+import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 import { executionStatusTone, schedulerStatusLabel } from '@/features/scheduler/status';
 import type { Workflow } from '@/features/scheduler/types';
 import { formatBackendUtcDateTime, formatBackendUtcDuration } from '@/lib/date';

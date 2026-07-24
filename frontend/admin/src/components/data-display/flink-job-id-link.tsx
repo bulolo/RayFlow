@@ -1,7 +1,7 @@
 'use client';
 
 import { ExternalLink } from 'lucide-react';
-import { getFlinkUiUrl, type FlinkJobLinkInfo } from '@/features/development/lib/flink-ui';
+import { getFlinkUiUrl, type FlinkJobLinkInfo } from '@/shared/domain/flink-ui';
 
 type FlinkJobIdLinkProps = {
   address?: string;

@@ -20,7 +20,7 @@ import { JobOpsView, type OpsColumnFilterOption } from '@/features/development/c
 import type { RightPanelTab } from '@/features/development/components/panel-rails';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
-import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
+import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
 
 const editorSkeletonRows = Array.from({ length: 13 });

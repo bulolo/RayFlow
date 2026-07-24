@@ -15,7 +15,7 @@ import { statusTone } from '@/shared/ui/status-tone';
 import { K8sDiagnosticsModal } from '@/features/development/components/k8s-diagnostics-modal';
 import { ExecutionLogModal } from '@/features/development/components/execution-log-modal';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
-import { FlinkJobIdLink } from '@/features/development/components/flink-job-id-link';
+import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 import { formatActorName, formatDateTime } from './shared';
 
 export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {

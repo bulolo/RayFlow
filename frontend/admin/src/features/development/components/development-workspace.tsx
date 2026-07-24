@@ -123,7 +123,7 @@ export function DevelopmentWorkspace({
   }, [controlledSelectedJobId, onSelectedJobChange]);
 
   const clusters = useListFlinkRuntimes(undefined, { query: { enabled: hasToken } });
-  const jobs = useListFlinkJobs({ isPager: 0, page: 1, size: 100 }, { query: { enabled: hasToken } });
+  const jobs = useListFlinkJobs({ isPager: 0, page: 1, size: 100 }, { query: { enabled: hasToken && viewMode === 'develop' } });
   const opsJobs = useListFlinkJobs(
     {
       isPager: 1,
@@ -192,15 +192,6 @@ export function DevelopmentWorkspace({
     [baseJobs, jobGroupOverrides],
   );
 
-  useEffect(() => {
-    if (!hasToken) return;
-    void refetchClusters();
-    void refetchJobs();
-    if (viewMode === 'ops') {
-      void refetchOpsJobs();
-    }
-  }, [hasToken, refetchClusters, refetchJobs, refetchOpsJobs, viewMode]);
-
   const allGroupKeys = useMemo(
     () =>
       Array.from(
@@ -212,7 +203,10 @@ export function DevelopmentWorkspace({
       ).sort((a, b) => a.localeCompare(b)),
     [currentJobs],
   );
-  const selectedJob = currentJobs.find((job) => job.id === selectedJobId) ?? currentJobs[0] ?? null;
+  const selectedJob = useMemo(
+    () => currentJobs.find((job) => job.id === selectedJobId) ?? currentJobs[0] ?? null,
+    [currentJobs, selectedJobId],
+  );
   const {
     outputLoading: previewOutputLoading,
     outputText: previewOutputText,
@@ -222,14 +216,35 @@ export function DevelopmentWorkspace({
     enabled: hasToken,
     selectedJob,
   });
-  const filteredJobs = currentJobs.filter((job) => {
+  const filteredJobs = useMemo(() => {
     const keyword = jobSearch.trim().toLowerCase();
-    if (!keyword) return true;
-    return `${job.jobName ?? ''} ${job.status ?? ''} ${job.jobType ?? ''}`.toLowerCase().includes(keyword);
-  });
+    return currentJobs.filter((job) => {
+      if (!keyword) return true;
+      return `${job.jobName ?? ''} ${job.status ?? ''} ${job.jobType ?? ''}`.toLowerCase().includes(keyword);
+    });
+  }, [currentJobs, jobSearch]);
   const opsRows = useMemo(() => normalizeJobs(opsJobs.data), [opsJobs.data]);
+  const refetchActiveJobs = useCallback(async () => {
+    if (viewMode === 'ops') {
+      await refetchOpsJobs();
+      return;
+    }
+    await refetchJobs();
+  }, [refetchJobs, refetchOpsJobs, viewMode]);
+  const refetchAllJobs = useCallback(async () => {
+    await Promise.all([refetchJobs(), refetchOpsJobs()]);
+  }, [refetchJobs, refetchOpsJobs]);
+  const refetchActiveJobsAndClusters = useCallback(async () => {
+    await Promise.all([
+      viewMode === 'ops' ? refetchOpsJobs() : refetchJobs(),
+      refetchClusters(),
+    ]);
+  }, [refetchClusters, refetchJobs, refetchOpsJobs, viewMode]);
   const selectedOpsJobs = useMemo(
-    () => opsRows.filter((job) => job.id && selectedOpsJobIds.includes(job.id)),
+    () => {
+      const selectedIds = new Set(selectedOpsJobIds);
+      return opsRows.filter((job) => job.id && selectedIds.has(job.id));
+    },
     [opsRows, selectedOpsJobIds],
   );
   const opsTotal = opsJobs.data?.pagination?.total ?? opsRows.length;
@@ -307,9 +322,7 @@ export function DevelopmentWorkspace({
     deleteJob,
     draft,
     firstClusterId,
-    jobsRefetch: async () => {
-      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
-    },
+    jobsRefetch: refetchActiveJobs,
     onAfterDelete: (job) => {
       if (selectedJobId === job.id) {
         setSelectedJobId(null);
@@ -329,9 +342,7 @@ export function DevelopmentWorkspace({
   });
   const jobTransfer = useDevelopmentJobTransfer({
     clusterList,
-    jobsRefetch: async () => {
-      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
-    },
+    jobsRefetch: refetchActiveJobs,
     setSelectedJobId,
   });
   const {
@@ -381,9 +392,7 @@ export function DevelopmentWorkspace({
     currentJobs,
     firstClusterId,
     groupKeys: allGroupKeys,
-    jobsRefetch: async () => {
-      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
-    },
+    jobsRefetch: refetchActiveJobs,
     deleteJobImmediately,
     onDeleteJob: handleDelete,
     onOpenCreateJob: openCreateJob,
@@ -453,7 +462,7 @@ export function DevelopmentWorkspace({
     setPreviewTab,
   });
 
-  useJobAutoRefresh(baseJobs, jobs.refetch, opsJobs.refetch, viewMode);
+  useJobAutoRefresh(viewMode === 'ops' ? opsRows : baseJobs, refetchJobs, refetchOpsJobs, viewMode);
 
   useEffect(() => {
     const nextJobId = selectedJob?.id ?? null;
@@ -486,7 +495,7 @@ export function DevelopmentWorkspace({
 
   async function handleRefreshJobs() {
     try {
-      await Promise.all([jobs.refetch(), opsJobs.refetch(), clusters.refetch()]);
+      await refetchActiveJobsAndClusters();
     } catch (error) {
       toast.error(getErrorMessage(error, '刷新失败'));
     }
@@ -507,7 +516,7 @@ export function DevelopmentWorkspace({
       if (job.id === selectedJobId) {
         setDraft((current) => ({ ...current, jobTags: tags }));
       }
-      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
+      await refetchActiveJobs();
       toast.success(tags ? '标签已更新' : '标签已清空');
     } catch (error) {
       toast.error(getErrorMessage(error, '标签更新失败'));
@@ -526,7 +535,7 @@ export function DevelopmentWorkspace({
     try {
       await updateJob.mutateAsync({ id: selectedJob.id, data: payload });
       setDraft(nextDraft);
-      await Promise.all([jobs.refetch(), opsJobs.refetch()]);
+      await refetchActiveJobs();
       toast.success(path ? '已保存恢复点，下一次启动将从该 Savepoint 恢复' : '已清空恢复点');
     } catch (error) {
       toast.error(getErrorMessage(error, path ? '保存恢复点失败' : '清空恢复点失败'));
@@ -721,7 +730,7 @@ export function DevelopmentWorkspace({
           onSelectRestorePoint={handleSelectRestorePoint}
           onValidateSql={handleValidateSql}
           onVersionsChanged={async () => {
-            await Promise.all([jobs.refetch(), opsJobs.refetch()]);
+            await refetchAllJobs();
           }}
           onSelectedOpsJobIdsChange={setSelectedOpsJobIds}
           onSelectionModeChange={handleOpsSelectionModeChange}

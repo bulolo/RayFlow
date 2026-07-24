@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getFlinkUiUrl } from './flink-ui';
+import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 
 describe('getFlinkUiUrl', () => {
   it('uses the authenticated RayFlow proxy for Kubernetes Application jobs', () => {

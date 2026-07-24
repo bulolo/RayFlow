@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 interface JobLike {
   applicationImage?: string;
   executionMode?: string;
@@ -17,13 +17,17 @@ export function useJobAutoRefresh(
   refetchOpsJobs: () => Promise<unknown>,
   activeView: RefreshView,
 ) {
-  useEffect(() => {
+  const { hasActiveJob, hasK8sImageBuilding } = useMemo(() => {
     const hasActiveJob = jobs.some((job) => job.status === 'RUNNING' || job.status === 'SUBMITTING');
     const hasK8sImageBuilding = jobs.some((job) => (
       job.publishStatus === 'PUBLISHED'
         && !job.applicationImage
         && (job.submitType === 'K8S_APPLICATION' || job.executionMode === 'k8s-application')
     ));
+    return { hasActiveJob, hasK8sImageBuilding };
+  }, [jobs]);
+
+  useEffect(() => {
     if (!hasActiveJob && !hasK8sImageBuilding) return;
 
     const timer = window.setInterval(() => {
@@ -31,5 +35,5 @@ export function useJobAutoRefresh(
     }, hasK8sImageBuilding ? 2000 : 10000);
 
     return () => window.clearInterval(timer);
-  }, [activeView, jobs, refetchJobs, refetchOpsJobs]);
+  }, [activeView, hasActiveJob, hasK8sImageBuilding, refetchJobs, refetchOpsJobs]);
 }

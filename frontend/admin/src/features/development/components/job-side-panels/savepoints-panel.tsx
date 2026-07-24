@@ -8,7 +8,7 @@ import {
   useListFlinkSavepoints,
 } from '@/shared/api';
 import { Button } from '@/components/ui';
-import { FlinkJobIdLink } from '@/features/development/components/flink-job-id-link';
+import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 import { getJobStatusMeta, Badge, InfoRow } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';

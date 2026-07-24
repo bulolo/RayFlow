@@ -3,7 +3,7 @@
 import type { FlinkJobResponse } from '@/shared/api';
 import { Badge } from '@/features/development/components/job-editor-shared';
 import { getJobStatusMeta, InfoRow } from '@/features/development/components/job-editor-shared';
-import { FlinkJobIdLink } from '@/features/development/components/flink-job-id-link';
+import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 import { executionModeLabel, submitTypeLabel } from '@/shared/domain/job-labels';
 import { statusTone } from '@/shared/ui/status-tone';
 

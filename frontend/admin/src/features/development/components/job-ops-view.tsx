@@ -10,7 +10,7 @@ import { TableEmpty, TablePagination, TableShell } from '@/components/data-displ
 import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
 import { useAuthStore } from '@/stores/auth-store';
 import { Badge, Button, Tooltip } from '@/components/ui';
-import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
+import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel, runtimeModeLabel } from '@/shared/domain/job-labels';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
@@ -168,22 +168,33 @@ export function JobOpsView({
     });
     return map;
   }, [channels.data?.list]);
-  const selectableIds = jobs.map((job) => job.id).filter((id): id is number => Boolean(id));
-  const allCurrentPageSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedJobIds.includes(id));
-  const selectedRunningJobs = selectedJobs.filter((job) => job.status === 'RUNNING');
-  const selectedPublishableJobs = selectedJobs.filter((job) => job.id && job.status !== 'RUNNING' && job.publishStatus !== 'PUBLISHED');
-  const selectedRunnableJobs = selectedJobs.filter((job) => (
-    job.status !== 'RUNNING'
-    && job.publishStatus === 'PUBLISHED'
-    && (!isK8sApplicationJob(job) || (!isLatestK8sImageBuilding(job) && Boolean(job.applicationImage)))
-  ));
+  const selectedJobIdSet = useMemo(() => new Set(selectedJobIds), [selectedJobIds]);
+  const selectableIds = useMemo(
+    () => jobs.map((job) => job.id).filter((id): id is number => Boolean(id)),
+    [jobs],
+  );
+  const selectableIdSet = useMemo(() => new Set(selectableIds), [selectableIds]);
+  const allCurrentPageSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedJobIdSet.has(id));
+  const selectedRunningJobs = useMemo(() => selectedJobs.filter((job) => job.status === 'RUNNING'), [selectedJobs]);
+  const selectedPublishableJobs = useMemo(
+    () => selectedJobs.filter((job) => job.id && job.status !== 'RUNNING' && job.publishStatus !== 'PUBLISHED'),
+    [selectedJobs],
+  );
+  const selectedRunnableJobs = useMemo(
+    () => selectedJobs.filter((job) => (
+      job.status !== 'RUNNING'
+      && job.publishStatus === 'PUBLISHED'
+      && (!isK8sApplicationJob(job) || (!isLatestK8sImageBuilding(job) && Boolean(job.applicationImage)))
+    )),
+    [selectedJobs],
+  );
 
   function toggleAllCurrentPage(checked: boolean) {
     if (checked) {
       onSelectedJobIdsChange(Array.from(new Set([...selectedJobIds, ...selectableIds])));
       return;
     }
-    onSelectedJobIdsChange(selectedJobIds.filter((id) => !selectableIds.includes(id)));
+    onSelectedJobIdsChange(selectedJobIds.filter((id) => !selectableIdSet.has(id)));
   }
 
   function toggleJob(id: number, checked: boolean) {
@@ -326,7 +337,7 @@ export function JobOpsView({
                             aria-label={`选择作业 ${job.jobName ?? jobId}`}
                             type="checkbox"
                             className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary/20"
-                            checked={selectedJobIds.includes(jobId)}
+                            checked={selectedJobIdSet.has(jobId)}
                             onChange={(event) => toggleJob(jobId, event.target.checked)}
                           />
                         ) : null}

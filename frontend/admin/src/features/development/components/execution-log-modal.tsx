@@ -14,7 +14,7 @@ import {
   parseExecutionRuntimeSummary,
 } from '@/features/development/lib/job-executions';
 import { statusTone } from '@/shared/ui/status-tone';
-import { FlinkJobIdLink } from '@/features/development/components/flink-job-id-link';
+import { FlinkJobIdLink } from '@/components/data-display/flink-job-id-link';
 
 type ExecutionLogTab = 'overview' | 'flink' | 'rayflow';
 
