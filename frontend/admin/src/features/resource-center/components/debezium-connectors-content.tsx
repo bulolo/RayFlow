@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { Activity, CheckCircle2, ListTree, Pause, Pencil, Play, RefreshCw, Rocket, RotateCcw, Search, Trash2, Unplug, XCircle } from 'lucide-react';
 import { Button, Field, Modal, SelectField, Textarea } from '@/components/ui';
+import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import {
   deployableConnectors,
@@ -13,6 +14,7 @@ import {
 import {
   type DebeziumCdcJobFormState,
   type DebeziumConnectorFormState,
+  connectionStatusLabel,
   formatJsonObject,
   validateJsonObject,
 } from '@/features/resource-center/lib/resource-center-forms';
@@ -143,10 +145,11 @@ function DebeziumDeploymentJobsPanel({
         </div>
       </div>
       <div className="overflow-x-auto">
-        <div className="min-w-[1120px]">
-          <div className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_minmax(16rem,1.1fr)_8rem_9rem_18rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+        <div className="min-w-[1200px]">
+          <div className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_6rem_minmax(16rem,1.1fr)_8rem_9rem_18rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
             <span>作业名称</span>
             <span>连接器类型</span>
+            <span>作业状态</span>
             <span>当前连接部署</span>
             <span>源表 CDC</span>
             <span>更新时间</span>
@@ -158,12 +161,13 @@ function DebeziumDeploymentJobsPanel({
             const hasDeployableConnector = connectorId ? deployableConnectors(row, connectorRows).some((item) => item.id === connectorId) : deployableConnectors(row, connectorRows).length > 0;
             const deployDisabledReason = row.status === 'INACTIVE' ? '作业已停用' : hasDeployableConnector ? '部署到当前连接器' : '已部署到当前连接器';
             return (
-              <div key={row.id} className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_minmax(16rem,1.1fr)_8rem_9rem_18rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50">
+              <div key={row.id} className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_6rem_minmax(16rem,1.1fr)_8rem_9rem_18rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50">
                 <div className="min-w-0">
                   <div className="break-words font-bold text-slate-900" title={row.jobName}>{row.jobName}</div>
                   {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
                 </div>
                 <span className="min-w-0 break-words text-slate-600" title={connectorClassDisplayName(row.connectorClass)}>{connectorClassDisplayName(row.connectorClass)}</span>
+                <span><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
                 <DeploymentSummary deployments={deployments} />
                 <button
                   type="button"
