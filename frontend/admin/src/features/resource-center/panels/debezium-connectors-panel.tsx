@@ -24,6 +24,7 @@ import {
   listDebeziumRemoteConnectors,
   operateDebeziumRemoteConnector,
   restartDebeziumRemoteConnectorTask,
+  resetDebeziumJobDeployment,
   syncAllDebeziumJobDeploymentStatus,
   syncDebeziumJobDeploymentStatus,
   uninstallDebeziumJobDeployment,
@@ -79,6 +80,7 @@ export function DebeziumConnectorsPanel() {
   const updateJob = useMutation({ mutationFn: updateDebeziumJob });
   const deleteJob = useMutation({ mutationFn: deleteDebeziumJob });
   const deployJob = useMutation({ mutationFn: deployDebeziumJob });
+  const resetJobDeployment = useMutation({ mutationFn: resetDebeziumJobDeployment });
   const uninstallJob = useMutation({ mutationFn: uninstallDebeziumJobDeployment });
   const syncJobStatus = useMutation({ mutationFn: syncDebeziumJobDeploymentStatus });
   const syncAllJobStatus = useMutation({ mutationFn: syncAllDebeziumJobDeploymentStatus });
@@ -101,6 +103,8 @@ export function DebeziumConnectorsPanel() {
   const [viewingRemoteConnector, setViewingRemoteConnector] = useState<DebeziumConnector | null>(null);
   const [pendingDeployJob, setPendingDeployJob] = useState<DebeziumCdcJob | null>(null);
   const [deployConnectorId, setDeployConnectorId] = useState('');
+  const [deployMode, setDeployMode] = useState<'normal' | 'recovery' | 'initial' | 'reset-initial'>('normal');
+  const [deployOffsetStorageTopic, setDeployOffsetStorageTopic] = useState('');
   const [pendingUninstallJob, setPendingUninstallJob] = useState<DebeziumCdcJob | null>(null);
   const [uninstallConnectorId, setUninstallConnectorId] = useState('');
   const [pendingDeleteConnector, setPendingDeleteConnector] = useState<DebeziumConnector | null>(null);
@@ -123,6 +127,7 @@ export function DebeziumConnectorsPanel() {
     updateJob.isPending ||
     deleteJob.isPending ||
     deployJob.isPending ||
+    resetJobDeployment.isPending ||
     uninstallJob.isPending ||
     syncJobStatus.isPending ||
     syncAllJobStatus.isPending ||
@@ -168,6 +173,7 @@ export function DebeziumConnectorsPanel() {
     setConnectorForm({
       connectorName: connector.connectorName ?? '',
       connectUrl: connector.connectUrl ?? '',
+      offsetStorageTopic: connector.offsetStorageTopic ?? '',
       description: connector.description ?? '',
       status: connector.status ?? 'ACTIVE',
     });
@@ -284,6 +290,8 @@ export function DebeziumConnectorsPanel() {
     }
     setPendingDeployJob(job);
     setDeployConnectorId(String(availableConnectors[0]?.id ?? ''));
+    setDeployOffsetStorageTopic(availableConnectors[0]?.offsetStorageTopic ?? '');
+    setDeployMode('normal');
   }
 
   function openDeployJobToConnector(job: DebeziumCdcJob, connector?: DebeziumConnector | null) {
@@ -298,6 +306,8 @@ export function DebeziumConnectorsPanel() {
     }
     setPendingDeployJob(job);
     setDeployConnectorId(String(connector.id));
+    setDeployOffsetStorageTopic(connector.offsetStorageTopic ?? '');
+    setDeployMode('normal');
   }
 
   function openUninstallJobFromConnector(job: DebeziumCdcJob, connector?: DebeziumConnector | null) {
@@ -316,7 +326,17 @@ export function DebeziumConnectorsPanel() {
       return;
     }
     try {
-      const ok = await deployJob.mutateAsync({ jobId, connectorId });
+      const snapshotMode = deployMode === 'recovery' ? 'schema_only_recovery' : deployMode === 'initial' || deployMode === 'reset-initial' ? 'initial' : undefined;
+      if (deployMode === 'reset-initial') {
+        const result = await resetJobDeployment.mutateAsync({
+          jobId,
+          connectorId,
+          offsetStorageTopic: deployOffsetStorageTopic.trim() || undefined,
+        });
+        const steps = Array.isArray(result?.steps) ? result.steps.join('；') : '重置完成';
+        toast.success(steps);
+      }
+      const ok = await deployJob.mutateAsync({ jobId, connectorId, snapshotMode });
       await jobs.refetch();
       if (ok) {
         toast.success(`部署作业「${pendingDeployJob?.jobName ?? ''}」已部署到 ${connector?.connectorName ?? 'Kafka Connect'}`);
@@ -557,7 +577,22 @@ export function DebeziumConnectorsPanel() {
         saving={saving}
         selectedConnectorDeployedJobCount={selectedConnectorDeployedJobCount}
       />
-      <DeployCdcJobModal connectors={deployableConnectors(pendingDeployJob, connectorRows)} disabled={saving} job={pendingDeployJob} onClose={() => setPendingDeployJob(null)} onConnectorChange={setDeployConnectorId} onSubmit={handleDeployJob} selectedConnectorId={deployConnectorId} />
+      <DeployCdcJobModal
+        connectors={deployableConnectors(pendingDeployJob, connectorRows)}
+        disabled={saving}
+        job={pendingDeployJob}
+        mode={deployMode}
+        offsetStorageTopic={deployOffsetStorageTopic}
+        onClose={() => setPendingDeployJob(null)}
+        onConnectorChange={(value) => {
+          setDeployConnectorId(value);
+          setDeployOffsetStorageTopic(connectorRows.find((connector) => String(connector.id) === value)?.offsetStorageTopic ?? '');
+        }}
+        onModeChange={setDeployMode}
+        onOffsetStorageTopicChange={setDeployOffsetStorageTopic}
+        onSubmit={handleDeployJob}
+        selectedConnectorId={deployConnectorId}
+      />
       <DeploymentDetailsModal job={viewingDeploymentJob} onClose={() => setViewingDeploymentJob(null)} />
       <SourceCdcDetailsModal job={viewingCdcDetailJob} onClose={() => setViewingCdcDetailJob(null)} />
       <UninstallCdcJobModal

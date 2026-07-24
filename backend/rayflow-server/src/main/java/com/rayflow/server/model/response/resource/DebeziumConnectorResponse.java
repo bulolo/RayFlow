@@ -13,6 +13,7 @@ public class DebeziumConnectorResponse {
     private Long id;
     private String connectorName;
     private String connectUrl;
+    private String offsetStorageTopic;
     private String status;
     private String description;
     private LocalDateTime createdAt;
@@ -23,6 +24,7 @@ public class DebeziumConnectorResponse {
                 .id(connector.getId())
                 .connectorName(connector.getConnectorName())
                 .connectUrl(connector.getConnectUrl())
+                .offsetStorageTopic(connector.getOffsetStorageTopic())
                 .status(connector.getStatus())
                 .description(connector.getDescription())
                 .createdAt(connector.getCreatedAt())

@@ -20,6 +20,15 @@ import com.rayflow.server.model.response.resource.DebeziumCdcJobResponse;
 import com.rayflow.server.model.response.resource.DebeziumRemoteConnectorResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.clients.admin.AdminClient;
+import org.apache.kafka.clients.admin.DeleteTopicsResult;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.PartitionInfo;
+import org.apache.kafka.common.TopicPartition;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -30,12 +39,15 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -110,6 +122,10 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
     }
 
     public boolean deployJob(Long id, Long connectorId) {
+        return deployJob(id, connectorId, null);
+    }
+
+    public boolean deployJob(Long id, Long connectorId, String snapshotMode) {
         DebeziumCdcJob job = getRequired(id);
         if (ResourceStatus.INACTIVE.value().equals(job.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "CDC 作业已停用，不能部署");
@@ -118,9 +134,61 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         if (hasActiveDeployment(job.getId(), connector.getId())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "CDC 作业已部署到该连接器服务，请先卸载后再重新部署");
         }
-        boolean ok = putJobConfig(connector, job);
+        boolean ok = putJobConfig(connector, job, snapshotMode);
         upsertDeployment(job, connector, ok ? "DEPLOYED" : "FAILED", null, ok ? null : "部署到 Debezium Connect 失败", ok);
         return ok;
+    }
+
+    public Map<String, Object> resetJobDeployment(Long id, Long connectorId, String offsetStorageTopic) {
+        DebeziumCdcJob job = getRequired(id);
+        DebeziumConnector connector = debeziumConnectorService.getRequired(connectorId);
+        String resolvedOffsetStorageTopic = StringUtils.hasText(offsetStorageTopic)
+                ? offsetStorageTopic.trim()
+                : connector.getOffsetStorageTopic();
+        if (!StringUtils.hasText(resolvedOffsetStorageTopic)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Debezium 连接器未配置 offset storage topic，无法重置 offset");
+        }
+        ObjectNode config = readNormalizedConfig(job);
+        String kafkaServers = firstText(config,
+                "schema.history.internal.kafka.bootstrap.servers",
+                "database.history.kafka.bootstrap.servers",
+                "bootstrap.servers");
+        if (!StringUtils.hasText(kafkaServers)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "部署配置中缺少 schema history Kafka bootstrap servers");
+        }
+
+        List<String> steps = new ArrayList<>();
+        try {
+            debeziumConnectorService.deleteRemoteConnector(connector.getId(), job.getJobName());
+            steps.add("connector 已从 Debezium Connect 删除");
+        } catch (Exception e) {
+            steps.add("connector 不存在或删除失败：" + e.getMessage());
+        }
+
+        steps.add(clearConnectorOffsets(kafkaServers, resolvedOffsetStorageTopic.trim(), job.getJobName()));
+
+        String historyTopic = firstText(config,
+                "schema.history.internal.kafka.topic",
+                "database.history.kafka.topic");
+        if (StringUtils.hasText(historyTopic)) {
+            steps.add(deleteKafkaTopic(kafkaServers, historyTopic));
+        } else {
+            steps.add("未配置 schema history topic，已跳过删除");
+        }
+
+        DebeziumCdcJobDeployment deployment = deploymentMapper.selectOne(new LambdaQueryWrapper<DebeziumCdcJobDeployment>()
+                .eq(DebeziumCdcJobDeployment::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(DebeziumCdcJobDeployment::getJobId, job.getId())
+                .eq(DebeziumCdcJobDeployment::getConnectorId, connector.getId())
+                .last("LIMIT 1"));
+        if (deployment != null) {
+            deployment.setDeploymentStatus("UNINSTALLED");
+            deployment.setRemoteState("DESTROYED");
+            deployment.setLastError(null);
+            deploymentMapper.updateById(deployment);
+        }
+
+        return Map.of("steps", steps);
     }
 
     public boolean uninstallJob(Long id, Long connectorId) {
@@ -415,14 +483,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
     }
 
     String normalizeConfig(DebeziumCdcJob job) {
-        try {
-            ObjectNode config = connectorConfigObjectNode(readObjectNode(job.getConfig()));
-            config.remove("name");
-            config.put("connector.class", job.getConnectorClass());
-            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(config);
-        } catch (JsonProcessingException e) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "CDC 作业配置不是合法 JSON 对象");
-        }
+        return normalizeConfig(job, null);
     }
 
     String normalizeStatus(String status) {
@@ -455,12 +516,17 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
     }
 
     private boolean putJobConfig(DebeziumConnector connector, DebeziumCdcJob job) {
+        return putJobConfig(connector, job, null);
+    }
+
+    private boolean putJobConfig(DebeziumConnector connector, DebeziumCdcJob job, String snapshotMode) {
         try {
+            String config = normalizeConfig(job, snapshotMode);
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(resolveJobUri(connector, job, "/config"))
                     .timeout(CONNECT_TIMEOUT)
                     .header("Content-Type", "application/json")
-                    .PUT(HttpRequest.BodyPublishers.ofString(normalizeConfig(job)))
+                    .PUT(HttpRequest.BodyPublishers.ofString(config))
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
@@ -480,6 +546,111 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         String encodedJobName = URLEncoder.encode(job.getJobName(), StandardCharsets.UTF_8)
                 .replace("+", "%20");
         return debeziumConnectorService.resolveConnectUri(connector, "/connectors/" + encodedJobName + suffix);
+    }
+
+    String normalizeConfig(DebeziumCdcJob job, String snapshotMode) {
+        try {
+            ObjectNode config = readNormalizedConfig(job);
+            if (StringUtils.hasText(snapshotMode)) {
+                config.put("snapshot.mode", snapshotMode.trim());
+            }
+            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(config);
+        } catch (JsonProcessingException e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "CDC 作业配置不是合法 JSON 对象");
+        }
+    }
+
+    private ObjectNode readNormalizedConfig(DebeziumCdcJob job) {
+        try {
+            ObjectNode config = connectorConfigObjectNode(readObjectNode(job.getConfig()));
+            config.remove("name");
+            config.put("connector.class", job.getConnectorClass());
+            return config;
+        } catch (JsonProcessingException e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "CDC 作业配置不是合法 JSON 对象");
+        }
+    }
+
+    private String firstText(ObjectNode config, String... keys) {
+        for (String key : keys) {
+            JsonNode node = config.get(key);
+            if (node != null && StringUtils.hasText(node.asText())) {
+                return node.asText();
+            }
+        }
+        return null;
+    }
+
+    private String clearConnectorOffsets(String kafkaServers, String offsetStorageTopic, String connectorName) {
+        Map<byte[], Integer> keysByPartition = new HashMap<>();
+        Properties consumerProperties = kafkaProperties(kafkaServers);
+        consumerProperties.put(ConsumerConfig.GROUP_ID_CONFIG, "rayflow-reset-" + connectorName + "-" + System.currentTimeMillis());
+        consumerProperties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        consumerProperties.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "false");
+        consumerProperties.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, "org.apache.kafka.common.serialization.ByteArrayDeserializer");
+        consumerProperties.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, "org.apache.kafka.common.serialization.ByteArrayDeserializer");
+        try (KafkaConsumer<byte[], byte[]> consumer = new KafkaConsumer<>(consumerProperties)) {
+            List<PartitionInfo> partitionInfos = consumer.partitionsFor(offsetStorageTopic, Duration.ofSeconds(5));
+            if (partitionInfos == null || partitionInfos.isEmpty()) {
+                return "offset topic [" + offsetStorageTopic + "] 不存在或没有 partition";
+            }
+            List<TopicPartition> partitions = partitionInfos.stream()
+                    .map(partition -> new TopicPartition(offsetStorageTopic, partition.partition()))
+                    .toList();
+            consumer.assign(partitions);
+            consumer.seekToBeginning(partitions);
+            long emptyPolls = 0;
+            while (emptyPolls < 2) {
+                var records = consumer.poll(Duration.ofSeconds(2));
+                if (records.isEmpty()) {
+                    emptyPolls++;
+                    continue;
+                }
+                emptyPolls = 0;
+                for (ConsumerRecord<byte[], byte[]> record : records) {
+                    byte[] key = record.key();
+                    if (key != null && new String(key, StandardCharsets.UTF_8).contains(connectorName) && record.value() != null) {
+                        keysByPartition.put(key, record.partition());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            return "offset 清除失败：" + e.getMessage();
+        }
+
+        if (keysByPartition.isEmpty()) {
+            return "offset 未发现待清除 key";
+        }
+        Properties producerProperties = kafkaProperties(kafkaServers);
+        producerProperties.put("key.serializer", "org.apache.kafka.common.serialization.ByteArraySerializer");
+        producerProperties.put("value.serializer", "org.apache.kafka.common.serialization.ByteArraySerializer");
+        try (KafkaProducer<byte[], byte[]> producer = new KafkaProducer<>(producerProperties)) {
+            for (Map.Entry<byte[], Integer> entry : keysByPartition.entrySet()) {
+                producer.send(new ProducerRecord<>(offsetStorageTopic, entry.getValue(), entry.getKey(), null));
+            }
+            producer.flush();
+            return "offset 已清除 (" + keysByPartition.size() + " keys)";
+        } catch (Exception e) {
+            return "offset tombstone 写入失败：" + e.getMessage();
+        }
+    }
+
+    private String deleteKafkaTopic(String kafkaServers, String topic) {
+        try (AdminClient admin = AdminClient.create(kafkaProperties(kafkaServers))) {
+            DeleteTopicsResult result = admin.deleteTopics(List.of(topic));
+            result.all().get();
+            return "schema history topic [" + topic + "] 已删除";
+        } catch (Exception e) {
+            return "schema history topic [" + topic + "] 删除失败：" + e.getMessage();
+        }
+    }
+
+    private Properties kafkaProperties(String kafkaServers) {
+        Properties properties = new Properties();
+        properties.put("bootstrap.servers", kafkaServers);
+        properties.put("request.timeout.ms", "5000");
+        properties.put("default.api.timeout.ms", "10000");
+        return properties;
     }
 
 }

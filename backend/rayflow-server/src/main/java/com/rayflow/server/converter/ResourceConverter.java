@@ -41,6 +41,7 @@ public final class ResourceConverter {
         DebeziumConnector connector = new DebeziumConnector();
         connector.setConnectorName(request.getConnectorName());
         connector.setConnectUrl(request.getConnectUrl());
+        connector.setOffsetStorageTopic(request.getOffsetStorageTopic());
         connector.setStatus(request.getStatus());
         connector.setDescription(request.getDescription());
         return connector;

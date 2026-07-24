@@ -61,6 +61,17 @@ class DebeziumCdcJobServiceTest {
                 .doesNotContain("\"config\"");
     }
 
+    @Test
+    void normalizeConfigCanTemporarilyOverrideSnapshotMode() {
+        DebeziumCdcJob job = job();
+        job.setConfig("{\"database.hostname\":\"mysql\",\"snapshot.mode\":\"never\"}");
+
+        String normalized = service.normalizeConfig(job, "initial");
+
+        org.assertj.core.api.Assertions.assertThat(normalized)
+                .contains("\"snapshot.mode\" : \"initial\"");
+    }
+
 
     @Test
     void blankStatusDefaultsToActive() {

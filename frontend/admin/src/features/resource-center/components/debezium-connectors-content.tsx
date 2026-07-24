@@ -303,6 +303,7 @@ export function DebeziumConnectorFormModal({
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="服务名称" value={form.connectorName} onChange={(event) => onFormChange({ ...form, connectorName: event.target.value })} placeholder="connect-dev" required error={open && !form.connectorName.trim() ? '请输入服务名称' : undefined} />
         <Field label="Kafka Connect 地址" value={form.connectUrl} onChange={(event) => onFormChange({ ...form, connectUrl: event.target.value })} placeholder="http://kafka-connect:8083" required error={open && !form.connectUrl.trim() ? '请输入 Kafka Connect 地址' : undefined} />
+        <Field label="Offset Storage Topic" value={form.offsetStorageTopic ?? ''} onChange={(event) => onFormChange({ ...form, offsetStorageTopic: event.target.value })} placeholder="offset.storage.topic" />
         <SelectField
           label="状态"
           value={form.status}
@@ -404,27 +405,38 @@ export function DeployCdcJobModal({
   connectors,
   disabled,
   job,
+  mode,
+  offsetStorageTopic,
   onClose,
   onConnectorChange,
+  onModeChange,
+  onOffsetStorageTopicChange,
   onSubmit,
   selectedConnectorId,
 }: {
   connectors: DebeziumConnector[];
   disabled?: boolean;
   job: DebeziumCdcJob | null;
+  mode: 'normal' | 'recovery' | 'initial' | 'reset-initial';
+  offsetStorageTopic: string;
   onClose: () => void;
   onConnectorChange: (value: string) => void;
+  onModeChange: (value: 'normal' | 'recovery' | 'initial' | 'reset-initial') => void;
+  onOffsetStorageTopicChange: (value: string) => void;
   onSubmit: () => void;
   selectedConnectorId: string;
 }) {
+  const selectedConnector = connectors.find((connector) => String(connector.id) === selectedConnectorId);
+  const resetTopic = offsetStorageTopic || selectedConnector?.offsetStorageTopic || '';
+
   return (
     <Modal
       disabled={disabled}
       onOpenChange={(open) => { if (!open) onClose(); }}
       onSubmit={onSubmit}
       open={Boolean(job)}
-      submitDisabled={disabled || !selectedConnectorId}
-      submitLabel="部署"
+      submitDisabled={disabled || !selectedConnectorId || (mode === 'reset-initial' && !resetTopic.trim())}
+      submitLabel={mode === 'reset-initial' ? '重置并部署' : '部署'}
       title={`部署作业${job?.jobName ? `：${job.jobName}` : ''}`}
     >
       <div className="grid gap-4">
@@ -438,8 +450,29 @@ export function DeployCdcJobModal({
             value: String(connector.id),
           }))}
         />
+        <SelectField
+          label="部署模式"
+          value={mode}
+          onValueChange={(value) => onModeChange(value as 'normal' | 'recovery' | 'initial' | 'reset-initial')}
+          options={[
+            { label: '正常部署（使用配置中的 snapshot.mode）', value: 'normal' },
+            { label: '恢复部署（schema_only_recovery）', value: 'recovery' },
+            { label: '全量重跑（initial）', value: 'initial' },
+            { label: '重置后全量重跑', value: 'reset-initial' },
+          ]}
+        />
+        {mode === 'reset-initial' ? (
+          <Field
+            label="Offset Storage Topic"
+            value={resetTopic}
+            onChange={(event) => onOffsetStorageTopicChange(event.target.value)}
+            placeholder="当前 Debezium 连接器的 offset.storage.topic"
+            required
+            error={!resetTopic.trim() ? '请先在 Debezium 连接器上配置 offset storage topic' : undefined}
+          />
+        ) : null}
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-800">
-          部署后会在所选 Debezium 连接器上创建同名 connector；该作业当前已部署的 Debezium 连接器不会出现在这里。
+          部署后会在所选 Debezium 连接器上创建同名 connector；重置模式会先清除该连接器的 offset 和 schema history。
         </div>
       </div>
     </Modal>

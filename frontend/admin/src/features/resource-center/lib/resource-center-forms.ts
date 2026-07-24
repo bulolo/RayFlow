@@ -15,6 +15,7 @@ export type ConnectionTab = 'paimon' | 'fluss' | 'starrocks' | 'debezium' | 'fli
 export type DebeziumConnectorFormState = {
   connectorName: string;
   connectUrl: string;
+  offsetStorageTopic?: string;
   description?: string;
   status?: string;
 };
@@ -96,6 +97,7 @@ export const emptyStarRocksForm: StarRocksConnectionRequest = {
 export const emptyDebeziumConnectorForm: DebeziumConnectorFormState = {
   connectorName: '',
   connectUrl: '',
+  offsetStorageTopic: '',
   description: '',
   status: 'ACTIVE',
 };
@@ -377,6 +379,7 @@ export function normalizeDebeziumConnectorForm(form: DebeziumConnectorFormState)
   return {
     connectorName: form.connectorName.trim(),
     connectUrl: form.connectUrl.trim(),
+    offsetStorageTopic: form.offsetStorageTopic?.trim() || undefined,
     description: form.description?.trim() || undefined,
     status: form.status || 'ACTIVE',
   };

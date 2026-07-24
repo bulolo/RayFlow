@@ -806,6 +806,11 @@ export interface DebeziumConnectorRequest {
      * @maxLength 512
      */
   connectUrl: string;
+  /**
+     * @minLength 0
+     * @maxLength 255
+     */
+  offsetStorageTopic?: string;
   /** @pattern ACTIVE|INACTIVE|UNREACHABLE */
   status?: string;
   description?: string;
@@ -1894,6 +1899,7 @@ export interface DebeziumConnectorResponse {
   id?: number;
   connectorName?: string;
   connectUrl?: string;
+  offsetStorageTopic?: string;
   status?: string;
   description?: string;
   createdAt?: string;
@@ -3121,8 +3127,24 @@ export type SyncDebeziumCdcJobDeploymentStatus405 = { [key: string]: unknown };
 
 export type SyncDebeziumCdcJobDeploymentStatus500 = { [key: string]: unknown };
 
+export type ResetDebeziumCdcJobDeploymentParams = {
+connectorId: number;
+offsetStorageTopic?: string;
+};
+
+export type ResetDebeziumCdcJobDeployment200 = {[key: string]: { [key: string]: unknown }};
+
+export type ResetDebeziumCdcJobDeployment400 = { [key: string]: unknown };
+
+export type ResetDebeziumCdcJobDeployment404 = { [key: string]: unknown };
+
+export type ResetDebeziumCdcJobDeployment405 = { [key: string]: unknown };
+
+export type ResetDebeziumCdcJobDeployment500 = { [key: string]: unknown };
+
 export type DeployDebeziumCdcJobParams = {
 connectorId: number;
+snapshotMode?: string;
 };
 
 export type DeployDebeziumCdcJob400 = { [key: string]: unknown };

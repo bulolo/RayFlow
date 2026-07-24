@@ -16,6 +16,7 @@ import {
   pauseDebeziumRemoteConnector,
   restartDebeziumRemoteConnector,
   restartDebeziumRemoteConnectorTask as restartDebeziumRemoteConnectorTaskSdk,
+  resetDebeziumCdcJobDeployment,
   resumeDebeziumRemoteConnector,
   syncAllDebeziumCdcJobDeploymentStatus,
   syncDebeziumCdcJobDeploymentStatus,
@@ -79,8 +80,12 @@ export function deleteDebeziumJob(id: number) {
   return deleteDebeziumCdcJob(id);
 }
 
-export function deployDebeziumJob({ jobId, connectorId }: { jobId: number; connectorId: number }) {
-  return deployDebeziumCdcJob(jobId, { connectorId });
+export function deployDebeziumJob({ jobId, connectorId, snapshotMode }: { jobId: number; connectorId: number; snapshotMode?: string }) {
+  return deployDebeziumCdcJob(jobId, { connectorId, snapshotMode });
+}
+
+export function resetDebeziumJobDeployment({ jobId, connectorId, offsetStorageTopic }: { jobId: number; connectorId: number; offsetStorageTopic?: string }) {
+  return resetDebeziumCdcJobDeployment(jobId, { connectorId, offsetStorageTopic });
 }
 
 export async function syncDebeziumJobDeploymentStatus(jobId: number): Promise<DebeziumCdcJob> {

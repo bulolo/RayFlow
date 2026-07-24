@@ -62,6 +62,12 @@ import type {
   ListDebeziumCdcJobsParams,
   PageResponseCdcCheckResult,
   PageResponseDebeziumCdcJobResponse,
+  ResetDebeziumCdcJobDeployment200,
+  ResetDebeziumCdcJobDeployment400,
+  ResetDebeziumCdcJobDeployment404,
+  ResetDebeziumCdcJobDeployment405,
+  ResetDebeziumCdcJobDeployment500,
+  ResetDebeziumCdcJobDeploymentParams,
   SyncAllDebeziumCdcJobDeploymentStatus400,
   SyncAllDebeziumCdcJobDeploymentStatus404,
   SyncAllDebeziumCdcJobDeploymentStatus405,
@@ -671,6 +677,85 @@ export const useSyncDebeziumCdcJobDeploymentStatus = <TError = SyncDebeziumCdcJo
         TContext
       > => {
       return useMutation(getSyncDebeziumCdcJobDeploymentStatusMutationOptions(options), queryClient);
+    }
+    export const getResetDebeziumCdcJobDeploymentUrl = (id: number,
+    params: ResetDebeziumCdcJobDeploymentParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/debezium/jobs/${id}:reset?${stringifiedParams}` : `/api/debezium/jobs/${id}:reset`
+}
+
+/**
+ * @summary 重置 Debezium CDC 作业部署 offset 和 schema history
+ */
+export const resetDebeziumCdcJobDeployment = async (id: number,
+    params: ResetDebeziumCdcJobDeploymentParams, options?: RequestInit): Promise<ResetDebeziumCdcJobDeployment200> => {
+
+  return customFetch<ResetDebeziumCdcJobDeployment200>(getResetDebeziumCdcJobDeploymentUrl(id,params),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResetDebeziumCdcJobDeploymentMutationOptions = <TError = ResetDebeziumCdcJobDeployment400 | ResetDebeziumCdcJobDeployment404 | ResetDebeziumCdcJobDeployment405 | ResetDebeziumCdcJobDeployment500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetDebeziumCdcJobDeployment>>, TError,{id: number;params: ResetDebeziumCdcJobDeploymentParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resetDebeziumCdcJobDeployment>>, TError,{id: number;params: ResetDebeziumCdcJobDeploymentParams}, TContext> => {
+
+const mutationKey = ['resetDebeziumCdcJobDeployment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetDebeziumCdcJobDeployment>>, {id: number;params: ResetDebeziumCdcJobDeploymentParams}> = (props) => {
+          const {id,params} = props ?? {};
+
+          return  resetDebeziumCdcJobDeployment(id,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResetDebeziumCdcJobDeploymentMutationResult = NonNullable<Awaited<ReturnType<typeof resetDebeziumCdcJobDeployment>>>
+
+    export type ResetDebeziumCdcJobDeploymentMutationError = ResetDebeziumCdcJobDeployment400 | ResetDebeziumCdcJobDeployment404 | ResetDebeziumCdcJobDeployment405 | ResetDebeziumCdcJobDeployment500
+
+    /**
+ * @summary 重置 Debezium CDC 作业部署 offset 和 schema history
+ */
+export const useResetDebeziumCdcJobDeployment = <TError = ResetDebeziumCdcJobDeployment400 | ResetDebeziumCdcJobDeployment404 | ResetDebeziumCdcJobDeployment405 | ResetDebeziumCdcJobDeployment500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetDebeziumCdcJobDeployment>>, TError,{id: number;params: ResetDebeziumCdcJobDeploymentParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resetDebeziumCdcJobDeployment>>,
+        TError,
+        {id: number;params: ResetDebeziumCdcJobDeploymentParams},
+        TContext
+      > => {
+      return useMutation(getResetDebeziumCdcJobDeploymentMutationOptions(options), queryClient);
     }
     export const getDeployDebeziumCdcJobUrl = (id: number,
     params: DeployDebeziumCdcJobParams,) => {

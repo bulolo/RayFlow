@@ -21,6 +21,8 @@ public class DebeziumConnector {
 
     private String connectUrl;
 
+    private String offsetStorageTopic;
+
     private String status;
 
     private String description;

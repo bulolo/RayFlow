@@ -23,6 +23,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 @Tag(name = "Debezium CDC Job Management")
 @RestController
 @RequestMapping("/api/debezium/jobs")
@@ -67,8 +69,20 @@ public class DebeziumCdcJobController {
 
     @Operation(summary = "部署 Debezium CDC 作业配置到 Kafka Connect", operationId = "deployDebeziumCdcJob")
     @PostMapping("/{id}:deploy")
-    public R<Boolean> deploy(@PathVariable Long id, @RequestParam Long connectorId) {
-        return R.ok(debeziumCdcJobService.deployJob(id, connectorId));
+    public R<Boolean> deploy(
+            @PathVariable Long id,
+            @RequestParam Long connectorId,
+            @RequestParam(required = false) String snapshotMode) {
+        return R.ok(debeziumCdcJobService.deployJob(id, connectorId, snapshotMode));
+    }
+
+    @Operation(summary = "重置 Debezium CDC 作业部署 offset 和 schema history", operationId = "resetDebeziumCdcJobDeployment")
+    @PostMapping("/{id}:reset")
+    public R<Map<String, Object>> reset(
+            @PathVariable Long id,
+            @RequestParam Long connectorId,
+            @RequestParam(required = false) String offsetStorageTopic) {
+        return R.ok(debeziumCdcJobService.resetJobDeployment(id, connectorId, offsetStorageTopic));
     }
 
     @Operation(summary = "卸载 Debezium CDC 作业部署", operationId = "uninstallDebeziumCdcJob")

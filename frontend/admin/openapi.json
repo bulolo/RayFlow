@@ -14,7 +14,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:3000",
+      "url": "http://localhost:3001",
       "description": "Generated server url"
     }
   ],
@@ -9440,6 +9440,98 @@
         }
       }
     },
+    "/api/debezium/jobs/{id}:reset": {
+      "post": {
+        "tags": [
+          "Debezium CDC Job Management"
+        ],
+        "summary": "重置 Debezium CDC 作业部署 offset 和 schema history",
+        "operationId": "resetDebeziumCdcJobDeployment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "connectorId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offsetStorageTopic",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/debezium/jobs/{id}:deploy": {
       "post": {
         "tags": [
@@ -9464,6 +9556,14 @@
             "schema": {
               "type": "integer",
               "format": "int64"
+            }
+          },
+          {
+            "name": "snapshotMode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -15535,6 +15635,11 @@
             "minLength": 0,
             "type": "string"
           },
+          "offsetStorageTopic": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string"
+          },
           "status": {
             "pattern": "ACTIVE|INACTIVE|UNREACHABLE",
             "type": "string"
@@ -18589,6 +18694,9 @@
             "type": "string"
           },
           "connectUrl": {
+            "type": "string"
+          },
+          "offsetStorageTopic": {
             "type": "string"
           },
           "status": {
