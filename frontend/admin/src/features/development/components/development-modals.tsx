@@ -339,6 +339,9 @@ export function DevelopmentModals({
                   </label>
                 ))}
               </div>
+              <p className="mt-2 text-xs font-medium leading-relaxed text-muted-foreground">
+                告警配置会随 Flink 作业发布版本固化；后续修改需重新发布版本后生效。
+              </p>
             </div>
           ) : null}
           <div className="border-t border-border-subtle pt-3">

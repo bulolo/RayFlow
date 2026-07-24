@@ -53,6 +53,9 @@ export function AlertSettingsPanel({
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
       <div className="mb-3 border-b border-border-subtle pb-2 text-xs font-bold text-muted-foreground">告警配置</div>
       <div className="space-y-4">
+        <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2 text-xs font-semibold leading-relaxed text-amber-700">
+          告警配置会随 Flink 作业发布版本固化；修改后需重新发布版本，运行工作流或作业时才会按新策略通知。
+        </div>
         <SelectField
           label="通知渠道"
           value={String(draft.alertChannelId ?? '')}
