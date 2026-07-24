@@ -873,21 +873,25 @@ function KafkaTopicsMasterDetail({
 }) {
   return (
     <div className={cn(
-      'grid h-full min-h-0 bg-slate-50 p-4',
-      selectedTopic ? 'min-w-[64rem] grid-cols-[minmax(30rem,0.9fr)_minmax(34rem,1.1fr)] gap-4' : 'min-w-[70rem] grid-cols-1',
+      'flex h-full min-h-0 flex-col bg-slate-50 p-4',
+      selectedTopic ? 'min-w-[64rem]' : 'min-w-[70rem]',
     )}>
-      <div className="flex min-w-0 flex-col overflow-hidden border border-border-subtle bg-white">
-        <div className={cn('grid gap-2 border-b border-border-subtle p-3', selectedTopic ? 'grid-cols-3' : 'grid-cols-6')}>
-          <TopicStat label="Topics" value={`${summary.filteredTotal} / ${summary.allTotal}`} />
-          <TopicStat label="Business" value={formatNumber(summary.filteredTotal - summary.internalTotal)} />
-          <TopicStat label="Internal" value={formatNumber(summary.internalTotal)} />
-          <TopicStat label="Partitions" value={formatNumber(summary.partitionTotal)} />
-          <TopicStat label="Messages" value={formatNumber(summary.messageTotal)} />
-          <TopicStat label="Size" value={formatBytes(summary.segmentSizeBytes)} />
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto bg-white">
-          <div className="min-w-[1180px]">
-            <div className="sticky top-0 z-10 grid h-9 grid-cols-[minmax(14rem,1.6fr)_minmax(6rem,0.65fr)_minmax(7rem,0.75fr)_minmax(9rem,1fr)_minmax(7rem,0.75fr)_minmax(8rem,0.9fr)_minmax(9rem,1fr)_minmax(8rem,0.9fr)_5rem] items-center gap-3 border-b border-border-subtle bg-slate-50/95 px-4 text-xs font-semibold text-slate-500">
+      <div className="grid shrink-0 grid-cols-6 gap-2 pb-4">
+        <TopicStat label="Topics" value={`${summary.filteredTotal} / ${summary.allTotal}`} />
+        <TopicStat label="Business" value={formatNumber(summary.filteredTotal - summary.internalTotal)} />
+        <TopicStat label="Internal" value={formatNumber(summary.internalTotal)} />
+        <TopicStat label="Partitions" value={formatNumber(summary.partitionTotal)} />
+        <TopicStat label="Messages" value={formatNumber(summary.messageTotal)} />
+        <TopicStat label="Size" value={formatBytes(summary.segmentSizeBytes)} />
+      </div>
+      <div className={cn(
+        'grid min-h-0 flex-1',
+        selectedTopic ? 'grid-cols-[minmax(30rem,0.9fr)_minmax(34rem,1.1fr)] gap-4' : 'grid-cols-1',
+      )}>
+        <div className="flex min-w-0 flex-col overflow-hidden border border-border-subtle bg-white">
+          <div className="min-h-0 flex-1 overflow-auto bg-white">
+            <div className="min-w-[1180px]">
+              <div className="sticky top-0 z-10 grid h-9 grid-cols-[minmax(14rem,1.6fr)_minmax(6rem,0.65fr)_minmax(7rem,0.75fr)_minmax(9rem,1fr)_minmax(7rem,0.75fr)_minmax(8rem,0.9fr)_minmax(9rem,1fr)_minmax(8rem,0.9fr)_5rem] items-center gap-3 border-b border-border-subtle bg-slate-50/95 px-4 text-xs font-semibold text-slate-500">
               <span>Topic</span>
               <span>Partitions</span>
               <span title="Out of sync replicas">Out Of Sync</span>
@@ -906,19 +910,19 @@ function KafkaTopicsMasterDetail({
               <span>Retention</span>
               <span className="text-right">Actions</span>
             </div>
-            {topicsFetching && !topicsLoaded ? (
-              <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">正在读取 Kafka Topic...</div>
-            ) : rows.length > 0 ? rows.map((topic) => {
-              const selected = selectedTopic?.topicName === topic.topicName;
-              return (
-                <div
-                  key={topic.topicName}
-                  className={cn(
-                    'grid h-9 cursor-pointer grid-cols-[minmax(14rem,1.6fr)_minmax(6rem,0.65fr)_minmax(7rem,0.75fr)_minmax(9rem,1fr)_minmax(7rem,0.75fr)_minmax(8rem,0.9fr)_minmax(9rem,1fr)_minmax(8rem,0.9fr)_5rem] items-center gap-3 border-b border-border-subtle px-4 text-xs font-medium transition',
-                    selected ? 'bg-primary/5' : 'hover:bg-slate-50',
-                  )}
-                  onClick={() => onViewTopic(topic)}
-                >
+              {topicsFetching && !topicsLoaded ? (
+                <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">正在读取 Kafka Topic...</div>
+              ) : rows.length > 0 ? rows.map((topic) => {
+                const selected = selectedTopic?.topicName === topic.topicName;
+                return (
+                  <div
+                    key={topic.topicName}
+                    className={cn(
+                      'grid h-9 cursor-pointer grid-cols-[minmax(14rem,1.6fr)_minmax(6rem,0.65fr)_minmax(7rem,0.75fr)_minmax(9rem,1fr)_minmax(7rem,0.75fr)_minmax(8rem,0.9fr)_minmax(9rem,1fr)_minmax(8rem,0.9fr)_5rem] items-center gap-3 border-b border-border-subtle px-4 text-xs font-medium transition',
+                      selected ? 'bg-primary/5' : 'hover:bg-slate-50',
+                    )}
+                    onClick={() => onViewTopic(topic)}
+                  >
                   <span className="flex min-w-0 items-center gap-2 font-bold text-slate-900">
                     <span className="min-w-0 truncate" title={topic.topicName}>{topic.topicName}</span>
                     {topic.internal ? <span className="shrink-0 border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Internal</span> : null}
@@ -946,30 +950,31 @@ function KafkaTopicsMasterDetail({
                       <Trash2 className="h-3.5 w-3.5" />
                     </ResourceActionButton>
                   </span>
-                </div>
-              );
-            }) : (
-              <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">当前 Kafka 集群暂无 Topic。</div>
-            )}
+                  </div>
+                );
+              }) : (
+                <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">当前 Kafka 集群暂无 Topic。</div>
+              )}
+            </div>
           </div>
+          <TablePagination
+            disabled={disabled || topicsFetching}
+            end={Math.min(page * pageSize, total)}
+            onPageChange={onPageChange}
+            onPageSizeChange={onPageSizeChange}
+            page={page}
+            pageCount={pageCount}
+            pageSize={pageSize}
+            start={total === 0 ? 0 : (page - 1) * pageSize + 1}
+            total={total}
+          />
         </div>
-        <TablePagination
-          disabled={disabled || topicsFetching}
-          end={Math.min(page * pageSize, total)}
-          onPageChange={onPageChange}
-          onPageSizeChange={onPageSizeChange}
-          page={page}
-          pageCount={pageCount}
-          pageSize={pageSize}
-          start={total === 0 ? 0 : (page - 1) * pageSize + 1}
-          total={total}
-        />
+        {selectedTopic ? (
+          <div className="flex min-h-0 min-w-0 flex-col overflow-hidden border border-border-subtle bg-white">
+            <KafkaTopicDetailContent key={selectedTopic.topicName} onClose={onCloseDetail} topic={selectedTopic} />
+          </div>
+        ) : null}
       </div>
-      {selectedTopic ? (
-        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden border border-border-subtle bg-white">
-          <KafkaTopicDetailContent key={selectedTopic.topicName} onClose={onCloseDetail} topic={selectedTopic} />
-        </div>
-      ) : null}
     </div>
   );
 }
