@@ -2,8 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { Activity, CheckCircle2, ListTree, Pause, Pencil, Play, RefreshCw, Rocket, RotateCcw, Search, Trash2, Unplug, XCircle } from 'lucide-react';
-import { Button, Field, Modal, SelectField, Textarea } from '@/components/ui';
-import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
+import { Badge, Button, Field, Modal, SelectField, Textarea } from '@/components/ui';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import {
   deployableConnectors,
@@ -14,7 +13,6 @@ import {
 import {
   type DebeziumCdcJobFormState,
   type DebeziumConnectorFormState,
-  connectionStatusLabel,
   formatJsonObject,
   validateJsonObject,
 } from '@/features/resource-center/lib/resource-center-forms';
@@ -167,7 +165,7 @@ function DebeziumDeploymentJobsPanel({
                   {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
                 </div>
                 <span className="min-w-0 break-words text-slate-600" title={connectorClassDisplayName(row.connectorClass)}>{connectorClassDisplayName(row.connectorClass)}</span>
-                <span><ConnectionStatusBadge status={connectionStatusLabel(row.status)} /></span>
+                <DebeziumJobStatusBadge status={row.status} />
                 <DeploymentSummary deployments={deployments} />
                 <button
                   type="button"
@@ -197,6 +195,17 @@ function DebeziumDeploymentJobsPanel({
       </div>
     </div>
   );
+}
+
+function DebeziumJobStatusBadge({ status }: { status?: string }) {
+  const normalized = (status ?? '').toUpperCase();
+  if (normalized === 'ACTIVE') {
+    return <span><Badge tone="success" className="font-semibold">启用</Badge></span>;
+  }
+  if (normalized === 'INACTIVE') {
+    return <span><Badge tone="neutral" className="font-semibold">停用</Badge></span>;
+  }
+  return <span><Badge tone="warning" className="font-semibold">{status || '未知'}</Badge></span>;
 }
 
 function CdcStatusBadge({ status }: { status?: string }) {
