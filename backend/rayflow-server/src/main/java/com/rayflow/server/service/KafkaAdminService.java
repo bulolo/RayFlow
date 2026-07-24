@@ -6,6 +6,8 @@ import com.rayflow.server.model.entity.KafkaCluster;
 import com.rayflow.server.model.request.resource.KafkaTopicRequest;
 import com.rayflow.server.model.response.resource.KafkaBrokerResponse;
 import com.rayflow.server.model.response.resource.KafkaConsumerGroupResponse;
+import com.rayflow.server.model.response.resource.KafkaTopicConfigResponse;
+import com.rayflow.server.model.response.resource.KafkaTopicPartitionResponse;
 import com.rayflow.server.model.response.resource.KafkaTopicResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -87,7 +89,7 @@ public class KafkaAdminService {
                     .all()
                     .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
             Map<String, TopicSegmentStats> topicSegmentStats = loadTopicSegmentStats(admin);
-            Map<String, Long> topicMessageCounts = loadTopicMessageCounts(admin, descriptions);
+            Map<TopicPartition, PartitionOffsetStats> partitionOffsetStats = loadTopicPartitionOffsets(admin, descriptions);
             kafkaClusterService.updateConnectionStatus(clusterId, true);
             List<KafkaTopicResponse> topics = new ArrayList<>();
             for (Map.Entry<String, TopicDescription> entry : descriptions.entrySet()) {
@@ -103,11 +105,13 @@ public class KafkaAdminService {
                         .outOfSyncReplicaCount(resolveOutOfSyncReplicaCount(description))
                         .segmentSizeBytes(segmentStats == null ? null : segmentStats.segmentSizeBytes)
                         .segmentCount(segmentStats == null ? null : segmentStats.segmentCount)
-                        .messageCount(topicMessageCounts.get(topicName))
+                        .messageCount(resolveTopicMessageCount(description, partitionOffsetStats))
                         .internal(topicNames.getOrDefault(topicName, false))
                         .cleanupPolicy(configMap.get("cleanup.policy"))
                         .retentionMs(configMap.get("retention.ms"))
                         .configs(configMap)
+                        .configEntries(toConfigEntries(config))
+                        .partitions(toPartitionResponses(description, partitionOffsetStats))
                         .build());
             }
             topics.sort(Comparator.comparing(KafkaTopicResponse::getTopicName));
@@ -364,7 +368,10 @@ public class KafkaAdminService {
                 .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
     }
 
-    private Map<String, Long> loadTopicMessageCounts(AdminClient admin, Map<String, TopicDescription> descriptions) {
+    private Map<TopicPartition, PartitionOffsetStats> loadTopicPartitionOffsets(
+            AdminClient admin,
+            Map<String, TopicDescription> descriptions
+    ) {
         try {
             Map<TopicPartition, OffsetSpec> earliestSpecs = new HashMap<>();
             Map<TopicPartition, OffsetSpec> latestSpecs = new HashMap<>();
@@ -387,20 +394,62 @@ public class KafkaAdminService {
             Map<TopicPartition, ListOffsetsResult.ListOffsetsResultInfo> latestOffsets = admin.listOffsets(latestSpecs)
                     .all()
                     .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-            Map<String, Long> counts = new HashMap<>();
+            Map<TopicPartition, PartitionOffsetStats> stats = new HashMap<>();
             for (Map.Entry<TopicPartition, ListOffsetsResult.ListOffsetsResultInfo> entry : latestOffsets.entrySet()) {
                 ListOffsetsResult.ListOffsetsResultInfo earliest = earliestOffsets.get(entry.getKey());
                 if (earliest == null) {
                     continue;
                 }
-                long count = Math.max(0L, entry.getValue().offset() - earliest.offset());
-                counts.merge(entry.getKey().topic(), count, Long::sum);
+                stats.put(entry.getKey(), new PartitionOffsetStats(earliest.offset(), entry.getValue().offset()));
             }
-            return counts;
+            return stats;
         } catch (Exception e) {
-            log.debug("Failed to read Kafka topic message counts", e);
+            log.debug("Failed to read Kafka topic partition offsets", e);
             return Map.of();
         }
+    }
+
+    private Long resolveTopicMessageCount(
+            TopicDescription description,
+            Map<TopicPartition, PartitionOffsetStats> partitionOffsetStats
+    ) {
+        long count = 0L;
+        boolean hasOffset = false;
+        for (TopicPartitionInfo partition : description.partitions()) {
+            PartitionOffsetStats offsets = partitionOffsetStats.get(
+                    new TopicPartition(description.name(), partition.partition())
+            );
+            if (offsets != null) {
+                count += offsets.messageCount();
+                hasOffset = true;
+            }
+        }
+        return hasOffset ? count : null;
+    }
+
+    private List<KafkaTopicPartitionResponse> toPartitionResponses(
+            TopicDescription description,
+            Map<TopicPartition, PartitionOffsetStats> partitionOffsetStats
+    ) {
+        return description.partitions().stream()
+                .sorted(Comparator.comparingInt(TopicPartitionInfo::partition))
+                .map(partition -> {
+                    PartitionOffsetStats offsets = partitionOffsetStats.get(
+                            new TopicPartition(description.name(), partition.partition())
+                    );
+                    return KafkaTopicPartitionResponse.builder()
+                            .partition(partition.partition())
+                            .leader(partition.leader() == null || partition.leader().id() < 0
+                                    ? null
+                                    : partition.leader().id())
+                            .replicas(partition.replicas().stream().map(Node::id).toList())
+                            .inSyncReplicas(partition.isr().stream().map(Node::id).toList())
+                            .earliestOffset(offsets == null ? null : offsets.earliestOffset())
+                            .latestOffset(offsets == null ? null : offsets.latestOffset())
+                            .messageCount(offsets == null ? null : offsets.messageCount())
+                            .build();
+                })
+                .toList();
     }
 
     private Map<TopicPartition, OffsetAndMetadata> loadConsumerGroupOffsets(AdminClient admin, String groupId) {
@@ -517,6 +566,22 @@ public class KafkaAdminService {
         return values;
     }
 
+    private List<KafkaTopicConfigResponse> toConfigEntries(Config config) {
+        if (config == null) {
+            return List.of();
+        }
+        return config.entries().stream()
+                .filter(entry -> !entry.isSensitive())
+                .sorted(Comparator.comparing(ConfigEntry::name))
+                .map(entry -> KafkaTopicConfigResponse.builder()
+                        .name(entry.name())
+                        .value(entry.value())
+                        .source(entry.source() == null ? "UNKNOWN" : entry.source().name())
+                        .readOnly(entry.isReadOnly())
+                        .build())
+                .toList();
+    }
+
     private String rootMessage(Exception e) {
         Throwable current = e;
         while (current.getCause() != null) {
@@ -544,5 +609,11 @@ public class KafkaAdminService {
     private static class TopicSegmentStats {
         private long segmentSizeBytes;
         private int segmentCount;
+    }
+
+    private record PartitionOffsetStats(long earliestOffset, long latestOffset) {
+        private long messageCount() {
+            return Math.max(0L, latestOffset - earliestOffset);
+        }
     }
 }

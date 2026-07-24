@@ -18989,6 +18989,18 @@
             "additionalProperties": {
               "type": "string"
             }
+          },
+          "configEntries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KafkaTopicConfigResponse"
+            }
+          },
+          "partitions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KafkaTopicPartitionResponse"
+            }
           }
         }
       },
@@ -19939,6 +19951,62 @@
           },
           "trace": {
             "type": "string"
+          }
+        }
+      },
+      "KafkaTopicConfigResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "readOnly": {
+            "type": "boolean"
+          }
+        }
+      },
+      "KafkaTopicPartitionResponse": {
+        "type": "object",
+        "properties": {
+          "partition": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "leader": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "replicas": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "inSyncReplicas": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "earliestOffset": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "latestOffset": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "messageCount": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       }

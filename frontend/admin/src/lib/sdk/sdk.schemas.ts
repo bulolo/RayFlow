@@ -1732,6 +1732,23 @@ export interface PageResponseNotificationChannelResponse {
   pagination?: Pagination;
 }
 
+export interface KafkaTopicConfigResponse {
+  name?: string;
+  value?: string;
+  source?: string;
+  readOnly?: boolean;
+}
+
+export interface KafkaTopicPartitionResponse {
+  partition?: number;
+  leader?: number;
+  replicas?: number[];
+  inSyncReplicas?: number[];
+  earliestOffset?: number;
+  latestOffset?: number;
+  messageCount?: number;
+}
+
 export type KafkaTopicResponseConfigs = {[key: string]: string};
 
 export interface KafkaTopicResponse {
@@ -1746,6 +1763,8 @@ export interface KafkaTopicResponse {
   cleanupPolicy?: string;
   retentionMs?: string;
   configs?: KafkaTopicResponseConfigs;
+  configEntries?: KafkaTopicConfigResponse[];
+  partitions?: KafkaTopicPartitionResponse[];
 }
 
 export interface PageResponseKafkaTopicResponse {

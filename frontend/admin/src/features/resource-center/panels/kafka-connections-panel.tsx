@@ -1,7 +1,7 @@
 'use client';
 
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
-import { Activity, Eye, Pencil, RadioTower, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Activity, Eye, Pencil, RadioTower, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import {
   type KafkaBrokerResponse,
   type KafkaClusterRequest,
@@ -41,6 +41,7 @@ import { toast } from 'sonner';
 
 type KafkaTopicForm = KafkaTopicRequest & { configsJson: string };
 type KafkaManageTab = 'brokers' | 'topics' | 'consumers';
+type KafkaTopicDetailTab = 'overview' | 'partitions' | 'configs';
 
 export function KafkaConnectionsPanel() {
   const clusters = useListKafkaClusters(undefined, { query: { refetchOnMount: 'always' } });
@@ -55,7 +56,7 @@ export function KafkaConnectionsPanel() {
   const [clusterPage, setClusterPage] = useState(1);
   const [clusterPageSize, setClusterPageSize] = useState(10);
   const [topicPage, setTopicPage] = useState(1);
-  const [topicPageSize, setTopicPageSize] = useState(10);
+  const [topicPageSize, setTopicPageSize] = useState(20);
   const [consumerPage, setConsumerPage] = useState(1);
   const [consumerPageSize, setConsumerPageSize] = useState(10);
   const [topicKeyword, setTopicKeyword] = useState('');
@@ -68,6 +69,7 @@ export function KafkaConnectionsPanel() {
   const [pendingDeleteCluster, setPendingDeleteCluster] = useState<KafkaClusterResponse | null>(null);
   const [clusterForm, setClusterForm] = useState<KafkaClusterRequest>(emptyKafkaClusterForm);
   const [topicCreateOpen, setTopicCreateOpen] = useState(false);
+  const [viewingTopic, setViewingTopic] = useState<KafkaTopicResponse | null>(null);
   const [pendingDeleteTopic, setPendingDeleteTopic] = useState<KafkaTopicResponse | null>(null);
   const [topicForm, setTopicForm] = useState<KafkaTopicForm>(emptyKafkaTopicForm(0));
 
@@ -90,19 +92,27 @@ export function KafkaConnectionsPanel() {
   );
   const topics = useListKafkaTopics(
     { clusterId: managingCluster?.id ?? 0 },
-    { query: { enabled: Boolean(managingCluster?.id), refetchOnMount: 'always' } },
+    { query: { enabled: Boolean(managingCluster?.id) && kafkaManageTab === 'topics', refetchOnMount: 'always' } },
   );
   const brokers = useListKafkaBrokers(
     { clusterId: managingCluster?.id ?? 0 },
-    { query: { enabled: Boolean(managingCluster?.id), refetchOnMount: 'always' } },
+    { query: { enabled: Boolean(managingCluster?.id) && kafkaManageTab === 'brokers', refetchOnMount: 'always' } },
   );
   const consumers = useListKafkaConsumers(
     { clusterId: managingCluster?.id ?? 0 },
-    { query: { enabled: Boolean(managingCluster?.id), refetchOnMount: 'always' } },
+    { query: { enabled: Boolean(managingCluster?.id) && kafkaManageTab === 'consumers', refetchOnMount: 'always' } },
   );
   const brokerRows = useMemo(() => brokers.data?.list ?? [], [brokers.data?.list]);
   const topicRows = useMemo(() => topics.data?.list ?? [], [topics.data?.list]);
   const consumerRows = useMemo(() => consumers.data?.list ?? [], [consumers.data?.list]);
+  const currentViewingTopic = useMemo(
+    () => {
+      if (!viewingTopic) return null;
+      if (!topics.data) return viewingTopic;
+      return topicRows.find((topic) => topic.topicName === viewingTopic.topicName) ?? null;
+    },
+    [topicRows, topics.data, viewingTopic],
+  );
   const topicCleanupPolicyOptions = useMemo(() => Array.from(new Set(topicRows.map((topic) => topic.cleanupPolicy).filter((value): value is string => Boolean(value)))).sort(), [topicRows]);
   const filteredTopicRows = useMemo(() => {
     const normalizedKeyword = topicKeyword.trim().toLowerCase();
@@ -241,6 +251,7 @@ export function KafkaConnectionsPanel() {
       toast.success(`Kafka 集群「${pendingDeleteCluster.clusterName}」已删除`);
       if (managingCluster?.id === pendingDeleteCluster.id) {
         setManagingCluster(null);
+        setViewingTopic(null);
       }
       setPendingDeleteCluster(null);
       await clusters.refetch();
@@ -282,6 +293,9 @@ export function KafkaConnectionsPanel() {
     try {
       await deleteTopic.mutateAsync({ topicName: pendingDeleteTopic.topicName, params: { clusterId: managingCluster.id } });
       toast.success(`Kafka Topic「${pendingDeleteTopic.topicName}」已删除`);
+      if (viewingTopic?.topicName === pendingDeleteTopic.topicName) {
+        setViewingTopic(null);
+      }
       setPendingDeleteTopic(null);
       await topics.refetch();
     } catch (error) {
@@ -344,6 +358,7 @@ export function KafkaConnectionsPanel() {
                     )}
                     onClick={() => {
                       setManagingCluster(row);
+                      setViewingTopic(null);
                       setTopicPage(1);
                       setConsumerPage(1);
                       setTopicKeyword('');
@@ -364,6 +379,7 @@ export function KafkaConnectionsPanel() {
                         onClick={(event) => {
                           event.stopPropagation();
                           setManagingCluster(row);
+                          setViewingTopic(null);
                           setTopicPage(1);
                           setConsumerPage(1);
                           setTopicKeyword('');
@@ -435,9 +451,16 @@ export function KafkaConnectionsPanel() {
       <KafkaManageModal
         cluster={managingCluster}
         disabled={saving}
-        onClose={() => setManagingCluster(null)}
+        onClose={() => {
+          setManagingCluster(null);
+          setViewingTopic(null);
+        }}
+        onCloseTopicDetail={() => setViewingTopic(null)}
         onCreateTopic={openCreateTopic}
         onDeleteTopic={setPendingDeleteTopic}
+        onViewTopic={(topic) => {
+          setViewingTopic((current) => current?.topicName === topic.topicName ? null : topic);
+        }}
         activeTab={kafkaManageTab}
         brokerRows={brokerRows}
         brokersFetching={brokers.isFetching}
@@ -461,11 +484,12 @@ export function KafkaConnectionsPanel() {
           setConsumerPageSize(size);
         }}
         onRefresh={() => {
-          void brokers.refetch();
-          void topics.refetch();
-          void consumers.refetch();
+          if (kafkaManageTab === 'brokers') void brokers.refetch();
+          if (kafkaManageTab === 'topics') void topics.refetch();
+          if (kafkaManageTab === 'consumers') void consumers.refetch();
         }}
         onTabChange={setKafkaManageTab}
+        viewingTopic={currentViewingTopic}
         page={currentTopicPage}
         pageCount={topicPageCount}
         pageSize={topicPageSize}
@@ -606,6 +630,7 @@ function KafkaManageModal({
   consumerTotal,
   disabled,
   onClose,
+  onCloseTopicDetail,
   onConsumerKeywordChange,
   onConsumerPageChange,
   onConsumerPageSizeChange,
@@ -615,6 +640,7 @@ function KafkaManageModal({
   onPageSizeChange,
   onRefresh,
   onTabChange,
+  onViewTopic,
   page,
   pageCount,
   pageSize,
@@ -628,6 +654,7 @@ function KafkaManageModal({
   topicsFetching,
   topicsLoaded,
   total,
+  viewingTopic,
 }: {
   activeTab: KafkaManageTab;
   brokerRows: KafkaBrokerResponse[];
@@ -651,6 +678,7 @@ function KafkaManageModal({
   consumerTotal: number;
   disabled?: boolean;
   onClose: () => void;
+  onCloseTopicDetail: () => void;
   onConsumerKeywordChange: (value: string) => void;
   onConsumerPageChange: (page: number) => void;
   onConsumerPageSizeChange: (size: number) => void;
@@ -660,6 +688,7 @@ function KafkaManageModal({
   onPageSizeChange: (size: number) => void;
   onRefresh: () => void;
   onTabChange: (tab: KafkaManageTab) => void;
+  onViewTopic: (topic: KafkaTopicResponse) => void;
   page: number;
   pageCount: number;
   pageSize: number;
@@ -680,7 +709,14 @@ function KafkaManageModal({
   topicsFetching?: boolean;
   topicsLoaded?: boolean;
   total: number;
+  viewingTopic: KafkaTopicResponse | null;
 }) {
+  const activeFetching = activeTab === 'brokers'
+    ? brokersFetching
+    : activeTab === 'topics'
+      ? topicsFetching
+      : consumersFetching;
+
   return (
     <Modal
       bodyClassName="flex min-h-0 flex-col p-0"
@@ -702,9 +738,9 @@ function KafkaManageModal({
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <InfoBlock label="安全协议" value={cluster?.securityProtocol} />
-            <InfoBlock label="Brokers" value={String(brokerRows[0]?.clusterBrokerCount ?? brokerRows.length)} />
-            <InfoBlock label="Topics" value={String(topicSummary.allTotal)} />
-            <InfoBlock label="Consumers" value={String(consumerSummary.allTotal)} />
+            <InfoBlock label="Brokers" value={brokersLoaded ? String(brokerRows[0]?.clusterBrokerCount ?? brokerRows.length) : '-'} />
+            <InfoBlock label="Topics" value={topicsLoaded ? String(topicSummary.allTotal) : '-'} />
+            <InfoBlock label="Consumers" value={consumersLoaded ? String(consumerSummary.allTotal) : '-'} />
           </div>
         </div>
         <div className="flex shrink-0 flex-col gap-3 border-b border-border-subtle px-4 py-2.5 lg:flex-row lg:items-center lg:justify-between">
@@ -738,94 +774,40 @@ function KafkaManageModal({
             </div> : null}
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" className="h-8" disabled={disabled || topicsFetching || brokersFetching || consumersFetching} onClick={onRefresh}>
-              <RefreshCw className={`h-3.5 w-3.5 ${topicsFetching || brokersFetching || consumersFetching ? 'animate-spin' : ''}`} />
+            <Button size="sm" className="h-8" disabled={disabled || activeFetching} onClick={onRefresh}>
+              <RefreshCw className={`h-3.5 w-3.5 ${activeFetching ? 'animate-spin' : ''}`} />
               刷新
             </Button>
             {activeTab === 'topics' ? <Button size="sm" className="h-8" variant="primary" disabled={disabled || !cluster?.id} onClick={onCreateTopic}>创建 Topic</Button> : null}
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className={cn('min-h-0 flex-1', activeTab === 'topics' ? 'overflow-hidden' : 'overflow-y-auto')}>
           {activeTab === 'brokers' ? (
             <KafkaBrokersTable brokersFetching={brokersFetching} brokersLoaded={brokersLoaded} rows={brokerRows} />
-          ) : activeTab === 'topics' ? <div className="grid min-w-0 gap-4 bg-slate-50 p-4">
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-              <TopicStat label="Topics" value={`${topicSummary.filteredTotal} / ${topicSummary.allTotal}`} />
-              <TopicStat label="Business" value={String(topicSummary.filteredTotal - topicSummary.internalTotal)} />
-              <TopicStat label="Internal" value={String(topicSummary.internalTotal)} />
-              <TopicStat label="Partitions" value={String(topicSummary.partitionTotal)} />
-              <TopicStat label="Messages" value={formatNumber(topicSummary.messageTotal)} />
-              <TopicStat label="Size" value={formatBytes(topicSummary.segmentSizeBytes)} />
-            </div>
-            <div className="overflow-hidden border border-border-subtle bg-white">
-              <div className="overflow-x-auto">
-                <div className="min-w-[1180px]">
-                  <div className="sticky top-0 z-10 grid h-10 grid-cols-[minmax(0,1.45fr)_7rem_7rem_10rem_8rem_8rem_10rem_9rem_5rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 text-xs font-semibold text-slate-500">
-                    <span>Topic</span>
-                    <span>Partitions</span>
-                    <span title="Out of sync replicas">Out Of Sync</span>
-                    <span>Replication Factor</span>
-                    <span>Messages</span>
-                    <span>Size</span>
-                    <ColumnFilterHeader
-                      activeValue={cleanupPolicyFilter}
-                      label="Cleanup Policy"
-                      onChange={onCleanupPolicyFilterChange}
-                      options={[
-                        { key: 'all', label: '全部' },
-                        ...cleanupPolicyOptions.map((option) => ({ key: option, label: option })),
-                      ]}
-                    />
-                    <span>Retention</span>
-                    <span className="text-right">Actions</span>
-                  </div>
-                  {topicsFetching && !topicsLoaded ? (
-                    <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">正在读取 Kafka Topic...</div>
-                  ) : rows.length > 0 ? (
-                    rows.map((topic) => (
-                      <div key={topic.topicName} className="grid grid-cols-[minmax(0,1.45fr)_7rem_7rem_10rem_8rem_8rem_10rem_9rem_5rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-xs font-medium transition hover:bg-slate-50">
-                        <span className="min-w-0 break-words font-bold text-slate-900">
-                          {topic.topicName}
-                          {topic.internal ? <span className="ml-2 inline-flex rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-slate-500">Internal</span> : null}
-                        </span>
-                        <span className="text-slate-600">{topic.partitionCount ?? '-'}</span>
-                        <span className={topic.outOfSyncReplicaCount ? 'font-semibold text-red-600' : 'text-slate-600'}>{topic.outOfSyncReplicaCount ?? 0}</span>
-                        <span className="text-slate-600">{topic.replicationFactor ?? '-'}</span>
-                        <span className="text-slate-600">{formatNumber(topic.messageCount)}</span>
-                        <span className="min-w-0 text-slate-600">
-                          <span className="block">{formatBytes(topic.segmentSizeBytes)}</span>
-                          <span className="block text-[10px] font-semibold text-slate-400">{formatSegmentCount(topic.segmentCount)}</span>
-                        </span>
-                        <span className="break-words text-slate-600">{topic.cleanupPolicy ?? '-'}</span>
-                        <span className="break-words text-slate-600">{formatRetention(topic.retentionMs)}</span>
-                        <span className="flex justify-end gap-2">
-                          <ResourceActionButton tone="danger" label="删除" onClick={() => onDeleteTopic(topic)}>
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </ResourceActionButton>
-                        </span>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">当前 Kafka 集群暂无 Topic。</div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div> : <KafkaConsumersTable consumersFetching={consumersFetching} consumersLoaded={consumersLoaded} rows={consumerRows} summary={consumerSummary} />}
+          ) : activeTab === 'topics' ? (
+            <KafkaTopicsMasterDetail
+              cleanupPolicyFilter={cleanupPolicyFilter}
+              cleanupPolicyOptions={cleanupPolicyOptions}
+              disabled={disabled}
+              onCloseDetail={onCloseTopicDetail}
+              onCleanupPolicyFilterChange={onCleanupPolicyFilterChange}
+              onDeleteTopic={onDeleteTopic}
+              onPageChange={onPageChange}
+              onPageSizeChange={onPageSizeChange}
+              onViewTopic={onViewTopic}
+              page={page}
+              pageCount={pageCount}
+              pageSize={pageSize}
+              rows={rows}
+              selectedTopic={viewingTopic}
+              summary={topicSummary}
+              topicsFetching={topicsFetching}
+              topicsLoaded={topicsLoaded}
+              total={total}
+            />
+          ) : <KafkaConsumersTable consumersFetching={consumersFetching} consumersLoaded={consumersLoaded} rows={consumerRows} summary={consumerSummary} />}
         </div>
-        {activeTab === 'topics' ? (
-          <TablePagination
-            disabled={disabled || topicsFetching}
-            end={Math.min(page * pageSize, total)}
-            onPageChange={onPageChange}
-            onPageSizeChange={onPageSizeChange}
-            page={page}
-            pageCount={pageCount}
-            pageSize={pageSize}
-            start={total === 0 ? 0 : (page - 1) * pageSize + 1}
-            total={total}
-          />
-        ) : activeTab === 'consumers' ? (
+        {activeTab === 'consumers' ? (
           <TablePagination
             disabled={disabled || consumersFetching}
             end={Math.min(consumerPage * consumerPageSize, consumerTotal)}
@@ -840,6 +822,320 @@ function KafkaManageModal({
         ) : null}
       </div>
     </Modal>
+  );
+}
+
+function KafkaTopicsMasterDetail({
+  cleanupPolicyFilter,
+  cleanupPolicyOptions,
+  disabled,
+  onCloseDetail,
+  onCleanupPolicyFilterChange,
+  onDeleteTopic,
+  onPageChange,
+  onPageSizeChange,
+  onViewTopic,
+  page,
+  pageCount,
+  pageSize,
+  rows,
+  selectedTopic,
+  summary,
+  topicsFetching,
+  topicsLoaded,
+  total,
+}: {
+  cleanupPolicyFilter: string;
+  cleanupPolicyOptions: string[];
+  disabled?: boolean;
+  onCloseDetail: () => void;
+  onCleanupPolicyFilterChange: (value: string) => void;
+  onDeleteTopic: (topic: KafkaTopicResponse) => void;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (size: number) => void;
+  onViewTopic: (topic: KafkaTopicResponse) => void;
+  page: number;
+  pageCount: number;
+  pageSize: number;
+  rows: KafkaTopicResponse[];
+  selectedTopic: KafkaTopicResponse | null;
+  summary: {
+    allTotal: number;
+    filteredTotal: number;
+    internalTotal: number;
+    partitionTotal: number;
+    segmentSizeBytes: number;
+    messageTotal: number;
+  };
+  topicsFetching?: boolean;
+  topicsLoaded?: boolean;
+  total: number;
+}) {
+  return (
+    <div className={cn(
+      'grid h-full min-h-0 bg-slate-50 p-4',
+      selectedTopic ? 'min-w-[64rem] grid-cols-[minmax(30rem,0.9fr)_minmax(34rem,1.1fr)] gap-4' : 'min-w-[70rem] grid-cols-1',
+    )}>
+      <div className="flex min-w-0 flex-col overflow-hidden border border-border-subtle bg-white">
+        <div className={cn('grid gap-2 border-b border-border-subtle p-3', selectedTopic ? 'grid-cols-3' : 'grid-cols-6')}>
+          <TopicStat label="Topics" value={`${summary.filteredTotal} / ${summary.allTotal}`} />
+          <TopicStat label="Business" value={formatNumber(summary.filteredTotal - summary.internalTotal)} />
+          <TopicStat label="Internal" value={formatNumber(summary.internalTotal)} />
+          <TopicStat label="Partitions" value={formatNumber(summary.partitionTotal)} />
+          <TopicStat label="Messages" value={formatNumber(summary.messageTotal)} />
+          <TopicStat label="Size" value={formatBytes(summary.segmentSizeBytes)} />
+        </div>
+        <div className="min-h-0 flex-1 overflow-auto bg-white">
+          <div className="min-w-[1180px]">
+            <div className="sticky top-0 z-10 grid h-9 grid-cols-[minmax(14rem,1.6fr)_minmax(6rem,0.65fr)_minmax(7rem,0.75fr)_minmax(9rem,1fr)_minmax(7rem,0.75fr)_minmax(8rem,0.9fr)_minmax(9rem,1fr)_minmax(8rem,0.9fr)_5rem] items-center gap-3 border-b border-border-subtle bg-slate-50/95 px-4 text-xs font-semibold text-slate-500">
+              <span>Topic</span>
+              <span>Partitions</span>
+              <span title="Out of sync replicas">Out Of Sync</span>
+              <span>Replication Factor</span>
+              <span>Messages</span>
+              <span>Size</span>
+              <ColumnFilterHeader
+                activeValue={cleanupPolicyFilter}
+                label="Cleanup Policy"
+                onChange={onCleanupPolicyFilterChange}
+                options={[
+                  { key: 'all', label: '全部' },
+                  ...cleanupPolicyOptions.map((option) => ({ key: option, label: option })),
+                ]}
+              />
+              <span>Retention</span>
+              <span className="text-right">Actions</span>
+            </div>
+            {topicsFetching && !topicsLoaded ? (
+              <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">正在读取 Kafka Topic...</div>
+            ) : rows.length > 0 ? rows.map((topic) => {
+              const selected = selectedTopic?.topicName === topic.topicName;
+              return (
+                <div
+                  key={topic.topicName}
+                  className={cn(
+                    'grid h-9 cursor-pointer grid-cols-[minmax(14rem,1.6fr)_minmax(6rem,0.65fr)_minmax(7rem,0.75fr)_minmax(9rem,1fr)_minmax(7rem,0.75fr)_minmax(8rem,0.9fr)_minmax(9rem,1fr)_minmax(8rem,0.9fr)_5rem] items-center gap-3 border-b border-border-subtle px-4 text-xs font-medium transition',
+                    selected ? 'bg-primary/5' : 'hover:bg-slate-50',
+                  )}
+                  onClick={() => onViewTopic(topic)}
+                >
+                  <span className="flex min-w-0 items-center gap-2 font-bold text-slate-900">
+                    <span className="min-w-0 truncate" title={topic.topicName}>{topic.topicName}</span>
+                    {topic.internal ? <span className="shrink-0 border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Internal</span> : null}
+                  </span>
+                  <span className="text-slate-600">{topic.partitionCount ?? '-'}</span>
+                  <span className={topic.outOfSyncReplicaCount ? 'font-semibold text-red-600' : 'text-slate-600'}>{topic.outOfSyncReplicaCount ?? 0}</span>
+                  <span className="text-slate-600">{topic.replicationFactor ?? '-'}</span>
+                  <span className="text-slate-600">{formatNumber(topic.messageCount)}</span>
+                  <span className="truncate text-slate-600" title={formatTopicSize(topic.segmentSizeBytes, topic.segmentCount)}>
+                    {formatTopicSize(topic.segmentSizeBytes, topic.segmentCount)}
+                  </span>
+                  <span className="truncate text-slate-600" title={topic.cleanupPolicy}>{topic.cleanupPolicy ?? '-'}</span>
+                  <span className="truncate text-slate-600" title={topic.retentionMs}>{formatRetention(topic.retentionMs)}</span>
+                  <span className="flex justify-end gap-2">
+                    <ResourceActionButton label={selected ? '关闭详情' : '查看详情'} onClick={(event) => {
+                      event.stopPropagation();
+                      onViewTopic(topic);
+                    }}>
+                      {selected ? <X className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </ResourceActionButton>
+                    <ResourceActionButton tone="danger" label="删除" onClick={(event) => {
+                      event.stopPropagation();
+                      onDeleteTopic(topic);
+                    }}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </ResourceActionButton>
+                  </span>
+                </div>
+              );
+            }) : (
+              <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">当前 Kafka 集群暂无 Topic。</div>
+            )}
+          </div>
+        </div>
+        <TablePagination
+          disabled={disabled || topicsFetching}
+          end={Math.min(page * pageSize, total)}
+          onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
+          page={page}
+          pageCount={pageCount}
+          pageSize={pageSize}
+          start={total === 0 ? 0 : (page - 1) * pageSize + 1}
+          total={total}
+        />
+      </div>
+      {selectedTopic ? (
+        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden border border-border-subtle bg-white">
+          <KafkaTopicDetailContent key={selectedTopic.topicName} onClose={onCloseDetail} topic={selectedTopic} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function KafkaTopicDetailContent({
+  onClose,
+  topic,
+}: {
+  onClose: () => void;
+  topic: KafkaTopicResponse;
+}) {
+  const [activeTab, setActiveTab] = useState<KafkaTopicDetailTab>('overview');
+  const [configKeyword, setConfigKeyword] = useState('');
+  const configEntries = useMemo(
+    () => (topic.configEntries ?? []).filter((entry) => {
+      const keyword = configKeyword.trim().toLowerCase();
+      return !keyword || [entry.name, entry.value, entry.source].join(' ').toLowerCase().includes(keyword);
+    }),
+    [configKeyword, topic.configEntries],
+  );
+  const partitions = topic.partitions ?? [];
+  const healthyPartitions = partitions.filter((partition) =>
+    partition.leader !== undefined
+    && partition.leader !== null
+    && (partition.replicas?.length ?? 0) === (partition.inSyncReplicas?.length ?? 0),
+  ).length;
+  const importantConfigs = (topic.configEntries ?? []).filter((entry) =>
+    ['cleanup.policy', 'retention.ms', 'retention.bytes', 'segment.bytes', 'max.message.bytes', 'min.insync.replicas']
+      .includes(entry.name ?? ''),
+  );
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex shrink-0 flex-col gap-2 border-b border-border-subtle bg-white px-4 py-3 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <h4 className="truncate text-sm font-bold text-slate-900" title={topic.topicName}>{topic.topicName}</h4>
+              {topic.internal ? <span className="shrink-0 border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Internal</span> : null}
+            </div>
+            <div className="mt-1 text-xs font-medium text-slate-400">
+              {topic.partitionCount ?? 0} partitions · replication factor {topic.replicationFactor ?? '-'}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="inline-flex w-fit rounded-lg bg-slate-200/70 p-0.5">
+              {(['overview', 'partitions', 'configs'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  className={cn(
+                    'inline-flex h-8 items-center rounded-md px-3 text-xs font-bold transition',
+                    activeTab === tab ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-800',
+                  )}
+                  onClick={() => setActiveTab(tab)}
+                >
+                  {tab === 'overview' ? 'Overview' : tab === 'partitions' ? 'Partitions' : 'Configs'}
+                </button>
+              ))}
+            </div>
+            <ResourceActionButton label="关闭详情" onClick={onClose}>
+              <X className="h-3.5 w-3.5" />
+            </ResourceActionButton>
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4">
+          {activeTab === 'overview' ? (
+            <div className="grid gap-4">
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+                <TopicStat label="Partitions" value={formatNumber(topic.partitionCount)} />
+                <TopicStat label="Replication Factor" value={formatNumber(topic.replicationFactor)} />
+                <TopicStat label="Messages" value={formatNumber(topic.messageCount)} />
+                <TopicStat label="Size" value={formatBytes(topic.segmentSizeBytes)} />
+                <TopicStat label="Out Of Sync" value={formatNumber(topic.outOfSyncReplicaCount)} />
+                <TopicStat label="Healthy Partitions" value={partitions.length ? `${healthyPartitions} / ${partitions.length}` : '-'} />
+              </div>
+              <div className="overflow-hidden border border-border-subtle bg-white">
+                <div className="border-b border-border-subtle bg-slate-50/70 px-5 py-3 text-xs font-semibold text-slate-500">关键配置</div>
+                <div className="grid md:grid-cols-2">
+                  {importantConfigs.length > 0 ? importantConfigs.map((entry) => (
+                    <div key={entry.name} className="grid min-w-0 grid-cols-[minmax(9rem,0.8fr)_minmax(0,1.2fr)] gap-4 border-b border-border-subtle px-5 py-3 text-xs md:odd:border-r">
+                      <span className="break-all font-semibold text-slate-600">{entry.name}</span>
+                      <span className="break-all text-slate-800">{formatTopicConfigValue(entry.name, entry.value)}</span>
+                    </div>
+                  )) : (
+                    <div className="px-5 py-10 text-center text-sm font-medium text-slate-400 md:col-span-2">暂无可读取的 Topic 配置。</div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : activeTab === 'partitions' ? (
+            <div className="overflow-hidden border border-border-subtle bg-white">
+              <div className="overflow-x-auto">
+                <div className="min-w-[960px]">
+                  <div className="grid h-10 grid-cols-[6rem_6rem_minmax(0,1fr)_minmax(0,1fr)_8rem_8rem_8rem_7rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 text-xs font-semibold text-slate-500">
+                    <span>Partition</span>
+                    <span>Leader</span>
+                    <span>Replicas</span>
+                    <span>ISR</span>
+                    <span>Earliest Offset</span>
+                    <span>Latest Offset</span>
+                    <span>Messages</span>
+                    <span>Status</span>
+                  </div>
+                  {partitions.length > 0 ? partitions.map((partition) => {
+                    const inSync = (partition.replicas?.length ?? 0) === (partition.inSyncReplicas?.length ?? 0);
+                    const online = partition.leader !== undefined && partition.leader !== null;
+                    return (
+                      <div key={partition.partition} className="grid grid-cols-[6rem_6rem_minmax(0,1fr)_minmax(0,1fr)_8rem_8rem_8rem_7rem] items-center gap-4 border-b border-border-subtle px-5 py-3 text-xs font-medium last:border-b-0 hover:bg-slate-50">
+                        <span className="font-bold text-slate-900">{formatNullable(partition.partition)}</span>
+                        <span className={online ? 'text-slate-600' : 'font-semibold text-red-600'}>{formatNullable(partition.leader)}</span>
+                        <span className="break-words text-slate-600">{formatBrokerIds(partition.replicas)}</span>
+                        <span className={inSync ? 'break-words text-slate-600' : 'break-words font-semibold text-red-600'}>{formatBrokerIds(partition.inSyncReplicas)}</span>
+                        <span className="text-slate-600">{formatNumber(partition.earliestOffset)}</span>
+                        <span className="text-slate-600">{formatNumber(partition.latestOffset)}</span>
+                        <span className="text-slate-600">{formatNumber(partition.messageCount)}</span>
+                        <span className={cn('font-semibold', online && inSync ? 'text-emerald-700' : 'text-red-600')}>
+                          {online && inSync ? 'Healthy' : !online ? 'Offline' : 'Out of sync'}
+                        </span>
+                      </div>
+                    );
+                  }) : (
+                    <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">暂无分区元数据。</div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-3">
+              <div className="relative max-w-md">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  value={configKeyword}
+                  onChange={(event) => setConfigKeyword(event.target.value)}
+                  placeholder="搜索配置名称、值或来源"
+                  className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                />
+              </div>
+              <div className="overflow-hidden border border-border-subtle bg-white">
+                <div className="overflow-x-auto">
+                  <div className="min-w-[840px]">
+                    <div className="grid h-10 grid-cols-[minmax(14rem,1fr)_minmax(18rem,1.4fr)_12rem_7rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 text-xs font-semibold text-slate-500">
+                      <span>Name</span>
+                      <span>Value</span>
+                      <span>Source</span>
+                      <span>Read Only</span>
+                    </div>
+                    {configEntries.length > 0 ? configEntries.map((entry) => (
+                      <div key={entry.name} className="grid grid-cols-[minmax(14rem,1fr)_minmax(18rem,1.4fr)_12rem_7rem] items-start gap-4 border-b border-border-subtle px-5 py-3 text-xs font-medium last:border-b-0 hover:bg-slate-50">
+                        <span className="break-all font-semibold text-slate-800">{entry.name}</span>
+                        <span className="break-all font-mono text-slate-600">{entry.value ?? '-'}</span>
+                        <span className="break-words text-slate-500">{formatConfigSource(entry.source)}</span>
+                        <span className="text-slate-600">{entry.readOnly ? 'Yes' : 'No'}</span>
+                      </div>
+                    )) : (
+                      <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">
+                        {(topic.configEntries?.length ?? 0) === 0 ? '暂无可读取的 Topic 配置。' : '没有匹配的配置'}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+    </div>
   );
 }
 
@@ -1101,6 +1397,39 @@ function formatNumber(value?: number) {
 function formatSegmentCount(value?: number) {
   if (value === undefined || value === null) return 'N/A';
   return `${value} segment(s)`;
+}
+
+function formatTopicSize(sizeBytes?: number, segmentCount?: number) {
+  const size = formatBytes(sizeBytes);
+  if (segmentCount === undefined || segmentCount === null) return size;
+  return `${size} · ${segmentCount} segments`;
+}
+
+function formatBrokerIds(values?: number[]) {
+  return values?.length ? values.join(', ') : '-';
+}
+
+function formatConfigSource(source?: string) {
+  if (!source) return '-';
+  const labels: Record<string, string> = {
+    DEFAULT_CONFIG: 'Default',
+    DYNAMIC_BROKER_CONFIG: 'Dynamic broker',
+    DYNAMIC_DEFAULT_BROKER_CONFIG: 'Dynamic broker default',
+    DYNAMIC_TOPIC_CONFIG: 'Dynamic topic',
+    STATIC_BROKER_CONFIG: 'Static broker',
+    UNKNOWN: 'Unknown',
+  };
+  return labels[source] ?? source;
+}
+
+function formatTopicConfigValue(name?: string, value?: string) {
+  if (!value) return '-';
+  if (name === 'retention.ms') return `${value} (${formatRetention(value)})`;
+  if (name === 'retention.bytes' || name === 'segment.bytes' || name === 'max.message.bytes') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? `${value} (${formatBytes(parsed)})` : value;
+  }
+  return value;
 }
 
 function KafkaTopicFormModal({
