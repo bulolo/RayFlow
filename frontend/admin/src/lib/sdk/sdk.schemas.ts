@@ -1559,6 +1559,7 @@ export interface PaimonCatalogDetailResponse {
   warehouse?: string;
   metastoreType?: string;
   options?: string;
+  connectionStatus?: string;
   status?: string;
   description?: string;
   createdAt?: string;

@@ -17710,6 +17710,9 @@
           "options": {
             "type": "string"
           },
+          "connectionStatus": {
+            "type": "string"
+          },
           "status": {
             "type": "string"
           },

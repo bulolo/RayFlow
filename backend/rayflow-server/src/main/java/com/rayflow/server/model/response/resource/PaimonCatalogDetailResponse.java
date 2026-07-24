@@ -18,6 +18,7 @@ public class PaimonCatalogDetailResponse {
     private String warehouse;
     private String metastoreType;
     private String options;
+    private String connectionStatus;
     private String status;
     private String description;
     private LocalDateTime createdAt;
@@ -30,6 +31,7 @@ public class PaimonCatalogDetailResponse {
                 .warehouse(catalog.getWarehouse())
                 .metastoreType(catalog.getMetastoreType())
                 .options(catalog.getOptions())
+                .connectionStatus(catalog.getConnectionStatus())
                 .status(catalog.getStatus())
                 .description(catalog.getDescription())
                 .createdAt(catalog.getCreatedAt())

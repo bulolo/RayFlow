@@ -24,7 +24,7 @@ public class PaimonCatalogRequest {
 
     private String options;
 
-    @Pattern(regexp = "ACTIVE|INACTIVE", message = "Catalog 状态不合法")
+    @Pattern(regexp = "ACTIVE|INACTIVE", message = "Catalog 启用状态不合法")
     private String status = "ACTIVE";
 
     private String description;

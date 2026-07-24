@@ -22,7 +22,7 @@ public class FlussClusterRequest {
     @Size(max = 128, message = "默认数据库名称不能超过 128 字符")
     private String defaultDatabase = "default";
 
-    @Pattern(regexp = "ACTIVE|INACTIVE", message = "Fluss 集群状态不合法")
+    @Pattern(regexp = "ACTIVE|INACTIVE", message = "Fluss 集群启用状态不合法")
     private String status = "ACTIVE";
 
     private String description;
