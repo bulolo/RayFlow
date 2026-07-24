@@ -101,6 +101,7 @@ export function toAtomicJob(job: FlinkJobResponse): AtomicSchedulerJob | null {
 export function toNode(response: SchedulerNodeResponse): WorkflowNode {
   return {
     id: response.nodeKey ?? String(response.id ?? Date.now()),
+    recordId: response.id,
     flinkJobId: response.flinkJobId ?? 0,
     jobName: response.jobName ?? '',
     type: response.jobType === 'JAR' ? 'JAR' : 'SQL',

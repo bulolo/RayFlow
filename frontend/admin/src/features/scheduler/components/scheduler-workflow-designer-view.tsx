@@ -424,7 +424,10 @@ export function WorkflowDesignerView({
                 >
                   <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-start justify-between gap-3 border-b border-border-subtle pb-2 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.executionEnabled ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-200'}`} title={node.id}>{node.executionEnabled ? '节点' : '禁用'}</span>
+                      <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.executionEnabled ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-200'}`} title={`节点标识: ${node.id}`}>{node.executionEnabled ? '节点' : '禁用'}</span>
+                      <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 ring-1 ring-slate-200" title={node.recordId ? '调度节点数据库 ID' : '新节点保存后生成数据库 ID'}>
+                        ID {node.recordId ?? '未保存'}
+                      </span>
                       <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
                     </div>
                     <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.status === 'SUCCESS' ? 'bg-emerald-50 text-emerald-600' : node.status === 'RUNNING' ? 'bg-amber-50 text-amber-600' : node.status === 'FAILED' ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-muted-foreground/70'}`}>
@@ -601,6 +604,7 @@ export function WorkflowDesignerView({
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-xs font-bold text-foreground">{node.jobName}</span>
                           <span className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
+                            <span className="rounded bg-slate-100 px-1 py-0.5 text-slate-500">ID {node.recordId ?? '未保存'}</span>
                             <span className={`rounded px-1 py-0.5 ${node.type === 'SQL' ? 'bg-blue-50 text-blue-600' : 'bg-amber-50 text-amber-600'}`}>{node.type}</span>
                             {!node.executionEnabled ? <span className="rounded bg-amber-50 px-1 py-0.5 text-amber-700">禁用</span> : null}
                             <span className={hasIncomingEdge ? 'text-primary' : 'text-muted-foreground/45'}>入</span>

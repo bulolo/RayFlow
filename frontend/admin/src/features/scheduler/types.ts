@@ -39,6 +39,7 @@ export type WorkflowSortOrder = 'asc' | 'desc';
 
 export interface WorkflowNode {
   id: string;
+  recordId?: number;
   flinkJobId: number;
   jobName: string;
   jobDescription?: string;
