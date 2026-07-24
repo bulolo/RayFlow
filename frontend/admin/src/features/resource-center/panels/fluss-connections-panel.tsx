@@ -271,7 +271,7 @@ export function FlussConnectionsPanel() {
           </div>
           <div className="overflow-hidden">
             <div className="w-full">
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.55fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_11rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.55fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_11rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
                 <span>名称</span>
                 <span>Bootstrap</span>
                 <span>默认库</span>
@@ -290,7 +290,7 @@ export function FlussConnectionsPanel() {
                         setTopicPage(1);
                       }}
                       className={cn(
-                        'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.55fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_11rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
+                        'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.55fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_11rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-left text-sm transition-colors',
                         selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                       )}
                     >
@@ -345,7 +345,7 @@ export function FlussConnectionsPanel() {
                   );
                 })
               ) : (
-                <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">
+                <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">
                   {clusterRows.length === 0 ? '暂无 Fluss 集群，请添加真实连接。' : '没有匹配的集群'}
                 </div>
               )}
@@ -508,7 +508,7 @@ function FlussManageModal({
             <div className="overflow-hidden border border-border-subtle bg-white">
               <div className="overflow-x-auto">
                 <div className="min-w-[900px]">
-                  <div className="sticky top-0 z-10 grid h-10 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7rem_7rem_9rem_7rem] items-center gap-3 border-b border-border-subtle bg-slate-50 px-4 text-xs font-bold text-muted-foreground">
+                  <div className="sticky top-0 z-10 grid h-10 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7rem_7rem_9rem_7rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 text-xs font-semibold text-slate-500">
                     <span>Topic</span>
                     <span>Namespace</span>
                     <span>Bucket</span>
@@ -517,10 +517,10 @@ function FlussManageModal({
                     <span className="text-right">操作</span>
                   </div>
                   {topicsFetching && !topicsLoaded ? (
-                    <div className="px-4 py-10 text-center text-sm font-medium text-muted-foreground">正在读取 Fluss Topic...</div>
+                    <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">正在读取 Fluss Topic...</div>
                   ) : rows.length > 0 ? (
                     rows.map((topic) => (
-                      <div key={topic.id} className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7rem_7rem_9rem_7rem] items-start gap-3 border-b border-border-subtle px-4 py-3 text-sm">
+                      <div key={topic.id} className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7rem_7rem_9rem_7rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm">
                         <span className="min-w-0 break-words font-bold text-slate-900">{topic.topicName}</span>
                         <span className="min-w-0 break-words text-slate-600">{topic.namespaceName}</span>
                         <span className="text-slate-600">{topic.bucketCount}</span>
@@ -537,7 +537,7 @@ function FlussManageModal({
                       </div>
                     ))
                   ) : (
-                    <div className="px-4 py-10 text-center text-sm font-medium text-muted-foreground">当前 Fluss 集群暂无 Topic。</div>
+                    <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">当前 Fluss 集群暂无 Topic。</div>
                   )}
                 </div>
               </div>

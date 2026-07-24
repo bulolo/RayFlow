@@ -324,7 +324,7 @@ export function KafkaConnectionsPanel() {
         </div>
         <div className="overflow-hidden">
           <div className="w-full">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.55fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_11rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.55fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_11rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
               <span>名称</span>
               <span>Bootstrap</span>
               <span>安全协议</span>
@@ -339,7 +339,7 @@ export function KafkaConnectionsPanel() {
                   <div
                     key={row.id}
                     className={cn(
-                      'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.55fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_11rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
+                      'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.55fr)_minmax(0,0.45fr)_minmax(0,0.45fr)_11rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-left text-sm transition-colors',
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                     )}
                     onClick={() => {
@@ -408,7 +408,7 @@ export function KafkaConnectionsPanel() {
                 );
               })
             ) : (
-              <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">
+              <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">
                 {clusterRows.length === 0 ? '暂无 Kafka 集群，请添加真实连接。' : '没有匹配的集群'}
               </div>
             )}
@@ -760,7 +760,7 @@ function KafkaManageModal({
             <div className="overflow-hidden border border-border-subtle bg-white">
               <div className="overflow-x-auto">
                 <div className="min-w-[1180px]">
-                  <div className="sticky top-0 z-10 grid h-10 grid-cols-[minmax(0,1.45fr)_7rem_7rem_10rem_8rem_8rem_10rem_9rem_5rem] items-center gap-3 border-b border-border-subtle bg-slate-50 px-4 text-xs font-bold text-muted-foreground">
+                  <div className="sticky top-0 z-10 grid h-10 grid-cols-[minmax(0,1.45fr)_7rem_7rem_10rem_8rem_8rem_10rem_9rem_5rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 text-xs font-semibold text-slate-500">
                     <span>Topic</span>
                     <span>Partitions</span>
                     <span title="Out of sync replicas">Out Of Sync</span>
@@ -780,10 +780,10 @@ function KafkaManageModal({
                     <span className="text-right">Actions</span>
                   </div>
                   {topicsFetching && !topicsLoaded ? (
-                    <div className="px-4 py-10 text-center text-sm font-medium text-muted-foreground">正在读取 Kafka Topic...</div>
+                    <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">正在读取 Kafka Topic...</div>
                   ) : rows.length > 0 ? (
                     rows.map((topic) => (
-                      <div key={topic.topicName} className="grid grid-cols-[minmax(0,1.45fr)_7rem_7rem_10rem_8rem_8rem_10rem_9rem_5rem] items-start gap-3 border-b border-border-subtle px-4 py-3 text-xs font-medium transition hover:bg-slate-50">
+                      <div key={topic.topicName} className="grid grid-cols-[minmax(0,1.45fr)_7rem_7rem_10rem_8rem_8rem_10rem_9rem_5rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-xs font-medium transition hover:bg-slate-50">
                         <span className="min-w-0 break-words font-bold text-slate-900">
                           {topic.topicName}
                           {topic.internal ? <span className="ml-2 inline-flex rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-slate-500">Internal</span> : null}
@@ -806,7 +806,7 @@ function KafkaManageModal({
                       </div>
                     ))
                   ) : (
-                    <div className="px-4 py-10 text-center text-sm font-medium text-muted-foreground">当前 Kafka 集群暂无 Topic。</div>
+                    <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">当前 Kafka 集群暂无 Topic。</div>
                   )}
                 </div>
               </div>
@@ -869,7 +869,7 @@ function KafkaBrokersTable({ brokersFetching, brokersLoaded, rows }: { brokersFe
       <div className="overflow-hidden border border-border-subtle bg-white">
         <div className="overflow-x-auto">
           <div className="min-w-[1120px]">
-            <div className="sticky top-0 z-10 grid h-10 grid-cols-8 items-center gap-3 border-b border-border-subtle bg-slate-50 px-4 text-xs font-bold text-muted-foreground">
+            <div className="sticky top-0 z-10 grid h-10 grid-cols-8 items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 text-xs font-semibold text-slate-500">
               <span>Broker ID</span>
               <span>Disk Usage</span>
               <span>Partitions Skew</span>
@@ -880,10 +880,10 @@ function KafkaBrokersTable({ brokersFetching, brokersLoaded, rows }: { brokersFe
               <span>Host</span>
             </div>
             {brokersFetching && !brokersLoaded ? (
-              <div className="px-4 py-10 text-center text-sm font-medium text-muted-foreground">正在读取 Kafka Brokers...</div>
+              <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">正在读取 Kafka Brokers...</div>
             ) : rows.length > 0 ? (
               rows.map((broker) => (
-                <div key={broker.brokerId} className="grid grid-cols-8 items-start gap-3 border-b border-border-subtle px-4 py-3 text-xs font-medium transition hover:bg-slate-50">
+                <div key={broker.brokerId} className="grid grid-cols-8 items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-xs font-medium transition hover:bg-slate-50">
                   <span className="min-w-0 font-bold text-slate-900">
                     {broker.brokerId}
                     {broker.controller ? <span className="ml-1 rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">Controller</span> : null}
@@ -901,7 +901,7 @@ function KafkaBrokersTable({ brokersFetching, brokersLoaded, rows }: { brokersFe
                 </div>
               ))
             ) : (
-              <div className="px-4 py-10 text-center text-sm font-medium text-muted-foreground">当前 Kafka 集群暂无 Broker 信息。</div>
+              <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">当前 Kafka 集群暂无 Broker 信息。</div>
             )}
           </div>
         </div>
@@ -938,7 +938,7 @@ function KafkaConsumersTable({
       <div className="overflow-hidden border border-border-subtle bg-white">
         <div className="overflow-x-auto">
           <div className="min-w-[920px]">
-            <div className="sticky top-0 z-10 grid h-10 grid-cols-[minmax(0,1.5fr)_8rem_8rem_9rem_9rem_9rem] items-center gap-3 border-b border-border-subtle bg-slate-50 px-4 text-xs font-bold text-muted-foreground">
+            <div className="sticky top-0 z-10 grid h-10 grid-cols-[minmax(0,1.5fr)_8rem_8rem_9rem_9rem_9rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 text-xs font-semibold text-slate-500">
               <span>Group ID</span>
               <span>Num Of Members</span>
               <span>Num Of Topics</span>
@@ -947,10 +947,10 @@ function KafkaConsumersTable({
               <span>State</span>
             </div>
             {consumersFetching && !consumersLoaded ? (
-              <div className="px-4 py-10 text-center text-sm font-medium text-muted-foreground">正在读取 Kafka Consumers...</div>
+              <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">正在读取 Kafka Consumers...</div>
             ) : rows.length > 0 ? (
               rows.map((consumer) => (
-                <div key={consumer.groupId} className="grid grid-cols-[minmax(0,1.5fr)_8rem_8rem_9rem_9rem_9rem] items-start gap-3 border-b border-border-subtle px-4 py-3 text-xs font-medium transition hover:bg-slate-50">
+                <div key={consumer.groupId} className="grid grid-cols-[minmax(0,1.5fr)_8rem_8rem_9rem_9rem_9rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-xs font-medium transition hover:bg-slate-50">
                   <span className="min-w-0 break-words font-bold text-slate-900">{consumer.groupId}</span>
                   <span className="text-slate-600">{consumer.memberCount ?? 0}</span>
                   <span className="text-slate-600">{consumer.topicCount ?? 0}</span>
@@ -960,7 +960,7 @@ function KafkaConsumersTable({
                 </div>
               ))
             ) : (
-              <div className="px-4 py-10 text-center text-sm font-medium text-muted-foreground">当前 Kafka 集群暂无 Consumer Group。</div>
+              <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">当前 Kafka 集群暂无 Consumer Group。</div>
             )}
           </div>
         </div>

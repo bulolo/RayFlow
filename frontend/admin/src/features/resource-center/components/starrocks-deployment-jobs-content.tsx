@@ -245,7 +245,7 @@ export function StarRocksDeploymentJobsPanel({
       </div>
       <div className="min-h-0 overflow-x-auto">
         <div className="min-w-[1120px]">
-          <div className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_14rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+          <div className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_14rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
             <span>作业</span>
             <ColumnFilterHeader
               activeValue={groupFilter}
@@ -264,7 +264,7 @@ export function StarRocksDeploymentJobsPanel({
             <span className="text-right">操作</span>
           </div>
           {jobsLoading ? (
-            <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">正在加载 StarRocks 部署作业...</div>
+            <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">正在加载 StarRocks 部署作业...</div>
           ) : filteredRows.length ? filteredRows.map((row) => {
             const deployments = contextConnectionId ? starRocksDeploymentsForConnection(row, contextConnectionId) : (row.deployments ?? []);
             const hasDeployableConnection = deployableStarRocksConnections(row, connections).length > 0;
@@ -272,7 +272,7 @@ export function StarRocksDeploymentJobsPanel({
               ? activeStarRocksDeploymentsForConnection(row, contextConnectionId).length > 0
               : activeStarRocksDeployments(row).length > 0;
             return (
-              <div key={row.id ?? row.jobName} className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_14rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50">
+              <div key={row.id ?? row.jobName} className="grid grid-cols-[minmax(16rem,1.5fr)_6rem_6.5rem_7rem_6rem_minmax(12rem,1fr)_8rem_14rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50">
                 <div className="min-w-0">
                   <div className="break-words font-bold text-slate-900" title={row.jobName}>{row.jobName}</div>
                   <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description || sqlPreview(row.sqlContent)}>{row.description || sqlPreview(row.sqlContent)}</div>
@@ -294,7 +294,7 @@ export function StarRocksDeploymentJobsPanel({
               </div>
             );
           }) : (
-            <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">
+            <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">
               {rows.length === 0 ? '暂无 StarRocks 部署作业。' : '没有匹配的部署作业'}
             </div>
           )}

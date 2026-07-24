@@ -487,7 +487,7 @@ export function DebeziumConnectorsPanel() {
           </div>
           <div className="overflow-hidden">
             <div className="w-full">
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_minmax(0,0.7fr)_12rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_minmax(0,0.7fr)_12rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
                 <span>名称</span>
                 <span>Kafka Connect 地址</span>
                 <span className="text-right">连接状态</span>
@@ -497,7 +497,7 @@ export function DebeziumConnectorsPanel() {
               </div>
               {paginatedConnectors.length ? (
                 paginatedConnectors.map((row) => (
-                  <div key={row.id} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_minmax(0,0.7fr)_12rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50" onClick={() => setViewingRemoteConnector(row)}>
+                  <div key={row.id} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_minmax(0,0.7fr)_12rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50" onClick={() => setViewingRemoteConnector(row)}>
                     <div className="min-w-0">
                       <div className="break-words font-bold text-slate-900" title={row.connectorName}>{row.connectorName}</div>
                       {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description}>{row.description}</div> : null}

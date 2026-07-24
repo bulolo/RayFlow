@@ -313,7 +313,7 @@ function FlinkRuntimeContent({
         </div>
         <div className="overflow-hidden">
           <div className="w-full">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_10rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_10rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
               <span>名称</span>
               <span>类型</span>
               <span>模式</span>
@@ -331,7 +331,7 @@ function FlinkRuntimeContent({
                     key={runtime.id}
                     onClick={() => setSelectedId(runtime.id ?? null)}
                     className={cn(
-                      'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_10rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-left text-sm transition-colors',
+                      'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_10rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-left text-sm transition-colors',
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                     )}
                   >
@@ -396,7 +396,7 @@ function FlinkRuntimeContent({
                 );
               })
             ) : (
-              <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">
+              <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">
                 {runtimes.length === 0 ? '暂无 Flink 运行时，请添加真实运行时连接。' : '没有匹配的 Flink 运行时'}
               </div>
             )}

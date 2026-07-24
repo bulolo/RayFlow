@@ -76,7 +76,7 @@ export function SearchInput({ onChange, placeholder, value }: { onChange: (value
 }
 
 export function EmptyRow({ message }: { message: string }) {
-  return <div className="border-t border-border-subtle px-4 py-10 text-center text-sm font-medium text-muted-foreground">{message}</div>;
+  return <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">{message}</div>;
 }
 
 function DebeziumDeploymentJobsPanel({
@@ -144,7 +144,7 @@ function DebeziumDeploymentJobsPanel({
       </div>
       <div className="overflow-x-auto">
         <div className="min-w-[1200px]">
-          <div className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_minmax(16rem,1.1fr)_8rem_6rem_9rem_18rem] gap-3 bg-slate-50 px-4 py-2.5 text-xs font-bold text-muted-foreground">
+          <div className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_minmax(16rem,1.1fr)_8rem_6rem_9rem_18rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
             <span>作业名称</span>
             <span>连接器类型</span>
             <span>当前连接部署</span>
@@ -159,7 +159,7 @@ function DebeziumDeploymentJobsPanel({
             const hasDeployableConnector = connectorId ? deployableConnectors(row, connectorRows).some((item) => item.id === connectorId) : deployableConnectors(row, connectorRows).length > 0;
             const deployDisabledReason = row.status === 'INACTIVE' ? '作业已停用' : hasDeployableConnector ? '部署到当前连接器' : '已部署到当前连接器';
             return (
-              <div key={row.id} className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_minmax(16rem,1.1fr)_8rem_6rem_9rem_18rem] items-start gap-3 border-t border-border-subtle px-4 py-3 text-sm transition hover:bg-slate-50">
+              <div key={row.id} className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_minmax(16rem,1.1fr)_8rem_6rem_9rem_18rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50">
                 <div className="min-w-0">
                   <div className="break-words font-bold text-slate-900" title={row.jobName}>{row.jobName}</div>
                   {row.description ? <div className="mt-1 break-words text-xs font-medium text-slate-400" title={row.description}>{row.description}</div> : null}
@@ -546,13 +546,13 @@ export function SourceCdcDetailsModal({ job, onClose }: { job: DebeziumCdcJob | 
           <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{detail[0].error}</div>
         ) : (
           <div className="overflow-hidden rounded-lg border border-border-subtle">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem] bg-slate-50 px-3 py-2 text-xs font-bold text-muted-foreground">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
               <span>Schema</span>
               <span>源表</span>
               <span>CDC 状态</span>
             </div>
             {detail.map((row, index) => (
-              <div key={`${row.schema ?? '-'}-${row.table ?? '-'}-${index}`} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem] border-t border-border-subtle px-3 py-2 text-sm">
+              <div key={`${row.schema ?? '-'}-${row.table ?? '-'}-${index}`} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem] items-center gap-4 border-b border-border-subtle px-5 py-3 text-sm last:border-b-0">
                 <span className="min-w-0 break-words font-semibold text-slate-700">{row.schema ?? '-'}</span>
                 <span className="min-w-0 break-words text-slate-600">{row.table ?? '-'}</span>
                 <span className={row.cdc ? 'font-bold text-emerald-600' : 'font-bold text-red-600'}>{row.cdc ? '已开启' : '未开启'}</span>
