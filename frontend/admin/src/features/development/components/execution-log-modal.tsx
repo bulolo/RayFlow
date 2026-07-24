@@ -14,6 +14,7 @@ import {
   parseExecutionRuntimeSummary,
 } from '@/features/development/lib/job-executions';
 import { statusTone } from '@/shared/ui/status-tone';
+import { FlinkJobIdLink } from '@/features/development/components/flink-job-id-link';
 
 type ExecutionLogTab = 'overview' | 'flink' | 'rayflow';
 
@@ -114,7 +115,7 @@ export function ExecutionLogModal({
           <div className="min-w-0 rounded-md bg-white px-3 py-2">
             <div className="text-[10px] font-bold uppercase text-muted-foreground">Flink Job ID</div>
             <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700" title={row?.flinkJobId || '-'}>
-              {row?.flinkJobId || '-'}
+              <FlinkJobIdLink jobId={job?.id} flinkJobId={row?.flinkJobId} status={row?.status} />
             </div>
           </div>
           {row?.k8sDeploymentName ? (

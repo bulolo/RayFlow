@@ -15,6 +15,7 @@ import { statusTone } from '@/shared/ui/status-tone';
 import { K8sDiagnosticsModal } from '@/features/development/components/k8s-diagnostics-modal';
 import { ExecutionLogModal } from '@/features/development/components/execution-log-modal';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
+import { FlinkJobIdLink } from '@/features/development/components/flink-job-id-link';
 import { formatActorName, formatDateTime } from './shared';
 
 export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
@@ -106,7 +107,7 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
                   <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2 sm:col-span-2">
                     <div className="text-[10px] font-bold uppercase text-muted-foreground">Flink Job ID</div>
                     <div className="mt-1 break-all font-mono text-[11px] font-semibold leading-5 text-slate-700" title={row.flinkJobId || '-'}>
-                      {row.flinkJobId || '-'}
+                      <FlinkJobIdLink jobId={job.id} flinkJobId={row.flinkJobId} status={row.status} />
                     </div>
                   </div>
                   {row.k8sDeploymentName ? (

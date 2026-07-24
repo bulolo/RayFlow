@@ -8,7 +8,7 @@ import {
   useListFlinkSavepoints,
 } from '@/shared/api';
 import { Button } from '@/components/ui';
-import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
+import { FlinkJobIdLink } from '@/features/development/components/flink-job-id-link';
 import { getJobStatusMeta, Badge, InfoRow } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
@@ -52,17 +52,7 @@ export function SavepointsPanel({
   const latestFailed = checkpointLatest?.failed as Record<string, unknown> | undefined;
   const latestRestored = checkpointLatest?.restored as Record<string, unknown> | undefined;
   const checkpointHistory = checkpoints.data?.history ?? [];
-  const flinkJobIdNode = job?.flinkJobId ? (
-    job.id ? (
-      <a href={getFlinkUiUrl(clusterAddress || '', job)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
-        {job.flinkJobId}
-      </a>
-    ) : (
-      job.flinkJobId
-    )
-  ) : (
-    '-'
-  );
+  const flinkJobIdNode = <FlinkJobIdLink address={clusterAddress} job={job} />;
 
   return (
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">

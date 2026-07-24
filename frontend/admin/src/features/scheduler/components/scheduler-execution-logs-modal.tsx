@@ -2,6 +2,7 @@
 
 import { RefreshCw, Terminal } from 'lucide-react';
 import { Button, Modal, Badge } from '@/components/ui';
+import { FlinkJobIdLink } from '@/features/development/components/flink-job-id-link';
 import { executionStatusTone, schedulerStatusLabel } from '@/features/scheduler/status';
 import type { Workflow } from '@/features/scheduler/types';
 import { formatBackendUtcDateTime, formatBackendUtcDuration } from '@/lib/date';
@@ -146,6 +147,9 @@ export function SchedulerExecutionLogsModal({
                         </div>
                         <div className="mt-2 text-xs font-medium text-slate-500">
                           重试：{node.retryIndex ?? 0} | 耗时：{formatBackendUtcDuration(node.startedAt, node.finishedAt)}
+                        </div>
+                        <div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-500" title={node.flinkRuntimeJobId || '-'}>
+                          Flink Job ID：<FlinkJobIdLink jobId={node.flinkJobId} flinkJobId={node.flinkRuntimeJobId} status={node.status} />
                         </div>
                         {node.message ? <div className="mt-1 truncate text-xs text-slate-400" title={node.message}>{node.message}</div> : null}
                       </div>

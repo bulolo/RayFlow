@@ -3,23 +3,13 @@
 import type { FlinkJobResponse } from '@/shared/api';
 import { Badge } from '@/features/development/components/job-editor-shared';
 import { getJobStatusMeta, InfoRow } from '@/features/development/components/job-editor-shared';
-import { getFlinkUiUrl } from '@/features/development/lib/flink-ui';
+import { FlinkJobIdLink } from '@/features/development/components/flink-job-id-link';
 import { executionModeLabel, submitTypeLabel } from '@/shared/domain/job-labels';
 import { statusTone } from '@/shared/ui/status-tone';
 
 export function JobInfoPanel({ job, clusterAddress }: { job: FlinkJobResponse | null; clusterAddress?: string }) {
   const statusMeta = getJobStatusMeta(job?.status);
-  const flinkJobIdNode = job?.flinkJobId ? (
-    job.id ? (
-      <a href={getFlinkUiUrl(clusterAddress || '', job)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
-        {job.flinkJobId}
-      </a>
-    ) : (
-      job.flinkJobId
-    )
-  ) : (
-    '-'
-  );
+  const flinkJobIdNode = <FlinkJobIdLink address={clusterAddress} job={job} />;
 
   return (
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
