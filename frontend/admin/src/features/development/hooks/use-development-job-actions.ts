@@ -319,10 +319,10 @@ export function useDevelopmentJobActions({
   async function handleBatchPublishJobs(rows: ExtendedFlinkJob[]) {
     const publishable = rows.filter(
       (job): job is ExtendedFlinkJob & { id: number } =>
-        Boolean(job.id) && job.status !== 'RUNNING' && job.publishStatus !== 'PUBLISHED',
+        Boolean(job.id),
     );
     if (!publishable.length) {
-      toast.info('没有需要发布的作业');
+      toast.info('没有可发布的作业');
       return;
     }
     const jobIds = publishable.map((job) => job.id);
