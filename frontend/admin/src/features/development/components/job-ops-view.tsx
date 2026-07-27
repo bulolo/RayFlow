@@ -176,8 +176,8 @@ export function JobOpsView({
   const selectableIdSet = useMemo(() => new Set(selectableIds), [selectableIds]);
   const allCurrentPageSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedJobIdSet.has(id));
   const selectedRunningJobs = useMemo(() => selectedJobs.filter((job) => job.status === 'RUNNING'), [selectedJobs]);
-  const selectedPublishableJobs = useMemo(
-    () => selectedJobs.filter((job) => job.id && job.status !== 'RUNNING' && job.publishStatus !== 'PUBLISHED'),
+  const selectedPublishTargetJobs = useMemo(
+    () => selectedJobs.filter((job) => job.id),
     [selectedJobs],
   );
   const selectedRunnableJobs = useMemo(
@@ -704,7 +704,7 @@ export function JobOpsView({
               size="sm"
               variant="ghost"
               className="h-8 px-2.5 text-violet-700 hover:bg-violet-50 hover:text-violet-800 disabled:text-slate-300"
-              disabled={loading || !selectedPublishableJobs.length}
+              disabled={loading || !selectedPublishTargetJobs.length}
               onClick={() => onBatchPublish(selectedJobs)}
             >
               <Rocket className="h-3.5 w-3.5" />
