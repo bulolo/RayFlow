@@ -61,6 +61,11 @@ spec:
             - configMapRef:
                 name: {{ include "rayflow.fullname" . }}-config
           env:
+            - name: RAYFLOW_LICENSE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rayflow.secretName" . }}
+                  key: RAYFLOW_LICENSE_KEY
             - name: RAYFLOW_JWT_SECRET
               valueFrom:
                 secretKeyRef:

@@ -3,19 +3,12 @@ package com.rayflow.server.service;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowCoreProperties;
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import java.nio.charset.StandardCharsets;
-import java.security.KeyFactory;
-import java.security.PublicKey;
-import java.security.interfaces.RSAPublicKey;
-import java.security.spec.X509EncodedKeySpec;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.Date;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -27,12 +20,19 @@ public class EditionService {
     public static final String ENTERPRISE = "enterprise";
 
     private static final Set<String> SUPPORTED_EDITIONS = Set.of(COMMUNITY, ENTERPRISE);
-    private static final String LICENSE_PUBLIC_KEY_RESOURCE = "/ee/license-public.pem";
 
     private final RayflowCoreProperties coreProperties;
+    private final InstallationIdentityService installationIdentityService;
+    private final PulseAgentClient pulseAgentClient;
 
-    public EditionService(RayflowCoreProperties coreProperties) {
+    @Autowired
+    public EditionService(
+            RayflowCoreProperties coreProperties,
+            InstallationIdentityService installationIdentityService,
+            PulseAgentClient pulseAgentClient) {
         this.coreProperties = coreProperties;
+        this.installationIdentityService = installationIdentityService;
+        this.pulseAgentClient = pulseAgentClient;
     }
 
     public String edition() {
@@ -58,66 +58,25 @@ public class EditionService {
             return null;
         }
         try {
-            PublicKey verificationKey = loadLicensePublicKey();
-            Claims claims = Jwts.parser()
-                    .verifyWith((RSAPublicKey) verificationKey)
-                    .build()
-                    .parseSignedClaims(coreProperties.licenseKey())
-                    .getPayload();
-            if (!ENTERPRISE.equals(normalize(claims.get("edition", String.class)))) {
+            PulseAgentClient.LicenseSnapshot snapshot = pulseAgentClient.evaluate(
+                    "rayflow",
+                    edition(),
+                    coreProperties.licenseKey(),
+                    installationIdentityService.getInstallationId(),
+                    Duration.ofSeconds(10));
+            if (!Boolean.TRUE.equals(snapshot.isLicensed())) {
                 return null;
             }
-            Date expiration = claims.getExpiration();
-            if (expiration == null || !expiration.toInstant().isAfter(Instant.now())) {
+            if (StringUtils.hasText(snapshot.expiresAt())
+                    && !Instant.parse(snapshot.expiresAt()).isAfter(Instant.now())) {
                 return null;
             }
-            List<String> features = parseFeatures(claims.get("features"));
             return new LicenseInfo(
-                    claims.get("customer", String.class),
-                    features,
-                    expiration.toInstant().toString());
-        } catch (RuntimeException ex) {
+                    snapshot.customer(),
+                    snapshot.featureKeys() == null ? List.of() : snapshot.featureKeys(),
+                    snapshot.expiresAt());
+        } catch (Exception ex) {
             return null;
-        }
-    }
-
-    private static List<String> parseFeatures(Object featuresClaim) {
-        if (!(featuresClaim instanceof List<?> featuresNode)) {
-            return List.of();
-        }
-        return featuresNode.stream()
-                .filter(String.class::isInstance)
-                .map(String.class::cast)
-                .filter(StringUtils::hasText)
-                .toList();
-    }
-
-    private static PublicKey loadLicensePublicKey() {
-        try (var input = EditionService.class.getResourceAsStream(LICENSE_PUBLIC_KEY_RESOURCE)) {
-            if (input == null) {
-                throw new IllegalStateException("License public key resource not found");
-            }
-            return parsePublicKey(new String(input.readAllBytes(), StandardCharsets.UTF_8));
-        } catch (Exception ex) {
-            throw new IllegalStateException("Unable to load license public key", ex);
-        }
-    }
-
-    private static PublicKey parsePublicKey(String pem) {
-        try {
-            String encoded = pem
-                    .replace("-----BEGIN PUBLIC KEY-----", "")
-                    .replace("-----END PUBLIC KEY-----", "")
-                    .replaceAll("\\s", "");
-            byte[] keyBytes = Base64.getDecoder().decode(encoded);
-            PublicKey publicKey = KeyFactory.getInstance("RSA")
-                    .generatePublic(new X509EncodedKeySpec(keyBytes));
-            if (!(publicKey instanceof RSAPublicKey)) {
-                throw new IllegalStateException("License public key is not RSA");
-            }
-            return publicKey;
-        } catch (Exception ex) {
-            throw new IllegalStateException("Unable to parse license public key", ex);
         }
     }
 

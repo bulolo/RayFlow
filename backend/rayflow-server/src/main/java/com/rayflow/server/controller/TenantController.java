@@ -9,6 +9,7 @@ import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.security.RequirePlatformAdmin;
+import com.rayflow.server.security.RequireLicenseFeature;
 import com.rayflow.server.service.TenantAccessService;
 import com.rayflow.server.service.TenantService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -56,6 +57,7 @@ public class TenantController {
     @Operation(summary = "获取平台工作空间列表", operationId = "listPlatformTenants")
     @GetMapping("/api/platform/tenants")
     @RequirePlatformAdmin
+    @RequireLicenseFeature("multi_tenant_admin")
     public R<PageResponse<TenantResponse>> listPlatformTenants(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
@@ -76,6 +78,7 @@ public class TenantController {
     @Operation(summary = "开通平台工作空间", operationId = "createPlatformTenant")
     @PostMapping("/api/platform/tenants")
     @RequirePlatformAdmin
+    @RequireLicenseFeature("multi_tenant_admin")
     public R<TenantResponse> createPlatformTenant(@Valid @RequestBody TenantRequest request) {
         User user = tenantAccessService.requireCurrentUser();
         Tenant tenant = tenantService.createTenant(request, user.getId());
@@ -86,6 +89,7 @@ public class TenantController {
     @Operation(summary = "更新平台工作空间", operationId = "updatePlatformTenant")
     @PutMapping("/api/platform/tenants/{id}")
     @RequirePlatformAdmin
+    @RequireLicenseFeature("multi_tenant_admin")
     public R<TenantResponse> updatePlatformTenant(@PathVariable Long id, @Valid @RequestBody TenantRequest request) {
         return R.ok(TenantResponse.from(tenantService.updateTenant(id, request)));
     }
@@ -94,6 +98,7 @@ public class TenantController {
     @Operation(summary = "删除平台工作空间", operationId = "deletePlatformTenant")
     @DeleteMapping("/api/platform/tenants/{id}")
     @RequirePlatformAdmin
+    @RequireLicenseFeature("multi_tenant_admin")
     public R<Void> deletePlatformTenant(@PathVariable Long id) {
         tenantService.deleteTenant(id);
         return R.ok();

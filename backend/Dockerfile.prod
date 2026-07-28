@@ -8,6 +8,7 @@ RUN mkdir -p /workspace/layers \
 
 FROM bellsoft/liberica-openjre-alpine:17
 WORKDIR /app
+RUN mkdir -p /run/pulse /opt/pulse/bin
 COPY --from=build /workspace/layers/dependencies/ ./
 COPY --from=build /workspace/layers/spring-boot-loader/ ./
 COPY --from=build /workspace/layers/snapshot-dependencies/ ./

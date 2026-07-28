@@ -35,6 +35,10 @@ http://localhost:8080
 
 ## 生产建议
 
+企业版还必须设置 `edition=enterprise`、`licenseKey=<Pulse signed_token>`，并先在 Pulse
+导出该产品的加密备份。许可证私钥不进入 RayFlow 或 Helm Secret；Backend 镜像内置
+`pulse-agent`，无需额外部署 sidecar 或配置 agent 路径。
+
 生产环境建议至少覆盖以下配置：
 
 ```bash

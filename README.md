@@ -73,8 +73,8 @@ RayFlow 是为这个范式而生的控制层。
 - **开发运维闭环**：完成 SQL/JAR 作业开发、变量管理、SQL 校验、格式化、预览、提交、运行状态追踪和 Flink UI 跳转。
 - **资源中心升级**：统一管理 Flink 运行时、Paimon Catalog、StarRocks 数据源、JAR 资源和对象存储依赖。
 - **湖仓浏览能力**：Paimon 支持 database/table/schema/表定义/快照/manifest/index/文件内容浏览；StarRocks 支持库表、预览、分区和常用操作。
-- **任务调度闭环**：支持基于 DAG 的工作流编排，用于串行编排开发运维内的 Flink 作业，并提供执行记录与日志审计。
-- **多租户与平台管理**：支持超级管理员跨租户管理、租户管理员初始化、租户内用户隔离和配置中心统一维护。
+- **企业版任务调度闭环**：通过 `advanced_scheduler` 授权基于 DAG 编排 Flink 作业，并提供执行记录与日志审计。
+- **企业版平台管理**：通过 `multi_tenant_admin` 授权超级管理员跨租户管理；基础的租户内用户隔离仍用于工作空间数据边界。
 - **Flink/Paimon 运行环境工具化**：新增 `make setup-flink-paimon`、`make verify-flink-libs`、`make verify-flink-paimon-matrix`，支持交互式准备 Flink/Paimon/CDC/Kafka 依赖。
 - **工程规范收口**：统一 API 响应、分页结构、OpenAPI SDK 生成、Flyway 数据库迁移、Makefile 检查命令和前后端代码组织。
 - **开发体验优化**：Admin 支持 URL 直达开发/运维视图和指定作业，统一弹窗、提示、字体、编辑器样式和资源浏览窗口体验。
@@ -555,6 +555,7 @@ RayFlow/
 
 ## 文档快速导航
 
+- [Pulse 许可证接入](./frontend/docs/docs/deployment/pulse-license.md) - 企业版密钥、安装绑定与加密心跳配置。
 - [架构说明](./docs/architecture.md) - 后端、前端、资源中心和部署拓扑说明。
 - [REST API 说明](./docs/api.md) - API 设计、响应结构和认证约定。
 - [数据库迁移规范](./docs/database-migrations.md) - Flyway migration 命名、边界和校验规则。

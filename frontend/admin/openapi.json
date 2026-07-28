@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.0.8"
+    "version": "1.0.9"
   },
   "servers": [
     {
@@ -18945,6 +18945,62 @@
           }
         }
       },
+      "KafkaTopicConfigResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "readOnly": {
+            "type": "boolean"
+          }
+        }
+      },
+      "KafkaTopicPartitionResponse": {
+        "type": "object",
+        "properties": {
+          "partition": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "leader": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "replicas": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "inSyncReplicas": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "earliestOffset": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "latestOffset": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "messageCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "KafkaTopicResponse": {
         "type": "object",
         "properties": {
@@ -19951,62 +20007,6 @@
           },
           "trace": {
             "type": "string"
-          }
-        }
-      },
-      "KafkaTopicConfigResponse": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "value": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          },
-          "readOnly": {
-            "type": "boolean"
-          }
-        }
-      },
-      "KafkaTopicPartitionResponse": {
-        "type": "object",
-        "properties": {
-          "partition": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "leader": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "replicas": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          "inSyncReplicas": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          "earliestOffset": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "latestOffset": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "messageCount": {
-            "type": "integer",
-            "format": "int64"
           }
         }
       }

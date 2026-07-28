@@ -109,7 +109,7 @@ export const pricingPlans: PricingPlan[] = [
       { text: 'StarRocks 库表检索与数据预览', available: true },
       { text: '`make setup-flink-paimon` 快速装配命令', available: true },
       { text: 'Flyway 数据库演进版本控制', available: true },
-      { text: '多租户与 DAG 工作流调度引擎', available: true },
+      { text: '平台级多租户管理与 DAG 工作流调度', available: false },
       { text: '社区 Issue 与文档支持', available: true },
     ],
   },
@@ -124,6 +124,7 @@ export const pricingPlans: PricingPlan[] = [
     features: [
       { text: '私有网络或内网环境部署方案设计', available: true },
       { text: '多租户细粒度 RBAC 权限隔离与操作审计配置', available: true },
+      { text: 'DAG 工作流编排、定时触发与执行审计', available: true },
       { text: 'DAG 工作流、资源中心与告警通道定制集成', available: true },
       { text: 'Paimon、StarRocks、Flink 运行环境适配支持', available: true },
       { text: '内部 OA、通知网关、权限系统等接口二次开发', available: true },

@@ -115,7 +115,6 @@ section_title "Step 2: 彻底清除开源版本 (CE) 专属私有脚本"
 
 PURGE_FILES=(
     "scripts/sync_ce.sh"
-    "scripts/mint_license.py"
     "scripts/publish_ce_github.sh"
     "scripts/publish_ee_images.sh"
     "scripts/migrate_streampark_jobs.py"
@@ -150,7 +149,7 @@ if [[ -f "Makefile" ]]; then
     sedi '/# ee-only:start/,/# ee-only:end/d' Makefile
     
     # 清理 .PHONY 中的商业与授权 targets 声明。逐个处理可避免同一行相邻 target 被跳过。
-    for target in mint-license dev-license prod-license sync-ce publish-ce-github publish-ee-images; do
+    for target in sync-ce publish-ce-github publish-ee-images; do
         sedi -E "s/[[:space:]]+$target([[:space:]]|\\\\|\\\\r)/\\1/g" Makefile
     done
     
@@ -180,6 +179,7 @@ RAYFLOW_EDITION=community' "$env_path"
             sedi '/^RAYFLOW_EDITION=/a\
 RAYFLOW_LICENSE_KEY=' "$env_path"
         fi
+        sedi '/^PULSE_HEARTBEAT_/d' "$env_path"
         log_info "  - [⚙️  锁定] $env_path"
     fi
 done
@@ -192,7 +192,6 @@ section_title "Step 5: 授权材料残留审计"
 
 FORBIDDEN_PATHS=(
     "ee"
-    "scripts/mint_license.py"
     "backend/rayflow-server/src/main/resources/ee"
 )
 

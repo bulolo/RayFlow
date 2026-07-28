@@ -1,6 +1,7 @@
 package com.rayflow.server.security;
 
 import com.rayflow.server.service.TenantAccessService;
+import com.rayflow.server.service.EditionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
@@ -15,6 +16,7 @@ import java.lang.annotation.Annotation;
 public class AuthorizationInterceptor implements HandlerInterceptor {
 
     private final TenantAccessService tenantAccessService;
+    private final EditionService editionService;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
@@ -26,6 +28,13 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
         }
         if (hasAnnotation(handlerMethod, RequireTenantAdmin.class)) {
             tenantAccessService.requireCurrentTenantAdmin();
+        }
+        RequireLicenseFeature licenseFeature = handlerMethod.getMethodAnnotation(RequireLicenseFeature.class);
+        if (licenseFeature == null) {
+            licenseFeature = handlerMethod.getBeanType().getAnnotation(RequireLicenseFeature.class);
+        }
+        if (licenseFeature != null) {
+            editionService.requireFeature(licenseFeature.value());
         }
         return true;
     }

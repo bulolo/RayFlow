@@ -65,6 +65,13 @@ set_default_runtime_image() {
 
 flink_version="$(manifest_value flink.version)"
 set_env SPRING_PROFILES_ACTIVE "$PROFILE"
+if [[ "$PROFILE" == "prod" ]]; then
+  set_env RAYFLOW_ENVIRONMENT production
+  set_env PULSE_HEARTBEAT_URL https://pulse.catwiki.cn/api/rayflow/v1/telemetry/heartbeat
+else
+  set_env RAYFLOW_ENVIRONMENT development
+  set_env PULSE_HEARTBEAT_URL http://host.docker.internal:7080/api/rayflow/v1/telemetry/heartbeat
+fi
 set_env RAYFLOW_FLINK_VERSION "$flink_version"
 set_env RAYFLOW_PAIMON_VERSION "$(manifest_value paimon.version)"
 set_env RAYFLOW_FLINK_CDC_VERSION "$(manifest_value flink-cdc.version)"

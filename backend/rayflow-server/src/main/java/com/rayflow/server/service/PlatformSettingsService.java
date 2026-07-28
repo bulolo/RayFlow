@@ -20,6 +20,7 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
     private static final String DEFAULT_BUILDKIT_IMAGE = "https://ccr.ccs.tencentyun.com/rayflow/buildkit:buildx-stable-1";
 
     private final TenantAccessService tenantAccessService;
+    private final EditionService editionService;
 
     public PlatformSettings getSettings() {
         PlatformSettings settings = getById(SETTINGS_ID);
@@ -41,6 +42,9 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
     public PlatformSettings updateSettings(PlatformSettingsRequest request) {
         tenantAccessService.requirePlatformAdmin();
         PlatformSettings settings = getSettings();
+        if (brandingChanged(settings, request)) {
+            editionService.requireFeature("platform_branding");
+        }
         settings.setPlatformName(requireText(request.getPlatformName(), "平台名称不能为空"));
         settings.setPlatformTagline(requireText(request.getPlatformTagline(), "平台副标题不能为空"));
         settings.setLogoUrl(normalizeLogoUrl(request.getLogoUrl()));
@@ -48,6 +52,14 @@ public class PlatformSettingsService extends ServiceImpl<PlatformSettingsMapper,
         settings.setBuildkitImage(normalizeBuildkitImage(request.getBuildkitImage()));
         updateById(settings);
         return getSettings();
+    }
+
+    private static boolean brandingChanged(PlatformSettings settings, PlatformSettingsRequest request) {
+        return !settings.getPlatformName().equals(request.getPlatformName().trim())
+                || !settings.getPlatformTagline().equals(request.getPlatformTagline().trim())
+                || !settings.getLogoUrl().equals(normalizeLogoUrl(request.getLogoUrl()))
+                || Boolean.TRUE.equals(settings.getHideOpenSourceInfo())
+                        != Boolean.TRUE.equals(request.getHideOpenSourceInfo());
     }
 
     private static void normalizeDefaults(PlatformSettings settings) {

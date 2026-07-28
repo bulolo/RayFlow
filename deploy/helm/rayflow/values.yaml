@@ -11,6 +11,11 @@ fullnameOverride: ""
 
 edition: community
 licenseKey: ""
+environment: production
+pulse:
+  heartbeatUrl: https://pulse.catwiki.cn/api/rayflow/v1/telemetry/heartbeat
+  heartbeatIntervalSeconds: 240
+  heartbeatTimeoutSeconds: 30
 
 secrets:
   create: true

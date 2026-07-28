@@ -14,8 +14,12 @@ RayFlow 应用服务通过 `.env` 文件注入环境变量。开发环境后端�
 | `RAYFLOW_REDIS_HOST` | `redis` | Redis 主机名。 |
 | `RAYFLOW_REDIS_PORT` | `6379` | Redis 端口。 |
 | `SPRING_PROFILES_ACTIVE` | `dev` | Spring Boot Profile。 |
+| `RAYFLOW_ENVIRONMENT` | `development` | Pulse telemetry 环境：`local`、`development`、`staging`、`production` 或 `test`。 |
 | `RAYFLOW_EDITION` | `community` | 运行版本。支持 `community` 和 `enterprise`；非法值会按社区版处理。 |
-| `RAYFLOW_LICENSE_KEY` | 空 | 企业版授权码。当前为空时不会启用企业授权状态。 |
+| `RAYFLOW_LICENSE_KEY` | 空 | Pulse 签发的 RayFlow license JWT；`enterprise` 模式必填。 |
+| `PULSE_HEARTBEAT_URL` | 按环境内置 | Pulse 加密心跳地址。 |
+| `PULSE_HEARTBEAT_INTERVAL_SECONDS` | `240` | 心跳周期（秒），应低于 Pulse 的迟缓阈值。 |
+| `PULSE_HEARTBEAT_TIMEOUT_SECONDS` | `30` | 单次心跳超时（秒）。 |
 | `RAYFLOW_TIMEZONE` | `Asia/Shanghai` | 业务默认时区，仅用于调度工作流默认时区和测试数据初始化；不影响数据库、JDBC、JVM 默认时区和 JSON 序列化，这些仍固定为 UTC。 |
 | `RAYFLOW_JWT_SECRET` | 无 | JWT 签名密钥。`make prod-init` 保留模板或现有配置值。 |
 | `RAYFLOW_SECRET_ENCRYPTION_KEY` | 无 | 敏感配置加密密钥，必须与 JWT 密钥分离。`make prod-init` 保留模板或现有配置值。 |

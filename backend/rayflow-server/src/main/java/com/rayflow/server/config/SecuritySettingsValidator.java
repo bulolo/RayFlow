@@ -3,6 +3,7 @@ package com.rayflow.server.config;
 import com.rayflow.server.config.properties.RayflowArtifactProperties;
 import com.rayflow.server.config.properties.RayflowDefaultTenantProperties;
 import com.rayflow.server.config.properties.RayflowJwtProperties;
+import com.rayflow.server.config.properties.RayflowCoreProperties;
 import com.rayflow.server.config.properties.RayflowSecurityProperties;
 import com.rayflow.server.config.properties.RayflowSuperAdminProperties;
 import org.springframework.core.env.Environment;
@@ -21,6 +22,7 @@ import java.util.Arrays;
 public class SecuritySettingsValidator {
 
     private final Environment environment;
+    private final RayflowCoreProperties coreProperties;
     private final RayflowJwtProperties jwtProperties;
     private final RayflowSecurityProperties securityProperties;
     private final RayflowSuperAdminProperties superAdminProperties;
@@ -33,6 +35,14 @@ public class SecuritySettingsValidator {
         String encryptionKey = securityProperties.encryptionKey();
         if (jwtSecret == null || jwtSecret.length() < 32) {
             throw new IllegalStateException("RAYFLOW_JWT_SECRET must be at least 32 characters.");
+        }
+        if ("enterprise".equalsIgnoreCase(coreProperties.edition())
+                && (coreProperties.licenseKey() == null || coreProperties.licenseKey().isBlank())) {
+            throw new IllegalStateException("RAYFLOW_LICENSE_KEY is required when RAYFLOW_EDITION=enterprise.");
+        }
+        if (!Arrays.asList("local", "development", "staging", "production", "test")
+                .contains(coreProperties.environment())) {
+            throw new IllegalStateException("RAYFLOW_ENVIRONMENT has an unsupported value.");
         }
         if (isProd()) {
             String databasePassword = environment.getProperty("spring.datasource.password", "");

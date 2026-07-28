@@ -1,5 +1,7 @@
 # 任务调度
 
+> 任务调度是企业版能力，需要有效许可证包含 `advanced_scheduler`。
+
 任务调度用于编排 **开发运维内的 Flink 作业**。它的核心不是替代 Flink，而是把多个已经登记好的 SQL/JAR 作业串成一个可审计的 DAG 工作流。
 
 ![任务调度](/screenshots/5.png)

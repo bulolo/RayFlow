@@ -50,6 +50,7 @@ export default defineConfig({
           text: '部署',
           items: [
             { text: 'Docker 开发环境', link: '/deployment/docker' },
+            { text: 'Pulse 许可证', link: '/deployment/pulse-license' },
           ],
         },
       ],

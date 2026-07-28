@@ -16,6 +16,7 @@ import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.SchedulerWorkflowExecutionService;
 import com.rayflow.server.service.SchedulerWorkflowService;
+import com.rayflow.server.security.RequireLicenseFeature;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -35,6 +36,7 @@ import java.util.List;
 @Tag(name = "Scheduler Workflow Management")
 @RestController
 @RequestMapping("/api/scheduler")
+@RequireLicenseFeature("advanced_scheduler")
 @RequiredArgsConstructor
 public class SchedulerWorkflowController {
 

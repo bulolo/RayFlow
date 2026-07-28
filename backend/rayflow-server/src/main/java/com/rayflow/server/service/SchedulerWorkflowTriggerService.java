@@ -22,9 +22,13 @@ public class SchedulerWorkflowTriggerService {
     private final SchedulerWorkflowMapper workflowMapper;
     private final SchedulerWorkflowExecutionService executionService;
     private final SchedulerCronService cronService;
+    private final EditionService editionService;
 
     @Scheduled(fixedDelayString = "${rayflow.scheduler.trigger-fixed-delay-ms:30000}")
     public void triggerDueWorkflows() {
+        if (!editionService.hasFeature("advanced_scheduler")) {
+            return;
+        }
         LocalDateTime now = LocalDateTime.now();
         initializeMissingNextRunTimes(now);
         List<SchedulerWorkflow> dueWorkflows = workflowMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflow>()
