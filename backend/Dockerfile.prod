@@ -7,7 +7,7 @@ RUN mkdir -p /workspace/layers \
     && java -Djarmode=tools -jar rayflow-server/target/*.jar extract --layers --launcher --destination /workspace/layers
 
 FROM bellsoft/liberica-openjre-alpine:17
-ARG TARGETARCH=amd64
+ARG TARGETARCH
 WORKDIR /app
 RUN mkdir -p /run/pulse /opt/pulse/bin
 COPY backend/pulse-agent/ /tmp/pulse-agent/
