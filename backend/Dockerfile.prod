@@ -7,8 +7,15 @@ RUN mkdir -p /workspace/layers \
     && java -Djarmode=tools -jar rayflow-server/target/*.jar extract --layers --launcher --destination /workspace/layers
 
 FROM bellsoft/liberica-openjre-alpine:17
+ARG TARGETARCH=amd64
 WORKDIR /app
 RUN mkdir -p /run/pulse /opt/pulse/bin
+COPY backend/pulse-agent/ /tmp/pulse-agent/
+RUN cd /tmp/pulse-agent \
+    && grep " pulse-agent-linux-${TARGETARCH}$" pulse-agent.sha256 | sha256sum -c - \
+    && cp "pulse-agent-linux-${TARGETARCH}" /opt/pulse/bin/pulse-agent \
+    && chmod 0755 /opt/pulse/bin/pulse-agent \
+    && rm -rf /tmp/pulse-agent
 COPY --from=build /workspace/layers/dependencies/ ./
 COPY --from=build /workspace/layers/spring-boot-loader/ ./
 COPY --from=build /workspace/layers/snapshot-dependencies/ ./

@@ -24,6 +24,8 @@ public class EditionService {
     private final RayflowCoreProperties coreProperties;
     private final InstallationIdentityService installationIdentityService;
     private final PulseAgentClient pulseAgentClient;
+    private volatile LicenseInfo cachedLicenseInfo;
+    private volatile Instant cacheExpiresAt = Instant.EPOCH;
 
     @Autowired
     public EditionService(
@@ -54,7 +56,14 @@ public class EditionService {
     }
 
     public LicenseInfo licenseInfo() {
+        Instant now = Instant.now();
+        LicenseInfo cached = cachedLicenseInfo;
+        if (cached != null && cacheExpiresAt.isAfter(now)) {
+            return cached;
+        }
         if (!isEnterprise() || !StringUtils.hasText(coreProperties.licenseKey())) {
+            cachedLicenseInfo = null;
+            cacheExpiresAt = Instant.EPOCH;
             return null;
         }
         try {
@@ -65,17 +74,26 @@ public class EditionService {
                     installationIdentityService.getInstallationId(),
                     Duration.ofSeconds(10));
             if (!Boolean.TRUE.equals(snapshot.isLicensed())) {
+                cachedLicenseInfo = null;
+                cacheExpiresAt = Instant.EPOCH;
                 return null;
             }
             if (StringUtils.hasText(snapshot.expiresAt())
-                    && !Instant.parse(snapshot.expiresAt()).isAfter(Instant.now())) {
+                    && !Instant.parse(snapshot.expiresAt()).isAfter(now)) {
+                cachedLicenseInfo = null;
+                cacheExpiresAt = Instant.EPOCH;
                 return null;
             }
-            return new LicenseInfo(
+            LicenseInfo licenseInfo = new LicenseInfo(
                     snapshot.customer(),
                     snapshot.featureKeys() == null ? List.of() : snapshot.featureKeys(),
                     snapshot.expiresAt());
+            cachedLicenseInfo = licenseInfo;
+            cacheExpiresAt = now.plusSeconds(30);
+            return licenseInfo;
         } catch (Exception ex) {
+            cachedLicenseInfo = null;
+            cacheExpiresAt = Instant.EPOCH;
             return null;
         }
     }

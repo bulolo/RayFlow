@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import jakarta.annotation.PreDestroy;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.ProtocolFamily;
 import java.net.StandardProtocolFamily;
@@ -82,13 +83,13 @@ public class PulseAgentClient {
             channel.write(ByteBuffer.wrap(body));
 
             ByteBuffer buffer = ByteBuffer.allocate(8192);
-            StringBuilder response = new StringBuilder();
+            ByteArrayOutputStream response = new ByteArrayOutputStream();
             while (channel.read(buffer) > 0) {
                 buffer.flip();
-                response.append(StandardCharsets.UTF_8.decode(buffer));
+                response.write(buffer.array(), buffer.position(), buffer.remaining());
                 buffer.clear();
             }
-            String raw = response.toString();
+            String raw = response.toString(StandardCharsets.UTF_8);
             int split = raw.indexOf("\r\n\r\n");
             if (split < 0) {
                 throw new IOException("Pulse Agent returned an invalid HTTP response");
