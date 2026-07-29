@@ -224,8 +224,11 @@ public class FlinkJobRuntimeService {
                 job.setFlinkJobId(null);
                 job.setK8sDeploymentName(null);
                 job.setStatus(submissionResult.status());
-                flinkJobExecutionService.markTerminal(execution, submissionResult.trackingId(), submissionResult.status(), null);
-                flinkJobAlertService.notifyStatusChange(job, previousStatus, submissionResult.status(), submissionResult.trackingId());
+                String terminalTrackingId = StringUtils.hasText(submissionResult.runtimeFlinkJobId())
+                        ? submissionResult.runtimeFlinkJobId()
+                        : submissionResult.trackingId();
+                flinkJobExecutionService.markTerminal(execution, terminalTrackingId, submissionResult.status(), null);
+                flinkJobAlertService.notifyStatusChange(job, previousStatus, submissionResult.status(), terminalTrackingId);
             } else {
                 if (k8sApplication) {
                     String deploymentName = submissionResult.trackingId();

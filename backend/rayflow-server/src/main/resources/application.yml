@@ -105,6 +105,10 @@ rayflow:
     rest-read-timeout-ms: ${RAYFLOW_FLINK_REST_READ_TIMEOUT_MS:120000}
     rest-submit-read-timeout-ms: ${RAYFLOW_FLINK_REST_SUBMIT_READ_TIMEOUT_MS:300000}
     sql-runner-jar: ${RAYFLOW_FLINK_SQL_RUNNER_JAR:}
+    sql-gateway:
+      ddl-wait-timeout-ms: ${RAYFLOW_FLINK_SQL_GATEWAY_DDL_WAIT_TIMEOUT_MS:30000}
+      dml-wait-timeout-ms: ${RAYFLOW_FLINK_SQL_GATEWAY_DML_WAIT_TIMEOUT_MS:60000}
+      maintenance-wait-timeout-ms: ${RAYFLOW_FLINK_SQL_GATEWAY_MAINTENANCE_WAIT_TIMEOUT_MS:1800000}
     watcher:
       interval-seconds: ${RAYFLOW_FLINK_WATCHER_INTERVAL_SECONDS:5}
     k8s-cleanup:

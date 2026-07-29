@@ -10,10 +10,18 @@ public record RayflowFlinkProperties(
         int restReadTimeoutMs,
         int restSubmitReadTimeoutMs,
         String sqlRunnerJar,
+        SqlGateway sqlGateway,
         Watcher watcher,
         K8sCleanup k8sCleanup,
         BuiltinRuntime builtinRuntime
 ) {
+    public record SqlGateway(
+            long ddlWaitTimeoutMs,
+            long dmlWaitTimeoutMs,
+            long maintenanceWaitTimeoutMs
+    ) {
+    }
+
     public record Watcher(
             int intervalSeconds
     ) {

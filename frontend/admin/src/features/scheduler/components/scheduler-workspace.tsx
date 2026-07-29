@@ -50,7 +50,14 @@ export function SchedulerWorkspace() {
   const queryClient = useQueryClient();
   const channelsQuery = useListNotificationChannels();
   const channelsList = channelsQuery.data?.list ?? [];
-  const flinkJobsQuery = useListFlinkJobs({ isPager: 0, page: 1, size: 100 });
+  const [jobKeyword, setJobKeyword] = useState('');
+  const [debouncedJobKeyword, setDebouncedJobKeyword] = useState('');
+  const flinkJobsQuery = useListFlinkJobs({
+    isPager: 1,
+    page: 1,
+    size: 100,
+    keyword: debouncedJobKeyword.trim() || undefined,
+  });
   const atomicJobs = useMemo(
     () => (flinkJobsQuery.data?.list ?? []).map(toAtomicJob).filter((job): job is NonNullable<typeof job> => Boolean(job)),
     [flinkJobsQuery.data?.list],
@@ -70,6 +77,13 @@ export function SchedulerWorkspace() {
   const loadedDesignerWorkflowIdRef = useRef<number | null>(null);
   const runMenuRef = useRef<HTMLDivElement>(null);
 
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedJobKeyword(jobKeyword);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [jobKeyword]);
 
   useEffect(() => {
     if (!runMenuOpen) return;
@@ -731,6 +745,8 @@ export function SchedulerWorkspace() {
           runLogs={runLogs}
           designerEdges={designerEdges}
           designerNodes={designerNodes}
+          jobKeyword={jobKeyword}
+          jobsLoading={flinkJobsQuery.isFetching}
           isRunning={isRunning}
           onAnchorClick={handleAnchorClick}
           onCanvasClick={() => setConnectingFromId(null)}
@@ -749,6 +765,7 @@ export function SchedulerWorkspace() {
             showToast('成功移除了任务节点');
           }}
           onDragStartFromPool={handleDragStartFromPool}
+          onJobSearchChange={setJobKeyword}
           onNodeConfigOpen={(node) => {
             setNodeToConfig({
               ...node,

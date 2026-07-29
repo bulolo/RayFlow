@@ -100,6 +100,8 @@ export function WorkflowDesignerView({
   runLogs,
   designerEdges,
   designerNodes,
+  jobKeyword,
+  jobsLoading,
   isRunning,
   onAnchorClick,
   onCanvasClick,
@@ -109,6 +111,7 @@ export function WorkflowDesignerView({
   onDeleteEdge,
   onDeleteNode,
   onDragStartFromPool,
+  onJobSearchChange,
   onNodeConfigOpen,
   onNodeMouseDown,
   onReorderExecutionOrder,
@@ -121,6 +124,8 @@ export function WorkflowDesignerView({
   runLogs: string[];
   designerEdges: WorkflowEdge[];
   designerNodes: WorkflowNode[];
+  jobKeyword: string;
+  jobsLoading: boolean;
   isRunning: boolean;
   onAnchorClick: (event: React.MouseEvent, nodeId: string) => void;
   onCanvasClick: () => void;
@@ -130,6 +135,7 @@ export function WorkflowDesignerView({
   onDeleteEdge: (edge: WorkflowEdge) => void;
   onDeleteNode: (nodeId: string) => void;
   onDragStartFromPool: (event: React.DragEvent, job: AtomicSchedulerJob) => void;
+  onJobSearchChange: (value: string) => void;
   onNodeConfigOpen: (node: WorkflowNode) => void;
   onNodeMouseDown: (event: React.MouseEvent, nodeId: string) => void;
   onReorderExecutionOrder: (nodes: WorkflowNode[]) => void;
@@ -138,7 +144,6 @@ export function WorkflowDesignerView({
   const logViewportRef = useRef<HTMLDivElement>(null);
   const canvasPanRef = useRef({ startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 });
   const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [jobKeyword, setJobKeyword] = useState('');
   const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
   const [isCanvasPanning, setIsCanvasPanning] = useState(false);
   const [draggingOrderNodeId, setDraggingOrderNodeId] = useState<string | null>(null);
@@ -174,7 +179,7 @@ export function WorkflowDesignerView({
     const keyword = jobKeyword.trim().toLowerCase();
     if (!keyword) return atomicJobs;
     return atomicJobs.filter((job) =>
-      [job.name, job.desc, job.type].some((value) => value.toLowerCase().includes(keyword)),
+      [String(job.id), job.name, job.desc, job.type, job.flinkJobId, job.group, job.tags].some((value) => value.toLowerCase().includes(keyword)),
     );
   }, [atomicJobs, jobKeyword]);
   const canvasSize = useMemo(() => {
@@ -313,11 +318,14 @@ export function WorkflowDesignerView({
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <input
                   value={jobKeyword}
-                  onChange={(event) => setJobKeyword(event.target.value)}
-                  placeholder="搜索作业"
+                  onChange={(event) => onJobSearchChange(event.target.value)}
+                  placeholder="搜索作业名称、描述或 ID"
                   className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-xs font-medium placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
                 />
               </div>
+              {jobsLoading ? (
+                <div className="mt-2 text-[11px] font-medium text-muted-foreground">正在搜索可编排作业...</div>
+              ) : null}
               <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto pr-1 select-none">
                 {filteredAtomicJobs.length ? filteredAtomicJobs.map((job) => (
                   <div

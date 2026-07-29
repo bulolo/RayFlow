@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Braces, Copy, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Braces, Copy, HelpCircle, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Badge, Button, Modal, Field, Textarea, Tooltip } from '@/components/ui';
 import { normalizeVariableName } from '@/features/development/lib/variables';
 import type { VariableDraft } from '@/features/development/types';
@@ -13,6 +13,14 @@ const EMPTY_DRAFT: VariableDraft = {
   value: '',
   description: '',
 };
+
+const VARIABLE_GUIDE_EXAMPLES = [
+  { label: '引用自定义变量', value: '${catalog_name}' },
+  { label: '当前日期', value: '${yyyy-MM-dd}' },
+  { label: '当前时间', value: '${now:yyyy-MM-dd HH:mm:ss}' },
+  { label: '1 小时前', value: '${now-1h:yyyy-MM-dd HH:mm:ss}' },
+  { label: '明天日期', value: '${now+1d:yyyy-MM-dd}' },
+];
 
 interface VariablesPanelProps {
   currentPlaceholders: string[];
@@ -37,6 +45,7 @@ export function VariablesPanel({
   const [draft, setDraft] = useState<VariableDraft>(EMPTY_DRAFT);
   const [submitting, setSubmitting] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [copyMenuKey, setCopyMenuKey] = useState<string | null>(null);
 
   const unresolved = useMemo(
@@ -138,6 +147,17 @@ export function VariablesPanel({
             <div className="text-xs font-semibold text-foreground">变量</div>
             <div className="mt-0.5 text-[10px] text-muted-foreground">使用 `${'{var_name}'}` 在 SQL 中占位</div>
           </div>
+          <Tooltip content="变量使用指南">
+            <Button
+              onClick={() => setGuideOpen(true)}
+              variant="secondary"
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              aria-label="变量使用指南"
+            >
+              <HelpCircle className="h-4 w-4" />
+            </Button>
+          </Tooltip>
           <Tooltip content="新增变量">
             <Button
               onClick={openCreate}
@@ -328,6 +348,58 @@ export function VariablesPanel({
               变量名已存在，请更换
             </div>
           ) : null}
+        </div>
+      </Modal>
+
+      <Modal
+        open={guideOpen}
+        onOpenChange={setGuideOpen}
+        title="变量使用指南"
+        size="lg"
+        showFooter={false}
+      >
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-lg border border-border bg-slate-50/70 p-3">
+              <div className="text-xs font-bold text-foreground">自定义变量</div>
+              <div className="mt-2 font-mono text-xs font-semibold text-slate-700">${'{变量名}'}</div>
+              <div className="mt-2 text-xs font-medium leading-5 text-muted-foreground">引用变量面板中维护的值。</div>
+            </div>
+            <div className="rounded-lg border border-border bg-slate-50/70 p-3">
+              <div className="text-xs font-bold text-foreground">日期格式宏</div>
+              <div className="mt-2 font-mono text-xs font-semibold text-slate-700">${'{yyyy-MM-dd}'}</div>
+              <div className="mt-2 text-xs font-medium leading-5 text-muted-foreground">按指定格式输出当前时间。</div>
+            </div>
+            <div className="rounded-lg border border-border bg-slate-50/70 p-3">
+              <div className="text-xs font-bold text-foreground">相对时间宏</div>
+              <div className="mt-2 font-mono text-xs font-semibold text-slate-700">${'{now-1h:yyyy-MM-dd HH:mm:ss}'}</div>
+              <div className="mt-2 text-xs font-medium leading-5 text-muted-foreground">基于当前时间加减后输出。</div>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-border bg-white p-3">
+            <div className="text-xs font-bold text-foreground">规则</div>
+            <div className="mt-2 grid gap-2 text-xs font-medium leading-5 text-muted-foreground">
+              <div>变量会在校验、预览、提交和发布前由后端替换。</div>
+              <div>变量值可以继续包含时间宏，例如变量 older_than 的值设为 `${'{now-1h:yyyy-MM-dd HH:mm:ss}'}`。</div>
+              <div>相对时间写法为 `${'{now±数量单位:输出格式}'}`，单位支持 d、h、m、s。</div>
+            </div>
+          </div>
+
+          <div className="grid gap-2">
+            <div className="text-xs font-bold text-foreground">可复制示例</div>
+            {VARIABLE_GUIDE_EXAMPLES.map((example) => (
+              <button
+                key={example.label}
+                type="button"
+                onClick={() => void handleCopy(example.value, example.label)}
+                className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border-subtle bg-white px-3 py-2 text-left transition hover:border-primary/20 hover:bg-primary/5"
+              >
+                <span className="shrink-0 text-xs font-bold text-slate-500">{example.label}</span>
+                <span className="min-w-0 truncate font-mono text-xs font-semibold text-slate-700">{example.value}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </Modal>
     </>

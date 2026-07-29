@@ -166,20 +166,25 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         String trimmedJobName = StringUtils.hasText(jobName) ? jobName.trim() : null;
         String trimmedJobTags = StringUtils.hasText(jobTags) ? jobTags.trim() : null;
         String[] statusValues = StringUtils.hasText(status) ? status.split(",") : new String[0];
+        Long keywordId = parseLong(trimmedKeyword);
         SortRequestParams sorting = SortRequestParams.of(sort, order, "jobName", JOB_SORT_FIELDS);
         boolean ascending = sorting.isAscending();
         return this.lambdaQuery()
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .and(StringUtils.hasText(trimmedKeyword), wrapper -> wrapper
-                        .like(FlinkJob::getJobName, trimmedKeyword)
-                        .or()
-                        .like(FlinkJob::getJobGroup, trimmedKeyword)
-                        .or()
-                        .like(FlinkJob::getFlinkJobId, trimmedKeyword)
-                        .or()
-                        .like(FlinkJob::getDescription, trimmedKeyword)
-                        .or()
-                        .like(FlinkJob::getJobTags, trimmedKeyword))
+                .and(StringUtils.hasText(trimmedKeyword), wrapper -> {
+                    if (keywordId != null) {
+                        wrapper.eq(FlinkJob::getId, keywordId).or();
+                    }
+                    wrapper.like(FlinkJob::getJobName, trimmedKeyword)
+                            .or()
+                            .like(FlinkJob::getJobGroup, trimmedKeyword)
+                            .or()
+                            .like(FlinkJob::getFlinkJobId, trimmedKeyword)
+                            .or()
+                            .like(FlinkJob::getDescription, trimmedKeyword)
+                            .or()
+                            .like(FlinkJob::getJobTags, trimmedKeyword);
+                })
                 .like(StringUtils.hasText(trimmedJobName), FlinkJob::getJobName, trimmedJobName)
                 .like(StringUtils.hasText(trimmedJobTags), FlinkJob::getJobTags, trimmedJobTags)
                 .in(statusValues.length > 0, FlinkJob::getStatus, (Object[]) statusValues)
@@ -193,6 +198,17 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 .orderByAsc(sorting.isSort("updatedAt") && ascending, FlinkJob::getUpdatedAt)
                 .orderByDesc(sorting.isSort("updatedAt") && !ascending, FlinkJob::getUpdatedAt)
                 .orderByDesc(FlinkJob::getId);
+    }
+
+    private Long parseLong(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private void applyK8sStatusFilter(

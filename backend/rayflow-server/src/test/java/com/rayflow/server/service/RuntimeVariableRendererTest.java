@@ -25,6 +25,30 @@ class RuntimeVariableRendererTest {
     }
 
     @Test
+    void rendersRelativeDateMacrosInVariables() {
+        String rendered = RuntimeVariableRenderer.render(
+                "CALL sys.remove_orphan_files('default.dim', '${older_than}', false, 1, 'LOCAL')",
+                Map.of("older_than", "${now-1h:yyyy-MM-dd HH}:00:00"),
+                true);
+
+        assertThat(rendered).doesNotContain("${");
+        assertThat(rendered).containsPattern(
+                "CALL sys\\.remove_orphan_files\\('default\\.dim', '\\d{4}-\\d{2}-\\d{2} \\d{2}:00:00', false, 1, 'LOCAL'\\)");
+    }
+
+    @Test
+    void rendersRelativeDateMacrosInline() {
+        String tomorrow = LocalDate.now().plusDays(1).format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+
+        String rendered = RuntimeVariableRenderer.render(
+                "WHERE dt = '${now+1d:yyyy-MM-dd}'",
+                Map.of(),
+                true);
+
+        assertThat(rendered).isEqualTo("WHERE dt = '" + tomorrow + "'");
+    }
+
+    @Test
     void workflowVariablesOverrideBaseVariables() {
         String rendered = RuntimeVariableRenderer.render(
                 "SELECT '${dt}'",

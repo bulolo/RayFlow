@@ -8,12 +8,16 @@ import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Flink SQL Gateway REST API 客户端
  */
 @Slf4j
 public class FlinkSqlGatewayClient {
+
+    private static final Pattern FLINK_JOB_ID_PATTERN = Pattern.compile("(?i)([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})");
 
     private final String baseUrl;
     private final RestTemplate restTemplate;
@@ -130,6 +134,19 @@ public class FlinkSqlGatewayClient {
             log.error("Failed to parse Job ID from SQL Gateway result response: {}", e.getMessage());
         }
         throw new RuntimeException("Failed to extract Job ID from SQL Gateway result response: " + response);
+    }
+
+    public Optional<String> tryGetExecutionJobId(String sessionHandle, String operationHandle) {
+        try {
+            String jobId = getExecutionJobId(sessionHandle, operationHandle);
+            if (jobId != null && FLINK_JOB_ID_PATTERN.matcher(jobId.trim()).matches()) {
+                return Optional.of(jobId.trim());
+            }
+            log.debug("SQL Gateway result is not a Flink Job ID: {}", jobId);
+        } catch (Exception e) {
+            log.debug("No Flink Job ID found in SQL Gateway operation result: {}", e.getMessage());
+        }
+        return Optional.empty();
     }
 
     /**

@@ -17,6 +17,9 @@ export type AtomicSchedulerJob = {
   name: string;
   type: 'SQL' | 'JAR';
   desc: string;
+  flinkJobId: string;
+  group: string;
+  tags: string;
 };
 
 export function toWorkflow(response: SchedulerWorkflowResponse): Workflow {
@@ -95,6 +98,9 @@ export function toAtomicJob(job: FlinkJobResponse): AtomicSchedulerJob | null {
     name: job.jobName,
     type: job.jobType === 'JAR' ? 'JAR' : 'SQL',
     desc: job.description ?? '',
+    flinkJobId: job.flinkJobId ?? '',
+    group: job.jobGroup ?? '',
+    tags: job.jobTags ?? '',
   };
 }
 

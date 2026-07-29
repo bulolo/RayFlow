@@ -2,6 +2,7 @@ package com.rayflow.server.service.submit;
 
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import com.rayflow.flink.client.FlinkErrorParser;
+import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
@@ -22,6 +23,9 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
+
+    private static final String PAIMON_REMOVE_ORPHAN_JOB_NAME = "OrphanFilesClean";
+    private static final long MAINTENANCE_TRACKING_WAIT_MS = 10000L;
 
     private final FlinkJobDependencyValidator dependencyValidator;
     private final RayflowFlinkProperties flinkProperties;
@@ -57,15 +61,50 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
 
             // 1. 依次同步执行 DDL / SET / CALL 等前置或维护语句
             String lastOperationHandle = null;
+            String lastMaintenanceStatement = null;
+            long lastMaintenanceStartedAt = 0L;
+            boolean maintenanceOnly = insertStatements.isEmpty();
             for (String ddlStmt : ddlOrSetStatements) {
-                log.info("SQL Gateway Submitter: executing pre-statement, jobId={}, type={}", job.getId(), FlinkSqlStatementInspector.statementType(ddlStmt));
+                String statementType = FlinkSqlStatementInspector.statementType(ddlStmt);
+                log.info("SQL Gateway Submitter: executing pre-statement, jobId={}, type={}", job.getId(), statementType);
+                boolean maintenanceCall = maintenanceOnly && "CALL".equalsIgnoreCase(statementType);
+                if (maintenanceCall) {
+                    lastMaintenanceStatement = ddlStmt;
+                    lastMaintenanceStartedAt = System.currentTimeMillis() - 1000;
+                }
                 String opHandle = client.executeStatement(sessionHandle, ddlStmt);
-                waitOperationFinished(client, sessionHandle, opHandle, 30000); // 前置配置/DDL 等待30秒
+                if (maintenanceCall) {
+                    String flinkJobId = waitMaintenanceFlinkJobId(cluster, ddlStmt, lastMaintenanceStartedAt);
+                    if (flinkJobId != null) {
+                        log.info("SQL Gateway Submitter: maintenance SQL submitted Flink job, jobId={}, flinkJobId={}", job.getId(), flinkJobId);
+                        return FlinkJobSubmissionResult.running(flinkJobId);
+                    }
+                }
+                try {
+                    waitOperationFinished(client, sessionHandle, opHandle, preStatementWaitTimeoutMs(statementType));
+                } catch (BusinessException e) {
+                    String flinkJobId = maintenanceCall
+                            ? findMaintenanceFlinkJobId(cluster, ddlStmt, lastMaintenanceStartedAt)
+                            : null;
+                    if (flinkJobId != null) {
+                        log.info("SQL Gateway Submitter: maintenance SQL is still running in Flink after SQL Gateway wait timeout, jobId={}, flinkJobId={}", job.getId(), flinkJobId);
+                        return FlinkJobSubmissionResult.running(flinkJobId);
+                    }
+                    throw e;
+                }
                 lastOperationHandle = opHandle;
             }
 
             // 2. 构造并执行 DML (INSERT) 语句
             if (insertStatements.isEmpty()) {
+                String maintenanceFlinkJobId = findMaintenanceFlinkJobId(client, sessionHandle, lastOperationHandle);
+                if (maintenanceFlinkJobId == null) {
+                    maintenanceFlinkJobId = findMaintenanceFlinkJobId(cluster, lastMaintenanceStatement, lastMaintenanceStartedAt);
+                }
+                if (maintenanceFlinkJobId != null) {
+                    log.info("SQL Gateway Submitter: maintenance SQL finished, jobId={}, operationHandle={}, flinkJobId={}", job.getId(), lastOperationHandle, maintenanceFlinkJobId);
+                    return FlinkJobSubmissionResult.finished(lastOperationHandle, maintenanceFlinkJobId);
+                }
                 log.info("SQL Gateway Submitter: maintenance SQL finished, jobId={}, operationHandle={}", job.getId(), lastOperationHandle);
                 return FlinkJobSubmissionResult.finished(lastOperationHandle);
             }
@@ -88,7 +127,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
             String dmlOpHandle = client.executeStatement(sessionHandle, dmlSql);
             
             // 3. 轮询等待 DML 作业运行并获取生成的 Flink Job ID
-            waitOperationFinished(client, sessionHandle, dmlOpHandle, 60000); // 运行拓扑生成等待60秒
+            waitOperationFinished(client, sessionHandle, dmlOpHandle, sqlGatewayProperties().dmlWaitTimeoutMs());
             String flinkJobId = client.getExecutionJobId(sessionHandle, dmlOpHandle);
             log.info("SQL Gateway Submitter: job submitted successfully, flinkJobId={}", flinkJobId);
             return FlinkJobSubmissionResult.running(flinkJobId);
@@ -110,9 +149,57 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
             String jarUri = resource.getStorageUri();
             String statement = "ADD JAR '" + escapeSqlLiteral(jarUri) + "'";
             String opHandle = client.executeStatement(sessionHandle, statement);
-            waitOperationFinished(client, sessionHandle, opHandle, 30000);
+            waitOperationFinished(client, sessionHandle, opHandle, sqlGatewayProperties().ddlWaitTimeoutMs());
             log.info("SQL Gateway Submitter: dependency jar added to session, jobId={}, uri={}", job.getId(), jarUri);
         }
+    }
+
+    private String findMaintenanceFlinkJobId(FlinkSqlGatewayClient client, String sessionHandle, String operationHandle) {
+        if (operationHandle == null || operationHandle.isBlank()) {
+            return null;
+        }
+        return client.tryGetExecutionJobId(sessionHandle, operationHandle).orElse(null);
+    }
+
+    private String waitMaintenanceFlinkJobId(FlinkCluster cluster, String statement, long notBeforeEpochMillis) {
+        String jobName = maintenanceFlinkJobName(statement);
+        if (jobName == null) {
+            return null;
+        }
+        try {
+            FlinkRestClient restClient = new FlinkRestClient(
+                    cluster.getAddress(),
+                    flinkProperties.restConnectTimeoutMs(),
+                    flinkProperties.restReadTimeoutMs());
+            return restClient.findLatestJobIdByName(jobName, notBeforeEpochMillis, MAINTENANCE_TRACKING_WAIT_MS);
+        } catch (Exception e) {
+            log.warn("SQL Gateway Submitter: failed to locate maintenance Flink job by name={}, reason={}", jobName, e.getMessage());
+            return null;
+        }
+    }
+
+    private String findMaintenanceFlinkJobId(FlinkCluster cluster, String statement, long notBeforeEpochMillis) {
+        String jobName = maintenanceFlinkJobName(statement);
+        if (jobName == null || notBeforeEpochMillis <= 0) {
+            return null;
+        }
+        try {
+            FlinkRestClient restClient = new FlinkRestClient(
+                    cluster.getAddress(),
+                    flinkProperties.restConnectTimeoutMs(),
+                    flinkProperties.restReadTimeoutMs());
+            return restClient.findLatestJobIdByName(jobName, notBeforeEpochMillis, 1L);
+        } catch (Exception e) {
+            log.warn("SQL Gateway Submitter: failed to locate finished maintenance Flink job by name={}, reason={}", jobName, e.getMessage());
+            return null;
+        }
+    }
+
+    private String maintenanceFlinkJobName(String statement) {
+        if (statement != null && statement.toLowerCase().contains("remove_orphan_files")) {
+            return PAIMON_REMOVE_ORPHAN_JOB_NAME;
+        }
+        return null;
     }
 
     private void waitOperationFinished(FlinkSqlGatewayClient client, String sessionHandle, String opHandle, long timeoutMs) {
@@ -151,7 +238,18 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         String normalizedJobName = jobName == null || jobName.isBlank() ? "rayflow-flink-job" : jobName.trim();
         String statement = "SET 'pipeline.name' = '" + escapeSqlLiteral(normalizedJobName) + "'";
         String opHandle = client.executeStatement(sessionHandle, statement);
-        waitOperationFinished(client, sessionHandle, opHandle, 30000);
+        waitOperationFinished(client, sessionHandle, opHandle, sqlGatewayProperties().ddlWaitTimeoutMs());
+    }
+
+    private long preStatementWaitTimeoutMs(String statementType) {
+        if ("CALL".equalsIgnoreCase(statementType)) {
+            return sqlGatewayProperties().maintenanceWaitTimeoutMs();
+        }
+        return sqlGatewayProperties().ddlWaitTimeoutMs();
+    }
+
+    private RayflowFlinkProperties.SqlGateway sqlGatewayProperties() {
+        return flinkProperties.sqlGateway();
     }
 
     private String escapeSqlLiteral(String value) {

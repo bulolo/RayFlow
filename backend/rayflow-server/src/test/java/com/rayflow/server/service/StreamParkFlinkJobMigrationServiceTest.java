@@ -172,17 +172,26 @@ class StreamParkFlinkJobMigrationServiceTest {
 
     @Test
     void rewritesLegacyWarehouseOnlyForPaimonCatalogVariable() {
-        String value = "'warehouse' = 's3://lakedata/paimon',";
+        String value = "CREATE CATALOG `paimon-prod` WITH (\n'warehouse' = 's3://lakedata/paimon',\n'type' = 'paimon'\n);";
 
         assertEquals(
-                "'warehouse' = 's3://lakedata/rayflow-paimon',",
+                "CREATE CATALOG `paimon-prod` WITH (\n'warehouse' = 's3://lakedata/rayflow-paimon',\n'type' = 'paimon'\n);\n\nUSE CATALOG `paimon-prod`;",
                 StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("paimon-catalog", value));
         assertEquals(
-                "'warehouse' = 's3://lakedata/rayflow-paimon',",
+                "CREATE CATALOG `paimon-prod` WITH (\n'warehouse' = 's3://lakedata/rayflow-paimon',\n'type' = 'paimon'\n);\n\nUSE CATALOG `paimon-prod`;",
                 StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("paimon-prod-catalog", value));
         assertEquals(
                 value,
                 StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("other-variable", value));
+    }
+
+    @Test
+    void keepsExistingUseCatalogWhenNormalizingPaimonCatalogVariable() {
+        String value = "CREATE CATALOG paimon WITH ('type' = 'paimon');\nUSE CATALOG paimon;";
+
+        assertEquals(
+                value,
+                StreamParkFlinkJobMigrationService.normalizeMigratedVariableValue("paimon-catalog", value));
     }
 
     @Test

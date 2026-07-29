@@ -7,14 +7,17 @@ import java.time.DateTimeException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class RuntimeVariableRenderer {
 
-    private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_-]*)}");
+    private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\$\\{([^}]+)}");
+    private static final Pattern VARIABLE_NAME_PATTERN = Pattern.compile("[A-Za-z_][A-Za-z0-9_-]*");
     private static final Pattern DATE_FORMAT_PATTERN = Pattern.compile("[yYuUMdHhmsS:/_ .-]+");
+    private static final Pattern RELATIVE_DATE_PATTERN = Pattern.compile("now([+-]\\d+[dhms])?:(.+)");
 
     private RuntimeVariableRenderer() {
     }
@@ -34,7 +37,10 @@ final class RuntimeVariableRenderer {
         StringBuilder rendered = new StringBuilder();
         String missingName = null;
         while (matcher.find()) {
-            String variableName = matcher.group(1);
+            String variableName = matcher.group(1).trim();
+            if (!VARIABLE_NAME_PATTERN.matcher(variableName).matches()) {
+                continue;
+            }
             if (!resolvedVariables.containsKey(variableName)) {
                 if (failOnMissing) {
                     missingName = variableName;
@@ -67,6 +73,10 @@ final class RuntimeVariableRenderer {
     }
 
     private static String tryFormatDate(String expression) {
+        String relativeDateValue = tryFormatRelativeDate(expression);
+        if (relativeDateValue != null) {
+            return relativeDateValue;
+        }
         if (!DATE_FORMAT_PATTERN.matcher(expression).matches()
                 || (!expression.contains("y") && !expression.contains("Y")
                 && !expression.contains("M") && !expression.contains("d"))) {
@@ -77,5 +87,38 @@ final class RuntimeVariableRenderer {
         } catch (IllegalArgumentException | DateTimeException e) {
             return null;
         }
+    }
+
+    private static String tryFormatRelativeDate(String expression) {
+        Matcher matcher = RELATIVE_DATE_PATTERN.matcher(expression.trim());
+        if (!matcher.matches()) {
+            return null;
+        }
+        String offset = matcher.group(1);
+        String pattern = matcher.group(2).trim();
+        if (!DATE_FORMAT_PATTERN.matcher(pattern).matches()) {
+            return null;
+        }
+        try {
+            LocalDateTime dateTime = applyOffset(LocalDateTime.now(), offset);
+            return dateTime.format(DateTimeFormatter.ofPattern(pattern));
+        } catch (IllegalArgumentException | DateTimeException e) {
+            return null;
+        }
+    }
+
+    private static LocalDateTime applyOffset(LocalDateTime dateTime, String offset) {
+        if (offset == null || offset.isBlank()) {
+            return dateTime;
+        }
+        int amount = Integer.parseInt(offset.substring(0, offset.length() - 1));
+        String unit = offset.substring(offset.length() - 1).toLowerCase(Locale.ROOT);
+        return switch (unit) {
+            case "d" -> dateTime.plusDays(amount);
+            case "h" -> dateTime.plusHours(amount);
+            case "m" -> dateTime.plusMinutes(amount);
+            case "s" -> dateTime.plusSeconds(amount);
+            default -> dateTime;
+        };
     }
 }

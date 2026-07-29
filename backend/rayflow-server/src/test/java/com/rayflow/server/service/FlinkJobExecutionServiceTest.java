@@ -62,6 +62,7 @@ class FlinkJobExecutionServiceTest {
                 120000,
                 300000,
                 "",
+                new RayflowFlinkProperties.SqlGateway(30000L, 60000L, 600000L),
                 new RayflowFlinkProperties.Watcher(5),
                 new RayflowFlinkProperties.K8sCleanup(300L, 300L, 60L, 15000L, 10000L),
                 new RayflowFlinkProperties.BuiltinRuntime("", "", "2.2.1", "flink:2.2.1"));

@@ -29,6 +29,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -38,6 +40,8 @@ public class StreamParkFlinkJobMigrationService {
     private static final Set<String> PAIMON_CATALOG_VARIABLES = Set.of("paimon-catalog", "paimon-prod-catalog");
     private static final String LEGACY_PAIMON_WAREHOUSE = "s3://lakedata/paimon";
     private static final String RAYFLOW_PAIMON_WAREHOUSE = "s3://lakedata/rayflow-paimon";
+    private static final Pattern CREATE_CATALOG_PATTERN = Pattern.compile("(?is)\\bCREATE\\s+CATALOG\\s+(`([^`]+)`|\"([^\"]+)\"|([A-Za-z_][A-Za-z0-9_-]*))");
+    private static final Pattern USE_CATALOG_PATTERN = Pattern.compile("(?is)\\bUSE\\s+CATALOG\\b");
     private static final String STREAM_PARK_ALERT_CHANNEL = "企业微信测试";
     private static final String CDC_K8S_RUNTIME = "k8s-cdc";
     private static final String DEFAULT_MIGRATION_CREATOR = "admin@rayflow.cn";
@@ -578,7 +582,28 @@ public class StreamParkFlinkJobMigrationService {
         if (!PAIMON_CATALOG_VARIABLES.contains(variableName) || variableValue == null) {
             return variableValue;
         }
-        return variableValue.replace(LEGACY_PAIMON_WAREHOUSE, RAYFLOW_PAIMON_WAREHOUSE);
+        String normalized = variableValue.replace(LEGACY_PAIMON_WAREHOUSE, RAYFLOW_PAIMON_WAREHOUSE);
+        if (USE_CATALOG_PATTERN.matcher(normalized).find()) {
+            return normalized;
+        }
+        Matcher matcher = CREATE_CATALOG_PATTERN.matcher(normalized);
+        if (!matcher.find()) {
+            return normalized;
+        }
+        String catalogName = firstText(matcher.group(2), matcher.group(3), matcher.group(4));
+        if (!StringUtils.hasText(catalogName)) {
+            return normalized;
+        }
+        return normalized.stripTrailing() + "\n\nUSE CATALOG `" + catalogName + "`;";
+    }
+
+    private static String firstText(String... values) {
+        for (String value : values) {
+            if (StringUtils.hasText(value)) {
+                return value.trim();
+            }
+        }
+        return null;
     }
 
     private Set<String> extractVariableNames(StreamParkSourceRepository.SourceJob job) {
