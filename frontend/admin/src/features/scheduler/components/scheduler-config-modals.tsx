@@ -427,15 +427,14 @@ export function NodeConfigModal({
       }}
       title="节点运行策略配置"
       titleExtra={(
-        <div className="flex items-center gap-1.5">
-          <Badge tone="info" className="text-xs font-bold">节点 ID: {node.id}</Badge>
-          <Badge tone="info" className="text-xs font-bold">作业 ID: {node.flinkJobId || '-'}</Badge>
-        </div>
+        <Tooltip asChild content={`节点标识: ${node.id}`}>
+          <Badge tone="info" className="shrink-0 text-xs font-bold">作业 ID: {node.flinkJobId || '-'}</Badge>
+        </Tooltip>
       )}
       submitLabel={saving ? '保存中' : '保存配置'}
       onSubmit={onSave}
       disabled={saving}
-      size="compact"
+      size="narrow"
       bodyClassName="p-6"
     >
       <div className="space-y-4">
