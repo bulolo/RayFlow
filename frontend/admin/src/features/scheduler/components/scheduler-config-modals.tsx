@@ -388,16 +388,22 @@ export function ScheduleConfigModal({
 
 export function NodeConfigModal({
   atomicJobs,
+  jobKeyword,
+  jobsLoading = false,
   node,
   onClose,
+  onJobSearchChange,
   onNodeChange,
   onSave,
   open,
   saving = false,
 }: {
   atomicJobs: AtomicSchedulerJob[];
+  jobKeyword: string;
+  jobsLoading?: boolean;
   node: WorkflowNode | null;
   onClose: () => void;
+  onJobSearchChange: (value: string) => void;
   onNodeChange: (node: WorkflowNode) => void;
   onSave: () => void | Promise<void>;
   open: boolean;
@@ -454,7 +460,13 @@ export function NodeConfigModal({
                 });
               }}
               options={jobOptions}
-              placeholder="请选择原子作业"
+              placeholder={jobsLoading ? '正在搜索原子作业...' : '请选择原子作业'}
+              searchValue={jobKeyword}
+              onSearchChange={onJobSearchChange}
+              searchPlaceholder="搜索作业名称、描述或 ID"
+              loading={jobsLoading}
+              loadingText="正在搜索原子作业..."
+              emptyText={jobKeyword.trim() ? '未找到匹配的原子作业' : '暂无可绑定的原子作业'}
             />
             {(selectedJob?.desc || node.jobDescription) ? (
               <Tooltip asChild content={selectedJob?.desc ?? node.jobDescription ?? ''}><div className="mt-1.5 line-clamp-2 break-words text-xs font-medium leading-5 text-muted-foreground">

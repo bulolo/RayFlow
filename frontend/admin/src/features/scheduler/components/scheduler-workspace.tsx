@@ -52,6 +52,8 @@ export function SchedulerWorkspace() {
   const channelsList = channelsQuery.data?.list ?? [];
   const [jobKeyword, setJobKeyword] = useState('');
   const [debouncedJobKeyword, setDebouncedJobKeyword] = useState('');
+  const [nodeJobKeyword, setNodeJobKeyword] = useState('');
+  const [debouncedNodeJobKeyword, setDebouncedNodeJobKeyword] = useState('');
   const flinkJobsQuery = useListFlinkJobs({
     isPager: 1,
     page: 1,
@@ -84,6 +86,13 @@ export function SchedulerWorkspace() {
     }, 300);
     return () => window.clearTimeout(timer);
   }, [jobKeyword]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedNodeJobKeyword(nodeJobKeyword);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [nodeJobKeyword]);
 
   useEffect(() => {
     if (!runMenuOpen) return;
@@ -129,6 +138,20 @@ export function SchedulerWorkspace() {
     selectedWorkflow,
     showToast,
   });
+  const nodeFlinkJobsQuery = useListFlinkJobs({
+    isPager: 1,
+    page: 1,
+    size: 100,
+    keyword: debouncedNodeJobKeyword.trim() || undefined,
+  }, {
+    query: {
+      enabled: nodeConfigModalOpen,
+    },
+  });
+  const nodeAtomicJobs = useMemo(
+    () => (nodeFlinkJobsQuery.data?.list ?? []).map(toAtomicJob).filter((job): job is NonNullable<typeof job> => Boolean(job)),
+    [nodeFlinkJobsQuery.data?.list],
+  );
   const {
     closeExecutionLogs,
     executionDetailsError,
@@ -767,6 +790,8 @@ export function SchedulerWorkspace() {
           onDragStartFromPool={handleDragStartFromPool}
           onJobSearchChange={setJobKeyword}
           onNodeConfigOpen={(node) => {
+            setNodeJobKeyword('');
+            setDebouncedNodeJobKeyword('');
             setNodeToConfig({
               ...node,
               jobDescription: node.jobDescription ?? atomicJobById.get(node.flinkJobId)?.desc,
@@ -816,13 +841,18 @@ export function SchedulerWorkspace() {
       />
 
       <NodeConfigModal
-        atomicJobs={atomicJobs}
+        atomicJobs={nodeConfigModalOpen && (nodeFlinkJobsQuery.data || nodeJobKeyword) ? nodeAtomicJobs : atomicJobs}
+        jobKeyword={nodeJobKeyword}
+        jobsLoading={nodeFlinkJobsQuery.isFetching}
         open={nodeConfigModalOpen}
         node={nodeToConfig}
         onClose={() => {
           setNodeConfigModalOpen(false);
           setNodeToConfig(null);
+          setNodeJobKeyword('');
+          setDebouncedNodeJobKeyword('');
         }}
+        onJobSearchChange={setNodeJobKeyword}
         onNodeChange={setNodeToConfig as (node: WorkflowNode) => void}
         onSave={saveNodeConfig}
         saving={updateDefinitionMutation.isPending}

@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Search } from 'lucide-react';
 import {
   type ComponentPropsWithoutRef,
   useEffect,
@@ -19,9 +19,15 @@ export interface SelectOption {
 interface SelectProps {
   className?: string;
   disabled?: boolean;
+  emptyText?: string;
+  loading?: boolean;
+  loadingText?: string;
+  onSearchChange?: (value: string) => void;
   onValueChange: (value: string) => void;
   options: SelectOption[];
   placeholder?: string;
+  searchPlaceholder?: string;
+  searchValue?: string;
   value?: string;
 }
 
@@ -40,9 +46,15 @@ export interface SelectFieldProps extends Omit<ComponentPropsWithoutRef<'button'
 export function Select({
   className,
   disabled,
+  emptyText = '暂无选项',
+  loading = false,
+  loadingText = '正在搜索...',
+  onSearchChange,
   onValueChange,
   options,
   placeholder = '请选择',
+  searchPlaceholder = '搜索',
+  searchValue = '',
   value,
 }: SelectProps) {
   const [open, setOpen] = useState(false);
@@ -102,9 +114,35 @@ export function Select({
         <div
           id={listboxId}
           role="listbox"
-          className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-border bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
+          className="absolute z-50 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-border bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
         >
-          {options.map((option) => {
+          {onSearchChange ? (
+            <div className="sticky top-0 z-10 bg-white p-1">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  value={searchValue}
+                  onChange={(event) => onSearchChange(event.target.value)}
+                  onKeyDown={(event) => {
+                    event.stopPropagation();
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                    }
+                  }}
+                  placeholder={searchPlaceholder}
+                  className="h-8 w-full rounded-md border border-border bg-white pl-8 pr-2 text-xs font-medium placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {loading ? (
+            <div className="px-2.5 py-2 text-xs font-medium text-muted-foreground">{loadingText}</div>
+          ) : null}
+          {!loading && options.length === 0 ? (
+            <div className="px-2.5 py-2 text-xs font-medium text-muted-foreground">{emptyText}</div>
+          ) : null}
+          {!loading && options.map((option) => {
             const active = option.value === value;
             return (
               <button
