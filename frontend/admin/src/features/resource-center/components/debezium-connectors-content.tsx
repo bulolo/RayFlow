@@ -1,8 +1,9 @@
 'use client';
 
 import { Tooltip } from '@/components/ui';
-import type { ReactNode } from 'react';
-import { Activity, CheckCircle2, ListTree, Pause, Pencil, Play, RefreshCw, Rocket, RotateCcw, Search, Trash2, Unplug, XCircle } from 'lucide-react';
+import Image from 'next/image';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Activity, CheckCircle2, Database, ListTree, MoreHorizontal, Pause, Pencil, Play, RefreshCw, Rocket, RotateCcw, Search, Trash2, Unplug, XCircle } from 'lucide-react';
 import { Badge, Button, Field, Modal, SelectField, Textarea } from '@/components/ui';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import {
@@ -15,6 +16,7 @@ import {
   type DebeziumCdcJobFormState,
   type DebeziumConnectorFormState,
   formatJsonObject,
+  parseJsonObject,
   validateJsonObject,
 } from '@/features/resource-center/lib/resource-center-forms';
 import { formatDateTime } from '@/shared/domain/resource-format';
@@ -80,6 +82,197 @@ export function EmptyRow({ message }: { message: string }) {
   return <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">{message}</div>;
 }
 
+function DebeziumJobMenuButton({
+  danger = false,
+  disabled,
+  icon,
+  label,
+  onClick,
+}: {
+  danger?: boolean;
+  disabled?: boolean;
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex h-8 w-full items-center gap-2 px-3 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+        danger ? 'text-rose-600 hover:bg-rose-50' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+      }`}
+    >
+      {icon}
+      <span>{label}</span>
+    </button>
+  );
+}
+
+type TopicConfigItem = {
+  key: string;
+  label: string;
+  value: string;
+};
+
+function readConfigValue(config: Record<string, unknown>, ...keys: string[]) {
+  for (const key of keys) {
+    const value = config[key];
+    if (value !== undefined && value !== null && String(value).trim()) {
+      return { key, value: String(value) };
+    }
+  }
+  return null;
+}
+
+function readFirstMatchingConfigValue(config: Record<string, unknown>, pattern: RegExp) {
+  for (const [key, value] of Object.entries(config)) {
+    if (pattern.test(key) && value !== undefined && value !== null && String(value).trim()) {
+      return { key, value: String(value) };
+    }
+  }
+  return null;
+}
+
+function formatDurationMs(value: string) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) return value;
+  if (amount === 0) return '0ms';
+  const units = [
+    { label: 'd', ms: 86_400_000 },
+    { label: 'h', ms: 3_600_000 },
+    { label: 'm', ms: 60_000 },
+    { label: 's', ms: 1_000 },
+  ];
+  const unit = units.find((item) => amount >= item.ms && amount % item.ms === 0);
+  return unit ? `${amount / unit.ms}${unit.label}` : `${amount}ms`;
+}
+
+function formatBytes(value: string) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) return value;
+  const units = [
+    { label: 'GB', size: 1024 ** 3 },
+    { label: 'MB', size: 1024 ** 2 },
+    { label: 'KB', size: 1024 },
+  ];
+  const unit = units.find((item) => amount >= item.size && amount % item.size === 0);
+  return unit ? `${amount / unit.size}${unit.label}` : `${amount}B`;
+}
+
+function topicConfigItems(configText?: string): TopicConfigItem[] {
+  const config = parseJsonObject(configText);
+  const candidates = [
+    { label: 'cleanup', formatter: (value: string) => value, keys: ['topic.creation.default.cleanup.policy', 'cleanup.policy'] },
+    { label: 'retention', formatter: formatDurationMs, keys: ['topic.creation.default.retention.ms', 'retention.ms'] },
+    { label: 'bytes', formatter: formatBytes, keys: ['topic.creation.default.retention.bytes', 'retention.bytes'] },
+    { label: 'partitions', formatter: (value: string) => value, keys: ['topic.creation.default.partitions', 'num.partitions'] },
+    { label: 'replicas', formatter: (value: string) => value, keys: ['topic.creation.default.replication.factor', 'replication.factor'] },
+    { label: 'segment', formatter: formatDurationMs, keys: ['topic.creation.default.segment.ms', 'segment.ms'] },
+    { label: 'delete.retention', formatter: formatDurationMs, keys: ['topic.creation.default.delete.retention.ms', 'delete.retention.ms'] },
+  ];
+  return candidates.flatMap((candidate) => {
+    const entry = readConfigValue(config, ...candidate.keys);
+    return entry ? [{ key: entry.key, label: candidate.label, value: candidate.formatter(entry.value) }] : [];
+  });
+}
+
+function sourceAndTargetItems(configText?: string): TopicConfigItem[] {
+  const config = parseJsonObject(configText);
+  const source = readConfigValue(
+    config,
+    'table.include.list',
+    'collection.include.list',
+    'schema.include.list',
+    'database.include.list',
+    'database.names',
+    'database.dbname',
+  );
+  const routedTarget = readFirstMatchingConfigValue(config, /^transforms\.[^.]+\.topic\.replacement$/);
+  const target = routedTarget;
+  return [
+    ...(source ? [{ key: source.key, label: '源表', value: source.value }] : []),
+    ...(target ? [{ key: target.key, label: '目标表', value: target.value }] : []),
+  ];
+}
+
+function SourceTargetSummary({ config }: { config?: string }) {
+  const items = sourceAndTargetItems(config);
+  if (!items.length) {
+    return <span className="text-xs font-medium text-slate-400">-</span>;
+  }
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      {items.map((item) => (
+        <Tooltip key={item.key} asChild content={`${item.key}: ${item.value}`}>
+          <div className="flex min-w-0 items-start gap-1.5 text-[11px] font-medium leading-4 text-slate-500">
+            <span className="shrink-0 font-bold text-slate-400">{item.label}</span>
+            <span className="min-w-0 truncate">{item.value}</span>
+          </div>
+        </Tooltip>
+      ))}
+    </div>
+  );
+}
+
+function TopicConfigSummary({ config }: { config?: string }) {
+  const items = topicConfigItems(config);
+  if (!items.length) {
+    return <span className="text-xs font-medium text-slate-400">未配置</span>;
+  }
+  return (
+    <div className="flex min-w-0 flex-nowrap gap-1.5 overflow-hidden">
+      {items.slice(0, 2).map((item) => (
+        <Tooltip key={item.key} asChild content={`${item.key}: ${item.value}`}>
+          <span className="inline-flex max-w-[9.5rem] shrink-0 items-center rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">
+            <span className="shrink-0 text-slate-400">{item.label}</span>
+            <span className="mx-1 text-slate-300">=</span>
+            <span className="min-w-0 truncate">{item.value}</span>
+          </span>
+        </Tooltip>
+      ))}
+      {items.length > 2 ? (
+        <Tooltip asChild content={items.slice(2).map((item) => `${item.key}: ${item.value}`).join('\n')}>
+          <span className="inline-flex shrink-0 items-center rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-bold text-slate-400">
+            +{items.length - 2}
+          </span>
+        </Tooltip>
+      ) : null}
+    </div>
+  );
+}
+
+function connectorLogoMeta(connectorClass?: string) {
+  const normalized = (connectorClass ?? '').toLowerCase();
+  if (normalized.includes('mysql')) {
+    return { alt: 'MySQL', src: '/logos/databases/mysql.svg' };
+  }
+  if (normalized.includes('sqlserver')) {
+    return { alt: 'SQL Server', src: '/logos/databases/sql-server.svg' };
+  }
+  if (normalized.includes('postgres')) {
+    return { alt: 'PostgreSQL', src: '/logos/databases/postgresql.svg' };
+  }
+  return null;
+}
+
+function ConnectorLogo({ connectorClass }: { connectorClass?: string }) {
+  const label = connectorClassDisplayName(connectorClass);
+  const logo = connectorLogoMeta(connectorClass);
+  return (
+    <Tooltip asChild content={label}>
+      <span className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-600">
+        {logo ? (
+          <Image alt={logo.alt} src={logo.src} width={20} height={20} className="h-5 w-5 object-contain" />
+        ) : (
+          <Database className="h-3.5 w-3.5" />
+        )}
+      </span>
+    </Tooltip>
+  );
+}
+
 function DebeziumDeploymentJobsPanel({
   connector,
   connectorRows,
@@ -123,6 +316,20 @@ function DebeziumDeploymentJobsPanel({
 }) {
   const connectorId = connector?.id;
   const visibleJobs = filteredJobs;
+  const [actionMenuJobId, setActionMenuJobId] = useState<number | null>(null);
+  const actionMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!actionMenuJobId) return;
+    const closeMenu = (event: MouseEvent) => {
+      if (actionMenuRef.current?.contains(event.target as Node)) {
+        return;
+      }
+      setActionMenuJobId(null);
+    };
+    document.addEventListener('mousedown', closeMenu);
+    return () => document.removeEventListener('mousedown', closeMenu);
+  }, [actionMenuJobId]);
 
   return (
     <div className="min-w-0 bg-white">
@@ -144,10 +351,11 @@ function DebeziumDeploymentJobsPanel({
         </div>
       </div>
       <div className="overflow-x-auto">
-        <div className="min-w-[1200px]">
-          <div className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_minmax(16rem,1.1fr)_8rem_6rem_9rem_18rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
+        <div className="w-full">
+          <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1.05fr)_minmax(0,1.2fr)_minmax(0,0.75fr)_4.75rem_4rem_6.75rem_7.5rem] items-center gap-3 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
             <span>作业名称</span>
-            <span>连接器类型</span>
+            <span>源 / 目标</span>
+            <span>Topic 策略</span>
             <span>当前连接部署</span>
             <span>源表 CDC</span>
             <span>作业状态</span>
@@ -160,12 +368,16 @@ function DebeziumDeploymentJobsPanel({
             const hasDeployableConnector = connectorId ? deployableConnectors(row, connectorRows).some((item) => item.id === connectorId) : deployableConnectors(row, connectorRows).length > 0;
             const deployDisabledReason = row.status === 'INACTIVE' ? '作业已停用' : hasDeployableConnector ? '部署到当前连接器' : '已部署到当前连接器';
             return (
-              <div key={row.id} className="grid grid-cols-[minmax(18rem,1.5fr)_8rem_minmax(16rem,1.1fr)_8rem_6rem_9rem_18rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50">
-                <div className="min-w-0">
-                  <Tooltip asChild content={row.jobName}><div className="break-words font-bold text-slate-900">{row.jobName}</div></Tooltip>
-                  {row.description ? <Tooltip asChild content={row.description}><div className="mt-1 break-words text-xs font-medium text-slate-400">{row.description}</div></Tooltip> : null}
+              <div key={row.id} className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1.05fr)_minmax(0,1.2fr)_minmax(0,0.75fr)_4.75rem_4rem_6.75rem_7.5rem] items-center gap-3 border-b border-border-subtle px-5 py-2.5 last:border-b-0 text-sm transition hover:bg-slate-50">
+                <div className="flex min-w-0 items-start gap-2">
+                  <ConnectorLogo connectorClass={row.connectorClass} />
+                  <div className="min-w-0">
+                    <Tooltip asChild content={row.jobName}><div className="truncate font-bold text-slate-900">{row.jobName}</div></Tooltip>
+                    {row.description ? <Tooltip asChild content={row.description}><div className="mt-1 truncate text-xs font-medium text-slate-400">{row.description}</div></Tooltip> : null}
+                  </div>
                 </div>
-                <Tooltip asChild content={connectorClassDisplayName(row.connectorClass)}><span className="min-w-0 break-words text-slate-600">{connectorClassDisplayName(row.connectorClass)}</span></Tooltip>
+                <SourceTargetSummary config={row.config} />
+                <TopicConfigSummary config={row.config} />
                 <DeploymentSummary deployments={deployments} />
                 <Tooltip asChild content={row.cdcCheckedAt ? `检测时间：${formatDateTime(row.cdcCheckedAt)}` : undefined}><button
                   type="button"
@@ -181,11 +393,18 @@ function DebeziumDeploymentJobsPanel({
                 <span className="flex justify-end gap-2">
                   <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnector} label={deployDisabledReason} onClick={() => onDeployJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving || !hasUninstallableDeployment} label="从当前连接器卸载" onClick={() => onUninstallJob(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
-                  <ResourceActionButton disabled={saving || !row.id} label="源表 CDC 检测" onClick={() => onJobCdcCheck(row)}><Activity className="h-3.5 w-3.5" /></ResourceActionButton>
-                  <ResourceActionButton disabled={saving || !connectorRows.length} label="同步 Debezium Connect 部署状态" onClick={() => onJobStatusSync(row)}><RefreshCw className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={!row.deployments?.length} label="部署详情" onClick={() => onViewDeploymentJob(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
-                  <ResourceActionButton label="编辑" onClick={() => onEditJob(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
-                  <ResourceActionButton tone="danger" label="删除" onClick={() => onDeleteJob(row)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
+                  <div ref={actionMenuJobId === row.id ? actionMenuRef : undefined} className="relative">
+                    <ResourceActionButton label="更多操作" onClick={() => setActionMenuJobId(actionMenuJobId === row.id ? null : row.id ?? null)}><MoreHorizontal className="h-3.5 w-3.5" /></ResourceActionButton>
+                    {actionMenuJobId === row.id ? (
+                      <div className="absolute right-0 top-8 z-20 w-44 overflow-hidden rounded-lg border border-border bg-white py-1 text-left shadow-[0_12px_28px_rgba(15,23,42,0.14)]">
+                        <DebeziumJobMenuButton disabled={saving || !row.id} icon={<Activity className="h-3.5 w-3.5" />} label="源表 CDC 检测" onClick={() => { setActionMenuJobId(null); onJobCdcCheck(row); }} />
+                        <DebeziumJobMenuButton disabled={saving || !connectorRows.length} icon={<RefreshCw className="h-3.5 w-3.5" />} label="同步部署状态" onClick={() => { setActionMenuJobId(null); onJobStatusSync(row); }} />
+                        <DebeziumJobMenuButton icon={<Pencil className="h-3.5 w-3.5" />} label="编辑" onClick={() => { setActionMenuJobId(null); onEditJob(row); }} />
+                        <DebeziumJobMenuButton danger icon={<Trash2 className="h-3.5 w-3.5" />} label="删除" onClick={() => { setActionMenuJobId(null); onDeleteJob(row); }} />
+                      </div>
+                    ) : null}
+                  </div>
                 </span>
               </div>
             );
