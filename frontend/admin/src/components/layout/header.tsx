@@ -63,6 +63,44 @@ const IN_APP_NOTIFICATION_CHANNEL_TYPE = 'inapp';
 const NOTIFICATION_LIST_PARAMS = { isPager: 0, size: NOTIFICATION_LIST_SIZE, channelType: IN_APP_NOTIFICATION_CHANNEL_TYPE };
 const NOTIFICATIONS_QUERY_KEY = getListNotificationRecordsQueryKey(NOTIFICATION_LIST_PARAMS);
 
+function HeaderSkeletonBlock({ className }: { className: string }) {
+  return <span aria-hidden="true" className={cn('block animate-pulse rounded bg-slate-200/80', className)} />;
+}
+
+function HeaderSkeleton({ showOpenSourceInfo = true }: { showOpenSourceInfo?: boolean }) {
+  return (
+    <header className="glass-header relative z-40 border-b border-border-subtle">
+      <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-5">
+          <div className="flex w-[220px] shrink-0 items-center gap-3">
+            <HeaderSkeletonBlock className="h-9 w-9 rounded-lg" />
+            <div className="min-w-0">
+              <HeaderSkeletonBlock className="h-5 w-24" />
+              <HeaderSkeletonBlock className="mt-1.5 h-3 w-28" />
+            </div>
+          </div>
+          <nav className="hidden items-center gap-1 md:flex">
+            {navItems.map((item, index) => (
+              <div key={item.path} className="flex h-9 items-center gap-2 rounded-lg px-3">
+                <HeaderSkeletonBlock className="h-4 w-4" />
+                <HeaderSkeletonBlock className={index === 1 ? 'h-4 w-14' : 'h-4 w-10'} />
+              </div>
+            ))}
+          </nav>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <HeaderSkeletonBlock className="hidden h-9 w-28 rounded-lg md:block" />
+          {showOpenSourceInfo ? <HeaderSkeletonBlock className="hidden h-9 w-16 rounded-lg md:block" /> : null}
+          <HeaderSkeletonBlock className="h-9 w-9 rounded-lg" />
+          {showOpenSourceInfo ? <HeaderSkeletonBlock className="h-9 w-9 rounded-lg" /> : null}
+          <HeaderSkeletonBlock className="h-9 w-[96px] rounded-lg" />
+          <HeaderSkeletonBlock className="h-9 w-9 rounded-lg md:hidden" />
+        </div>
+      </div>
+    </header>
+  );
+}
+
 function buildNotificationPage(
   current: PageResponseNotificationRecordResponse | undefined,
   list: NotificationRecordResponse[],
@@ -86,6 +124,8 @@ export function Header() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [headerBootstrapped, setHeaderBootstrapped] = useState(false);
+  const [headerSkeletonDelayElapsed, setHeaderSkeletonDelayElapsed] = useState(false);
   const [passwordForm, setPasswordForm] = useState<ChangePasswordRequest & { confirmPassword: string }>({
     currentPassword: '',
     newPassword: '',
@@ -128,6 +168,16 @@ export function Header() {
   const logout = useLogout();
   const changePassword = useChangeCurrentUserPassword();
   const unreadCount = notifications.filter((item) => !item.readAt).length;
+  const hasTenantAccess = tenantOptions.length > 0;
+  const tenantLoading = authenticated && myTenants.isLoading && !hasTenantAccess;
+  const userLoading = authenticated && !user && !currentUser.isError;
+  const headerBootstrapLoading = !sessionHydrated
+    || currentUser.isLoading
+    || currentUser.isFetching
+    || brandingLoading
+    || tenantLoading
+    || userLoading
+    || !headerSkeletonDelayElapsed;
 
   const markNotificationRead = useMarkNotificationRecordRead({
     mutation: {
@@ -161,10 +211,22 @@ export function Header() {
   }, [hydrateSession, hydrateTenantSelection]);
 
   useEffect(() => {
+    const timeout = window.setTimeout(() => setHeaderSkeletonDelayElapsed(true), 260);
+    return () => window.clearTimeout(timeout);
+  }, []);
+
+  useEffect(() => {
     if (currentUser.data) {
       setSession(currentUser.data);
     }
   }, [currentUser.data, setSession]);
+
+  useEffect(() => {
+    if (!headerBootstrapLoading) {
+      const timeout = window.setTimeout(() => setHeaderBootstrapped(true), 0);
+      return () => window.clearTimeout(timeout);
+    }
+  }, [headerBootstrapLoading]);
 
   useEffect(() => {
     if (myTenants.data) {
@@ -228,7 +290,9 @@ export function Header() {
     return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [userMenuOpen]);
 
-  const hasTenantAccess = tenantOptions.length > 0;
+  if (!headerBootstrapped) {
+    return <HeaderSkeleton showOpenSourceInfo={!hideOpenSourceInfo} />;
+  }
 
   const isSelected = (path: string) => {
     if (path === '/') return pathname === '/';
@@ -291,10 +355,10 @@ export function Header() {
             />
             <div className="min-w-0">
               <div className="max-w-[160px] truncate text-base font-bold tracking-tight text-slate-900">
-                {brandingLoading ? <span aria-hidden="true" className="block h-5 w-24" /> : platformName}
+                {brandingLoading ? <HeaderSkeletonBlock className="h-5 w-24" /> : platformName}
               </div>
               <div className="max-w-[180px] truncate text-[10px] font-bold text-slate-400">
-                {brandingLoading ? <span aria-hidden="true" className="block h-3 w-28" /> : platformTagline}
+                {brandingLoading ? <HeaderSkeletonBlock className="h-3 w-28" /> : platformTagline}
               </div>
             </div>
           </Link>
@@ -319,7 +383,9 @@ export function Header() {
           </nav>
         </div>
         <div className="flex items-center gap-2.5">
-          {hasTenantAccess ? (
+          {tenantLoading ? (
+            <HeaderSkeletonBlock className="hidden h-9 w-28 rounded-lg md:block" />
+          ) : hasTenantAccess ? (
             <div className="relative hidden md:block">
               <button
                 onClick={() => {
@@ -366,7 +432,9 @@ export function Header() {
               v{APP_VERSION}
             </div>
           ) : null}
-          {sessionHydrated && authenticated ? (
+          {userLoading ? (
+            <HeaderSkeletonBlock className="h-9 w-9 rounded-lg" />
+          ) : authenticated ? (
             <div ref={notificationsRef} className="relative">
               <Tooltip content="站内通知" side="bottom">
                 <button
@@ -494,8 +562,8 @@ export function Header() {
               平台管理
             </Button>
           ) : null}
-          {!sessionHydrated ? (
-            <div className="h-9 w-[96px] rounded-lg border border-border-subtle bg-white shadow-sm" />
+          {userLoading ? (
+            <HeaderSkeletonBlock className="h-9 w-[96px] rounded-lg" />
           ) : user ? (
             <div ref={userMenuRef} className="relative">
               <button
