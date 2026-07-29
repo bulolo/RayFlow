@@ -31,11 +31,6 @@ export interface VariableResponse {
 
 export interface UserUpdateRequest {
   /**
-     * @minLength 8
-     * @maxLength 128
-     */
-  password?: string;
-  /**
      * @minLength 0
      * @maxLength 64
      */
@@ -875,6 +870,14 @@ export interface UserCreateRequest {
   status?: number;
 }
 
+export interface UserPasswordResetRequest {
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  password: string;
+}
+
 export interface StarRocksDeployment {
   id?: number;
   jobId?: number;
@@ -1339,6 +1342,15 @@ export interface PageResponseDebeziumCdcJobResponse {
 export interface PageResponseCdcCheckResult {
   list?: CdcCheckResult[];
   pagination?: Pagination;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  newPassword: string;
 }
 
 export interface LoginRequest {
@@ -2664,6 +2676,16 @@ export type CreateUser405 = { [key: string]: unknown };
 
 export type CreateUser500 = { [key: string]: unknown };
 
+export type ResetUserPassword200 = { [key: string]: unknown };
+
+export type ResetUserPassword400 = { [key: string]: unknown };
+
+export type ResetUserPassword404 = { [key: string]: unknown };
+
+export type ResetUserPassword405 = { [key: string]: unknown };
+
+export type ResetUserPassword500 = { [key: string]: unknown };
+
 export type ListStarRocksDeploymentJobsParams = {
 isPager?: number;
 page?: number;
@@ -3498,6 +3520,16 @@ export type RestartDebeziumRemoteConnectorTask404 = { [key: string]: unknown };
 export type RestartDebeziumRemoteConnectorTask405 = { [key: string]: unknown };
 
 export type RestartDebeziumRemoteConnectorTask500 = { [key: string]: unknown };
+
+export type ChangeCurrentUserPassword200 = { [key: string]: unknown };
+
+export type ChangeCurrentUserPassword400 = { [key: string]: unknown };
+
+export type ChangeCurrentUserPassword404 = { [key: string]: unknown };
+
+export type ChangeCurrentUserPassword405 = { [key: string]: unknown };
+
+export type ChangeCurrentUserPassword500 = { [key: string]: unknown };
 
 export type Logout200 = { [key: string]: unknown };
 

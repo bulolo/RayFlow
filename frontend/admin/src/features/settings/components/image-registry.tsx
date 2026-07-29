@@ -151,6 +151,7 @@ export function ImageRegistry() {
             label="用户名"
             value={config.username}
             hint="公开仓库或免认证仓库可以留空。"
+            autoComplete="off"
             onChange={(event) => setConfig({ ...config, username: event.target.value })}
             placeholder="robot$rayflow"
           />
@@ -169,6 +170,7 @@ export function ImageRegistry() {
                   className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10"
                   type={secretVisible ? 'text' : 'password'}
                   value={config.password}
+                  autoComplete="new-password"
                   onChange={(event) => setConfig({ ...config, password: event.target.value })}
                   placeholder="用于 RayFlow 推送作业镜像"
                 />

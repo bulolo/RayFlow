@@ -3,6 +3,7 @@ package com.rayflow.server.controller;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.R;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.model.request.auth.ChangePasswordRequest;
 import com.rayflow.server.model.request.auth.LoginRequest;
 import com.rayflow.server.model.response.auth.LoginResponse;
 import com.rayflow.server.model.response.auth.UserProfile;
@@ -78,6 +79,26 @@ public class AuthController {
             throw new BusinessException(ResultCode.UNAUTHORIZED);
         }
         return R.ok(UserProfile.from(user));
+    }
+
+    @Operation(summary = "修改当前用户密码", operationId = "changeCurrentUserPassword")
+    @PostMapping("/password")
+    public R<Void> changePassword(
+            Authentication authentication,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED);
+        }
+        User user = userService.findActiveByUsername(authentication.getName());
+        if (user == null) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED);
+        }
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前密码不正确");
+        }
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userService.updateById(user);
+        return R.ok();
     }
 
     @Operation(hidden = true)

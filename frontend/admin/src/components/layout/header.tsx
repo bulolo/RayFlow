@@ -13,6 +13,7 @@ import {
   Gauge,
   Github,
   Inbox,
+  KeyRound,
   LogOut,
   Menu,
   Network,
@@ -23,8 +24,10 @@ import {
 import {
   getListNotificationRecordsQueryKey,
   markAllInAppNotificationRecordsRead,
+  type ChangePasswordRequest,
   type NotificationRecordResponse,
   type PageResponseNotificationRecordResponse,
+  useChangeCurrentUserPassword,
   useGetCurrentUser,
   useListMyTenants,
   useListNotificationRecords,
@@ -38,10 +41,12 @@ import { useUIStore } from '@/stores/ui-store';
 import { APP_VERSION } from '@/lib/config/app';
 import { cn } from '@/lib/utils';
 import { formatBackendUtcDateTime } from '@/lib/date';
+import { getErrorMessage } from '@/lib/error-message';
 import { switchTenant } from '@/shared/tenant/switch-tenant';
-import { Button, Tooltip } from '@/components/ui';
+import { Button, Field, Modal, Tooltip } from '@/components/ui';
 import { PlatformBrandMark } from '@/shared/platform/brand-mark';
 import { usePlatformBranding } from '@/shared/platform/branding-provider';
+import { toast } from 'sonner';
 
 const navItems = [
   { label: '总览', path: '/', icon: Gauge },
@@ -79,7 +84,15 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [passwordForm, setPasswordForm] = useState<ChangePasswordRequest & { confirmPassword: string }>({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
   const notificationsRef = useRef<HTMLDivElement | null>(null);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
   const queryClient = useQueryClient();
   const pathname = usePathname();
   const { hideOpenSourceInfo, loading: brandingLoading, logoUrl, platformName, platformTagline } = usePlatformBranding();
@@ -113,6 +126,7 @@ export function Header() {
   );
   const notifications = notificationsData?.list ?? [];
   const logout = useLogout();
+  const changePassword = useChangeCurrentUserPassword();
   const unreadCount = notifications.filter((item) => !item.readAt).length;
 
   const markNotificationRead = useMarkNotificationRecordRead({
@@ -201,6 +215,19 @@ export function Header() {
     return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [notificationsOpen]);
 
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Node && userMenuRef.current?.contains(target)) {
+        return;
+      }
+      setUserMenuOpen(false);
+    }
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [userMenuOpen]);
+
   const hasTenantAccess = tenantOptions.length > 0;
 
   const isSelected = (path: string) => {
@@ -212,7 +239,40 @@ export function Header() {
     setMobileOpen(false);
     setOrgOpen(false);
     setNotificationsOpen(false);
+    setUserMenuOpen(false);
   }
+
+  function closePasswordModal() {
+    setPasswordOpen(false);
+    setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  }
+
+  async function handleChangePassword() {
+    if (changePasswordDisabled) {
+      return;
+    }
+    try {
+      await changePassword.mutateAsync({
+        data: {
+          currentPassword: passwordForm.currentPassword,
+          newPassword: passwordForm.newPassword,
+        },
+      });
+      toast.success('密码已修改');
+      closePasswordModal();
+    } catch (error) {
+      toast.error(getErrorMessage(error, '修改密码失败'));
+    }
+  }
+
+  const currentPasswordError = !passwordForm.currentPassword.trim() ? '当前密码不能为空' : '';
+  const newPasswordError = !passwordForm.newPassword.trim()
+    ? '新密码不能为空'
+    : passwordForm.newPassword.length < 8
+      ? '新密码至少 8 位'
+      : '';
+  const confirmPasswordError = passwordForm.newPassword !== passwordForm.confirmPassword ? '两次密码输入不一致' : '';
+  const changePasswordDisabled = Boolean(currentPasswordError || newPasswordError || confirmPasswordError);
 
   return (
     <header className="glass-header relative z-40 border-b border-border-subtle">
@@ -262,7 +322,10 @@ export function Header() {
           {hasTenantAccess ? (
             <div className="relative hidden md:block">
               <button
-                onClick={() => setOrgOpen(!orgOpen)}
+                onClick={() => {
+                  setOrgOpen(!orgOpen);
+                  setUserMenuOpen(false);
+                }}
                 className="flex items-center gap-2 rounded-lg border border-border-subtle bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
               >
                 <div className="flex h-5 w-5 items-center justify-center rounded bg-primary/5 text-primary">
@@ -311,6 +374,7 @@ export function Header() {
                   onClick={() => {
                     setNotificationsOpen((open) => !open);
                     setOrgOpen(false);
+                    setUserMenuOpen(false);
                   }}
                   className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-white text-slate-500 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900"
                   aria-label="站内通知"
@@ -433,30 +497,58 @@ export function Header() {
           {!sessionHydrated ? (
             <div className="h-9 w-[96px] rounded-lg border border-border-subtle bg-white shadow-sm" />
           ) : user ? (
-            <div className="flex items-center gap-2 rounded-lg border border-border-subtle bg-white px-2 py-1.5 shadow-sm">
-              <div className="flex h-7 w-7 items-center justify-center rounded bg-primary/5 text-primary font-semibold text-sm">
-                <UserRound className="h-4 w-4" />
-              </div>
-              <div className="hidden leading-tight md:block">
-                <div className="text-xs font-bold text-slate-800">{user.nickname}</div>
-                <div className="text-[10px] font-bold text-slate-400">{getPlatformRoleLabel(user)}</div>
-              </div>
-              <Tooltip content="退出登录" side="bottom">
-                <button
-                  className="ml-1 rounded-md p-1 text-slate-400 transition hover:bg-slate-50 hover:text-slate-600"
-                  onClick={() => {
-                    logout.mutate(undefined, {
-                      onSettled: () => {
-                        clearSession();
-                        window.location.href = '/login';
-                      },
-                    });
-                  }}
-                  aria-label="退出登录"
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
-              </Tooltip>
+            <div ref={userMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setUserMenuOpen((open) => !open);
+                  setOrgOpen(false);
+                  setNotificationsOpen(false);
+                }}
+                className="flex items-center gap-2 rounded-lg border border-border-subtle bg-white px-2 py-1.5 shadow-sm transition hover:bg-slate-50"
+                aria-expanded={userMenuOpen}
+                aria-label="打开用户菜单"
+              >
+                <div className="flex h-7 w-7 items-center justify-center rounded bg-primary/5 text-primary font-semibold text-sm">
+                  <UserRound className="h-4 w-4" />
+                </div>
+                <div className="hidden leading-tight md:block">
+                  <div className="text-xs font-bold text-slate-800">{user.nickname}</div>
+                  <div className="text-[10px] font-bold text-slate-400">{getPlatformRoleLabel(user)}</div>
+                </div>
+                <ChevronRight className="hidden h-3 w-3 rotate-90 text-slate-400 md:block" />
+              </button>
+              {userMenuOpen ? (
+                <div className="absolute right-0 z-40 mt-2 w-44 overflow-hidden rounded-lg border border-border-subtle bg-white p-1.5 shadow-[var(--shadow-card-hover)]">
+                  <button
+                    type="button"
+                    className="flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      setPasswordOpen(true);
+                    }}
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    修改密码
+                  </button>
+                  <button
+                    type="button"
+                    className="flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      logout.mutate(undefined, {
+                        onSettled: () => {
+                          clearSession();
+                          window.location.href = '/login';
+                        },
+                      });
+                    }}
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    退出登录
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : (
             <Button asChild variant="primary" className="h-9 rounded-lg px-4">
@@ -540,6 +632,50 @@ export function Header() {
           </div>
         </div>
       ) : null}
+      <Modal
+        open={passwordOpen}
+        onOpenChange={(open) => {
+          if (!open) closePasswordModal();
+        }}
+        title="修改密码"
+        description="修改当前登录账号的密码。"
+        submitLabel="保存"
+        closeDisabled={changePassword.isPending}
+        submitDisabled={changePassword.isPending || changePasswordDisabled}
+        onSubmit={() => void handleChangePassword()}
+        size="compact"
+      >
+        <div className="grid gap-4">
+          <Field
+            label="当前密码"
+            type="password"
+            value={passwordForm.currentPassword}
+            error={currentPasswordError}
+            required
+            autoComplete="off"
+            onChange={(event) => setPasswordForm((current) => ({ ...current, currentPassword: event.target.value }))}
+          />
+          <Field
+            label="新密码"
+            type="password"
+            value={passwordForm.newPassword}
+            error={newPasswordError}
+            required
+            autoComplete="new-password"
+            placeholder="至少 8 位"
+            onChange={(event) => setPasswordForm((current) => ({ ...current, newPassword: event.target.value }))}
+          />
+          <Field
+            label="确认密码"
+            type="password"
+            value={passwordForm.confirmPassword}
+            error={confirmPasswordError}
+            required
+            autoComplete="new-password"
+            onChange={(event) => setPasswordForm((current) => ({ ...current, confirmPassword: event.target.value }))}
+          />
+        </div>
+      </Modal>
     </header>
   );
 }

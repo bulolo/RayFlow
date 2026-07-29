@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowedSubmitTypes, isK8sApplicationJob, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
+import { allowedSubmitTypes, defaultSubmitType, isK8sApplicationJob, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
 
 describe('runtime execution mode compatibility', () => {
   it('only allows Kubernetes application clusters for k8s application mode', () => {
@@ -26,9 +26,16 @@ describe('runtime execution mode compatibility', () => {
   });
 
   it('normalizes stale submit channels after changing deployment mode', () => {
-    expect(normalizeSubmitType('SQL', 'standalone', 'K8S_APPLICATION')).toBe('REST');
+    expect(normalizeSubmitType('SQL', 'standalone', 'K8S_APPLICATION')).toBe('SQL_GATEWAY');
     expect(normalizeSubmitType('SQL', 'standalone', 'SQL_GATEWAY')).toBe('SQL_GATEWAY');
     expect(normalizeSubmitType('JAR', 'standalone', 'SQL_GATEWAY')).toBe('REST');
     expect(normalizeSubmitType('JAR', 'k8s-application', 'REST')).toBe('K8S_APPLICATION');
+  });
+
+  it('defaults SQL standalone jobs to SQL Gateway', () => {
+    expect(defaultSubmitType('SQL', 'standalone')).toBe('SQL_GATEWAY');
+    expect(defaultSubmitType('JAR', 'standalone')).toBe('REST');
+    expect(defaultSubmitType('SQL', 'k8s-application')).toBe('K8S_APPLICATION');
+    expect(normalizeSubmitType('SQL', 'standalone')).toBe('SQL_GATEWAY');
   });
 });

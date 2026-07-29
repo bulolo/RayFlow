@@ -11,9 +11,6 @@ import lombok.Data;
 @Data
 public class UserUpdateRequest {
 
-    @Size(min = 8, max = 128, message = "密码长度必须在 8 到 128 字符之间")
-    private String password;
-
     @Size(max = 64, message = "昵称不能超过 64 字符")
     private String nickname;
 

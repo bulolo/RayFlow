@@ -269,6 +269,7 @@ export function Tenants() {
                     value={form.adminUsername}
                     error={adminUsernameError}
                     required
+                    autoComplete="off"
                     onChange={(event) => setForm((current) => ({ ...current, adminUsername: event.target.value }))}
                   />
                   {adminMode === 'new' ? (
@@ -280,6 +281,7 @@ export function Tenants() {
                         value={form.adminPassword}
                         onChange={(event) => setForm((current) => ({ ...current, adminPassword: event.target.value }))}
                         error={adminPasswordError}
+                        autoComplete="new-password"
                         required
                       />
                       <Field
@@ -294,6 +296,7 @@ export function Tenants() {
                         placeholder="请输入邮箱"
                         value={form.adminEmail}
                         error={adminEmailError}
+                        autoComplete="off"
                         onChange={(event) => setForm((current) => ({ ...current, adminEmail: event.target.value }))}
                       />
                     </>

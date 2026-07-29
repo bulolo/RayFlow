@@ -40,10 +40,10 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-5 py-10">
-      <div className="w-full max-w-5xl overflow-hidden rounded-lg border border-border-subtle bg-white shadow-[var(--shadow-modal)]">
-        <div className="grid min-h-[620px] lg:grid-cols-[0.92fr_1.08fr]">
-          <section className="flex flex-col gap-10 border-b border-border-subtle bg-slate-950 p-10 text-white lg:grid lg:min-h-[620px] lg:grid-rows-[40px_1fr_auto] lg:gap-0 lg:border-b-0 lg:border-r">
+    <main className="flex min-h-svh items-center justify-center bg-background px-3 py-4 sm:px-5 sm:py-8 lg:py-10">
+      <div className="w-full max-w-md overflow-hidden rounded-lg border border-border-subtle bg-white shadow-[var(--shadow-modal)] lg:max-w-5xl">
+        <div className="grid lg:min-h-[620px] lg:grid-cols-[0.92fr_1.08fr]">
+          <section className="flex flex-col gap-5 border-b border-border-subtle bg-slate-950 p-5 text-white sm:gap-8 sm:p-8 lg:grid lg:min-h-[620px] lg:grid-rows-[40px_1fr_auto] lg:gap-0 lg:border-b-0 lg:border-r lg:p-10">
             <Link href="/" prefetch={false} className="inline-flex w-[292px] max-w-full items-center gap-3">
               <PlatformBrandMark
                 className="h-10 w-10"
@@ -63,10 +63,10 @@ export default function LoginPage() {
             </Link>
 
             <div className="lg:pt-16">
-              <h1 className="min-h-[72px] text-3xl font-bold tracking-tight leading-tight">
+              <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-3xl lg:min-h-[72px]">
                 {brandingLoading ? <span aria-hidden="true" className="block h-9 w-64" /> : `登录 ${platformName} 控制台`}
               </h1>
-              <p className="mt-4 min-h-[96px] max-w-sm text-sm leading-6 text-slate-300 font-medium opacity-90">
+              <p className="mt-4 hidden min-h-[96px] max-w-sm text-sm font-medium leading-6 text-slate-300 opacity-90 sm:block">
                 {brandingLoading ? (
                   <span aria-hidden="true" className="block space-y-2">
                     <span className="block h-4 w-full" />
@@ -79,7 +79,7 @@ export default function LoginPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 text-xs text-slate-300 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="hidden grid-cols-2 gap-3 text-xs text-slate-300 sm:grid xl:grid-cols-3">
               <div className="min-h-[68px] rounded-lg border border-white/10 bg-white/5 p-3.5">
                 <div className="truncate font-semibold text-white mb-0.5">湖仓一体</div>
                 <div className="truncate text-[10px] text-slate-400 font-medium">Paimon 目录治理</div>
@@ -107,10 +107,10 @@ export default function LoginPage() {
             </div>
           </section>
 
-          <section className="flex flex-col justify-between items-center bg-white p-8 sm:p-12 lg:p-14">
-            <div />
+          <section className="flex flex-col items-center justify-center bg-white p-5 sm:p-8 lg:justify-between lg:p-14">
+            <div className="hidden lg:block" />
 
-            <div className="w-full max-w-sm my-auto space-y-7">
+            <div className="my-auto w-full max-w-sm space-y-6 sm:space-y-7">
               <div>
                 <h2 className="text-2xl font-bold text-slate-900 tracking-tight">账号登录</h2>
                 <p className="mt-2 min-h-4 text-xs font-semibold text-slate-400">
@@ -165,10 +165,10 @@ export default function LoginPage() {
               </form>
             </div>
 
-            <div className="min-h-7 pt-4 text-center text-[10px] font-semibold text-slate-400">
+            <div className="mt-6 min-h-7 pt-2 text-center text-[10px] font-semibold text-slate-400 lg:mt-0 lg:pt-4">
               <span>
                 {brandingLoading ? (
-                  <span aria-hidden="true" className="block h-3 w-64" />
+                  <span aria-hidden="true" className="block h-3 w-56 max-w-full sm:w-64" />
                 ) : (
                   `© 2026 ${platformName} Team · 湖仓与湖流一体化计算平台`
                 )}

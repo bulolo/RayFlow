@@ -592,8 +592,8 @@ function KafkaClusterFormModal({
                 { label: 'SCRAM-SHA-512', value: 'SCRAM-SHA-512' },
               ]}
             />
-            <Field label="用户名" value={form.username ?? ''} onChange={(event) => onFormChange({ ...form, username: event.target.value })} placeholder="kafka-user" />
-            <Field label="密码" type="password" value={form.password ?? ''} onChange={(event) => onFormChange({ ...form, password: event.target.value })} placeholder="留空表示编辑时不修改" />
+            <Field label="用户名" value={form.username ?? ''} autoComplete="off" onChange={(event) => onFormChange({ ...form, username: event.target.value })} placeholder="kafka-user" />
+            <Field label="密码" type="password" value={form.password ?? ''} autoComplete="new-password" onChange={(event) => onFormChange({ ...form, password: event.target.value })} placeholder="留空表示编辑时不修改" />
           </>
         ) : null}
         <SelectField

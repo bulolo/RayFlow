@@ -17,7 +17,7 @@ export const settingsTabs: Array<SettingsTab<SettingsTabKey>> = [
   { key: 'defaults', label: '默认设置', description: '系统级默认参数', group: '配置', icon: SlidersHorizontal },
   { key: 'image-registry', label: '镜像仓库', description: '作业镜像推送仓库', group: '配置', icon: Container },
   { key: 'model-providers', label: '模型提供商', description: 'OpenAI 兼容接口与默认模型', group: '配置', icon: Bot },
-  { key: 'users', label: '用户管理', description: '账号、状态与登录信息', group: '访问控制', icon: Users },
+  { key: 'users', label: '成员管理', description: '成员账号、状态与登录信息', group: '访问控制', icon: Users },
   { key: 'permissions', label: '权限管理', description: '角色与操作权限', group: '访问控制', icon: ShieldCheck },
   { key: 'alerts', label: '告警渠道', description: '通知方式与告警路由', group: '通知', icon: Bell },
 ];
@@ -81,14 +81,14 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     ],
   },
   {
-    label: '用户管理',
+    label: '成员管理',
     section: '系统设置',
     icon: Users,
     caps: [
-      { key: 'user:read', label: '查看用户', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
-      { key: 'user:create', label: '创建用户', defaults: ['ADMIN'] },
-      { key: 'user:update', label: '编辑用户', defaults: ['ADMIN'] },
-      { key: 'user:delete', label: '移除用户', defaults: ['ADMIN'] },
+      { key: 'user:read', label: '查看成员', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
+      { key: 'user:create', label: '添加成员', defaults: ['ADMIN'] },
+      { key: 'user:update', label: '编辑成员', defaults: ['ADMIN'] },
+      { key: 'user:delete', label: '移除成员', defaults: ['ADMIN'] },
     ],
   },
   {

@@ -26,7 +26,7 @@ export const emptyJobForm = (firstClusterId?: number): FlinkJobRequest => ({
   jobGroup: '',
   jobType: 'SQL',
   runtimeMode: 'STREAMING',
-  submitType: 'REST',
+  submitType: 'SQL_GATEWAY',
   executionMode: 'standalone',
   clusterId: firstClusterId,
   content: '',

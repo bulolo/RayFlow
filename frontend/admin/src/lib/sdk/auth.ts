@@ -25,6 +25,12 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ChangeCurrentUserPassword200,
+  ChangeCurrentUserPassword400,
+  ChangeCurrentUserPassword404,
+  ChangeCurrentUserPassword405,
+  ChangeCurrentUserPassword500,
+  ChangePasswordRequest,
   GetCurrentUser400,
   GetCurrentUser404,
   GetCurrentUser405,
@@ -66,7 +72,77 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getLogoutUrl = () => {
+export const getChangeCurrentUserPasswordUrl = () => {
+
+
+
+
+  return `/api/auth/password`
+}
+
+/**
+ * @summary 修改当前用户密码
+ */
+export const changeCurrentUserPassword = async (changePasswordRequest: ChangePasswordRequest, options?: RequestInit): Promise<ChangeCurrentUserPassword200> => {
+
+  return customFetch<ChangeCurrentUserPassword200>(getChangeCurrentUserPasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(changePasswordRequest)
+  }
+);}
+
+
+
+
+
+export const getChangeCurrentUserPasswordMutationOptions = <TError = ChangeCurrentUserPassword400 | ChangeCurrentUserPassword404 | ChangeCurrentUserPassword405 | ChangeCurrentUserPassword500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeCurrentUserPassword>>, TError,{data: ChangePasswordRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeCurrentUserPassword>>, TError,{data: ChangePasswordRequest}, TContext> => {
+
+const mutationKey = ['changeCurrentUserPassword'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeCurrentUserPassword>>, {data: ChangePasswordRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  changeCurrentUserPassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeCurrentUserPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof changeCurrentUserPassword>>>
+    export type ChangeCurrentUserPasswordMutationBody = ChangePasswordRequest
+    export type ChangeCurrentUserPasswordMutationError = ChangeCurrentUserPassword400 | ChangeCurrentUserPassword404 | ChangeCurrentUserPassword405 | ChangeCurrentUserPassword500
+
+    /**
+ * @summary 修改当前用户密码
+ */
+export const useChangeCurrentUserPassword = <TError = ChangeCurrentUserPassword400 | ChangeCurrentUserPassword404 | ChangeCurrentUserPassword405 | ChangeCurrentUserPassword500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeCurrentUserPassword>>, TError,{data: ChangePasswordRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeCurrentUserPassword>>,
+        TError,
+        {data: ChangePasswordRequest},
+        TContext
+      > => {
+      return useMutation(getChangeCurrentUserPasswordMutationOptions(options), queryClient);
+    }
+    export const getLogoutUrl = () => {
 
 
 

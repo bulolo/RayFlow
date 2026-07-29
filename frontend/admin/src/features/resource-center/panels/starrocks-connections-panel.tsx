@@ -432,6 +432,7 @@ function StarRocksFormModal({
           onChange={(event) => onFormChange({ ...form, username: event.target.value })}
           placeholder="root"
           required
+          autoComplete="off"
           error={open && !form.username.trim() ? '请输入用户名' : undefined}
         />
         <Field
@@ -439,6 +440,7 @@ function StarRocksFormModal({
           type="password"
           value={form.password ?? ''}
           onChange={(event) => onFormChange({ ...form, password: event.target.value })}
+          autoComplete="new-password"
           placeholder="留空则编辑时保留原密码"
         />
         <div className="md:col-span-2">

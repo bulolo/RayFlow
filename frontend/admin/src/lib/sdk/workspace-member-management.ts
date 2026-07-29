@@ -41,12 +41,18 @@ import type {
   ListUsers500,
   ListUsersParams,
   PageResponseTenantUserResponse,
+  ResetUserPassword200,
+  ResetUserPassword400,
+  ResetUserPassword404,
+  ResetUserPassword405,
+  ResetUserPassword500,
   UpdateUser200,
   UpdateUser400,
   UpdateUser404,
   UpdateUser405,
   UpdateUser500,
   UserCreateRequest,
+  UserPasswordResetRequest,
   UserUpdateRequest
 } from './sdk.schemas';
 
@@ -390,4 +396,75 @@ export const useCreateUser = <TError = CreateUser400 | CreateUser404 | CreateUse
         TContext
       > => {
       return useMutation(getCreateUserMutationOptions(options), queryClient);
+    }
+    export const getResetUserPasswordUrl = (id: number,) => {
+
+
+
+
+  return `/api/users/${id}/password`
+}
+
+/**
+ * @summary 重置工作空间成员密码
+ */
+export const resetUserPassword = async (id: number,
+    userPasswordResetRequest: UserPasswordResetRequest, options?: RequestInit): Promise<ResetUserPassword200> => {
+
+  return customFetch<ResetUserPassword200>(getResetUserPasswordUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(userPasswordResetRequest)
+  }
+);}
+
+
+
+
+
+export const getResetUserPasswordMutationOptions = <TError = ResetUserPassword400 | ResetUserPassword404 | ResetUserPassword405 | ResetUserPassword500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetUserPassword>>, TError,{id: number;data: UserPasswordResetRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resetUserPassword>>, TError,{id: number;data: UserPasswordResetRequest}, TContext> => {
+
+const mutationKey = ['resetUserPassword'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetUserPassword>>, {id: number;data: UserPasswordResetRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  resetUserPassword(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResetUserPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof resetUserPassword>>>
+    export type ResetUserPasswordMutationBody = UserPasswordResetRequest
+    export type ResetUserPasswordMutationError = ResetUserPassword400 | ResetUserPassword404 | ResetUserPassword405 | ResetUserPassword500
+
+    /**
+ * @summary 重置工作空间成员密码
+ */
+export const useResetUserPassword = <TError = ResetUserPassword400 | ResetUserPassword404 | ResetUserPassword405 | ResetUserPassword500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetUserPassword>>, TError,{id: number;data: UserPasswordResetRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resetUserPassword>>,
+        TError,
+        {id: number;data: UserPasswordResetRequest},
+        TContext
+      > => {
+      return useMutation(getResetUserPasswordMutationOptions(options), queryClient);
     }

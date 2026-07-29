@@ -83,9 +83,6 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
         rejectPlatformSuperAdminMutation(user);
-        if (request.getPassword() != null && !request.getPassword().isBlank()) {
-            user.setPassword(passwordEncoder.encode(request.getPassword()));
-        }
         user.setNickname(request.getNickname());
         user.setEmail(request.getEmail());
         user.setStatus(request.getStatus());
@@ -98,6 +95,18 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
                     .set(TenantUser::getTenantRole, normalizeRole(request.getRole()))
                     .update();
         }
+    }
+
+    @Transactional
+    public void resetPassword(Long tenantId, Long userId, String password) {
+        getRequiredMembership(tenantId, userId);
+        User user = userService.getById(userId);
+        if (user == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        rejectPlatformSuperAdminMutation(user);
+        user.setPassword(passwordEncoder.encode(password));
+        userService.updateById(user);
     }
 
     public void deleteUser(Long tenantId, Long userId) {

@@ -1,15 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { KeyRound, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   type TenantUserResponse,
   type UserCreateRequest,
+  type UserPasswordResetRequest,
   type UserUpdateRequest,
   useCreateUser,
   useDeleteUser,
   useListUsers,
+  useResetUserPassword,
   useUpdateUser,
 } from '@/shared/api';
 import { useTenantStore } from '@/stores/tenant-store';
@@ -31,9 +33,11 @@ export function Users() {
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
   const deleteUser = useDeleteUser();
+  const resetUserPassword = useResetUserPassword();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<TenantUserResponse | null>(null);
   const [pendingDeleteUser, setPendingDeleteUser] = useState<TenantUserResponse | null>(null);
+  const [passwordTarget, setPasswordTarget] = useState<TenantUserResponse | null>(null);
   const [memberMode, setMemberMode] = useState<MemberMode>('existing');
   const [form, setForm] = useState<UserCreateRequest & { confirmPassword?: string }>({
     username: '',
@@ -43,6 +47,10 @@ export function Users() {
     email: '',
     role: 'MEMBER',
     status: 1,
+  });
+  const [passwordForm, setPasswordForm] = useState<UserPasswordResetRequest & { confirmPassword: string }>({
+    password: '',
+    confirmPassword: '',
   });
 
   function openCreate() {
@@ -93,7 +101,6 @@ export function Users() {
           email: form.email,
           role: form.role,
           status: form.status,
-          password: form.password?.trim() ? form.password : undefined,
         };
         await updateUser.mutateAsync({ id: editing.id, data: payload });
       } else {
@@ -117,7 +124,7 @@ export function Users() {
       setEditing(null);
       void users.refetch();
     } catch (error) {
-      toast.error(getErrorMessage(error, editing ? '更新用户失败' : '添加用户失败'));
+      toast.error(getErrorMessage(error, editing ? '更新成员失败' : '添加成员失败'));
     }
   }
 
@@ -134,7 +141,26 @@ export function Users() {
       setPendingDeleteUser(null);
       void users.refetch();
     } catch (error) {
-      toast.error(getErrorMessage(error, '移除用户失败'));
+      toast.error(getErrorMessage(error, '移除成员失败'));
+    }
+  }
+
+  function openPasswordReset(user: TenantUserResponse) {
+    setPasswordTarget(user);
+    setPasswordForm({ password: '', confirmPassword: '' });
+  }
+
+  async function handlePasswordReset() {
+    if (!passwordTarget?.id || passwordResetDisabled) {
+      return;
+    }
+    try {
+      await resetUserPassword.mutateAsync({ id: passwordTarget.id, data: { password: passwordForm.password } });
+      toast.success(`成员「${passwordTarget.username ?? passwordTarget.nickname ?? passwordTarget.id}」密码已重置`);
+      setPasswordTarget(null);
+      setPasswordForm({ password: '', confirmPassword: '' });
+    } catch (error) {
+      toast.error(getErrorMessage(error, '重置密码失败'));
     }
   }
 
@@ -150,10 +176,17 @@ export function Users() {
         : ''
     : '';
   const confirmPasswordError = !editing && memberMode === 'new' && form.password !== form.confirmPassword ? '两次密码输入不一致' : '';
+  const resetPasswordError = !passwordForm.password.trim()
+    ? '新密码不能为空'
+    : passwordForm.password.length < 8
+      ? '新密码至少 8 位'
+      : '';
+  const resetConfirmPasswordError = passwordForm.password !== passwordForm.confirmPassword ? '两次密码输入不一致' : '';
   const emailError = form.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ? '请输入合法的邮箱地址' : '';
   const canSubmit = editing
     ? !emailError
     : !usernameError && !emailError && (memberMode === 'existing' || (!passwordError && !confirmPasswordError));
+  const passwordResetDisabled = Boolean(resetPasswordError || resetConfirmPasswordError);
 
   return (
     <div className="w-full space-y-6">
@@ -222,6 +255,7 @@ export function Users() {
               disabled={Boolean(editing)}
               error={!editing ? usernameError : ''}
               required
+              autoComplete="off"
               onChange={(event) => setForm((current) => ({ ...current, username: event.target.value }))}
             />
             {editing || memberMode === 'new' ? (
@@ -236,6 +270,7 @@ export function Users() {
                   type="email"
                   value={form.email ?? ''}
                   error={emailError}
+                  autoComplete="off"
                   onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
                 />
               </>
@@ -257,16 +292,17 @@ export function Users() {
                 { label: '成员', value: 'MEMBER' },
               ]}
             />
-            {editing || memberMode === 'new' ? (
+            {memberMode === 'new' ? (
               <>
                 <Field
-                  label={editing ? '新密码' : '密码'}
+                  label="密码"
                   type="password"
                   value={form.password}
                   onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
                   error={passwordError}
-                  required={!editing}
-                  placeholder={editing ? '留空表示不修改' : '新账号至少 8 位'}
+                  required
+                  autoComplete="new-password"
+                  placeholder="新账号至少 8 位"
                 />
               </>
             ) : null}
@@ -278,6 +314,7 @@ export function Users() {
                   value={form.confirmPassword}
                   error={confirmPasswordError}
                   required
+                  autoComplete="new-password"
                   onChange={(event) => setForm((current) => ({ ...current, confirmPassword: event.target.value }))}
                 />
               </>
@@ -340,15 +377,24 @@ export function Users() {
                   </td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-1.5">
-                      <Button onClick={() => openEdit(user)} variant="ghost" className="h-7 w-7 p-0" title="编辑用户" aria-label="编辑用户">
+                      <Button onClick={() => openEdit(user)} variant="ghost" className="h-7 w-7 p-0" title="编辑成员" aria-label="编辑成员">
                         <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        onClick={() => openPasswordReset(user)}
+                        variant="ghost"
+                        className="h-7 w-7 p-0"
+                        title="重置密码"
+                        aria-label="重置密码"
+                      >
+                        <KeyRound className="h-3.5 w-3.5" />
                       </Button>
                       <Button
                         onClick={() => setPendingDeleteUser(user)}
                         variant="ghost"
                         className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
-                        title="移除用户"
-                        aria-label="移除用户"
+                        title="移除成员"
+                        aria-label="移除成员"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -376,8 +422,46 @@ export function Users() {
           total={total}
         />
       </TableShell>
+      <Modal
+        open={Boolean(passwordTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPasswordTarget(null);
+            setPasswordForm({ password: '', confirmPassword: '' });
+          }
+        }}
+        title="重置成员密码"
+        description={`为成员「${passwordTarget?.username ?? ''}」设置新的登录密码。`}
+        submitLabel="重置密码"
+        closeDisabled={resetUserPassword.isPending}
+        submitDisabled={resetUserPassword.isPending || passwordResetDisabled}
+        onSubmit={() => void handlePasswordReset()}
+        size="compact"
+      >
+        <div className="grid gap-4">
+          <Field
+            label="新密码"
+            type="password"
+            value={passwordForm.password}
+            error={resetPasswordError}
+            required
+            autoComplete="new-password"
+            placeholder="至少 8 位"
+            onChange={(event) => setPasswordForm((current) => ({ ...current, password: event.target.value }))}
+          />
+          <Field
+            label="确认密码"
+            type="password"
+            value={passwordForm.confirmPassword}
+            error={resetConfirmPasswordError}
+            required
+            autoComplete="new-password"
+            onChange={(event) => setPasswordForm((current) => ({ ...current, confirmPassword: event.target.value }))}
+          />
+        </div>
+      </Modal>
       <ConfirmModal
-        description={`移除后，用户「${pendingDeleteUser?.username ?? ''}」将失去当前工作空间的控制台访问权限。`}
+        description={`移除后，成员「${pendingDeleteUser?.username ?? ''}」将失去当前工作空间的控制台访问权限。`}
         onConfirm={() => void (pendingDeleteUser ? handleDelete(pendingDeleteUser) : Promise.resolve())}
         onClose={() => setPendingDeleteUser(null)}
         open={Boolean(pendingDeleteUser)}

@@ -5,6 +5,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.R;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.request.tenant.UserCreateRequest;
+import com.rayflow.server.model.request.tenant.UserPasswordResetRequest;
 import com.rayflow.server.model.request.tenant.UserUpdateRequest;
 import com.rayflow.server.model.response.tenant.TenantUserResponse;
 import com.rayflow.server.model.vo.PageRequestParams;
@@ -73,6 +74,14 @@ public class UserController {
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request) {
         validateStatus(request.getStatus());
         tenantUserService.updateUser(tenantAccessService.requireCurrentTenantId(), id, request);
+        return R.ok();
+    }
+
+    @Operation(summary = "重置工作空间成员密码", operationId = "resetUserPassword")
+    @PostMapping("/{id}/password")
+    @RequireTenantAdmin
+    public R<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody UserPasswordResetRequest request) {
+        tenantUserService.resetPassword(tenantAccessService.requireCurrentTenantId(), id, request.getPassword());
         return R.ok();
     }
 

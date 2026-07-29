@@ -23,13 +23,18 @@ export function buildSubmitTypeOptions(jobType: JobType, executionMode: string) 
   }));
 }
 
+export function defaultSubmitType(jobType: JobType, executionMode: string): SubmitType {
+  if (executionMode === 'k8s-application') return 'K8S_APPLICATION';
+  return jobType === 'SQL' ? 'SQL_GATEWAY' : 'REST';
+}
+
 export function normalizeSubmitType(
   jobType: JobType,
   executionMode: string,
   submitType?: string,
 ): SubmitType {
   const allowed = allowedSubmitTypes(jobType, executionMode);
-  return allowed.includes(submitType as SubmitType) ? submitType as SubmitType : allowed[0];
+  return allowed.includes(submitType as SubmitType) ? submitType as SubmitType : defaultSubmitType(jobType, executionMode);
 }
 
 export function isRuntimeAvailableForExecutionMode(
