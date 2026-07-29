@@ -60,6 +60,3 @@ logs/
 # --- Temp ---
 tmp/
 temp/
-
-# Pulse Agent release artifacts are copied from the Pulse repo before image build.
-backend/pulse-agent/

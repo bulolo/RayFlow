@@ -1,6 +1,7 @@
 package com.rayflow.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -169,18 +170,21 @@ public class PulseAgentClient {
 
     public record LicenseSnapshot(
             String edition,
-            Boolean isLicensed,
+            @JsonProperty("is_licensed") Boolean isLicensed,
             String customer,
-            String licenseType,
-            String expiresAt,
+            @JsonProperty("license_type") String licenseType,
+            @JsonProperty("expires_at") String expiresAt,
             Map<String, Object> features,
-            List<String> featureKeys,
-            String licenseHash,
-            String jwtId,
+            @JsonProperty("feature_keys") List<String> featureKeys,
+            @JsonProperty("license_hash") String licenseHash,
+            @JsonProperty("jwt_id") String jwtId,
             String error,
-            String agentVersion) {
+            @JsonProperty("agent_version") String agentVersion) {
     }
 
-    public record TelemetryResult(String status, String error, String agentVersion) {
+    public record TelemetryResult(
+            String status,
+            String error,
+            @JsonProperty("agent_version") String agentVersion) {
     }
 }
