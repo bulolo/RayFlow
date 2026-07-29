@@ -164,9 +164,6 @@ public class FlinkJobStatusSyncService {
         }
         String mappedState = FlinkJobStatus.normalizeRuntimeState(flinkState);
         String errorLog = FlinkJobStatus.FAILED.is(mappedState) ? restClient.getJobExceptionLog(flinkJobId) : null;
-        if (FlinkJobStatus.FAILED.is(mappedState)) {
-            errorLog = flinkJobFailureDiagnosisService.resolveFailureLog(cluster, flinkJobId, flinkJobId, errorLog);
-        }
         return new RuntimeStatus(mappedState, errorLog, null, flinkJobId);
     }
 

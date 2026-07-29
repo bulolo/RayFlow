@@ -25,10 +25,10 @@ public class FlinkJobFailureDiagnosisService {
         if (StringUtils.hasText(existingErrorLog) || cluster == null || !StringUtils.hasText(flinkJobId)) {
             return existingErrorLog;
         }
-        if (FlinkK8sMode.isApplication(cluster)) {
-            return resolveK8sFailureLog(cluster, flinkJobId, k8sDeploymentName);
+        if (!FlinkK8sMode.isApplication(cluster)) {
+            return existingErrorLog;
         }
-        return resolveRestFailureLog(cluster.getAddress(), flinkJobId);
+        return resolveK8sFailureLog(cluster, flinkJobId, k8sDeploymentName);
     }
 
     private String resolveK8sFailureLog(FlinkCluster cluster, String flinkJobId, String deploymentName) {

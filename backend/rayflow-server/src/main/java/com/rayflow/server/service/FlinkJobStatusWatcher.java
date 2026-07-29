@@ -175,7 +175,7 @@ public class FlinkJobStatusWatcher {
             mappedState = mapFlinkStatus(flinkState);
             errorLog = FlinkJobStatus.FAILED.is(mappedState) ? restClient.getJobExceptionLog(job.getFlinkJobId()) : null;
         }
-        if (FlinkJobStatus.FAILED.is(mappedState)) {
+        if (k8sApplication && FlinkJobStatus.FAILED.is(mappedState)) {
             errorLog = flinkJobFailureDiagnosisService.resolveFailureLog(
                     cluster,
                     runtimeFlinkJobId,
