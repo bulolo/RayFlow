@@ -9,10 +9,14 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.mapper.FlinkJobVersionMapper;
+import com.rayflow.server.mapper.SchedulerWorkflowMapper;
+import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobExecution;
 import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.entity.SchedulerWorkflow;
+import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.FlinkJobStatus;
 import com.rayflow.server.model.enums.PublishStatus;
@@ -27,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -53,6 +58,8 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     private final NotificationChannelService notificationChannelService;
     private final UserService userService;
     private final FlinkJobDependencyValidator dependencyValidator;
+    private final SchedulerWorkflowMapper schedulerWorkflowMapper;
+    private final SchedulerWorkflowNodeMapper schedulerWorkflowNodeMapper;
     private final ObjectMapper objectMapper;
 
     private static final Set<String> JOB_SORT_FIELDS = Set.of("updatedAt", "jobName", "id");
@@ -391,6 +398,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         if (FlinkJobStatus.RUNNING.value().equals(job.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业正在运行中，请先取消后再删除");
         }
+        assertNotReferencedByScheduler(job);
         cleanupK8sResources(job);
         List<FlinkJobVersion> versions = flinkJobVersionMapper.selectList(new LambdaQueryWrapper<FlinkJobVersion>()
                 .eq(FlinkJobVersion::getJobId, job.getId())
@@ -402,6 +410,41 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 .eq(FlinkJobVersion::getJobId, job.getId())
                 .eq(FlinkJobVersion::getTenantId, job.getTenantId()));
         removeById(id);
+    }
+
+    private void assertNotReferencedByScheduler(FlinkJob job) {
+        List<SchedulerWorkflowNode> nodes = schedulerWorkflowNodeMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowNode>()
+                .select(SchedulerWorkflowNode::getWorkflowId)
+                .eq(SchedulerWorkflowNode::getFlinkJobId, job.getId())
+                .eq(SchedulerWorkflowNode::getTenantId, job.getTenantId())
+                .groupBy(SchedulerWorkflowNode::getWorkflowId));
+        Set<Long> workflowIds = nodes.stream()
+                .map(SchedulerWorkflowNode::getWorkflowId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (workflowIds.isEmpty()) {
+            return;
+        }
+        List<SchedulerWorkflow> workflows = schedulerWorkflowMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflow>()
+                .select(SchedulerWorkflow::getId, SchedulerWorkflow::getWorkflowName)
+                .in(SchedulerWorkflow::getId, workflowIds)
+                .eq(SchedulerWorkflow::getTenantId, job.getTenantId())
+                .orderByAsc(SchedulerWorkflow::getId));
+        String workflowNames = workflows.stream()
+                .map(workflow -> StringUtils.hasText(workflow.getWorkflowName()) ? workflow.getWorkflowName() : "工作流 #" + workflow.getId())
+                .limit(5)
+                .collect(Collectors.joining("、"));
+        if (!StringUtils.hasText(workflowNames)) {
+            workflowNames = workflowIds.stream()
+                    .limit(5)
+                    .map(id -> "工作流 #" + id)
+                    .collect(Collectors.joining("、"));
+        }
+        int remaining = Math.max(workflowIds.size() - 5, 0);
+        String suffix = remaining > 0 ? " 等 " + workflowIds.size() + " 个工作流" : "";
+        throw new BusinessException(
+                ResultCode.BAD_REQUEST.getCode(),
+                "作业已被任务调度工作流引用，不能删除。请先从工作流中移除该作业节点：" + workflowNames + suffix);
     }
 
     private void cleanupK8sResources(FlinkJob job) {
