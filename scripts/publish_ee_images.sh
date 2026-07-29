@@ -121,6 +121,60 @@ echo "🔖 Git 提交: ${GIT_SHA}"
 echo "🕐 构建时间: ${BUILD_DATE}"
 echo "🧹 工作区修改: $([[ "$WORKTREE_DIRTY" == "1" ]] && echo yes || echo no)"
 
+validate_pulse_agent() {
+  local agent_dir="${ROOT_DIR}/backend/pulse-agent"
+  local checksum_file="${agent_dir}/pulse-agent.sha256"
+  local binaries=("pulse-agent-linux-amd64" "pulse-agent-linux-arm64")
+
+  echo "🔎 校验 pulse-agent 构建产物: backend/pulse-agent"
+  if [[ ! -d "$agent_dir" ]]; then
+    echo "❌ 缺少 backend/pulse-agent 目录。请先从 Pulse 仓库同步 release artifacts。"
+    exit 1
+  fi
+  if [[ ! -s "$checksum_file" ]]; then
+    echo "❌ 缺少 pulse-agent.sha256。请先从 Pulse 仓库同步 release artifacts。"
+    exit 1
+  fi
+
+  for binary in "${binaries[@]}"; do
+    if [[ ! -s "${agent_dir}/${binary}" ]]; then
+      echo "❌ 缺少 ${binary}。请先从 Pulse 仓库同步 release artifacts。"
+      exit 1
+    fi
+    if ! grep -q " ${binary}$" "$checksum_file"; then
+      echo "❌ pulse-agent.sha256 缺少 ${binary} 的校验记录。"
+      exit 1
+    fi
+  done
+
+  (
+    cd "$agent_dir"
+    if command -v sha256sum >/dev/null 2>&1; then
+      for binary in "${binaries[@]}"; do
+        grep " ${binary}$" pulse-agent.sha256 | sha256sum -c -
+      done
+    elif command -v shasum >/dev/null 2>&1; then
+      for binary in "${binaries[@]}"; do
+        local expected actual
+        expected="$(grep " ${binary}$" pulse-agent.sha256 | awk '{print $1}')"
+        actual="$(shasum -a 256 "$binary" | awk '{print $1}')"
+        if [[ "$expected" != "$actual" ]]; then
+          echo "❌ ${binary}: checksum mismatch"
+          exit 1
+        fi
+        echo "${binary}: OK"
+      done
+    else
+      echo "❌ 未找到 sha256sum 或 shasum，无法校验 pulse-agent。"
+      exit 1
+    fi
+  )
+}
+
+if [[ -z "$TARGET_SERVICE" || "$TARGET_SERVICE" == "backend" ]]; then
+  validate_pulse_agent
+fi
+
 echo "🔑 登录镜像仓库: ${REGISTRY}"
 printf '%s' "$TCR_PASSWORD" | docker login "$REGISTRY" -u "$TCR_USERNAME" --password-stdin
 
