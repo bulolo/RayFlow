@@ -46,7 +46,7 @@ class FlinkJobAlertServiceTest {
         verify(notificationChannelService).sendAlert(
                 eq(12L),
                 contains("运行失败告警"),
-                contains("操作人: 陈逸皋"),
+                contains("错误信息: boom"),
                 eq("FLINK_JOB"),
                 eq(99L),
                 eq("orders"));

@@ -26,6 +26,7 @@ public class FlinkJobStatusSyncService {
     private final FlinkJobExecutionService flinkJobExecutionService;
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
     private final FlinkJobAlertService flinkJobAlertService;
+    private final FlinkJobFailureDiagnosisService flinkJobFailureDiagnosisService;
     private final RayflowFlinkProperties flinkProperties;
 
     public FlinkJob syncJobStatus(FlinkJob job) {
@@ -148,7 +149,10 @@ public class FlinkJobStatusSyncService {
             if (status == null || !StringUtils.hasText(status.status())) {
                 return null;
             }
-            return new RuntimeStatus(status.status(), status.errorLog(), status.statusSnapshot(), status.runtimeJobId());
+            String errorLog = FlinkJobStatus.FAILED.is(status.status())
+                    ? flinkJobFailureDiagnosisService.resolveFailureLog(cluster, status.runtimeJobId(), flinkJobId, status.errorLog())
+                    : status.errorLog();
+            return new RuntimeStatus(status.status(), errorLog, status.statusSnapshot(), status.runtimeJobId());
         }
         FlinkRestClient restClient = new FlinkRestClient(
                 cluster.getAddress(),
@@ -160,6 +164,9 @@ public class FlinkJobStatusSyncService {
         }
         String mappedState = FlinkJobStatus.normalizeRuntimeState(flinkState);
         String errorLog = FlinkJobStatus.FAILED.is(mappedState) ? restClient.getJobExceptionLog(flinkJobId) : null;
+        if (FlinkJobStatus.FAILED.is(mappedState)) {
+            errorLog = flinkJobFailureDiagnosisService.resolveFailureLog(cluster, flinkJobId, flinkJobId, errorLog);
+        }
         return new RuntimeStatus(mappedState, errorLog, null, flinkJobId);
     }
 

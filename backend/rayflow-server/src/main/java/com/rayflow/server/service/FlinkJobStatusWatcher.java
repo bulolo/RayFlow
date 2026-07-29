@@ -43,6 +43,7 @@ public class FlinkJobStatusWatcher {
     private final FlinkClusterService flinkClusterService;
     private final FlinkJobExecutionService flinkJobExecutionService;
     private final FlinkJobAlertService flinkJobAlertService;
+    private final FlinkJobFailureDiagnosisService flinkJobFailureDiagnosisService;
     private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter;
     private final RayflowFlinkProperties flinkProperties;
 
@@ -55,12 +56,14 @@ public class FlinkJobStatusWatcher {
                                  FlinkClusterService flinkClusterService,
                                  FlinkJobExecutionService flinkJobExecutionService,
                                  FlinkJobAlertService flinkJobAlertService,
+                                 FlinkJobFailureDiagnosisService flinkJobFailureDiagnosisService,
                                  K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter,
                                  RayflowFlinkProperties flinkProperties) {
         this.flinkJobMapper = flinkJobMapper;
         this.flinkClusterService = flinkClusterService;
         this.flinkJobExecutionService = flinkJobExecutionService;
         this.flinkJobAlertService = flinkJobAlertService;
+        this.flinkJobFailureDiagnosisService = flinkJobFailureDiagnosisService;
         this.k8sOperatorApplicationSubmitter = k8sOperatorApplicationSubmitter;
         this.flinkProperties = flinkProperties;
     }
@@ -171,6 +174,13 @@ public class FlinkJobStatusWatcher {
             }
             mappedState = mapFlinkStatus(flinkState);
             errorLog = FlinkJobStatus.FAILED.is(mappedState) ? restClient.getJobExceptionLog(job.getFlinkJobId()) : null;
+        }
+        if (FlinkJobStatus.FAILED.is(mappedState)) {
+            errorLog = flinkJobFailureDiagnosisService.resolveFailureLog(
+                    cluster,
+                    runtimeFlinkJobId,
+                    deploymentName,
+                    errorLog);
         }
 
         if (k8sApplication) {
