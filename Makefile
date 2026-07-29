@@ -234,7 +234,7 @@ dev-up: check-dev-env prepare-flink-runtime
 	 echo "    - 对象存储 API (S3):   http://localhost:$${RUSTFS_API_PORT:-9000} (监听: $${RUSTFS_API_BIND:-0.0.0.0}，控制台: http://localhost:$${RUSTFS_CONSOLE_PORT:-9001})"
 	@echo "    - 文档站点 (Docs):     http://localhost:8003"
 	@echo "    - 官网门户 (Website):  http://localhost:8004 (需要使用: make dev-up-website 启动)"
-	@echo "    - 数据库 (Postgres):   localhost:5433"
+	@echo "    - 数据库 (Postgres):   0.0.0.0:5433"
 	@echo "    - 缓存数据库 (Redis):  localhost:6379"
 	@$(MAKE) --no-print-directory dev-standalone-runtime-hint
 	$(DEV_COMPOSE) up --build

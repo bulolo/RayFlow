@@ -146,6 +146,8 @@ services:
       POSTGRES_USER: ${RAYFLOW_DB_USER:-rayflow}
       POSTGRES_PASSWORD: ${RAYFLOW_DB_PASSWORD:?RAYFLOW_DB_PASSWORD is required}
     command: ["postgres", "-c", "timezone=UTC"]
+    ports:
+      - "0.0.0.0:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     restart: unless-stopped

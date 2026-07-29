@@ -184,7 +184,7 @@ services:
       POSTGRES_PASSWORD: ${RAYFLOW_DB_PASSWORD:-rayflow123}
     command: ["postgres", "-c", "timezone=UTC"]
     ports:
-      - "127.0.0.1:${RAYFLOW_POSTGRES_PORT:-5433}:5432"
+      - "0.0.0.0:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     deploy:

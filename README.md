@@ -341,7 +341,7 @@ make dev-up
 | RustFS S3 API | `http://<本机内网IP>:9000`（以 `make dev-init` 输出为准） |
 | RustFS Console | http://localhost:9001 |
 | Docs 文档站 | http://localhost:8003 |
-| PostgreSQL | localhost:5433 |
+| PostgreSQL | 0.0.0.0:5433 |
 | Redis | localhost:6379 |
 
 开发默认账号：

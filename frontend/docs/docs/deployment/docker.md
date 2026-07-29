@@ -37,7 +37,7 @@ make dev-up-website
 | Admin | `rayflow_admin_dev` | 通过 Nginx 访问 |
 | Docs | `rayflow_docs_dev` | `http://localhost:8003` |
 | Worker（内部） | `rayflow_worker_dev` | `http://localhost:8090`（仅 Backend 调用） |
-| PostgreSQL | `rayflow_postgres_dev` | `localhost:5433` |
+| PostgreSQL | `rayflow_postgres_dev` | `0.0.0.0:5433` |
 | Redis | `rayflow_redis_dev` | `localhost:6379` |
 | RustFS | `rayflow_rustfs_dev` | API `<本机内网IP>:9000` / Console `localhost:9001` |
 | Flink | `rayflow_flink_dev` | REST `localhost:8081` / SQL Gateway `localhost:8083` |
@@ -165,7 +165,7 @@ make setup-prod \
 未显式设置 `PROD_FLINK_SQL_GATEWAY_URL` 时，如果 REST 地址使用标准 `8081`
 端口，`make setup-prod` 会自动使用同一主机的 `8083` 端口。
 
-运行时的 Flink UI 通过 RayFlow 后端代理打开，浏览器不需要直接访问 Flink 内部地址。如需对接外部数据库或外部 S3/MinIO/RustFS，再修改 `deploy/.env` 中对应地址、账号和 Bucket。
+运行时的 Flink UI 通过 RayFlow 后端代理打开，浏览器不需要直接访问 Flink 内部地址。如需对接外部数据库或外部 S3/MinIO/RustFS，再修改 `deploy/.env` 中对应地址、账号和 Bucket。Compose 内置 PostgreSQL 默认暴露到宿主机 `0.0.0.0:5432`，便于外部备份任务连接；生产环境应通过防火墙限制来源。
 
 ### 生产升级
 
