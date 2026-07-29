@@ -1,13 +1,20 @@
 'use client';
 
 import { Tooltip } from '@/components/ui';
-import { FileSearch, Loader2, Play, RefreshCw, Rocket, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { json } from '@codemirror/lang-json';
+import { sql } from '@codemirror/lang-sql';
+import { MergeView } from '@codemirror/merge';
+import { EditorState } from '@codemirror/state';
+import { oneDark } from '@codemirror/theme-one-dark';
+import { EditorView, lineNumbers } from '@codemirror/view';
+import { FileSearch, GitCompare, Loader2, Play, RefreshCw, Rocket, RotateCcw, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   type FlinkJobRequest,
   type FlinkJobResponse,
   type FlinkJobVersionResponse,
+  getFlinkJobVersion,
   useDeleteFlinkJobVersion,
   useGetSystemDefaults,
   useListFlinkJobVersions,
@@ -18,18 +25,207 @@ import { Button, ConfirmModal, Modal } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { Badge, InfoRow } from '@/features/development/components/job-editor-shared';
+import { formFromJob } from '@/features/development/lib/job-forms';
 import { formatActorName, formatDateTime, imagePublishStatusMeta } from './shared';
+
+type CompareKey = 'draft' | `version:${number}`;
+type CompareTab = 'main' | 'config' | 'meta' | 'json';
+
+function compareKeyFor(version: FlinkJobVersionResponse): CompareKey | null {
+  return version.id ? `version:${version.id}` : null;
+}
+
+function versionLabel(version: FlinkJobVersionResponse) {
+  const name = version.versionName ?? `V${version.versionNo ?? version.id ?? '-'}`;
+  const remark = version.remark ? ` · ${version.remark}` : '';
+  return `${name}${remark}`;
+}
+
+function normalizeForJson(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(normalizeForJson);
+  if (value && typeof value === 'object') {
+    return Object.keys(value as Record<string, unknown>)
+      .sort()
+      .reduce<Record<string, unknown>>((acc, key) => {
+        acc[key] = normalizeForJson((value as Record<string, unknown>)[key]);
+        return acc;
+      }, {});
+  }
+  return value;
+}
+
+function stableStringify(value: unknown) {
+  return JSON.stringify(normalizeForJson(value), null, 2) ?? '';
+}
+
+function pickFields(draft: FlinkJobRequest, fields: Array<keyof FlinkJobRequest>) {
+  return fields.reduce<Record<string, unknown>>((acc, key) => {
+    acc[key] = draft[key];
+    return acc;
+  }, {});
+}
+
+function formatMainComparable(draft: FlinkJobRequest) {
+  if ((draft.jobType ?? 'SQL') === 'SQL') {
+    return draft.content ?? '';
+  }
+  return stableStringify(pickFields(draft, ['jarUri', 'mainClass', 'args', 'content']));
+}
+
+function formatComparable(draft: FlinkJobRequest, tab: CompareTab) {
+  if (tab === 'main') return formatMainComparable(draft);
+  if (tab === 'config') {
+    return stableStringify(pickFields(draft, [
+      'jobType',
+      'runtimeMode',
+      'submitType',
+      'executionMode',
+      'clusterId',
+      'parallelism',
+      'flinkConfig',
+      'dependencyRefs',
+      'jobManagerMemory',
+      'jobManagerCpu',
+      'taskManagerMemory',
+      'taskManagerCpu',
+      'taskSlots',
+      'savepointPath',
+      'applicationImage',
+    ]));
+  }
+  if (tab === 'meta') {
+    return stableStringify(pickFields(draft, [
+      'jobName',
+      'jobGroup',
+      'description',
+      'jobTags',
+      'docUrl',
+      'alertChannelId',
+      'alertRule',
+    ]));
+  }
+  return stableStringify(draft);
+}
+
+const DIFF_EDITOR_THEME = EditorView.theme({
+  '&': {
+    height: '100%',
+    fontSize: '11px',
+    backgroundColor: '#020617',
+  },
+  '.cm-editor': {
+    height: '100%',
+  },
+  '.cm-scroller': {
+    fontFamily: 'var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace',
+    lineHeight: '1.55',
+  },
+  '.cm-content': {
+    padding: '6px 0',
+  },
+  '.cm-line': {
+    padding: '0 12px',
+  },
+  '.cm-gutters': {
+    backgroundColor: '#0f172a',
+    color: '#64748b',
+    borderRight: '1px solid #1e293b',
+  },
+  '.cm-lineNumbers .cm-gutterElement': {
+    minWidth: '2.75rem',
+    padding: '0 10px 0 6px',
+  },
+  '.cm-activeLine, .cm-activeLineGutter': {
+    backgroundColor: 'transparent !important',
+  },
+  '.cm-selectionBackground, .cm-content ::selection': {
+    backgroundColor: 'rgba(59, 130, 246, 0.28) !important',
+  },
+  '.cm-changedLine': {
+    backgroundColor: 'rgba(245, 158, 11, 0.12) !important',
+  },
+  '&.cm-merge-a .cm-changedLine': {
+    backgroundColor: 'rgba(244, 63, 94, 0.12) !important',
+  },
+  '&.cm-merge-b .cm-changedLine': {
+    backgroundColor: 'rgba(16, 185, 129, 0.12) !important',
+  },
+  '&.cm-merge-a .cm-changedText': {
+    backgroundColor: 'rgba(244, 63, 94, 0.30) !important',
+    backgroundImage: 'none !important',
+  },
+  '&.cm-merge-b .cm-changedText': {
+    backgroundColor: 'rgba(16, 185, 129, 0.30) !important',
+    backgroundImage: 'none !important',
+  },
+}, { dark: true });
+
+function CodeMergeDiffView({
+  changesOnly,
+  languageKind,
+  left,
+  right,
+}: {
+  changesOnly: boolean;
+  languageKind: 'json' | 'sql';
+  left: string;
+  right: string;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const languageExtension = useMemo(
+    () => (languageKind === 'sql' ? sql({ upperCaseKeywords: true }) : json()),
+    [languageKind],
+  );
+
+  useEffect(() => {
+    const parent = containerRef.current;
+    if (!parent) return undefined;
+    parent.textContent = '';
+
+    const extensions = [
+      lineNumbers(),
+      languageExtension,
+      oneDark,
+      EditorState.readOnly.of(true),
+      EditorView.editable.of(false),
+      EditorView.lineWrapping,
+      DIFF_EDITOR_THEME,
+    ];
+    const mergeView = new MergeView({
+      a: { doc: left, extensions },
+      b: { doc: right, extensions },
+      parent,
+      highlightChanges: true,
+      gutter: true,
+      collapseUnchanged: changesOnly ? { margin: 4, minSize: 12 } : undefined,
+      diffConfig: { scanLimit: 10000, timeout: 1000 },
+    });
+    mergeView.dom.style.height = '100%';
+    mergeView.dom.style.overflow = 'auto';
+    mergeView.dom.style.backgroundColor = '#020617';
+    const editorContainer = mergeView.dom.querySelector<HTMLElement>('.cm-mergeViewEditors');
+    if (editorContainer) editorContainer.style.minHeight = '100%';
+    const firstEditor = mergeView.dom.querySelector<HTMLElement>('.cm-mergeViewEditor:first-child');
+    if (firstEditor) firstEditor.style.borderRight = '1px solid #1e293b';
+
+    return () => mergeView.destroy();
+  }, [changesOnly, languageExtension, left, right]);
+
+  return <div ref={containerRef} className="h-full min-h-0" />;
+}
 
 export function VersionsPanel({
   draft,
   job,
   onPublish,
+  onRestoreDraft,
   onVersionsChanged,
   publishPending,
 }: {
   draft: FlinkJobRequest;
   job: FlinkJobResponse | null;
   onPublish: (remark?: string) => void | Promise<void>;
+  onRestoreDraft: (draft: FlinkJobRequest) => void;
   onVersionsChanged?: () => void | Promise<void>;
   publishPending: boolean;
 }) {
@@ -43,6 +239,14 @@ export function VersionsPanel({
     versionName?: string;
     versionNo?: number;
   } | null>(null);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [compareLeftKey, setCompareLeftKey] = useState<CompareKey>('draft');
+  const [compareRightKey, setCompareRightKey] = useState<CompareKey>('draft');
+  const [compareTab, setCompareTab] = useState<CompareTab>('main');
+  const [compareChangesOnly, setCompareChangesOnly] = useState(false);
+  const [versionSnapshots, setVersionSnapshots] = useState<Record<string, FlinkJobRequest>>({});
+  const [loadingVersionIds, setLoadingVersionIds] = useState<Record<string, boolean>>({});
+  const [pendingRestoreKey, setPendingRestoreKey] = useState<CompareKey | null>(null);
   const [pendingDeleteVersion, setPendingDeleteVersion] = useState<FlinkJobVersionResponse | null>(null);
   const systemDefaults = useGetSystemDefaults({
     query: {
@@ -62,7 +266,7 @@ export function VersionsPanel({
   const retryImageBuild = useRetryFlinkJobVersionImageBuild();
   const deleteVersion = useDeleteFlinkJobVersion();
   const startVersion = useStartFlinkJobVersion();
-  const rows = versions.data ?? [];
+  const rows = useMemo(() => versions.data ?? [], [versions.data]);
   const liveImageLogVersion = imageLogDialog?.versionId
     ? rows.find((version) => version.id === imageLogDialog.versionId)
     : null;
@@ -79,10 +283,103 @@ export function VersionsPanel({
     : imageLogDialog;
   const versionRetention = systemDefaults.data?.jobVersionRetention ?? 5;
   const publishesImage = isK8sApplicationJob(draft);
+  const compareOptions = useMemo(() => {
+    const versionOptions = rows
+      .map((version) => {
+        const key = compareKeyFor(version);
+        return key ? { key, label: versionLabel(version) } : null;
+      })
+      .filter((item): item is { key: CompareKey; label: string } => Boolean(item));
+    return [{ key: 'draft' as CompareKey, label: '当前草稿' }, ...versionOptions];
+  }, [rows]);
+  const compareLeft = resolveCompareSnapshot(compareLeftKey);
+  const compareRight = resolveCompareSnapshot(compareRightKey);
+  const compareLoading = isCompareKeyLoading(compareLeftKey) || isCompareKeyLoading(compareRightKey);
+  const compareLeftText = compareLeft ? formatComparable(compareLeft, compareTab) : '';
+  const compareRightText = compareRight ? formatComparable(compareRight, compareTab) : '';
+  const compareLanguageKind = (
+    compareTab === 'main'
+      && [compareLeft?.jobType, compareRight?.jobType, draft.jobType].some((jobType) => (jobType ?? 'SQL') === 'SQL')
+      ? 'sql'
+      : 'json'
+  );
 
   async function handlePublish() {
     await onPublish(remark);
     setRemark('');
+  }
+
+  function versionIdFromKey(key: CompareKey) {
+    if (!key.startsWith('version:')) return null;
+    return Number(key.slice('version:'.length)) || null;
+  }
+
+  function versionSnapshotCacheKey(versionId: number) {
+    return job?.id ? `${job.id}:${versionId}` : null;
+  }
+
+  function resolveCompareSnapshot(key: CompareKey) {
+    const versionId = versionIdFromKey(key);
+    const cacheKey = versionId ? versionSnapshotCacheKey(versionId) : null;
+    return cacheKey ? versionSnapshots[cacheKey] : draft;
+  }
+
+  function isCompareKeyLoading(key: CompareKey) {
+    const versionId = versionIdFromKey(key);
+    const cacheKey = versionId ? versionSnapshotCacheKey(versionId) : null;
+    return cacheKey ? Boolean(loadingVersionIds[cacheKey]) : false;
+  }
+
+  async function ensureVersionSnapshot(key: CompareKey) {
+    if (!job?.id) return;
+    const versionId = versionIdFromKey(key);
+    const cacheKey = versionId ? versionSnapshotCacheKey(versionId) : null;
+    if (!versionId || !cacheKey || versionSnapshots[cacheKey] || loadingVersionIds[cacheKey]) return;
+    setLoadingVersionIds((current) => ({ ...current, [cacheKey]: true }));
+    try {
+      const detail = await getFlinkJobVersion(job.id, versionId);
+      setVersionSnapshots((current) => ({
+        ...current,
+        [cacheKey]: formFromJob(detail.snapshot ?? null, draft.clusterId),
+      }));
+    } catch (error) {
+      toast.error(getErrorMessage(error, '读取版本快照失败'));
+    } finally {
+      setLoadingVersionIds((current) => ({ ...current, [cacheKey]: false }));
+    }
+  }
+
+  function openCompareDialog(seed?: FlinkJobVersionResponse) {
+    const latestKey = rows[0] ? compareKeyFor(rows[0]) : null;
+    const left = (seed ? compareKeyFor(seed) : null) ?? latestKey ?? 'draft';
+    setCompareLeftKey(left);
+    setCompareRightKey('draft');
+    setCompareTab('main');
+    setCompareOpen(true);
+    void ensureVersionSnapshot(left);
+  }
+
+  function handleCompareKeyChange(side: 'left' | 'right', key: CompareKey) {
+    if (side === 'left') setCompareLeftKey(key);
+    else setCompareRightKey(key);
+    void ensureVersionSnapshot(key);
+  }
+
+  function labelForCompareKey(key: CompareKey) {
+    return compareOptions.find((option) => option.key === key)?.label ?? key;
+  }
+
+  function restoreCompareSnapshot(key: CompareKey) {
+    const snapshot = resolveCompareSnapshot(key);
+    if (key === 'draft') return;
+    if (!snapshot) {
+      toast.info('版本快照仍在读取中，请稍后再恢复');
+      return;
+    }
+    onRestoreDraft(snapshot);
+    setPendingRestoreKey(null);
+    setCompareOpen(false);
+    toast.success(`已将 ${labelForCompareKey(key)} 恢复到编辑器草稿`);
   }
 
   async function handleRetryImageBuild(versionId?: number, versionName?: string) {
@@ -161,6 +458,17 @@ export function VersionsPanel({
           <div className="mt-1 text-[11px] font-medium text-slate-400">发布快照、镜像构建结果与版本日志集中在这里。</div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            onClick={() => openCompareDialog()}
+            disabled={!job?.id}
+          >
+            <GitCompare className="h-3.5 w-3.5" />
+            版本对比
+          </Button>
           <Button
             type="button"
             size="sm"
@@ -272,6 +580,35 @@ export function VersionsPanel({
                   <Button
                     type="button"
                     size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() => openCompareDialog(version)}
+                    disabled={versions.isFetching}
+                    title="打开版本对比"
+                  >
+                    <GitCompare className="h-3.5 w-3.5" />
+                    对比
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() => {
+                      const key = compareKeyFor(version);
+                      if (!key) return;
+                      setPendingRestoreKey(key);
+                      void ensureVersionSnapshot(key);
+                    }}
+                    disabled={versions.isFetching}
+                    title="恢复到编辑器草稿"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    恢复
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
                     variant={version.currentRunning ? 'secondary' : 'ghost'}
                     className="h-7 px-2 text-[11px]"
                     onClick={() => void handleStartVersion(version)}
@@ -347,6 +684,119 @@ export function VersionsPanel({
       </div>
     </div>
     <Modal
+      open={compareOpen}
+      onOpenChange={setCompareOpen}
+      title="版本对比"
+      description="左右两侧可以任选当前草稿或历史版本；恢复只会覆盖编辑器草稿，不会自动保存或发布。"
+      showSubmit={false}
+      cancelLabel="关闭"
+      size="fullscreen"
+      className="h-[88vh]"
+      bodyClassName="overflow-hidden p-0"
+    >
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="shrink-0 border-b border-border-subtle bg-slate-50/80 p-4">
+          <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+            <label className="grid gap-1 text-xs font-bold text-muted-foreground">
+              左侧版本
+              <select
+                className="h-9 rounded-lg border border-border bg-white px-2 text-xs font-semibold text-slate-700 outline-none"
+                value={compareLeftKey}
+                onChange={(event) => handleCompareKeyChange('left', event.target.value as CompareKey)}
+              >
+                {compareOptions.map((option) => (
+                  <option key={option.key} value={option.key}>{option.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs font-bold text-muted-foreground">
+              右侧版本
+              <select
+                className="h-9 rounded-lg border border-border bg-white px-2 text-xs font-semibold text-slate-700 outline-none"
+                value={compareRightKey}
+                onChange={(event) => handleCompareKeyChange('right', event.target.value as CompareKey)}
+              >
+                {compareOptions.map((option) => (
+                  <option key={option.key} value={option.key}>{option.label}</option>
+                ))}
+              </select>
+            </label>
+            <div className="flex items-end gap-2">
+              <Button
+                type="button"
+                size="sm"
+                className="h-9 px-3 text-xs"
+                disabled={compareLeftKey === 'draft' || !compareLeft}
+                onClick={() => setPendingRestoreKey(compareLeftKey)}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                恢复左侧
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                className="h-9 px-3 text-xs"
+                disabled={compareRightKey === 'draft' || !compareRight}
+                onClick={() => setPendingRestoreKey(compareRightKey)}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                恢复右侧
+              </Button>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {([
+              ['main', 'SQL / 主内容'],
+              ['config', '运行配置'],
+              ['meta', '元信息'],
+              ['json', '完整 JSON'],
+            ] as Array<[CompareTab, string]>).map(([key, label]) => (
+              <Button
+                key={key}
+                type="button"
+                size="sm"
+                variant={compareTab === key ? 'secondary' : 'ghost'}
+                className="h-7 px-2 text-xs"
+                onClick={() => setCompareTab(key)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div className="grid min-h-0 flex-1 grid-rows-[auto_1fr] overflow-hidden">
+          <div className="grid grid-cols-2 border-b border-border-subtle bg-white text-xs font-bold text-slate-600">
+            <div className="border-r border-border-subtle px-4 py-2">{labelForCompareKey(compareLeftKey)}</div>
+            <div className="flex items-center justify-between gap-3 px-4 py-2">
+              <span className="min-w-0 truncate">{labelForCompareKey(compareRightKey)}</span>
+              <label className="flex shrink-0 cursor-pointer select-none items-center gap-2 text-[11px] font-semibold text-muted-foreground">
+                <input
+                  type="checkbox"
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-primary focus:ring-primary/20"
+                  checked={compareChangesOnly}
+                  onChange={(event) => setCompareChangesOnly(event.target.checked)}
+                />
+                只展示变更
+              </label>
+            </div>
+          </div>
+          {compareLoading ? (
+            <div className="grid place-items-center text-sm font-semibold text-muted-foreground">
+              <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />
+              正在读取版本快照
+            </div>
+          ) : (
+            <CodeMergeDiffView
+              changesOnly={compareChangesOnly}
+              languageKind={compareLanguageKind}
+              left={compareLeftText}
+              right={compareRightText}
+            />
+          )}
+        </div>
+      </div>
+    </Modal>
+    <Modal
       open={Boolean(imageLogDialog)}
       onOpenChange={(open) => {
         if (!open) setImageLogDialog(null);
@@ -369,6 +819,16 @@ export function VersionsPanel({
         </pre>
       </div>
     </Modal>
+    <ConfirmModal
+      confirmLabel="恢复"
+      description={`确认将「${pendingRestoreKey ? labelForCompareKey(pendingRestoreKey) : '-'}」恢复到当前编辑器草稿？当前未保存修改会被覆盖，但不会自动保存或发布。`}
+      onClose={() => setPendingRestoreKey(null)}
+      onConfirm={() => {
+        if (pendingRestoreKey) restoreCompareSnapshot(pendingRestoreKey);
+      }}
+      open={Boolean(pendingRestoreKey)}
+      title="恢复到编辑器"
+    />
     <ConfirmModal
       confirmLabel="删除"
       description={(

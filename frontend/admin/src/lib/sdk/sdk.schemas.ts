@@ -1925,6 +1925,19 @@ export interface PageResponseFlinkJobResponse {
   pagination?: Pagination;
 }
 
+export interface FlinkJobVersionDetailResponse {
+  id?: number;
+  jobId?: number;
+  versionNo?: number;
+  versionName?: string;
+  remark?: string;
+  currentRunning?: boolean;
+  createdBy?: number;
+  creatorName?: string;
+  createdAt?: string;
+  snapshot?: FlinkJobResponse;
+}
+
 export interface FlinkSavepointRecordResponse {
   id?: number;
   jobId?: number;
@@ -3923,6 +3936,24 @@ export type ListFlinkJobVersions405 = { [key: string]: unknown };
 
 export type ListFlinkJobVersions500 = { [key: string]: unknown };
 
+export type GetFlinkJobVersion400 = { [key: string]: unknown };
+
+export type GetFlinkJobVersion404 = { [key: string]: unknown };
+
+export type GetFlinkJobVersion405 = { [key: string]: unknown };
+
+export type GetFlinkJobVersion500 = { [key: string]: unknown };
+
+export type DeleteFlinkJobVersion200 = { [key: string]: unknown };
+
+export type DeleteFlinkJobVersion400 = { [key: string]: unknown };
+
+export type DeleteFlinkJobVersion404 = { [key: string]: unknown };
+
+export type DeleteFlinkJobVersion405 = { [key: string]: unknown };
+
+export type DeleteFlinkJobVersion500 = { [key: string]: unknown };
+
 export type ListFlinkSavepoints400 = { [key: string]: unknown };
 
 export type ListFlinkSavepoints404 = { [key: string]: unknown };
@@ -4008,16 +4039,6 @@ export type DeleteKafkaTopic404 = { [key: string]: unknown };
 export type DeleteKafkaTopic405 = { [key: string]: unknown };
 
 export type DeleteKafkaTopic500 = { [key: string]: unknown };
-
-export type DeleteFlinkJobVersion200 = { [key: string]: unknown };
-
-export type DeleteFlinkJobVersion400 = { [key: string]: unknown };
-
-export type DeleteFlinkJobVersion404 = { [key: string]: unknown };
-
-export type DeleteFlinkJobVersion405 = { [key: string]: unknown };
-
-export type DeleteFlinkJobVersion500 = { [key: string]: unknown };
 
 export type DeleteDebeziumRemoteConnector400 = { [key: string]: unknown };
 

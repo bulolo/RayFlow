@@ -16,6 +16,7 @@ import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
 import com.rayflow.server.model.response.flink.FlinkJobImportResponse;
 import com.rayflow.server.model.response.flink.FlinkJobImportValidationResponse;
 import com.rayflow.server.model.response.flink.FlinkJobVersionResponse;
+import com.rayflow.server.model.response.flink.FlinkJobVersionDetailResponse;
 import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointRecordResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointResponse;
@@ -143,6 +144,12 @@ public class FlinkJobController {
     @GetMapping("/jobs/{id}/versions")
     public R<List<FlinkJobVersionResponse>> listVersions(@PathVariable Long id) {
         return R.ok(flinkJobVersionService.listVersions(id));
+    }
+
+    @Operation(summary = "查询作业版本详情", operationId = "getFlinkJobVersion")
+    @GetMapping("/jobs/{id}/versions/{versionId}")
+    public R<FlinkJobVersionDetailResponse> getVersion(@PathVariable Long id, @PathVariable Long versionId) {
+        return R.ok(flinkJobVersionService.getVersionDetail(id, versionId));
     }
 
     @Operation(summary = "重试 K8s 作业版本镜像构建", operationId = "retryFlinkJobVersionImageBuild")

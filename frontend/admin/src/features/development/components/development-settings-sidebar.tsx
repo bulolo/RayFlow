@@ -82,6 +82,7 @@ export function DevelopmentSettingsSidebar({
                 job={selectedJob}
                 draft={draft}
                 onPublish={onPublish}
+                onRestoreDraft={onChangeDraft}
                 onVersionsChanged={onVersionsChanged}
                 publishPending={publishPending}
               />

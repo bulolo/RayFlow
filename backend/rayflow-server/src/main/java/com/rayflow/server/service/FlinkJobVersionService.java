@@ -14,6 +14,7 @@ import com.rayflow.server.model.entity.FlinkJobVersion;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
+import com.rayflow.server.model.response.flink.FlinkJobVersionDetailResponse;
 import com.rayflow.server.model.response.flink.FlinkJobVersionResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -96,6 +97,17 @@ public class FlinkJobVersionService {
                         creatorNames.get(version.getCreatedBy()),
                         Objects.equals(version.getId(), currentRunningVersionId)))
                 .toList();
+    }
+
+    public FlinkJobVersionDetailResponse getVersionDetail(Long jobId, Long versionId) {
+        FlinkJob job = getRequired(jobId);
+        FlinkJobVersion version = getVersionRequired(job.getId(), versionId, job.getTenantId());
+        FlinkJob snapshot = readSnapshot(version, job);
+        return FlinkJobVersionDetailResponse.from(
+                version,
+                creatorName(version.getCreatedBy()),
+                Objects.equals(version.getId(), currentRunningVersionId(job)),
+                FlinkJobResponse.from(snapshot));
     }
 
     private Long currentRunningVersionId(FlinkJob job) {
