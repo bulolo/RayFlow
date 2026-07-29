@@ -424,9 +424,11 @@ export function WorkflowDesignerView({
                 >
                   <div onMouseDown={(event) => !isRunning && onNodeMouseDown(event, node.id)} className={`flex w-full items-start justify-between gap-3 border-b border-border-subtle pb-2 ${isRunning ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'}`}>
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <Tooltip asChild content={`节点标识: ${node.id}`}><span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.executionEnabled ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-200'}`}>{node.executionEnabled ? '节点' : '禁用'}</span></Tooltip>
-                      <Tooltip asChild content={node.recordId ? '调度节点数据库 ID' : '新节点保存后生成数据库 ID'}><span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 ring-1 ring-slate-200">
-                        ID {node.recordId ?? '未保存'}
+                      <Tooltip asChild content={`节点标识: ${node.id}${node.recordId ? ` · 数据库 ID: ${node.recordId}` : ' · 新节点保存后生成数据库 ID'}`}><span className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.executionEnabled ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' : 'bg-amber-100 text-amber-800 ring-1 ring-amber-200'}`}>
+                        {node.executionEnabled ? '节点' : '禁用'} {node.recordId ?? '未保存'}
+                      </span></Tooltip>
+                      <Tooltip asChild content={`绑定作业 ID: ${node.flinkJobId || '-'}`}><span className="shrink-0 whitespace-nowrap rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-600 ring-1 ring-blue-100">
+                        作业 ID {node.flinkJobId || '-'}
                       </span></Tooltip>
                       <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
                     </div>

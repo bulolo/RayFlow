@@ -343,8 +343,13 @@ export function JobOpsView({
                         ) : null}
                       </td>
                     ) : null}
-                    <td className="max-w-[260px] px-5 py-2">
+                    <td className="max-w-[300px] px-5 py-2">
                       <div className="flex items-center gap-1.5 min-w-0">
+                        <Tooltip content={`作业 ID: ${jobId ?? '-'}`}>
+                          <span className="shrink-0 whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold leading-4 text-slate-500 ring-1 ring-slate-200">
+                            ID {jobId ?? '-'}
+                          </span>
+                        </Tooltip>
                         <Tooltip content={job.jobName || '未命名作业'}>
                           <button
                             type="button"

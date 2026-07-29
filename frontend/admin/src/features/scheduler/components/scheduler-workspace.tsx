@@ -799,6 +799,7 @@ export function SchedulerWorkspace() {
       />
 
       <NodeConfigModal
+        atomicJobs={atomicJobs}
         open={nodeConfigModalOpen}
         node={nodeToConfig}
         onClose={() => {

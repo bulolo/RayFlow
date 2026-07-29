@@ -4,6 +4,7 @@ import { Tooltip } from '@/components/ui';
 import { Clock, HelpCircle, ShieldAlert, Sliders, Trash2 } from 'lucide-react';
 import { Badge, Button, Modal, Select, Field, Textarea } from '@/components/ui';
 import type { NotificationChannelResponse } from '@/shared/api';
+import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import { DEFAULT_WORKFLOW_ALERT_RULE, WORKFLOW_ALERT_EVENTS } from '@/features/scheduler/types';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
 
@@ -386,6 +387,7 @@ export function ScheduleConfigModal({
 }
 
 export function NodeConfigModal({
+  atomicJobs,
   node,
   onClose,
   onNodeChange,
@@ -393,6 +395,7 @@ export function NodeConfigModal({
   open,
   saving = false,
 }: {
+  atomicJobs: AtomicSchedulerJob[];
   node: WorkflowNode | null;
   onClose: () => void;
   onNodeChange: (node: WorkflowNode) => void;
@@ -402,6 +405,20 @@ export function NodeConfigModal({
 }) {
   if (!open || !node) return null;
 
+  const selectedJob = atomicJobs.find((job) => job.id === node.flinkJobId);
+  const jobOptions = [
+    ...(selectedJob
+      ? []
+      : [{
+          label: `${node.jobName} (${node.type})`,
+          value: String(node.flinkJobId),
+        }]),
+    ...atomicJobs.map((job) => ({
+      label: `${job.name} (${job.type})`,
+      value: String(job.id),
+    })),
+  ];
+
   return (
     <Modal
       open={open}
@@ -409,7 +426,12 @@ export function NodeConfigModal({
         if (!nextOpen) onClose();
       }}
       title="节点运行策略配置"
-      titleExtra={<Badge tone="info" className="text-xs font-bold">节点 ID: {node.id}</Badge>}
+      titleExtra={(
+        <div className="flex items-center gap-1.5">
+          <Badge tone="info" className="text-xs font-bold">节点 ID: {node.id}</Badge>
+          <Badge tone="info" className="text-xs font-bold">作业 ID: {node.flinkJobId || '-'}</Badge>
+        </div>
+      )}
       submitLabel={saving ? '保存中' : '保存配置'}
       onSubmit={onSave}
       disabled={saving}
@@ -417,12 +439,27 @@ export function NodeConfigModal({
       bodyClassName="p-6"
     >
       <div className="space-y-4">
-          <div className="rounded-lg border border-border-subtle bg-slate-50/60 p-3">
-            <div className="text-xs font-semibold text-muted-foreground">原子作业</div>
-            <div className="mt-1 break-words text-sm font-bold text-foreground">{node.jobName}</div>
-            {node.jobDescription ? (
-              <Tooltip asChild content={node.jobDescription}><div className="mt-1.5 line-clamp-2 break-words text-xs font-medium leading-5 text-muted-foreground">
-                {node.jobDescription}
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">绑定原子作业</span>
+            <Select
+              value={String(node.flinkJobId)}
+              onValueChange={(value) => {
+                const nextJob = atomicJobs.find((job) => String(job.id) === value);
+                if (!nextJob) return;
+                onNodeChange({
+                  ...node,
+                  flinkJobId: nextJob.id,
+                  jobName: nextJob.name,
+                  jobDescription: nextJob.desc,
+                  type: nextJob.type,
+                });
+              }}
+              options={jobOptions}
+              placeholder="请选择原子作业"
+            />
+            {(selectedJob?.desc || node.jobDescription) ? (
+              <Tooltip asChild content={selectedJob?.desc ?? node.jobDescription ?? ''}><div className="mt-1.5 line-clamp-2 break-words text-xs font-medium leading-5 text-muted-foreground">
+                {selectedJob?.desc ?? node.jobDescription}
               </div></Tooltip>
             ) : null}
           </div>
