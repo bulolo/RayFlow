@@ -2,13 +2,16 @@ package com.rayflow.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.server.mapper.FlinkJobVersionMapper;
+import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobExecution;
 import com.rayflow.server.model.entity.FlinkJobVersion;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -23,12 +26,14 @@ class FlinkJobAlertServiceTest {
     private final FlinkJobExecutionService flinkJobExecutionService = mock(FlinkJobExecutionService.class);
     private final FlinkJobVersionMapper flinkJobVersionMapper = mock(FlinkJobVersionMapper.class);
     private final UserService userService = mock(UserService.class);
+    private final FlinkClusterService flinkClusterService = mock(FlinkClusterService.class);
     private final FlinkJobAlertService service = new FlinkJobAlertService(
             notificationChannelService,
             flinkJobExecutionService,
             flinkJobVersionMapper,
             new ObjectMapper(),
-            userService);
+            userService,
+            flinkClusterService);
 
     @Test
     void sendsToConfiguredChannelWhenRuleMatches() {
@@ -36,20 +41,30 @@ class FlinkJobAlertServiceTest {
         job.setAlertChannelId(12L);
         job.setAlertRule("FAILED,CANCELED");
         job.setCreatedBy(7L);
+        job.setClusterId(3L);
+        job.setSubmitType("SQL_GATEWAY");
+        job.setExecutionMode("standalone");
         User user = new User();
         user.setId(7L);
         user.setNickname("陈逸皋");
         when(userService.getById(7L)).thenReturn(user);
+        when(flinkClusterService.getById(3L)).thenReturn(runtime());
 
         service.notifyStatusChange(job, "RUNNING", "FAILED", "flink-1", "boom");
 
+        ArgumentCaptor<String> contentCaptor = ArgumentCaptor.forClass(String.class);
         verify(notificationChannelService).sendAlert(
                 eq(12L),
                 contains("运行失败告警"),
-                contains("错误信息: boom"),
+                contentCaptor.capture(),
                 eq("FLINK_JOB"),
                 eq(99L),
                 eq("orders"));
+        String content = contentCaptor.getValue();
+        assertTrue(content.contains("Flink 运行时: Standalone Prod (2.1.0)"));
+        assertTrue(content.contains("部署模式: Standalone Session"));
+        assertTrue(content.contains("提交方式: SQL Gateway"));
+        assertTrue(content.contains("错误信息: boom"));
     }
 
     @Test
@@ -149,5 +164,15 @@ class FlinkJobAlertServiceTest {
         job.setTenantId(7L);
         job.setJobName("orders");
         return job;
+    }
+
+    private static FlinkCluster runtime() {
+        FlinkCluster cluster = new FlinkCluster();
+        cluster.setId(3L);
+        cluster.setClusterName("Standalone Prod");
+        cluster.setClusterType("standalone");
+        cluster.setDeploymentMode("session");
+        cluster.setFlinkVersion("2.1.0");
+        return cluster;
     }
 }

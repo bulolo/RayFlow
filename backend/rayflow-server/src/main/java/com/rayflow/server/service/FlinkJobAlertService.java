@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rayflow.server.mapper.FlinkJobVersionMapper;
+import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobExecution;
 import com.rayflow.server.model.entity.FlinkJobVersion;
@@ -30,6 +31,7 @@ public class FlinkJobAlertService {
     private final FlinkJobVersionMapper flinkJobVersionMapper;
     private final ObjectMapper objectMapper;
     private final UserService userService;
+    private final FlinkClusterService flinkClusterService;
 
     public void notifyStatusChange(FlinkJob job, String previousStatus, String currentStatus, String flinkJobId) {
         notifyStatusChange(job, previousStatus, currentStatus, flinkJobId, null, null);
@@ -95,6 +97,9 @@ public class FlinkJobAlertService {
             FlinkJobResponse snapshot = objectMapper.readValue(version.getSnapshotJson(), FlinkJobResponse.class);
             FlinkJob alertJob = copyCurrentIdentity(currentJob);
             alertJob.setJobName(StringUtils.hasText(snapshot.getJobName()) ? snapshot.getJobName() : currentJob.getJobName());
+            alertJob.setClusterId(snapshotNode.has("clusterId") ? snapshot.getClusterId() : currentJob.getClusterId());
+            alertJob.setSubmitType(snapshotNode.has("submitType") ? snapshot.getSubmitType() : currentJob.getSubmitType());
+            alertJob.setExecutionMode(snapshotNode.has("executionMode") ? snapshot.getExecutionMode() : currentJob.getExecutionMode());
             alertJob.setAlertChannelId(snapshotNode.has("alertChannelId") ? snapshot.getAlertChannelId() : currentJob.getAlertChannelId());
             alertJob.setAlertRule(snapshotNode.has("alertRule") ? snapshot.getAlertRule() : currentJob.getAlertRule());
             return alertJob;
@@ -111,6 +116,9 @@ public class FlinkJobAlertService {
         copy.setTenantId(currentJob.getTenantId());
         copy.setJobName(currentJob.getJobName());
         copy.setCurrentExecutionId(currentJob.getCurrentExecutionId());
+        copy.setClusterId(currentJob.getClusterId());
+        copy.setSubmitType(currentJob.getSubmitType());
+        copy.setExecutionMode(currentJob.getExecutionMode());
         copy.setCreatedBy(currentJob.getCreatedBy());
         copy.setAlertChannelId(currentJob.getAlertChannelId());
         copy.setAlertRule(currentJob.getAlertRule());
@@ -151,16 +159,23 @@ public class FlinkJobAlertService {
             String flinkJobId,
             String errorLog,
             String actorName) {
+        FlinkCluster runtime = resolveRuntime(job);
         String content = String.format(
                 "作业名称: %s\n" +
                 "作业 ID: %d\n" +
                 "Flink Job ID: %s\n" +
+                "Flink 运行时: %s\n" +
+                "部署模式: %s\n" +
+                "提交方式: %s\n" +
                 "操作人: %s\n" +
                 "原状态: %s\n" +
                 "新状态: %s",
                 job.getJobName(),
                 job.getId(),
                 StringUtils.hasText(flinkJobId) ? flinkJobId : "未知",
+                runtimeName(job, runtime),
+                deploymentModeName(job, runtime),
+                submitTypeName(job.getSubmitType()),
                 actorName,
                 StringUtils.hasText(previousStatus) ? previousStatus : "未知",
                 currentStatus
@@ -169,6 +184,90 @@ public class FlinkJobAlertService {
             content += "\n错误信息: " + abbreviate(errorLog.trim(), 1200);
         }
         return content;
+    }
+
+    private FlinkCluster resolveRuntime(FlinkJob job) {
+        if (job == null || job.getClusterId() == null) {
+            return null;
+        }
+        try {
+            return flinkClusterService.getById(job.getClusterId());
+        } catch (Exception e) {
+            log.warn("[FlinkJobAlertService] failed to resolve runtime: clusterId={}, error={}",
+                    job.getClusterId(), e.getMessage());
+            return null;
+        }
+    }
+
+    private static String runtimeName(FlinkJob job, FlinkCluster cluster) {
+        if (job == null || job.getClusterId() == null) {
+            return "未绑定";
+        }
+        if (cluster == null) {
+            return "运行时 #" + job.getClusterId();
+        }
+        String name = StringUtils.hasText(cluster.getClusterName()) ? cluster.getClusterName() : "运行时 #" + job.getClusterId();
+        return StringUtils.hasText(cluster.getFlinkVersion())
+                ? name + " (" + cluster.getFlinkVersion() + ")"
+                : name;
+    }
+
+    private static String deploymentModeName(FlinkJob job, FlinkCluster cluster) {
+        if (job == null) {
+            return "未知";
+        }
+        String clusterMode = clusterModeName(cluster);
+        if (StringUtils.hasText(clusterMode)) {
+            return clusterMode;
+        }
+        return executionModeName(job.getExecutionMode());
+    }
+
+    private static String clusterModeName(FlinkCluster cluster) {
+        if (cluster == null) {
+            return null;
+        }
+        String clusterType = normalize(cluster.getClusterType()).toLowerCase(Locale.ROOT);
+        String deploymentMode = normalize(cluster.getDeploymentMode()).toLowerCase(Locale.ROOT);
+        if ("kubernetes".equals(clusterType) && "application".equals(deploymentMode)) {
+            return "K8s Application";
+        }
+        if ("standalone".equals(clusterType) && "session".equals(deploymentMode)) {
+            return "Standalone Session";
+        }
+        if (StringUtils.hasText(cluster.getClusterType()) || StringUtils.hasText(cluster.getDeploymentMode())) {
+            return String.join(" / ",
+                    Arrays.stream(new String[]{cluster.getClusterType(), cluster.getDeploymentMode()})
+                            .filter(StringUtils::hasText)
+                            .toList());
+        }
+        return null;
+    }
+
+    private static String executionModeName(String executionMode) {
+        if ("k8s-application".equalsIgnoreCase(executionMode)) {
+            return "K8s Application";
+        }
+        if ("standalone".equalsIgnoreCase(executionMode)) {
+            return "Standalone";
+        }
+        return StringUtils.hasText(executionMode) ? executionMode : "未知";
+    }
+
+    private static String submitTypeName(String submitType) {
+        if ("SQL_GATEWAY".equalsIgnoreCase(submitType)) {
+            return "SQL Gateway";
+        }
+        if ("K8S_APPLICATION".equalsIgnoreCase(submitType)) {
+            return "K8s Operator";
+        }
+        if ("REST".equalsIgnoreCase(submitType)) {
+            return "REST";
+        }
+        if ("RUNNER".equalsIgnoreCase(submitType)) {
+            return "Runner";
+        }
+        return StringUtils.hasText(submitType) ? submitType : "未配置";
     }
 
     private Long resolveActorUserId(FlinkJob job, Long operatorUserId) {

@@ -12,6 +12,8 @@ import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobExecution;
 import com.rayflow.server.model.entity.FlinkJobVersion;
 import com.rayflow.server.model.entity.User;
+import com.rayflow.server.model.enums.FlinkExecutionStatus;
+import com.rayflow.server.model.enums.FlinkJobStatus;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
 import com.rayflow.server.model.response.flink.FlinkJobVersionDetailResponse;
@@ -111,7 +113,7 @@ public class FlinkJobVersionService {
     }
 
     private Long currentRunningVersionId(FlinkJob job) {
-        if (job == null || job.getCurrentExecutionId() == null) {
+        if (job == null || job.getCurrentExecutionId() == null || !FlinkJobStatus.isActive(job.getStatus())) {
             return null;
         }
         FlinkJobExecution execution = flinkJobExecutionMapper.selectOne(new LambdaQueryWrapper<FlinkJobExecution>()
@@ -119,6 +121,7 @@ public class FlinkJobVersionService {
                 .eq(FlinkJobExecution::getId, job.getCurrentExecutionId())
                 .eq(FlinkJobExecution::getJobId, job.getId())
                 .eq(FlinkJobExecution::getTenantId, job.getTenantId())
+                .in(FlinkJobExecution::getStatus, FlinkExecutionStatus.SUBMITTING.value(), FlinkExecutionStatus.RUNNING.value())
                 .last("LIMIT 1"));
         return execution == null ? null : execution.getVersionId();
     }
