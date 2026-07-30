@@ -10,6 +10,7 @@ import {
   useCreateFlinkJob,
   useDeleteFlinkJob,
   useExecuteFlinkSqlPreview,
+  useForceCancelFlinkJob,
   useListFlinkRuntimes,
   useListFlinkJobs,
   usePublishFlinkJob,
@@ -147,6 +148,7 @@ export function DevelopmentWorkspace({
   const updateJob = useUpdateFlinkJob();
   const deleteJob = useDeleteFlinkJob();
   const cancelJob = useCancelFlinkJob();
+  const forceCancelJob = useForceCancelFlinkJob();
   const startJob = useStartFlinkJob();
   const debugJob = useDebugFlinkJob();
   const publishJob = usePublishFlinkJob();
@@ -289,6 +291,7 @@ export function DevelopmentWorkspace({
     handleBatchRunJobs,
     handleCancel,
     handleCancelJob,
+    handleForceCancelJob,
     handleCreate,
     deleteJobImmediately,
     handleDelete,
@@ -333,6 +336,7 @@ export function DevelopmentWorkspace({
     setConfirmDialog,
     setSelectedJobId,
     setSelectedOpsJobIds,
+    forceCancelJob,
     startJob,
     debugJob,
     publishJob,
@@ -686,6 +690,7 @@ export function DevelopmentWorkspace({
           onCopyJob={jobTransfer.openCopy}
           onDeleteJob={handleDelete}
           onEditJob={(job) => handleEditJob(job, onViewModeChange)}
+          onForceCancelJob={handleForceCancelJob}
           onExpandPreview={() => setPreviewHeight(224)}
           onFormatSql={handleFormatSql}
           onJobNameKeywordChange={handleOpsJobNameSearchChange}

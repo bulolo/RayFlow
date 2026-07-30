@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
+import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
   useListNotificationChannels,
@@ -36,6 +36,7 @@ export function JobOpsView({
   onCopy,
   onDelete,
   onEdit,
+  onForceCancel,
   onJobNameKeywordChange,
   onPageChange,
   onPageSizeChange,
@@ -87,6 +88,7 @@ export function JobOpsView({
   onCopy: (job: FlinkJobResponse) => void;
   onDelete: (job: FlinkJobResponse) => void;
   onEdit: (job: FlinkJobResponse) => void;
+  onForceCancel: (job: FlinkJobResponse) => void;
   onJobNameKeywordChange: (value: string) => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
@@ -638,6 +640,18 @@ export function JobOpsView({
                               >
                                 {currentOperation === 'recover' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                                 恢复运行实例
+                              </button></Tooltip>
+                              <Tooltip asChild content={!isRunningJob ? '作业未运行，不需要强制停止' : isOperating ? '当前正在处理其他操作' : '远端 Flink 任务已不存在时，仅清理 RayFlow 本地运行状态'}><button
+                                type="button"
+                                disabled={!isRunningJob || isOperating}
+                                onClick={() => {
+                                  setActionMenuJobId(null);
+                                  onForceCancel(job);
+                                }}
+                                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+                              >
+                                {currentOperation === 'cancel' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AlertTriangle className="h-3.5 w-3.5" />}
+                                强制停止
                               </button></Tooltip>
                               <Tooltip asChild content={!canDelete ? (isRunningJob ? '作业正在运行，不能删除' : '当前正在处理其他操作') : undefined}><button
                                 type="button"

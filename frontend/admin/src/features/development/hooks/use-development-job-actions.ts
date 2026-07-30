@@ -79,6 +79,7 @@ interface UseDevelopmentJobActionsOptions {
   setConfirmDialog: Dispatch<SetStateAction<DevelopmentConfirmDialogState | null>>;
   setSelectedJobId: (value: number | null) => void;
   setSelectedOpsJobIds: Dispatch<SetStateAction<number[]>>;
+  forceCancelJob: MutationWithId & { isPending: boolean };
   startJob: StartJobMutation;
   debugJob: DebugJobMutation;
   publishJob: PublishJobMutation;
@@ -140,6 +141,7 @@ export function useDevelopmentJobActions({
   setConfirmDialog,
   setSelectedJobId,
   setSelectedOpsJobIds,
+  forceCancelJob,
   startJob,
   debugJob,
   publishJob,
@@ -426,6 +428,28 @@ export function useDevelopmentJobActions({
     });
   }
 
+  async function handleForceCancelJob(job: FlinkJobResponse) {
+    if (!job.id) return;
+    setConfirmDialog({
+      title: '强制停止 Flink 作业',
+      description: `确认强制停止「${job.jobName ?? job.id}」？此操作不会再请求远端 Flink，只会清理 RayFlow 内的运行状态和当前执行记录。仅在远端任务已不存在或无法取消时使用。`,
+      submitLabel: '强制停止',
+      onConfirm: async () => {
+        withOperatingFlag(setOperatingJobIds, [job.id!], 'cancel');
+        try {
+          await forceCancelJob.mutateAsync({ id: job.id! });
+          await jobsRefetch();
+          toast.success(`作业「${job.jobName ?? job.id}」已强制停止`);
+          setConfirmDialog(null);
+        } catch (error) {
+          toast.error(getErrorMessage(error, '强制停止作业失败'));
+        } finally {
+          clearOperatingFlag(setOperatingJobIds, [job.id!]);
+        }
+      },
+    });
+  }
+
   function handleBatchCancelJobs(rows: ExtendedFlinkJob[]) {
     const runningRows = rows.filter((job) => job.id && job.status === 'RUNNING');
     if (!runningRows.length) return;
@@ -521,6 +545,7 @@ export function useDevelopmentJobActions({
     handleBatchRunJobs,
     handleCancel,
     handleCancelJob,
+    handleForceCancelJob,
     handleCreate,
     deleteJobImmediately,
     handleDelete,

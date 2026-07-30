@@ -65,6 +65,7 @@ interface DevelopmentMainContentProps {
   onDeleteJob: (job: FlinkJobResponse) => void;
   onEditJob: (job: FlinkJobResponse) => void;
   onExpandPreview: () => void;
+  onForceCancelJob: (job: FlinkJobResponse) => void;
   onFormatSql: () => void;
   onJobNameKeywordChange: (value: string) => void;
   onOpsBatchCancel: (jobs: ExtendedFlinkJob[]) => void;
@@ -168,6 +169,7 @@ export function DevelopmentMainContent({
   onDeleteJob,
   onEditJob,
   onExpandPreview,
+  onForceCancelJob,
   onFormatSql,
   onJobNameKeywordChange,
   onOpsBatchCancel,
@@ -395,6 +397,7 @@ export function DevelopmentMainContent({
           onCopy={onCopyJob}
           onDelete={onDeleteJob}
           onEdit={onEditJob}
+          onForceCancel={onForceCancelJob}
           onBatchCancel={onOpsBatchCancel}
           onBatchExport={onOpsBatchExport}
           onBatchPublish={onOpsBatchPublish}

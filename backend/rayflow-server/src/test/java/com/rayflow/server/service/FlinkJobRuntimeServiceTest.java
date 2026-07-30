@@ -1,0 +1,136 @@
+package com.rayflow.server.service;
+
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rayflow.server.config.properties.RayflowFlinkProperties;
+import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.User;
+import com.rayflow.server.model.enums.FlinkJobStatus;
+import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
+import com.rayflow.server.service.submit.RestFlinkJobSubmitter;
+import com.rayflow.server.service.submit.SqlGatewayFlinkJobSubmitter;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class FlinkJobRuntimeServiceTest {
+
+    @BeforeAll
+    static void initMybatisPlusTableInfo() {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), FlinkJob.class);
+    }
+
+    private final FlinkJobMapper flinkJobMapper = mock(FlinkJobMapper.class);
+    private final FlinkClusterService flinkClusterService = mock(FlinkClusterService.class);
+    private final RestFlinkJobSubmitter restFlinkJobSubmitter = mock(RestFlinkJobSubmitter.class);
+    private final SqlGatewayFlinkJobSubmitter sqlGatewayFlinkJobSubmitter = mock(SqlGatewayFlinkJobSubmitter.class);
+    private final K8sOperatorApplicationSubmitter k8sOperatorApplicationSubmitter = mock(K8sOperatorApplicationSubmitter.class);
+    private final FlinkJobRuntimeSnapshotBuilder runtimeSnapshotBuilder = mock(FlinkJobRuntimeSnapshotBuilder.class);
+    private final FlinkJobExecutionService flinkJobExecutionService = mock(FlinkJobExecutionService.class);
+    private final FlinkJobStatusSyncService flinkJobStatusSyncService = mock(FlinkJobStatusSyncService.class);
+    private final FlinkJobAlertService flinkJobAlertService = mock(FlinkJobAlertService.class);
+    private final FlinkJobVersionService flinkJobVersionService = mock(FlinkJobVersionService.class);
+    private final SystemDefaultsService systemDefaultsService = mock(SystemDefaultsService.class);
+    private final TenantAccessService tenantAccessService = mock(TenantAccessService.class);
+    private final FlinkJobRuntimeService service = new FlinkJobRuntimeService(
+            flinkJobMapper,
+            flinkClusterService,
+            tenantAccessService,
+            restFlinkJobSubmitter,
+            sqlGatewayFlinkJobSubmitter,
+            k8sOperatorApplicationSubmitter,
+            runtimeSnapshotBuilder,
+            flinkJobExecutionService,
+            flinkJobStatusSyncService,
+            flinkJobAlertService,
+            flinkJobVersionService,
+            systemDefaultsService,
+            new ObjectMapper(),
+            flinkProperties());
+
+    @Test
+    void forceCancelClearsLocalRuntimeStateWithoutRemoteCancel() {
+        User user = new User();
+        user.setId(7L);
+        FlinkJob job = new FlinkJob();
+        job.setId(8L);
+        job.setTenantId(2L);
+        job.setJobName("orders");
+        job.setStatus(FlinkJobStatus.RUNNING.value());
+        job.setClusterId(3L);
+        job.setCurrentExecutionId(19L);
+        job.setFlinkJobId("flink-1");
+        job.setK8sDeploymentName("orders-j8-e19");
+        when(tenantAccessService.requireCurrentUser()).thenReturn(user);
+        when(tenantAccessService.requireCurrentTenantId()).thenReturn(2L);
+        when(flinkJobMapper.selectOne(any())).thenReturn(job);
+
+        service.forceCancelJob(8L);
+
+        assertEquals(FlinkJobStatus.CANCELED.value(), job.getStatus());
+        assertNull(job.getFlinkJobId());
+        assertNull(job.getK8sDeploymentName());
+        verify(flinkJobExecutionService).syncCanceled(19L);
+        verify(flinkClusterService, never()).getRequiredForTenant(any(), any());
+        verify(k8sOperatorApplicationSubmitter, never()).cancel(any(), any());
+        verify(flinkJobAlertService).notifyStatusChange(
+                job,
+                FlinkJobStatus.RUNNING.value(),
+                FlinkJobStatus.CANCELED.value(),
+                "flink-1",
+                null,
+                7L);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Wrapper<FlinkJob>> wrapperCaptor = ArgumentCaptor.forClass(Wrapper.class);
+        verify(flinkJobMapper).update(isNull(), wrapperCaptor.capture());
+    }
+
+    @Test
+    void forceCancelSkipsTerminalJob() {
+        User user = new User();
+        user.setId(7L);
+        FlinkJob job = new FlinkJob();
+        job.setId(8L);
+        job.setTenantId(2L);
+        job.setStatus(FlinkJobStatus.FINISHED.value());
+        job.setCurrentExecutionId(19L);
+        job.setFlinkJobId("flink-1");
+        when(tenantAccessService.requireCurrentUser()).thenReturn(user);
+        when(tenantAccessService.requireCurrentTenantId()).thenReturn(2L);
+        when(flinkJobMapper.selectOne(any())).thenReturn(job);
+
+        service.forceCancelJob(8L);
+
+        assertEquals(FlinkJobStatus.FINISHED.value(), job.getStatus());
+        verify(flinkJobExecutionService, never()).syncCanceled(any());
+        verify(flinkJobMapper, never()).update(any(), any());
+        verify(flinkJobAlertService, never()).notifyStatusChange(any(), any(), any(), any(), any(), any());
+    }
+
+    private static RayflowFlinkProperties flinkProperties() {
+        return new RayflowFlinkProperties(
+                1,
+                "/tmp/savepoints",
+                1000,
+                1000,
+                1000,
+                "",
+                new RayflowFlinkProperties.SqlGateway(1000, 1000, 1000),
+                new RayflowFlinkProperties.Watcher(5),
+                new RayflowFlinkProperties.K8sCleanup(300, 300, 60, 15000, 10000),
+                new RayflowFlinkProperties.BuiltinRuntime("http://localhost:8081", "http://localhost:8083", "2.2.1", "flink:2.2.1"));
+    }
+}

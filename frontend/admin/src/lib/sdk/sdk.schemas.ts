@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.0.9
+ * OpenAPI spec version: 1.1.1
  */
 export interface VariableRequest {
   /**
@@ -3243,6 +3243,16 @@ export type PublishFlinkJob404 = { [key: string]: unknown };
 export type PublishFlinkJob405 = { [key: string]: unknown };
 
 export type PublishFlinkJob500 = { [key: string]: unknown };
+
+export type ForceCancelFlinkJob200 = { [key: string]: unknown };
+
+export type ForceCancelFlinkJob400 = { [key: string]: unknown };
+
+export type ForceCancelFlinkJob404 = { [key: string]: unknown };
+
+export type ForceCancelFlinkJob405 = { [key: string]: unknown };
+
+export type ForceCancelFlinkJob500 = { [key: string]: unknown };
 
 export type DebugFlinkJob400 = { [key: string]: unknown };
 

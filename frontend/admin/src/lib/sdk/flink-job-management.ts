@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.0.9
+ * OpenAPI spec version: 1.1.1
  */
 import {
   useMutation,
@@ -72,6 +72,11 @@ import type {
   FlinkK8sDiagnosticsResponse,
   FlinkSavepointRecordResponse,
   FlinkSavepointResponse,
+  ForceCancelFlinkJob200,
+  ForceCancelFlinkJob400,
+  ForceCancelFlinkJob404,
+  ForceCancelFlinkJob405,
+  ForceCancelFlinkJob500,
   GetFlinkCheckpoints400,
   GetFlinkCheckpoints404,
   GetFlinkCheckpoints405,
@@ -1079,6 +1084,76 @@ export const usePublishFlinkJob = <TError = PublishFlinkJob400 | PublishFlinkJob
         TContext
       > => {
       return useMutation(getPublishFlinkJobMutationOptions(options), queryClient);
+    }
+    export const getForceCancelFlinkJobUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/jobs/${id}:forceCancel`
+}
+
+/**
+ * @summary 强制取消作业本地运行状态
+ */
+export const forceCancelFlinkJob = async (id: number, options?: RequestInit): Promise<ForceCancelFlinkJob200> => {
+
+  return customFetch<ForceCancelFlinkJob200>(getForceCancelFlinkJobUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getForceCancelFlinkJobMutationOptions = <TError = ForceCancelFlinkJob400 | ForceCancelFlinkJob404 | ForceCancelFlinkJob405 | ForceCancelFlinkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof forceCancelFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof forceCancelFlinkJob>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['forceCancelFlinkJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof forceCancelFlinkJob>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  forceCancelFlinkJob(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ForceCancelFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof forceCancelFlinkJob>>>
+
+    export type ForceCancelFlinkJobMutationError = ForceCancelFlinkJob400 | ForceCancelFlinkJob404 | ForceCancelFlinkJob405 | ForceCancelFlinkJob500
+
+    /**
+ * @summary 强制取消作业本地运行状态
+ */
+export const useForceCancelFlinkJob = <TError = ForceCancelFlinkJob400 | ForceCancelFlinkJob404 | ForceCancelFlinkJob405 | ForceCancelFlinkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof forceCancelFlinkJob>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof forceCancelFlinkJob>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getForceCancelFlinkJobMutationOptions(options), queryClient);
     }
     export const getDebugFlinkJobUrl = (id: number,) => {
 

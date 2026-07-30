@@ -109,6 +109,13 @@ public class FlinkJobRuntimeService {
         cancelJob(job, tenantAccessService.requireCurrentTenantId(), operatorId);
     }
 
+    @Transactional(noRollbackFor = BusinessException.class)
+    public void forceCancelJob(Long id) {
+        Long operatorId = tenantAccessService.requireCurrentUser().getId();
+        FlinkJob job = getRequiredForTenantForUpdate(id, tenantAccessService.requireCurrentTenantId());
+        forceCancelJob(job, operatorId);
+    }
+
     public void cancelJobForTenant(Long id, Long tenantId) {
         FlinkJob job = getRequiredForTenant(id, tenantId);
         cancelJob(job, tenantId, null);
@@ -322,6 +329,24 @@ public class FlinkJobRuntimeService {
         updateJobRuntimeState(job, true);
         flinkJobAlertService.notifyStatusChange(job, previousStatus, FlinkJobStatus.CANCELED.value(), canceledFlinkJobId, null, operatorId);
         log.info("Job canceled: id={}, flinkJobId={}, k8sDeploymentName={}", job.getId(), canceledFlinkJobId, canceledDeploymentName);
+    }
+
+    private void forceCancelJob(FlinkJob job, Long operatorId) {
+        if (!FlinkJobStatus.isActive(job.getStatus())) {
+            log.info("Skip force cancel for non-active job: id={}, status={}", job.getId(), job.getStatus());
+            return;
+        }
+        String previousStatus = job.getStatus();
+        String canceledFlinkJobId = job.getFlinkJobId();
+        String canceledDeploymentName = job.getK8sDeploymentName();
+        job.setStatus(FlinkJobStatus.CANCELED.value());
+        job.setFlinkJobId(null);
+        job.setK8sDeploymentName(null);
+        flinkJobExecutionService.syncCanceled(job.getCurrentExecutionId());
+        updateJobRuntimeState(job, true);
+        flinkJobAlertService.notifyStatusChange(job, previousStatus, FlinkJobStatus.CANCELED.value(), canceledFlinkJobId, null, operatorId);
+        log.warn("Job force canceled locally: id={}, flinkJobId={}, k8sDeploymentName={}",
+                job.getId(), canceledFlinkJobId, canceledDeploymentName);
     }
 
     private FlinkJob getRequired(Long id) {

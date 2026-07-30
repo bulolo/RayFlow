@@ -199,6 +199,13 @@ public class FlinkJobController {
         return R.ok();
     }
 
+    @Operation(summary = "强制取消作业本地运行状态", operationId = "forceCancelFlinkJob")
+    @PostMapping("/jobs/{id}:forceCancel")
+    public R<Void> forceCancel(@PathVariable Long id) {
+        flinkJobRuntimeService.forceCancelJob(id);
+        return R.ok();
+    }
+
     @Operation(summary = "恢复并重新关联运行中的 K8s Application 作业实例", operationId = "recoverFlinkJobRuntime")
     @PostMapping("/jobs/{id}:recoverRuntime")
     public R<FlinkJobResponse> recoverRuntime(@PathVariable Long id) {
