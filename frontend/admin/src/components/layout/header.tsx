@@ -132,6 +132,7 @@ export function Header() {
     confirmPassword: '',
   });
   const notificationsRef = useRef<HTMLDivElement | null>(null);
+  const orgMenuRef = useRef<HTMLDivElement | null>(null);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
   const queryClient = useQueryClient();
   const pathname = usePathname();
@@ -265,6 +266,19 @@ export function Header() {
   }, [queryClient, refetchNotifications, selectedTenantSlug, tenantReady]);
 
   useEffect(() => {
+    if (!orgOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Node && orgMenuRef.current?.contains(target)) {
+        return;
+      }
+      setOrgOpen(false);
+    }
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [orgOpen]);
+
+  useEffect(() => {
     if (!notificationsOpen) return;
     function handlePointerDown(event: PointerEvent) {
       const target = event.target;
@@ -386,10 +400,11 @@ export function Header() {
           {tenantLoading ? (
             <HeaderSkeletonBlock className="hidden h-9 w-28 rounded-lg md:block" />
           ) : hasTenantAccess ? (
-            <div className="relative hidden md:block">
+            <div ref={orgMenuRef} className="relative hidden md:block">
               <button
                 onClick={() => {
                   setOrgOpen(!orgOpen);
+                  setNotificationsOpen(false);
                   setUserMenuOpen(false);
                 }}
                 className="flex items-center gap-2 rounded-lg border border-border-subtle bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
@@ -402,28 +417,25 @@ export function Header() {
               </button>
 
               {orgOpen && (
-                <>
-                  <div className="fixed inset-0 z-30" onClick={() => setOrgOpen(false)} />
-                  <div className="absolute right-0 z-40 mt-2 w-48 rounded-lg border border-border-subtle bg-white p-1.5 shadow-[var(--shadow-card-hover)]">
-                    {tenantOptions.map((tenant) => (
-                      <button
-                        key={tenant.id}
-                        onClick={() => {
-                          void switchTenant(tenant, setSelectedTenant, queryClient);
-                          setOrgOpen(false);
-                        }}
-                        className={cn(
-                          'flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs font-bold transition-colors',
-                          selectedOrg === tenant.tenantName
-                            ? 'bg-primary/10 text-primary'
-                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                        )}
-                      >
-                        {tenant.tenantName}
-                      </button>
-                    ))}
-                  </div>
-                </>
+                <div className="absolute right-0 z-40 mt-2 w-48 rounded-lg border border-border-subtle bg-white p-1.5 shadow-[var(--shadow-card-hover)]">
+                  {tenantOptions.map((tenant) => (
+                    <button
+                      key={tenant.id}
+                      onClick={() => {
+                        void switchTenant(tenant, setSelectedTenant, queryClient);
+                        setOrgOpen(false);
+                      }}
+                      className={cn(
+                        'flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs font-bold transition-colors',
+                        selectedOrg === tenant.tenantName
+                          ? 'bg-primary/10 text-primary'
+                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      )}
+                    >
+                      {tenant.tenantName}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
           ) : null}
