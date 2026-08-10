@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { Folder, FolderPlus, Plus, X } from 'lucide-react';
 import {
   type FlinkRuntimeResponse,
@@ -94,6 +95,7 @@ interface DevelopmentMainContentProps {
   onRunJob: (job: FlinkJobResponse) => void;
   onSave: () => void;
   onCloseJobTab: (jobId: number) => void;
+  onCloseJobTabs: (jobIds: number[]) => void;
   onSelectJobTab: (jobId: number) => void;
   onSelectRestorePoint: (path: string) => Promise<void> | void;
   onValidateSql: () => void;
@@ -202,6 +204,7 @@ export function DevelopmentMainContent({
   onRunJob,
   onSave,
   onCloseJobTab,
+  onCloseJobTabs,
   onSelectJobTab,
   onSelectRestorePoint,
   onValidateSql,
@@ -257,6 +260,8 @@ export function DevelopmentMainContent({
   sqlValidationDiagnostic,
   viewMode,
 }: DevelopmentMainContentProps) {
+  const jobTabRefs = useRef(new Map<number, HTMLDivElement>());
+  const [tabContextMenu, setTabContextMenu] = useState<{ jobId: number; x: number; y: number } | null>(null);
   const selectedJobVersions = useListFlinkJobVersions(selectedJob?.id ?? 0, {
     query: {
       enabled: Boolean(selectedJob?.id),
@@ -298,6 +303,61 @@ export function DevelopmentMainContent({
     onRunJob(selectedJob);
   };
   const showBottomPanel = previewHeight >= 36 && (isSql || previewTab === 'output');
+  const tabContextJob = tabContextMenu ? openJobs.find((job) => job.id === tabContextMenu.jobId) : undefined;
+  const tabContextJobId = tabContextJob?.id;
+  const tabContextJobIndex = tabContextJobId ? openJobs.findIndex((job) => job.id === tabContextJobId) : -1;
+
+  useEffect(() => {
+    if (!selectedJobId) return;
+    jobTabRefs.current.get(selectedJobId)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'nearest',
+      inline: 'center',
+    });
+  }, [selectedJobId]);
+
+  useEffect(() => {
+    if (!tabContextMenu) return;
+    function closeMenu() {
+      setTabContextMenu(null);
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') closeMenu();
+    }
+    window.addEventListener('click', closeMenu);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('click', closeMenu);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [tabContextMenu]);
+
+  function openTabContextMenu(event: React.MouseEvent, jobId: number) {
+    event.preventDefault();
+    event.stopPropagation();
+    const width = 168;
+    const height = 148;
+    setTabContextMenu({
+      jobId,
+      x: Math.max(8, Math.min(event.clientX, window.innerWidth - width - 8)),
+      y: Math.max(8, Math.min(event.clientY, window.innerHeight - height - 8)),
+    });
+  }
+
+  function closeCurrentTab(jobId: number) {
+    setTabContextMenu(null);
+    onCloseJobTab(jobId);
+  }
+
+  function closeOtherTabs(jobId: number) {
+    setTabContextMenu(null);
+    onCloseJobTabs(openJobs.map((job) => job.id).filter((id): id is number => Boolean(id && id !== jobId)));
+  }
+
+  function closeTabsByIndex(predicate: (index: number) => boolean) {
+    setTabContextMenu(null);
+    onCloseJobTabs(openJobs.map((job, index) => (job.id && predicate(index) ? job.id : null)).filter((id): id is number => Boolean(id)));
+  }
 
   if (initialLoading) {
     return (
@@ -476,7 +536,7 @@ export function DevelopmentMainContent({
             style={{ gridTemplateRows: showBottomPanel ? `minmax(0, 1fr) ${previewHeight}px` : 'minmax(0, 1fr)' }}
           >
             <div className="flex min-h-0 min-w-0 flex-col">
-              <div className="flex h-10 shrink-0 items-end gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50 px-2 pt-1">
+              <div className="scrollbar-hide flex h-10 shrink-0 items-end gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50 px-2 pt-1">
                 {openJobs.map((job) => {
                   const jobId = job.id;
                   if (!jobId) return null;
@@ -485,6 +545,14 @@ export function DevelopmentMainContent({
                   return (
                     <div
                       key={jobId}
+                      ref={(element) => {
+                        if (element) {
+                          jobTabRefs.current.set(jobId, element);
+                        } else {
+                          jobTabRefs.current.delete(jobId);
+                        }
+                      }}
+                      onContextMenu={(event) => openTabContextMenu(event, jobId)}
                       className={`group flex h-9 max-w-64 shrink-0 items-center rounded-t-md border text-xs font-bold transition-colors ${
                         active
                           ? 'border-slate-200 border-b-white bg-white text-slate-900'
@@ -493,7 +561,10 @@ export function DevelopmentMainContent({
                     >
                       <button
                         type="button"
-                        onClick={() => onSelectJobTab(jobId)}
+                        onClick={() => {
+                          setTabContextMenu(null);
+                          onSelectJobTab(jobId);
+                        }}
                         className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left"
                       >
                         <span className={`shrink-0 rounded px-1 py-0.5 text-[10px] ${job.jobType === 'JAR' ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700'}`}>
@@ -524,6 +595,51 @@ export function DevelopmentMainContent({
                   );
                 })}
               </div>
+              {tabContextMenu && tabContextJobId ? (
+                <div
+                  className="fixed z-[70] w-44 overflow-hidden rounded-lg border border-border-subtle bg-white p-1.5 shadow-[var(--shadow-card-hover)]"
+                  style={{ left: tabContextMenu.x, top: tabContextMenu.y }}
+                  onClick={(event) => event.stopPropagation()}
+                  onContextMenu={(event) => event.preventDefault()}
+                >
+                  <button
+                    type="button"
+                    onClick={() => closeCurrentTab(tabContextJobId)}
+                    disabled={openJobs.length <= 1}
+                    className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-foreground transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    关闭当前
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => closeOtherTabs(tabContextJobId)}
+                    disabled={openJobs.length <= 1}
+                    className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-foreground transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    关闭其他
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => closeTabsByIndex((index) => index < tabContextJobIndex)}
+                    disabled={tabContextJobIndex <= 0}
+                    className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-foreground transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    关闭左侧
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => closeTabsByIndex((index) => index > tabContextJobIndex)}
+                    disabled={tabContextJobIndex < 0 || tabContextJobIndex >= openJobs.length - 1}
+                    className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-foreground transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    关闭右侧
+                  </button>
+                </div>
+              ) : null}
               <div className="min-h-0 min-w-0 flex-1">
               {isSql ? (
                 <SqlEditor

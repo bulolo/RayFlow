@@ -132,6 +132,14 @@ a {
   border-radius: 9999px;
 }
 
+.scrollbar-hide {
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes stream-flow {
   0% {
     background-position: 0 0;

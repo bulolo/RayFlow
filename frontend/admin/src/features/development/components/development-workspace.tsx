@@ -92,7 +92,7 @@ export function DevelopmentWorkspace({
   const [uncontrolledSelectedJobId, setUncontrolledSelectedJobId] = useState<number | null>(null);
   const selectedJobId = controlledSelectedJobId !== undefined ? controlledSelectedJobId : uncontrolledSelectedJobId;
   const [openJobIds, setOpenJobIds] = useState<number[]>([]);
-  const [pendingCloseJobId, setPendingCloseJobId] = useState<number | null>(null);
+  const [pendingCloseJobIds, setPendingCloseJobIds] = useState<number[]>([]);
   const [leftPanelTab, setLeftPanelTab] = useState<LeftPanelTab>('jobs');
   const [draft, setDraft] = useState<FlinkJobRequest>(emptyJobForm());
   const draftCacheRef = useRef<Record<number, FlinkJobRequest>>({});
@@ -525,26 +525,38 @@ export function DevelopmentWorkspace({
     setOpenJobIds((current) => (current.includes(selectedJob.id!) ? current : [...current, selectedJob.id!]));
   }, [selectedJob?.id, viewMode]);
 
-  const closeJobTabImmediately = useCallback((jobId: number) => {
+  const closeJobTabsImmediately = useCallback((jobIds: number[]) => {
     if (openJobIds.length <= 1) return;
-    const index = openJobIds.indexOf(jobId);
-    if (index === -1) return;
-    const next = openJobIds.filter((id) => id !== jobId);
-    delete draftCacheRef.current[jobId];
+    const closeIdSet = new Set(jobIds);
+    const firstClosedIndex = openJobIds.findIndex((id) => closeIdSet.has(id));
+    if (firstClosedIndex === -1) return;
+    const next = openJobIds.filter((id) => !closeIdSet.has(id));
+    if (next.length === 0) return;
+    openJobIds.forEach((id) => {
+      if (closeIdSet.has(id)) {
+        delete draftCacheRef.current[id];
+      }
+    });
     setOpenJobIds(next);
-    if (selectedJob?.id === jobId) {
-      const fallbackIndex = Math.min(index, next.length - 1);
+    if (selectedJob?.id && closeIdSet.has(selectedJob.id)) {
+      const fallbackIndex = Math.min(firstClosedIndex, next.length - 1);
       setSelectedJobId(next[fallbackIndex] ?? null);
     }
   }, [openJobIds, selectedJob?.id, setSelectedJobId]);
 
-  const handleCloseJobTab = useCallback((jobId: number) => {
-    if (dirtyJobIds.has(jobId)) {
-      setPendingCloseJobId(jobId);
+  const handleCloseJobTabs = useCallback((jobIds: number[]) => {
+    const targetIds = Array.from(new Set(jobIds)).filter((jobId) => openJobIds.includes(jobId));
+    if (!targetIds.length) return;
+    if (targetIds.some((jobId) => dirtyJobIds.has(jobId))) {
+      setPendingCloseJobIds(targetIds);
       return;
     }
-    closeJobTabImmediately(jobId);
-  }, [closeJobTabImmediately, dirtyJobIds]);
+    closeJobTabsImmediately(targetIds);
+  }, [closeJobTabsImmediately, dirtyJobIds, openJobIds]);
+
+  const handleCloseJobTab = useCallback((jobId: number) => {
+    handleCloseJobTabs([jobId]);
+  }, [handleCloseJobTabs]);
 
   useEffect(() => {
     if (!draftSource?.jobId) return;
@@ -826,6 +838,7 @@ export function DevelopmentWorkspace({
           onPublish={handlePublish}
           onSave={handleSaveCurrentJob}
           onCloseJobTab={handleCloseJobTab}
+          onCloseJobTabs={handleCloseJobTabs}
           onSelectJobTab={openJobTab}
           onSelectRestorePoint={handleSelectRestorePoint}
           onValidateSql={handleValidateSql}
@@ -930,15 +943,15 @@ export function DevelopmentWorkspace({
 
       <ConfirmModal
         confirmLabel="放弃修改并关闭"
-        description="当前 tab 有未保存修改，关闭后这些修改不会保留。"
-        onClose={() => setPendingCloseJobId(null)}
+        description={pendingCloseJobIds.length > 1 ? '要关闭的 tab 中有未保存修改，关闭后这些修改不会保留。' : '当前 tab 有未保存修改，关闭后这些修改不会保留。'}
+        onClose={() => setPendingCloseJobIds([])}
         onConfirm={() => {
-          if (pendingCloseJobId !== null) {
-            closeJobTabImmediately(pendingCloseJobId);
+          if (pendingCloseJobIds.length > 0) {
+            closeJobTabsImmediately(pendingCloseJobIds);
           }
-          setPendingCloseJobId(null);
+          setPendingCloseJobIds([]);
         }}
-        open={pendingCloseJobId !== null}
+        open={pendingCloseJobIds.length > 0}
         title="关闭未保存作业"
         tone="danger"
       />
