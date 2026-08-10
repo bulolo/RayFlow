@@ -90,6 +90,9 @@ export function useSchedulerDesignerState({
       const newNode: WorkflowNode = {
         id: String(Date.now()),
         flinkJobId: job.id,
+        flinkJobPublishStatus: job.publishStatus,
+        flinkJobLatestVersion: job.latestVersion,
+        flinkJobLatestVersionImagePublishStatus: job.latestVersionImagePublishStatus,
         jobName: job.name,
         jobDescription: job.desc,
         type: job.type as WorkflowNode['type'],

@@ -16,6 +16,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
@@ -25,6 +28,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class FlinkJobAlertService {
+
+    private static final DateTimeFormatter ALERT_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final NotificationChannelService notificationChannelService;
     private final FlinkJobExecutionService flinkJobExecutionService;
@@ -51,10 +56,11 @@ public class FlinkJobAlertService {
         if (job == null || !isAlertStatus(currentStatus)) {
             return;
         }
-        FlinkJob alertJob = resolveAlertJob(job);
+        FlinkJobExecution execution = resolveCurrentExecution(job);
+        FlinkJob alertJob = resolveAlertJob(job, execution);
         String eventName = eventName(currentStatus);
         String title = String.format("[Flink作业] %s", eventName);
-        String content = buildContent(alertJob, previousStatus, currentStatus, flinkJobId, errorLog, actorName(resolveActorUserId(job, operatorUserId)));
+        String content = buildContent(alertJob, execution, previousStatus, currentStatus, flinkJobId, errorLog, actorName(resolveActorUserId(job, execution, operatorUserId)));
 
         if (alertJob.getAlertChannelId() != null) {
             if (!rules(alertJob).contains(normalize(currentStatus))) {
@@ -76,12 +82,18 @@ public class FlinkJobAlertService {
         }
     }
 
-    private FlinkJob resolveAlertJob(FlinkJob currentJob) {
-        if (currentJob == null || currentJob.getCurrentExecutionId() == null) {
+    private FlinkJobExecution resolveCurrentExecution(FlinkJob job) {
+        if (job == null || job.getCurrentExecutionId() == null) {
+            return null;
+        }
+        return flinkJobExecutionService.getById(job.getCurrentExecutionId());
+    }
+
+    private FlinkJob resolveAlertJob(FlinkJob currentJob, FlinkJobExecution execution) {
+        if (currentJob == null || execution == null) {
             return currentJob;
         }
-        FlinkJobExecution execution = flinkJobExecutionService.getById(currentJob.getCurrentExecutionId());
-        if (execution == null || execution.getVersionId() == null) {
+        if (execution.getVersionId() == null) {
             return currentJob;
         }
         FlinkJobVersion version = flinkJobVersionMapper.selectOne(new LambdaQueryWrapper<FlinkJobVersion>()
@@ -154,6 +166,7 @@ public class FlinkJobAlertService {
 
     private String buildContent(
             FlinkJob job,
+            FlinkJobExecution execution,
             String previousStatus,
             String currentStatus,
             String flinkJobId,
@@ -169,7 +182,10 @@ public class FlinkJobAlertService {
                 "提交方式: %s\n" +
                 "操作人: %s\n" +
                 "原状态: %s\n" +
-                "新状态: %s",
+                "新状态: %s\n" +
+                "开始时间: %s\n" +
+                "结束时间: %s\n" +
+                "运行耗时: %s",
                 job.getJobName(),
                 job.getId(),
                 StringUtils.hasText(flinkJobId) ? flinkJobId : "未知",
@@ -178,7 +194,10 @@ public class FlinkJobAlertService {
                 submitTypeName(job.getSubmitType()),
                 actorName,
                 StringUtils.hasText(previousStatus) ? previousStatus : "未知",
-                currentStatus
+                currentStatus,
+                formatTime(execution == null ? null : execution.getStartTime()),
+                formatTime(execution == null ? null : execution.getEndTime()),
+                formatDuration(execution)
         );
         if (StringUtils.hasText(errorLog)) {
             content += "\n错误信息: " + abbreviate(errorLog.trim(), 1200);
@@ -270,17 +289,43 @@ public class FlinkJobAlertService {
         return StringUtils.hasText(submitType) ? submitType : "未配置";
     }
 
-    private Long resolveActorUserId(FlinkJob job, Long operatorUserId) {
+    private Long resolveActorUserId(FlinkJob job, FlinkJobExecution execution, Long operatorUserId) {
         if (operatorUserId != null) {
             return operatorUserId;
         }
-        if (job != null && job.getCurrentExecutionId() != null) {
-            FlinkJobExecution execution = flinkJobExecutionService.getById(job.getCurrentExecutionId());
-            if (execution != null && execution.getCreatedBy() != null) {
-                return execution.getCreatedBy();
-            }
+        if (execution != null && execution.getCreatedBy() != null) {
+            return execution.getCreatedBy();
         }
         return job == null ? null : job.getCreatedBy();
+    }
+
+    private static String formatTime(LocalDateTime time) {
+        return time == null ? "-" : time.format(ALERT_TIME_FORMATTER);
+    }
+
+    private static String formatDuration(FlinkJobExecution execution) {
+        if (execution == null) {
+            return "-";
+        }
+        Long durationMs = execution.getDuration();
+        if (durationMs != null && durationMs >= 0) {
+            return formatDurationSeconds(durationMs / 1000);
+        }
+        LocalDateTime startTime = execution.getStartTime();
+        LocalDateTime endTime = execution.getEndTime();
+        if (startTime == null || endTime == null || endTime.isBefore(startTime)) {
+            return "-";
+        }
+        return formatDurationSeconds(Duration.between(startTime, endTime).getSeconds());
+    }
+
+    private static String formatDurationSeconds(long seconds) {
+        if (seconds < 60) {
+            return seconds + " 秒";
+        }
+        long minutes = seconds / 60;
+        long remainingSeconds = seconds % 60;
+        return remainingSeconds == 0 ? minutes + " 分钟" : minutes + " 分 " + remainingSeconds + " 秒";
     }
 
     private String actorName(Long userId) {

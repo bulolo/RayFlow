@@ -1,6 +1,6 @@
 'use client';
 
-import { Folder, FolderPlus, Plus } from 'lucide-react';
+import { Folder, FolderPlus, Plus, X } from 'lucide-react';
 import {
   type FlinkRuntimeResponse,
   type FlinkJobResponse,
@@ -48,12 +48,14 @@ interface DevelopmentMainContentProps {
   clusterList: FlinkRuntimeResponse[];
   clusterNameById: Map<number | undefined, string | undefined>;
   draft: FlinkJobRequest;
+  dirtyJobIds: Set<number>;
   groupOptions: string[];
   hasJobs: boolean;
   initialLoading: boolean;
   isRunning: boolean;
   isSql: boolean;
   jobDescription?: string;
+  openJobs: FlinkJobResponse[];
   onCancel: () => void;
   onCancelJob: (job: FlinkJobResponse) => void;
   onChangeDraft: (value: FlinkJobRequest) => void;
@@ -91,6 +93,8 @@ interface DevelopmentMainContentProps {
   onRun: () => void;
   onRunJob: (job: FlinkJobResponse) => void;
   onSave: () => void;
+  onCloseJobTab: (jobId: number) => void;
+  onSelectJobTab: (jobId: number) => void;
   onSelectRestorePoint: (path: string) => Promise<void> | void;
   onValidateSql: () => void;
   onVersionsChanged?: () => void | Promise<void>;
@@ -152,12 +156,14 @@ export function DevelopmentMainContent({
   clusterList,
   clusterNameById,
   draft,
+  dirtyJobIds,
   groupOptions,
   hasJobs,
   initialLoading,
   isRunning,
   isSql,
   jobDescription,
+  openJobs,
   onCancel,
   onCancelJob,
   onChangeDraft,
@@ -195,6 +201,8 @@ export function DevelopmentMainContent({
   onRun,
   onRunJob,
   onSave,
+  onCloseJobTab,
+  onSelectJobTab,
   onSelectRestorePoint,
   onValidateSql,
   onVersionsChanged,
@@ -467,7 +475,56 @@ export function DevelopmentMainContent({
             className="grid min-h-0 min-w-0 bg-white"
             style={{ gridTemplateRows: showBottomPanel ? `minmax(0, 1fr) ${previewHeight}px` : 'minmax(0, 1fr)' }}
           >
-            <div className="min-h-0 min-w-0">
+            <div className="flex min-h-0 min-w-0 flex-col">
+              <div className="flex h-10 shrink-0 items-end gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50 px-2 pt-1">
+                {openJobs.map((job) => {
+                  const jobId = job.id;
+                  if (!jobId) return null;
+                  const active = jobId === selectedJob?.id;
+                  const dirty = dirtyJobIds.has(jobId);
+                  return (
+                    <div
+                      key={jobId}
+                      className={`group flex h-9 max-w-64 shrink-0 items-center rounded-t-md border text-xs font-bold transition-colors ${
+                        active
+                          ? 'border-slate-200 border-b-white bg-white text-slate-900'
+                          : 'border-transparent bg-transparent text-slate-500 hover:bg-white/80 hover:text-slate-900'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onSelectJobTab(jobId)}
+                        className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left"
+                      >
+                        <span className={`shrink-0 rounded px-1 py-0.5 text-[10px] ${job.jobType === 'JAR' ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700'}`}>
+                          {job.jobType === 'JAR' ? 'JAR' : 'SQL'}
+                        </span>
+                        <span className="truncate">{job.jobName ?? `作业 ${jobId}`}</span>
+                        {dirty ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                            未保存
+                          </span>
+                        ) : null}
+                      </button>
+                      {openJobs.length > 1 ? (
+                        <button
+                          type="button"
+                          aria-label={`关闭 ${job.jobName ?? jobId}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onCloseJobTab(jobId);
+                          }}
+                          className="mr-2 flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-400 opacity-70 transition hover:bg-slate-100 hover:text-slate-700 group-hover:opacity-100"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="min-h-0 min-w-0 flex-1">
               {isSql ? (
                 <SqlEditor
                   content={draft.content ?? ''}
@@ -532,6 +589,7 @@ export function DevelopmentMainContent({
                   docUrl={draft.docUrl}
                 />
               )}
+              </div>
             </div>
             {showBottomPanel ? (
               <PreviewPanel

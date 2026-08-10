@@ -216,7 +216,7 @@ public class SchedulerWorkflowRunner {
             executionLogService.appendNodeExecutionLog(execution, nodeExecution, attempt == 0 ? "INFO" : "WARN", attempt == 0 ? "NODE_SUBMITTING" : "NODE_RETRYING", nodeExecution.getMessage());
 
             try {
-                FlinkJob runtimeJob = flinkJobRuntimeService.startJobForTenant(
+                FlinkJob runtimeJob = flinkJobRuntimeService.startLatestPublishedJobForTenant(
                         node.getFlinkJobId(),
                         execution.getTenantId(),
                         workflowVariables,

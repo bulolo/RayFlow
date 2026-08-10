@@ -8,12 +8,21 @@ import { Badge } from '@/components/ui';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import { schedulerStatusLabel } from '@/features/scheduler/status';
 import type { WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
+import { flinkJobSchedulePublishBadge } from '@/features/scheduler/utils';
 
 const workflowNodeWidth = 256;
 const workflowNodeHeight = 164;
 const workflowNodeAnchorY = 62;
 const defaultNodeMaxRetries = 0;
 const defaultNodeRetryInterval = 60;
+
+const publishBadgeClasses: Record<ReturnType<typeof flinkJobSchedulePublishBadge>['tone'], string> = {
+  neutral: 'bg-slate-100 text-slate-500 ring-1 ring-slate-200',
+  success: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100',
+  warning: 'bg-amber-50 text-amber-700 ring-1 ring-amber-100',
+  danger: 'bg-rose-50 text-rose-700 ring-1 ring-rose-100',
+  info: 'bg-blue-50 text-blue-700 ring-1 ring-blue-100',
+};
 
 function sortWorkflowNodesByExecutionOrder(nodes: WorkflowNode[], edges: WorkflowEdge[]) {
   const sortedNodes = [...nodes].sort((left, right) => left.x - right.x || left.y - right.y || left.jobName.localeCompare(right.jobName));
@@ -179,7 +188,18 @@ export function WorkflowDesignerView({
     const keyword = jobKeyword.trim().toLowerCase();
     if (!keyword) return atomicJobs;
     return atomicJobs.filter((job) =>
-      [String(job.id), job.name, job.desc, job.type, job.flinkJobId, job.group, job.tags].some((value) => value.toLowerCase().includes(keyword)),
+      [
+        String(job.id),
+        job.name,
+        job.desc,
+        job.type,
+        job.flinkJobId,
+        job.group,
+        job.tags,
+        job.publishStatus,
+        job.latestVersion,
+        job.latestVersionImagePublishStatus,
+      ].some((value) => value.toLowerCase().includes(keyword)),
     );
   }, [atomicJobs, jobKeyword]);
   const canvasSize = useMemo(() => {
@@ -328,6 +348,9 @@ export function WorkflowDesignerView({
               ) : null}
               <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto pr-1 select-none">
                 {filteredAtomicJobs.length ? filteredAtomicJobs.map((job) => (
+                  (() => {
+                    const publishBadge = flinkJobSchedulePublishBadge(job.publishStatus, job.latestVersion, job.latestVersionImagePublishStatus);
+                    return (
                   <div
                     key={job.id}
                     draggable={!isRunning}
@@ -337,11 +360,16 @@ export function WorkflowDesignerView({
                     <div className="flex min-w-0 w-full items-center gap-2">
                       <span className={`w-10 shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-bold leading-none ${job.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{job.type}</span>
                       <Tooltip asChild content={job.name}><span className="flex-1 truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary">{job.name}</span></Tooltip>
+                      <Tooltip asChild content={publishBadge.title}><span className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-bold ${publishBadgeClasses[publishBadge.tone]}`}>
+                        {publishBadge.label}
+                      </span></Tooltip>
                     </div>
                     {job.desc ? (
                       <Tooltip asChild content={job.desc}><span className="block w-full truncate pl-12 text-xs text-muted-foreground">{job.desc}</span></Tooltip>
                     ) : null}
                   </div>
+                    );
+                  })()
                 )) : (
                   <div className="rounded-lg border border-dashed border-border bg-slate-50/70 p-4 text-center text-xs font-medium text-muted-foreground">
                     {atomicJobs.length ? '未找到匹配的作业。' : '暂无可编排的 Flink 作业，请先在开发运维中新建作业。'}
@@ -422,6 +450,11 @@ export function WorkflowDesignerView({
                 const outputAnchorTitle = hasOutgoingEdge ? '输出端已连接，需先删除现有连线' : '拉出连接线 (输出端)';
                 const jobDescription = node.jobDescription ?? jobDescriptionById.get(node.flinkJobId) ?? '';
                 const runtimeBadges = nodeRuntimeBadges(node);
+                const publishBadge = flinkJobSchedulePublishBadge(
+                  node.flinkJobPublishStatus,
+                  node.flinkJobLatestVersion,
+                  node.flinkJobLatestVersionImagePublishStatus,
+                );
 
                 return (
                 <Tooltip key={node.id} asChild content={node.executionEnabled ? '双击配置节点级调度属性' : '此节点已禁止执行，运行时会自动跳过'}><div
@@ -439,6 +472,9 @@ export function WorkflowDesignerView({
                         作业 ID {node.flinkJobId || '-'}
                       </span></Tooltip>
                       <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
+                      <Tooltip asChild content={publishBadge.title}><span className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-bold ${publishBadgeClasses[publishBadge.tone]}`}>
+                        {publishBadge.label}
+                      </span></Tooltip>
                     </div>
                     <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.status === 'SUCCESS' ? 'bg-emerald-50 text-emerald-600' : node.status === 'RUNNING' ? 'bg-amber-50 text-amber-600' : node.status === 'FAILED' ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-muted-foreground/70'}`}>
                       {node.status === 'RUNNING' && <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />}

@@ -41,6 +41,9 @@ export interface WorkflowNode {
   id: string;
   recordId?: number;
   flinkJobId: number;
+  flinkJobPublishStatus?: 'PUBLISHED' | 'UNPUBLISHED' | 'OUTDATED' | 'BUILDING' | 'FAILED' | string;
+  flinkJobLatestVersion?: string;
+  flinkJobLatestVersionImagePublishStatus?: string;
   jobName: string;
   jobDescription?: string;
   type: 'SQL' | 'JAR';

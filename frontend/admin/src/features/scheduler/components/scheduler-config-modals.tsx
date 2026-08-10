@@ -7,6 +7,7 @@ import type { NotificationChannelResponse } from '@/shared/api';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import { DEFAULT_WORKFLOW_ALERT_RULE, WORKFLOW_ALERT_EVENTS } from '@/features/scheduler/types';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
+import { flinkJobSchedulePublishBadge } from '@/features/scheduler/utils';
 
 const CRON_PRESETS = [
   { cron: '', label: '手动运行', period: '' },
@@ -454,6 +455,9 @@ export function NodeConfigModal({
                 onNodeChange({
                   ...node,
                   flinkJobId: nextJob.id,
+                  flinkJobPublishStatus: nextJob.publishStatus,
+                  flinkJobLatestVersion: nextJob.latestVersion,
+                  flinkJobLatestVersionImagePublishStatus: nextJob.latestVersionImagePublishStatus,
                   jobName: nextJob.name,
                   jobDescription: nextJob.desc,
                   type: nextJob.type,
@@ -473,6 +477,20 @@ export function NodeConfigModal({
                 {selectedJob?.desc ?? node.jobDescription}
               </div></Tooltip>
             ) : null}
+            <div className="mt-2">
+              {(() => {
+                const publishBadge = flinkJobSchedulePublishBadge(
+                  selectedJob?.publishStatus ?? node.flinkJobPublishStatus,
+                  selectedJob?.latestVersion ?? node.flinkJobLatestVersion,
+                  selectedJob?.latestVersionImagePublishStatus ?? node.flinkJobLatestVersionImagePublishStatus,
+                );
+                return (
+                  <Tooltip asChild content={publishBadge.title}>
+                    <Badge tone={publishBadge.tone} className="text-xs font-bold">{publishBadge.label}</Badge>
+                  </Tooltip>
+                );
+              })()}
+            </div>
           </div>
           <div>
             <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">节点执行状态</span>

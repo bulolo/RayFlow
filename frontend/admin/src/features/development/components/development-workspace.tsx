@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
 import { PlayCircle } from 'lucide-react';
 import {
@@ -19,7 +19,7 @@ import {
   useTriggerFlinkSavepoint,
   useUpdateFlinkJob,
 } from '@/shared/api';
-import { Tooltip } from '@/components/ui';
+import { ConfirmModal, Tooltip } from '@/components/ui';
 import { DevelopmentContextMenus } from '@/features/development/components/development-context-menus';
 import { DevelopmentJobSidebar } from '@/features/development/components/development-job-sidebar';
 import { DevelopmentMainContent } from '@/features/development/components/development-main-content';
@@ -66,6 +66,17 @@ import {
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { toast } from 'sonner';
 
+function normalizeDraftForCompare(draft: FlinkJobRequest) {
+  return {
+    ...draft,
+    applicationImage: '',
+  };
+}
+
+function isDraftDirty(job: FlinkJobResponse, draft: FlinkJobRequest, firstClusterId?: number) {
+  return JSON.stringify(normalizeDraftForCompare(draft)) !== JSON.stringify(normalizeDraftForCompare(formFromJob(job, firstClusterId)));
+}
+
 export function DevelopmentWorkspace({
   selectedJobId: controlledSelectedJobId,
   onSelectedJobChange,
@@ -80,8 +91,11 @@ export function DevelopmentWorkspace({
   const hasToken = useAuthStore((state) => state.authenticated);
   const [uncontrolledSelectedJobId, setUncontrolledSelectedJobId] = useState<number | null>(null);
   const selectedJobId = controlledSelectedJobId !== undefined ? controlledSelectedJobId : uncontrolledSelectedJobId;
+  const [openJobIds, setOpenJobIds] = useState<number[]>([]);
+  const [pendingCloseJobId, setPendingCloseJobId] = useState<number | null>(null);
   const [leftPanelTab, setLeftPanelTab] = useState<LeftPanelTab>('jobs');
   const [draft, setDraft] = useState<FlinkJobRequest>(emptyJobForm());
+  const draftCacheRef = useRef<Record<number, FlinkJobRequest>>({});
   const [previewTab, setPreviewTab] = useState<'result' | 'output'>('result');
   const [draftSource, setDraftSource] = useState<{ clusterId?: number; jobId: number | null } | null>(null);
   const [jobSearch, setJobSearch] = useState('');
@@ -122,6 +136,11 @@ export function DevelopmentWorkspace({
     }
     onSelectedJobChange?.(jobId);
   }, [controlledSelectedJobId, onSelectedJobChange]);
+
+  const openJobTab = useCallback((jobId: number) => {
+    setOpenJobIds((current) => (current.includes(jobId) ? current : [...current, jobId]));
+    setSelectedJobId(jobId);
+  }, [setSelectedJobId]);
 
   const clusters = useListFlinkRuntimes(undefined, { query: { enabled: hasToken } });
   const jobs = useListFlinkJobs({ isPager: 0, page: 1, size: 100 }, { query: { enabled: hasToken && viewMode === 'develop' } });
@@ -209,6 +228,27 @@ export function DevelopmentWorkspace({
     () => currentJobs.find((job) => job.id === selectedJobId) ?? currentJobs[0] ?? null,
     [currentJobs, selectedJobId],
   );
+  const currentJobIds = useMemo(
+    () => new Set(currentJobs.map((job) => job.id).filter((id): id is number => Boolean(id))),
+    [currentJobs],
+  );
+  const openJobs = useMemo(
+    () => openJobIds
+      .map((jobId) => currentJobs.find((job) => job.id === jobId))
+      .filter((job): job is FlinkJobResponse => Boolean(job)),
+    [currentJobs, openJobIds],
+  );
+  const dirtyJobIds = useMemo(() => {
+    const dirtyIds = new Set<number>();
+    for (const job of openJobs) {
+      if (!job.id) continue;
+      const jobDraft = selectedJob?.id === job.id ? draft : draftCacheRef.current[job.id];
+      if (jobDraft && isDraftDirty(job, jobDraft, firstClusterId)) {
+        dirtyIds.add(job.id);
+      }
+    }
+    return dirtyIds;
+  }, [draft, firstClusterId, openJobs, selectedJob?.id]);
   const {
     outputLoading: previewOutputLoading,
     outputText: previewOutputText,
@@ -469,6 +509,46 @@ export function DevelopmentWorkspace({
   useJobAutoRefresh(viewMode === 'ops' ? opsRows : baseJobs, refetchJobs, refetchOpsJobs, viewMode);
 
   useEffect(() => {
+    setOpenJobIds((current) => current.filter((jobId) => currentJobIds.has(jobId)));
+    for (const key of Object.keys(draftCacheRef.current)) {
+      if (!currentJobIds.has(Number(key))) {
+        delete draftCacheRef.current[Number(key)];
+      }
+    }
+  }, [currentJobIds]);
+
+  useEffect(() => {
+    if (viewMode !== 'develop' || !selectedJob?.id) return;
+    setOpenJobIds((current) => (current.includes(selectedJob.id!) ? current : [...current, selectedJob.id!]));
+  }, [selectedJob?.id, viewMode]);
+
+  const closeJobTabImmediately = useCallback((jobId: number) => {
+    if (openJobIds.length <= 1) return;
+    const index = openJobIds.indexOf(jobId);
+    if (index === -1) return;
+    const next = openJobIds.filter((id) => id !== jobId);
+    delete draftCacheRef.current[jobId];
+    setOpenJobIds(next);
+    if (selectedJob?.id === jobId) {
+      const fallbackIndex = Math.min(index, next.length - 1);
+      setSelectedJobId(next[fallbackIndex] ?? null);
+    }
+  }, [openJobIds, selectedJob?.id, setSelectedJobId]);
+
+  const handleCloseJobTab = useCallback((jobId: number) => {
+    if (dirtyJobIds.has(jobId)) {
+      setPendingCloseJobId(jobId);
+      return;
+    }
+    closeJobTabImmediately(jobId);
+  }, [closeJobTabImmediately, dirtyJobIds]);
+
+  useEffect(() => {
+    if (!draftSource?.jobId) return;
+    draftCacheRef.current[draftSource.jobId] = draft;
+  }, [draft, draftSource?.jobId]);
+
+  useEffect(() => {
     const nextJobId = selectedJob?.id ?? null;
     if (
       draftSource &&
@@ -480,7 +560,7 @@ export function DevelopmentWorkspace({
     const selectedJobChanged = draftSource !== null && draftSource.jobId !== nextJobId;
     const timer = window.setTimeout(() => {
       setDraftSource({ clusterId: firstClusterId, jobId: nextJobId });
-      setDraft(formFromJob(selectedJob, firstClusterId));
+      setDraft((nextJobId ? draftCacheRef.current[nextJobId] : undefined) ?? formFromJob(selectedJob, firstClusterId));
       setPreviewData(null);
       if (selectedJobChanged) {
         resetDraftOutput();
@@ -539,11 +619,19 @@ export function DevelopmentWorkspace({
     try {
       await updateJob.mutateAsync({ id: selectedJob.id, data: payload });
       setDraft(nextDraft);
+      draftCacheRef.current[selectedJob.id] = nextDraft;
       await refetchActiveJobs();
       toast.success(path ? '已保存恢复点，下一次启动将从该 Savepoint 恢复' : '已清空恢复点');
     } catch (error) {
       toast.error(getErrorMessage(error, path ? '保存恢复点失败' : '清空恢复点失败'));
       throw error;
+    }
+  }
+
+  async function handleSaveCurrentJob() {
+    const saved = await handleSave();
+    if (saved && selectedJob?.id) {
+      draftCacheRef.current[selectedJob.id] = draft;
     }
   }
 
@@ -632,7 +720,7 @@ export function DevelopmentWorkspace({
                     setDragOverRoot(false);
                   }
                 }}
-                onSelectJob={(job) => job.id && setSelectedJobId(job.id)}
+                onSelectJob={(job) => job.id && openJobTab(job.id)}
                 onToggleGroup={toggleGroup}
                 selectedJobId={selectedJob?.id}
                 setDraggingGroupKey={setDraggingGroupKey}
@@ -674,12 +762,14 @@ export function DevelopmentWorkspace({
           clusterList={clusterList}
           clusterNameById={clusterNameById}
           draft={draft}
+          dirtyJobIds={dirtyJobIds}
           groupOptions={groupOptions}
           hasJobs={hasJobs}
           initialLoading={developInitialLoading}
           isRunning={isRunning}
           isSql={isSql}
           jobDescription={draft.description || selectedJob?.description || ''}
+          openJobs={openJobs}
           onCancel={handleCancel}
           onCancelJob={handleCancelJob}
           onChangeDraft={handleDraftChange}
@@ -731,7 +821,9 @@ export function DevelopmentWorkspace({
           }}
           onRunJob={handleRunJob}
           onPublish={handlePublish}
-          onSave={handleSave}
+          onSave={handleSaveCurrentJob}
+          onCloseJobTab={handleCloseJobTab}
+          onSelectJobTab={openJobTab}
           onSelectRestorePoint={handleSelectRestorePoint}
           onValidateSql={handleValidateSql}
           onVersionsChanged={async () => {
@@ -831,6 +923,21 @@ export function DevelopmentWorkspace({
         onImportOpenChange={jobTransfer.setImportOpen}
         onImportSubmit={jobTransfer.submitImport}
         validateImportPending={jobTransfer.validateImportPending}
+      />
+
+      <ConfirmModal
+        confirmLabel="放弃修改并关闭"
+        description="当前 tab 有未保存修改，关闭后这些修改不会保留。"
+        onClose={() => setPendingCloseJobId(null)}
+        onConfirm={() => {
+          if (pendingCloseJobId !== null) {
+            closeJobTabImmediately(pendingCloseJobId);
+          }
+          setPendingCloseJobId(null);
+        }}
+        open={pendingCloseJobId !== null}
+        title="关闭未保存作业"
+        tone="danger"
       />
 
       <DevelopmentModals

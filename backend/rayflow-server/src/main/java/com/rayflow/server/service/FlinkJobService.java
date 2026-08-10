@@ -103,7 +103,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
 
     private void enrichJobList(List<FlinkJob> jobs) {
         enrichCreatorNames(jobs);
-        enrichLatestVersionImageStatus(jobs);
+        enrichLatestVersionSummary(jobs);
     }
 
     private void enrichCreatorNames(List<FlinkJob> jobs) {
@@ -126,7 +126,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         });
     }
 
-    private void enrichLatestVersionImageStatus(List<FlinkJob> jobs) {
+    private void enrichLatestVersionSummary(List<FlinkJob> jobs) {
         List<Long> jobIds = jobs.stream()
                 .map(FlinkJob::getId)
                 .filter(Objects::nonNull)
@@ -146,6 +146,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             if (version == null) {
                 return;
             }
+            job.setLatestVersionName(version.getVersionName());
             job.setLatestVersionImageUri(version.getImageUri());
             job.setLatestVersionImagePublishStatus(version.getImagePublishStatus());
             job.setLatestVersionImageBuildTaskId(version.getImageBuildTaskId());

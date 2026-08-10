@@ -16,6 +16,9 @@ export type AtomicSchedulerJob = {
   id: number;
   name: string;
   type: 'SQL' | 'JAR';
+  publishStatus: string;
+  latestVersion: string;
+  latestVersionImagePublishStatus: string;
   desc: string;
   flinkJobId: string;
   group: string;
@@ -97,6 +100,9 @@ export function toAtomicJob(job: FlinkJobResponse): AtomicSchedulerJob | null {
     id: job.id,
     name: job.jobName,
     type: job.jobType === 'JAR' ? 'JAR' : 'SQL',
+    publishStatus: job.publishStatus ?? '',
+    latestVersion: job.latestVersionName ?? '',
+    latestVersionImagePublishStatus: job.latestVersionImagePublishStatus ?? '',
     desc: job.description ?? '',
     flinkJobId: job.flinkJobId ?? '',
     group: job.jobGroup ?? '',
@@ -109,6 +115,9 @@ export function toNode(response: SchedulerNodeResponse): WorkflowNode {
     id: response.nodeKey ?? String(response.id ?? Date.now()),
     recordId: response.id,
     flinkJobId: response.flinkJobId ?? 0,
+    flinkJobPublishStatus: response.flinkJobPublishStatus,
+    flinkJobLatestVersion: response.flinkJobLatestVersion,
+    flinkJobLatestVersionImagePublishStatus: response.flinkJobLatestVersionImagePublishStatus,
     jobName: response.jobName ?? '',
     type: response.jobType === 'JAR' ? 'JAR' : 'SQL',
     status: 'IDLE',

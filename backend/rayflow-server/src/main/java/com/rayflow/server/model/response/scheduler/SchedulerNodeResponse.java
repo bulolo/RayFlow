@@ -17,6 +17,9 @@ public class SchedulerNodeResponse {
     private Long flinkJobId;
     private String jobName;
     private String jobType;
+    private String flinkJobPublishStatus;
+    private String flinkJobLatestVersion;
+    private String flinkJobLatestVersionImagePublishStatus;
     private Integer maxRetries;
     private Integer retryInterval;
     private Integer timeoutMinutes;

@@ -15887,6 +15887,15 @@
           "jobType": {
             "type": "string"
           },
+          "flinkJobPublishStatus": {
+            "type": "string"
+          },
+          "flinkJobLatestVersion": {
+            "type": "string"
+          },
+          "flinkJobLatestVersionImagePublishStatus": {
+            "type": "string"
+          },
           "maxRetries": {
             "type": "integer",
             "format": "int32"
@@ -17525,6 +17534,9 @@
             "type": "string"
           },
           "applicationImage": {
+            "type": "string"
+          },
+          "latestVersionName": {
             "type": "string"
           },
           "latestVersionImageUri": {

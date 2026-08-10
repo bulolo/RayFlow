@@ -188,6 +188,7 @@ public class SchedulerWorkflowExecutionService {
         SchedulerWorkflow executionWorkflow = definition.workflow();
         List<SchedulerWorkflowNode> nodes = definition.nodes();
         List<SchedulerWorkflowEdge> edges = definition.edges();
+        definitionService.assertRunnablePublishedJobs(nodes, workflow.getTenantId());
         assertConcurrentPolicy(executionWorkflow);
         SchedulerExecution execution = new SchedulerExecution();
         execution.setWorkflowId(workflow.getId());

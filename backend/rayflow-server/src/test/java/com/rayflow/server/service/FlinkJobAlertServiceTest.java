@@ -11,6 +11,8 @@ import com.rayflow.server.model.response.flink.FlinkJobResponse;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.time.LocalDateTime;
+
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.any;
@@ -44,9 +46,17 @@ class FlinkJobAlertServiceTest {
         job.setClusterId(3L);
         job.setSubmitType("SQL_GATEWAY");
         job.setExecutionMode("standalone");
+        job.setCurrentExecutionId(31L);
+        FlinkJobExecution execution = new FlinkJobExecution();
+        execution.setId(31L);
+        execution.setCreatedBy(7L);
+        execution.setStartTime(LocalDateTime.of(2026, 8, 10, 0, 50, 1));
+        execution.setEndTime(LocalDateTime.of(2026, 8, 10, 1, 7, 28));
+        execution.setDuration(1047000L);
         User user = new User();
         user.setId(7L);
         user.setNickname("陈逸皋");
+        when(flinkJobExecutionService.getById(31L)).thenReturn(execution);
         when(userService.getById(7L)).thenReturn(user);
         when(flinkClusterService.getById(3L)).thenReturn(runtime());
 
@@ -64,6 +74,9 @@ class FlinkJobAlertServiceTest {
         assertTrue(content.contains("Flink 运行时: Standalone Prod (2.1.0)"));
         assertTrue(content.contains("部署模式: Standalone Session"));
         assertTrue(content.contains("提交方式: SQL Gateway"));
+        assertTrue(content.contains("开始时间: 2026-08-10 00:50:01"));
+        assertTrue(content.contains("结束时间: 2026-08-10 01:07:28"));
+        assertTrue(content.contains("运行耗时: 17 分 27 秒"));
         assertTrue(content.contains("错误信息: boom"));
     }
 

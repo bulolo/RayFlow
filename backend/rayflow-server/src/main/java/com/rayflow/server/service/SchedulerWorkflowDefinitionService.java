@@ -3,14 +3,18 @@ package com.rayflow.server.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.mapper.FlinkJobVersionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowEdgeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowVariableMapper;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.FlinkJobVersion;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.SchedulerWorkflowVariable;
+import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerEdgeRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerNodeRequest;
@@ -25,6 +29,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static com.rayflow.server.model.enums.SchedulerConstants.EDGE_STRATEGY_WAIT_SUCCESS;
 import static com.rayflow.server.model.enums.SchedulerConstants.NODE_EXECUTION_ENABLED_DEFAULT;
@@ -36,6 +44,8 @@ public class SchedulerWorkflowDefinitionService {
 
     private final TenantAccessService tenantAccessService;
     private final FlinkJobService flinkJobService;
+    private final FlinkJobMapper flinkJobMapper;
+    private final FlinkJobVersionMapper flinkJobVersionMapper;
     private final SchedulerWorkflowNodeMapper nodeMapper;
     private final SchedulerWorkflowEdgeMapper edgeMapper;
     private final SchedulerWorkflowVariableMapper variableMapper;
@@ -46,7 +56,7 @@ public class SchedulerWorkflowDefinitionService {
             SchedulerWorkflowResponse workflowResponse) {
         return SchedulerDefinitionResponse.builder()
                 .workflow(workflowResponse)
-                .nodes(listNodes(workflow.getId()).stream().map(SchedulerNodeResponse::from).toList())
+                .nodes(toNodeResponses(listNodes(workflow.getId()), workflow.getTenantId()))
                 .edges(listEdges(workflow.getId()).stream().map(SchedulerEdgeResponse::from).toList())
                 .variables(listVariables(workflow.getId()).stream().map(SchedulerVariableResponse::from).toList())
                 .build();
@@ -125,6 +135,18 @@ public class SchedulerWorkflowDefinitionService {
         return definitionValidator.validate(request, tenantId);
     }
 
+    public void assertRunnablePublishedJobs(List<SchedulerWorkflowNode> nodes, Long tenantId) {
+        Map<Long, NodeJobSummary> summaries = loadNodeJobSummaries(safeNodeEntities(nodes), tenantId);
+        List<String> errors = safeNodeEntities(nodes).stream()
+                .filter(node -> defaultBoolean(node.getExecutionEnabled(), NODE_EXECUTION_ENABLED_DEFAULT))
+                .map(node -> runnableJobError(node, summaries.get(node.getFlinkJobId())))
+                .filter(Objects::nonNull)
+                .toList();
+        if (!errors.isEmpty()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), String.join("; ", errors));
+        }
+    }
+
     public void deleteDefinition(SchedulerWorkflow workflow) {
         nodeMapper.delete(new LambdaQueryWrapper<SchedulerWorkflowNode>()
                 .eq(SchedulerWorkflowNode::getWorkflowId, workflow.getId())
@@ -176,6 +198,75 @@ public class SchedulerWorkflowDefinitionService {
                 .orderByAsc(SchedulerWorkflowVariable::getId));
     }
 
+    private List<SchedulerNodeResponse> toNodeResponses(List<SchedulerWorkflowNode> nodes, Long tenantId) {
+        Map<Long, NodeJobSummary> summaries = loadNodeJobSummaries(nodes, tenantId);
+        return nodes.stream().map(node -> {
+            SchedulerNodeResponse response = SchedulerNodeResponse.from(node);
+            NodeJobSummary summary = summaries.get(node.getFlinkJobId());
+            if (summary != null) {
+                FlinkJobVersion latestVersion = summary.latestVersion();
+                response.setFlinkJobPublishStatus(summary.job().getPublishStatus());
+                response.setFlinkJobLatestVersion(latestVersion == null ? null : latestVersion.getVersionName());
+                response.setFlinkJobLatestVersionImagePublishStatus(latestVersion == null ? null : latestVersion.getImagePublishStatus());
+            }
+            return response;
+        }).toList();
+    }
+
+    private String runnableJobError(SchedulerWorkflowNode node, NodeJobSummary summary) {
+        if (summary == null) {
+            return "节点 " + node.getNodeKey() + " 绑定的 Flink 作业不存在或无权限访问";
+        }
+        FlinkJob job = summary.job();
+        FlinkJobVersion latestVersion = summary.latestVersion();
+        if (latestVersion == null) {
+            return "节点 " + node.getNodeKey() + " 关联作业 " + job.getJobName() + " 还没有发布版本，请先发布后再运行";
+        }
+        if (!FlinkK8sMode.isApplication(job)) {
+            return null;
+        }
+        if (PublishStatus.PUBLISHED.value().equalsIgnoreCase(latestVersion.getImagePublishStatus())
+                && org.springframework.util.StringUtils.hasText(latestVersion.getImageUri())) {
+            return null;
+        }
+        String imageStatus = org.springframework.util.StringUtils.hasText(latestVersion.getImagePublishStatus())
+                ? latestVersion.getImagePublishStatus()
+                : "未开始";
+        return "节点 " + node.getNodeKey() + " 关联作业 " + job.getJobName()
+                + " 的最新发布版本 " + latestVersion.getVersionName()
+                + " 镜像尚未构建完成，当前状态: " + imageStatus;
+    }
+
+    private Map<Long, NodeJobSummary> loadNodeJobSummaries(List<SchedulerWorkflowNode> nodes, Long tenantId) {
+        List<Long> jobIds = nodes.stream()
+                .map(SchedulerWorkflowNode::getFlinkJobId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (jobIds.isEmpty() || tenantId == null) {
+            return Map.of();
+        }
+        Map<Long, FlinkJob> jobsById = flinkJobMapper.selectList(new LambdaQueryWrapper<FlinkJob>()
+                        .in(FlinkJob::getId, jobIds)
+                        .eq(FlinkJob::getTenantId, tenantId))
+                .stream()
+                .collect(Collectors.toMap(FlinkJob::getId, Function.identity()));
+        Map<Long, FlinkJobVersion> latestVersionsByJobId = flinkJobVersionMapper.selectList(new LambdaQueryWrapper<FlinkJobVersion>()
+                        .in(FlinkJobVersion::getJobId, jobIds)
+                        .eq(FlinkJobVersion::getTenantId, tenantId)
+                        .orderByDesc(FlinkJobVersion::getVersionNo)
+                        .orderByDesc(FlinkJobVersion::getId))
+                .stream()
+                .collect(Collectors.toMap(FlinkJobVersion::getJobId, Function.identity(), (first, ignored) -> first));
+        return jobsById.values().stream()
+                .collect(Collectors.toMap(
+                        FlinkJob::getId,
+                        job -> new NodeJobSummary(job, latestVersionsByJobId.get(job.getId()))));
+    }
+
+    private record NodeJobSummary(FlinkJob job, FlinkJobVersion latestVersion) {
+    }
+
     private SchedulerNodeRequest toNodeRequest(SchedulerWorkflowNode node) {
         SchedulerNodeRequest request = new SchedulerNodeRequest();
         request.setNodeKey(node.getNodeKey());
@@ -215,6 +306,10 @@ public class SchedulerWorkflowDefinitionService {
 
     private static List<SchedulerVariableRequest> safeVariables(SchedulerDefinitionRequest request) {
         return request == null || request.getVariables() == null ? List.of() : request.getVariables();
+    }
+
+    private static List<SchedulerWorkflowNode> safeNodeEntities(List<SchedulerWorkflowNode> nodes) {
+        return nodes == null ? List.of() : nodes;
     }
 
     private static String defaultString(String value, String fallback) {

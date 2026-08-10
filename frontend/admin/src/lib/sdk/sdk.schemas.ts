@@ -259,6 +259,9 @@ export interface SchedulerNodeResponse {
   flinkJobId?: number;
   jobName?: string;
   jobType?: string;
+  flinkJobPublishStatus?: string;
+  flinkJobLatestVersion?: string;
+  flinkJobLatestVersionImagePublishStatus?: string;
   maxRetries?: number;
   retryInterval?: number;
   timeoutMinutes?: number;
@@ -1120,6 +1123,7 @@ export interface FlinkJobResponse {
   taskSlots?: number;
   savepointPath?: string;
   applicationImage?: string;
+  latestVersionName?: string;
   latestVersionImageUri?: string;
   latestVersionImagePublishStatus?: string;
   latestVersionImageBuildTaskId?: string;

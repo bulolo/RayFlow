@@ -119,6 +119,10 @@ public class FlinkJob {
     @TableField(exist = false)
     private String creatorName;
 
+    /** 最新发布版本名（列表查询时填充，不写入数据库） */
+    @TableField(exist = false)
+    private String latestVersionName;
+
     /** 最新发布版本镜像 URI（列表查询时填充，不写入数据库） */
     @TableField(exist = false)
     private String latestVersionImageUri;
