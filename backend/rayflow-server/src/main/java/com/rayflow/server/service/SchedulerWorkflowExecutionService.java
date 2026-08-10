@@ -22,6 +22,7 @@ import com.rayflow.server.model.entity.SchedulerWorkflow;
 import com.rayflow.server.model.entity.SchedulerWorkflowEdge;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.entity.SchedulerWorkflowVersion;
+import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerEdgeRequest;
@@ -78,6 +79,7 @@ import static com.rayflow.server.model.enums.SchedulerConstants.WORKFLOW_STATUS_
 public class SchedulerWorkflowExecutionService {
 
     private final TenantAccessService tenantAccessService;
+    private final TenantService tenantService;
     private final SchedulerWorkflowService workflowService;
     private final SchedulerWorkflowMapper workflowMapper;
     private final SchedulerWorkflowNodeMapper nodeMapper;
@@ -300,7 +302,19 @@ public class SchedulerWorkflowExecutionService {
         if (scheduledRunTime != null && lockedWorkflow.getNextRunTime().isAfter(scheduledRunTime)) {
             return null;
         }
+        if (isTenantLocked(lockedWorkflow.getTenantId())) {
+            log.info("Skip scheduled workflow because tenant is locked: workflowId={}, tenantId={}", lockedWorkflow.getId(), lockedWorkflow.getTenantId());
+            return null;
+        }
         return lockedWorkflow;
+    }
+
+    private boolean isTenantLocked(Long tenantId) {
+        if (tenantId == null) {
+            return false;
+        }
+        Tenant tenant = tenantService.getById(tenantId);
+        return tenant != null && Boolean.TRUE.equals(tenant.getLocked());
     }
 
     private LocalDateTime nextRunTime(SchedulerWorkflow workflow, LocalDateTime baseTime) {

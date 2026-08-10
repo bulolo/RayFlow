@@ -23,6 +23,7 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
         if (!(handler instanceof HandlerMethod handlerMethod)) {
             return true;
         }
+        tenantAccessService.rejectLockedTenantMutation(request);
         if (hasAnnotation(handlerMethod, RequirePlatformAdmin.class)) {
             tenantAccessService.requirePlatformAdmin();
         }

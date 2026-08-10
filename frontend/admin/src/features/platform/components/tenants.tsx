@@ -2,7 +2,7 @@
 
 import { Tooltip } from '@/components/ui';
 import { useState } from 'react';
-import { ArrowLeft, CircleAlert, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { ArrowLeft, CircleAlert, Lock, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import {
   type TenantRequest,
   type TenantResponse,
@@ -18,8 +18,9 @@ import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/compone
 import { toast } from 'sonner';
 import { getErrorMessage } from '@/lib/error-message';
 
-type TenantForm = Omit<Required<TenantRequest>, 'status' | 'description'> & {
+type TenantForm = Omit<Required<TenantRequest>, 'status' | 'description' | 'locked'> & {
   status: 'ACTIVE' | 'INACTIVE';
+  locked: boolean;
   description: string;
 };
 
@@ -29,6 +30,7 @@ const emptyForm: TenantForm = {
   tenantName: '',
   tenantSlug: '',
   status: 'ACTIVE',
+  locked: false,
   description: '',
   adminUsername: '',
   adminPassword: '',
@@ -76,6 +78,7 @@ export function Tenants() {
             tenantName: form.tenantName,
             tenantSlug: form.tenantSlug,
             status: form.status,
+            locked: form.locked,
             description: form.description,
           },
         });
@@ -107,6 +110,7 @@ export function Tenants() {
       tenantName: tenant.tenantName ?? '',
       tenantSlug: tenant.tenantSlug ?? '',
       status: tenant.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+      locked: Boolean(tenant.locked),
       description: tenant.description ?? '',
       adminUsername: '',
       adminPassword: '',
@@ -124,7 +128,7 @@ export function Tenants() {
   }
 
   async function handleDelete(tenant: TenantResponse) {
-    if (!tenant.id || tenant.systemBuiltIn) return;
+    if (!tenant.id || tenant.systemBuiltIn || tenant.locked) return;
     try {
       await deleteTenant.mutateAsync({ id: tenant.id });
       setPendingDeleteTenant(null);
@@ -149,6 +153,7 @@ export function Tenants() {
     !editing && form.adminEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.adminEmail.trim())
       ? '请输入合法的邮箱地址'
       : '';
+  const editingLockedTenant = Boolean(editing?.locked);
   const canSubmit = editing
     ? !tenantNameError && !tenantSlugError
     : !tenantNameError && !tenantSlugError && !adminUsernameError && !adminPasswordError && !adminEmailError;
@@ -191,6 +196,8 @@ export function Tenants() {
                   label="工作空间名称"
                   value={form.tenantName}
                   error={tenantNameError}
+                  disabled={editingLockedTenant}
+                  hint={editingLockedTenant ? '锁定工作空间仅允许解锁，不能修改基础信息。' : undefined}
                   required
                   onChange={(event) => setForm((current) => ({ ...current, tenantName: event.target.value }))}
                 />
@@ -198,19 +205,31 @@ export function Tenants() {
                   label="工作空间标识"
                   value={form.tenantSlug}
                   error={tenantSlugError}
-                  disabled={Boolean(editing?.systemBuiltIn)}
-                  hint={editing?.systemBuiltIn ? '系统默认工作空间标识不能修改。' : '只支持小写字母、数字和中划线，建议创建后保持稳定。'}
+                  disabled={Boolean(editing?.systemBuiltIn) || editingLockedTenant}
+                  hint={editingLockedTenant ? '锁定工作空间仅允许解锁，不能修改基础信息。' : editing?.systemBuiltIn ? '系统默认工作空间标识不能修改。' : '只支持小写字母、数字和中划线，建议创建后保持稳定。'}
                   required
                   onChange={(event) => setForm((current) => ({ ...current, tenantSlug: event.target.value.toLowerCase() }))}
                 />
                 <SelectField
                   label="状态"
                   value={form.status}
+                  disabled={editingLockedTenant}
+                  hint={editingLockedTenant ? '锁定工作空间仅允许解锁，不能修改启停状态。' : undefined}
                   required
                   onValueChange={(value) => setForm((current) => ({ ...current, status: value as TenantForm['status'] }))}
                   options={[
                     { label: '启用', value: 'ACTIVE' },
                     { label: '停用', value: 'INACTIVE' },
+                  ]}
+                />
+                <SelectField
+                  label="操作锁定"
+                  value={form.locked ? 'LOCKED' : 'UNLOCKED'}
+                  required
+                  onValueChange={(value) => setForm((current) => ({ ...current, locked: value === 'LOCKED' }))}
+                  options={[
+                    { label: '未锁定', value: 'UNLOCKED' },
+                    { label: '锁定', value: 'LOCKED' },
                   ]}
                 />
                 <div className="rounded-lg border border-dashed border-border-subtle bg-zinc-50/70 px-4 py-3">
@@ -224,6 +243,8 @@ export function Tenants() {
                     label="说明"
                     rows={3}
                     value={form.description ?? ''}
+                    disabled={editingLockedTenant}
+                    hint={editingLockedTenant ? '锁定工作空间仅允许解锁，不能修改说明。' : undefined}
                     onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
                   />
                 </div>
@@ -348,7 +369,7 @@ export function Tenants() {
                 <div>
                   <div className="text-sm font-bold text-slate-900">录入建议</div>
                   <p className="mt-1 text-xs leading-5 text-slate-600">
-                    测试和生产可以分别开通为两个工作空间，同一个用户可以同时加入两个空间，并在前端切换当前空间。
+                    生产工作空间建议保持启用并开启操作锁定。锁定后用户仍可查看空间内容，但不能执行写入或变更操作。
                   </p>
                 </div>
               </div>
@@ -374,6 +395,7 @@ export function Tenants() {
                     <th className="px-5 py-3 font-semibold">工作空间名称</th>
                     <th className="px-5 py-3 font-semibold">工作空间标识</th>
                     <th className="px-5 py-3 font-semibold">状态</th>
+                    <th className="px-5 py-3 font-semibold">操作锁定</th>
                     <th className="px-5 py-3 font-semibold">说明</th>
                     <th className="px-5 py-3 text-right font-semibold">操作</th>
                   </tr>
@@ -398,6 +420,12 @@ export function Tenants() {
                             {tenant.status ? (statusLabel[tenant.status] ?? tenant.status) : '未知'}
                           </Badge>
                         </td>
+                        <td className="px-5 py-3">
+                          <Badge tone={tenant.locked ? 'warning' : 'neutral'} className="gap-1">
+                            {tenant.locked ? <Lock className="h-3 w-3" /> : null}
+                            {tenant.locked ? '已锁定' : '未锁定'}
+                          </Badge>
+                        </td>
                         <Tooltip asChild content={tenant.description}><td className="max-w-[360px] truncate px-5 py-3 text-xs font-semibold text-slate-500">
                           {tenant.description || '暂无说明'}
                         </td></Tooltip>
@@ -416,8 +444,8 @@ export function Tenants() {
                               variant="ghost"
                               className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
                               onClick={() => setPendingDeleteTenant(tenant)}
-                              disabled={tenant.systemBuiltIn}
-                              title={tenant.systemBuiltIn ? '系统默认工作空间不可删除' : '删除工作空间'}
+                              disabled={tenant.systemBuiltIn || tenant.locked}
+                              title={tenant.systemBuiltIn ? '系统默认工作空间不可删除' : tenant.locked ? '锁定工作空间需先解锁后删除' : '删除工作空间'}
                               aria-label="删除工作空间"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -427,7 +455,7 @@ export function Tenants() {
                       </tr>
                     ))
                   ) : (
-                    <TableEmpty colSpan={5} message="暂无工作空间" />
+                    <TableEmpty colSpan={6} message="暂无工作空间" />
                   )}
                 </tbody>
               </table>

@@ -88,7 +88,7 @@ help:
 	@echo "  make verify-flink-paimon-matrix 校验 Flink 2.x + Paimon 1.x 可用矩阵"
 	@echo ""
 	@echo " 🛠️  [开发运行]"
-	@echo "  make dev-up              启动全栈开发环境并监听后端代码变更"
+	@echo "  make dev-up              前台启动全栈开发环境并输出服务日志"
 	@echo "  make dev-down            停止开发环境"
 	@echo "  make dev-build           构建开发环境镜像"
 	@echo "  make dev-rebuild         重建并后台启动开发环境"
@@ -237,9 +237,7 @@ dev-up: check-dev-env prepare-flink-runtime
 	@echo "    - 数据库 (Postgres):   0.0.0.0:5433"
 	@echo "    - 缓存数据库 (Redis):  localhost:6379"
 	@$(MAKE) --no-print-directory dev-standalone-runtime-hint
-	$(DEV_COMPOSE) up -d --build
-	@echo "👀 [DEV] 正在监听后端代码变更，停止监听请按 Ctrl+C。查看服务日志可使用: make dev-logs"
-	$(DEV_COMPOSE) watch --no-up backend
+	$(DEV_COMPOSE) up --build
 
 dev-down:
 	@echo "🛑 [DEV] 正在停止 RayFlow 开发环境..."

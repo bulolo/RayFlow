@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.1.1
+ * OpenAPI spec version: 1.1.3
  */
 export interface VariableRequest {
   /**
@@ -301,6 +301,7 @@ export interface TenantRequest {
   tenantSlug: string;
   /** @pattern ACTIVE|INACTIVE */
   status?: string;
+  locked?: boolean;
   /**
      * @minLength 0
      * @maxLength 512
@@ -333,6 +334,7 @@ export interface TenantResponse {
   tenantName?: string;
   tenantSlug?: string;
   status?: string;
+  locked?: boolean;
   description?: string;
   tenantRole?: string;
   systemBuiltIn?: boolean;

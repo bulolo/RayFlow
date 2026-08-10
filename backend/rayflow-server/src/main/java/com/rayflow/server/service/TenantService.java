@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -131,6 +132,7 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         tenant.setStatus(normalizeStatus(request.getStatus()));
         tenant.setDescription(request.getDescription());
         applyInitialDefaults(tenant);
+        tenant.setLocked(normalizeLocked(request.getLocked()));
         save(tenant);
 
         Long membershipUserId = resolveInitialTenantAdminUserId(request, operatorUserId);
@@ -150,11 +152,15 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
 
     public Tenant updateTenant(Long id, TenantRequest request) {
         Tenant tenant = getRequiredById(id);
+        assertLockedTenantCanOnlyBeUnlocked(tenant, request);
         assertSystemTenantSlugUnchanged(tenant, request.getTenantSlug());
         validateUnique(request.getTenantName(), request.getTenantSlug(), id);
         tenant.setTenantName(request.getTenantName().trim());
         tenant.setTenantSlug(request.getTenantSlug().trim());
         tenant.setStatus(normalizeStatus(request.getStatus()));
+        if (request.getLocked() != null) {
+            tenant.setLocked(normalizeLocked(request.getLocked()));
+        }
         tenant.setDescription(request.getDescription());
         updateById(tenant);
         return tenant;
@@ -241,6 +247,25 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         if (isDefaultTenant(tenant)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "系统默认工作空间由平台维护，不能删除");
         }
+        if (Boolean.TRUE.equals(tenant.getLocked())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作空间已锁定，请先解锁后再删除");
+        }
+    }
+
+    private static void assertLockedTenantCanOnlyBeUnlocked(Tenant tenant, TenantRequest request) {
+        if (!Boolean.TRUE.equals(tenant.getLocked())) {
+            return;
+        }
+        if (!Boolean.FALSE.equals(request.getLocked())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作空间已锁定，仅允许执行解锁操作");
+        }
+        boolean unchanged = Objects.equals(tenant.getTenantName(), request.getTenantName().trim())
+                && Objects.equals(tenant.getTenantSlug(), request.getTenantSlug().trim())
+                && Objects.equals(tenant.getStatus(), normalizeStatus(request.getStatus()))
+                && Objects.equals(normalizeOptionalTextForComparison(tenant.getDescription()), normalizeOptionalTextForComparison(request.getDescription()));
+        if (!unchanged) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作空间已锁定，解锁时不能同时修改其他信息");
+        }
     }
 
     private static void assertSystemTenantSlugUnchanged(Tenant tenant, String nextSlug) {
@@ -255,6 +280,14 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
 
     private static String normalizeStatus(String status) {
         return status == null || status.isBlank() ? ResourceStatus.ACTIVE.value() : status.trim().toUpperCase();
+    }
+
+    private static boolean normalizeLocked(Boolean locked) {
+        return Boolean.TRUE.equals(locked);
+    }
+
+    private static String normalizeOptionalTextForComparison(String value) {
+        return value == null || value.isBlank() ? "" : value.trim();
     }
 
     public static void applyInitialDefaults(Tenant tenant) {

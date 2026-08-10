@@ -20,6 +20,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 public class TenantAccessService {
 
     public static final String TENANT_HEADER = "X-Tenant-Slug";
+    private static final String LOCKED_TENANT_MESSAGE = "当前工作空间已锁定，禁止执行写入或变更操作";
 
     private final UserService userService;
     private final TenantService tenantService;
@@ -54,6 +55,16 @@ public class TenantAccessService {
         return requireCurrentTenant().getId();
     }
 
+    public void rejectLockedTenantMutation(HttpServletRequest request) {
+        if (isSafeMethod(request.getMethod()) || isPlatformApi(request) || isAuthApi(request)) {
+            return;
+        }
+        Tenant tenant = requireCurrentTenant();
+        if (Boolean.TRUE.equals(tenant.getLocked())) {
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), LOCKED_TENANT_MESSAGE);
+        }
+    }
+
     /**
      * 校验当前登录用户是否可以访问指定工作空间。
      *
@@ -77,5 +88,29 @@ public class TenantAccessService {
         if (!TenantRole.ADMIN.equalsIgnoreCase(membership.getTenantRole())) {
             throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "仅当前租户管理员可执行当前操作");
         }
+    }
+
+    private static boolean isSafeMethod(String method) {
+        return "GET".equalsIgnoreCase(method)
+                || "HEAD".equalsIgnoreCase(method)
+                || "OPTIONS".equalsIgnoreCase(method)
+                || "TRACE".equalsIgnoreCase(method);
+    }
+
+    private static boolean isPlatformApi(HttpServletRequest request) {
+        return normalizedPath(request).startsWith("/api/platform/");
+    }
+
+    private static boolean isAuthApi(HttpServletRequest request) {
+        return normalizedPath(request).startsWith("/api/auth/");
+    }
+
+    private static String normalizedPath(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        String contextPath = request.getContextPath();
+        if (contextPath != null && !contextPath.isBlank() && path.startsWith(contextPath)) {
+            path = path.substring(contextPath.length());
+        }
+        return path;
     }
 }

@@ -15,6 +15,7 @@ public class TenantResponse {
     private String tenantName;
     private String tenantSlug;
     private String status;
+    private Boolean locked;
     private String description;
     private String tenantRole;
     private Boolean systemBuiltIn;
@@ -31,6 +32,7 @@ public class TenantResponse {
                 .tenantName(tenant.getTenantName())
                 .tenantSlug(tenant.getTenantSlug())
                 .status(tenant.getStatus())
+                .locked(Boolean.TRUE.equals(tenant.getLocked()))
                 .description(tenant.getDescription())
                 .tenantRole(tenantRole)
                 .systemBuiltIn(BuiltinResourceNames.DEFAULT_TENANT_SLUG.equals(tenant.getTenantSlug()))

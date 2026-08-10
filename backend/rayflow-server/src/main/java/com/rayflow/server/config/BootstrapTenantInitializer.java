@@ -41,6 +41,7 @@ public class BootstrapTenantInitializer implements ApplicationRunner {
             tenant.setTenantName("默认");
             tenant.setTenantSlug("default");
             tenant.setStatus(ResourceStatus.ACTIVE.value());
+            tenant.setLocked(false);
             tenant.setDescription("系统初始化默认工作空间");
             TenantService.applyInitialDefaults(tenant);
             tenantService.save(tenant);

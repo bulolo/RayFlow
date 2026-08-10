@@ -20,6 +20,8 @@ public class TenantRequest {
     @Pattern(regexp = "ACTIVE|INACTIVE", message = "状态不合法")
     private String status = "ACTIVE";
 
+    private Boolean locked;
+
     @Size(max = 512, message = "描述不能超过 512 字符")
     private String description;
 

@@ -23,6 +23,8 @@ public class Tenant {
 
     private String status;
 
+    private Boolean locked;
+
     private String description;
 
     private Integer defaultParallelism;
