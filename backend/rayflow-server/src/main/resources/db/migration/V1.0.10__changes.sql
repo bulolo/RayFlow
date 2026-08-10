@@ -1,0 +1,2 @@
+ALTER TABLE rf_scheduler_workflow
+    ALTER COLUMN alert_rule SET DEFAULT 'FAILED,CANCELED,TRIGGER_FAILED';
