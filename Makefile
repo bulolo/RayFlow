@@ -88,7 +88,7 @@ help:
 	@echo "  make verify-flink-paimon-matrix 校验 Flink 2.x + Paimon 1.x 可用矩阵"
 	@echo ""
 	@echo " 🛠️  [开发运行]"
-	@echo "  make dev-up              启动全栈开发环境 (Docker Compose)"
+	@echo "  make dev-up              启动全栈开发环境并监听后端代码变更"
 	@echo "  make dev-down            停止开发环境"
 	@echo "  make dev-build           构建开发环境镜像"
 	@echo "  make dev-rebuild         重建并后台启动开发环境"
