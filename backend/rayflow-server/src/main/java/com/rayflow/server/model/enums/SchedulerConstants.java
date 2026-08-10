@@ -22,7 +22,7 @@ public final class SchedulerConstants {
     public static final String ALERT_EVENT_CANCELED = "CANCELED";
     public static final String ALERT_EVENT_SUCCESS = "SUCCESS";
     public static final String ALERT_EVENT_TRIGGER_FAILED = "TRIGGER_FAILED";
-    public static final String ALERT_RULE_DEFAULT = ALERT_EVENT_FAILED + "," + ALERT_EVENT_CANCELED + "," + ALERT_EVENT_TRIGGER_FAILED + "," + ALERT_EVENT_SUCCESS;
+    public static final String ALERT_RULE_DEFAULT = ALERT_EVENT_FAILED + "," + ALERT_EVENT_CANCELED + "," + ALERT_EVENT_TRIGGER_FAILED;
 
     public static final String RUN_MODE_DRAFT = "DRAFT";
     public static final String RUN_MODE_PUBLISHED = "PUBLISHED";

@@ -15709,7 +15709,7 @@
             "minLength": 0,
             "type": "string",
             "description": "工作流级告警触发策略，逗号分隔，可选值: FAILED,CANCELED,SUCCESS,TRIGGER_FAILED",
-            "example": "FAILED,CANCELED,TRIGGER_FAILED,SUCCESS"
+            "example": "FAILED,CANCELED,TRIGGER_FAILED"
           }
         }
       },
@@ -15754,7 +15754,7 @@
           "alertRule": {
             "type": "string",
             "description": "工作流级告警触发策略，逗号分隔，可选值: FAILED,CANCELED,SUCCESS,TRIGGER_FAILED",
-            "example": "FAILED,CANCELED,TRIGGER_FAILED,SUCCESS"
+            "example": "FAILED,CANCELED,TRIGGER_FAILED"
           },
           "nodeCount": {
             "type": "integer",

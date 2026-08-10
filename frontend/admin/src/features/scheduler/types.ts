@@ -29,7 +29,7 @@ export const WORKFLOW_ALERT_EVENTS = [
   { key: 'SUCCESS', label: '运行成功' },
 ] as const;
 
-export const DEFAULT_WORKFLOW_ALERT_RULE = 'FAILED,CANCELED,TRIGGER_FAILED,SUCCESS';
+export const DEFAULT_WORKFLOW_ALERT_RULE = 'FAILED,CANCELED,TRIGGER_FAILED';
 
 export type WorkflowStatusFilter = 'all' | Workflow['status'];
 export type WorkflowExecutionFilter = 'all' | Workflow['latestExecutionStatus'];

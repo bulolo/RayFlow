@@ -143,14 +143,14 @@ WHERE NOT EXISTS (
 
 UPDATE rf_notification_channel
 SET type = 'wecom',
-    config_json = '{"webhook_url":"https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=f8ecd3a7-4735-4943-b687-92c5c745d99e"}',
+    config_json = '{"webhook_url":"https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=9b093a19-b404-4df5-b5e5-b728aa409903"}',
     enabled = 1,
     updated_at = CURRENT_TIMESTAMP,
     deleted = 0
 WHERE tenant_id = :prod_tenant_id AND name = '企业微信生产';
 
 INSERT INTO rf_notification_channel (name, type, config_json, enabled, tenant_id)
-SELECT '企业微信生产', 'wecom', '{"webhook_url":"https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=f8ecd3a7-4735-4943-b687-92c5c745d99e"}', 1, :prod_tenant_id
+SELECT '企业微信生产', 'wecom', '{"webhook_url":"https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=9b093a19-b404-4df5-b5e5-b728aa409903"}', 1, :prod_tenant_id
 WHERE NOT EXISTS (
   SELECT 1 FROM rf_notification_channel
   WHERE tenant_id = :prod_tenant_id AND name = '企业微信生产'
@@ -307,13 +307,46 @@ INSERT INTO rf_debezium_connector (
 )
 VALUES (
   'debezium connect',
-  'http://192.168.103.162:18083',
+  'http://192.168.3.162:18083',
   'UNTESTED',
   '生产环境 Debezium / Kafka Connect 服务',
   :prod_tenant_id
 )
 ON CONFLICT (tenant_id, connector_name) WHERE deleted = 0 DO UPDATE
 SET connect_url = EXCLUDED.connect_url,
+    status = EXCLUDED.status,
+    description = EXCLUDED.description,
+    updated_at = CURRENT_TIMESTAMP;
+
+-- ------------------------------------------------------------------------------
+-- Kafka 生产集群
+-- ------------------------------------------------------------------------------
+
+INSERT INTO rf_kafka_cluster (
+  cluster_name,
+  bootstrap_servers,
+  security_protocol,
+  connection_status,
+  status,
+  description,
+  tenant_id
+)
+VALUES (
+  'kafka',
+  '192.168.3.162:9192,192.168.3.162:9292,192.168.3.162:9392',
+  'PLAINTEXT',
+  'UNTESTED',
+  'ACTIVE',
+  '生产环境 Kafka 集群',
+  :prod_tenant_id
+)
+ON CONFLICT (tenant_id, cluster_name) WHERE deleted = 0 DO UPDATE
+SET bootstrap_servers = EXCLUDED.bootstrap_servers,
+    security_protocol = EXCLUDED.security_protocol,
+    sasl_mechanism = NULL,
+    username = NULL,
+    password = NULL,
+    connection_status = EXCLUDED.connection_status,
     status = EXCLUDED.status,
     description = EXCLUDED.description,
     updated_at = CURRENT_TIMESTAMP;
@@ -468,7 +501,7 @@ spec:
   containers:
     - name: flink-main-container
       volumeMounts:
-        - mountPath: /tmp/points
+        - mountPath: /mnt/points
           name: flink-points-pvc
   volumes:
     - name: flink-points-pvc
@@ -483,8 +516,8 @@ $pod_template$,
     default_task_manager_memory = '1024Mi',
     default_task_manager_cpu = 1,
     default_task_slots = 1,
-    checkpoint_dir = 'file:///tmp/points/checkpoints',
-    savepoint_dir = 'file:///tmp/points/savepoints',
+    checkpoint_dir = 'file:///mnt/points/checkpoints',
+    savepoint_dir = 'file:///mnt/points/savepoints',
     cluster_scope = 'TENANT',
     tenant_id = :prod_tenant_id,
     description = 'make setup-prod 初始化的生产 Kubernetes Application 运行时，Checkpoint/Savepoint 使用 flink-points-pvc',
@@ -525,7 +558,7 @@ spec:
   containers:
     - name: flink-main-container
       volumeMounts:
-        - mountPath: /tmp/points
+        - mountPath: /mnt/points
           name: flink-points-pvc
   volumes:
     - name: flink-points-pvc
@@ -535,8 +568,8 @@ spec:
     - name: image-registry-secret
 $pod_template$,
   1, '1024Mi', 1, '1024Mi', 1, 1,
-  'file:///tmp/points/checkpoints',
-  'file:///tmp/points/savepoints',
+  'file:///mnt/points/checkpoints',
+  'file:///mnt/points/savepoints',
   'TENANT',
   'make setup-prod 初始化的生产 Kubernetes Application 运行时，Checkpoint/Savepoint 使用 flink-points-pvc',
   :prod_tenant_id
@@ -579,7 +612,7 @@ spec:
   containers:
     - name: flink-main-container
       volumeMounts:
-        - mountPath: /tmp/points
+        - mountPath: /mnt/points
           name: flink-points-pvc
   volumes:
     - name: flink-points-pvc
@@ -671,7 +704,7 @@ spec:
   containers:
     - name: flink-main-container
       volumeMounts:
-        - mountPath: /tmp/points
+        - mountPath: /mnt/points
           name: flink-points-pvc
   volumes:
     - name: flink-points-pvc

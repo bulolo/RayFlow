@@ -11,9 +11,32 @@ import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 class SchedulerWorkflowAlertServiceTest {
+
+    @Test
+    void skipsSuccessNotificationByDefault() {
+        NotificationChannelService notificationChannelService = mock(NotificationChannelService.class);
+        UserService userService = mock(UserService.class);
+        SchedulerWorkflowAlertService service = new SchedulerWorkflowAlertService(notificationChannelService, userService);
+        SchedulerWorkflow workflow = workflow();
+        workflow.setAlertRule(null);
+        SchedulerExecution execution = new SchedulerExecution();
+        execution.setId(38L);
+        execution.setStatus(EXECUTION_STATUS_SUCCESS);
+
+        service.notifyTerminalStatus(workflow, execution);
+
+        verify(notificationChannelService, never()).sendAlert(
+                org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.anyString());
+    }
 
     @Test
     void sendsConciseSuccessNotification() {
