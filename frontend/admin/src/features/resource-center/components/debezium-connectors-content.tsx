@@ -2,9 +2,12 @@
 
 import { Tooltip } from '@/components/ui';
 import Image from 'next/image';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Activity, CheckCircle2, Database, ListTree, MoreHorizontal, Pause, Pencil, Play, RefreshCw, Rocket, RotateCcw, Search, Trash2, Unplug, XCircle } from 'lucide-react';
 import { Badge, Button, Field, Modal, SelectField, Textarea } from '@/components/ui';
+import { FloatingMenu } from '@/components/ui/floating-menu';
+import { ColumnFilterHeader, SortHeader, type ColumnFilterOption, type SortOrder } from '@/components/data-display/table-column-controls';
+import { TablePagination } from '@/components/data-display/table-shell';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import {
   deployableConnectors,
@@ -273,12 +276,37 @@ function ConnectorLogo({ connectorClass }: { connectorClass?: string }) {
   );
 }
 
+export type DebeziumJobSortField = 'jobName' | 'updatedAt';
+export type DebeziumJobStatusFilter = 'all' | 'ACTIVE' | 'INACTIVE';
+export type DebeziumDeploymentStatusFilter = 'all' | 'DEPLOYED' | 'FAILED' | 'UNINSTALLED' | 'NONE';
+
+const debeziumJobStatusFilterOptions: Array<ColumnFilterOption<DebeziumJobStatusFilter>> = [
+  { key: 'all', label: '全部状态' },
+  { key: 'ACTIVE', label: '启用' },
+  { key: 'INACTIVE', label: '停用' },
+];
+
+const debeziumDeploymentStatusFilterOptions: Array<ColumnFilterOption<DebeziumDeploymentStatusFilter>> = [
+  { key: 'all', label: '全部部署' },
+  { key: 'DEPLOYED', label: '已部署' },
+  { key: 'FAILED', label: '部署失败' },
+  { key: 'UNINSTALLED', label: '已卸载' },
+  { key: 'NONE', label: '未部署' },
+];
+
 function DebeziumDeploymentJobsPanel({
   connector,
   connectorRows,
   failedDeploymentCount,
-  filteredJobs,
   jobKeyword,
+  jobPage,
+  jobPageCount,
+  jobPageSize,
+  jobStatusFilter,
+  jobSortField,
+  jobSortOrder,
+  jobTotal,
+  deploymentStatusFilter,
   jobs,
   onCreateJob,
   onDeleteJob,
@@ -286,6 +314,11 @@ function DebeziumDeploymentJobsPanel({
   onEditJob,
   onJobCdcCheck,
   onJobKeywordChange,
+  onJobPageChange,
+  onJobPageSizeChange,
+  onJobStatusFilterChange,
+  onJobSortChange,
+  onDeploymentStatusFilterChange,
   onJobStatusSync,
   onSyncAllJobs,
   onSyncAllJobSourceCdc,
@@ -297,8 +330,15 @@ function DebeziumDeploymentJobsPanel({
   connector: DebeziumConnector | null;
   connectorRows: DebeziumConnector[];
   failedDeploymentCount: number;
-  filteredJobs: DebeziumCdcJob[];
   jobKeyword: string;
+  jobPage: number;
+  jobPageCount: number;
+  jobPageSize: number;
+  jobStatusFilter: DebeziumJobStatusFilter;
+  jobSortField: DebeziumJobSortField;
+  jobSortOrder: SortOrder;
+  jobTotal: number;
+  deploymentStatusFilter: DebeziumDeploymentStatusFilter;
   jobs: DebeziumCdcJob[];
   onCreateJob: () => void;
   onDeleteJob: (job: DebeziumCdcJob) => void;
@@ -306,6 +346,11 @@ function DebeziumDeploymentJobsPanel({
   onEditJob: (job: DebeziumCdcJob) => void;
   onJobCdcCheck: (job: DebeziumCdcJob) => void;
   onJobKeywordChange: (value: string) => void;
+  onJobPageChange: (page: number) => void;
+  onJobPageSizeChange: (size: number) => void;
+  onJobStatusFilterChange: (value: DebeziumJobStatusFilter) => void;
+  onJobSortChange: (field: DebeziumJobSortField) => void;
+  onDeploymentStatusFilterChange: (value: DebeziumDeploymentStatusFilter) => void;
   onJobStatusSync: (job: DebeziumCdcJob) => void;
   onSyncAllJobs: () => void;
   onSyncAllJobSourceCdc: () => void;
@@ -315,21 +360,9 @@ function DebeziumDeploymentJobsPanel({
   saving: boolean;
 }) {
   const connectorId = connector?.id;
-  const visibleJobs = filteredJobs;
+  const visibleJobs = jobs;
   const [actionMenuJobId, setActionMenuJobId] = useState<number | null>(null);
-  const actionMenuRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!actionMenuJobId) return;
-    const closeMenu = (event: MouseEvent) => {
-      if (actionMenuRef.current?.contains(event.target as Node)) {
-        return;
-      }
-      setActionMenuJobId(null);
-    };
-    document.addEventListener('mousedown', closeMenu);
-    return () => document.removeEventListener('mousedown', closeMenu);
-  }, [actionMenuJobId]);
+  const actionMenuTriggerRef = useRef<HTMLElement | null>(null);
 
   return (
     <div className="min-w-0 bg-white">
@@ -338,7 +371,7 @@ function DebeziumDeploymentJobsPanel({
           <SearchInput onChange={onJobKeywordChange} placeholder="搜索部署作业、描述或连接器类型" value={jobKeyword} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-slate-400">异常部署 {failedDeploymentCount}</span>
+          <span className="text-xs font-semibold text-slate-400">本页异常 {failedDeploymentCount}</span>
           <Button size="sm" disabled={saving || !connectorRows.length || !jobs.length} onClick={onSyncAllJobs}>
             <RefreshCw className="mr-1 h-3.5 w-3.5" />
             一键同步状态
@@ -352,14 +385,24 @@ function DebeziumDeploymentJobsPanel({
       </div>
       <div className="overflow-x-auto">
         <div className="w-full">
-          <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1.05fr)_minmax(0,1.2fr)_minmax(0,0.75fr)_4.75rem_4rem_6.75rem_7.5rem] items-center gap-3 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
-            <span>作业名称</span>
+          <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1.05fr)_minmax(0,1.2fr)_minmax(7.5rem,0.8fr)_4.75rem_5.75rem_6.75rem_7.5rem] items-center gap-3 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
+            <SortHeader field="jobName" label="作业名称" onChange={onJobSortChange} sortField={jobSortField} sortOrder={jobSortOrder} />
             <span>源 / 目标</span>
             <span>Topic 策略</span>
-            <span>当前连接部署</span>
+            <ColumnFilterHeader
+              activeValue={deploymentStatusFilter}
+              label="当前连接部署"
+              onChange={onDeploymentStatusFilterChange}
+              options={debeziumDeploymentStatusFilterOptions}
+            />
             <span>源表 CDC</span>
-            <span>作业状态</span>
-            <span>更新时间</span>
+            <ColumnFilterHeader
+              activeValue={jobStatusFilter}
+              label="作业状态"
+              onChange={onJobStatusFilterChange}
+              options={debeziumJobStatusFilterOptions}
+            />
+            <SortHeader field="updatedAt" label="更新时间" onChange={onJobSortChange} sortField={jobSortField} sortOrder={jobSortOrder} />
             <span className="text-right">操作</span>
           </div>
           {visibleJobs.length ? visibleJobs.map((row) => {
@@ -368,7 +411,7 @@ function DebeziumDeploymentJobsPanel({
             const hasDeployableConnector = connectorId ? deployableConnectors(row, connectorRows).some((item) => item.id === connectorId) : deployableConnectors(row, connectorRows).length > 0;
             const deployDisabledReason = row.status === 'INACTIVE' ? '作业已停用' : hasDeployableConnector ? '部署到当前连接器' : '已部署到当前连接器';
             return (
-              <div key={row.id} className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1.05fr)_minmax(0,1.2fr)_minmax(0,0.75fr)_4.75rem_4rem_6.75rem_7.5rem] items-center gap-3 border-b border-border-subtle px-5 py-2.5 last:border-b-0 text-sm transition hover:bg-slate-50">
+              <div key={row.id} className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1.05fr)_minmax(0,1.2fr)_minmax(7.5rem,0.8fr)_4.75rem_5.75rem_6.75rem_7.5rem] items-center gap-3 border-b border-border-subtle px-5 py-2.5 last:border-b-0 text-sm transition hover:bg-slate-50">
                 <div className="flex min-w-0 items-start gap-2">
                   <ConnectorLogo connectorClass={row.connectorClass} />
                   <div className="min-w-0">
@@ -394,25 +437,47 @@ function DebeziumDeploymentJobsPanel({
                   <ResourceActionButton disabled={saving || row.status === 'INACTIVE' || !hasDeployableConnector} label={deployDisabledReason} onClick={() => onDeployJob(row)}><Rocket className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={saving || !hasUninstallableDeployment} label="从当前连接器卸载" onClick={() => onUninstallJob(row)}><Unplug className="h-3.5 w-3.5" /></ResourceActionButton>
                   <ResourceActionButton disabled={!row.deployments?.length} label="部署详情" onClick={() => onViewDeploymentJob(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
-                  <div ref={actionMenuJobId === row.id ? actionMenuRef : undefined} className="relative">
-                    <ResourceActionButton label="更多操作" onClick={() => setActionMenuJobId(actionMenuJobId === row.id ? null : row.id ?? null)}><MoreHorizontal className="h-3.5 w-3.5" /></ResourceActionButton>
-                    {actionMenuJobId === row.id ? (
-                      <div className="absolute right-0 top-8 z-20 w-44 overflow-hidden rounded-lg border border-border bg-white py-1 text-left shadow-[0_12px_28px_rgba(15,23,42,0.14)]">
+                  <div className="relative">
+                    <ResourceActionButton
+                      label="更多操作"
+                      onClick={(event) => {
+                        actionMenuTriggerRef.current = event.currentTarget;
+                        setActionMenuJobId(actionMenuJobId === row.id ? null : row.id ?? null);
+                      }}
+                    ><MoreHorizontal className="h-3.5 w-3.5" /></ResourceActionButton>
+                    <FloatingMenu
+                      align="end"
+                      className="overflow-hidden py-1 text-left"
+                      onClose={() => setActionMenuJobId(null)}
+                      open={actionMenuJobId === row.id}
+                      triggerRef={actionMenuTriggerRef}
+                      width={176}
+                    >
                         <DebeziumJobMenuButton disabled={saving || !row.id} icon={<Activity className="h-3.5 w-3.5" />} label="源表 CDC 检测" onClick={() => { setActionMenuJobId(null); onJobCdcCheck(row); }} />
                         <DebeziumJobMenuButton disabled={saving || !connectorRows.length} icon={<RefreshCw className="h-3.5 w-3.5" />} label="同步部署状态" onClick={() => { setActionMenuJobId(null); onJobStatusSync(row); }} />
                         <DebeziumJobMenuButton icon={<Pencil className="h-3.5 w-3.5" />} label="编辑" onClick={() => { setActionMenuJobId(null); onEditJob(row); }} />
                         <DebeziumJobMenuButton danger icon={<Trash2 className="h-3.5 w-3.5" />} label="删除" onClick={() => { setActionMenuJobId(null); onDeleteJob(row); }} />
-                      </div>
-                    ) : null}
+                    </FloatingMenu>
                   </div>
                 </span>
               </div>
             );
           }) : (
-            <EmptyRow message={jobs.length === 0 ? '暂无部署作业，请先添加配置。' : '没有匹配的部署作业'} />
+            <EmptyRow message={jobTotal === 0 && !jobKeyword.trim() ? '暂无部署作业，请先添加配置。' : '没有匹配的部署作业'} />
           )}
         </div>
       </div>
+      <TablePagination
+        disabled={saving}
+        end={Math.min(jobPage * jobPageSize, jobTotal)}
+        onPageChange={onJobPageChange}
+        onPageSizeChange={onJobPageSizeChange}
+        page={jobPage}
+        pageCount={jobPageCount}
+        pageSize={jobPageSize}
+        start={jobTotal === 0 ? 0 : (jobPage - 1) * jobPageSize + 1}
+        total={jobTotal}
+      />
     </div>
   );
 }
@@ -862,9 +927,17 @@ export function RemoteConnectorsModal({
   detailTab,
   error,
   failedDeploymentCount,
-  filteredJobs,
   jobKeyword,
+  jobPage,
+  jobPageCount,
+  jobPageSize,
+  jobStatusFilter,
   jobRows,
+  jobsLoading,
+  jobSortField,
+  jobSortOrder,
+  jobTotal,
+  deploymentStatusFilter,
   jobs,
   loading,
   onAction,
@@ -876,8 +949,14 @@ export function RemoteConnectorsModal({
   onEditJob,
   onJobCdcCheck,
   onJobKeywordChange,
+  onJobPageChange,
+  onJobPageSizeChange,
+  onJobStatusFilterChange,
+  onJobSortChange,
+  onDeploymentStatusFilterChange,
   onJobStatusSync,
   onRefresh,
+  onRefreshJobs,
   onRestartTask,
   onSyncAllJobs,
   onSyncAllJobSourceCdc,
@@ -885,7 +964,6 @@ export function RemoteConnectorsModal({
   onViewCdcDetail,
   onViewDeploymentJob,
   saving,
-  selectedConnectorDeployedJobCount,
 }: {
   actionDisabled?: boolean;
   connector: DebeziumConnector | null;
@@ -894,9 +972,17 @@ export function RemoteConnectorsModal({
   detailTab: 'remote' | 'jobs';
   error: unknown;
   failedDeploymentCount: number;
-  filteredJobs: DebeziumCdcJob[];
   jobKeyword: string;
+  jobPage: number;
+  jobPageCount: number;
+  jobPageSize: number;
+  jobStatusFilter: DebeziumJobStatusFilter;
   jobRows: DebeziumCdcJob[];
+  jobsLoading?: boolean;
+  jobSortField: DebeziumJobSortField;
+  jobSortOrder: SortOrder;
+  jobTotal: number;
+  deploymentStatusFilter: DebeziumDeploymentStatusFilter;
   jobs: DebeziumCdcJob[];
   loading?: boolean;
   onAction: (action: 'pause' | 'resume' | 'restart' | 'delete', name?: string) => void;
@@ -908,8 +994,14 @@ export function RemoteConnectorsModal({
   onEditJob: (job: DebeziumCdcJob) => void;
   onJobCdcCheck: (job: DebeziumCdcJob) => void;
   onJobKeywordChange: (value: string) => void;
+  onJobPageChange: (page: number) => void;
+  onJobPageSizeChange: (size: number) => void;
+  onJobStatusFilterChange: (value: DebeziumJobStatusFilter) => void;
+  onJobSortChange: (field: DebeziumJobSortField) => void;
+  onDeploymentStatusFilterChange: (value: DebeziumDeploymentStatusFilter) => void;
   onJobStatusSync: (job: DebeziumCdcJob) => void;
   onRefresh: () => void;
+  onRefreshJobs: () => void;
   onRestartTask: (name: string | undefined, taskId: number | undefined) => void;
   onSyncAllJobs: () => void;
   onSyncAllJobSourceCdc: () => void;
@@ -917,10 +1009,10 @@ export function RemoteConnectorsModal({
   onViewCdcDetail: (job: DebeziumCdcJob) => void;
   onViewDeploymentJob: (job: DebeziumCdcJob) => void;
   saving: boolean;
-  selectedConnectorDeployedJobCount: number;
 }) {
   const runningCount = data.filter((item) => item.state === 'RUNNING').length;
   const failedCount = data.filter((item) => item.state === 'FAILED' || (item.tasks ?? []).some((task) => task.state === 'FAILED')).length;
+  const refreshing = loading || jobsLoading;
 
   return (
     <Modal
@@ -931,19 +1023,27 @@ export function RemoteConnectorsModal({
       showSubmit={false}
       size="fullscreen"
       title={connector?.connectorName ?? 'Debezium Connect 任务'}
-      titleExtra={(
-        <Button size="sm" className="h-7" onClick={onRefresh} disabled={loading || detailTab !== 'remote'}>
-          <RefreshCw className="mr-1 h-3.5 w-3.5" />
-          刷新
-        </Button>
-      )}
     >
       <div className="grid min-h-0 h-full grid-rows-[auto_minmax(0,1fr)]">
         <div className="flex h-10 items-center justify-between gap-3 border-b border-border-subtle bg-slate-50 px-4">
           <Tooltip asChild content={connector?.connectUrl}><div className="min-w-0 truncate text-xs font-bold text-slate-500">{connector?.connectUrl ?? '-'}</div></Tooltip>
-          <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-0.5">
-            <DebeziumCompactTabButton active={detailTab === 'remote'} icon={<ListTree className="h-3.5 w-3.5" />} label={`远端任务 ${runningCount}/${data.length}`} onClick={() => onDetailTabChange('remote')} />
-            <DebeziumCompactTabButton active={detailTab === 'jobs'} icon={<Rocket className="h-3.5 w-3.5" />} label={`部署作业 ${selectedConnectorDeployedJobCount}/${jobRows.length}`} onClick={() => onDetailTabChange('jobs')} />
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5">
+              <DebeziumCompactTabButton active={detailTab === 'remote'} icon={<ListTree className="h-3.5 w-3.5" />} label={`远端任务 ${runningCount}/${data.length}`} onClick={() => onDetailTabChange('remote')} />
+              <DebeziumCompactTabButton active={detailTab === 'jobs'} icon={<Rocket className="h-3.5 w-3.5" />} label={`部署作业 ${jobTotal}`} onClick={() => onDetailTabChange('jobs')} />
+            </div>
+            <Button
+              size="sm"
+              className="h-7"
+              onClick={() => {
+                onRefresh();
+                onRefreshJobs();
+              }}
+              disabled={Boolean(refreshing)}
+            >
+              <RefreshCw className={`mr-1 h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              刷新
+            </Button>
           </div>
         </div>
         <div className="min-h-0 overflow-auto p-3">
@@ -952,8 +1052,15 @@ export function RemoteConnectorsModal({
               connector={connector}
               connectorRows={connectorRows}
               failedDeploymentCount={failedDeploymentCount}
-              filteredJobs={filteredJobs}
               jobKeyword={jobKeyword}
+              jobPage={jobPage}
+              jobPageCount={jobPageCount}
+              jobPageSize={jobPageSize}
+              jobStatusFilter={jobStatusFilter}
+              jobSortField={jobSortField}
+              jobSortOrder={jobSortOrder}
+              jobTotal={jobTotal}
+              deploymentStatusFilter={deploymentStatusFilter}
               jobs={jobRows}
               onCreateJob={onCreateJob}
               onDeleteJob={onDeleteJob}
@@ -961,6 +1068,11 @@ export function RemoteConnectorsModal({
               onEditJob={onEditJob}
               onJobCdcCheck={onJobCdcCheck}
               onJobKeywordChange={onJobKeywordChange}
+              onJobPageChange={onJobPageChange}
+              onJobPageSizeChange={onJobPageSizeChange}
+              onJobStatusFilterChange={onJobStatusFilterChange}
+              onJobSortChange={onJobSortChange}
+              onDeploymentStatusFilterChange={onDeploymentStatusFilterChange}
               onJobStatusSync={onJobStatusSync}
               onSyncAllJobs={onSyncAllJobs}
               onSyncAllJobSourceCdc={onSyncAllJobSourceCdc}

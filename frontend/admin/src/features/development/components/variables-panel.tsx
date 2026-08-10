@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Braces, Copy, HelpCircle, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Badge, Button, Modal, Field, Textarea, Tooltip } from '@/components/ui';
+import { FloatingMenu } from '@/components/ui/floating-menu';
 import { normalizeVariableName } from '@/features/development/lib/variables';
 import type { VariableDraft } from '@/features/development/types';
 import type { VariableResponse } from '@/shared/api';
@@ -47,6 +48,7 @@ export function VariablesPanel({
   const [modalOpen, setModalOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [copyMenuKey, setCopyMenuKey] = useState<string | null>(null);
+  const copyMenuTriggerRef = useRef<HTMLElement | null>(null);
 
   const unresolved = useMemo(
     () => currentPlaceholders.filter((name) => !variables.some((item) => item.variableName === name)),
@@ -56,17 +58,6 @@ export function VariablesPanel({
   const duplicateName = variables.some(
     (item) => item.id !== editingId && item.variableName === normalizeVariableName(draft.name),
   );
-
-  useEffect(() => {
-    if (!copyMenuKey) return;
-    const closeCopyMenu = () => setCopyMenuKey(null);
-    window.addEventListener('click', closeCopyMenu);
-    window.addEventListener('scroll', closeCopyMenu, true);
-    return () => {
-      window.removeEventListener('click', closeCopyMenu);
-      window.removeEventListener('scroll', closeCopyMenu, true);
-    };
-  }, [copyMenuKey]);
 
   function closeModal() {
     setModalOpen(false);
@@ -244,7 +235,10 @@ export function VariablesPanel({
                         <div className="relative" onClick={(event) => event.stopPropagation()}>
                           <Tooltip content="复制">
                             <Button
-                              onClick={() => setCopyMenuKey(copyMenuOpen ? null : variableKey)}
+                              onClick={(event) => {
+                                copyMenuTriggerRef.current = event.currentTarget;
+                                setCopyMenuKey(copyMenuOpen ? null : variableKey);
+                              }}
                               variant="secondary"
                               size="icon"
                               className="h-7 w-7"
@@ -254,8 +248,14 @@ export function VariablesPanel({
                               <Copy className="h-3.5 w-3.5 text-muted-foreground" />
                             </Button>
                           </Tooltip>
-                          {copyMenuOpen ? (
-                            <div className="absolute right-0 top-8 z-50 w-28 rounded-lg border border-border bg-white p-1.5 text-left shadow-lg">
+                          <FloatingMenu
+                            align="end"
+                            className="p-1.5 text-left"
+                            onClose={() => setCopyMenuKey(null)}
+                            open={copyMenuOpen}
+                            triggerRef={copyMenuTriggerRef}
+                            width={112}
+                          >
                               <button
                                 type="button"
                                 onClick={() => {
@@ -273,8 +273,7 @@ export function VariablesPanel({
                               >
                                 复制变量
                               </button>
-                            </div>
-                          ) : null}
+                          </FloatingMenu>
                         </div>
                         <Tooltip content={systemBuiltIn ? '系统内置变量不可编辑' : '编辑'}>
                           <Button onClick={() => openEdit(variable)} disabled={systemBuiltIn} variant="secondary" size="icon" className="h-7 w-7" aria-label="编辑">

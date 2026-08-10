@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
@@ -10,6 +10,7 @@ import { TableEmpty, TablePagination, TableShell } from '@/components/data-displ
 import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
 import { useAuthStore } from '@/stores/auth-store';
 import { Badge, Button, Tooltip } from '@/components/ui';
+import { FloatingMenu } from '@/components/ui/floating-menu';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel, runtimeModeLabel } from '@/shared/domain/job-labels';
 import type { ExtendedFlinkJob } from '@/types/extended';
@@ -128,6 +129,7 @@ export function JobOpsView({
   const hasToken = useAuthStore((state) => state.authenticated);
   const [editingTagJobId, setEditingTagJobId] = useState<number | null>(null);
   const [actionMenuJobId, setActionMenuJobId] = useState<number | null>(null);
+  const actionMenuTriggerRef = useRef<HTMLElement | null>(null);
   const [tagDraft, setTagDraft] = useState('');
   const [savingTagJobId, setSavingTagJobId] = useState<number | null>(null);
 
@@ -575,12 +577,21 @@ export function JobOpsView({
                             aria-label="更多操作"
                             aria-expanded={actionMenuOpen}
 
-                            onClick={() => setActionMenuJobId(actionMenuOpen ? null : jobId ?? null)}
+                            onClick={(event) => {
+                              actionMenuTriggerRef.current = event.currentTarget;
+                              setActionMenuJobId(actionMenuOpen ? null : jobId ?? null);
+                            }}
                           >
                             ⋮
                           </button></Tooltip>
-                          {actionMenuOpen ? (
-                            <div className="absolute right-0 top-8 z-30 w-40 rounded-lg border border-slate-200 bg-white p-1.5 text-left shadow-lg">
+                          <FloatingMenu
+                            align="end"
+                            className="p-1.5 text-left"
+                            onClose={() => setActionMenuJobId(null)}
+                            open={actionMenuOpen}
+                            triggerRef={actionMenuTriggerRef}
+                            width={160}
+                          >
                               <button
                                 type="button"
                                 disabled={!canEdit}
@@ -666,8 +677,7 @@ export function JobOpsView({
                                 {currentOperation === 'delete' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                                 删除
                               </button></Tooltip>
-                            </div>
-                          ) : null}
+                          </FloatingMenu>
                         </div>
                       </div>
                     </td>

@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { FloatingMenu } from '@/components/ui/floating-menu';
 
 export type ColumnFilterOption<T extends string = string> = {
   key: T;
@@ -51,23 +52,12 @@ export function ColumnFilterHeader<T extends string>({
   options: Array<ColumnFilterOption<T>>;
 }) {
   const [open, setOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
   const activeOption = options.find((option) => option.key === activeValue);
   const filtered = activeValue !== 'all';
 
-  useEffect(() => {
-    if (!open) return;
-    function handlePointerDown(event: PointerEvent) {
-      if (!menuRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('pointerdown', handlePointerDown);
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
-  }, [open]);
-
   return (
-    <div ref={menuRef} className="relative inline-flex">
+    <div ref={triggerRef} className="relative inline-flex">
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
@@ -81,29 +71,27 @@ export function ColumnFilterHeader<T extends string>({
         {filtered ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px]">{activeOption?.label}</span> : null}
         <ChevronDown className={`h-3.5 w-3.5 transition ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open ? (
-        <div className="absolute left-0 top-8 z-30 w-36 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg">
-          {options.map((option) => {
-            const active = option.key === activeValue;
-            return (
-              <button
-                key={option.key}
-                type="button"
-                onClick={() => {
-                  onChange(option.key);
-                  setOpen(false);
-                }}
-                className={`flex h-8 w-full items-center justify-between rounded-md px-2 text-xs font-semibold transition ${
-                  active ? 'bg-primary/8 text-primary' : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <span>{option.label}</span>
-                {active ? <Check className="h-3.5 w-3.5" /> : null}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+      <FloatingMenu className="p-1.5" onClose={() => setOpen(false)} open={open} triggerRef={triggerRef} width={144}>
+        {options.map((option) => {
+          const active = option.key === activeValue;
+          return (
+            <button
+              key={option.key}
+              type="button"
+              onClick={() => {
+                onChange(option.key);
+                setOpen(false);
+              }}
+              className={`flex h-8 w-full items-center justify-between rounded-md px-2 text-xs font-semibold transition ${
+                active ? 'bg-primary/8 text-primary' : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <span>{option.label}</span>
+              {active ? <Check className="h-3.5 w-3.5" /> : null}
+            </button>
+          );
+        })}
+      </FloatingMenu>
     </div>
   );
 }

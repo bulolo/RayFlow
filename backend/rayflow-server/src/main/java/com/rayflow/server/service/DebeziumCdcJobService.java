@@ -18,6 +18,7 @@ import com.rayflow.server.model.entity.DebeziumConnector;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.response.resource.DebeziumCdcJobResponse;
 import com.rayflow.server.model.response.resource.DebeziumRemoteConnectorResponse;
+import com.rayflow.server.model.vo.SortRequestParams;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.admin.AdminClient;
@@ -57,6 +58,7 @@ import java.util.stream.Collectors;
 public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, DebeziumCdcJob> {
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(8);
+    private static final Set<String> JOB_SORT_FIELDS = Set.of("jobName", "updatedAt", "id");
 
     private final TenantAccessService tenantAccessService;
     private final DebeziumConnectorService debeziumConnectorService;
@@ -67,16 +69,16 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
             .connectTimeout(Duration.ofSeconds(3))
             .build();
 
-    public List<DebeziumCdcJobResponse> listCurrentTenantJobs() {
-        List<DebeziumCdcJob> jobs = buildTenantJobQuery().list();
+    public List<DebeziumCdcJobResponse> listCurrentTenantJobs(String keyword, String status, Long connectorId, String deploymentStatus, String sort, String order) {
+        List<DebeziumCdcJob> jobs = list(buildTenantJobQuery(keyword, status, connectorId, deploymentStatus, sort, order));
         Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> deploymentsByJobId = loadDeployments(jobs);
         return jobs.stream()
                 .map(job -> toResponse(job, deploymentsByJobId))
                 .toList();
     }
 
-    public IPage<DebeziumCdcJobResponse> pageCurrentTenantJobs(Page<DebeziumCdcJob> page) {
-        IPage<DebeziumCdcJob> jobs = buildTenantJobQuery().page(page);
+    public IPage<DebeziumCdcJobResponse> pageCurrentTenantJobs(Page<DebeziumCdcJob> page, String keyword, String status, Long connectorId, String deploymentStatus, String sort, String order) {
+        IPage<DebeziumCdcJob> jobs = page(page, buildTenantJobQuery(keyword, status, connectorId, deploymentStatus, sort, order));
         Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> deploymentsByJobId = loadDeployments(jobs.getRecords());
         return jobs.convert(job -> toResponse(job, deploymentsByJobId));
     }
@@ -215,7 +217,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
     }
 
     public List<DebeziumCdcJobResponse> syncAllDeploymentStatus() {
-        List<DebeziumCdcJob> jobs = buildTenantJobQuery().list();
+        List<DebeziumCdcJob> jobs = list(buildTenantJobQuery());
         List<DebeziumConnector> connectors = debeziumConnectorService.listCurrentTenantConnectors();
         RemoteConnectorScan scan = scanRemoteConnectors(connectors);
         for (DebeziumCdcJob job : jobs) {
@@ -249,7 +251,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
     }
 
     public List<DebeziumCdcJobResponse.CdcCheckResult> checkAllSourceTableCdc() {
-        return buildTenantJobQuery().list().stream()
+        return list(buildTenantJobQuery()).stream()
                 .map(job -> checkSourceTableCdc(job.getId()))
                 .toList();
     }
@@ -301,10 +303,87 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
             Map<Long, String> failedConnectorErrors) {
     }
 
-    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<DebeziumCdcJob> buildTenantJobQuery() {
-        return lambdaQuery()
-                .eq(DebeziumCdcJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+    private LambdaQueryWrapper<DebeziumCdcJob> buildTenantJobQuery() {
+        return buildTenantJobQuery(null, null, null, null, "jobName", "asc");
+    }
+
+    private LambdaQueryWrapper<DebeziumCdcJob> buildTenantJobQuery(String keyword, String status, Long connectorId, String deploymentStatus, String sort, String order) {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        String normalizedStatus = normalizeFilter(status, Set.of("ACTIVE", "INACTIVE"));
+        String normalizedDeploymentStatus = normalizeFilter(deploymentStatus, Set.of("DEPLOYED", "FAILED", "UNINSTALLED", "NONE"));
+        SortRequestParams sorting = SortRequestParams.of(sort, order, "jobName", JOB_SORT_FIELDS);
+        boolean ascending = sorting.isAscending();
+        LambdaQueryWrapper<DebeziumCdcJob> query = new LambdaQueryWrapper<DebeziumCdcJob>()
+                .eq(DebeziumCdcJob::getTenantId, tenantId);
+        if (StringUtils.hasText(trimmedKeyword)) {
+            query.and(wrapper -> wrapper
+                    .like(DebeziumCdcJob::getJobName, trimmedKeyword)
+                    .or()
+                    .like(DebeziumCdcJob::getConnectorClass, trimmedKeyword)
+                    .or()
+                    .like(DebeziumCdcJob::getStatus, trimmedKeyword)
+                    .or()
+                    .like(DebeziumCdcJob::getDescription, trimmedKeyword));
+        }
+        if (StringUtils.hasText(normalizedStatus)) {
+            query.eq(DebeziumCdcJob::getStatus, normalizedStatus);
+        }
+        applyDeploymentStatusFilter(query, tenantId, connectorId, normalizedDeploymentStatus);
+        query.orderByAsc(sorting.isSort("jobName") && ascending, DebeziumCdcJob::getJobName)
+                .orderByDesc(sorting.isSort("jobName") && !ascending, DebeziumCdcJob::getJobName)
+                .orderByAsc(sorting.isSort("updatedAt") && ascending, DebeziumCdcJob::getUpdatedAt)
+                .orderByDesc(sorting.isSort("updatedAt") && !ascending, DebeziumCdcJob::getUpdatedAt)
+                .orderByAsc(sorting.isSort("id") && ascending, DebeziumCdcJob::getId)
+                .orderByDesc(sorting.isSort("id") && !ascending, DebeziumCdcJob::getId)
                 .orderByDesc(DebeziumCdcJob::getId);
+        return query;
+    }
+
+    private void applyDeploymentStatusFilter(
+            LambdaQueryWrapper<DebeziumCdcJob> query,
+            Long tenantId,
+            Long connectorId,
+            String deploymentStatus) {
+        if (!StringUtils.hasText(deploymentStatus)) {
+            return;
+        }
+        if (connectorId == null) {
+            query.eq(DebeziumCdcJob::getId, -1L);
+            return;
+        }
+        Set<Long> deploymentJobIds = deploymentJobIdsForConnector(tenantId, connectorId, "NONE".equals(deploymentStatus) ? null : deploymentStatus);
+        if ("NONE".equals(deploymentStatus)) {
+            query.notIn(!deploymentJobIds.isEmpty(), DebeziumCdcJob::getId, deploymentJobIds);
+            return;
+        }
+        if (deploymentJobIds.isEmpty()) {
+            query.eq(DebeziumCdcJob::getId, -1L);
+            return;
+        }
+        query.in(DebeziumCdcJob::getId, deploymentJobIds);
+    }
+
+    private Set<Long> deploymentJobIdsForConnector(Long tenantId, Long connectorId, String deploymentStatus) {
+        LambdaQueryWrapper<DebeziumCdcJobDeployment> wrapper = new LambdaQueryWrapper<DebeziumCdcJobDeployment>()
+                .eq(DebeziumCdcJobDeployment::getTenantId, tenantId)
+                .eq(DebeziumCdcJobDeployment::getConnectorId, connectorId)
+                .select(DebeziumCdcJobDeployment::getJobId);
+        if (StringUtils.hasText(deploymentStatus)) {
+            wrapper.eq(DebeziumCdcJobDeployment::getDeploymentStatus, deploymentStatus);
+        }
+        return deploymentMapper.selectList(wrapper).stream()
+                .map(DebeziumCdcJobDeployment::getJobId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+    }
+
+    private String normalizeFilter(String value, Set<String> allowedValues) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        String normalized = value.trim().toUpperCase();
+        return allowedValues.contains(normalized) ? normalized : null;
     }
 
     private DebeziumCdcJobResponse toResponse(DebeziumCdcJob job) {

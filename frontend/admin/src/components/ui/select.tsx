@@ -3,13 +3,13 @@
 import { Check, ChevronDown, Search } from 'lucide-react';
 import {
   type ComponentPropsWithoutRef,
-  useEffect,
   useId,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { cn } from '@/lib/utils';
+import { FloatingMenu } from '@/components/ui/floating-menu';
 
 export interface SelectOption {
   label: string;
@@ -59,35 +59,13 @@ export function Select({
 }: SelectProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const listboxRef = useRef<HTMLDivElement | null>(null);
   const listboxId = useId();
 
   const selectedOption = useMemo(
     () => options.find((option) => option.value === value),
     [options, value],
   );
-
-  useEffect(() => {
-    if (!open) return;
-
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-      }
-    };
-
-    window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleEscape);
-    return () => {
-      window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleEscape);
-    };
-  }, [open]);
 
   return (
     <div ref={containerRef} className={cn('relative', className)}>
@@ -110,12 +88,15 @@ export function Select({
         <ChevronDown className={cn('h-4 w-4 shrink-0 text-slate-400 transition', open && 'rotate-180')} />
       </button>
 
-      {open && (
-        <div
-          id={listboxId}
-          role="listbox"
-          className="absolute z-50 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-border bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.12)]"
-        >
+      <FloatingMenu
+        id={listboxId}
+        role="listbox"
+        className="max-h-72 overflow-y-auto p-1"
+        menuRef={listboxRef}
+        onClose={() => setOpen(false)}
+        open={open}
+        triggerRef={containerRef}
+      >
           {onSearchChange ? (
             <div className="sticky top-0 z-10 bg-white p-1">
               <div className="relative">
@@ -164,8 +145,7 @@ export function Select({
               </button>
             );
           })}
-        </div>
-      )}
+      </FloatingMenu>
     </div>
   );
 }

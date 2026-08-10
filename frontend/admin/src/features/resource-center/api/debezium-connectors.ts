@@ -11,6 +11,8 @@ import {
   getListDebeziumCdcJobsQueryKey,
   getListDebeziumConnectorsQueryKey,
   listDebeziumCdcJobs,
+  type ListDebeziumCdcJobsParams,
+  type Pagination,
   listDebeziumConnectors as listDebeziumConnectorsSdk,
   listDebeziumRemoteConnectors as listDebeziumRemoteConnectorsSdk,
   pauseDebeziumRemoteConnector,
@@ -37,10 +39,17 @@ import type {
 } from '@/features/resource-center/lib/resource-center-forms';
 
 const debeziumListParams = { isPager: 0, page: 1, size: 500 };
-type DebeziumListResponse<T> = { list?: T[] };
+type DebeziumListResponse<T> = { list?: T[]; pagination?: Pagination };
+export type DebeziumJobListParams = Omit<ListDebeziumCdcJobsParams, 'sort' | 'order'> & {
+  status?: 'ACTIVE' | 'INACTIVE';
+  connectorId?: number;
+  deploymentStatus?: 'DEPLOYED' | 'FAILED' | 'UNINSTALLED' | 'NONE';
+  sort?: 'jobName' | 'updatedAt';
+  order?: 'asc' | 'desc';
+};
 
 export const debeziumConnectorQueryKey = getListDebeziumConnectorsQueryKey(debeziumListParams);
-export const debeziumJobQueryKey = getListDebeziumCdcJobsQueryKey(debeziumListParams);
+export const debeziumJobQueryKey = (params: DebeziumJobListParams) => getListDebeziumCdcJobsQueryKey(params);
 
 export async function listDebeziumConnectors(): Promise<DebeziumListResponse<DebeziumConnector>> {
   const response = await listDebeziumConnectorsSdk(debeziumListParams);
@@ -63,8 +72,8 @@ export function checkDebeziumConnector(id: number) {
   return checkDebeziumConnectorSdk(id);
 }
 
-export async function listDebeziumJobs(): Promise<DebeziumListResponse<DebeziumCdcJob>> {
-  const response = await listDebeziumCdcJobs(debeziumListParams);
+export async function listDebeziumJobs(params: DebeziumJobListParams): Promise<DebeziumListResponse<DebeziumCdcJob>> {
+  const response = await listDebeziumCdcJobs(params);
   return { ...response, list: response.list as DebeziumCdcJob[] | undefined };
 }
 

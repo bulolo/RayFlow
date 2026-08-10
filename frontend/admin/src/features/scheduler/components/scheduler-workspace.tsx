@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui';
+import { FloatingMenu } from '@/components/ui/floating-menu';
 import {
   getListSchedulerWorkflowsQueryKey,
   getSchedulerWorkflowDefinition,
@@ -77,7 +78,7 @@ export function SchedulerWorkspace() {
   const [savedDraftFingerprint, setSavedDraftFingerprint] = useState<string | null>(null);
   const loadingDesignerWorkflowIdRef = useRef<number | null>(null);
   const loadedDesignerWorkflowIdRef = useRef<number | null>(null);
-  const runMenuRef = useRef<HTMLDivElement>(null);
+  const runMenuTriggerRef = useRef<HTMLElement | null>(null);
 
 
   useEffect(() => {
@@ -93,17 +94,6 @@ export function SchedulerWorkspace() {
     }, 300);
     return () => window.clearTimeout(timer);
   }, [nodeJobKeyword]);
-
-  useEffect(() => {
-    if (!runMenuOpen) return;
-    const closeRunMenu = (event: MouseEvent) => {
-      if (!runMenuRef.current?.contains(event.target as Node)) {
-        setRunMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', closeRunMenu);
-    return () => document.removeEventListener('mousedown', closeRunMenu);
-  }, [runMenuOpen]);
 
   const showToast = useCallback((message: string) => toast(message), []);
 
@@ -635,13 +625,14 @@ export function SchedulerWorkspace() {
                 <X className="h-3.5 w-3.5" />
                 取消运行
               </Button>
-              <div ref={runMenuRef} className="relative">
+              <div className="relative">
                 <Button
-                  onClick={() => {
+                  onClick={(event) => {
                     if (isRunning && runningExecutionId) {
                       void openWorkflowExecutionLogs(selectedWorkflow, runningExecutionId);
                       return;
                     }
+                    runMenuTriggerRef.current = event.currentTarget;
                     setRunMenuOpen((open) => !open);
                   }}
                   disabled={runWorkflowMutation.isPending}
@@ -654,8 +645,14 @@ export function SchedulerWorkspace() {
                   {runWorkflowMutation.isPending ? '提交中' : isRunning ? '查看运行' : '运行'}
                   {!isRunning ? <ChevronDown className="h-3.5 w-3.5" /> : null}
                 </Button>
-                {runMenuOpen && !isRunning ? (
-                  <div className="absolute right-0 z-50 mt-1 w-44 overflow-hidden rounded-lg border border-border bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.12)]">
+                <FloatingMenu
+                  align="end"
+                  className="overflow-hidden p-1"
+                  onClose={() => setRunMenuOpen(false)}
+                  open={runMenuOpen && !isRunning}
+                  triggerRef={runMenuTriggerRef}
+                  width={176}
+                >
                     <Tooltip asChild content="保存当前编排后按草稿运行"><button
                       type="button"
                       onClick={() => void runDraftWorkflow()}
@@ -674,8 +671,7 @@ export function SchedulerWorkspace() {
                       <Rocket className="h-3.5 w-3.5" />
                       运行发布版本
                     </button></Tooltip>
-                  </div>
-                ) : null}
+                </FloatingMenu>
               </div>
               <Button
                 onClick={() => {

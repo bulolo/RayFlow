@@ -38,12 +38,18 @@ public class DebeziumCdcJobController {
     public R<PageResponse<DebeziumCdcJobResponse>> list(
             @RequestParam(name = "isPager", defaultValue = "0") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
-            @RequestParam(name = "size", defaultValue = "10") int size) {
+            @RequestParam(name = "size", defaultValue = "10") int size,
+            @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "connectorId", required = false) Long connectorId,
+            @RequestParam(name = "deploymentStatus", required = false) String deploymentStatus,
+            @RequestParam(name = "sort", defaultValue = "jobName") String sort,
+            @RequestParam(name = "order", defaultValue = "asc") String order) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         if (!pagination.isPaged()) {
-            return R.ok(PageResponse.fromList(debeziumCdcJobService.listCurrentTenantJobs()));
+            return R.ok(PageResponse.fromList(debeziumCdcJobService.listCurrentTenantJobs(keyword, status, connectorId, deploymentStatus, sort, order)));
         }
-        IPage<DebeziumCdcJobResponse> jobs = debeziumCdcJobService.pageCurrentTenantJobs(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(pagination.page(), pagination.size()));
+        IPage<DebeziumCdcJobResponse> jobs = debeziumCdcJobService.pageCurrentTenantJobs(pagination.toPage(), keyword, status, connectorId, deploymentStatus, sort, order);
         return R.ok(PageResponse.fromPage(jobs));
     }
 

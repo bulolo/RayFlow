@@ -15,6 +15,7 @@ import {
   checkDebeziumJobSourceTableCdc,
   createDebeziumConnector,
   createDebeziumJob,
+  type DebeziumJobListParams,
   debeziumConnectorQueryKey,
   debeziumJobQueryKey,
   deleteDebeziumConnector,
@@ -65,14 +66,15 @@ import {
   SearchInput,
   SourceCdcDetailsModal,
   UninstallCdcJobModal,
-  connectorClassDisplayName,
+  type DebeziumDeploymentStatusFilter,
+  type DebeziumJobSortField,
+  type DebeziumJobStatusFilter,
   remoteActionLabel,
 } from '@/features/resource-center/components/debezium-connectors-content';
-
+import type { SortOrder } from '@/components/data-display/table-column-controls';
 
 export function DebeziumConnectorsPanel() {
   const connectors = useQuery({ queryKey: debeziumConnectorQueryKey, queryFn: listDebeziumConnectors, refetchOnMount: 'always' });
-  const jobs = useQuery({ queryKey: debeziumJobQueryKey, queryFn: listDebeziumJobs, refetchOnMount: 'always' });
   const createConnector = useMutation({ mutationFn: createDebeziumConnector });
   const updateConnector = useMutation({ mutationFn: updateDebeziumConnector });
   const deleteConnector = useMutation({ mutationFn: deleteDebeziumConnector });
@@ -90,11 +92,16 @@ export function DebeziumConnectorsPanel() {
   const remoteConnectorAction = useMutation({ mutationFn: operateDebeziumRemoteConnector });
   const remoteTaskRestart = useMutation({ mutationFn: restartDebeziumRemoteConnectorTask });
   const connectorRows = useMemo(() => connectors.data?.list ?? [], [connectors.data?.list]);
-  const jobRows = useMemo(() => jobs.data?.list ?? [], [jobs.data?.list]);
   const [connectorKeyword, setConnectorKeyword] = useState('');
   const [jobKeyword, setJobKeyword] = useState('');
   const [connectorPage, setConnectorPage] = useState(1);
   const [connectorPageSize, setConnectorPageSize] = useState(10);
+  const [jobPage, setJobPage] = useState(1);
+  const [jobPageSize, setJobPageSize] = useState(10);
+  const [jobSortField, setJobSortField] = useState<DebeziumJobSortField>('jobName');
+  const [jobSortOrder, setJobSortOrder] = useState<SortOrder>('asc');
+  const [jobStatusFilter, setJobStatusFilter] = useState<DebeziumJobStatusFilter>('all');
+  const [deploymentStatusFilter, setDeploymentStatusFilter] = useState<DebeziumDeploymentStatusFilter>('all');
   const [connectorCreateOpen, setConnectorCreateOpen] = useState(false);
   const [jobCreateOpen, setJobCreateOpen] = useState(false);
   const [editingConnector, setEditingConnector] = useState<DebeziumConnector | null>(null);
@@ -114,10 +121,49 @@ export function DebeziumConnectorsPanel() {
   const [connectorForm, setConnectorForm] = useState<DebeziumConnectorFormState>(emptyDebeziumConnectorForm);
   const [jobForm, setJobForm] = useState<DebeziumCdcJobFormState>(emptyDebeziumCdcJobForm);
   const [detailTab, setDetailTab] = useState<'remote' | 'jobs'>('remote');
+  const viewingRemoteConnectorId = viewingRemoteConnector?.id;
+  const jobListParams = useMemo<DebeziumJobListParams>(() => {
+    const params: DebeziumJobListParams = {
+      isPager: 1,
+      page: jobPage,
+      size: jobPageSize,
+      sort: jobSortField,
+      order: jobSortOrder,
+    };
+    const keyword = jobKeyword.trim();
+    if (keyword) params.keyword = keyword;
+    if (jobStatusFilter !== 'all') params.status = jobStatusFilter;
+    if (viewingRemoteConnectorId) params.connectorId = viewingRemoteConnectorId;
+    if (deploymentStatusFilter !== 'all') params.deploymentStatus = deploymentStatusFilter;
+    return params;
+  }, [deploymentStatusFilter, jobKeyword, jobPage, jobPageSize, jobSortField, jobSortOrder, jobStatusFilter, viewingRemoteConnectorId]);
+  const jobs = useQuery({
+    queryKey: debeziumJobQueryKey(jobListParams),
+    queryFn: () => listDebeziumJobs(jobListParams),
+    enabled: Boolean(viewingRemoteConnectorId),
+    refetchOnMount: 'always',
+  });
+  const associatedJobListParams = useMemo<DebeziumJobListParams>(() => {
+    const params: DebeziumJobListParams = { isPager: 0, page: 1, size: 500, sort: 'jobName', order: 'asc' };
+    if (viewingRemoteConnectorId) params.connectorId = viewingRemoteConnectorId;
+    return params;
+  }, [viewingRemoteConnectorId]);
+  const associatedJobs = useQuery({
+    queryKey: ['debezium-associated-jobs', associatedJobListParams],
+    queryFn: () => listDebeziumJobs(associatedJobListParams),
+    enabled: Boolean(viewingRemoteConnectorId),
+    refetchOnMount: 'always',
+  });
+  const jobRows = useMemo(() => jobs.data?.list ?? [], [jobs.data?.list]);
+  const associatedJobRows = useMemo(() => associatedJobs.data?.list ?? [], [associatedJobs.data?.list]);
+  const jobPagination = jobs.data?.pagination;
+  const jobTotal = jobPagination?.total ?? jobRows.length;
+  const jobPageCount = Math.max(1, jobPagination?.pages ?? Math.ceil(jobTotal / jobPageSize));
+  const currentJobPage = Math.min(jobPage, jobPageCount);
   const remoteConnectors = useQuery({
-    queryKey: ['debezium-remote-connectors', viewingRemoteConnector?.id],
-    queryFn: () => listDebeziumRemoteConnectors(viewingRemoteConnector?.id ?? 0),
-    enabled: Boolean(viewingRemoteConnector?.id),
+    queryKey: ['debezium-remote-connectors', viewingRemoteConnectorId],
+    queryFn: () => listDebeziumRemoteConnectors(viewingRemoteConnectorId ?? 0),
+    enabled: Boolean(viewingRemoteConnectorId),
   });
   const saving =
     createConnector.isPending ||
@@ -140,26 +186,23 @@ export function DebeziumConnectorsPanel() {
     (!connectors.data && (connectors.isLoading || connectors.isFetching)) ||
     (!jobs.data && (jobs.isLoading || jobs.isFetching));
   const failedDeploymentCount = jobRows.reduce((total, row) => total + (row.deployments ?? []).filter((deployment) => (deployment.deploymentStatus ?? '').toUpperCase() === 'FAILED').length, 0);
-  const selectedConnectorDeployedJobCount = jobRows.filter((job) => viewingRemoteConnector?.id && (job.deployments ?? []).some((deployment) => (
-    deployment.connectorId === viewingRemoteConnector.id && (deployment.deploymentStatus ?? '').toUpperCase() === 'DEPLOYED'
-  ))).length;
 
   const filteredConnectors = useMemo(() => {
     const keyword = connectorKeyword.trim().toLowerCase();
     if (!keyword) return connectorRows;
     return connectorRows.filter((row) => [row.connectorName, row.connectUrl, row.connectionStatus, row.status, row.description].join(' ').toLowerCase().includes(keyword));
   }, [connectorKeyword, connectorRows]);
-  const filteredJobs = useMemo(() => {
-    const keyword = jobKeyword.trim().toLowerCase();
-    if (!keyword) return jobRows;
-    return jobRows.filter((row) => [row.jobName, connectorClassDisplayName(row.connectorClass), row.connectorClass, row.status, row.description].join(' ').toLowerCase().includes(keyword));
-  }, [jobKeyword, jobRows]);
   const connectorPageCount = Math.max(1, Math.ceil(filteredConnectors.length / connectorPageSize));
   const currentConnectorPage = Math.min(connectorPage, connectorPageCount);
   const paginatedConnectors = useMemo(
     () => filteredConnectors.slice((currentConnectorPage - 1) * connectorPageSize, currentConnectorPage * connectorPageSize),
     [connectorPageSize, currentConnectorPage, filteredConnectors],
   );
+
+  function openRemoteConnector(connector: DebeziumConnector) {
+    setJobPage(1);
+    setViewingRemoteConnector(connector);
+  }
 
   async function refetchAll() {
     await Promise.all([connectors.refetch(), jobs.refetch()]);
@@ -184,6 +227,31 @@ export function DebeziumConnectorsPanel() {
   function openCreateJob() {
     setJobForm(emptyDebeziumCdcJobForm);
     setJobCreateOpen(true);
+  }
+
+  function handleJobKeywordChange(value: string) {
+    setJobKeyword(value);
+    setJobPage(1);
+  }
+
+  function handleJobSortChange(field: DebeziumJobSortField) {
+    if (field === jobSortField) {
+      setJobSortOrder((current) => current === 'asc' ? 'desc' : 'asc');
+    } else {
+      setJobSortField(field);
+      setJobSortOrder(field === 'jobName' ? 'asc' : 'desc');
+    }
+    setJobPage(1);
+  }
+
+  function handleJobStatusFilterChange(value: DebeziumJobStatusFilter) {
+    setJobStatusFilter(value);
+    setJobPage(1);
+  }
+
+  function handleDeploymentStatusFilterChange(value: DebeziumDeploymentStatusFilter) {
+    setDeploymentStatusFilter(value);
+    setJobPage(1);
   }
 
   function openEditJob(job: DebeziumCdcJob) {
@@ -498,7 +566,7 @@ export function DebeziumConnectorsPanel() {
               </div>
               {paginatedConnectors.length ? (
                 paginatedConnectors.map((row) => (
-                  <div key={row.id} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_minmax(0,0.7fr)_12rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50" onClick={() => setViewingRemoteConnector(row)}>
+                  <div key={row.id} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_minmax(0,0.7fr)_12rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50" onClick={() => openRemoteConnector(row)}>
                     <div className="min-w-0">
                       <Tooltip asChild content={row.connectorName}><div className="break-words font-bold text-slate-900">{row.connectorName}</div></Tooltip>
                       {row.description ? <Tooltip asChild content={row.description}><div className="mt-1 break-words text-xs font-medium text-slate-400">{row.description}</div></Tooltip> : null}
@@ -508,7 +576,7 @@ export function DebeziumConnectorsPanel() {
                     <span className="text-right"><ConnectionStatusBadge status={row.status === 'INACTIVE' ? '停用' : '启用'} /></span>
                     <Tooltip asChild content={formatDateTime(row.updatedAt)}><span className="min-w-0 break-words text-xs font-medium text-slate-500">{formatDateTime(row.updatedAt)}</span></Tooltip>
                     <span className="flex justify-end gap-2" onClick={(event) => event.stopPropagation()}>
-                      <ResourceActionButton disabled={!row.id} label="详情" onClick={() => setViewingRemoteConnector(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
+                      <ResourceActionButton disabled={!row.id} label="详情" onClick={() => openRemoteConnector(row)}><ListTree className="h-3.5 w-3.5" /></ResourceActionButton>
                       <ResourceActionButton disabled={saving} label="检测服务" onClick={() => void handleCheckConnector(row)}><Activity className="h-3.5 w-3.5" /></ResourceActionButton>
                       <ResourceActionButton label="编辑" onClick={() => openEditConnector(row)}><Pencil className="h-3.5 w-3.5" /></ResourceActionButton>
                       <ResourceActionButton tone="danger" label="删除" onClick={() => setPendingDeleteConnector(row)}><Trash2 className="h-3.5 w-3.5" /></ResourceActionButton>
@@ -549,10 +617,18 @@ export function DebeziumConnectorsPanel() {
         detailTab={detailTab}
         error={remoteConnectors.error}
         failedDeploymentCount={failedDeploymentCount}
-        filteredJobs={filteredJobs}
         jobKeyword={jobKeyword}
+        jobPage={currentJobPage}
+        jobPageCount={jobPageCount}
+        jobPageSize={jobPageSize}
+        jobStatusFilter={jobStatusFilter}
         jobRows={jobRows}
-        jobs={jobRows}
+        jobsLoading={jobs.isLoading || jobs.isFetching || associatedJobs.isLoading || associatedJobs.isFetching}
+        jobSortField={jobSortField}
+        jobSortOrder={jobSortOrder}
+        jobTotal={jobTotal}
+        deploymentStatusFilter={deploymentStatusFilter}
+        jobs={associatedJobRows}
         loading={remoteConnectors.isLoading || remoteConnectors.isFetching}
         onAction={(action, name) => {
           if (action === 'delete') {
@@ -567,10 +643,22 @@ export function DebeziumConnectorsPanel() {
         onDetailTabChange={setDetailTab}
         onEditJob={openEditJob}
         onJobCdcCheck={(job) => void handleCheckJobSourceCdc(job)}
-        onJobKeywordChange={setJobKeyword}
+        onJobKeywordChange={handleJobKeywordChange}
+        onJobPageChange={setJobPage}
+        onJobPageSizeChange={(size) => {
+          setJobPage(1);
+          setJobPageSize(size);
+        }}
+        onJobStatusFilterChange={handleJobStatusFilterChange}
+        onJobSortChange={handleJobSortChange}
+        onDeploymentStatusFilterChange={handleDeploymentStatusFilterChange}
         onJobStatusSync={(job) => void handleSyncJobDeploymentStatus(job)}
         onClose={() => setViewingRemoteConnector(null)}
         onRefresh={() => void remoteConnectors.refetch()}
+        onRefreshJobs={() => {
+          void jobs.refetch();
+          void associatedJobs.refetch();
+        }}
         onRestartTask={(name, taskId) => void handleRestartRemoteTask(name, taskId)}
         onSyncAllJobs={() => void handleSyncAllJobDeploymentStatus()}
         onSyncAllJobSourceCdc={() => void handleCheckAllJobSourceCdc()}
@@ -578,7 +666,6 @@ export function DebeziumConnectorsPanel() {
         onViewCdcDetail={setViewingCdcDetailJob}
         onViewDeploymentJob={setViewingDeploymentJob}
         saving={saving}
-        selectedConnectorDeployedJobCount={selectedConnectorDeployedJobCount}
       />
       <DeployCdcJobModal
         connectors={deployableConnectors(pendingDeployJob, connectorRows)}

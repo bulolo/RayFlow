@@ -3379,6 +3379,12 @@ export type ListDebeziumCdcJobsParams = {
 isPager?: number;
 page?: number;
 size?: number;
+keyword?: string;
+status?: string;
+connectorId?: number;
+deploymentStatus?: string;
+sort?: string;
+order?: string;
 };
 
 export type ListDebeziumCdcJobs400 = { [key: string]: unknown };
