@@ -103,7 +103,7 @@ public class FlinkSavepointService {
         }
         String deploymentName = job.getK8sDeploymentName();
         if (deploymentName == null || deploymentName.isBlank()) {
-            deploymentName = flinkJobExecutionService.listByJob(job.getId(), job.getTenantId(), 1).stream()
+            deploymentName = flinkJobExecutionService.listSummaryByJob(job.getId(), job.getTenantId(), 1).stream()
                     .map(execution -> execution.getK8sDeploymentName())
                     .filter(value -> value != null && !value.isBlank())
                     .findFirst()

@@ -177,6 +177,12 @@ public class FlinkJobController {
         return R.ok(flinkJobService.listExecutionResponses(id));
     }
 
+    @Operation(summary = "查询作业执行详情", operationId = "getFlinkJobExecution")
+    @GetMapping("/jobs/{id}/executions/{executionId}")
+    public R<FlinkJobExecutionResponse> getExecution(@PathVariable Long id, @PathVariable Long executionId) {
+        return R.ok(flinkJobService.getExecutionResponse(id, executionId));
+    }
+
     @Operation(summary = "查询 K8s Application 诊断信息", operationId = "getFlinkK8sDiagnostics")
     @GetMapping("/jobs/{id}/k8s-diagnostics")
     public R<FlinkK8sDiagnosticsResponse> getK8sDiagnostics(

@@ -4,10 +4,82 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.rayflow.server.model.entity.FlinkJobExecution;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface FlinkJobExecutionMapper extends BaseMapper<FlinkJobExecution> {
+
+    @Select("""
+            <script>
+            SELECT
+              id,
+              job_id,
+              version_id,
+              version_name,
+              flink_job_id,
+              k8s_deployment_name,
+              status,
+              CASE
+                WHEN submit_payload IS NOT NULL AND length(submit_payload) &gt; #{maxTextLength}
+                THEN substring(submit_payload from 1 for #{maxTextLength}) || E'\\n... [truncated by RayFlow]'
+                ELSE submit_payload
+              END AS submit_payload,
+              CASE
+                WHEN error_log IS NOT NULL AND length(error_log) &gt; #{maxTextLength}
+                THEN substring(error_log from 1 for #{maxTextLength}) || E'\\n... [truncated by RayFlow]'
+                ELSE error_log
+              END AS error_log,
+              runtime_cluster_id,
+              CASE
+                WHEN operator_status_snapshot IS NOT NULL AND length(operator_status_snapshot) &gt; #{maxTextLength}
+                THEN substring(operator_status_snapshot from 1 for #{maxTextLength}) || E'\\n... [truncated by RayFlow]'
+                ELSE operator_status_snapshot
+              END AS operator_status_snapshot,
+              cleanup_status,
+              cleanup_after,
+              cleanup_attempts,
+              cleanup_claimed_at,
+              cleanup_completed_at,
+              CASE
+                WHEN cleanup_error IS NOT NULL AND length(cleanup_error) &gt; #{maxTextLength}
+                THEN substring(cleanup_error from 1 for #{maxTextLength}) || E'\\n... [truncated by RayFlow]'
+                ELSE cleanup_error
+              END AS cleanup_error,
+              start_time,
+              end_time,
+              duration,
+              tenant_id,
+              created_by,
+              created_at,
+              updated_at
+            FROM rf_flink_job_execution
+            WHERE id = #{executionId}
+              AND job_id = #{jobId}
+              AND tenant_id = #{tenantId}
+              AND deleted = 0
+            LIMIT 1
+            </script>
+            """)
+    FlinkJobExecution selectDetailByJob(
+            @Param("jobId") Long jobId,
+            @Param("executionId") Long executionId,
+            @Param("tenantId") Long tenantId,
+            @Param("maxTextLength") int maxTextLength);
+
+    @Select("""
+            SELECT
+              id,
+              status,
+              cleanup_status,
+              start_time,
+              end_time
+            FROM rf_flink_job_execution
+            WHERE id = #{executionId}
+              AND deleted = 0
+            LIMIT 1
+            """)
+    FlinkJobExecution selectSyncStateById(@Param("executionId") Long executionId);
 
     @Update("""
             UPDATE rf_flink_job_execution

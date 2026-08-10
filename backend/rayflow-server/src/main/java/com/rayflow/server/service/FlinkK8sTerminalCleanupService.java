@@ -28,7 +28,7 @@ public class FlinkK8sTerminalCleanupService {
             if (!executionService.claimCleanup(candidate.getId())) {
                 continue;
             }
-            FlinkJobExecution claimed = executionService.getById(candidate.getId());
+            FlinkJobExecution claimed = executionService.getCleanupTarget(candidate.getId());
             cleanupClaimedExecution(claimed);
         }
     }

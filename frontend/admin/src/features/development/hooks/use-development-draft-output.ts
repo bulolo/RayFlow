@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   type FlinkJobExecutionResponse,
   type FlinkJobResponse,
+  useGetFlinkJobExecution,
   useListFlinkJobExecutions,
 } from '@/shared/api';
 import {
@@ -66,12 +67,21 @@ export function useDevelopmentDraftOutput({
   });
 
   const draftRunExecution = findDraftRunExecution(executions.data, executionId, baselineExecutionId);
-  const outputText = draftRunExecution
-    ? buildExecutionOutputText(draftRunExecution, selectedJob)
+  const shouldFetchExecutionDetail = enabled
+    && Boolean(selectedJob?.id && draftRunExecution?.id)
+    && !isActiveExecutionStatus(draftRunExecution?.status);
+  const executionDetail = useGetFlinkJobExecution(selectedJob?.id ?? 0, draftRunExecution?.id ?? 0, {
+    query: {
+      enabled: shouldFetchExecutionDetail,
+    },
+  });
+  const outputExecution = executionDetail.data ?? draftRunExecution;
+  const outputText = outputExecution
+    ? buildExecutionOutputText(outputExecution, selectedJob)
     : fallbackErrorText
       ? buildFallbackExecutionOutputText(fallbackErrorText, selectedJob)
       : '';
-  const outputLoading = syncing || Boolean(executionId && !draftRunExecution);
+  const outputLoading = syncing || Boolean(executionId && !draftRunExecution) || (shouldFetchExecutionDetail && executionDetail.isFetching);
 
   const reset = useCallback(() => {
     setExecutionId(null);

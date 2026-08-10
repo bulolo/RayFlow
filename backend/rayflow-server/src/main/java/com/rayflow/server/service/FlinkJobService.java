@@ -335,7 +335,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         if (executionId == null) {
             return null;
         }
-        FlinkJobExecution execution = flinkJobExecutionService.getById(executionId);
+        FlinkJobExecution execution = flinkJobExecutionService.getRuntimeReferenceById(executionId);
         if (execution == null
                 || !job.getId().equals(execution.getJobId())
                 || !tenantId.equals(execution.getTenantId())) {
@@ -360,7 +360,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     private String resolveK8sDeploymentName(FlinkJob job, Long executionId) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         if (executionId != null) {
-            FlinkJobExecution execution = flinkJobExecutionService.getById(executionId);
+            FlinkJobExecution execution = flinkJobExecutionService.getSummaryById(executionId);
             if (execution == null
                     || !job.getId().equals(execution.getJobId())
                     || !tenantId.equals(execution.getTenantId())) {
@@ -371,7 +371,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         if (StringUtils.hasText(job.getK8sDeploymentName())) {
             return job.getK8sDeploymentName();
         }
-        return flinkJobExecutionService.listByJob(job.getId(), tenantId, 1).stream()
+        return flinkJobExecutionService.listSummaryByJob(job.getId(), tenantId, 1).stream()
                 .map(FlinkJobExecution::getK8sDeploymentName)
                 .filter(StringUtils::hasText)
                 .findFirst()
@@ -521,7 +521,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
             syncJobStatus(job);
         }
         int retention = systemDefaultsService.jobExecutionRetention(job.getTenantId());
-        List<FlinkJobExecution> executions = flinkJobExecutionService.listByJob(
+        List<FlinkJobExecution> executions = flinkJobExecutionService.listSummaryByJob(
                 job.getId(),
                 job.getTenantId(),
                 retention
@@ -538,6 +538,18 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         return executions.stream()
                 .map(execution -> FlinkJobExecutionResponse.from(execution, creatorNames.get(execution.getCreatedBy())))
                 .toList();
+    }
+
+    public FlinkJobExecutionResponse getExecutionResponse(Long jobId, Long executionId) {
+        FlinkJob job = getRequired(jobId);
+        FlinkJobExecution execution = flinkJobExecutionService.getDetailByJob(job.getId(), executionId, job.getTenantId());
+        if (execution == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到作业执行记录");
+        }
+        String creatorName = execution.getCreatedBy() == null
+                ? null
+                : userDisplayNames(Set.of(execution.getCreatedBy())).get(execution.getCreatedBy());
+        return FlinkJobExecutionResponse.from(execution, creatorName);
     }
 
     private Map<Long, String> userDisplayNames(Set<Long> userIds) {

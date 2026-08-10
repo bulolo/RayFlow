@@ -4,14 +4,17 @@ import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.mapper.FlinkJobExecutionMapper;
 import com.rayflow.server.model.entity.FlinkJobExecution;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class FlinkJobExecutionServiceTest {
@@ -29,6 +32,7 @@ class FlinkJobExecutionServiceTest {
         assertEquals(0, execution.getCleanupAttempts());
         assertNotNull(execution.getCleanupAfter());
         assertNotNull(execution.getEndTime());
+        assertNotNull(execution.getDuration());
         assertEquals("{\"jobState\":\"FINISHED\"}", execution.getOperatorStatusSnapshot());
     }
 
@@ -45,9 +49,30 @@ class FlinkJobExecutionServiceTest {
         assertNull(execution.getEndTime());
     }
 
+    @Test
+    void updatesSameStatusWhenRuntimeProvidesNewDiagnosticFields() {
+        FlinkJobExecution execution = execution(10L, "RUNNING");
+        FlinkJobExecutionMapper mapper = mock(FlinkJobExecutionMapper.class);
+        when(mapper.selectSyncStateById(10L)).thenReturn(execution);
+        when(mapper.updateById(any(FlinkJobExecution.class))).thenReturn(1);
+        FlinkJobExecutionService service = new FlinkJobExecutionService(flinkProperties());
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        service.syncK8sStatus(10L, "RUNNING", "latest error", 3L, "{\"jobState\":\"RUNNING\"}");
+
+        ArgumentCaptor<FlinkJobExecution> captor = forClass(FlinkJobExecution.class);
+        org.mockito.Mockito.verify(mapper).updateById(captor.capture());
+        FlinkJobExecution updated = captor.getValue();
+        assertEquals("RUNNING", updated.getStatus());
+        assertEquals("latest error", updated.getErrorLog());
+        assertEquals("{\"jobState\":\"RUNNING\"}", updated.getOperatorStatusSnapshot());
+        assertEquals(3L, updated.getRuntimeClusterId());
+        assertNull(updated.getEndTime());
+    }
+
     private static FlinkJobExecutionService service(FlinkJobExecution execution) {
         FlinkJobExecutionMapper mapper = mock(FlinkJobExecutionMapper.class);
-        when(mapper.selectById(execution.getId())).thenReturn(execution);
+        when(mapper.selectSyncStateById(execution.getId())).thenReturn(execution);
         when(mapper.updateById(any(FlinkJobExecution.class))).thenReturn(1);
         FlinkJobExecutionService service = new FlinkJobExecutionService(flinkProperties());
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
@@ -74,6 +99,7 @@ class FlinkJobExecutionServiceTest {
         execution.setStatus(status);
         execution.setCleanupStatus("NOT_REQUIRED");
         execution.setCleanupAttempts(0);
+        execution.setStartTime(LocalDateTime.of(2026, 8, 10, 0, 0, 0));
         return execution;
     }
 }

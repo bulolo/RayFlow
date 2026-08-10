@@ -153,7 +153,7 @@ public class FlinkJobStatusWatcher {
                     job.setFlinkJobId(runtimeFlinkJobId);
                     job.setK8sDeploymentName(deploymentName);
                     flinkJobMapper.updateById(job);
-                    FlinkJobExecution execution = flinkJobExecutionService.getById(job.getCurrentExecutionId());
+                    FlinkJobExecution execution = flinkJobExecutionService.getSummaryById(job.getCurrentExecutionId());
                     flinkJobExecutionService.markRunning(execution, runtimeFlinkJobId, deploymentName);
                 }
             }

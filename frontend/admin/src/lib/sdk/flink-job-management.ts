@@ -85,6 +85,10 @@ import type {
   GetFlinkJob404,
   GetFlinkJob405,
   GetFlinkJob500,
+  GetFlinkJobExecution400,
+  GetFlinkJobExecution404,
+  GetFlinkJobExecution405,
+  GetFlinkJobExecution500,
   GetFlinkJobVersion400,
   GetFlinkJobVersion404,
   GetFlinkJobVersion405,
@@ -2094,6 +2098,114 @@ export function useListFlinkJobExecutions<TData = Awaited<ReturnType<typeof list
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListFlinkJobExecutionsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetFlinkJobExecutionUrl = (id: number,
+    executionId: number,) => {
+
+
+
+
+  return `/api/flink/jobs/${id}/executions/${executionId}`
+}
+
+/**
+ * @summary 查询作业执行详情
+ */
+export const getFlinkJobExecution = async (id: number,
+    executionId: number, options?: RequestInit): Promise<FlinkJobExecutionResponse> => {
+
+  return customFetch<FlinkJobExecutionResponse>(getGetFlinkJobExecutionUrl(id,executionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFlinkJobExecutionQueryKey = (id: number,
+    executionId: number,) => {
+    return [
+    `/api/flink/jobs/${id}/executions/${executionId}`
+    ] as const;
+    }
+
+
+export const getGetFlinkJobExecutionQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkJobExecution>>, TError = GetFlinkJobExecution400 | GetFlinkJobExecution404 | GetFlinkJobExecution405 | GetFlinkJobExecution500>(id: number,
+    executionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobExecution>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFlinkJobExecutionQueryKey(id,executionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlinkJobExecution>>> = ({ signal }) => getFlinkJobExecution(id,executionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && executionId !== null && executionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobExecution>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFlinkJobExecutionQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkJobExecution>>>
+export type GetFlinkJobExecutionQueryError = GetFlinkJobExecution400 | GetFlinkJobExecution404 | GetFlinkJobExecution405 | GetFlinkJobExecution500
+
+
+export function useGetFlinkJobExecution<TData = Awaited<ReturnType<typeof getFlinkJobExecution>>, TError = GetFlinkJobExecution400 | GetFlinkJobExecution404 | GetFlinkJobExecution405 | GetFlinkJobExecution500>(
+ id: number,
+    executionId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobExecution>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlinkJobExecution>>,
+          TError,
+          Awaited<ReturnType<typeof getFlinkJobExecution>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlinkJobExecution<TData = Awaited<ReturnType<typeof getFlinkJobExecution>>, TError = GetFlinkJobExecution400 | GetFlinkJobExecution404 | GetFlinkJobExecution405 | GetFlinkJobExecution500>(
+ id: number,
+    executionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobExecution>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlinkJobExecution>>,
+          TError,
+          Awaited<ReturnType<typeof getFlinkJobExecution>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlinkJobExecution<TData = Awaited<ReturnType<typeof getFlinkJobExecution>>, TError = GetFlinkJobExecution400 | GetFlinkJobExecution404 | GetFlinkJobExecution405 | GetFlinkJobExecution500>(
+ id: number,
+    executionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobExecution>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 查询作业执行详情
+ */
+
+export function useGetFlinkJobExecution<TData = Awaited<ReturnType<typeof getFlinkJobExecution>>, TError = GetFlinkJobExecution400 | GetFlinkJobExecution404 | GetFlinkJobExecution405 | GetFlinkJobExecution500>(
+ id: number,
+    executionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobExecution>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFlinkJobExecutionQueryOptions(id,executionId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

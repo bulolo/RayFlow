@@ -143,12 +143,12 @@ public class FlinkUiProxyService {
 
     private FlinkJobExecution currentExecution(FlinkJob job) {
         if (job.getCurrentExecutionId() != null) {
-            FlinkJobExecution execution = executionService.getById(job.getCurrentExecutionId());
+            FlinkJobExecution execution = executionService.getSummaryById(job.getCurrentExecutionId());
             if (execution != null && job.getId().equals(execution.getJobId())) {
                 return execution;
             }
         }
-        return executionService.listByJob(job.getId(), job.getTenantId(), 1).stream().findFirst().orElse(null);
+        return executionService.listSummaryByJob(job.getId(), job.getTenantId(), 1).stream().findFirst().orElse(null);
     }
 
     private static void copyResponseHeader(HttpHeaders target, String name, List<String> values) {

@@ -287,7 +287,7 @@ public class FlinkJobRuntimeService {
     }
 
     private FlinkJobExecution findReusableRuntimeExecution(FlinkJob job, String deploymentName) {
-        return flinkJobExecutionService.listByJob(job.getId(), job.getTenantId(), 20)
+        return flinkJobExecutionService.listSummaryByJob(job.getId(), job.getTenantId(), 20)
                 .stream()
                 .filter(execution -> deploymentName.equals(execution.getK8sDeploymentName()))
                 .filter(execution -> FlinkJobStatus.isActive(execution.getStatus()))
@@ -428,7 +428,13 @@ public class FlinkJobRuntimeService {
     }
 
     private Long resolveExecutionClusterId(FlinkJobExecution execution, Long fallbackClusterId) {
-        if (execution == null || !StringUtils.hasText(execution.getSubmitPayload())) {
+        if (execution == null) {
+            return fallbackClusterId;
+        }
+        if (execution.getRuntimeClusterId() != null) {
+            return execution.getRuntimeClusterId();
+        }
+        if (!StringUtils.hasText(execution.getSubmitPayload())) {
             return fallbackClusterId;
         }
         try {

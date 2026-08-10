@@ -4028,6 +4028,14 @@ export type ListFlinkJobExecutions405 = { [key: string]: unknown };
 
 export type ListFlinkJobExecutions500 = { [key: string]: unknown };
 
+export type GetFlinkJobExecution400 = { [key: string]: unknown };
+
+export type GetFlinkJobExecution404 = { [key: string]: unknown };
+
+export type GetFlinkJobExecution405 = { [key: string]: unknown };
+
+export type GetFlinkJobExecution500 = { [key: string]: unknown };
+
 export type GetFlinkCheckpoints400 = { [key: string]: unknown };
 
 export type GetFlinkCheckpoints404 = { [key: string]: unknown };

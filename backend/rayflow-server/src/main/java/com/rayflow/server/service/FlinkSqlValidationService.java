@@ -91,6 +91,10 @@ public class FlinkSqlValidationService {
                     insertStatements.add(new IndexedStatement(i + 1, statement));
                     continue;
                 }
+                if (shouldSkipExecutionValidation(type)) {
+                    results.add(skippedExecutionValidationResult(i + 1, type, statement));
+                    continue;
+                }
                 FlinkSqlValidateResponse.StatementResult result = validateGatewayStatement(client, sessionHandle, i + 1, statement);
                 results.add(result);
                 if (!Boolean.TRUE.equals(result.getParseTrue()) || !Boolean.TRUE.equals(result.getExplainTrue())) {
@@ -234,8 +238,24 @@ public class FlinkSqlValidationService {
                 || "WITH".equals(type)
                 || "VALUES".equals(type)
                 || "TABLE".equals(type)
-                || "EXECUTE".equals(type)
-                || "CALL".equals(type);
+                || "EXECUTE".equals(type);
+    }
+
+    private boolean shouldSkipExecutionValidation(String type) {
+        return "CALL".equals(type);
+    }
+
+    private FlinkSqlValidateResponse.StatementResult skippedExecutionValidationResult(int index, String type, String statement) {
+        return FlinkSqlValidateResponse.StatementResult.builder()
+                .index(index)
+                .type(type)
+                .sql(statement)
+                .explain("该语句是 Flink procedure 调用，校验阶段不会执行，也不会生成执行计划。")
+                .error(null)
+                .parseTrue(true)
+                .explainTrue(true)
+                .explainTimeMs(0L)
+                .build();
     }
 
     private boolean looksLikeSqlParseError(String error) {

@@ -15,12 +15,13 @@ import org.springframework.util.StringUtils;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Objects;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMapper, FlinkJobExecution> {
+
+    private static final int EXECUTION_DETAIL_TEXT_LIMIT = 200_000;
 
     private final RayflowFlinkProperties flinkProperties;
 
@@ -107,26 +108,25 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
         if (executionId == null || !StringUtils.hasText(status)) {
             return;
         }
-        FlinkJobExecution execution = getById(executionId);
+        FlinkJobExecution execution = getSyncStateById(executionId);
         if (execution == null) {
             return;
         }
         boolean sameStatus = status.equalsIgnoreCase(execution.getStatus());
-        boolean sameErrorLog = !StringUtils.hasText(errorLog) || Objects.equals(errorLog, execution.getErrorLog());
-        boolean sameSnapshot = !StringUtils.hasText(operatorStatusSnapshot)
-                || Objects.equals(operatorStatusSnapshot, execution.getOperatorStatusSnapshot());
-        if (sameStatus && sameErrorLog && sameSnapshot
+        boolean hasNewErrorLog = StringUtils.hasText(errorLog);
+        boolean hasNewSnapshot = StringUtils.hasText(operatorStatusSnapshot);
+        if (sameStatus && !hasNewErrorLog && !hasNewSnapshot
                 && (!isTerminal(status) || execution.getEndTime() != null)) {
             return;
         }
         execution.setStatus(status);
-        if (StringUtils.hasText(errorLog)) {
+        if (hasNewErrorLog) {
             execution.setErrorLog(errorLog);
         }
         if (runtimeClusterId != null) {
             execution.setRuntimeClusterId(runtimeClusterId);
         }
-        if (StringUtils.hasText(operatorStatusSnapshot)) {
+        if (hasNewSnapshot) {
             execution.setOperatorStatusSnapshot(operatorStatusSnapshot);
         }
         if (isTerminal(status)) {
@@ -151,6 +151,7 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
     public List<FlinkJobExecution> listCleanupCandidates(int limit) {
         LocalDateTime now = LocalDateTime.now();
         return this.list(new LambdaQueryWrapper<FlinkJobExecution>()
+                .select(FlinkJobExecution::getId)
                 .and(wrapper -> wrapper
                         .in(FlinkJobExecution::getCleanupStatus, CleanupStatus.PENDING.value(), CleanupStatus.FAILED.value())
                         .or(stale -> stale
@@ -159,6 +160,21 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
                 .le(FlinkJobExecution::getCleanupAfter, now)
                 .orderByAsc(FlinkJobExecution::getCleanupAfter)
                 .last("LIMIT " + Math.max(1, limit)));
+    }
+
+    public FlinkJobExecution getCleanupTarget(Long executionId) {
+        if (executionId == null) {
+            return null;
+        }
+        return this.getOne(new LambdaQueryWrapper<FlinkJobExecution>()
+                .select(
+                        FlinkJobExecution::getId,
+                        FlinkJobExecution::getJobId,
+                        FlinkJobExecution::getK8sDeploymentName,
+                        FlinkJobExecution::getRuntimeClusterId,
+                        FlinkJobExecution::getCleanupAttempts)
+                .eq(FlinkJobExecution::getId, executionId)
+                .last("LIMIT 1"));
     }
 
     public boolean claimCleanup(Long executionId) {
@@ -215,25 +231,114 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
                 .update();
     }
 
-    public List<FlinkJobExecution> listByJob(Long jobId, Long tenantId, int limit) {
+    public List<FlinkJobExecution> listSummaryByJob(Long jobId, Long tenantId, int limit) {
         return this.list(new LambdaQueryWrapper<FlinkJobExecution>()
+                .select(
+                        FlinkJobExecution::getId,
+                        FlinkJobExecution::getJobId,
+                        FlinkJobExecution::getVersionId,
+                        FlinkJobExecution::getVersionName,
+                        FlinkJobExecution::getFlinkJobId,
+                        FlinkJobExecution::getK8sDeploymentName,
+                        FlinkJobExecution::getStatus,
+                        FlinkJobExecution::getRuntimeClusterId,
+                        FlinkJobExecution::getCleanupStatus,
+                        FlinkJobExecution::getCleanupAfter,
+                        FlinkJobExecution::getCleanupAttempts,
+                        FlinkJobExecution::getCleanupCompletedAt,
+                        FlinkJobExecution::getStartTime,
+                        FlinkJobExecution::getEndTime,
+                        FlinkJobExecution::getDuration,
+                        FlinkJobExecution::getCreatedBy,
+                        FlinkJobExecution::getCreatedAt,
+                        FlinkJobExecution::getUpdatedAt)
                 .eq(FlinkJobExecution::getJobId, jobId)
                 .eq(FlinkJobExecution::getTenantId, tenantId)
                 .orderByDesc(FlinkJobExecution::getId)
                 .last("LIMIT " + Math.max(1, limit)));
     }
 
+    public FlinkJobExecution getDetailByJob(Long jobId, Long executionId, Long tenantId) {
+        if (jobId == null || executionId == null || tenantId == null) {
+            return null;
+        }
+        return baseMapper.selectDetailByJob(jobId, executionId, tenantId, EXECUTION_DETAIL_TEXT_LIMIT);
+    }
+
+    public FlinkJobExecution getSummaryById(Long executionId) {
+        if (executionId == null) {
+            return null;
+        }
+        return this.getOne(new LambdaQueryWrapper<FlinkJobExecution>()
+                .select(
+                        FlinkJobExecution::getId,
+                        FlinkJobExecution::getJobId,
+                        FlinkJobExecution::getVersionId,
+                        FlinkJobExecution::getVersionName,
+                        FlinkJobExecution::getFlinkJobId,
+                        FlinkJobExecution::getK8sDeploymentName,
+                        FlinkJobExecution::getStatus,
+                        FlinkJobExecution::getRuntimeClusterId,
+                        FlinkJobExecution::getCleanupStatus,
+                        FlinkJobExecution::getCleanupAfter,
+                        FlinkJobExecution::getCleanupAttempts,
+                        FlinkJobExecution::getCleanupCompletedAt,
+                        FlinkJobExecution::getStartTime,
+                        FlinkJobExecution::getEndTime,
+                        FlinkJobExecution::getDuration,
+                        FlinkJobExecution::getTenantId,
+                        FlinkJobExecution::getCreatedBy,
+                        FlinkJobExecution::getCreatedAt,
+                        FlinkJobExecution::getUpdatedAt)
+                .eq(FlinkJobExecution::getId, executionId)
+                .last("LIMIT 1"));
+    }
+
+    public FlinkJobExecution getRuntimeReferenceById(Long executionId) {
+        if (executionId == null) {
+            return null;
+        }
+        return this.getOne(new LambdaQueryWrapper<FlinkJobExecution>()
+                .select(
+                        FlinkJobExecution::getId,
+                        FlinkJobExecution::getJobId,
+                        FlinkJobExecution::getTenantId,
+                        FlinkJobExecution::getK8sDeploymentName,
+                        FlinkJobExecution::getRuntimeClusterId,
+                        FlinkJobExecution::getSubmitPayload)
+                .eq(FlinkJobExecution::getId, executionId)
+                .last("LIMIT 1"));
+    }
+
     public List<FlinkJobExecution> listPrunableByJob(Long jobId, Long tenantId, int retention) {
-        List<Long> retainedIds = listByJob(jobId, tenantId, retention).stream()
+        List<Long> retainedIds = this.list(new LambdaQueryWrapper<FlinkJobExecution>()
+                        .select(FlinkJobExecution::getId)
+                        .eq(FlinkJobExecution::getJobId, jobId)
+                        .eq(FlinkJobExecution::getTenantId, tenantId)
+                        .orderByDesc(FlinkJobExecution::getId)
+                        .last("LIMIT " + Math.max(1, retention)))
+                .stream()
                 .map(FlinkJobExecution::getId)
                 .toList();
         LambdaQueryWrapper<FlinkJobExecution> query = new LambdaQueryWrapper<FlinkJobExecution>()
+                .select(
+                        FlinkJobExecution::getId,
+                        FlinkJobExecution::getJobId,
+                        FlinkJobExecution::getK8sDeploymentName,
+                        FlinkJobExecution::getRuntimeClusterId)
                 .eq(FlinkJobExecution::getJobId, jobId)
                 .eq(FlinkJobExecution::getTenantId, tenantId);
         if (!retainedIds.isEmpty()) {
             query.notIn(FlinkJobExecution::getId, retainedIds);
         }
         return this.list(query);
+    }
+
+    private FlinkJobExecution getSyncStateById(Long executionId) {
+        if (executionId == null) {
+            return null;
+        }
+        return baseMapper.selectSyncStateById(executionId);
     }
 
     private void finish(FlinkJobExecution execution) {

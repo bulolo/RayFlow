@@ -90,7 +90,7 @@ public class FlinkJobStatusSyncService {
                         execution.getId(), trackingId, e.getMessage());
             }
         }
-        return changed ? flinkJobExecutionService.listByJob(job.getId(), job.getTenantId(), retention) : executions;
+        return changed ? flinkJobExecutionService.listSummaryByJob(job.getId(), job.getTenantId(), retention) : executions;
     }
 
     private FlinkJob syncJobStatus(FlinkJob job, FlinkCluster cluster) {

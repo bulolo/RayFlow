@@ -3,12 +3,11 @@
 import { Tooltip } from '@/components/ui';
 import { FileSearch, Maximize2, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { type FlinkJobResponse, useListFlinkJobExecutions } from '@/shared/api';
+import { type FlinkJobResponse, useGetFlinkJobExecution, useListFlinkJobExecutions } from '@/shared/api';
 import { Button } from '@/components/ui';
 import {
   formatExecutionDuration,
   isActiveExecutionStatus,
-  parseExecutionRuntimeSummary,
 } from '@/features/development/lib/job-executions';
 import { getJobStatusMeta, Badge } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';
@@ -37,6 +36,14 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
   });
   const rows = executions.data ?? [];
   const logRow = rows.find((row) => row.id === logRowId) ?? null;
+  const logDetail = useGetFlinkJobExecution(job?.id ?? 0, logRowId ?? 0, {
+    query: {
+      enabled: hasToken && Boolean(job?.id && logRow?.id),
+      refetchInterval: isActiveExecutionStatus(logRow?.status) ? 3000 : false,
+      refetchOnMount: 'always',
+    },
+  });
+  const logModalRow = logDetail.data ?? logRow;
   const diagnosticsRow = rows.find((row) => row.id === diagnosticsRowId) ?? null;
   const isK8sApplication = isK8sApplicationJob(job);
   const showSyncing = executions.isFetching || syncingVisible;
@@ -91,7 +98,6 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
         <div className="mt-4 max-h-[calc(100vh-10rem)] space-y-3 overflow-y-auto pr-1">
           {rows.map((row) => {
             const statusMeta = getJobStatusMeta(row.status);
-            const runtimeSummary = parseExecutionRuntimeSummary(row);
             const executorName = formatActorName(row.creatorName, row.createdBy);
             return (
               <div key={row.id ?? `${row.flinkJobId}-${row.startTime}`} className="overflow-hidden rounded-lg border border-border bg-white text-xs shadow-sm">
@@ -128,23 +134,9 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
                     <div className="mt-1 font-semibold text-slate-700">{formatExecutionDuration(row.duration)}</div>
                   </div>
                   <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2">
-                    <div className="text-[10px] font-bold uppercase text-muted-foreground">版本 / 并行度</div>
-                    <div className="mt-1 truncate font-semibold text-slate-700">{runtimeSummary.versionName || row.versionName || '草稿'} / {runtimeSummary.parallelism ?? '-'}</div>
+                    <div className="text-[10px] font-bold uppercase text-muted-foreground">版本</div>
+                    <div className="mt-1 truncate font-semibold text-slate-700">{row.versionName || '草稿'}</div>
                   </div>
-                  <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2">
-                    <div className="text-[10px] font-bold uppercase text-muted-foreground">K8s 资源</div>
-                    <div className="mt-1 truncate font-semibold text-slate-700">
-                      JM {runtimeSummary.jobManagerMemory || '-'} / TM {runtimeSummary.taskManagerMemory || '-'} / Slots {runtimeSummary.taskSlots ?? '-'}
-                    </div>
-                  </div>
-                  {runtimeSummary.applicationImage ? (
-                    <div className="min-w-0 rounded-md bg-zinc-50 px-3 py-2 sm:col-span-2">
-                      <div className="text-[10px] font-bold uppercase text-muted-foreground">镜像</div>
-                      <Tooltip asChild content={runtimeSummary.applicationImage}><div className="mt-1 truncate font-mono text-[11px] font-semibold text-slate-700">
-                        {runtimeSummary.applicationImage}
-                      </div></Tooltip>
-                    </div>
-                  ) : null}
                 </div>
                 <div className="border-t border-border/70 px-4 py-3">
                   <div className="flex items-center justify-between gap-2">
@@ -191,7 +183,7 @@ export function HistoryPanel({ job }: { job: FlinkJobResponse | null }) {
         job={job}
         onClose={() => setLogRowId(null)}
         open={Boolean(logRow)}
-        row={logRow}
+        row={logModalRow}
       />
       <K8sDiagnosticsModal
         key={`diagnostics-${diagnosticsRowId ?? 'closed'}`}

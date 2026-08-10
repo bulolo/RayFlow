@@ -56,7 +56,7 @@ class FlinkJobAlertServiceTest {
         User user = new User();
         user.setId(7L);
         user.setNickname("陈逸皋");
-        when(flinkJobExecutionService.getById(31L)).thenReturn(execution);
+        when(flinkJobExecutionService.getSummaryById(31L)).thenReturn(execution);
         when(userService.getById(7L)).thenReturn(user);
         when(flinkClusterService.getById(3L)).thenReturn(runtime());
 
@@ -121,7 +121,7 @@ class FlinkJobAlertServiceTest {
         execution.setId(31L);
         execution.setVersionId(101L);
         execution.setCreatedBy(7L);
-        when(flinkJobExecutionService.getById(31L)).thenReturn(execution);
+        when(flinkJobExecutionService.getSummaryById(31L)).thenReturn(execution);
 
         FlinkJobVersion version = new FlinkJobVersion();
         version.setId(101L);
@@ -153,7 +153,7 @@ class FlinkJobAlertServiceTest {
         FlinkJobExecution execution = new FlinkJobExecution();
         execution.setId(31L);
         execution.setVersionId(101L);
-        when(flinkJobExecutionService.getById(31L)).thenReturn(execution);
+        when(flinkJobExecutionService.getSummaryById(31L)).thenReturn(execution);
 
         FlinkJobVersion version = new FlinkJobVersion();
         version.setId(101L);

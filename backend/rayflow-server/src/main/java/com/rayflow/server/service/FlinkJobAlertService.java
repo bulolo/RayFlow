@@ -86,7 +86,7 @@ public class FlinkJobAlertService {
         if (job == null || job.getCurrentExecutionId() == null) {
             return null;
         }
-        return flinkJobExecutionService.getById(job.getCurrentExecutionId());
+        return flinkJobExecutionService.getSummaryById(job.getCurrentExecutionId());
     }
 
     private FlinkJob resolveAlertJob(FlinkJob currentJob, FlinkJobExecution execution) {
