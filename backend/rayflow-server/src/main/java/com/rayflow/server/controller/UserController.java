@@ -7,6 +7,7 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.request.tenant.UserCreateRequest;
 import com.rayflow.server.model.request.tenant.UserPasswordResetRequest;
 import com.rayflow.server.model.request.tenant.UserUpdateRequest;
+import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.response.tenant.TenantUserResponse;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
@@ -64,7 +65,8 @@ public class UserController {
     @RequireTenantAdmin
     public R<Void> create(@Valid @RequestBody UserCreateRequest request) {
         validateStatus(request.getStatus());
-        tenantUserService.createUser(tenantAccessService.requireCurrentTenantId(), request);
+        User operator = tenantAccessService.requireCurrentUser();
+        tenantUserService.createUser(tenantAccessService.requireCurrentTenantId(), operator, request);
         return R.ok();
     }
 
@@ -73,7 +75,8 @@ public class UserController {
     @RequireTenantAdmin
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request) {
         validateStatus(request.getStatus());
-        tenantUserService.updateUser(tenantAccessService.requireCurrentTenantId(), id, request);
+        User operator = tenantAccessService.requireCurrentUser();
+        tenantUserService.updateUser(tenantAccessService.requireCurrentTenantId(), operator, id, request);
         return R.ok();
     }
 
@@ -81,7 +84,8 @@ public class UserController {
     @PostMapping("/{id}/password")
     @RequireTenantAdmin
     public R<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody UserPasswordResetRequest request) {
-        tenantUserService.resetPassword(tenantAccessService.requireCurrentTenantId(), id, request.getPassword());
+        User operator = tenantAccessService.requireCurrentUser();
+        tenantUserService.resetPassword(tenantAccessService.requireCurrentTenantId(), operator, id, request.getPassword());
         return R.ok();
     }
 

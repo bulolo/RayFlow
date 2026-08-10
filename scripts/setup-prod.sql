@@ -56,10 +56,76 @@ WHERE tenant_slug = 'prod' AND deleted = 0
 LIMIT 1
 \gset
 
+INSERT INTO rf_user (
+  username,
+  password,
+  nickname,
+  email,
+  role,
+  status
+)
+VALUES
+  (
+    'chen_yigao',
+    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
+    '陈逸皋',
+    'chen_yigao@dakewe.com',
+    'USER',
+    1
+  ),
+  (
+    'huang_jiabin',
+    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
+    '黄佳彬',
+    'huang_jiabin@dakewe.com',
+    'USER',
+    1
+  ),
+  (
+    'huang_chuanyun',
+    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
+    '黄传运',
+    'huang_chuanyun@dakewe.com',
+    'USER',
+    1
+  ),
+  (
+    'zheng_jiasheng',
+    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
+    '郑佳生',
+    'zheng_jiasheng@dakewe.com',
+    'USER',
+    1
+  ),
+  (
+    'chen_peixin',
+    '$2a$10$B7aSacPghpA2mvdmaeQIWePqW72bNM7Xb/J3SaQoEiYTzKN5dSWl2',
+    '陈沛鑫',
+    'chen_peixin@dakewe.com',
+    'USER',
+    1
+  )
+ON CONFLICT (username) DO UPDATE
+SET
+  nickname = EXCLUDED.nickname,
+  email = EXCLUDED.email,
+  role = EXCLUDED.role,
+  status = EXCLUDED.status,
+  updated_at = CURRENT_TIMESTAMP,
+  deleted = 0;
+
 INSERT INTO rf_tenant_user (tenant_id, user_id, tenant_role)
 SELECT :prod_tenant_id, u.id, 'ADMIN'
 FROM rf_user u
-WHERE u.username = 'admin@rayflow.cn' AND u.deleted = 0
+WHERE u.username IN (
+    'admin@rayflow.cn',
+    'chen_yigao',
+    'huang_jiabin',
+    'huang_chuanyun',
+    'zheng_jiasheng',
+    'chen_peixin'
+  )
+  AND u.deleted = 0
 ON CONFLICT (tenant_id, user_id) DO UPDATE
 SET tenant_role = 'ADMIN', updated_at = CURRENT_TIMESTAMP, deleted = 0;
 

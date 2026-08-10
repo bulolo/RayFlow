@@ -238,6 +238,7 @@ export function DevelopmentWorkspace({
       .filter((job): job is FlinkJobResponse => Boolean(job)),
     [currentJobs, openJobIds],
   );
+  // eslint-disable-next-line react-hooks/refs
   const dirtyJobIds = useMemo(() => {
     const dirtyIds = new Set<number>();
     for (const job of openJobs) {
@@ -509,6 +510,7 @@ export function DevelopmentWorkspace({
   useJobAutoRefresh(viewMode === 'ops' ? opsRows : baseJobs, refetchJobs, refetchOpsJobs, viewMode);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setOpenJobIds((current) => current.filter((jobId) => currentJobIds.has(jobId)));
     for (const key of Object.keys(draftCacheRef.current)) {
       if (!currentJobIds.has(Number(key))) {
@@ -519,6 +521,7 @@ export function DevelopmentWorkspace({
 
   useEffect(() => {
     if (viewMode !== 'develop' || !selectedJob?.id) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setOpenJobIds((current) => (current.includes(selectedJob.id!) ? current : [...current, selectedJob.id!]));
   }, [selectedJob?.id, viewMode]);
 

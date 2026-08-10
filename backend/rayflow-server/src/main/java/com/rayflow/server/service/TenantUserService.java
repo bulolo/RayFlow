@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -41,13 +42,13 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
                 .last("LIMIT 1")
                 .one();
         if (tenantUser == null) {
-            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "工作空间成员不存在");
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "租户成员不存在");
         }
         return tenantUser;
     }
 
     @Transactional
-    public void createUser(Long tenantId, UserCreateRequest request) {
+    public void createUser(Long tenantId, User operator, UserCreateRequest request) {
         User user = resolveUserForCreate(request);
         if (user == null) {
             user = new User();
@@ -58,6 +59,8 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
             user.setRole(PlatformRole.USER);
             user.setStatus(request.getStatus() == null ? 1 : request.getStatus());
             userService.save(user);
+        } else {
+            rejectCrossTenantExistingUserAttach(tenantId, operator, user);
         }
 
         boolean exists = lambdaQuery()
@@ -65,7 +68,7 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
                 .eq(TenantUser::getUserId, user.getId())
                 .exists();
         if (exists) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前用户已在该工作空间中");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前用户已在该租户中");
         }
 
         TenantUser membership = new TenantUser();
@@ -75,18 +78,41 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
         save(membership);
     }
 
+    private void rejectCrossTenantExistingUserAttach(Long tenantId, User operator, User user) {
+        if (isPlatformSuperAdmin(operator)) {
+            return;
+        }
+        boolean belongsToCurrentTenant = lambdaQuery()
+                .eq(TenantUser::getTenantId, tenantId)
+                .eq(TenantUser::getUserId, user.getId())
+                .exists();
+        if (shouldRejectCrossTenantExistingUserAttach(operator, belongsToCurrentTenant)) {
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "已有账号不属于当前租户，请联系平台管理员添加");
+        }
+    }
+
     @Transactional
-    public void updateUser(Long tenantId, Long userId, UserUpdateRequest request) {
+    public void updateUser(Long tenantId, User operator, Long userId, UserUpdateRequest request) {
         getRequiredMembership(tenantId, userId);
         User user = userService.getById(userId);
         if (user == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
         rejectPlatformSuperAdminMutation(user);
-        user.setNickname(request.getNickname());
-        user.setEmail(request.getEmail());
-        user.setStatus(request.getStatus());
-        userService.updateById(user);
+        boolean globalAccountChanged = hasGlobalAccountChange(user, request);
+        rejectCrossTenantGlobalAccountMutation(tenantId, operator, user, globalAccountChanged);
+        if (globalAccountChanged) {
+            if (request.getNickname() != null) {
+                user.setNickname(request.getNickname());
+            }
+            if (request.getEmail() != null) {
+                user.setEmail(request.getEmail());
+            }
+            if (request.getStatus() != null) {
+                user.setStatus(request.getStatus());
+            }
+            userService.updateById(user);
+        }
 
         if (request.getRole() != null && !request.getRole().isBlank()) {
             lambdaUpdate()
@@ -98,13 +124,14 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
     }
 
     @Transactional
-    public void resetPassword(Long tenantId, Long userId, String password) {
+    public void resetPassword(Long tenantId, User operator, Long userId, String password) {
         getRequiredMembership(tenantId, userId);
         User user = userService.getById(userId);
         if (user == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
         rejectPlatformSuperAdminMutation(user);
+        rejectCrossTenantGlobalAccountMutation(tenantId, operator, user, true);
         user.setPassword(passwordEncoder.encode(password));
         userService.updateById(user);
     }
@@ -126,6 +153,41 @@ public class TenantUserService extends ServiceImpl<TenantUserMapper, TenantUser>
         if (user != null && PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole())) {
             throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "平台超级管理员不在工作空间成员管理范围内");
         }
+    }
+
+    private static boolean isPlatformSuperAdmin(User user) {
+        return user != null && PlatformRole.SUPER_ADMIN.equalsIgnoreCase(user.getRole());
+    }
+
+    static boolean shouldRejectCrossTenantExistingUserAttach(User operator, boolean belongsToCurrentTenant) {
+        return !belongsToCurrentTenant && !isPlatformSuperAdmin(operator);
+    }
+
+    private void rejectCrossTenantGlobalAccountMutation(
+            Long tenantId,
+            User operator,
+            User targetUser,
+            boolean globalAccountChanged) {
+        boolean belongsToOtherTenant = lambdaQuery()
+                .eq(TenantUser::getUserId, targetUser.getId())
+                .ne(TenantUser::getTenantId, tenantId)
+                .exists();
+        if (shouldRejectCrossTenantGlobalAccountMutation(operator, belongsToOtherTenant, globalAccountChanged)) {
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "该账号已加入其他租户，账号资料、状态和密码只能由平台管理员修改");
+        }
+    }
+
+    static boolean shouldRejectCrossTenantGlobalAccountMutation(
+            User operator,
+            boolean belongsToOtherTenant,
+            boolean globalAccountChanged) {
+        return globalAccountChanged && belongsToOtherTenant && !isPlatformSuperAdmin(operator);
+    }
+
+    static boolean hasGlobalAccountChange(User user, UserUpdateRequest request) {
+        return (request.getNickname() != null && !Objects.equals(user.getNickname(), request.getNickname()))
+                || (request.getEmail() != null && !Objects.equals(user.getEmail(), request.getEmail()))
+                || (request.getStatus() != null && !Objects.equals(user.getStatus(), request.getStatus()));
     }
 
     static String validateNewUserPassword(String password) {

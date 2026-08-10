@@ -75,7 +75,7 @@ public class TenantAccessService {
         Tenant tenant = requireCurrentTenant();
         TenantUser membership = tenantUserService.getRequiredMembership(tenant.getId(), user.getId());
         if (!TenantRole.ADMIN.equalsIgnoreCase(membership.getTenantRole())) {
-            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "仅工作空间管理员可管理 Flink 运行时");
+            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "仅当前租户管理员可执行当前操作");
         }
     }
 }

@@ -14,6 +14,8 @@ import {
   useResetUserPassword,
   useUpdateUser,
 } from '@/shared/api';
+import { isPlatformSuperAdmin } from '@/shared/auth/roles';
+import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
 import { Badge, Button, ConfirmModal, Field, Modal, SelectField, SectionHeader } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
@@ -23,6 +25,7 @@ type MemberMode = 'existing' | 'new';
 
 export function Users() {
   const selectedOrg = useTenantStore((state) => state.selectedOrg);
+  const user = useAuthStore((state) => state.user);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState('');
@@ -52,10 +55,11 @@ export function Users() {
     password: '',
     confirmPassword: '',
   });
+  const canAttachExistingUser = isPlatformSuperAdmin(user);
 
   function openCreate() {
     setEditing(null);
-    setMemberMode('existing');
+    setMemberMode(canAttachExistingUser ? 'existing' : 'new');
     setForm({
       username: '',
       password: '',
@@ -131,7 +135,7 @@ export function Users() {
   function closeForm() {
     setFormOpen(false);
     setEditing(null);
-    setMemberMode('existing');
+    setMemberMode(canAttachExistingUser ? 'existing' : 'new');
   }
 
   async function handleDelete(user: TenantUserResponse) {
@@ -187,6 +191,9 @@ export function Users() {
     ? !emailError
     : !usernameError && !emailError && (memberMode === 'existing' || (!passwordError && !confirmPasswordError));
   const passwordResetDisabled = Boolean(resetPasswordError || resetConfirmPasswordError);
+  const addMemberDescription = canAttachExistingUser
+    ? '可选择已有账号加入当前租户，或创建新账号后加入。'
+    : '可创建新账号并加入当前租户；跨租户添加已有账号需由平台管理员处理。';
 
   return (
     <div className="w-full space-y-6">
@@ -196,7 +203,7 @@ export function Users() {
             添加成员
           </Button>
         }
-        description={`管理当前工作空间「${selectedOrg}」下的成员、角色分配和登录状态。已有账号可通过用户名或邮箱加入当前工作空间。`}
+        description={`管理当前租户「${selectedOrg}」下的成员关系和租户角色。跨租户添加已有账号需由平台管理员处理。`}
         title="成员管理"
       />
 
@@ -206,7 +213,7 @@ export function Users() {
           if (!open) closeForm();
         }}
         title={editing ? '编辑成员' : '添加成员'}
-        description={editing ? '调整当前工作空间内成员资料、角色和状态。' : '选择已有账号加入，或创建新账号后加入当前工作空间。'}
+        description={editing ? '租户角色只影响当前租户；跨租户共享账号的资料、状态和密码需由平台管理员修改。' : addMemberDescription}
         submitLabel={editing ? '保存' : '添加'}
         closeDisabled={createUser.isPending || updateUser.isPending}
         submitDisabled={createUser.isPending || updateUser.isPending || !canSubmit}
@@ -214,7 +221,7 @@ export function Users() {
         size="lg"
       >
           <div className="grid gap-5">
-            {!editing ? (
+            {!editing && canAttachExistingUser ? (
               <div>
                 <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">添加方式</span>
                 <div className="grid grid-cols-2 rounded-lg border border-border bg-zinc-50 p-1">
@@ -250,7 +257,7 @@ export function Users() {
             ) : null}
             <Field
               label={editing || memberMode === 'new' ? '用户名' : '用户名或邮箱'}
-              placeholder={editing ? '' : memberMode === 'existing' ? '填写已有用户名或邮箱可直接加入当前工作空间' : '填写新用户名'}
+              placeholder={editing ? '' : memberMode === 'existing' ? '填写当前租户内已有用户名或邮箱' : '填写新用户名'}
               value={form.username}
               disabled={Boolean(editing)}
               error={!editing ? usernameError : ''}
@@ -278,7 +285,7 @@ export function Users() {
               <div className="rounded-lg border border-dashed border-border-subtle bg-zinc-50/70 px-4 py-3">
                 <div className="text-xs font-bold text-slate-700">加入已有账号</div>
                 <p className="mt-1 text-[11px] leading-5 text-slate-500">
-                  同一个用户可以同时加入多个工作空间。这里支持输入用户名或邮箱，只会新增当前工作空间的成员关系。
+                  租户管理员不能拉取其他租户账号。需要跨租户加入已有账号时，请联系平台管理员处理。
                 </p>
               </div>
             )}
@@ -431,7 +438,7 @@ export function Users() {
           }
         }}
         title="重置成员密码"
-        description={`为成员「${passwordTarget?.username ?? ''}」设置新的登录密码。`}
+        description={`为成员「${passwordTarget?.username ?? ''}」设置全局账号密码；共享账号需由平台管理员处理。`}
         submitLabel="重置密码"
         closeDisabled={resetUserPassword.isPending}
         submitDisabled={resetUserPassword.isPending || passwordResetDisabled}
@@ -461,11 +468,11 @@ export function Users() {
         </div>
       </Modal>
       <ConfirmModal
-        description={`移除后，成员「${pendingDeleteUser?.username ?? ''}」将失去当前工作空间的控制台访问权限。`}
+        description={`移除后，成员「${pendingDeleteUser?.username ?? ''}」将失去当前租户的控制台访问权限。`}
         onConfirm={() => void (pendingDeleteUser ? handleDelete(pendingDeleteUser) : Promise.resolve())}
         onClose={() => setPendingDeleteUser(null)}
         open={Boolean(pendingDeleteUser)}
-        title="移除工作空间成员"
+        title="移除租户成员"
         tone="danger"
       />
     </div>
