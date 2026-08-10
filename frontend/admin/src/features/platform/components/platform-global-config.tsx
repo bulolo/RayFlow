@@ -191,7 +191,7 @@ function PlatformGlobalConfigForm({
         <SectionCard title="展示控制">
             <SectionRow
               label="隐藏开源/版权信息"
-              description="开启后，将不会展示 GitHub 链接、官方文档链接及授权版本标识（如 CE/EE）等信息。"
+              description="开启后，将不会展示 GitHub 链接、官方文档链接等开源与版权入口；版本号和授权状态仍会正常展示。"
             >
               <Toggle
                 checked={hideOpenSourceInfo}

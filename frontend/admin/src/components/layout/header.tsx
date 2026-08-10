@@ -90,7 +90,7 @@ function HeaderSkeleton({ showOpenSourceInfo = true }: { showOpenSourceInfo?: bo
         </div>
         <div className="flex items-center gap-2.5">
           <HeaderSkeletonBlock className="hidden h-9 w-28 rounded-lg md:block" />
-          {showOpenSourceInfo ? <HeaderSkeletonBlock className="hidden h-9 w-16 rounded-lg md:block" /> : null}
+          <HeaderSkeletonBlock className="hidden h-9 w-16 rounded-lg md:block" />
           <HeaderSkeletonBlock className="h-9 w-9 rounded-lg" />
           {showOpenSourceInfo ? <HeaderSkeletonBlock className="h-9 w-9 rounded-lg" /> : null}
           <HeaderSkeletonBlock className="h-9 w-[96px] rounded-lg" />
@@ -427,11 +427,9 @@ export function Header() {
               )}
             </div>
           ) : null}
-          {!hideOpenSourceInfo ? (
-            <div className="hidden h-9 items-center rounded-lg border border-border-subtle bg-white px-3 text-xs font-bold text-slate-600 shadow-sm md:flex">
-              v{APP_VERSION}
-            </div>
-          ) : null}
+          <div className="hidden h-9 items-center rounded-lg border border-border-subtle bg-white px-3 text-xs font-bold text-slate-600 shadow-sm md:flex">
+            v{APP_VERSION}
+          </div>
           {userLoading ? (
             <HeaderSkeletonBlock className="h-9 w-9 rounded-lg" />
           ) : authenticated ? (
