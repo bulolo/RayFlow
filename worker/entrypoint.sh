@@ -28,6 +28,13 @@ buildkit_uses_http() {
 
 # Start dockerd in background (DinD). The worker uses the local Unix socket;
 # do not expose the unauthenticated Docker API on the Compose network.
+if ! pgrep -x dockerd >/dev/null 2>&1; then
+  rm -f /var/run/docker.sock /var/run/docker.pid
+fi
+if ! pgrep -x containerd >/dev/null 2>&1; then
+  rm -rf /var/run/docker/containerd /run/docker/containerd
+fi
+
 DOCKERD_ARGS="--host=unix:///var/run/docker.sock"
 if [ -n "${WORKER_BUILDKIT_IMAGE:-}" ] && buildkit_uses_http "$WORKER_BUILDKIT_IMAGE"; then
   BUILDKIT_REGISTRY="$(buildkit_registry "$WORKER_BUILDKIT_IMAGE")"

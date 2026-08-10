@@ -7,6 +7,7 @@ import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.config.properties.RayflowPreviewProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.constants.BuiltinResourceNames;
 import com.rayflow.server.model.request.flink.FlinkSqlValidateRequest;
 import com.rayflow.server.model.response.flink.FlinkSqlValidateResponse;
 import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
@@ -47,8 +48,9 @@ public class FlinkSqlValidationService {
 
     public FlinkSqlValidateResponse validate(FlinkSqlValidateRequest request) {
         FlinkCluster cluster = flinkClusterService.getRequired(request.getClusterId());
-        if (cluster.getGatewayAddress() == null || cluster.getGatewayAddress().isBlank()) {
-            return invalid("当前运行时未配置 SQL Gateway 地址，无法执行 SQL 检查", 1, 1, 0);
+        ValidationRuntime validationRuntime = resolveValidationRuntime(cluster);
+        if (validationRuntime.error() != null) {
+            return invalid(validationRuntime.error(), 1, 1, 0);
         }
         try {
             String renderedSql = variableService.renderSqlForCurrentTenant(request.getSql());
@@ -56,12 +58,61 @@ public class FlinkSqlValidationService {
             if (analysis.statements().isEmpty()) {
                 return invalid("SQL 内容不能为空", 1, 1, 0);
             }
-            return validateWithGateway(cluster, analysis.statements());
+            FlinkSqlValidateResponse response = validateWithGateway(validationRuntime.cluster(), analysis.statements());
+            return appendRuntimeNotice(response, validationRuntime.notice());
         } catch (BusinessException e) {
-            return invalid(e.getMessage(), 1, 1, 0);
+            return invalid(withRuntimeNotice("SQL 检查失败: " + e.getMessage(), validationRuntime.notice()), 1, 1, 0);
         } catch (Exception e) {
-            return invalid("SQL 检查失败: " + FlinkErrorParser.parse(e), 1, 1, 0);
+            return invalid(withRuntimeNotice("SQL 检查失败: " + FlinkErrorParser.parse(e), validationRuntime.notice()), 1, 1, 0);
         }
+    }
+
+    private ValidationRuntime resolveValidationRuntime(FlinkCluster requestedCluster) {
+        if (hasGateway(requestedCluster)) {
+            return new ValidationRuntime(requestedCluster, null, null);
+        }
+        if (!isKubernetesApplication(requestedCluster)) {
+            return new ValidationRuntime(null, null, "当前运行时未配置 SQL Gateway 地址，无法执行 SQL 检查");
+        }
+        FlinkCluster builtinRuntime;
+        try {
+            builtinRuntime = flinkClusterService.getRequiredGlobalByName(BuiltinResourceNames.FLINK_RUNTIME);
+        } catch (BusinessException e) {
+            return new ValidationRuntime(null, null, "当前 K8s Application 运行时未配置 SQL Gateway，且未找到内置 Flink 运行时，无法执行基础 SQL 检查");
+        }
+        if (!hasGateway(builtinRuntime)) {
+            return new ValidationRuntime(null, null, "当前 K8s Application 运行时未配置 SQL Gateway，且内置 Flink 运行时未配置 SQL Gateway，无法执行基础 SQL 检查");
+        }
+        String notice = "当前作业运行时为 K8s Application，已使用内置 Flink SQL Gateway 做基础执行计划检查；结果不代表 K8s 作业镜像依赖、网络和运行配置完全一致。";
+        return new ValidationRuntime(builtinRuntime, notice, null);
+    }
+
+    private boolean hasGateway(FlinkCluster cluster) {
+        return cluster != null && cluster.getGatewayAddress() != null && !cluster.getGatewayAddress().isBlank();
+    }
+
+    private boolean isKubernetesApplication(FlinkCluster cluster) {
+        return cluster != null
+                && "kubernetes".equalsIgnoreCase(cluster.getClusterType())
+                && "application".equalsIgnoreCase(cluster.getDeploymentMode());
+    }
+
+    private FlinkSqlValidateResponse appendRuntimeNotice(FlinkSqlValidateResponse response, String notice) {
+        if (notice == null || notice.isBlank()) {
+            return response;
+        }
+        response.setMessage(withRuntimeNotice(response.getMessage(), notice));
+        return response;
+    }
+
+    private String withRuntimeNotice(String message, String notice) {
+        if (notice == null || notice.isBlank()) {
+            return message;
+        }
+        if (message == null || message.isBlank()) {
+            return notice;
+        }
+        return message + "。" + notice;
     }
 
     private FlinkSqlValidateResponse invalid(String message, int line, int column, int statementCount) {
@@ -326,5 +377,8 @@ public class FlinkSqlValidationService {
     }
 
     private record IndexedStatement(int index, String statement) {
+    }
+
+    private record ValidationRuntime(FlinkCluster cluster, String notice, String error) {
     }
 }

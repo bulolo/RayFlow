@@ -237,7 +237,9 @@ dev-up: check-dev-env prepare-flink-runtime
 	@echo "    - 数据库 (Postgres):   0.0.0.0:5433"
 	@echo "    - 缓存数据库 (Redis):  localhost:6379"
 	@$(MAKE) --no-print-directory dev-standalone-runtime-hint
-	$(DEV_COMPOSE) up --build
+	$(DEV_COMPOSE) up -d --build
+	@echo "👀 [DEV] 正在监听后端代码变更，停止监听请按 Ctrl+C。查看服务日志可使用: make dev-logs"
+	$(DEV_COMPOSE) watch --no-up backend
 
 dev-down:
 	@echo "🛑 [DEV] 正在停止 RayFlow 开发环境..."

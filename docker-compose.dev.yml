@@ -12,6 +12,17 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile.dev
+    develop:
+      watch:
+        - action: rebuild
+          path: ./backend/Dockerfile.dev
+        - action: restart
+          path: ./backend
+          ignore:
+            - "**/target/**"
+            - ".mvn/wrapper/**"
+            - "Dockerfile.dev"
+            - "rayflow-flink-sql-runner.jar"
     container_name: rayflow_backend_dev
     logging: *default-logging
     restart: unless-stopped
