@@ -342,6 +342,72 @@ class SchedulerWorkflowExecutionServiceTest {
         assertEquals(ALERT_EVENT_FAILED, runtimeWorkflow.getAlertRule());
     }
 
+    @Test
+    void scheduledTriggerFailureUsesAlertSettingsFromPublishedSnapshot() throws Exception {
+        SchedulerWorkflowMapper workflowMapper = mock(SchedulerWorkflowMapper.class);
+        SchedulerWorkflowVersionMapper versionMapper = mock(SchedulerWorkflowVersionMapper.class);
+        SchedulerWorkflowAlertService alertService = mock(SchedulerWorkflowAlertService.class);
+        SchedulerCronService schedulerCronService = mock(SchedulerCronService.class);
+        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        ObjectMapper objectMapper = new ObjectMapper();
+        SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
+                mock(TenantAccessService.class),
+                mock(TenantService.class),
+                mock(SchedulerWorkflowService.class),
+                workflowMapper,
+                mock(SchedulerWorkflowNodeMapper.class),
+                mock(SchedulerWorkflowEdgeMapper.class),
+                versionMapper,
+                mock(SchedulerExecutionMapper.class),
+                mock(SchedulerNodeExecutionMapper.class),
+                mock(SchedulerWorkflowRunner.class),
+                mock(SchedulerExecutionLogService.class),
+                mock(SchedulerWorkflowDefinitionService.class),
+                schedulerCronService,
+                alertService,
+                mock(UserService.class),
+                jdbcTemplate,
+                new RayflowSchedulerProperties("test", 900000),
+                objectMapper);
+
+        LocalDateTime dueTime = LocalDateTime.of(2026, 8, 11, 1, 0);
+        SchedulerWorkflow currentWorkflow = workflow(1L, dueTime);
+        currentWorkflow.setWorkflowName("current");
+        currentWorkflow.setAlertChannelId(1L);
+        currentWorkflow.setAlertRule("SUCCESS");
+
+        SchedulerDefinitionResponse snapshot = SchedulerDefinitionResponse.builder()
+                .workflow(SchedulerWorkflowResponse.builder()
+                        .id(1L)
+                        .workflowName("published")
+                        .alertChannelId(9L)
+                        .alertRule("TRIGGER_FAILED")
+                        .build())
+                .nodes(List.of())
+                .edges(List.of())
+                .variables(List.of())
+                .build();
+        SchedulerWorkflowVersion version = new SchedulerWorkflowVersion();
+        version.setId(100L);
+        version.setWorkflowId(1L);
+        version.setTenantId(10L);
+        version.setVersionNo(1);
+        version.setSnapshotJson(objectMapper.writeValueAsString(snapshot));
+
+        when(jdbcTemplate.queryForList(anyString(), any(Object.class))).thenReturn(List.of());
+        when(workflowMapper.selectOne(any())).thenReturn(currentWorkflow);
+        when(versionMapper.selectOne(any())).thenReturn(version);
+        when(schedulerCronService.nextRunTime(anyString(), any(), any())).thenReturn(dueTime.plusMinutes(5));
+
+        service.recordScheduleTriggerFailure(currentWorkflow, dueTime, "test failure");
+
+        var workflowCaptor = forClass(SchedulerWorkflow.class);
+        verify(alertService).notifyTriggerFailure(workflowCaptor.capture(), eq("test failure"));
+        assertEquals("published", workflowCaptor.getValue().getWorkflowName());
+        assertEquals(9L, workflowCaptor.getValue().getAlertChannelId());
+        assertEquals("TRIGGER_FAILED", workflowCaptor.getValue().getAlertRule());
+    }
+
     private static SchedulerWorkflow workflow(Long id, LocalDateTime nextRunTime) {
         SchedulerWorkflow workflow = new SchedulerWorkflow();
         workflow.setId(id);

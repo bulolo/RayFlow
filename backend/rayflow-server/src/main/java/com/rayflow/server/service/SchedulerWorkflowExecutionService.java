@@ -178,7 +178,7 @@ public class SchedulerWorkflowExecutionService {
         lockedWorkflow.setLastRunTime(execution.getStartedAt());
         lockedWorkflow.setNextRunTime(nextRunTime(lockedWorkflow, scheduledRunTime == null ? execution.getStartedAt() : scheduledRunTime));
         workflowMapper.updateById(lockedWorkflow);
-        workflowAlertService.notifyTriggerFailure(lockedWorkflow, message);
+        workflowAlertService.notifyTriggerFailure(publishedWorkflowForAlert(lockedWorkflow), message);
     }
 
     private SchedulerExecutionResponse runWorkflowInternal(SchedulerWorkflow workflow, String triggerType, Long createdBy, boolean usePublishedVersion) {
@@ -474,6 +474,18 @@ public class SchedulerWorkflowExecutionService {
                 .last("LIMIT 1"));
         if (version == null) {
             return current;
+        }
+        SchedulerDefinitionResponse snapshot = readSnapshot(version);
+        return toWorkflowEntity(current, snapshot.getWorkflow(), version);
+    }
+
+    private SchedulerWorkflow publishedWorkflowForAlert(SchedulerWorkflow current) {
+        if (current == null) {
+            return null;
+        }
+        SchedulerWorkflowVersion version = latestVersion(current.getId(), current.getTenantId());
+        if (version == null) {
+            return null;
         }
         SchedulerDefinitionResponse snapshot = readSnapshot(version);
         return toWorkflowEntity(current, snapshot.getWorkflow(), version);
