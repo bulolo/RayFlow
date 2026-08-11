@@ -5,9 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.client.HttpStatusCodeException;
 
-import java.io.PrintWriter;
-import java.io.StringWriter;
-
 @Slf4j
 public class FlinkErrorParser {
 
@@ -61,9 +58,23 @@ public class FlinkErrorParser {
             }
         }
 
-        StringWriter writer = new StringWriter();
-        e.printStackTrace(new PrintWriter(writer));
-        return writer.toString().trim();
+        return formatStackTrace(e);
+    }
+
+    private static String formatStackTrace(Throwable error) {
+        StringBuilder builder = new StringBuilder();
+        Throwable current = error;
+        while (current != null) {
+            if (!builder.isEmpty()) {
+                builder.append(System.lineSeparator()).append("Caused by: ");
+            }
+            builder.append(current);
+            for (StackTraceElement element : current.getStackTrace()) {
+                builder.append(System.lineSeparator()).append("\tat ").append(element);
+            }
+            current = current.getCause();
+        }
+        return builder.toString().trim();
     }
 
     private static String findFlinkErrorBody(Throwable e) {

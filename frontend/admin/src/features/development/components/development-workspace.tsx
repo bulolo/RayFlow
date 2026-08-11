@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
 import { PlayCircle } from 'lucide-react';
 import {
@@ -11,12 +11,15 @@ import {
   useDeleteFlinkJob,
   useExecuteFlinkSqlPreview,
   useForceCancelFlinkJob,
+  useGetFlinkJob,
   useListFlinkRuntimes,
   useListFlinkJobs,
+  useMoveFlinkJobGroup,
   usePublishFlinkJob,
   useDebugFlinkJob,
   useStartFlinkJob,
   useTriggerFlinkSavepoint,
+  useUpdateFlinkJobGroup,
   useUpdateFlinkJob,
 } from '@/shared/api';
 import { ConfirmModal, Tooltip } from '@/components/ui';
@@ -38,6 +41,7 @@ import {
 import { useDevelopmentDraftOutput } from '@/features/development/hooks/use-development-draft-output';
 import { useDevelopmentJobActions } from '@/features/development/hooks/use-development-job-actions';
 import { useDevelopmentJobGroups } from '@/features/development/hooks/use-development-job-groups';
+import { useDevelopmentJobIndex } from '@/features/development/hooks/use-development-job-index';
 import { useDevelopmentJobTransfer } from '@/features/development/hooks/use-development-job-transfer';
 import { useDevelopmentLayoutState } from '@/features/development/hooks/use-development-layout-state';
 import { useDevelopmentOpsState } from '@/features/development/hooks/use-development-ops-state';
@@ -71,9 +75,11 @@ function normalizeDraftForCompare(draft: FlinkJobRequest) {
   };
 }
 
-function isDraftDirty(job: FlinkJobResponse, draft: FlinkJobRequest, firstClusterId?: number) {
-  return JSON.stringify(normalizeDraftForCompare(draft)) !== JSON.stringify(normalizeDraftForCompare(formFromJob(job, firstClusterId)));
-}
+type DraftWorkspaceState = {
+  baselineByJobId: Record<number, FlinkJobRequest>;
+  cacheByJobId: Record<number, FlinkJobRequest>;
+  current: FlinkJobRequest;
+};
 
 export function DevelopmentWorkspace({
   selectedJobId: controlledSelectedJobId,
@@ -92,8 +98,14 @@ export function DevelopmentWorkspace({
   const [openJobIds, setOpenJobIds] = useState<number[]>([]);
   const [pendingCloseJobIds, setPendingCloseJobIds] = useState<number[]>([]);
   const [leftPanelTab, setLeftPanelTab] = useState<LeftPanelTab>('jobs');
-  const [draft, setDraft] = useState<FlinkJobRequest>(emptyJobForm());
-  const draftCacheRef = useRef<Record<number, FlinkJobRequest>>({});
+  const [draftState, setDraftState] = useState<DraftWorkspaceState>({
+    baselineByJobId: {},
+    cacheByJobId: {},
+    current: emptyJobForm(),
+  });
+  const draft = draftState.current;
+  const draftCacheByJobId = draftState.cacheByJobId;
+  const draftBaselineByJobId = draftState.baselineByJobId;
   const [previewTab, setPreviewTab] = useState<'result' | 'output'>('result');
   const [draftSource, setDraftSource] = useState<{ clusterId?: number; jobId: number | null } | null>(null);
   const [jobSearch, setJobSearch] = useState('');
@@ -141,7 +153,7 @@ export function DevelopmentWorkspace({
   }, [setSelectedJobId]);
 
   const clusters = useListFlinkRuntimes(undefined, { query: { enabled: hasToken } });
-  const jobs = useListFlinkJobs({ isPager: 0, page: 1, size: 100 }, { query: { enabled: hasToken && viewMode === 'develop' } });
+  const jobs = useDevelopmentJobIndex(hasToken && viewMode === 'develop');
   const opsJobs = useListFlinkJobs(
     {
       isPager: 1,
@@ -163,6 +175,8 @@ export function DevelopmentWorkspace({
   const refetchOpsJobs = opsJobs.refetch;
   const createJob = useCreateFlinkJob();
   const updateJob = useUpdateFlinkJob();
+  const updateJobGroup = useUpdateFlinkJobGroup();
+  const moveJobGroup = useMoveFlinkJobGroup();
   const deleteJob = useDeleteFlinkJob();
   const cancelJob = useCancelFlinkJob();
   const forceCancelJob = useForceCancelFlinkJob();
@@ -201,7 +215,7 @@ export function DevelopmentWorkspace({
   const firstClusterId = clusterList.find((cluster) => (
     isRuntimeAvailableForExecutionMode(cluster, 'standalone')
   ))?.id;
-  const baseJobs = useMemo(() => (hasToken ? normalizeJobs(jobs.data) : []), [hasToken, jobs.data]);
+  const baseJobs = useMemo(() => (hasToken ? (jobs.data ?? []) as ExtendedFlinkJob[] : []), [hasToken, jobs.data]);
   const currentJobs = useMemo(
     () => baseJobs.map((job) => {
       if (!job.id || !(job.id in jobGroupOverrides)) return job;
@@ -222,32 +236,49 @@ export function DevelopmentWorkspace({
       ).sort((a, b) => a.localeCompare(b)),
     [currentJobs],
   );
-  const selectedJob = useMemo(
+  const selectedJobSummary = useMemo(
     () => currentJobs.find((job) => job.id === selectedJobId) ?? currentJobs[0] ?? null,
     [currentJobs, selectedJobId],
+  );
+  const selectedJobQuery = useGetFlinkJob(selectedJobSummary?.id ?? 0, {
+    query: { enabled: hasToken && viewMode === 'develop' && Boolean(selectedJobSummary?.id) },
+  });
+  const selectedJob = useMemo(
+    () => selectedJobQuery.data
+      ? { ...selectedJobQuery.data, ...selectedJobSummary } as ExtendedFlinkJob
+      : null,
+    [selectedJobQuery.data, selectedJobSummary],
   );
   const currentJobIds = useMemo(
     () => new Set(currentJobs.map((job) => job.id).filter((id): id is number => Boolean(id))),
     [currentJobs],
   );
+  const effectiveOpenJobIds = useMemo(() => {
+    const validIds = openJobIds.filter((jobId) => currentJobIds.has(jobId));
+    const selectedDevelopJobId = viewMode === 'develop' ? selectedJobSummary?.id : undefined;
+    if (!selectedDevelopJobId || validIds.includes(selectedDevelopJobId)) {
+      return validIds;
+    }
+    return [...validIds, selectedDevelopJobId];
+  }, [currentJobIds, openJobIds, selectedJobSummary?.id, viewMode]);
   const openJobs = useMemo(
-    () => openJobIds
+    () => effectiveOpenJobIds
       .map((jobId) => currentJobs.find((job) => job.id === jobId))
       .filter((job): job is FlinkJobResponse => Boolean(job)),
-    [currentJobs, openJobIds],
+    [currentJobs, effectiveOpenJobIds],
   );
-  // eslint-disable-next-line react-hooks/refs
   const dirtyJobIds = useMemo(() => {
     const dirtyIds = new Set<number>();
     for (const job of openJobs) {
       if (!job.id) continue;
-      const jobDraft = selectedJob?.id === job.id ? draft : draftCacheRef.current[job.id];
-      if (jobDraft && isDraftDirty(job, jobDraft, firstClusterId)) {
+      const jobDraft = selectedJob?.id === job.id ? draft : draftCacheByJobId[job.id];
+      const baseline = draftBaselineByJobId[job.id];
+      if (jobDraft && baseline && JSON.stringify(normalizeDraftForCompare(jobDraft)) !== JSON.stringify(normalizeDraftForCompare(baseline))) {
         dirtyIds.add(job.id);
       }
     }
     return dirtyIds;
-  }, [draft, firstClusterId, openJobs, selectedJob?.id]);
+  }, [draft, draftBaselineByJobId, draftCacheByJobId, openJobs, selectedJob?.id]);
   const {
     outputLoading: previewOutputLoading,
     outputText: previewOutputText,
@@ -363,7 +394,6 @@ export function DevelopmentWorkspace({
     cancelJob,
     deleteJob,
     draft,
-    firstClusterId,
     jobsRefetch: refetchActiveJobs,
     onAfterDelete: (job) => {
       if (selectedJobId === job.id) {
@@ -433,7 +463,6 @@ export function DevelopmentWorkspace({
   } = useDevelopmentJobGroups({
     confirmDialog,
     currentJobs,
-    firstClusterId,
     groupKeys: allGroupKeys,
     jobsRefetch: refetchActiveJobs,
     deleteJobImmediately,
@@ -443,7 +472,8 @@ export function DevelopmentWorkspace({
     setConfirmDialog,
     setJobGroupOverrides,
     setSelectedJobId,
-    updateJob,
+    updateJobGroup,
+    moveJobGroup,
   });
   const jobGroups = useMemo(() => {
     const groupNames = new Set<string>(customGroups);
@@ -486,6 +516,28 @@ export function DevelopmentWorkspace({
     setPreviewHeight,
   });
 
+  const setDraftAndCache = useCallback((nextDraft: FlinkJobRequest | ((current: FlinkJobRequest) => FlinkJobRequest)) => {
+    setDraftState((state) => {
+      const resolved = typeof nextDraft === 'function' ? nextDraft(state.current) : nextDraft;
+      return {
+        baselineByJobId: state.baselineByJobId,
+        cacheByJobId: draftSource?.jobId
+          ? { ...state.cacheByJobId, [draftSource.jobId]: resolved }
+          : state.cacheByJobId,
+        current: resolved,
+      };
+    });
+  }, [draftSource]);
+
+  const markDraftSaved = useCallback((jobId: number, savedDraft: FlinkJobRequest) => {
+    setDraftState((state) => ({
+      ...state,
+      baselineByJobId: { ...state.baselineByJobId, [jobId]: savedDraft },
+      cacheByJobId: { ...state.cacheByJobId, [jobId]: savedDraft },
+      current: draftSource?.jobId === jobId ? savedDraft : state.current,
+    }));
+  }, [draftSource?.jobId]);
+
   const {
     handleDraftChange,
     handleFormatSql,
@@ -500,67 +552,45 @@ export function DevelopmentWorkspace({
     draft,
     isSql,
     previewHeight,
-    setDraft,
+    setDraft: setDraftAndCache,
     setPreviewHeight,
     setPreviewTab,
   });
 
   useJobAutoRefresh(viewMode === 'ops' ? opsRows : baseJobs, refetchJobs, refetchOpsJobs, viewMode);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setOpenJobIds((current) => current.filter((jobId) => currentJobIds.has(jobId)));
-    for (const key of Object.keys(draftCacheRef.current)) {
-      if (!currentJobIds.has(Number(key))) {
-        delete draftCacheRef.current[Number(key)];
-      }
-    }
-  }, [currentJobIds]);
-
-  useEffect(() => {
-    const jobId = selectedJob?.id;
-    if (viewMode !== 'develop' || !jobId) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setOpenJobIds((current) => (current.includes(jobId) ? current : [...current, jobId]));
-  }, [selectedJob?.id, viewMode]);
-
   const closeJobTabsImmediately = useCallback((jobIds: number[]) => {
-    if (openJobIds.length <= 1) return;
+    if (effectiveOpenJobIds.length <= 1) return;
     const closeIdSet = new Set(jobIds);
-    const firstClosedIndex = openJobIds.findIndex((id) => closeIdSet.has(id));
+    const firstClosedIndex = effectiveOpenJobIds.findIndex((id) => closeIdSet.has(id));
     if (firstClosedIndex === -1) return;
-    const next = openJobIds.filter((id) => !closeIdSet.has(id));
+    const next = effectiveOpenJobIds.filter((id) => !closeIdSet.has(id));
     if (next.length === 0) return;
-    openJobIds.forEach((id) => {
-      if (closeIdSet.has(id)) {
-        delete draftCacheRef.current[id];
-      }
-    });
+    setDraftState((state) => ({
+      ...state,
+      baselineByJobId: Object.fromEntries(Object.entries(state.baselineByJobId).filter(([id]) => !closeIdSet.has(Number(id)))),
+      cacheByJobId: Object.fromEntries(Object.entries(state.cacheByJobId).filter(([id]) => !closeIdSet.has(Number(id)))),
+    }));
     setOpenJobIds(next);
-    if (selectedJob?.id && closeIdSet.has(selectedJob.id)) {
+    if (selectedJobSummary?.id && closeIdSet.has(selectedJobSummary.id)) {
       const fallbackIndex = Math.min(firstClosedIndex, next.length - 1);
       setSelectedJobId(next[fallbackIndex] ?? null);
     }
-  }, [openJobIds, selectedJob?.id, setSelectedJobId]);
+  }, [effectiveOpenJobIds, selectedJobSummary, setSelectedJobId]);
 
   const handleCloseJobTabs = useCallback((jobIds: number[]) => {
-    const targetIds = Array.from(new Set(jobIds)).filter((jobId) => openJobIds.includes(jobId));
+    const targetIds = Array.from(new Set(jobIds)).filter((jobId) => effectiveOpenJobIds.includes(jobId));
     if (!targetIds.length) return;
     if (targetIds.some((jobId) => dirtyJobIds.has(jobId))) {
       setPendingCloseJobIds(targetIds);
       return;
     }
     closeJobTabsImmediately(targetIds);
-  }, [closeJobTabsImmediately, dirtyJobIds, openJobIds]);
+  }, [closeJobTabsImmediately, dirtyJobIds, effectiveOpenJobIds]);
 
   const handleCloseJobTab = useCallback((jobId: number) => {
     handleCloseJobTabs([jobId]);
   }, [handleCloseJobTabs]);
-
-  useEffect(() => {
-    if (!draftSource?.jobId) return;
-    draftCacheRef.current[draftSource.jobId] = draft;
-  }, [draft, draftSource?.jobId]);
 
   useEffect(() => {
     const nextJobId = selectedJob?.id ?? null;
@@ -574,7 +604,13 @@ export function DevelopmentWorkspace({
     const selectedJobChanged = draftSource !== null && draftSource.jobId !== nextJobId;
     const timer = window.setTimeout(() => {
       setDraftSource({ clusterId: firstClusterId, jobId: nextJobId });
-      setDraft((nextJobId ? draftCacheRef.current[nextJobId] : undefined) ?? formFromJob(selectedJob, firstClusterId));
+      setDraftState((state) => ({
+        ...state,
+        baselineByJobId: nextJobId
+          ? { ...state.baselineByJobId, [nextJobId]: formFromJob(selectedJob, firstClusterId) }
+          : state.baselineByJobId,
+        current: (nextJobId ? state.cacheByJobId[nextJobId] : undefined) ?? formFromJob(selectedJob, firstClusterId),
+      }));
       setPreviewData(null);
       if (selectedJobChanged) {
         resetDraftOutput();
@@ -612,7 +648,7 @@ export function DevelopmentWorkspace({
         },
       });
       if (job.id === selectedJobId) {
-        setDraft((current) => ({ ...current, jobTags: tags }));
+        markDraftSaved(job.id, { ...draft, jobTags: tags });
       }
       await refetchActiveJobs();
       toast.success(tags ? '标签已更新' : '标签已清空');
@@ -632,8 +668,7 @@ export function DevelopmentWorkspace({
     delete payload.applicationImage;
     try {
       await updateJob.mutateAsync({ id: selectedJob.id, data: payload });
-      setDraft(nextDraft);
-      draftCacheRef.current[selectedJob.id] = nextDraft;
+      markDraftSaved(selectedJob.id, nextDraft);
       await refetchActiveJobs();
       toast.success(path ? '已保存恢复点，下一次启动将从该 Savepoint 恢复' : '已清空恢复点');
     } catch (error) {
@@ -645,7 +680,7 @@ export function DevelopmentWorkspace({
   async function handleSaveCurrentJob() {
     const saved = await handleSave();
     if (saved && selectedJob?.id) {
-      draftCacheRef.current[selectedJob.id] = draft;
+      markDraftSaved(selectedJob.id, draft);
     }
   }
 
@@ -736,7 +771,7 @@ export function DevelopmentWorkspace({
                 }}
                 onSelectJob={(job) => job.id && openJobTab(job.id)}
                 onToggleGroup={toggleGroup}
-                selectedJobId={selectedJob?.id}
+                selectedJobId={selectedJobSummary?.id}
                 setDraggingGroupKey={setDraggingGroupKey}
                 setDraggingJobId={setDraggingJobId}
                 setDragOverGroupKey={setDragOverGroupKey}
@@ -881,7 +916,7 @@ export function DevelopmentWorkspace({
           saveDisabled={!selectedJob || saving}
           saving={saving}
           selectedJob={selectedJob}
-          selectedJobId={selectedJob?.id}
+          selectedJobId={selectedJobSummary?.id}
           selectedOpsJobIds={selectedOpsJobIds}
           selectedOpsJobs={selectedOpsJobs}
           setPreviewTab={setPreviewTab}

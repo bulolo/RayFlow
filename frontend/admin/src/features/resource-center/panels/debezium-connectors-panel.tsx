@@ -6,6 +6,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Activity, Cable, ListTree, Pencil, Trash2 } from 'lucide-react';
 import { Button, ConfirmModal } from '@/components/ui';
 import { TablePagination } from '@/components/data-display/table-shell';
+import { LARGE_PAGE_PARAMS } from '@/shared/api/pagination';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
@@ -144,7 +145,7 @@ export function DebeziumConnectorsPanel() {
     refetchOnMount: 'always',
   });
   const associatedJobListParams = useMemo<DebeziumJobListParams>(() => {
-    const params: DebeziumJobListParams = { isPager: 0, page: 1, size: 500, sort: 'jobName', order: 'asc' };
+    const params: DebeziumJobListParams = { ...LARGE_PAGE_PARAMS, sort: 'jobName', order: 'asc' };
     if (viewingRemoteConnectorId) params.connectorId = viewingRemoteConnectorId;
     return params;
   }, [viewingRemoteConnectorId]);

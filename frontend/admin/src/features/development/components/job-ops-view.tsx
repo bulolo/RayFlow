@@ -6,6 +6,7 @@ import {
   type FlinkJobResponse,
   useListNotificationChannels,
 } from '@/shared/api';
+import { LARGE_PAGE_PARAMS } from '@/shared/api/pagination';
 import { TableEmpty, TablePagination, TableShell } from '@/components/data-display/table-shell';
 import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
 import { useAuthStore } from '@/stores/auth-store';
@@ -162,7 +163,7 @@ export function JobOpsView({
     }
   };
 
-  const channels = useListNotificationChannels({ isPager: 0 }, { query: { enabled: hasToken } });
+  const channels = useListNotificationChannels(LARGE_PAGE_PARAMS, { query: { enabled: hasToken } });
   const channelMap = useMemo(() => {
     const map = new Map<number, string>();
     (channels.data?.list ?? []).forEach((channel) => {

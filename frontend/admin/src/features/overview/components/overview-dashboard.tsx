@@ -17,6 +17,7 @@ import {
   useListFlinkRuntimes,
   useListFlinkJobs,
 } from '@/shared/api';
+import { LARGE_PAGE_PARAMS } from '@/shared/api/pagination';
 import { Badge, Button, Card } from '@/components/ui';
 import { useAuthStore } from '@/stores/auth-store';
 import { getErrorMessage } from '@/lib/error-message';
@@ -60,7 +61,7 @@ export function OverviewDashboard() {
   const authenticated = useAuthStore((state) => state.authenticated);
 
   const clusters = useListFlinkRuntimes(undefined, { query: { enabled: authenticated } });
-  const jobs = useListFlinkJobs({ isPager: 0, page: 1, size: 100 }, { query: { enabled: authenticated } });
+  const jobs = useListFlinkJobs(LARGE_PAGE_PARAMS, { query: { enabled: authenticated } });
 
   const jobRows = authenticated ? normalizeJobs(jobs.data) : [];
   const clusterRows = clusters.data?.list ?? [];

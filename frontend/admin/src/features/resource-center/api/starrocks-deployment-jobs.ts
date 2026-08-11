@@ -5,6 +5,7 @@ import {
   dropStarRocksDeploymentJob as dropStarRocksDeploymentJobSdk,
   getListStarRocksDeploymentJobsQueryKey,
   listStarRocksDeploymentJobs as listStarRocksDeploymentJobsSdk,
+  LARGE_PAGE_PARAMS,
   syncAllStarRocksDeploymentJobStatus as syncAllStarRocksDeploymentJobStatusSdk,
   syncStarRocksDeploymentJobStatus as syncStarRocksDeploymentJobStatusSdk,
   updateStarRocksDeploymentJob as updateStarRocksDeploymentJobSdk,
@@ -13,7 +14,7 @@ import type {
   StarRocksDeploymentJobForm,
 } from '@/features/resource-center/types/starrocks-deployment-jobs';
 
-const starRocksDeploymentJobsParams = { isPager: 0, page: 1, size: 500 };
+const starRocksDeploymentJobsParams = LARGE_PAGE_PARAMS;
 
 export const starRocksDeploymentJobsQueryKey = getListStarRocksDeploymentJobsQueryKey(starRocksDeploymentJobsParams);
 

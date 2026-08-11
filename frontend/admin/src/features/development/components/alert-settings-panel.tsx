@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import type { FlinkJobRequest } from '@/shared/api';
 import { useListNotificationChannels } from '@/shared/api';
+import { LARGE_PAGE_PARAMS } from '@/shared/api/pagination';
 import { SelectField } from '@/components/ui';
 import { InfoRow } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';
@@ -15,7 +16,7 @@ export function AlertSettingsPanel({
   onChange: (value: FlinkJobRequest) => void;
 }) {
   const hasToken = useAuthStore((state) => state.authenticated);
-  const channels = useListNotificationChannels({ isPager: 0 }, { query: { enabled: hasToken, refetchOnMount: 'always' } });
+  const channels = useListNotificationChannels(LARGE_PAGE_PARAMS, { query: { enabled: hasToken, refetchOnMount: 'always' } });
   const enabledChannels = useMemo(
     () => (channels.data?.list ?? []).filter((channel) => channel.enabled !== false && channel.id),
     [channels.data?.list],

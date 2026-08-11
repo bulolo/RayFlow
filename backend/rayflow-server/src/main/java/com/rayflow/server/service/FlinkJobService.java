@@ -68,6 +68,19 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         return pageJobs(page, null, null, null, null, null, null, null, null, null);
     }
 
+    public IPage<FlinkJob> pageJobSummaries(Page<FlinkJob> page) {
+        IPage<FlinkJob> result = lambdaQuery()
+                .select(FlinkJob::getId, FlinkJob::getJobName, FlinkJob::getJobGroup,
+                        FlinkJob::getJobType, FlinkJob::getRuntimeMode, FlinkJob::getClusterId,
+                        FlinkJob::getStatus, FlinkJob::getPublishStatus, FlinkJob::getUpdatedAt)
+                .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .orderByAsc(FlinkJob::getJobName)
+                .orderByAsc(FlinkJob::getId)
+                .page(page);
+        enrichLatestVersionSummary(result.getRecords());
+        return result;
+    }
+
     public IPage<FlinkJob> pageJobs(
             Page<FlinkJob> page,
             String keyword,
@@ -512,6 +525,54 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         dependencyValidator.validate(nextJob, cluster.getFlinkVersion());
         nextJob.setPublishStatus(flinkJobVersionService.resolvePublishStatusAfterUpdate(existing, nextJob));
         updateById(nextJob);
+    }
+
+    public void updateJobGroup(Long id, String jobGroup) {
+        FlinkJob job = getRequired(id);
+        lambdaUpdate()
+                .eq(FlinkJob::getId, job.getId())
+                .eq(FlinkJob::getTenantId, job.getTenantId())
+                .set(FlinkJob::getJobGroup, normalizeJobGroup(jobGroup))
+                .update();
+    }
+
+    @Transactional
+    public void moveJobGroup(String sourceGroup, String targetGroup) {
+        String source = normalizeJobGroup(sourceGroup);
+        if (!StringUtils.hasText(source)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "原目录不能为空");
+        }
+        String target = normalizeJobGroup(targetGroup);
+        if (source.equals(target) || (StringUtils.hasText(target) && target.startsWith(source + "/"))) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不能将目录移动到自己或自己的子目录中");
+        }
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        List<FlinkJob> jobs = lambdaQuery()
+                .select(FlinkJob::getId, FlinkJob::getJobGroup)
+                .eq(FlinkJob::getTenantId, tenantId)
+                .and(query -> query.eq(FlinkJob::getJobGroup, source)
+                        .or()
+                        .apply("left(job_group, char_length({0}) + 1) = concat({0}, '/')", source))
+                .list();
+        for (FlinkJob job : jobs) {
+            String nextGroup = remapJobGroup(job.getJobGroup(), source, target);
+            if (nextGroup.length() > 128) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "移动后的目录不能超过 128 字符");
+            }
+        }
+        baseMapper.moveGroup(tenantId, source, target);
+    }
+
+    static String remapJobGroup(String jobGroup, String source, String target) {
+        if (jobGroup.equals(source)) {
+            return target;
+        }
+        String suffix = jobGroup.substring(source.length() + 1);
+        return StringUtils.hasText(target) ? target + "/" + suffix : suffix;
+    }
+
+    private static String normalizeJobGroup(String jobGroup) {
+        return StringUtils.hasText(jobGroup) ? jobGroup.trim() : "";
     }
 
     public List<FlinkJobExecution> listExecutions(Long jobId) {

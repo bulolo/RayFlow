@@ -747,6 +747,27 @@ export interface FlinkJobRequest {
   alertRule?: string;
 }
 
+export interface FlinkJobGroupRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  jobGroup?: string;
+}
+
+export interface FlinkJobGroupMoveRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  sourceGroup: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  targetGroup?: string;
+}
+
 export interface FlinkJobTemplateRequest {
   /**
      * @minLength 0
@@ -2063,6 +2084,24 @@ export interface FlinkCheckpointResponse {
   raw?: FlinkCheckpointResponseRaw;
 }
 
+export interface FlinkJobSummaryResponse {
+  id?: number;
+  jobName?: string;
+  jobGroup?: string;
+  jobType?: string;
+  runtimeMode?: string;
+  clusterId?: number;
+  status?: string;
+  publishStatus?: string;
+  latestVersionName?: string;
+  updatedAt?: string;
+}
+
+export interface PageResponseFlinkJobSummaryResponse {
+  list?: FlinkJobSummaryResponse[];
+  pagination?: Pagination;
+}
+
 export interface FlinkJobTemplateResponse {
   id?: number;
   templateName?: string;
@@ -2522,6 +2561,26 @@ export type DeleteFlinkJob404 = { [key: string]: unknown };
 export type DeleteFlinkJob405 = { [key: string]: unknown };
 
 export type DeleteFlinkJob500 = { [key: string]: unknown };
+
+export type UpdateFlinkJobGroup200 = { [key: string]: unknown };
+
+export type UpdateFlinkJobGroup400 = { [key: string]: unknown };
+
+export type UpdateFlinkJobGroup404 = { [key: string]: unknown };
+
+export type UpdateFlinkJobGroup405 = { [key: string]: unknown };
+
+export type UpdateFlinkJobGroup500 = { [key: string]: unknown };
+
+export type MoveFlinkJobGroup200 = { [key: string]: unknown };
+
+export type MoveFlinkJobGroup400 = { [key: string]: unknown };
+
+export type MoveFlinkJobGroup404 = { [key: string]: unknown };
+
+export type MoveFlinkJobGroup405 = { [key: string]: unknown };
+
+export type MoveFlinkJobGroup500 = { [key: string]: unknown };
 
 export type GetFlinkJobTemplate400 = { [key: string]: unknown };
 
@@ -4051,6 +4110,19 @@ export type GetFlinkCheckpoints404 = { [key: string]: unknown };
 export type GetFlinkCheckpoints405 = { [key: string]: unknown };
 
 export type GetFlinkCheckpoints500 = { [key: string]: unknown };
+
+export type ListFlinkJobSummariesParams = {
+page?: number;
+size?: number;
+};
+
+export type ListFlinkJobSummaries400 = { [key: string]: unknown };
+
+export type ListFlinkJobSummaries404 = { [key: string]: unknown };
+
+export type ListFlinkJobSummaries405 = { [key: string]: unknown };
+
+export type ListFlinkJobSummaries500 = { [key: string]: unknown };
 
 export type ListDebeziumRemoteConnectors400 = { [key: string]: unknown };
 

@@ -62,11 +62,11 @@ public class FlinkSqlGatewayClient {
         Map<String, Object> body = new HashMap<>();
         body.put("sessionName", sessionName);
         log.info("Flink SQL Gateway: POST {} (open session={})", url, sessionName);
-        Map<String, Object> response = restTemplate.postForObject(url, body, Map.class);
-        if (response != null && response.containsKey("sessionHandle")) {
-            return (String) response.get("sessionHandle");
-        }
-        throw new RuntimeException("Failed to open session on SQL Gateway: " + response);
+        return requireString(
+                restTemplate.postForObject(url, body, Map.class),
+                "sessionHandle",
+                "Failed to open session on SQL Gateway"
+        );
     }
 
     /**
@@ -79,11 +79,11 @@ public class FlinkSqlGatewayClient {
         Map<String, Object> body = new HashMap<>();
         body.put("statement", statement);
         log.info("Flink SQL Gateway: POST {} (execute statement)", url);
-        Map<String, Object> response = restTemplate.postForObject(url, body, Map.class);
-        if (response != null && response.containsKey("operationHandle")) {
-            return (String) response.get("operationHandle");
-        }
-        throw new RuntimeException("Failed to execute statement on SQL Gateway: " + response);
+        return requireString(
+                restTemplate.postForObject(url, body, Map.class),
+                "operationHandle",
+                "Failed to execute statement on SQL Gateway"
+        );
     }
 
     /**
@@ -100,10 +100,11 @@ public class FlinkSqlGatewayClient {
         String url = baseUrl + "/v1/sessions/" + sessionHandle + "/operations/" + operationHandle + "/status";
         log.debug("Flink SQL Gateway: GET {}", url);
         Map<String, Object> response = restTemplate.getForObject(url, Map.class);
-        if (response != null && response.containsKey("status")) {
-            return new OperationStatusDetail((String) response.get("status"), response);
+        String status = readString(response, "status");
+        if (status != null) {
+            return new OperationStatusDetail(status, response);
         }
-        throw new RuntimeException("Failed to get operation status from SQL Gateway: " + response);
+        throw new FlinkClientException("Failed to get operation status from SQL Gateway: " + response);
     }
 
     /**
@@ -116,7 +117,7 @@ public class FlinkSqlGatewayClient {
         log.info("Flink SQL Gateway: GET {} (get result for jobid)", url);
         Map<String, Object> response = restTemplate.getForObject(url, Map.class);
         if (response == null) {
-            throw new RuntimeException("Failed to get result from SQL Gateway: response is null");
+            throw new FlinkClientException("Failed to get result from SQL Gateway: response is null");
         }
         try {
             Map<String, Object> results = (Map<String, Object>) response.get("results");
@@ -133,7 +134,7 @@ public class FlinkSqlGatewayClient {
         } catch (Exception e) {
             log.error("Failed to parse Job ID from SQL Gateway result response: {}", e.getMessage());
         }
-        throw new RuntimeException("Failed to extract Job ID from SQL Gateway result response: " + response);
+        throw new FlinkClientException("Failed to extract Job ID from SQL Gateway result response: " + response);
     }
 
     public Optional<String> tryGetExecutionJobId(String sessionHandle, String operationHandle) {
@@ -208,6 +209,26 @@ public class FlinkSqlGatewayClient {
             normalized = normalized.substring(0, normalized.length() - 1);
         }
         return normalized;
+    }
+
+    private static String requireString(Map<String, Object> response, String fieldName, String errorMessage) {
+        String value = readString(response, fieldName);
+        if (value != null) {
+            return value;
+        }
+        throw new FlinkClientException(errorMessage + ": " + response);
+    }
+
+    private static String readString(Map<String, Object> response, String fieldName) {
+        if (response == null) {
+            return null;
+        }
+        Object value = response.get(fieldName);
+        if (value == null) {
+            return null;
+        }
+        String text = String.valueOf(value).trim();
+        return text.isEmpty() ? null : text;
     }
 
     public record OperationStatusDetail(String status, Map<String, Object> payload) {

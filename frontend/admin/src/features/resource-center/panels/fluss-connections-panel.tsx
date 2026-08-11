@@ -18,6 +18,7 @@ import {
   useUpdateFlussCluster,
   useUpdateFlussTopic,
 } from '@/shared/api';
+import { LARGE_PAGE_PARAMS } from '@/shared/api/pagination';
 import { Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import { TablePagination } from '@/components/data-display/table-shell';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
@@ -37,7 +38,7 @@ import { toast } from 'sonner';
 
 export function FlussConnectionsPanel() {
   const clusters = useListFlussClusters(undefined, { query: { refetchOnMount: 'always' } });
-  const topics = useListFlussTopics({ isPager: 0, page: 1, size: 500 }, { query: { refetchOnMount: 'always' } });
+  const topics = useListFlussTopics(LARGE_PAGE_PARAMS, { query: { refetchOnMount: 'always' } });
   const createCluster = useCreateFlussCluster();
   const updateCluster = useUpdateFlussCluster();
   const deleteCluster = useDeleteFlussCluster();

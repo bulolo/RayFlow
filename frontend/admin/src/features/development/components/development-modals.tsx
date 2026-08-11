@@ -11,6 +11,7 @@ import {
   useListFlinkJobTemplates,
   useListNotificationChannels,
 } from '@/shared/api';
+import { LARGE_PAGE_PARAMS } from '@/shared/api/pagination';
 import { ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import type { ExtendedFlinkJob } from '@/types/extended';
@@ -104,9 +105,9 @@ export function DevelopmentModals({
   const hasToken = useAuthStore((state) => state.authenticated);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [selectedTemplateCategory, setSelectedTemplateCategory] = useState('');
-  const channels = useListNotificationChannels({ isPager: 0 }, { query: { enabled: hasToken } });
+  const channels = useListNotificationChannels(LARGE_PAGE_PARAMS, { query: { enabled: hasToken } });
   const templates = useListFlinkJobTemplates(
-    { activeOnly: true, isPager: 0 },
+    { activeOnly: true, ...LARGE_PAGE_PARAMS },
     { query: { enabled: hasToken && createOpen } },
   );
   const channelOptions = useMemo(

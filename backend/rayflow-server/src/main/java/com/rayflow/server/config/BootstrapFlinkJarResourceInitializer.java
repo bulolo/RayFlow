@@ -38,6 +38,7 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
     private static final String PLATFORM_SCOPE = "PLATFORM";
     private static final String DEFAULT_MANAGED_LIB_ROOT = "/opt/rayflow/flink-lib";
     private static final int STORAGE_CONNECT_ATTEMPTS = 30;
+    private static final long STORAGE_CONNECT_RETRY_DELAY_MS = 2000L;
     private static final BuiltinJarSpec FLINK_WORD_COUNT_JAR = new BuiltinJarSpec(
             BuiltinResourceNames.FLINK_WORD_COUNT_JAR_RESOURCE,
             BuiltinResourceNames.FLINK_WORD_COUNT_JAR_VERSION,
@@ -229,7 +230,7 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
                             attempt, STORAGE_CONNECT_ATTEMPTS);
                 }
                 try {
-                    Thread.sleep(2000);
+                    Thread.sleep(STORAGE_CONNECT_RETRY_DELAY_MS);
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     throw new IllegalStateException("Interrupted while waiting for Artifact S3", interrupted);

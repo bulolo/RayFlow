@@ -61,6 +61,8 @@ import type {
   FlinkJobExecutionResponse,
   FlinkJobExportDocument,
   FlinkJobExportRequest,
+  FlinkJobGroupMoveRequest,
+  FlinkJobGroupRequest,
   FlinkJobImportRequest,
   FlinkJobImportResponse,
   FlinkJobImportValidationResponse,
@@ -106,6 +108,11 @@ import type {
   ListFlinkJobExecutions404,
   ListFlinkJobExecutions405,
   ListFlinkJobExecutions500,
+  ListFlinkJobSummaries400,
+  ListFlinkJobSummaries404,
+  ListFlinkJobSummaries405,
+  ListFlinkJobSummaries500,
+  ListFlinkJobSummariesParams,
   ListFlinkJobVersions400,
   ListFlinkJobVersions404,
   ListFlinkJobVersions405,
@@ -119,7 +126,13 @@ import type {
   ListFlinkSavepoints404,
   ListFlinkSavepoints405,
   ListFlinkSavepoints500,
+  MoveFlinkJobGroup200,
+  MoveFlinkJobGroup400,
+  MoveFlinkJobGroup404,
+  MoveFlinkJobGroup405,
+  MoveFlinkJobGroup500,
   PageResponseFlinkJobResponse,
+  PageResponseFlinkJobSummaryResponse,
   PublishFlinkJob400,
   PublishFlinkJob404,
   PublishFlinkJob405,
@@ -150,6 +163,11 @@ import type {
   UpdateFlinkJob404,
   UpdateFlinkJob405,
   UpdateFlinkJob500,
+  UpdateFlinkJobGroup200,
+  UpdateFlinkJobGroup400,
+  UpdateFlinkJobGroup404,
+  UpdateFlinkJobGroup405,
+  UpdateFlinkJobGroup500,
   ValidateFlinkJobImport400,
   ValidateFlinkJobImport404,
   ValidateFlinkJobImport405,
@@ -419,6 +437,147 @@ export const useDeleteFlinkJob = <TError = DeleteFlinkJob400 | DeleteFlinkJob404
         TContext
       > => {
       return useMutation(getDeleteFlinkJobMutationOptions(options), queryClient);
+    }
+    export const getUpdateFlinkJobGroupUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/jobs/${id}/group`
+}
+
+/**
+ * @summary 更新作业目录
+ */
+export const updateFlinkJobGroup = async (id: number,
+    flinkJobGroupRequest: FlinkJobGroupRequest, options?: RequestInit): Promise<UpdateFlinkJobGroup200> => {
+
+  return customFetch<UpdateFlinkJobGroup200>(getUpdateFlinkJobGroupUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(flinkJobGroupRequest)
+  }
+);}
+
+
+
+
+
+export const getUpdateFlinkJobGroupMutationOptions = <TError = UpdateFlinkJobGroup400 | UpdateFlinkJobGroup404 | UpdateFlinkJobGroup405 | UpdateFlinkJobGroup500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJobGroup>>, TError,{id: number;data: FlinkJobGroupRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJobGroup>>, TError,{id: number;data: FlinkJobGroupRequest}, TContext> => {
+
+const mutationKey = ['updateFlinkJobGroup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFlinkJobGroup>>, {id: number;data: FlinkJobGroupRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateFlinkJobGroup(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateFlinkJobGroupMutationResult = NonNullable<Awaited<ReturnType<typeof updateFlinkJobGroup>>>
+    export type UpdateFlinkJobGroupMutationBody = FlinkJobGroupRequest
+    export type UpdateFlinkJobGroupMutationError = UpdateFlinkJobGroup400 | UpdateFlinkJobGroup404 | UpdateFlinkJobGroup405 | UpdateFlinkJobGroup500
+
+    /**
+ * @summary 更新作业目录
+ */
+export const useUpdateFlinkJobGroup = <TError = UpdateFlinkJobGroup400 | UpdateFlinkJobGroup404 | UpdateFlinkJobGroup405 | UpdateFlinkJobGroup500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFlinkJobGroup>>, TError,{id: number;data: FlinkJobGroupRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateFlinkJobGroup>>,
+        TError,
+        {id: number;data: FlinkJobGroupRequest},
+        TContext
+      > => {
+      return useMutation(getUpdateFlinkJobGroupMutationOptions(options), queryClient);
+    }
+    export const getMoveFlinkJobGroupUrl = () => {
+
+
+
+
+  return `/api/flink/jobs/groups:move`
+}
+
+/**
+ * @summary 移动作业目录
+ */
+export const moveFlinkJobGroup = async (flinkJobGroupMoveRequest: FlinkJobGroupMoveRequest, options?: RequestInit): Promise<MoveFlinkJobGroup200> => {
+
+  return customFetch<MoveFlinkJobGroup200>(getMoveFlinkJobGroupUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(flinkJobGroupMoveRequest)
+  }
+);}
+
+
+
+
+
+export const getMoveFlinkJobGroupMutationOptions = <TError = MoveFlinkJobGroup400 | MoveFlinkJobGroup404 | MoveFlinkJobGroup405 | MoveFlinkJobGroup500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveFlinkJobGroup>>, TError,{data: FlinkJobGroupMoveRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof moveFlinkJobGroup>>, TError,{data: FlinkJobGroupMoveRequest}, TContext> => {
+
+const mutationKey = ['moveFlinkJobGroup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof moveFlinkJobGroup>>, {data: FlinkJobGroupMoveRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  moveFlinkJobGroup(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MoveFlinkJobGroupMutationResult = NonNullable<Awaited<ReturnType<typeof moveFlinkJobGroup>>>
+    export type MoveFlinkJobGroupMutationBody = FlinkJobGroupMoveRequest
+    export type MoveFlinkJobGroupMutationError = MoveFlinkJobGroup400 | MoveFlinkJobGroup404 | MoveFlinkJobGroup405 | MoveFlinkJobGroup500
+
+    /**
+ * @summary 移动作业目录
+ */
+export const useMoveFlinkJobGroup = <TError = MoveFlinkJobGroup400 | MoveFlinkJobGroup404 | MoveFlinkJobGroup405 | MoveFlinkJobGroup500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof moveFlinkJobGroup>>, TError,{data: FlinkJobGroupMoveRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof moveFlinkJobGroup>>,
+        TError,
+        {data: FlinkJobGroupMoveRequest},
+        TContext
+      > => {
+      return useMutation(getMoveFlinkJobGroupMutationOptions(options), queryClient);
     }
     export const getListFlinkJobsUrl = (params?: ListFlinkJobsParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -2306,6 +2465,113 @@ export function useGetFlinkCheckpoints<TData = Awaited<ReturnType<typeof getFlin
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetFlinkCheckpointsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListFlinkJobSummariesUrl = (params?: ListFlinkJobSummariesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/flink/jobs/summaries?${stringifiedParams}` : `/api/flink/jobs/summaries`
+}
+
+/**
+ * @summary 分页查询开发目录作业摘要
+ */
+export const listFlinkJobSummaries = async (params?: ListFlinkJobSummariesParams, options?: RequestInit): Promise<PageResponseFlinkJobSummaryResponse> => {
+
+  return customFetch<PageResponseFlinkJobSummaryResponse>(getListFlinkJobSummariesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFlinkJobSummariesQueryKey = (params?: ListFlinkJobSummariesParams,) => {
+    return [
+    `/api/flink/jobs/summaries`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListFlinkJobSummariesQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkJobSummaries>>, TError = ListFlinkJobSummaries400 | ListFlinkJobSummaries404 | ListFlinkJobSummaries405 | ListFlinkJobSummaries500>(params?: ListFlinkJobSummariesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobSummaries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFlinkJobSummariesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlinkJobSummaries>>> = ({ signal }) => listFlinkJobSummaries(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobSummaries>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListFlinkJobSummariesQueryResult = NonNullable<Awaited<ReturnType<typeof listFlinkJobSummaries>>>
+export type ListFlinkJobSummariesQueryError = ListFlinkJobSummaries400 | ListFlinkJobSummaries404 | ListFlinkJobSummaries405 | ListFlinkJobSummaries500
+
+
+export function useListFlinkJobSummaries<TData = Awaited<ReturnType<typeof listFlinkJobSummaries>>, TError = ListFlinkJobSummaries400 | ListFlinkJobSummaries404 | ListFlinkJobSummaries405 | ListFlinkJobSummaries500>(
+ params: undefined |  ListFlinkJobSummariesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobSummaries>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFlinkJobSummaries>>,
+          TError,
+          Awaited<ReturnType<typeof listFlinkJobSummaries>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListFlinkJobSummaries<TData = Awaited<ReturnType<typeof listFlinkJobSummaries>>, TError = ListFlinkJobSummaries400 | ListFlinkJobSummaries404 | ListFlinkJobSummaries405 | ListFlinkJobSummaries500>(
+ params?: ListFlinkJobSummariesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobSummaries>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFlinkJobSummaries>>,
+          TError,
+          Awaited<ReturnType<typeof listFlinkJobSummaries>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListFlinkJobSummaries<TData = Awaited<ReturnType<typeof listFlinkJobSummaries>>, TError = ListFlinkJobSummaries400 | ListFlinkJobSummaries404 | ListFlinkJobSummaries405 | ListFlinkJobSummaries500>(
+ params?: ListFlinkJobSummariesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobSummaries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 分页查询开发目录作业摘要
+ */
+
+export function useListFlinkJobSummaries<TData = Awaited<ReturnType<typeof listFlinkJobSummaries>>, TError = ListFlinkJobSummaries400 | ListFlinkJobSummaries404 | ListFlinkJobSummaries405 | ListFlinkJobSummaries500>(
+ params?: ListFlinkJobSummariesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobSummaries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListFlinkJobSummariesQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

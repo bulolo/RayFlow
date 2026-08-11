@@ -7,11 +7,14 @@ import com.rayflow.server.model.request.flink.FlinkJobRequest;
 import com.rayflow.server.model.request.flink.FlinkJobCopyRequest;
 import com.rayflow.server.model.request.flink.FlinkJobExportRequest;
 import com.rayflow.server.model.request.flink.FlinkJobImportRequest;
+import com.rayflow.server.model.request.flink.FlinkJobGroupMoveRequest;
+import com.rayflow.server.model.request.flink.FlinkJobGroupRequest;
 import com.rayflow.server.model.request.flink.FlinkJobVersionRequest;
 import com.rayflow.server.model.request.flink.SavepointRequest;
 import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
 import com.rayflow.server.model.response.flink.FlinkJobExecutionResponse;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
+import com.rayflow.server.model.response.flink.FlinkJobSummaryResponse;
 import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
 import com.rayflow.server.model.response.flink.FlinkJobImportResponse;
 import com.rayflow.server.model.response.flink.FlinkJobImportValidationResponse;
@@ -58,6 +61,30 @@ public class FlinkJobController {
     private final FlinkJobRuntimeService flinkJobRuntimeService;
     private final FlinkJobVersionService flinkJobVersionService;
     private final FlinkSavepointService flinkSavepointService;
+
+    @Operation(summary = "分页查询开发目录作业摘要", operationId = "listFlinkJobSummaries")
+    @GetMapping("/jobs/summaries")
+    public R<PageResponse<FlinkJobSummaryResponse>> listSummaries(
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "200") int size) {
+        PageRequestParams pagination = PageRequestParams.of(1, page, Math.min(size, 500));
+        IPage<FlinkJob> result = flinkJobService.pageJobSummaries(pagination.toPage());
+        return R.ok(PageResponse.fromPage(result, FlinkJobSummaryResponse::from));
+    }
+
+    @Operation(summary = "更新作业目录", operationId = "updateFlinkJobGroup")
+    @PutMapping("/jobs/{id}/group")
+    public R<Void> updateJobGroup(@PathVariable Long id, @Valid @RequestBody FlinkJobGroupRequest request) {
+        flinkJobService.updateJobGroup(id, request.getJobGroup());
+        return R.ok();
+    }
+
+    @Operation(summary = "移动作业目录", operationId = "moveFlinkJobGroup")
+    @PutMapping("/jobs/groups:move")
+    public R<Void> moveJobGroup(@Valid @RequestBody FlinkJobGroupMoveRequest request) {
+        flinkJobService.moveJobGroup(request.getSourceGroup(), request.getTargetGroup());
+        return R.ok();
+    }
 
     @Operation(summary = "分页查询作业列表", operationId = "listFlinkJobs")
     @GetMapping("/jobs")

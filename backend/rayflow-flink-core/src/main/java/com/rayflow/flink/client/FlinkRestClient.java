@@ -27,6 +27,8 @@ import java.util.Set;
 @Data
 public class FlinkRestClient {
 
+    private static final long JOB_DISCOVERY_POLL_INTERVAL_MS = 1000L;
+
     @Data
     public static class ClusterProbeResult {
         private final boolean healthy;
@@ -297,7 +299,7 @@ public class FlinkRestClient {
             String filename = (String) response.get("filename");
             return new java.io.File(filename).getName();
         }
-        throw new RuntimeException("Failed to upload JAR to Flink JobManager: " + response);
+        throw new FlinkClientException("Failed to upload JAR to Flink JobManager: " + response);
     }
 
     /**
@@ -353,7 +355,7 @@ public class FlinkRestClient {
         if (response != null && response.containsKey("jobid")) {
             return (String) response.get("jobid");
         }
-        throw new RuntimeException("Failed to run JAR on Flink JobManager: " + response);
+        throw new FlinkClientException("Failed to run JAR on Flink JobManager: " + response);
     }
 
     @SuppressWarnings("unchecked")
@@ -521,7 +523,7 @@ public class FlinkRestClient {
 
     private static boolean sleepPollingInterval() {
         try {
-            Thread.sleep(1000);
+            Thread.sleep(JOB_DISCOVERY_POLL_INTERVAL_MS);
             return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

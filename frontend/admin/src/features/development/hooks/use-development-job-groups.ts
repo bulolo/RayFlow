@@ -2,13 +2,11 @@
 
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { toast } from 'sonner';
-import type { FlinkJobRequest } from '@/shared/api';
 import type {
   DevelopmentConfirmDialogState,
   DevelopmentGroupContextMenuState,
   DevelopmentJobContextMenuState,
 } from '@/features/development/types';
-import { formFromJob } from '@/features/development/lib/job-forms';
 import {
   CUSTOM_GROUPS_KEY,
   DEFAULT_JOB_GROUP,
@@ -18,15 +16,18 @@ import {
 import { getErrorMessage } from '@/lib/error-message';
 import type { ExtendedFlinkJob } from '@/types/extended';
 
-type UpdateJobInput = {
-  data: FlinkJobRequest;
+type UpdateJobGroupInput = {
+  data: { jobGroup?: string };
   id: number;
+};
+
+type MoveJobGroupInput = {
+  data: { sourceGroup: string; targetGroup?: string };
 };
 
 interface UseDevelopmentJobGroupsOptions {
   confirmDialog: DevelopmentConfirmDialogState | null;
   currentJobs: ExtendedFlinkJob[];
-  firstClusterId?: number;
   groupKeys: string[];
   jobsRefetch: () => Promise<unknown>;
   deleteJobImmediately: (job: ExtendedFlinkJob, options?: { notify?: boolean; refetch?: boolean }) => Promise<void>;
@@ -36,8 +37,11 @@ interface UseDevelopmentJobGroupsOptions {
   setConfirmDialog: Dispatch<SetStateAction<DevelopmentConfirmDialogState | null>>;
   setSelectedJobId: (value: number | null) => void;
   setJobGroupOverrides: Dispatch<SetStateAction<Record<number, string>>>;
-  updateJob: {
-    mutateAsync: (input: UpdateJobInput) => Promise<unknown>;
+  updateJobGroup: {
+    mutateAsync: (input: UpdateJobGroupInput) => Promise<unknown>;
+  };
+  moveJobGroup: {
+    mutateAsync: (input: MoveJobGroupInput) => Promise<unknown>;
   };
 }
 
@@ -62,14 +66,9 @@ function loadStoredCustomGroups() {
   }
 }
 
-function jobsWithIds(jobs: ExtendedFlinkJob[]) {
-  return jobs.filter((job): job is ExtendedFlinkJob & { id: number } => Boolean(job.id));
-}
-
 export function useDevelopmentJobGroups({
   confirmDialog,
   currentJobs,
-  firstClusterId,
   groupKeys,
   jobsRefetch,
   deleteJobImmediately,
@@ -79,7 +78,8 @@ export function useDevelopmentJobGroups({
   setConfirmDialog,
   setSelectedJobId,
   setJobGroupOverrides,
-  updateJob,
+  updateJobGroup,
+  moveJobGroup,
 }: UseDevelopmentJobGroupsOptions) {
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [customGroups, setCustomGroups] = useState<string[]>(loadStoredCustomGroups);
@@ -231,12 +231,9 @@ export function useDevelopmentJobGroups({
 
     try {
       const jobId = job.id;
-      await updateJob.mutateAsync({
+      await updateJobGroup.mutateAsync({
         id: jobId,
-        data: {
-          ...formFromJob(job, firstClusterId),
-          jobGroup: nextGroup,
-        },
+        data: { jobGroup: nextGroup },
       });
       setJobGroupOverrides((prev) => ({ ...prev, [jobId]: nextGroup }));
       await jobsRefetch();
@@ -281,17 +278,9 @@ export function useDevelopmentJobGroups({
     });
 
     try {
-      await Promise.all(
-        jobsWithIds(affectedJobs).map((job) =>
-          updateJob.mutateAsync({
-            id: job.id,
-            data: {
-              ...formFromJob(job, firstClusterId),
-              jobGroup: remapGroupPath(job.jobGroup, normalizedSource, destinationRoot),
-            },
-          }),
-        ),
-      );
+      await moveJobGroup.mutateAsync({
+        data: { sourceGroup: normalizedSource, targetGroup: destinationRoot },
+      });
 
       setJobGroupOverrides((prev) => {
         const next = { ...prev };
@@ -353,17 +342,9 @@ export function useDevelopmentJobGroups({
     });
 
     try {
-      await Promise.all(
-        jobsWithIds(affectedJobs).map((job) =>
-          updateJob.mutateAsync({
-            id: job.id,
-            data: {
-              ...formFromJob(job, firstClusterId),
-              jobGroup: remapGroupPath(job.jobGroup, normalizedSource, destinationRoot),
-            },
-          }),
-        ),
-      );
+      await moveJobGroup.mutateAsync({
+        data: { sourceGroup: normalizedSource, targetGroup: destinationRoot },
+      });
 
       setJobGroupOverrides((prev) => {
         const next = { ...prev };
@@ -447,17 +428,9 @@ export function useDevelopmentJobGroups({
     });
 
     try {
-      await Promise.all(
-        jobsWithIds(affectedJobs).map((job) =>
-          updateJob.mutateAsync({
-            id: job.id,
-            data: {
-              ...formFromJob(job, firstClusterId),
-              jobGroup: remapGroupPath(job.jobGroup, sourceGroup, targetGroup),
-            },
-          }),
-        ),
-      );
+      await moveJobGroup.mutateAsync({
+        data: { sourceGroup, targetGroup },
+      });
 
       setJobGroupOverrides((prev) => {
         const next = { ...prev };

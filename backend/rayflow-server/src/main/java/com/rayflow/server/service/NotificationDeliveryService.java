@@ -98,7 +98,7 @@ public class NotificationDeliveryService {
             String body = buildPayload(channel.getType(), title, content);
             HttpResponse<String> response = postJson(requestUrl, body);
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new RuntimeException("HTTP Status Code: " + response.statusCode() + ", response: " + response.body());
+                throw new NotificationDeliveryException("HTTP Status Code: " + response.statusCode() + ", response: " + response.body());
             }
             notificationRecordService.markDeliverySucceeded(record);
         } catch (Exception e) {
@@ -114,6 +114,12 @@ public class NotificationDeliveryService {
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static class NotificationDeliveryException extends Exception {
+        NotificationDeliveryException(String message) {
+            super(message);
+        }
     }
 
     String buildPayload(String type, String title, String content) throws JsonProcessingException {

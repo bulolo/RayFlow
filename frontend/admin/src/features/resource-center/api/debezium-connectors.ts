@@ -12,6 +12,7 @@ import {
   getListDebeziumConnectorsQueryKey,
   listDebeziumCdcJobs,
   type ListDebeziumCdcJobsParams,
+  LARGE_PAGE_PARAMS,
   type Pagination,
   listDebeziumConnectors as listDebeziumConnectorsSdk,
   listDebeziumRemoteConnectors as listDebeziumRemoteConnectorsSdk,
@@ -38,7 +39,7 @@ import type {
   DebeziumConnectorFormState,
 } from '@/features/resource-center/lib/resource-center-forms';
 
-const debeziumListParams = { isPager: 0, page: 1, size: 500 };
+const debeziumListParams = LARGE_PAGE_PARAMS;
 type DebeziumListResponse<T> = { list?: T[]; pagination?: Pagination };
 export type DebeziumJobListParams = Omit<ListDebeziumCdcJobsParams, 'sort' | 'order'> & {
   status?: 'ACTIVE' | 'INACTIVE';

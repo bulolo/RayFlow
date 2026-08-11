@@ -11,6 +11,7 @@ import {
   useListFlinkJobTemplates,
   useUpdateFlinkJobTemplate,
 } from '@/shared/api';
+import { LARGE_PAGE_PARAMS } from '@/shared/api/pagination';
 import { Badge, Button, ConfirmModal, Field, SelectField, SectionCard, SectionHeader, SqlCodeEditor } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { getErrorMessage } from '@/lib/error-message';
@@ -68,7 +69,7 @@ export function PlatformJobTemplates() {
     order: 'asc',
   });
   const categoryTemplates = useListFlinkJobTemplates({
-    isPager: 0,
+    ...LARGE_PAGE_PARAMS,
     sort: 'templateCategory',
     order: 'asc',
   });

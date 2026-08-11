@@ -78,6 +78,40 @@ function checkFeatureBoundaries() {
   return violations;
 }
 
+function checkLayerBoundaries() {
+  const violations = [];
+  for (const file of sourceFiles) {
+    const relative = path.relative(sourceRoot, file);
+    const specifiers = importSpecifiers(file);
+    if (relative.startsWith(`shared${path.sep}`)) {
+      for (const specifier of specifiers) {
+        if (specifier.startsWith('@/features/') || specifier.startsWith('@/app/')) {
+          violations.push(`${relative} imports ${specifier}`);
+        }
+      }
+    }
+    if (relative !== path.join('shared', 'api', 'index.ts')) {
+      for (const specifier of specifiers) {
+        if (specifier.startsWith('@/lib/sdk')) {
+          violations.push(`${relative} imports generated SDK directly: ${specifier}`);
+        }
+      }
+    }
+  }
+  return violations;
+}
+
+function checkUnpagedFeatureQueries() {
+  const violations = [];
+  for (const file of sourceFiles.filter((sourceFile) => sourceFile.startsWith(featureRoot))) {
+    const content = fs.readFileSync(file, 'utf8');
+    if (/isPager\s*:\s*0/.test(content)) {
+      violations.push(path.relative(projectRoot, file));
+    }
+  }
+  return violations;
+}
+
 function buildDependencyGraph() {
   const graph = new Map();
   for (const file of sourceFiles) {
@@ -166,10 +200,24 @@ function checkNativeTitleAttributes() {
 }
 
 const boundaryViolations = checkFeatureBoundaries();
+const layerBoundaryViolations = checkLayerBoundaries();
+const unpagedFeatureViolations = checkUnpagedFeatureQueries();
 const cycles = findCycles(buildDependencyGraph());
 const clientDirectiveViolations = checkClientDirectives();
 const nativeTitleViolations = checkNativeTitleAttributes();
 let failed = false;
+
+if (layerBoundaryViolations.length) {
+  failed = true;
+  console.error('Layer dependency violations detected:');
+  for (const violation of layerBoundaryViolations) console.error(`- ${violation}`);
+}
+
+if (unpagedFeatureViolations.length) {
+  failed = true;
+  console.error('Feature queries must use backend pagination instead of isPager: 0:');
+  for (const violation of unpagedFeatureViolations) console.error(`- ${violation}`);
+}
 
 if (boundaryViolations.length) {
   failed = true;
