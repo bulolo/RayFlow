@@ -23,6 +23,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @Tag(name = "Flink SQL Template Management")
 @RestController
 @RequestMapping("/api/flink/job-templates")
@@ -30,6 +32,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class FlinkJobTemplateController {
 
     private final FlinkJobTemplateService flinkJobTemplateService;
+
+    @Operation(summary = "获取 Flink SQL 模板分类", operationId = "listFlinkJobTemplateCategories")
+    @GetMapping("/categories")
+    public R<List<String>> listCategories() {
+        return R.ok(flinkJobTemplateService.listCategories());
+    }
 
     @Operation(summary = "获取 Flink SQL 模板列表", operationId = "listFlinkJobTemplates")
     @GetMapping

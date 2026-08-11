@@ -1,0 +1,46 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { listFlinkJarResources, listFlinkJobTemplates, listNotificationChannels } from '@/shared/api';
+import { collectAllPages } from '@/shared/api/pagination';
+import { getStoredTenantSlug } from '@/shared/tenant/storage';
+
+const OPTIONS_PAGE_SIZE = 200;
+
+export function useDevelopmentNotificationChannels(enabled: boolean) {
+  const tenantSlug = getStoredTenantSlug();
+  return useQuery({
+    queryKey: ['development-notification-channels', tenantSlug],
+    enabled,
+    queryFn: () => collectAllPages(
+      (page, size) => listNotificationChannels({ isPager: 1, page, size }),
+      (channel) => channel.id,
+      OPTIONS_PAGE_SIZE,
+    ),
+  });
+}
+
+export function useDevelopmentJobTemplates(enabled: boolean) {
+  return useQuery({
+    queryKey: ['development-job-templates'],
+    enabled,
+    queryFn: () => collectAllPages(
+      (page, size) => listFlinkJobTemplates({ isPager: 1, page, size, activeOnly: true }),
+      (template) => template.id,
+      OPTIONS_PAGE_SIZE,
+    ),
+  });
+}
+
+export function useDevelopmentJarResources(enabled: boolean) {
+  const tenantSlug = getStoredTenantSlug();
+  return useQuery({
+    queryKey: ['development-jar-resources', tenantSlug],
+    enabled,
+    queryFn: () => collectAllPages(
+      (page, size) => listFlinkJarResources({ isPager: 1, page, size }),
+      (resource) => resource.id,
+      OPTIONS_PAGE_SIZE,
+    ),
+  });
+}

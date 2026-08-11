@@ -4,6 +4,7 @@ import com.rayflow.common.result.R;
 import com.rayflow.server.model.request.resource.KafkaTopicRequest;
 import com.rayflow.server.model.response.resource.KafkaTopicResponse;
 import com.rayflow.server.model.vo.PageResponse;
+import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.service.KafkaAdminService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,8 +29,15 @@ public class KafkaTopicController {
 
     @Operation(summary = "获取 Kafka Topic 列表", operationId = "listKafkaTopics")
     @GetMapping
-    public R<PageResponse<KafkaTopicResponse>> list(@RequestParam(name = "clusterId") Long clusterId) {
-        return R.ok(PageResponse.fromList(kafkaAdminService.listTopics(clusterId)));
+    public R<PageResponse<KafkaTopicResponse>> list(
+            @RequestParam(name = "clusterId") Long clusterId,
+            @RequestParam(name = "isPager", defaultValue = "1") int isPager,
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size,
+            @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "cleanupPolicy", required = false) String cleanupPolicy) {
+        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
+        return R.ok(kafkaAdminService.listTopics(clusterId, pagination, keyword, cleanupPolicy));
     }
 
     @Operation(summary = "创建 Kafka Topic", operationId = "createKafkaTopic")

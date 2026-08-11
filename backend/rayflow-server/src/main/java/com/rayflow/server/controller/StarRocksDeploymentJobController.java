@@ -6,6 +6,7 @@ import com.rayflow.server.converter.ResourceConverter;
 import com.rayflow.server.model.entity.StarRocksDeploymentJob;
 import com.rayflow.server.model.request.resource.StarRocksDeploymentJobRequest;
 import com.rayflow.server.model.response.resource.StarRocksDeploymentJobResponse;
+import com.rayflow.server.model.response.resource.BatchOperationResponse;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.StarRocksDeploymentJobService;
@@ -36,14 +37,16 @@ public class StarRocksDeploymentJobController {
     @Operation(summary = "获取 StarRocks 部署作业列表", operationId = "listStarRocksDeploymentJobs")
     @GetMapping
     public R<PageResponse<StarRocksDeploymentJobResponse>> list(
-            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "1") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
-            @RequestParam(name = "size", defaultValue = "10") int size) {
+            @RequestParam(name = "size", defaultValue = "10") int size,
+            @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "group", required = false) String group) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         if (!pagination.isPaged()) {
-            return R.ok(PageResponse.fromList(starRocksDeploymentJobService.listCurrentTenantJobs()));
+            return R.ok(PageResponse.fromList(starRocksDeploymentJobService.listCurrentTenantJobs(keyword, group)));
         }
-        IPage<StarRocksDeploymentJobResponse> jobs = starRocksDeploymentJobService.pageCurrentTenantJobs(pagination.toPage());
+        IPage<StarRocksDeploymentJobResponse> jobs = starRocksDeploymentJobService.pageCurrentTenantJobs(pagination.toPage(), keyword, group);
         return R.ok(PageResponse.fromPage(jobs));
     }
 
@@ -100,8 +103,8 @@ public class StarRocksDeploymentJobController {
 
     @Operation(summary = "同步全部 StarRocks 部署作业状态", operationId = "syncAllStarRocksDeploymentJobStatus")
     @PostMapping("/actions/sync-deployment-status")
-    public R<PageResponse<StarRocksDeploymentJobResponse>> syncAllDeploymentStatus() {
-        return R.ok(PageResponse.fromList(starRocksDeploymentJobService.syncAllDeploymentStatus()));
+    public R<BatchOperationResponse> syncAllDeploymentStatus() {
+        return R.ok(starRocksDeploymentJobService.syncAllDeploymentStatus());
     }
 
     @Operation(summary = "卸载 StarRocks 部署作业", operationId = "dropStarRocksDeploymentJob")

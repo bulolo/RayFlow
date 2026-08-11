@@ -1,5 +1,6 @@
 import type {
   FlinkJobResponse,
+  FlinkJobSummaryResponse,
   SchedulerDefinitionRequest,
   SchedulerDefinitionResponse,
   SchedulerEdgeResponse,
@@ -94,7 +95,7 @@ export function toWorkflowFromDefinition(definition: SchedulerDefinitionResponse
   };
 }
 
-export function toAtomicJob(job: FlinkJobResponse): AtomicSchedulerJob | null {
+export function toAtomicJob(job: FlinkJobResponse | FlinkJobSummaryResponse): AtomicSchedulerJob | null {
   if (!job.id || !job.jobName) return null;
   return {
     id: job.id,

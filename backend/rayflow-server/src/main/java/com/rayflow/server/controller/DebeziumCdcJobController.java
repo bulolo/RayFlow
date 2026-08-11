@@ -6,6 +6,7 @@ import com.rayflow.server.converter.ResourceConverter;
 import com.rayflow.server.model.entity.DebeziumCdcJob;
 import com.rayflow.server.model.request.resource.DebeziumCdcJobRequest;
 import com.rayflow.server.model.response.resource.DebeziumCdcJobResponse;
+import com.rayflow.server.model.response.resource.BatchOperationResponse;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
 import com.rayflow.server.service.DebeziumCdcJobService;
@@ -36,7 +37,7 @@ public class DebeziumCdcJobController {
     @Operation(summary = "获取 Debezium CDC 作业列表", operationId = "listDebeziumCdcJobs")
     @GetMapping
     public R<PageResponse<DebeziumCdcJobResponse>> list(
-            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "1") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "10") int size,
             @RequestParam(name = "keyword", required = false) String keyword,
@@ -47,7 +48,8 @@ public class DebeziumCdcJobController {
             @RequestParam(name = "order", defaultValue = "asc") String order) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         if (!pagination.isPaged()) {
-            return R.ok(PageResponse.fromList(debeziumCdcJobService.listCurrentTenantJobs(keyword, status, connectorId, deploymentStatus, sort, order)));
+            return R.ok(PageResponse.fromList(debeziumCdcJobService.listCurrentTenantJobs(
+                    keyword, status, connectorId, deploymentStatus, sort, order)));
         }
         IPage<DebeziumCdcJobResponse> jobs = debeziumCdcJobService.pageCurrentTenantJobs(pagination.toPage(), keyword, status, connectorId, deploymentStatus, sort, order);
         return R.ok(PageResponse.fromPage(jobs));
@@ -105,8 +107,8 @@ public class DebeziumCdcJobController {
 
     @Operation(summary = "同步全部 Debezium CDC 作业部署状态", operationId = "syncAllDebeziumCdcJobDeploymentStatus")
     @PostMapping("/sync-deployment-status")
-    public R<PageResponse<DebeziumCdcJobResponse>> syncAllDeploymentStatus() {
-        return R.ok(PageResponse.fromList(debeziumCdcJobService.syncAllDeploymentStatus()));
+    public R<BatchOperationResponse> syncAllDeploymentStatus() {
+        return R.ok(debeziumCdcJobService.syncAllDeploymentStatus());
     }
 
     @Operation(summary = "检测 Debezium CDC 作业源表 CDC 状态", operationId = "checkDebeziumCdcJobSourceTableCdc")
@@ -117,8 +119,8 @@ public class DebeziumCdcJobController {
 
     @Operation(summary = "批量检测 Debezium CDC 作业源表 CDC 状态", operationId = "checkAllDebeziumCdcJobSourceTableCdc")
     @PostMapping("/actions/cdc-check")
-    public R<PageResponse<DebeziumCdcJobResponse.CdcCheckResult>> checkAllSourceTableCdc() {
-        return R.ok(PageResponse.fromList(debeziumCdcJobService.checkAllSourceTableCdc()));
+    public R<BatchOperationResponse> checkAllSourceTableCdc() {
+        return R.ok(debeziumCdcJobService.checkAllSourceTableCdc());
     }
 
     @Operation(summary = "删除 Debezium CDC 作业", operationId = "deleteDebeziumCdcJob")

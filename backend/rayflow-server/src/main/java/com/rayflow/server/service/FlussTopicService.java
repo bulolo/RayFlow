@@ -8,6 +8,7 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlussTopicMapper;
 import com.rayflow.server.model.entity.FlussCluster;
 import com.rayflow.server.model.entity.FlussTopic;
+import com.rayflow.server.model.response.resource.FlussTopicStatsResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -24,13 +25,17 @@ public class FlussTopicService extends ServiceImpl<FlussTopicMapper, FlussTopic>
     private final FlussClusterService flussClusterService;
 
     public List<FlussTopic> listTopics(Long clusterId) {
-        return buildTopicQuery(clusterId)
-                .list();
+        return buildTopicQuery(clusterId).list();
     }
 
     public IPage<FlussTopic> pageTopics(Long clusterId, Page<FlussTopic> page) {
         return buildTopicQuery(clusterId)
                 .page(page);
+    }
+
+    public FlussTopicStatsResponse topicStats(Long clusterId) {
+        FlussCluster cluster = flussClusterService.getRequired(clusterId);
+        return baseMapper.selectStats(tenantAccessService.requireCurrentTenantId(), cluster.getId());
     }
 
     private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<FlussTopic> buildTopicQuery(Long clusterId) {

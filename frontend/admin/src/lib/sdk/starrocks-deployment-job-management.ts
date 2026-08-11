@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BatchOperationResponse,
   CheckStarRocksDeploymentJob400,
   CheckStarRocksDeploymentJob404,
   CheckStarRocksDeploymentJob405,
@@ -840,9 +841,9 @@ export const useCheckStarRocksDeploymentJob = <TError = CheckStarRocksDeployment
 /**
  * @summary 同步全部 StarRocks 部署作业状态
  */
-export const syncAllStarRocksDeploymentJobStatus = async ( options?: RequestInit): Promise<PageResponseStarRocksDeploymentJobResponse> => {
+export const syncAllStarRocksDeploymentJobStatus = async ( options?: RequestInit): Promise<BatchOperationResponse> => {
 
-  return customFetch<PageResponseStarRocksDeploymentJobResponse>(getSyncAllStarRocksDeploymentJobStatusUrl(),
+  return customFetch<BatchOperationResponse>(getSyncAllStarRocksDeploymentJobStatusUrl(),
   {
     ...options,
     method: 'POST'

@@ -17,6 +17,7 @@ import com.rayflow.server.model.enums.FlinkJobStatus;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
 import com.rayflow.server.model.response.flink.FlinkJobVersionDetailResponse;
+import com.rayflow.server.model.response.flink.FlinkJobVersionImageBuildResponse;
 import com.rayflow.server.model.response.flink.FlinkJobVersionResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -84,6 +85,12 @@ public class FlinkJobVersionService {
         FlinkJob job = getRequired(jobId);
         int retention = systemDefaultsService.jobVersionRetention(job.getTenantId());
         List<FlinkJobVersion> versions = flinkJobVersionMapper.selectList(new LambdaQueryWrapper<FlinkJobVersion>()
+                        .select(FlinkJobVersion::getId, FlinkJobVersion::getJobId,
+                                FlinkJobVersion::getVersionNo, FlinkJobVersion::getVersionName,
+                                FlinkJobVersion::getRemark, FlinkJobVersion::getImageUri,
+                                FlinkJobVersion::getImageDigest, FlinkJobVersion::getImagePublishStatus,
+                                FlinkJobVersion::getImageBuildTaskId,
+                                FlinkJobVersion::getCreatedBy, FlinkJobVersion::getCreatedAt)
                         .eq(FlinkJobVersion::getJobId, job.getId())
                         .eq(FlinkJobVersion::getTenantId, job.getTenantId())
                         .orderByDesc(FlinkJobVersion::getVersionNo)
@@ -110,6 +117,23 @@ public class FlinkJobVersionService {
                 creatorName(version.getCreatedBy()),
                 Objects.equals(version.getId(), currentRunningVersionId(job)),
                 FlinkJobResponse.from(snapshot));
+    }
+
+    public FlinkJobVersionImageBuildResponse getVersionImageBuild(Long jobId, Long versionId) {
+        FlinkJob job = getRequired(jobId);
+        FlinkJobVersion version = flinkJobVersionMapper.selectOne(new LambdaQueryWrapper<FlinkJobVersion>()
+                .select(FlinkJobVersion::getId, FlinkJobVersion::getVersionNo,
+                        FlinkJobVersion::getVersionName, FlinkJobVersion::getImageUri,
+                        FlinkJobVersion::getImageDigest, FlinkJobVersion::getImagePublishStatus,
+                        FlinkJobVersion::getImagePublishLog, FlinkJobVersion::getImageBuildTaskId)
+                .eq(FlinkJobVersion::getId, versionId)
+                .eq(FlinkJobVersion::getJobId, job.getId())
+                .eq(FlinkJobVersion::getTenantId, job.getTenantId())
+                .last("LIMIT 1"));
+        if (version == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到作业版本");
+        }
+        return FlinkJobVersionImageBuildResponse.from(version);
     }
 
     private Long currentRunningVersionId(FlinkJob job) {
@@ -184,6 +208,14 @@ public class FlinkJobVersionService {
 
     public void markVersionImagePublished(FlinkJobVersion version, String imageUri, String imageDigest, String imagePublishLog) {
         if (version == null || !StringUtils.hasText(imageUri)) {
+            return;
+        }
+        version = flinkJobVersionMapper.selectOne(new LambdaQueryWrapper<FlinkJobVersion>()
+                .eq(FlinkJobVersion::getId, version.getId())
+                .eq(FlinkJobVersion::getJobId, version.getJobId())
+                .eq(FlinkJobVersion::getTenantId, version.getTenantId())
+                .last("LIMIT 1"));
+        if (version == null) {
             return;
         }
         FlinkJob job = flinkJobMapper.selectById(version.getJobId());
@@ -352,7 +384,8 @@ public class FlinkJobVersionService {
         if (!retainedIds.isEmpty()) {
             query.notIn(FlinkJobVersion::getId, retainedIds);
         }
-        List<FlinkJobVersion> prunedVersions = flinkJobVersionMapper.selectList(query);
+        List<FlinkJobVersion> prunedVersions = flinkJobVersionMapper.selectList(query.clone()
+                .select(FlinkJobVersion::getImageUri, FlinkJobVersion::getImageDigest));
         prunedVersions.forEach(version -> imageRegistryConfigService.deletePublishedImage(
                 tenantId, version.getImageUri(), version.getImageDigest()));
         flinkJobVersionMapper.delete(query);

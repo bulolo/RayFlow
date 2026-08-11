@@ -69,6 +69,7 @@ import type {
   FlinkJobRequest,
   FlinkJobResponse,
   FlinkJobVersionDetailResponse,
+  FlinkJobVersionImageBuildResponse,
   FlinkJobVersionRequest,
   FlinkJobVersionResponse,
   FlinkK8sDiagnosticsResponse,
@@ -95,6 +96,10 @@ import type {
   GetFlinkJobVersion404,
   GetFlinkJobVersion405,
   GetFlinkJobVersion500,
+  GetFlinkJobVersionImageBuild400,
+  GetFlinkJobVersionImageBuild404,
+  GetFlinkJobVersionImageBuild405,
+  GetFlinkJobVersionImageBuild500,
   GetFlinkK8sDiagnostics400,
   GetFlinkK8sDiagnostics404,
   GetFlinkK8sDiagnostics405,
@@ -1953,7 +1958,115 @@ export const useDeleteFlinkJobVersion = <TError = DeleteFlinkJobVersion400 | Del
       > => {
       return useMutation(getDeleteFlinkJobVersionMutationOptions(options), queryClient);
     }
-    export const getListFlinkSavepointsUrl = (id: number,) => {
+    export const getGetFlinkJobVersionImageBuildUrl = (id: number,
+    versionId: number,) => {
+
+
+
+
+  return `/api/flink/jobs/${id}/versions/${versionId}/image-build`
+}
+
+/**
+ * @summary 查询作业版本镜像构建状态
+ */
+export const getFlinkJobVersionImageBuild = async (id: number,
+    versionId: number, options?: RequestInit): Promise<FlinkJobVersionImageBuildResponse> => {
+
+  return customFetch<FlinkJobVersionImageBuildResponse>(getGetFlinkJobVersionImageBuildUrl(id,versionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFlinkJobVersionImageBuildQueryKey = (id: number,
+    versionId: number,) => {
+    return [
+    `/api/flink/jobs/${id}/versions/${versionId}/image-build`
+    ] as const;
+    }
+
+
+export const getGetFlinkJobVersionImageBuildQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>, TError = GetFlinkJobVersionImageBuild400 | GetFlinkJobVersionImageBuild404 | GetFlinkJobVersionImageBuild405 | GetFlinkJobVersionImageBuild500>(id: number,
+    versionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFlinkJobVersionImageBuildQueryKey(id,versionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>> = ({ signal }) => getFlinkJobVersionImageBuild(id,versionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && versionId !== null && versionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFlinkJobVersionImageBuildQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>>
+export type GetFlinkJobVersionImageBuildQueryError = GetFlinkJobVersionImageBuild400 | GetFlinkJobVersionImageBuild404 | GetFlinkJobVersionImageBuild405 | GetFlinkJobVersionImageBuild500
+
+
+export function useGetFlinkJobVersionImageBuild<TData = Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>, TError = GetFlinkJobVersionImageBuild400 | GetFlinkJobVersionImageBuild404 | GetFlinkJobVersionImageBuild405 | GetFlinkJobVersionImageBuild500>(
+ id: number,
+    versionId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>,
+          TError,
+          Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlinkJobVersionImageBuild<TData = Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>, TError = GetFlinkJobVersionImageBuild400 | GetFlinkJobVersionImageBuild404 | GetFlinkJobVersionImageBuild405 | GetFlinkJobVersionImageBuild500>(
+ id: number,
+    versionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>,
+          TError,
+          Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlinkJobVersionImageBuild<TData = Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>, TError = GetFlinkJobVersionImageBuild400 | GetFlinkJobVersionImageBuild404 | GetFlinkJobVersionImageBuild405 | GetFlinkJobVersionImageBuild500>(
+ id: number,
+    versionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 查询作业版本镜像构建状态
+ */
+
+export function useGetFlinkJobVersionImageBuild<TData = Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>, TError = GetFlinkJobVersionImageBuild400 | GetFlinkJobVersionImageBuild404 | GetFlinkJobVersionImageBuild405 | GetFlinkJobVersionImageBuild500>(
+ id: number,
+    versionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkJobVersionImageBuild>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFlinkJobVersionImageBuildQueryOptions(id,versionId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListFlinkSavepointsUrl = (id: number,) => {
 
 
 

@@ -8,10 +8,8 @@ import {
   type FlinkJobResponse,
   type FlinkJobRequest,
   type FlinkJobTemplateResponse,
-  useListFlinkJobTemplates,
-  useListNotificationChannels,
 } from '@/shared/api';
-import { LARGE_PAGE_PARAMS } from '@/shared/api/pagination';
+import { useDevelopmentJobTemplates, useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
 import { ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import type { ExtendedFlinkJob } from '@/types/extended';
@@ -105,22 +103,19 @@ export function DevelopmentModals({
   const hasToken = useAuthStore((state) => state.authenticated);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [selectedTemplateCategory, setSelectedTemplateCategory] = useState('');
-  const channels = useListNotificationChannels(LARGE_PAGE_PARAMS, { query: { enabled: hasToken } });
-  const templates = useListFlinkJobTemplates(
-    { activeOnly: true, ...LARGE_PAGE_PARAMS },
-    { query: { enabled: hasToken && createOpen } },
-  );
+  const channels = useDevelopmentNotificationChannels(hasToken);
+  const templates = useDevelopmentJobTemplates(hasToken && createOpen);
   const channelOptions = useMemo(
     () => [
       { label: '不启用告警渠道', value: '' },
-      ...(channels.data?.list ?? [])
+      ...(channels.data ?? [])
         .filter((channel) => channel.enabled !== false && channel.id)
         .map((channel) => ({
           label: `${channel.name} (${channel.type})`,
           value: String(channel.id),
         })),
     ],
-    [channels.data?.list],
+    [channels.data],
   );
 
   const alertRules = useMemo(
@@ -132,7 +127,7 @@ export function DevelopmentModals({
     [clusterList, newJob.executionMode],
   );
   const submitTypeOptions = buildSubmitTypeOptions(newJob.jobType ?? 'SQL', newJob.executionMode ?? 'standalone');
-  const templateRows = useMemo(() => templates.data?.list ?? [], [templates.data?.list]);
+  const templateRows = useMemo(() => templates.data ?? [], [templates.data]);
   const templatesByCategory = useMemo(() => {
     const grouped = new Map<string, FlinkJobTemplateResponse[]>();
     for (const template of templateRows) {

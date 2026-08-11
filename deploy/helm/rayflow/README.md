@@ -92,6 +92,11 @@ flink:
   enabled: false
 
 backend:
+  # 生产环境应绑定 PVC，避免 Pod 重建后丢失 OOM Heap Dump。
+  heapDump:
+    enabled: true
+    existingClaim: rayflow-backend-heapdumps
+  javaToolOptions: "-Xms512m -Xmx1280m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/lib/rayflow/heapdumps -XX:+ExitOnOutOfMemoryError"
   env:
     RAYFLOW_DB_HOST: postgres.example.com
     RAYFLOW_DB_PORT: "5432"

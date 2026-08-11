@@ -1,7 +1,7 @@
 'use client';
 
 import { Tooltip } from '@/components/ui';
-import { type ReactNode, useCallback, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { Activity, Eye, Pencil, RadioTower, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import {
   type KafkaBrokerResponse,
@@ -62,6 +62,8 @@ export function KafkaConnectionsPanel() {
   const [consumerPageSize, setConsumerPageSize] = useState(10);
   const [topicKeyword, setTopicKeyword] = useState('');
   const [consumerKeyword, setConsumerKeyword] = useState('');
+  const deferredTopicKeyword = useDeferredValue(topicKeyword);
+  const deferredConsumerKeyword = useDeferredValue(consumerKeyword);
   const [topicCleanupPolicyFilter, setTopicCleanupPolicyFilter] = useState('all');
   const [kafkaManageTab, setKafkaManageTab] = useState<KafkaManageTab>('brokers');
   const [managingCluster, setManagingCluster] = useState<KafkaClusterResponse | null>(null);
@@ -92,7 +94,14 @@ export function KafkaConnectionsPanel() {
     [clusterPageSize, currentClusterPage, filteredClusters],
   );
   const topics = useListKafkaTopics(
-    { clusterId: managingCluster?.id ?? 0 },
+    {
+      clusterId: managingCluster?.id ?? 0,
+      isPager: 1,
+      page: topicPage,
+      size: topicPageSize,
+      keyword: deferredTopicKeyword.trim() || undefined,
+      cleanupPolicy: topicCleanupPolicyFilter === 'all' ? undefined : topicCleanupPolicyFilter,
+    },
     { query: { enabled: Boolean(managingCluster?.id) && kafkaManageTab === 'topics', refetchOnMount: 'always' } },
   );
   const brokers = useListKafkaBrokers(
@@ -100,7 +109,13 @@ export function KafkaConnectionsPanel() {
     { query: { enabled: Boolean(managingCluster?.id) && kafkaManageTab === 'brokers', refetchOnMount: 'always' } },
   );
   const consumers = useListKafkaConsumers(
-    { clusterId: managingCluster?.id ?? 0 },
+    {
+      clusterId: managingCluster?.id ?? 0,
+      isPager: 1,
+      page: consumerPage,
+      size: consumerPageSize,
+      keyword: deferredConsumerKeyword.trim() || undefined,
+    },
     { query: { enabled: Boolean(managingCluster?.id) && kafkaManageTab === 'consumers', refetchOnMount: 'always' } },
   );
   const brokerRows = useMemo(() => brokers.data?.list ?? [], [brokers.data?.list]);
@@ -114,66 +129,33 @@ export function KafkaConnectionsPanel() {
     },
     [topicRows, topics.data, viewingTopic],
   );
-  const topicCleanupPolicyOptions = useMemo(() => Array.from(new Set(topicRows.map((topic) => topic.cleanupPolicy).filter((value): value is string => Boolean(value)))).sort(), [topicRows]);
-  const filteredTopicRows = useMemo(() => {
-    const normalizedKeyword = topicKeyword.trim().toLowerCase();
-    return topicRows.filter((topic) => {
-      const matchesKeyword = !normalizedKeyword || [
-        topic.topicName,
-        topic.cleanupPolicy,
-        topic.retentionMs,
-        topic.partitionCount,
-        topic.replicationFactor,
-        topic.outOfSyncReplicaCount,
-        topic.segmentSizeBytes,
-        topic.messageCount,
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(normalizedKeyword);
-      const matchesCleanupPolicy = topicCleanupPolicyFilter === 'all' || topic.cleanupPolicy === topicCleanupPolicyFilter;
-      return matchesKeyword && matchesCleanupPolicy;
-    });
-  }, [topicCleanupPolicyFilter, topicKeyword, topicRows]);
+  const topicCleanupPolicyOptions = useMemo(() => Array.from(new Set([
+    'delete',
+    'compact',
+    'compact,delete',
+    ...topicRows.map((topic) => topic.cleanupPolicy).filter((value): value is string => Boolean(value)),
+  ])).sort(), [topicRows]);
   const topicSummary = useMemo(() => ({
-    allTotal: topicRows.length,
-    filteredTotal: filteredTopicRows.length,
-    internalTotal: filteredTopicRows.filter((topic) => topic.internal).length,
-    partitionTotal: filteredTopicRows.reduce((total, topic) => total + (topic.partitionCount ?? 0), 0),
-    segmentSizeBytes: filteredTopicRows.reduce((total, topic) => total + (topic.segmentSizeBytes ?? 0), 0),
-    messageTotal: filteredTopicRows.reduce((total, topic) => total + (topic.messageCount ?? 0), 0),
-  }), [filteredTopicRows, topicRows.length]);
-  const topicTotal = filteredTopicRows.length;
-  const topicPageCount = Math.max(1, Math.ceil(topicTotal / topicPageSize));
+    allTotal: topics.data?.pagination?.total ?? topicRows.length,
+    filteredTotal: topicRows.length,
+    internalTotal: topicRows.filter((topic) => topic.internal).length,
+    partitionTotal: topicRows.reduce((total, topic) => total + (topic.partitionCount ?? 0), 0),
+    segmentSizeBytes: topicRows.reduce((total, topic) => total + (topic.segmentSizeBytes ?? 0), 0),
+    messageTotal: topicRows.reduce((total, topic) => total + (topic.messageCount ?? 0), 0),
+  }), [topicRows, topics.data?.pagination?.total]);
+  const topicTotal = topics.data?.pagination?.total ?? topicRows.length;
+  const topicPageCount = Math.max(1, topics.data?.pagination?.pages ?? Math.ceil(topicTotal / topicPageSize));
   const currentTopicPage = Math.min(topicPage, topicPageCount);
-  const paginatedTopics = useMemo(
-    () => filteredTopicRows.slice((currentTopicPage - 1) * topicPageSize, currentTopicPage * topicPageSize),
-    [currentTopicPage, filteredTopicRows, topicPageSize],
-  );
-  const filteredConsumerRows = useMemo(() => {
-    const normalizedKeyword = consumerKeyword.trim().toLowerCase();
-    if (!normalizedKeyword) return consumerRows;
-    return consumerRows.filter((consumer) =>
-      [consumer.groupId, consumer.state, consumer.memberCount, consumer.topicCount, consumer.consumerLag, consumer.coordinatorId]
-        .join(' ')
-        .toLowerCase()
-        .includes(normalizedKeyword),
-    );
-  }, [consumerKeyword, consumerRows]);
   const consumerSummary = useMemo(() => ({
-    allTotal: consumerRows.length,
-    filteredTotal: filteredConsumerRows.length,
-    activeTotal: filteredConsumerRows.filter((consumer) => (consumer.state ?? '').toUpperCase() === 'STABLE').length,
-    memberTotal: filteredConsumerRows.reduce((total, consumer) => total + (consumer.memberCount ?? 0), 0),
-    lagTotal: filteredConsumerRows.reduce((total, consumer) => total + (consumer.consumerLag ?? 0), 0),
-  }), [consumerRows.length, filteredConsumerRows]);
-  const consumerTotal = filteredConsumerRows.length;
-  const consumerPageCount = Math.max(1, Math.ceil(consumerTotal / consumerPageSize));
+    allTotal: consumers.data?.pagination?.total ?? consumerRows.length,
+    filteredTotal: consumerRows.length,
+    activeTotal: consumerRows.filter((consumer) => (consumer.state ?? '').toUpperCase() === 'STABLE').length,
+    memberTotal: consumerRows.reduce((total, consumer) => total + (consumer.memberCount ?? 0), 0),
+    lagTotal: consumerRows.reduce((total, consumer) => total + (consumer.consumerLag ?? 0), 0),
+  }), [consumerRows, consumers.data?.pagination?.total]);
+  const consumerTotal = consumers.data?.pagination?.total ?? consumerRows.length;
+  const consumerPageCount = Math.max(1, consumers.data?.pagination?.pages ?? Math.ceil(consumerTotal / consumerPageSize));
   const currentConsumerPage = Math.min(consumerPage, consumerPageCount);
-  const paginatedConsumers = useMemo(
-    () => filteredConsumerRows.slice((currentConsumerPage - 1) * consumerPageSize, currentConsumerPage * consumerPageSize),
-    [consumerPageSize, currentConsumerPage, filteredConsumerRows],
-  );
   const saving =
     createCluster.isPending ||
     updateCluster.isPending ||
@@ -466,7 +448,7 @@ export function KafkaConnectionsPanel() {
         brokerRows={brokerRows}
         brokersFetching={brokers.isFetching}
         brokersLoaded={Boolean(brokers.data)}
-        consumerRows={paginatedConsumers}
+        consumerRows={consumerRows}
         consumerSummary={consumerSummary}
         consumersFetching={consumers.isFetching}
         consumersLoaded={Boolean(consumers.data)}
@@ -494,7 +476,7 @@ export function KafkaConnectionsPanel() {
         page={currentTopicPage}
         pageCount={topicPageCount}
         pageSize={topicPageSize}
-        rows={paginatedTopics}
+        rows={topicRows}
         topicSummary={topicSummary}
         cleanupPolicyFilter={topicCleanupPolicyFilter}
         cleanupPolicyOptions={topicCleanupPolicyOptions}
@@ -870,11 +852,11 @@ function KafkaTopicsMasterDetail({
     )}>
       <div className="grid shrink-0 grid-cols-6 gap-2 pb-4">
         <TopicStat label="Topics" value={`${summary.filteredTotal} / ${summary.allTotal}`} />
-        <TopicStat label="Business" value={formatNumber(summary.filteredTotal - summary.internalTotal)} />
-        <TopicStat label="Internal" value={formatNumber(summary.internalTotal)} />
-        <TopicStat label="Partitions" value={formatNumber(summary.partitionTotal)} />
-        <TopicStat label="Messages" value={formatNumber(summary.messageTotal)} />
-        <TopicStat label="Size" value={formatBytes(summary.segmentSizeBytes)} />
+        <TopicStat label="Business / Page" value={formatNumber(summary.filteredTotal - summary.internalTotal)} />
+        <TopicStat label="Internal / Page" value={formatNumber(summary.internalTotal)} />
+        <TopicStat label="Partitions / Page" value={formatNumber(summary.partitionTotal)} />
+        <TopicStat label="Messages / Page" value={formatNumber(summary.messageTotal)} />
+        <TopicStat label="Size / Page" value={formatBytes(summary.segmentSizeBytes)} />
       </div>
       <div className={cn(
         'grid min-h-0 flex-1',
@@ -1224,9 +1206,9 @@ function KafkaConsumersTable({
     <div className="grid min-w-0 gap-4 bg-slate-50 p-4">
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <TopicStat label="Consumer Groups" value={`${summary.filteredTotal} / ${summary.allTotal}`} />
-        <TopicStat label="Stable" value={String(summary.activeTotal)} />
-        <TopicStat label="Members" value={formatNumber(summary.memberTotal)} />
-        <TopicStat label="Consumer Lag" value={formatNumber(summary.lagTotal)} />
+        <TopicStat label="Stable / Page" value={String(summary.activeTotal)} />
+        <TopicStat label="Members / Page" value={formatNumber(summary.memberTotal)} />
+        <TopicStat label="Lag / Page" value={formatNumber(summary.lagTotal)} />
       </div>
       <div className="overflow-hidden border border-border-subtle bg-white">
         <div className="overflow-x-auto">

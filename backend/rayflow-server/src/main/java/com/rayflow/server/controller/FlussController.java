@@ -5,6 +5,7 @@ import com.rayflow.common.result.R;
 import com.rayflow.server.converter.ResourceConverter;
 import com.rayflow.server.model.request.resource.FlussTopicRequest;
 import com.rayflow.server.model.response.resource.FlussTopicResponse;
+import com.rayflow.server.model.response.resource.FlussTopicStatsResponse;
 import com.rayflow.server.model.entity.FlussTopic;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
@@ -34,11 +35,17 @@ public class FlussController {
 
     private final FlussTopicService flussTopicService;
 
+    @Operation(summary = "获取 Topic 统计", operationId = "getFlussTopicStats")
+    @GetMapping("/stats")
+    public R<FlussTopicStatsResponse> stats(@RequestParam Long clusterId) {
+        return R.ok(flussTopicService.topicStats(clusterId));
+    }
+
     @Operation(summary = "获取 Topic 列表", operationId = "listFlussTopics")
     @GetMapping
     public R<PageResponse<FlussTopicResponse>> list(
             @RequestParam(name = "clusterId", required = false) Long clusterId,
-            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "1") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);

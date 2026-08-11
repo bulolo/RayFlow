@@ -15,10 +15,17 @@ public class FlinkJobSummaryResponse {
     private String jobGroup;
     private String jobType;
     private String runtimeMode;
+    private String submitType;
+    private Integer parallelism;
     private Long clusterId;
     private String status;
     private String publishStatus;
+    private String flinkJobId;
+    private String description;
+    private String jobTags;
     private String latestVersionName;
+    private String latestVersionImagePublishStatus;
+    private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
     public static FlinkJobSummaryResponse from(FlinkJob job) {
@@ -28,10 +35,17 @@ public class FlinkJobSummaryResponse {
                 .jobGroup(job.getJobGroup())
                 .jobType(job.getJobType())
                 .runtimeMode(job.getRuntimeMode())
+                .submitType(job.getSubmitType())
+                .parallelism(job.getParallelism())
                 .clusterId(job.getClusterId())
                 .status(job.getStatus())
                 .publishStatus(job.getPublishStatus())
+                .flinkJobId(job.getFlinkJobId())
+                .description(job.getDescription())
+                .jobTags(job.getJobTags())
                 .latestVersionName(job.getLatestVersionName())
+                .latestVersionImagePublishStatus(job.getLatestVersionImagePublishStatus())
+                .createdAt(job.getCreatedAt())
                 .updatedAt(job.getUpdatedAt())
                 .build();
     }

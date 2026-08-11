@@ -37,10 +37,16 @@ import type {
   DeleteFlussTopic500,
   FlussTopicRequest,
   FlussTopicResponse,
+  FlussTopicStatsResponse,
   GetFlussTopic400,
   GetFlussTopic404,
   GetFlussTopic405,
   GetFlussTopic500,
+  GetFlussTopicStats400,
+  GetFlussTopicStats404,
+  GetFlussTopicStats405,
+  GetFlussTopicStats500,
+  GetFlussTopicStatsParams,
   ListFlussTopics400,
   ListFlussTopics404,
   ListFlussTopics405,
@@ -495,3 +501,104 @@ export const useCreateFlussTopic = <TError = CreateFlussTopic400 | CreateFlussTo
       > => {
       return useMutation(getCreateFlussTopicMutationOptions(options), queryClient);
     }
+    export const getGetFlussTopicStatsUrl = (params: GetFlussTopicStatsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/fluss/topics/stats?${stringifiedParams}` : `/api/fluss/topics/stats`
+}
+
+/**
+ * @summary 获取 Topic 统计
+ */
+export const getFlussTopicStats = async (params: GetFlussTopicStatsParams, options?: RequestInit): Promise<FlussTopicStatsResponse> => {
+
+  return customFetch<FlussTopicStatsResponse>(getGetFlussTopicStatsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFlussTopicStatsQueryKey = (params?: GetFlussTopicStatsParams,) => {
+    return [
+    `/api/fluss/topics/stats`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetFlussTopicStatsQueryOptions = <TData = Awaited<ReturnType<typeof getFlussTopicStats>>, TError = GetFlussTopicStats400 | GetFlussTopicStats404 | GetFlussTopicStats405 | GetFlussTopicStats500>(params: GetFlussTopicStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussTopicStats>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFlussTopicStatsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlussTopicStats>>> = ({ signal }) => getFlussTopicStats(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFlussTopicStats>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFlussTopicStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getFlussTopicStats>>>
+export type GetFlussTopicStatsQueryError = GetFlussTopicStats400 | GetFlussTopicStats404 | GetFlussTopicStats405 | GetFlussTopicStats500
+
+
+export function useGetFlussTopicStats<TData = Awaited<ReturnType<typeof getFlussTopicStats>>, TError = GetFlussTopicStats400 | GetFlussTopicStats404 | GetFlussTopicStats405 | GetFlussTopicStats500>(
+ params: GetFlussTopicStatsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussTopicStats>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlussTopicStats>>,
+          TError,
+          Awaited<ReturnType<typeof getFlussTopicStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlussTopicStats<TData = Awaited<ReturnType<typeof getFlussTopicStats>>, TError = GetFlussTopicStats400 | GetFlussTopicStats404 | GetFlussTopicStats405 | GetFlussTopicStats500>(
+ params: GetFlussTopicStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussTopicStats>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlussTopicStats>>,
+          TError,
+          Awaited<ReturnType<typeof getFlussTopicStats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlussTopicStats<TData = Awaited<ReturnType<typeof getFlussTopicStats>>, TError = GetFlussTopicStats400 | GetFlussTopicStats404 | GetFlussTopicStats405 | GetFlussTopicStats500>(
+ params: GetFlussTopicStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussTopicStats>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 获取 Topic 统计
+ */
+
+export function useGetFlussTopicStats<TData = Awaited<ReturnType<typeof getFlussTopicStats>>, TError = GetFlussTopicStats400 | GetFlussTopicStats404 | GetFlussTopicStats405 | GetFlussTopicStats500>(
+ params: GetFlussTopicStatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlussTopicStats>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFlussTopicStatsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}

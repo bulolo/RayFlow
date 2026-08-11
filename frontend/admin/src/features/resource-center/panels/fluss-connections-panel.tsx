@@ -8,17 +8,18 @@ import {
   type FlussClusterResponse,
   type FlussTopicRequest,
   type FlussTopicResponse,
+  type FlussTopicStatsResponse,
   useCheckFlussCluster,
   useCreateFlussCluster,
   useCreateFlussTopic,
   useDeleteFlussCluster,
   useDeleteFlussTopic,
+  useGetFlussTopicStats,
   useListFlussClusters,
   useListFlussTopics,
   useUpdateFlussCluster,
   useUpdateFlussTopic,
 } from '@/shared/api';
-import { LARGE_PAGE_PARAMS } from '@/shared/api/pagination';
 import { Button, ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import { TablePagination } from '@/components/data-display/table-shell';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
@@ -37,8 +38,18 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
 export function FlussConnectionsPanel() {
+  const [managingCluster, setManagingCluster] = useState<FlussClusterResponse | null>(null);
+  const [topicPage, setTopicPage] = useState(1);
+  const [topicPageSize, setTopicPageSize] = useState(10);
   const clusters = useListFlussClusters(undefined, { query: { refetchOnMount: 'always' } });
-  const topics = useListFlussTopics(LARGE_PAGE_PARAMS, { query: { refetchOnMount: 'always' } });
+  const topics = useListFlussTopics(
+    { clusterId: managingCluster?.id, isPager: 1, page: topicPage, size: topicPageSize },
+    { query: { enabled: Boolean(managingCluster?.id), refetchOnMount: 'always' } },
+  );
+  const topicStats = useGetFlussTopicStats(
+    { clusterId: managingCluster?.id ?? 0 },
+    { query: { enabled: Boolean(managingCluster?.id), refetchOnMount: 'always' } },
+  );
   const createCluster = useCreateFlussCluster();
   const updateCluster = useUpdateFlussCluster();
   const deleteCluster = useDeleteFlussCluster();
@@ -51,9 +62,6 @@ export function FlussConnectionsPanel() {
   const [keyword, setKeyword] = useState('');
   const [clusterPage, setClusterPage] = useState(1);
   const [clusterPageSize, setClusterPageSize] = useState(10);
-  const [topicPage, setTopicPage] = useState(1);
-  const [topicPageSize, setTopicPageSize] = useState(10);
-  const [managingCluster, setManagingCluster] = useState<FlussClusterResponse | null>(null);
   const [clusterCreateOpen, setClusterCreateOpen] = useState(false);
   const [editingCluster, setEditingCluster] = useState<FlussClusterResponse | null>(null);
   const [pendingDeleteCluster, setPendingDeleteCluster] = useState<FlussClusterResponse | null>(null);
@@ -79,17 +87,9 @@ export function FlussConnectionsPanel() {
     () => filteredClusters.slice((currentClusterPage - 1) * clusterPageSize, currentClusterPage * clusterPageSize),
     [clusterPageSize, currentClusterPage, filteredClusters],
   );
-  const currentTopics = useMemo(
-    () => topicRows.filter((topic) => topic.clusterId === managingCluster?.id),
-    [managingCluster?.id, topicRows],
-  );
-  const topicTotal = currentTopics.length;
-  const topicPageCount = Math.max(1, Math.ceil(topicTotal / topicPageSize));
+  const topicTotal = topics.data?.pagination?.total ?? topicRows.length;
+  const topicPageCount = Math.max(1, topics.data?.pagination?.pages ?? Math.ceil(topicTotal / topicPageSize));
   const currentTopicPage = Math.min(topicPage, topicPageCount);
-  const paginatedTopics = useMemo(
-    () => currentTopics.slice((currentTopicPage - 1) * topicPageSize, currentTopicPage * topicPageSize),
-    [currentTopicPage, currentTopics, topicPageSize],
-  );
   const saving =
     createCluster.isPending ||
     updateCluster.isPending ||
@@ -98,9 +98,7 @@ export function FlussConnectionsPanel() {
     createTopic.isPending ||
     updateTopic.isPending ||
     deleteTopic.isPending;
-  const initialLoading =
-    (!clusters.data && (clusters.isLoading || clusters.isFetching)) ||
-    (!topics.data && (topics.isLoading || topics.isFetching));
+  const initialLoading = !clusters.data && (clusters.isLoading || clusters.isFetching);
   const autoCheckCluster = useCallback(async (cluster: FlussClusterResponse) => {
     if (!cluster.id) return;
     await checkCluster.mutateAsync({ id: cluster.id });
@@ -181,7 +179,7 @@ export function FlussConnectionsPanel() {
       if (managingCluster?.id === pendingDeleteCluster.id) {
         setManagingCluster(null);
       }
-      await Promise.all([clusters.refetch(), topics.refetch()]);
+      await clusters.refetch();
     } catch (error) {
       toast.error(getErrorMessage(error, '删除 Fluss 集群失败'));
     }
@@ -209,7 +207,7 @@ export function FlussConnectionsPanel() {
       toast.success(`Fluss Topic「${topicForm.topicName}」已创建`);
       setTopicCreateOpen(false);
       setTopicForm(emptyFlussTopicForm(managingCluster?.id ?? 0));
-      await topics.refetch();
+      await Promise.all([topics.refetch(), topicStats.refetch()]);
     } catch (error) {
       toast.error(getErrorMessage(error, '创建 Fluss Topic 失败'));
     }
@@ -222,7 +220,7 @@ export function FlussConnectionsPanel() {
       toast.success(`Fluss Topic「${topicForm.topicName}」已更新`);
       setEditingTopic(null);
       setTopicForm(emptyFlussTopicForm(managingCluster?.id ?? 0));
-      await topics.refetch();
+      await Promise.all([topics.refetch(), topicStats.refetch()]);
     } catch (error) {
       toast.error(getErrorMessage(error, '更新 Fluss Topic 失败'));
     }
@@ -234,7 +232,12 @@ export function FlussConnectionsPanel() {
       await deleteTopic.mutateAsync({ id: pendingDeleteTopic.id });
       toast.success(`Fluss Topic「${pendingDeleteTopic.topicName}」已删除`);
       setPendingDeleteTopic(null);
-      await topics.refetch();
+      if (topicRows.length === 1 && topicPage > 1) {
+        setTopicPage(topicPage - 1);
+        await topicStats.refetch();
+      } else {
+        await Promise.all([topics.refetch(), topicStats.refetch()]);
+      }
     } catch (error) {
       toast.error(getErrorMessage(error, '删除 Fluss Topic 失败'));
     }
@@ -374,7 +377,6 @@ export function FlussConnectionsPanel() {
       </div>
 
       <FlussManageModal
-        allRows={currentTopics}
         cluster={managingCluster}
         disabled={saving}
         onClose={() => setManagingCluster(null)}
@@ -386,12 +388,13 @@ export function FlussConnectionsPanel() {
           setTopicPage(1);
           setTopicPageSize(size);
         }}
-        onRefresh={() => void topics.refetch()}
+        onRefresh={() => void Promise.all([topics.refetch(), topicStats.refetch()])}
         page={currentTopicPage}
         pageCount={topicPageCount}
         pageSize={topicPageSize}
-        rows={paginatedTopics}
-        topicsFetching={topics.isFetching}
+        rows={topicRows}
+        stats={topicStats.data}
+        topicsFetching={topics.isFetching || topicStats.isFetching}
         topicsLoaded={Boolean(topics.data)}
         total={topicTotal}
       />
@@ -429,7 +432,6 @@ export function FlussConnectionsPanel() {
 }
 
 function FlussManageModal({
-  allRows,
   cluster,
   disabled,
   onClose,
@@ -443,11 +445,11 @@ function FlussManageModal({
   pageCount,
   pageSize,
   rows,
+  stats,
   topicsFetching,
   topicsLoaded,
   total,
 }: {
-  allRows: FlussTopicResponse[];
   cluster: FlussClusterResponse | null;
   disabled?: boolean;
   onClose: () => void;
@@ -461,6 +463,7 @@ function FlussManageModal({
   pageCount: number;
   pageSize: number;
   rows: FlussTopicResponse[];
+  stats?: FlussTopicStatsResponse;
   topicsFetching?: boolean;
   topicsLoaded?: boolean;
   total: number;
@@ -503,9 +506,9 @@ function FlussManageModal({
           <div className="grid min-w-0 gap-4 bg-slate-50 p-4">
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
               <FlussTopicStat label="Topics" value={String(total)} />
-              <FlussTopicStat label="Namespaces" value={String(new Set(allRows.map((topic) => topic.namespaceName).filter(Boolean)).size)} />
-              <FlussTopicStat label="Buckets" value={String(allRows.reduce((sum, topic) => sum + (topic.bucketCount ?? 0), 0))} />
-              <FlussTopicStat label="Replicas" value={String(allRows.reduce((sum, topic) => sum + (topic.replicationFactor ?? 0), 0))} />
+              <FlussTopicStat label="Namespaces" value={String(stats?.namespaceCount ?? 0)} />
+              <FlussTopicStat label="Buckets" value={String(stats?.bucketCount ?? 0)} />
+              <FlussTopicStat label="Replicas" value={String(stats?.replicaCount ?? 0)} />
             </div>
             <div className="overflow-hidden border border-border-subtle bg-white">
               <div className="overflow-x-auto">

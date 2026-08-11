@@ -1,6 +1,7 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
@@ -23,6 +24,18 @@ public class FlinkJobTemplateService extends ServiceImpl<FlinkJobTemplateMapper,
     private static final Set<String> TEMPLATE_SORT_FIELDS = Set.of("id", "templateName", "templateCategory", "sortOrder", "updatedAt");
 
     private final TenantAccessService tenantAccessService;
+
+    public List<String> listCategories() {
+        return baseMapper.selectObjs(new LambdaQueryWrapper<FlinkJobTemplate>()
+                .select(FlinkJobTemplate::getTemplateCategory)
+                .isNotNull(FlinkJobTemplate::getTemplateCategory)
+                .ne(FlinkJobTemplate::getTemplateCategory, "")
+                .groupBy(FlinkJobTemplate::getTemplateCategory)
+                .orderByAsc(FlinkJobTemplate::getTemplateCategory))
+                .stream()
+                .map(String::valueOf)
+                .toList();
+    }
 
     public List<FlinkJobTemplate> listTemplates(String keyword, String category, Boolean activeOnly, String sort, String order) {
         return buildTemplateQuery(keyword, category, activeOnly, sort, order).list();

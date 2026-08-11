@@ -37,16 +37,17 @@ public class DebeziumConnectorController {
     @Operation(summary = "获取 Debezium 连接器列表", operationId = "listDebeziumConnectors")
     @GetMapping
     public R<PageResponse<DebeziumConnectorResponse>> list(
-            @RequestParam(name = "isPager", defaultValue = "0") int isPager,
+            @RequestParam(name = "isPager", defaultValue = "1") int isPager,
             @RequestParam(name = "page", defaultValue = "1") int page,
-            @RequestParam(name = "size", defaultValue = "10") int size) {
+            @RequestParam(name = "size", defaultValue = "10") int size,
+            @RequestParam(name = "keyword", required = false) String keyword) {
         PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
         if (!pagination.isPaged()) {
             return R.ok(PageResponse.fromList(
-                    debeziumConnectorService.listCurrentTenantConnectors(),
+                    debeziumConnectorService.listCurrentTenantConnectors(keyword),
                     DebeziumConnectorResponse::from));
         }
-        IPage<DebeziumConnector> connectors = debeziumConnectorService.pageCurrentTenantConnectors(pagination.toPage());
+        IPage<DebeziumConnector> connectors = debeziumConnectorService.pageCurrentTenantConnectors(pagination.toPage(), keyword);
         return R.ok(PageResponse.fromPage(connectors, DebeziumConnectorResponse::from));
     }
 

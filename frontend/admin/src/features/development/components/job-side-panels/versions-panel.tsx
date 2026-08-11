@@ -16,6 +16,7 @@ import {
   type FlinkJobVersionResponse,
   getFlinkJobVersion,
   useDeleteFlinkJobVersion,
+  useGetFlinkJobVersionImageBuild,
   useGetSystemDefaults,
   useListFlinkJobVersions,
   useRetryFlinkJobVersionImageBuild,
@@ -267,18 +268,25 @@ export function VersionsPanel({
   const deleteVersion = useDeleteFlinkJobVersion();
   const startVersion = useStartFlinkJobVersion();
   const rows = useMemo(() => versions.data ?? [], [versions.data]);
-  const liveImageLogVersion = imageLogDialog?.versionId
-    ? rows.find((version) => version.id === imageLogDialog.versionId)
-    : null;
-  const imageLogDialogView = liveImageLogVersion
+  const imageBuild = useGetFlinkJobVersionImageBuild(
+    job?.id ?? 0,
+    imageLogDialog?.versionId ?? 0,
+    {
+      query: {
+        enabled: Boolean(job?.id && imageLogDialog?.versionId),
+        refetchInterval: (query) => query.state.data?.imagePublishStatus === 'BUILDING' ? 2000 : false,
+      },
+    },
+  );
+  const imageLogDialogView = imageBuild.data
     ? {
       ...imageLogDialog,
-      digest: liveImageLogVersion.imageDigest,
-      imageUri: liveImageLogVersion.imageUri,
-      log: liveImageLogVersion.imagePublishLog || imageLogDialog?.log || '',
-      status: liveImageLogVersion.imagePublishStatus,
-      versionName: liveImageLogVersion.versionName,
-      versionNo: liveImageLogVersion.versionNo,
+      digest: imageBuild.data.imageDigest,
+      imageUri: imageBuild.data.imageUri,
+      log: imageBuild.data.imagePublishLog || imageLogDialog?.log || '',
+      status: imageBuild.data.imagePublishStatus,
+      versionName: imageBuild.data.versionName,
+      versionNo: imageBuild.data.versionNo,
     }
     : imageLogDialog;
   const versionRetention = systemDefaults.data?.jobVersionRetention ?? 5;
@@ -618,7 +626,7 @@ export function VersionsPanel({
                     {startVersion.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                     {version.currentRunning ? '运行中' : '运行'}
                   </Button>
-                  {version.imagePublishLog ? (
+                  {version.imageBuildTaskId || version.imagePublishStatus || version.imageUri ? (
                     <Button
                       type="button"
                       size="sm"
@@ -628,7 +636,7 @@ export function VersionsPanel({
                       onClick={() => setImageLogDialog({
                         digest: version.imageDigest,
                         imageUri: version.imageUri,
-                        log: version.imagePublishLog || '',
+                        log: '',
                         status: version.imagePublishStatus,
                         versionId: version.id,
                         versionName: version.versionName,

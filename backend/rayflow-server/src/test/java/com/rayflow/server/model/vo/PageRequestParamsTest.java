@@ -27,4 +27,11 @@ class PageRequestParamsTest {
         assertThat(params.page()).isEqualTo(3);
         assertThat(params.size()).isEqualTo(20);
     }
+
+    @Test
+    void shouldClampExcessivePageSize() {
+        PageRequestParams params = PageRequestParams.of(1, 1, 10_000);
+
+        assertThat(params.size()).isEqualTo(PageRequestParams.MAX_PAGE_SIZE);
+    }
 }

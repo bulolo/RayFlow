@@ -8,10 +8,10 @@ import {
   type FlinkJobTemplateResponse,
   useCreateFlinkJobTemplate,
   useDeleteFlinkJobTemplate,
+  useListFlinkJobTemplateCategories,
   useListFlinkJobTemplates,
   useUpdateFlinkJobTemplate,
 } from '@/shared/api';
-import { LARGE_PAGE_PARAMS } from '@/shared/api/pagination';
 import { Badge, Button, ConfirmModal, Field, SelectField, SectionCard, SectionHeader, SqlCodeEditor } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { getErrorMessage } from '@/lib/error-message';
@@ -68,19 +68,15 @@ export function PlatformJobTemplates() {
     sort: 'sortOrder',
     order: 'asc',
   });
-  const categoryTemplates = useListFlinkJobTemplates({
-    ...LARGE_PAGE_PARAMS,
-    sort: 'templateCategory',
-    order: 'asc',
-  });
+  const categoryTemplates = useListFlinkJobTemplateCategories();
   const createTemplate = useCreateFlinkJobTemplate();
   const updateTemplate = useUpdateFlinkJobTemplate();
   const deleteTemplate = useDeleteFlinkJobTemplate();
 
   const rows = useMemo(() => templates.data?.list ?? [], [templates.data?.list]);
   const categories = useMemo(
-    () => Array.from(new Set((categoryTemplates.data?.list ?? []).map((item) => item.templateCategory).filter((value): value is string => Boolean(value)))),
-    [categoryTemplates.data?.list],
+    () => categoryTemplates.data ?? [],
+    [categoryTemplates.data],
   );
   const total = templates.data?.pagination?.total ?? rows.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));

@@ -934,17 +934,18 @@ export interface StarRocksDeploymentJobResponse {
   updatedAt?: string;
 }
 
-export interface Pagination {
-  isPager?: number;
-  page?: number;
-  size?: number;
-  total?: number;
-  pages?: number;
+export interface Failure {
+  id?: number;
+  name?: string;
+  message?: string;
 }
 
-export interface PageResponseStarRocksDeploymentJobResponse {
-  list?: StarRocksDeploymentJobResponse[];
-  pagination?: Pagination;
+export interface BatchOperationResponse {
+  processed?: number;
+  succeeded?: number;
+  failed?: number;
+  failuresTruncated?: boolean;
+  failures?: Failure[];
 }
 
 export interface StarRocksSqlQueryRequest {
@@ -1361,16 +1362,6 @@ export interface CdcCheckResult {
   checkedAt?: string;
 }
 
-export interface PageResponseDebeziumCdcJobResponse {
-  list?: DebeziumCdcJobResponse[];
-  pagination?: Pagination;
-}
-
-export interface PageResponseCdcCheckResult {
-  list?: CdcCheckResult[];
-  pagination?: Pagination;
-}
-
 export interface ChangePasswordRequest {
   currentPassword: string;
   /**
@@ -1402,6 +1393,14 @@ export interface LoginResponse {
   user?: UserProfile;
 }
 
+export interface Pagination {
+  isPager?: number;
+  page?: number;
+  size?: number;
+  total?: number;
+  pages?: number;
+}
+
 export interface PageResponseVariableResponse {
   list?: VariableResponse[];
   pagination?: Pagination;
@@ -1427,6 +1426,11 @@ export interface PageResponseTenantUserResponse {
 
 export interface PageResponseTenantResponse {
   list?: TenantResponse[];
+  pagination?: Pagination;
+}
+
+export interface PageResponseStarRocksDeploymentJobResponse {
+  list?: StarRocksDeploymentJobResponse[];
   pagination?: Pagination;
 }
 
@@ -1896,6 +1900,13 @@ export interface PageResponseFlussTopicResponse {
   pagination?: Pagination;
 }
 
+export interface FlussTopicStatsResponse {
+  topicCount?: number;
+  namespaceCount?: number;
+  bucketCount?: number;
+  replicaCount?: number;
+}
+
 export interface FlussClusterResponse {
   id?: number;
   clusterName?: string;
@@ -1975,6 +1986,17 @@ export interface FlinkJobVersionDetailResponse {
   creatorName?: string;
   createdAt?: string;
   snapshot?: FlinkJobResponse;
+}
+
+export interface FlinkJobVersionImageBuildResponse {
+  versionId?: number;
+  versionNo?: number;
+  versionName?: string;
+  imageUri?: string;
+  imageDigest?: string;
+  imagePublishStatus?: string;
+  imagePublishLog?: string;
+  imageBuildTaskId?: string;
 }
 
 export interface FlinkSavepointRecordResponse {
@@ -2090,10 +2112,17 @@ export interface FlinkJobSummaryResponse {
   jobGroup?: string;
   jobType?: string;
   runtimeMode?: string;
+  submitType?: string;
+  parallelism?: number;
   clusterId?: number;
   status?: string;
   publishStatus?: string;
+  flinkJobId?: string;
+  description?: string;
+  jobTags?: string;
   latestVersionName?: string;
+  latestVersionImagePublishStatus?: string;
+  createdAt?: string;
   updatedAt?: string;
 }
 
@@ -2122,6 +2151,11 @@ export interface PageResponseFlinkJobTemplateResponse {
 
 export interface PageResponseFlinkJarResourceResponse {
   list?: FlinkJarResourceResponse[];
+  pagination?: Pagination;
+}
+
+export interface PageResponseDebeziumCdcJobResponse {
+  list?: DebeziumCdcJobResponse[];
   pagination?: Pagination;
 }
 
@@ -2155,6 +2189,8 @@ export interface DebeziumRemoteConnectorResponse {
   type?: string;
   state?: string;
   workerId?: string;
+  associatedJobId?: number;
+  associatedJobName?: string;
   tasks?: Task[];
 }
 
@@ -2755,6 +2791,8 @@ export type ListStarRocksDeploymentJobsParams = {
 isPager?: number;
 page?: number;
 size?: number;
+keyword?: string;
+group?: string;
 };
 
 export type ListStarRocksDeploymentJobs400 = { [key: string]: unknown };
@@ -3057,6 +3095,11 @@ export type TestModelProviderConfig500 = { [key: string]: unknown };
 
 export type ListKafkaTopicsParams = {
 clusterId: number;
+isPager?: number;
+page?: number;
+size?: number;
+keyword?: string;
+cleanupPolicy?: string;
 };
 
 export type ListKafkaTopics400 = { [key: string]: unknown };
@@ -3542,6 +3585,7 @@ export type ListDebeziumConnectorsParams = {
 isPager?: number;
 page?: number;
 size?: number;
+keyword?: string;
 };
 
 export type ListDebeziumConnectors400 = { [key: string]: unknown };
@@ -4003,6 +4047,10 @@ export type ListNotificationRecords500 = { [key: string]: unknown };
 
 export type ListKafkaConsumersParams = {
 clusterId: number;
+isPager?: number;
+page?: number;
+size?: number;
+keyword?: string;
 };
 
 export type ListKafkaConsumers400 = { [key: string]: unknown };
@@ -4032,6 +4080,18 @@ export type GetHealth404 = { [key: string]: unknown };
 export type GetHealth405 = { [key: string]: unknown };
 
 export type GetHealth500 = { [key: string]: unknown };
+
+export type GetFlussTopicStatsParams = {
+clusterId: number;
+};
+
+export type GetFlussTopicStats400 = { [key: string]: unknown };
+
+export type GetFlussTopicStats404 = { [key: string]: unknown };
+
+export type GetFlussTopicStats405 = { [key: string]: unknown };
+
+export type GetFlussTopicStats500 = { [key: string]: unknown };
 
 export type GetFlinkRuntimeOverview400 = { [key: string]: unknown };
 
@@ -4066,6 +4126,14 @@ export type DeleteFlinkJobVersion404 = { [key: string]: unknown };
 export type DeleteFlinkJobVersion405 = { [key: string]: unknown };
 
 export type DeleteFlinkJobVersion500 = { [key: string]: unknown };
+
+export type GetFlinkJobVersionImageBuild400 = { [key: string]: unknown };
+
+export type GetFlinkJobVersionImageBuild404 = { [key: string]: unknown };
+
+export type GetFlinkJobVersionImageBuild405 = { [key: string]: unknown };
+
+export type GetFlinkJobVersionImageBuild500 = { [key: string]: unknown };
 
 export type ListFlinkSavepoints400 = { [key: string]: unknown };
 
@@ -4123,6 +4191,14 @@ export type ListFlinkJobSummaries404 = { [key: string]: unknown };
 export type ListFlinkJobSummaries405 = { [key: string]: unknown };
 
 export type ListFlinkJobSummaries500 = { [key: string]: unknown };
+
+export type ListFlinkJobTemplateCategories400 = { [key: string]: unknown };
+
+export type ListFlinkJobTemplateCategories404 = { [key: string]: unknown };
+
+export type ListFlinkJobTemplateCategories405 = { [key: string]: unknown };
+
+export type ListFlinkJobTemplateCategories500 = { [key: string]: unknown };
 
 export type ListDebeziumRemoteConnectors400 = { [key: string]: unknown };
 

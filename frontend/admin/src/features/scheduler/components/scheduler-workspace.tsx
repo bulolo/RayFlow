@@ -4,13 +4,14 @@ import { Tooltip } from '@/components/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, ChevronDown, Clock, History, Play, RefreshCw, Rocket, Save, Terminal, X } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui';
 import { FloatingMenu } from '@/components/ui/floating-menu';
 import {
   getListSchedulerWorkflowsQueryKey,
   getSchedulerWorkflowDefinition,
+  listFlinkJobSummaries,
   listSchedulerExecutionLogs,
   listSchedulerExecutions,
   listSchedulerNodeExecutions,
@@ -36,6 +37,8 @@ import type { Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/
 import { formatBackendUtcDuration } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error-message';
 import type { SchedulerRunRequest } from '@/shared/api';
+import { collectAllPages } from '@/shared/api/pagination';
+import { getStoredTenantSlug } from '@/shared/tenant/storage';
 import { draftFingerprint, formatExecutionLogs, formatSchedulerTime } from '@/features/scheduler/lib/runtime';
 
 const MODE_PARAM = 'mode';
@@ -51,19 +54,20 @@ export function SchedulerWorkspace() {
   const queryClient = useQueryClient();
   const channelsQuery = useListNotificationChannels();
   const channelsList = channelsQuery.data?.list ?? [];
+  const tenantSlug = getStoredTenantSlug();
   const [jobKeyword, setJobKeyword] = useState('');
-  const [debouncedJobKeyword, setDebouncedJobKeyword] = useState('');
   const [nodeJobKeyword, setNodeJobKeyword] = useState('');
   const [debouncedNodeJobKeyword, setDebouncedNodeJobKeyword] = useState('');
-  const flinkJobsQuery = useListFlinkJobs({
-    isPager: 1,
-    page: 1,
-    size: 100,
-    keyword: debouncedJobKeyword.trim() || undefined,
+  const flinkJobsQuery = useQuery({
+    queryKey: ['scheduler-job-summaries', tenantSlug],
+    queryFn: () => collectAllPages(
+      (page, size) => listFlinkJobSummaries({ page, size }),
+      (job) => job.id,
+    ),
   });
   const atomicJobs = useMemo(
-    () => (flinkJobsQuery.data?.list ?? []).map(toAtomicJob).filter((job): job is NonNullable<typeof job> => Boolean(job)),
-    [flinkJobsQuery.data?.list],
+    () => (flinkJobsQuery.data ?? []).map(toAtomicJob).filter((job): job is NonNullable<typeof job> => Boolean(job)),
+    [flinkJobsQuery.data],
   );
   const atomicJobById = useMemo(() => new Map(atomicJobs.map((job) => [job.id, job])), [atomicJobs]);
   const updateDefinitionMutation = useUpdateSchedulerWorkflowDefinition();
@@ -79,15 +83,6 @@ export function SchedulerWorkspace() {
   const loadingDesignerWorkflowIdRef = useRef<number | null>(null);
   const loadedDesignerWorkflowIdRef = useRef<number | null>(null);
   const runMenuTriggerRef = useRef<HTMLElement | null>(null);
-
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedJobKeyword(jobKeyword);
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [jobKeyword]);
-
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedNodeJobKeyword(nodeJobKeyword);
@@ -135,13 +130,19 @@ export function SchedulerWorkspace() {
     keyword: debouncedNodeJobKeyword.trim() || undefined,
   }, {
     query: {
-      enabled: nodeConfigModalOpen,
+      enabled: nodeConfigModalOpen && Boolean(debouncedNodeJobKeyword.trim()),
     },
   });
   const nodeAtomicJobs = useMemo(
     () => (nodeFlinkJobsQuery.data?.list ?? []).map(toAtomicJob).filter((job): job is NonNullable<typeof job> => Boolean(job)),
     [nodeFlinkJobsQuery.data?.list],
   );
+  const nodeModalJobs = useMemo(() => {
+    if (!nodeJobKeyword.trim()) return atomicJobs;
+    const selectedJob = atomicJobs.find((job) => job.id === nodeToConfig?.flinkJobId);
+    if (!selectedJob || nodeAtomicJobs.some((job) => job.id === selectedJob.id)) return nodeAtomicJobs;
+    return [selectedJob, ...nodeAtomicJobs];
+  }, [atomicJobs, nodeAtomicJobs, nodeJobKeyword, nodeToConfig?.flinkJobId]);
   const {
     closeExecutionLogs,
     executionDetailsError,
@@ -837,7 +838,7 @@ export function SchedulerWorkspace() {
       />
 
       <NodeConfigModal
-        atomicJobs={nodeConfigModalOpen && (nodeFlinkJobsQuery.data || nodeJobKeyword) ? nodeAtomicJobs : atomicJobs}
+        atomicJobs={nodeModalJobs}
         jobKeyword={nodeJobKeyword}
         jobsLoading={nodeFlinkJobsQuery.isFetching}
         open={nodeConfigModalOpen}

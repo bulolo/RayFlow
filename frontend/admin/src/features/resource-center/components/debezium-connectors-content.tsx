@@ -12,7 +12,6 @@ import { ResourceActionButton } from '@/features/resource-center/components/reso
 import {
   deployableConnectors,
   deploymentsForConnector,
-  findAssociatedJob,
   uninstallableDeploymentsForConnector,
 } from '@/features/resource-center/lib/debezium-connectors';
 import {
@@ -549,14 +548,14 @@ function InfoTile({ label, value }: { label: string; value?: string }) {
   );
 }
 
-function AssociatedJobBadge({ job }: { job?: DebeziumCdcJob }) {
-  if (!job) {
+function AssociatedJobBadge({ jobName }: { jobName?: string }) {
+  if (!jobName) {
     return <span className="inline-flex w-fit rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-bold text-slate-500">外部任务</span>;
   }
   return (
     <span className="min-w-0">
       <span className="inline-flex max-w-full rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">
-        <span className="truncate">{job.jobName}</span>
+        <span className="truncate">{jobName}</span>
       </span>
     </span>
   );
@@ -686,6 +685,7 @@ export function DebeziumCdcJobFormModal({
 }
 
 export function DeployCdcJobModal({
+  connectorKeyword,
   connectors,
   disabled,
   job,
@@ -693,11 +693,13 @@ export function DeployCdcJobModal({
   offsetStorageTopic,
   onClose,
   onConnectorChange,
+  onConnectorKeywordChange,
   onModeChange,
   onOffsetStorageTopicChange,
   onSubmit,
   selectedConnectorId,
 }: {
+  connectorKeyword: string;
   connectors: DebeziumConnector[];
   disabled?: boolean;
   job: DebeziumCdcJob | null;
@@ -705,6 +707,7 @@ export function DeployCdcJobModal({
   offsetStorageTopic: string;
   onClose: () => void;
   onConnectorChange: (value: string) => void;
+  onConnectorKeywordChange: (value: string) => void;
   onModeChange: (value: 'normal' | 'recovery' | 'initial' | 'reset-initial') => void;
   onOffsetStorageTopicChange: (value: string) => void;
   onSubmit: () => void;
@@ -724,6 +727,12 @@ export function DeployCdcJobModal({
       title={`部署作业${job?.jobName ? `：${job.jobName}` : ''}`}
     >
       <div className="grid gap-4">
+        <Field
+          label="搜索 Debezium 连接器"
+          value={connectorKeyword}
+          onChange={(event) => onConnectorKeywordChange(event.target.value)}
+          placeholder="输入连接器名称或地址"
+        />
         <SelectField
           label="目标 Debezium 连接器"
           value={selectedConnectorId}
@@ -938,7 +947,6 @@ export function RemoteConnectorsModal({
   jobSortOrder,
   jobTotal,
   deploymentStatusFilter,
-  jobs,
   loading,
   onAction,
   onClose,
@@ -983,7 +991,6 @@ export function RemoteConnectorsModal({
   jobSortOrder: SortOrder;
   jobTotal: number;
   deploymentStatusFilter: DebeziumDeploymentStatusFilter;
-  jobs: DebeziumCdcJob[];
   loading?: boolean;
   onAction: (action: 'pause' | 'resume' | 'restart' | 'delete', name?: string) => void;
   onClose: () => void;
@@ -1096,12 +1103,11 @@ export function RemoteConnectorsModal({
               {!loading && !error && data.length ? (
                 <div className="grid gap-2">
                   {data.map((item) => {
-                    const associatedJob = findAssociatedJob(connector?.id, item.name, jobs);
                     return (
                       <RemoteConnectorCard
                         key={item.name ?? item.connectorClass}
                         actionDisabled={actionDisabled}
-                        associatedJob={associatedJob}
+                        associatedJobName={item.associatedJobName}
                         item={item}
                         onAction={onAction}
                         onRestartTask={onRestartTask}
@@ -1120,13 +1126,13 @@ export function RemoteConnectorsModal({
 
 function RemoteConnectorCard({
   actionDisabled,
-  associatedJob,
+  associatedJobName,
   item,
   onAction,
   onRestartTask,
 }: {
   actionDisabled?: boolean;
-  associatedJob?: DebeziumCdcJob;
+  associatedJobName?: string;
   item: DebeziumRemoteConnector;
   onAction: (action: 'pause' | 'resume' | 'restart' | 'delete', name?: string) => void;
   onRestartTask: (name: string | undefined, taskId: number | undefined) => void;
@@ -1156,7 +1162,7 @@ function RemoteConnectorCard({
         <div className="rounded-lg border border-border-subtle bg-slate-50 px-3 py-2">
           <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">关联作业</div>
           <div className="mt-1">
-            <AssociatedJobBadge job={associatedJob} />
+            <AssociatedJobBadge jobName={associatedJobName} />
           </div>
         </div>
         <div className="rounded-lg border border-border-subtle bg-slate-50 px-3 py-2">

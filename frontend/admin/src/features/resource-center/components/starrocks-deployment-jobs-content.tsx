@@ -3,10 +3,11 @@
 import { Tooltip } from '@/components/ui';
 import { useMemo, useState } from 'react';
 import { ListTree, Pencil, RefreshCw, Rocket, Search, Trash2, Unplug } from 'lucide-react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { type StarRocksConnectionResponse } from '@/shared/api';
 import { Badge, Button, ConfirmModal, Field, Modal, Textarea } from '@/components/ui';
 import { ColumnFilterHeader } from '@/components/data-display/table-column-controls';
+import { TablePagination } from '@/components/data-display/table-shell';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import {
   createStarRocksDeploymentJob,
@@ -14,6 +15,9 @@ import {
   deployStarRocksDeploymentJob,
   dropStarRocksDeploymentJob,
   emptyDeploymentJobForm,
+  listStarRocksDeploymentGroups,
+  listStarRocksDeploymentJobs,
+  starRocksDeploymentJobsQueryKey,
   syncAllStarRocksDeploymentJobStatus,
   syncStarRocksDeploymentJobStatus,
   updateStarRocksDeploymentJob,
@@ -35,17 +39,9 @@ import { toast } from 'sonner';
 
 export function StarRocksDeploymentJobsPanel({
   connections,
-  jobsFetching,
-  jobsLoading,
-  onJobsRefetch,
-  rows,
   selectedConnection,
 }: {
   connections: StarRocksConnectionResponse[];
-  jobsFetching?: boolean;
-  jobsLoading?: boolean;
-  onJobsRefetch: () => Promise<unknown>;
-  rows: StarRocksDeploymentJob[];
   selectedConnection?: StarRocksConnectionResponse | null;
 }) {
   const createJob = useMutation({ mutationFn: createStarRocksDeploymentJob });
@@ -57,6 +53,25 @@ export function StarRocksDeploymentJobsPanel({
   const dropJob = useMutation({ mutationFn: dropStarRocksDeploymentJob });
   const [keyword, setKeyword] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const jobListParams = useMemo(() => ({
+    isPager: 1,
+    page,
+    size: pageSize,
+    keyword: keyword.trim() || undefined,
+    group: groupFilter === 'all' ? undefined : groupFilter,
+  }), [groupFilter, keyword, page, pageSize]);
+  const jobs = useQuery({
+    queryKey: starRocksDeploymentJobsQueryKey(jobListParams),
+    queryFn: () => listStarRocksDeploymentJobs(jobListParams),
+    refetchOnMount: 'always',
+  });
+  const groupOptions = useQuery({ queryKey: ['starrocks-deployment-job-groups'], queryFn: listStarRocksDeploymentGroups });
+  const rows = jobs.data?.list ?? [];
+  const total = jobs.data?.pagination?.total ?? rows.length;
+  const pageCount = Math.max(1, jobs.data?.pagination?.pages ?? Math.ceil(total / pageSize));
+  const currentPage = Math.min(page, pageCount);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingJob, setEditingJob] = useState<StarRocksDeploymentJob | null>(null);
   const [pendingDeployJob, setPendingDeployJob] = useState<StarRocksDeploymentJob | null>(null);
@@ -66,19 +81,15 @@ export function StarRocksDeploymentJobsPanel({
   const [selectedConnectionId, setSelectedConnectionId] = useState('');
   const [form, setForm] = useState<StarRocksDeploymentJobForm>(emptyDeploymentJobForm);
   const saving = createJob.isPending || updateJob.isPending || deleteJob.isPending || deployJob.isPending || syncJob.isPending || syncAllJobs.isPending || dropJob.isPending;
-  const groups = useMemo(() => Array.from(new Set(rows.map((row) => row.groupName).filter((group): group is string => Boolean(group)))).sort(), [rows]);
+  const groups = groupOptions.data ?? [];
   const contextConnectionId = selectedConnection?.id;
-  const filteredRows = useMemo(() => {
-    const normalizedKeyword = keyword.trim().toLowerCase();
-    return rows.filter((row) => {
-      const matchesGroup = groupFilter === 'all' || row.groupName === groupFilter;
-      const matchesKeyword = !normalizedKeyword || [row.jobName, row.groupName, row.objectType, row.databaseName, row.description, row.sqlContent]
-        .join(' ')
-        .toLowerCase()
-        .includes(normalizedKeyword);
-      return matchesGroup && matchesKeyword;
-    });
-  }, [groupFilter, keyword, rows]);
+  const jobsFetching = jobs.isFetching;
+  const jobsLoading = jobs.isLoading;
+  const onJobsRefetch = jobs.refetch;
+
+  function refetchJobsAndGroups() {
+    return Promise.all([jobs.refetch(), groupOptions.refetch()]);
+  }
 
   function resetForm() {
     setForm(emptyDeploymentJobForm);
@@ -127,7 +138,7 @@ export function StarRocksDeploymentJobsPanel({
       toast.success(`StarRocks 部署作业「${form.jobName}」已添加`);
       setCreateOpen(false);
       resetForm();
-      await onJobsRefetch();
+      await refetchJobsAndGroups();
     } catch (error) {
       toast.error(getErrorMessage(error, '添加 StarRocks 部署作业失败'));
     }
@@ -140,7 +151,7 @@ export function StarRocksDeploymentJobsPanel({
       toast.success(`StarRocks 部署作业「${form.jobName}」已更新`);
       setEditingJob(null);
       resetForm();
-      await onJobsRefetch();
+      await refetchJobsAndGroups();
     } catch (error) {
       toast.error(getErrorMessage(error, '更新 StarRocks 部署作业失败'));
     }
@@ -152,7 +163,12 @@ export function StarRocksDeploymentJobsPanel({
       await deleteJob.mutateAsync(pendingDeleteJob.id);
       toast.success(`StarRocks 部署作业「${pendingDeleteJob.jobName ?? ''}」已删除`);
       setPendingDeleteJob(null);
-      await onJobsRefetch();
+      if (rows.length === 1 && page > 1) {
+        setPage(page - 1);
+        await groupOptions.refetch();
+      } else {
+        await refetchJobsAndGroups();
+      }
     } catch (error) {
       toast.error(getErrorMessage(error, '删除 StarRocks 部署作业失败'));
     }
@@ -196,9 +212,13 @@ export function StarRocksDeploymentJobsPanel({
 
   async function handleSyncAllJobDeploymentStatus() {
     try {
-      await syncAllJobs.mutateAsync();
+      const result = await syncAllJobs.mutateAsync();
       await onJobsRefetch();
-      toast.success('全部 StarRocks 部署作业状态已同步');
+      if (result.failed) {
+        toast.warning(`StarRocks 状态同步完成：成功 ${result.succeeded ?? 0}，失败 ${result.failed}`);
+      } else {
+        toast.success(`全部 StarRocks 部署作业状态已同步，共 ${result.succeeded ?? 0} 个`);
+      }
     } catch (error) {
       await onJobsRefetch();
       toast.error(getErrorMessage(error, '一键同步 StarRocks 部署状态失败'));
@@ -231,7 +251,10 @@ export function StarRocksDeploymentJobsPanel({
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
+            onChange={(event) => {
+              setKeyword(event.target.value);
+              setPage(1);
+            }}
             placeholder="搜索作业名称、分组、SQL"
             className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
@@ -251,7 +274,10 @@ export function StarRocksDeploymentJobsPanel({
             <ColumnFilterHeader
               activeValue={groupFilter}
               label="分组"
-              onChange={setGroupFilter}
+              onChange={(value) => {
+                setGroupFilter(value);
+                setPage(1);
+              }}
               options={[
                 { key: 'all', label: '全部' },
                 ...groups.map((group) => ({ key: group, label: group })),
@@ -266,7 +292,7 @@ export function StarRocksDeploymentJobsPanel({
           </div>
           {jobsLoading ? (
             <div className="px-5 py-12 text-center text-sm font-medium text-slate-400">正在加载 StarRocks 部署作业...</div>
-          ) : filteredRows.length ? filteredRows.map((row) => {
+          ) : rows.length ? rows.map((row) => {
             const deployments = contextConnectionId ? starRocksDeploymentsForConnection(row, contextConnectionId) : (row.deployments ?? []);
             const hasDeployableConnection = deployableStarRocksConnections(row, connections).length > 0;
             const hasActiveDeployment = contextConnectionId
@@ -301,6 +327,20 @@ export function StarRocksDeploymentJobsPanel({
           )}
         </div>
       </div>
+      <TablePagination
+        disabled={jobsFetching || saving}
+        end={Math.min(currentPage * pageSize, total)}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPage(1);
+          setPageSize(size);
+        }}
+        page={currentPage}
+        pageCount={pageCount}
+        pageSize={pageSize}
+        start={total === 0 ? 0 : (currentPage - 1) * pageSize + 1}
+        total={total}
+      />
       <StarRocksDeploymentJobModal disabled={saving} form={form} onFormChange={setForm} onOpenChange={setCreateOpen} onSubmit={handleCreate} open={createOpen} submitLabel="添加" title="添加 StarRocks 部署作业" />
       <StarRocksDeploymentJobModal disabled={saving} form={form} onFormChange={setForm} onOpenChange={(open) => { if (!open) setEditingJob(null); }} onSubmit={handleUpdate} open={Boolean(editingJob)} submitLabel="保存" title={`编辑 ${editingJob?.jobName ?? ''}`} />
       <StarRocksDeployModal connections={deployableStarRocksConnections(pendingDeployJob, connections)} disabled={saving} job={pendingDeployJob} onClose={() => setPendingDeployJob(null)} onConnectionChange={setSelectedConnectionId} onSubmit={handleDeploy} selectedConnectionId={selectedConnectionId} />

@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BatchOperationResponse,
   CdcCheckResult,
   CheckAllDebeziumCdcJobSourceTableCdc400,
   CheckAllDebeziumCdcJobSourceTableCdc404,
@@ -60,7 +61,6 @@ import type {
   ListDebeziumCdcJobs405,
   ListDebeziumCdcJobs500,
   ListDebeziumCdcJobsParams,
-  PageResponseCdcCheckResult,
   PageResponseDebeziumCdcJobResponse,
   ResetDebeziumCdcJobDeployment200,
   ResetDebeziumCdcJobDeployment400,
@@ -917,9 +917,9 @@ export const useCheckDebeziumCdcJobSourceTableCdc = <TError = CheckDebeziumCdcJo
 /**
  * @summary 同步全部 Debezium CDC 作业部署状态
  */
-export const syncAllDebeziumCdcJobDeploymentStatus = async ( options?: RequestInit): Promise<PageResponseDebeziumCdcJobResponse> => {
+export const syncAllDebeziumCdcJobDeploymentStatus = async ( options?: RequestInit): Promise<BatchOperationResponse> => {
 
-  return customFetch<PageResponseDebeziumCdcJobResponse>(getSyncAllDebeziumCdcJobDeploymentStatusUrl(),
+  return customFetch<BatchOperationResponse>(getSyncAllDebeziumCdcJobDeploymentStatusUrl(),
   {
     ...options,
     method: 'POST'
@@ -987,9 +987,9 @@ export const useSyncAllDebeziumCdcJobDeploymentStatus = <TError = SyncAllDebeziu
 /**
  * @summary 批量检测 Debezium CDC 作业源表 CDC 状态
  */
-export const checkAllDebeziumCdcJobSourceTableCdc = async ( options?: RequestInit): Promise<PageResponseCdcCheckResult> => {
+export const checkAllDebeziumCdcJobSourceTableCdc = async ( options?: RequestInit): Promise<BatchOperationResponse> => {
 
-  return customFetch<PageResponseCdcCheckResult>(getCheckAllDebeziumCdcJobSourceTableCdcUrl(),
+  return customFetch<BatchOperationResponse>(getCheckAllDebeziumCdcJobSourceTableCdcUrl(),
   {
     ...options,
     method: 'POST'

@@ -14,6 +14,8 @@ public class DebeziumRemoteConnectorResponse {
     private String type;
     private String state;
     private String workerId;
+    private Long associatedJobId;
+    private String associatedJobName;
     private List<Task> tasks;
 
     @Data

@@ -247,17 +247,16 @@ public class SchedulerWorkflowDefinitionService {
             return Map.of();
         }
         Map<Long, FlinkJob> jobsById = flinkJobMapper.selectList(new LambdaQueryWrapper<FlinkJob>()
+                        .select(FlinkJob::getId, FlinkJob::getJobName, FlinkJob::getPublishStatus,
+                                FlinkJob::getSubmitType, FlinkJob::getExecutionMode)
                         .in(FlinkJob::getId, jobIds)
                         .eq(FlinkJob::getTenantId, tenantId))
                 .stream()
                 .collect(Collectors.toMap(FlinkJob::getId, Function.identity()));
-        Map<Long, FlinkJobVersion> latestVersionsByJobId = flinkJobVersionMapper.selectList(new LambdaQueryWrapper<FlinkJobVersion>()
-                        .in(FlinkJobVersion::getJobId, jobIds)
-                        .eq(FlinkJobVersion::getTenantId, tenantId)
-                        .orderByDesc(FlinkJobVersion::getVersionNo)
-                        .orderByDesc(FlinkJobVersion::getId))
+        Map<Long, FlinkJobVersion> latestVersionsByJobId = flinkJobVersionMapper
+                .selectLatestSummaries(tenantId, jobIds)
                 .stream()
-                .collect(Collectors.toMap(FlinkJobVersion::getJobId, Function.identity(), (first, ignored) -> first));
+                .collect(Collectors.toMap(FlinkJobVersion::getJobId, Function.identity()));
         return jobsById.values().stream()
                 .collect(Collectors.toMap(
                         FlinkJob::getId,

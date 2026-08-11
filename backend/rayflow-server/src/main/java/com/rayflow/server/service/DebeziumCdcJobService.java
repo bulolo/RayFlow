@@ -18,6 +18,7 @@ import com.rayflow.server.model.entity.DebeziumConnector;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.response.resource.DebeziumCdcJobResponse;
 import com.rayflow.server.model.response.resource.DebeziumRemoteConnectorResponse;
+import com.rayflow.server.model.response.resource.BatchOperationResponse;
 import com.rayflow.server.model.vo.SortRequestParams;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -57,6 +58,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, DebeziumCdcJob> {
 
+    private static final int BATCH_SIZE = 100;
+
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(8);
     private static final Set<String> JOB_SORT_FIELDS = Set.of("jobName", "updatedAt", "id");
 
@@ -69,8 +72,15 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
             .connectTimeout(Duration.ofSeconds(3))
             .build();
 
-    public List<DebeziumCdcJobResponse> listCurrentTenantJobs(String keyword, String status, Long connectorId, String deploymentStatus, String sort, String order) {
-        List<DebeziumCdcJob> jobs = list(buildTenantJobQuery(keyword, status, connectorId, deploymentStatus, sort, order));
+    public List<DebeziumCdcJobResponse> listCurrentTenantJobs(
+            String keyword,
+            String status,
+            Long connectorId,
+            String deploymentStatus,
+            String sort,
+            String order) {
+        List<DebeziumCdcJob> jobs = list(buildTenantJobQuery(
+                keyword, status, connectorId, deploymentStatus, sort, order));
         Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> deploymentsByJobId = loadDeployments(jobs);
         return jobs.stream()
                 .map(job -> toResponse(job, deploymentsByJobId))
@@ -216,21 +226,42 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
         return getResponse(id);
     }
 
-    public List<DebeziumCdcJobResponse> syncAllDeploymentStatus() {
-        List<DebeziumCdcJob> jobs = list(buildTenantJobQuery());
+    public BatchOperationResponse syncAllDeploymentStatus() {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
         List<DebeziumConnector> connectors = debeziumConnectorService.listCurrentTenantConnectors();
         RemoteConnectorScan scan = scanRemoteConnectors(connectors);
-        for (DebeziumCdcJob job : jobs) {
-            syncDeploymentStatus(job, connectors, scan);
+        BatchOperationAccumulator result = new BatchOperationAccumulator();
+        long lastId = 0;
+        while (true) {
+            List<DebeziumCdcJob> jobs = baseMapper.selectList(new LambdaQueryWrapper<DebeziumCdcJob>()
+                    .select(DebeziumCdcJob::getId, DebeziumCdcJob::getJobName)
+                    .eq(DebeziumCdcJob::getTenantId, tenantId)
+                    .gt(DebeziumCdcJob::getId, lastId)
+                    .orderByAsc(DebeziumCdcJob::getId)
+                    .last("LIMIT " + BATCH_SIZE));
+            if (jobs.isEmpty()) {
+                break;
+            }
+            for (DebeziumCdcJob job : jobs) {
+                try {
+                    syncDeploymentStatus(job, connectors, scan);
+                    result.recordSuccess();
+                } catch (Exception e) {
+                    log.warn("Failed to sync Debezium deployment status in batch: jobId={}", job.getId(), e);
+                    result.recordFailure(job.getId(), job.getJobName(), e.getMessage());
+                }
+            }
+            lastId = jobs.get(jobs.size() - 1).getId();
         }
-        Map<Long, List<DebeziumCdcJobResponse.DebeziumDeployment>> deploymentsByJobId = loadDeployments(jobs);
-        return jobs.stream()
-                .map(job -> toResponse(job, deploymentsByJobId))
-                .toList();
+        return result.toResponse();
     }
 
     public DebeziumCdcJobResponse.CdcCheckResult checkSourceTableCdc(Long id) {
         DebeziumCdcJob job = getRequired(id);
+        return checkSourceTableCdc(job);
+    }
+
+    private DebeziumCdcJobResponse.CdcCheckResult checkSourceTableCdc(DebeziumCdcJob job) {
         DebeziumCdcSourceTableCheckService.CheckResult result = cdcSourceTableCheckService.check(job.getConnectorClass(), job.getConfig());
         job.setCdcStatus(result.status());
         try {
@@ -240,7 +271,13 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
             job.setCdcStatus("error");
         }
         job.setCdcCheckedAt(LocalDateTime.now());
-        updateById(job);
+        lambdaUpdate()
+                .eq(DebeziumCdcJob::getId, job.getId())
+                .eq(DebeziumCdcJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .set(DebeziumCdcJob::getCdcStatus, job.getCdcStatus())
+                .set(DebeziumCdcJob::getCdcDetail, job.getCdcDetail())
+                .set(DebeziumCdcJob::getCdcCheckedAt, job.getCdcCheckedAt())
+                .update();
         return DebeziumCdcJobResponse.CdcCheckResult.builder()
                 .jobId(job.getId())
                 .jobName(job.getJobName())
@@ -250,11 +287,35 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
                 .build();
     }
 
-    public List<DebeziumCdcJobResponse.CdcCheckResult> checkAllSourceTableCdc() {
-        return list(buildTenantJobQuery()).stream()
-                .map(job -> checkSourceTableCdc(job.getId()))
-                .toList();
+    public BatchOperationResponse checkAllSourceTableCdc() {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        BatchOperationAccumulator result = new BatchOperationAccumulator();
+        long lastId = 0;
+        while (true) {
+            List<DebeziumCdcJob> jobs = baseMapper.selectList(new LambdaQueryWrapper<DebeziumCdcJob>()
+                    .select(DebeziumCdcJob::getId, DebeziumCdcJob::getJobName,
+                            DebeziumCdcJob::getConnectorClass, DebeziumCdcJob::getConfig)
+                    .eq(DebeziumCdcJob::getTenantId, tenantId)
+                    .gt(DebeziumCdcJob::getId, lastId)
+                    .orderByAsc(DebeziumCdcJob::getId)
+                    .last("LIMIT " + BATCH_SIZE));
+            if (jobs.isEmpty()) {
+                break;
+            }
+            for (DebeziumCdcJob job : jobs) {
+                try {
+                    checkSourceTableCdc(job);
+                    result.recordSuccess();
+                } catch (Exception e) {
+                    log.warn("Failed to check Debezium source CDC in batch: jobId={}", job.getId(), e);
+                    result.recordFailure(job.getId(), job.getJobName(), e.getMessage());
+                }
+            }
+            lastId = jobs.get(jobs.size() - 1).getId();
+        }
+        return result.toResponse();
     }
+
 
     private RemoteConnectorScan scanRemoteConnectors(List<DebeziumConnector> connectors) {
         Map<Long, List<DebeziumRemoteConnectorResponse>> remoteConnectorsByConnectorId = new java.util.HashMap<>();
@@ -264,7 +325,7 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
                 continue;
             }
             try {
-                remoteConnectorsByConnectorId.put(connector.getId(), debeziumConnectorService.listRemoteConnectors(connector.getId()));
+                remoteConnectorsByConnectorId.put(connector.getId(), debeziumConnectorService.listRemoteConnectorStatuses(connector));
             } catch (Exception e) {
                 log.warn("Failed to scan Debezium Connect remote connectors: connectorId={}", connector.getId(), e);
                 failedConnectorErrors.put(connector.getId(), e.getMessage());
@@ -301,10 +362,6 @@ public class DebeziumCdcJobService extends ServiceImpl<DebeziumCdcJobMapper, Deb
     private record RemoteConnectorScan(
             Map<Long, List<DebeziumRemoteConnectorResponse>> remoteConnectorsByConnectorId,
             Map<Long, String> failedConnectorErrors) {
-    }
-
-    private LambdaQueryWrapper<DebeziumCdcJob> buildTenantJobQuery() {
-        return buildTenantJobQuery(null, null, null, null, "jobName", "asc");
     }
 
     private LambdaQueryWrapper<DebeziumCdcJob> buildTenantJobQuery(String keyword, String status, Long connectorId, String deploymentStatus, String sort, String order) {

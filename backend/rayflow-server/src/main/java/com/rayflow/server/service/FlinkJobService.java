@@ -71,8 +71,10 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     public IPage<FlinkJob> pageJobSummaries(Page<FlinkJob> page) {
         IPage<FlinkJob> result = lambdaQuery()
                 .select(FlinkJob::getId, FlinkJob::getJobName, FlinkJob::getJobGroup,
-                        FlinkJob::getJobType, FlinkJob::getRuntimeMode, FlinkJob::getClusterId,
-                        FlinkJob::getStatus, FlinkJob::getPublishStatus, FlinkJob::getUpdatedAt)
+                        FlinkJob::getJobType, FlinkJob::getRuntimeMode, FlinkJob::getSubmitType,
+                        FlinkJob::getParallelism, FlinkJob::getClusterId, FlinkJob::getStatus,
+                        FlinkJob::getPublishStatus, FlinkJob::getFlinkJobId, FlinkJob::getDescription,
+                        FlinkJob::getJobTags, FlinkJob::getCreatedAt, FlinkJob::getUpdatedAt)
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
                 .orderByAsc(FlinkJob::getJobName)
                 .orderByAsc(FlinkJob::getId)
@@ -96,22 +98,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 .page(page);
         enrichJobList(result.getRecords());
         return result;
-    }
-
-    public List<FlinkJob> listJobs(
-            String keyword,
-            String jobName,
-            String jobTags,
-            String status,
-            String k8sStatus,
-            String jobType,
-            String runtimeMode,
-            String sort,
-            String order) {
-        List<FlinkJob> jobs = buildJobQuery(keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order)
-                .list();
-        enrichJobList(jobs);
-        return jobs;
     }
 
     private void enrichJobList(List<FlinkJob> jobs) {
@@ -147,13 +133,11 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         if (jobIds.isEmpty()) {
             return;
         }
-        Map<Long, FlinkJobVersion> latestVersionByJobId = flinkJobVersionMapper.selectList(
-                        new LambdaQueryWrapper<FlinkJobVersion>()
-                                .in(FlinkJobVersion::getJobId, jobIds)
-                                .orderByDesc(FlinkJobVersion::getVersionNo)
-                                .orderByDesc(FlinkJobVersion::getId))
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        Map<Long, FlinkJobVersion> latestVersionByJobId = flinkJobVersionMapper
+                .selectLatestSummaries(tenantId, jobIds)
                 .stream()
-                .collect(Collectors.toMap(FlinkJobVersion::getJobId, Function.identity(), (first, ignored) -> first));
+                .collect(Collectors.toMap(FlinkJobVersion::getJobId, Function.identity()));
         jobs.forEach(job -> {
             FlinkJobVersion version = latestVersionByJobId.get(job.getId());
             if (version == null) {
@@ -431,6 +415,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         assertNotReferencedByScheduler(job);
         cleanupK8sResources(job);
         List<FlinkJobVersion> versions = flinkJobVersionMapper.selectList(new LambdaQueryWrapper<FlinkJobVersion>()
+                .select(FlinkJobVersion::getImageUri, FlinkJobVersion::getImageDigest)
                 .eq(FlinkJobVersion::getJobId, job.getId())
                 .eq(FlinkJobVersion::getTenantId, job.getTenantId()));
         Long jobTenantId = job.getTenantId();

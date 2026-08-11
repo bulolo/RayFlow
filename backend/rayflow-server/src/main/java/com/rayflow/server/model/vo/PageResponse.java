@@ -60,6 +60,14 @@ public final class PageResponse<T> {
         );
     }
 
+    public static <T> PageResponse<T> fromSlice(List<T> records, long page, long size, long total) {
+        long safePage = Math.max(page, 1);
+        long safeSize = Math.max(size, 1);
+        long safeTotal = Math.max(total, 0);
+        long pages = safeTotal == 0 ? 0 : (long) Math.ceil((double) safeTotal / safeSize);
+        return new PageResponse<>(records, new Pagination(1, safePage, safeSize, safeTotal, pages));
+    }
+
     public static <S, T> PageResponse<T> fromList(List<S> list, Function<S, T> mapper) {
         return fromList(list.stream().map(mapper).toList());
     }

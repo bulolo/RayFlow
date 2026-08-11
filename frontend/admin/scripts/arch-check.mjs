@@ -101,11 +101,11 @@ function checkLayerBoundaries() {
   return violations;
 }
 
-function checkUnpagedFeatureQueries() {
+function checkUnboundedFeatureQueries() {
   const violations = [];
   for (const file of sourceFiles.filter((sourceFile) => sourceFile.startsWith(featureRoot))) {
     const content = fs.readFileSync(file, 'utf8');
-    if (/isPager\s*:\s*0/.test(content)) {
+    if (/isPager\s*:\s*0|size\s*:\s*500|LARGE_PAGE_PARAMS/.test(content)) {
       violations.push(path.relative(projectRoot, file));
     }
   }
@@ -201,7 +201,7 @@ function checkNativeTitleAttributes() {
 
 const boundaryViolations = checkFeatureBoundaries();
 const layerBoundaryViolations = checkLayerBoundaries();
-const unpagedFeatureViolations = checkUnpagedFeatureQueries();
+const unpagedFeatureViolations = checkUnboundedFeatureQueries();
 const cycles = findCycles(buildDependencyGraph());
 const clientDirectiveViolations = checkClientDirectives();
 const nativeTitleViolations = checkNativeTitleAttributes();
@@ -215,7 +215,7 @@ if (layerBoundaryViolations.length) {
 
 if (unpagedFeatureViolations.length) {
   failed = true;
-  console.error('Feature queries must use backend pagination instead of isPager: 0:');
+  console.error('Feature queries must use backend pagination or collectAllPages instead of unbounded/fixed-500 requests:');
   for (const violation of unpagedFeatureViolations) console.error(`- ${violation}`);
 }
 

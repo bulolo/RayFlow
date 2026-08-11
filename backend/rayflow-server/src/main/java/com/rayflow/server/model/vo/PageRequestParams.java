@@ -9,6 +9,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
  */
 public final class PageRequestParams {
 
+    public static final long MAX_PAGE_SIZE = 500;
+
     private final int isPager;
     private final long page;
     private final long size;
@@ -16,7 +18,7 @@ public final class PageRequestParams {
     private PageRequestParams(int isPager, long page, long size) {
         this.isPager = isPager == 1 ? 1 : 0;
         this.page = Math.max(page, 1);
-        this.size = Math.max(size, 1);
+        this.size = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
     }
 
     public static PageRequestParams of(int isPager, long page, long size) {

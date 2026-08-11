@@ -8,11 +8,11 @@ import {
   deleteDebeziumConnector as deleteDebeziumConnectorSdk,
   deleteDebeziumRemoteConnector,
   deployDebeziumCdcJob,
-  getListDebeziumCdcJobsQueryKey,
   getListDebeziumConnectorsQueryKey,
+  getListDebeziumCdcJobsQueryKey,
   listDebeziumCdcJobs,
   type ListDebeziumCdcJobsParams,
-  LARGE_PAGE_PARAMS,
+  type ListDebeziumConnectorsParams,
   type Pagination,
   listDebeziumConnectors as listDebeziumConnectorsSdk,
   listDebeziumRemoteConnectors as listDebeziumRemoteConnectorsSdk,
@@ -39,7 +39,6 @@ import type {
   DebeziumConnectorFormState,
 } from '@/features/resource-center/lib/resource-center-forms';
 
-const debeziumListParams = LARGE_PAGE_PARAMS;
 type DebeziumListResponse<T> = { list?: T[]; pagination?: Pagination };
 export type DebeziumJobListParams = Omit<ListDebeziumCdcJobsParams, 'sort' | 'order'> & {
   status?: 'ACTIVE' | 'INACTIVE';
@@ -49,11 +48,11 @@ export type DebeziumJobListParams = Omit<ListDebeziumCdcJobsParams, 'sort' | 'or
   order?: 'asc' | 'desc';
 };
 
-export const debeziumConnectorQueryKey = getListDebeziumConnectorsQueryKey(debeziumListParams);
+export const debeziumConnectorQueryKey = (params: ListDebeziumConnectorsParams) => getListDebeziumConnectorsQueryKey(params);
 export const debeziumJobQueryKey = (params: DebeziumJobListParams) => getListDebeziumCdcJobsQueryKey(params);
 
-export async function listDebeziumConnectors(): Promise<DebeziumListResponse<DebeziumConnector>> {
-  const response = await listDebeziumConnectorsSdk(debeziumListParams);
+export async function listDebeziumConnectors(params: ListDebeziumConnectorsParams): Promise<DebeziumListResponse<DebeziumConnector>> {
+  const response = await listDebeziumConnectorsSdk(params);
   return { ...response, list: response.list as DebeziumConnector[] | undefined };
 }
 
@@ -102,18 +101,16 @@ export async function syncDebeziumJobDeploymentStatus(jobId: number): Promise<De
   return syncDebeziumCdcJobDeploymentStatus(jobId) as Promise<DebeziumCdcJob>;
 }
 
-export async function syncAllDebeziumJobDeploymentStatus(): Promise<DebeziumListResponse<DebeziumCdcJob>> {
-  const response = await syncAllDebeziumCdcJobDeploymentStatus();
-  return { ...response, list: response.list as DebeziumCdcJob[] | undefined };
+export function syncAllDebeziumJobDeploymentStatus() {
+  return syncAllDebeziumCdcJobDeploymentStatus();
 }
 
 export function checkDebeziumJobSourceTableCdc(jobId: number): Promise<DebeziumCdcCheckResult> {
   return checkDebeziumCdcJobSourceTableCdc(jobId) as Promise<DebeziumCdcCheckResult>;
 }
 
-export async function checkAllDebeziumJobSourceTableCdc(): Promise<DebeziumListResponse<DebeziumCdcCheckResult>> {
-  const response = await checkAllDebeziumCdcJobSourceTableCdc();
-  return { ...response, list: (response.list ?? []) as DebeziumCdcCheckResult[] };
+export function checkAllDebeziumJobSourceTableCdc() {
+  return checkAllDebeziumCdcJobSourceTableCdc();
 }
 
 export function uninstallDebeziumJobDeployment({ jobId, connectorId }: { jobId: number; connectorId: number }) {

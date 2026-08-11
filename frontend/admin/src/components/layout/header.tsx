@@ -60,7 +60,7 @@ const GITHUB_REPOSITORY_URL = 'https://github.com/bulolo/RayFlow';
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
 const NOTIFICATION_LIST_SIZE = 20;
 const IN_APP_NOTIFICATION_CHANNEL_TYPE = 'inapp';
-const NOTIFICATION_LIST_PARAMS = { isPager: 0, size: NOTIFICATION_LIST_SIZE, channelType: IN_APP_NOTIFICATION_CHANNEL_TYPE };
+const NOTIFICATION_LIST_PARAMS = { isPager: 1, page: 1, size: NOTIFICATION_LIST_SIZE, channelType: IN_APP_NOTIFICATION_CHANNEL_TYPE };
 const NOTIFICATIONS_QUERY_KEY = getListNotificationRecordsQueryKey(NOTIFICATION_LIST_PARAMS);
 
 function HeaderSkeletonBlock({ className }: { className: string }) {
@@ -109,7 +109,7 @@ function buildNotificationPage(
     ...current,
     list,
     pagination: current?.pagination ?? {
-      isPager: 0,
+      isPager: 1,
       page: 1,
       size: NOTIFICATION_LIST_SIZE,
       total: list.length,

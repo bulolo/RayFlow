@@ -17,8 +17,6 @@ import { Button, Tooltip } from '@/components/ui';
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
 import { StarRocksSqlCommandPanel } from '@/features/resource-center/components/starrocks-operation-ui';
 import { StarRocksObjectOperationsPanel } from '@/features/resource-center/components/starrocks-object-operations';
-import { activeStarRocksDeploymentsForConnection } from '@/features/resource-center/lib/starrocks-deployment-jobs';
-import type { StarRocksDeploymentJob } from '@/features/resource-center/types/starrocks-deployment-jobs';
 import { buildStarRocksQuickCommands, buildStarRocksRefreshHistorySql, buildStarRocksRefreshTaskNameSql, extractStarRocksTaskNames, objectTypeLabel, sortStarRocksPartitionRows } from '@/features/resource-center/lib/starrocks-browser-utils';
 import { getErrorMessage } from '@/lib/error-message';
 import { StarRocksDeploymentJobsPanel } from '@/features/resource-center/components/starrocks-deployment-jobs-content';
@@ -55,20 +53,12 @@ function StarRocksCompactTabButton({
 
 export function StarRocksBrowserSection({
   connection,
-  deploymentJobsFetching,
-  deploymentJobsLoading,
-  deploymentRows,
   mode,
   onModeChange,
-  onDeploymentJobsRefetch,
 }: {
   connection?: StarRocksConnectionResponse;
-  deploymentJobsFetching?: boolean;
-  deploymentJobsLoading?: boolean;
-  deploymentRows: StarRocksDeploymentJob[];
   mode: 'browser' | 'jobs' | 'sql';
   onModeChange: (mode: 'browser' | 'jobs' | 'sql') => void;
-  onDeploymentJobsRefetch: () => Promise<unknown>;
 }) {
   const connectionId = connection?.id ?? 0;
   const [selectedCatalog, setSelectedCatalog] = useState<string | null>(null);
@@ -283,7 +273,6 @@ export function StarRocksBrowserSection({
     }
   }
 
-  const deployedJobCount = deploymentRows.filter((job) => activeStarRocksDeploymentsForConnection(job, connection?.id).length > 0).length;
   const rightPanelContext = mode === 'browser'
     ? (resolvedCatalog && resolvedDatabase && resolvedObject ? `${resolvedCatalog}.${resolvedDatabase}.${resolvedObject}` : '请选择左侧对象')
     : mode === 'sql'
@@ -463,7 +452,7 @@ export function StarRocksBrowserSection({
               <StarRocksCompactTabButton
                 active={mode === 'jobs'}
                 icon={<Rocket className="h-3.5 w-3.5" />}
-                label={`部署作业 ${deployedJobCount}/${deploymentRows.length}`}
+                label="部署作业"
                 onClick={() => onModeChange('jobs')}
               />
             </div>
@@ -486,10 +475,6 @@ export function StarRocksBrowserSection({
             <div className="min-h-0 overflow-auto bg-white">
               <StarRocksDeploymentJobsPanel
                 connections={connection ? [connection] : []}
-                jobsFetching={deploymentJobsFetching}
-                jobsLoading={deploymentJobsLoading}
-                onJobsRefetch={onDeploymentJobsRefetch}
-                rows={deploymentRows}
                 selectedConnection={connection}
               />
             </div>

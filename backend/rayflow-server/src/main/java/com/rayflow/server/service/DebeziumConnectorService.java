@@ -8,8 +8,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
+import com.rayflow.server.mapper.DebeziumCdcJobMapper;
 import com.rayflow.server.mapper.DebeziumCdcJobDeploymentMapper;
 import com.rayflow.server.mapper.DebeziumConnectorMapper;
+import com.rayflow.server.model.entity.DebeziumCdcJob;
 import com.rayflow.server.model.entity.DebeziumCdcJobDeployment;
 import com.rayflow.server.model.entity.DebeziumConnector;
 import com.rayflow.server.model.enums.ResourceStatus;
@@ -30,6 +32,8 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -39,6 +43,7 @@ public class DebeziumConnectorService extends ServiceImpl<DebeziumConnectorMappe
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
 
     private final TenantAccessService tenantAccessService;
+    private final DebeziumCdcJobMapper jobMapper;
     private final DebeziumCdcJobDeploymentMapper deploymentMapper;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -46,11 +51,15 @@ public class DebeziumConnectorService extends ServiceImpl<DebeziumConnectorMappe
             .build();
 
     public List<DebeziumConnector> listCurrentTenantConnectors() {
-        return buildTenantConnectorQuery().list();
+        return buildTenantConnectorQuery(null).list();
     }
 
-    public IPage<DebeziumConnector> pageCurrentTenantConnectors(Page<DebeziumConnector> page) {
-        return buildTenantConnectorQuery().page(page);
+    public List<DebeziumConnector> listCurrentTenantConnectors(String keyword) {
+        return buildTenantConnectorQuery(keyword).list();
+    }
+
+    public IPage<DebeziumConnector> pageCurrentTenantConnectors(Page<DebeziumConnector> page, String keyword) {
+        return buildTenantConnectorQuery(keyword).page(page);
     }
 
     public DebeziumConnector getRequired(Long id) {
@@ -97,6 +106,10 @@ public class DebeziumConnectorService extends ServiceImpl<DebeziumConnectorMappe
 
     public List<DebeziumRemoteConnectorResponse> listRemoteConnectors(Long id) {
         DebeziumConnector connector = getRequired(id);
+        return enrichAssociatedJobs(connector, listRemoteConnectorStatuses(connector));
+    }
+
+    List<DebeziumRemoteConnectorResponse> listRemoteConnectorStatuses(DebeziumConnector connector) {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(resolveConnectUri(connector, "/connectors?expand=status&expand=info"))
@@ -116,6 +129,47 @@ public class DebeziumConnectorService extends ServiceImpl<DebeziumConnectorMappe
                     connector.getId(), connector.getConnectorName(), e);
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "读取 Debezium Connect 任务失败：" + e.getMessage());
         }
+    }
+
+    private List<DebeziumRemoteConnectorResponse> enrichAssociatedJobs(
+            DebeziumConnector connector,
+            List<DebeziumRemoteConnectorResponse> remoteConnectors) {
+        if (remoteConnectors.isEmpty()) {
+            return remoteConnectors;
+        }
+        Map<String, DebeziumCdcJobDeployment> deploymentsByRemoteName = deploymentMapper.selectList(
+                        new LambdaQueryWrapper<DebeziumCdcJobDeployment>()
+                                .select(DebeziumCdcJobDeployment::getJobId, DebeziumCdcJobDeployment::getRemoteName,
+                                        DebeziumCdcJobDeployment::getUpdatedAt)
+                                .eq(DebeziumCdcJobDeployment::getTenantId, connector.getTenantId())
+                                .eq(DebeziumCdcJobDeployment::getConnectorId, connector.getId())
+                                .isNotNull(DebeziumCdcJobDeployment::getRemoteName)
+                                .orderByDesc(DebeziumCdcJobDeployment::getUpdatedAt))
+                .stream()
+                .collect(Collectors.toMap(
+                        DebeziumCdcJobDeployment::getRemoteName,
+                        Function.identity(),
+                        (latest, ignored) -> latest));
+        List<Long> associatedJobIds = deploymentsByRemoteName.values().stream()
+                .map(DebeziumCdcJobDeployment::getJobId)
+                .distinct()
+                .toList();
+        Map<Long, String> jobNamesById = associatedJobIds.isEmpty()
+                ? Map.of()
+                : jobMapper.selectList(new LambdaQueryWrapper<DebeziumCdcJob>()
+                                .select(DebeziumCdcJob::getId, DebeziumCdcJob::getJobName)
+                                .eq(DebeziumCdcJob::getTenantId, connector.getTenantId())
+                                .in(DebeziumCdcJob::getId, associatedJobIds))
+                        .stream()
+                        .collect(Collectors.toMap(DebeziumCdcJob::getId, DebeziumCdcJob::getJobName));
+        remoteConnectors.forEach(remote -> {
+            DebeziumCdcJobDeployment deployment = deploymentsByRemoteName.get(remote.getName());
+            if (deployment != null) {
+                remote.setAssociatedJobId(deployment.getJobId());
+                remote.setAssociatedJobName(jobNamesById.get(deployment.getJobId()));
+            }
+        });
+        return remoteConnectors;
     }
 
     public boolean pauseRemoteConnector(Long id, String connectorName) {
@@ -145,9 +199,20 @@ public class DebeziumConnectorService extends ServiceImpl<DebeziumConnectorMappe
         return requestRemoteConnectorAction(id, connectorName, "/tasks/" + taskId + "/restart", "POST");
     }
 
-    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<DebeziumConnector> buildTenantConnectorQuery() {
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<DebeziumConnector> buildTenantConnectorQuery(String keyword) {
+        String normalizedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
         return lambdaQuery()
                 .eq(DebeziumConnector::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .and(StringUtils.hasText(normalizedKeyword), query -> query
+                        .like(DebeziumConnector::getConnectorName, normalizedKeyword)
+                        .or()
+                        .like(DebeziumConnector::getConnectUrl, normalizedKeyword)
+                        .or()
+                        .like(DebeziumConnector::getDescription, normalizedKeyword)
+                        .or()
+                        .like(DebeziumConnector::getConnectionStatus, normalizedKeyword)
+                        .or()
+                        .like(DebeziumConnector::getStatus, normalizedKeyword))
                 .orderByDesc(DebeziumConnector::getId);
     }
 

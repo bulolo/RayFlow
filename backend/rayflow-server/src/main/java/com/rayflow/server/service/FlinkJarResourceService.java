@@ -501,6 +501,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
     private void assertNotReferenced(FlinkJarResource resource) {
         List<FlinkJob> jobs = flinkJobMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers
                 .lambdaQuery(FlinkJob.class)
+                .select(FlinkJob::getId, FlinkJob::getJobName, FlinkJob::getDependencyRefs, FlinkJob::getJarUri)
                 .eq(SCOPE_TENANT.equals(resource.getResourceScope()), FlinkJob::getTenantId, resource.getTenantId()));
         for (FlinkJob job : jobs) {
             if (parseDependencyRefs(job.getDependencyRefs()).contains(resource.getId())
@@ -510,6 +511,7 @@ public class FlinkJarResourceService extends ServiceImpl<FlinkJarResourceMapper,
         }
         List<FlinkJobVersion> versions = flinkJobVersionMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers
                 .lambdaQuery(FlinkJobVersion.class)
+                .select(FlinkJobVersion::getJobId, FlinkJobVersion::getVersionName, FlinkJobVersion::getSnapshotJson)
                 .eq(FlinkJobVersion::getTenantId, resource.getTenantId()));
         for (FlinkJobVersion version : versions) {
             if (snapshotReferencesResource(version.getSnapshotJson(), resource, objectMapper)) {

@@ -9,6 +9,8 @@ import com.rayflow.server.model.response.resource.KafkaConsumerGroupResponse;
 import com.rayflow.server.model.response.resource.KafkaTopicConfigResponse;
 import com.rayflow.server.model.response.resource.KafkaTopicPartitionResponse;
 import com.rayflow.server.model.response.resource.KafkaTopicResponse;
+import com.rayflow.server.model.vo.PageRequestParams;
+import com.rayflow.server.model.vo.PageResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.CommonClientConfigs;
@@ -33,6 +35,7 @@ import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.config.ConfigResource;
 import org.apache.kafka.common.config.SaslConfigs;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -68,7 +71,11 @@ public class KafkaAdminService {
         }
     }
 
-    public List<KafkaTopicResponse> listTopics(Long clusterId) {
+    public PageResponse<KafkaTopicResponse> listTopics(
+            Long clusterId,
+            PageRequestParams pagination,
+            String keyword,
+            String cleanupPolicy) {
         KafkaCluster cluster = kafkaClusterService.getRequired(clusterId);
         try (AdminClient admin = createAdminClient(cluster)) {
             Map<String, Boolean> topicNames = admin.listTopics(new ListTopicsOptions().listInternal(true))
@@ -79,15 +86,26 @@ public class KafkaAdminService {
                     .collect(LinkedHashMap::new, (map, entry) -> map.put(entry.getKey(), entry.getValue().isInternal()), LinkedHashMap::putAll);
             if (topicNames.isEmpty()) {
                 kafkaClusterService.updateConnectionStatus(clusterId, true);
-                return List.of();
+                return emptyPage(pagination);
             }
-            DescribeTopicsResult describeResult = admin.describeTopics(topicNames.keySet());
-            Map<String, TopicDescription> descriptions = describeResult.allTopicNames().get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
             Map<ConfigResource, Config> configs = admin.describeConfigs(topicNames.keySet().stream()
                             .map(name -> new ConfigResource(ConfigResource.Type.TOPIC, name))
                             .toList())
                     .all()
                     .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            String normalizedKeyword = normalize(keyword);
+            String normalizedPolicy = normalize(cleanupPolicy);
+            List<String> filteredNames = topicNames.keySet().stream()
+                    .filter(name -> matchesTopic(name, configs, normalizedKeyword, normalizedPolicy))
+                    .sorted()
+                    .toList();
+            List<String> selectedNames = pageSlice(filteredNames, pagination);
+            if (selectedNames.isEmpty()) {
+                kafkaClusterService.updateConnectionStatus(clusterId, true);
+                return pageResponse(List.of(), pagination, filteredNames.size());
+            }
+            DescribeTopicsResult describeResult = admin.describeTopics(selectedNames);
+            Map<String, TopicDescription> descriptions = describeResult.allTopicNames().get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
             Map<String, TopicSegmentStats> topicSegmentStats = loadTopicSegmentStats(admin);
             Map<TopicPartition, PartitionOffsetStats> partitionOffsetStats = loadTopicPartitionOffsets(admin, descriptions);
             kafkaClusterService.updateConnectionStatus(clusterId, true);
@@ -115,7 +133,7 @@ public class KafkaAdminService {
                         .build());
             }
             topics.sort(Comparator.comparing(KafkaTopicResponse::getTopicName));
-            return topics;
+            return pageResponse(topics, pagination, filteredNames.size());
         } catch (Exception e) {
             kafkaClusterService.updateConnectionStatus(clusterId, false);
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "读取 Kafka Topic 列表失败：" + rootMessage(e));
@@ -170,7 +188,10 @@ public class KafkaAdminService {
         }
     }
 
-    public List<KafkaConsumerGroupResponse> listConsumerGroups(Long clusterId) {
+    public PageResponse<KafkaConsumerGroupResponse> listConsumerGroups(
+            Long clusterId,
+            PageRequestParams pagination,
+            String keyword) {
         KafkaCluster cluster = kafkaClusterService.getRequired(clusterId);
         try (AdminClient admin = createAdminClient(cluster)) {
             List<String> groupIds = admin.listConsumerGroups()
@@ -182,13 +203,18 @@ public class KafkaAdminService {
                     .toList();
             if (groupIds.isEmpty()) {
                 kafkaClusterService.updateConnectionStatus(clusterId, true);
-                return List.of();
+                return emptyPage(pagination);
             }
             Map<String, ConsumerGroupDescription> descriptions = admin.describeConsumerGroups(groupIds)
                     .all()
                     .get(DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            String normalizedKeyword = normalize(keyword);
+            List<String> filteredGroupIds = groupIds.stream()
+                    .filter(groupId -> matchesConsumer(groupId, descriptions.get(groupId), normalizedKeyword))
+                    .toList();
+            List<String> selectedGroupIds = pageSlice(filteredGroupIds, pagination);
             List<KafkaConsumerGroupResponse> groups = new ArrayList<>();
-            for (String groupId : groupIds) {
+            for (String groupId : selectedGroupIds) {
                 ConsumerGroupDescription description = descriptions.get(groupId);
                 Map<TopicPartition, OffsetAndMetadata> offsets = loadConsumerGroupOffsets(admin, groupId);
                 groups.add(KafkaConsumerGroupResponse.builder()
@@ -201,11 +227,66 @@ public class KafkaAdminService {
                         .build());
             }
             kafkaClusterService.updateConnectionStatus(clusterId, true);
-            return groups;
+            return pageResponse(groups, pagination, filteredGroupIds.size());
         } catch (Exception e) {
             kafkaClusterService.updateConnectionStatus(clusterId, false);
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "读取 Kafka Consumer 列表失败：" + rootMessage(e));
         }
+    }
+
+    private boolean matchesTopic(
+            String topicName,
+            Map<ConfigResource, Config> configs,
+            String keyword,
+            String cleanupPolicy) {
+        Config config = configs.get(new ConfigResource(ConfigResource.Type.TOPIC, topicName));
+        Map<String, String> configMap = toConfigMap(config);
+        String policy = configMap.get("cleanup.policy");
+        if (StringUtils.hasText(cleanupPolicy) && !cleanupPolicy.equalsIgnoreCase(policy)) {
+            return false;
+        }
+        if (!StringUtils.hasText(keyword)) {
+            return true;
+        }
+        return String.join(" ", topicName, String.valueOf(policy), String.valueOf(configMap.get("retention.ms")))
+                .toLowerCase()
+                .contains(keyword);
+    }
+
+    private boolean matchesConsumer(String groupId, ConsumerGroupDescription description, String keyword) {
+        if (!StringUtils.hasText(keyword)) {
+            return true;
+        }
+        String state = description == null ? null : description.state().toString();
+        Integer coordinatorId = description == null || description.coordinator() == null
+                ? null
+                : description.coordinator().id();
+        return String.join(" ", groupId, String.valueOf(state), String.valueOf(coordinatorId))
+                .toLowerCase()
+                .contains(keyword);
+    }
+
+    private String normalize(String value) {
+        return StringUtils.hasText(value) ? value.trim().toLowerCase() : null;
+    }
+
+    private <T> List<T> pageSlice(List<T> values, PageRequestParams pagination) {
+        if (!pagination.isPaged()) {
+            return values;
+        }
+        long from = Math.min((pagination.page() - 1) * pagination.size(), values.size());
+        long to = Math.min(from + pagination.size(), values.size());
+        return values.subList(Math.toIntExact(from), Math.toIntExact(to));
+    }
+
+    private <T> PageResponse<T> pageResponse(List<T> records, PageRequestParams pagination, long total) {
+        return pagination.isPaged()
+                ? PageResponse.fromSlice(records, pagination.page(), pagination.size(), total)
+                : PageResponse.fromList(records);
+    }
+
+    private <T> PageResponse<T> emptyPage(PageRequestParams pagination) {
+        return pageResponse(List.of(), pagination, 0);
     }
 
     public void createTopic(KafkaTopicRequest request) {

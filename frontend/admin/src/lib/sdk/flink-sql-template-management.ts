@@ -41,6 +41,10 @@ import type {
   GetFlinkJobTemplate404,
   GetFlinkJobTemplate405,
   GetFlinkJobTemplate500,
+  ListFlinkJobTemplateCategories400,
+  ListFlinkJobTemplateCategories404,
+  ListFlinkJobTemplateCategories405,
+  ListFlinkJobTemplateCategories500,
   ListFlinkJobTemplates400,
   ListFlinkJobTemplates404,
   ListFlinkJobTemplates405,
@@ -495,3 +499,97 @@ export const useCreateFlinkJobTemplate = <TError = CreateFlinkJobTemplate400 | C
       > => {
       return useMutation(getCreateFlinkJobTemplateMutationOptions(options), queryClient);
     }
+    export const getListFlinkJobTemplateCategoriesUrl = () => {
+
+
+
+
+  return `/api/flink/job-templates/categories`
+}
+
+/**
+ * @summary 获取 Flink SQL 模板分类
+ */
+export const listFlinkJobTemplateCategories = async ( options?: RequestInit): Promise<string[]> => {
+
+  return customFetch<string[]>(getListFlinkJobTemplateCategoriesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFlinkJobTemplateCategoriesQueryKey = () => {
+    return [
+    `/api/flink/job-templates/categories`
+    ] as const;
+    }
+
+
+export const getListFlinkJobTemplateCategoriesQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>, TError = ListFlinkJobTemplateCategories400 | ListFlinkJobTemplateCategories404 | ListFlinkJobTemplateCategories405 | ListFlinkJobTemplateCategories500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFlinkJobTemplateCategoriesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>> = ({ signal }) => listFlinkJobTemplateCategories({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListFlinkJobTemplateCategoriesQueryResult = NonNullable<Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>>
+export type ListFlinkJobTemplateCategoriesQueryError = ListFlinkJobTemplateCategories400 | ListFlinkJobTemplateCategories404 | ListFlinkJobTemplateCategories405 | ListFlinkJobTemplateCategories500
+
+
+export function useListFlinkJobTemplateCategories<TData = Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>, TError = ListFlinkJobTemplateCategories400 | ListFlinkJobTemplateCategories404 | ListFlinkJobTemplateCategories405 | ListFlinkJobTemplateCategories500>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>,
+          TError,
+          Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListFlinkJobTemplateCategories<TData = Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>, TError = ListFlinkJobTemplateCategories400 | ListFlinkJobTemplateCategories404 | ListFlinkJobTemplateCategories405 | ListFlinkJobTemplateCategories500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>,
+          TError,
+          Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListFlinkJobTemplateCategories<TData = Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>, TError = ListFlinkJobTemplateCategories400 | ListFlinkJobTemplateCategories404 | ListFlinkJobTemplateCategories405 | ListFlinkJobTemplateCategories500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 获取 Flink SQL 模板分类
+ */
+
+export function useListFlinkJobTemplateCategories<TData = Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>, TError = ListFlinkJobTemplateCategories400 | ListFlinkJobTemplateCategories404 | ListFlinkJobTemplateCategories405 | ListFlinkJobTemplateCategories500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkJobTemplateCategories>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListFlinkJobTemplateCategoriesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}

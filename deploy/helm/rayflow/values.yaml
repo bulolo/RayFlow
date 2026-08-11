@@ -45,6 +45,11 @@ backend:
       cpu: "1500m"
       memory: 2Gi
   env: {}
+  javaToolOptions: "-Xms512m -Xmx1280m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/lib/rayflow/heapdumps -XX:+ExitOnOutOfMemoryError"
+  heapDump:
+    enabled: true
+    existingClaim: ""
+    mountPath: /var/lib/rayflow/heapdumps
   podAnnotations: {}
   nodeSelector: {}
   tolerations: []

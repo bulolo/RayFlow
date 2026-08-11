@@ -4,9 +4,8 @@ import { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
-  useListNotificationChannels,
 } from '@/shared/api';
-import { LARGE_PAGE_PARAMS } from '@/shared/api/pagination';
+import { useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
 import { TableEmpty, TablePagination, TableShell } from '@/components/data-display/table-shell';
 import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
 import { useAuthStore } from '@/stores/auth-store';
@@ -163,16 +162,16 @@ export function JobOpsView({
     }
   };
 
-  const channels = useListNotificationChannels(LARGE_PAGE_PARAMS, { query: { enabled: hasToken } });
+  const channels = useDevelopmentNotificationChannels(hasToken);
   const channelMap = useMemo(() => {
     const map = new Map<number, string>();
-    (channels.data?.list ?? []).forEach((channel) => {
+    (channels.data ?? []).forEach((channel) => {
       if (channel.id) {
         map.set(channel.id, channel.name ?? '');
       }
     });
     return map;
-  }, [channels.data?.list]);
+  }, [channels.data]);
   const selectedJobIdSet = useMemo(() => new Set(selectedJobIds), [selectedJobIds]);
   const selectableIds = useMemo(
     () => jobs.map((job) => job.id).filter((id): id is number => Boolean(id)),

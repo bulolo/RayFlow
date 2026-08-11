@@ -29,7 +29,8 @@ class SchedulerWorkflowDefinitionServiceTest {
         FlinkJobVersionMapper versionMapper = mock(FlinkJobVersionMapper.class);
         SchedulerWorkflowDefinitionService service = service(jobMapper, versionMapper);
 
-        when(versionMapper.selectList(any())).thenReturn(List.of(version("V3", null, null)));
+        when(versionMapper.selectLatestSummaries(2L, List.of(20L)))
+                .thenReturn(List.of(version("V3", null, null)));
 
         assertDoesNotThrow(() -> service.assertRunnablePublishedJobs(List.of(node()), 2L));
     }
@@ -41,7 +42,7 @@ class SchedulerWorkflowDefinitionServiceTest {
         FlinkJobVersionMapper versionMapper = mock(FlinkJobVersionMapper.class);
         SchedulerWorkflowDefinitionService service = service(jobMapper, versionMapper);
 
-        when(versionMapper.selectList(any())).thenReturn(List.of());
+        when(versionMapper.selectLatestSummaries(2L, List.of(20L))).thenReturn(List.of());
 
         assertThrows(BusinessException.class, () -> service.assertRunnablePublishedJobs(List.of(node()), 2L));
     }
@@ -53,7 +54,8 @@ class SchedulerWorkflowDefinitionServiceTest {
         FlinkJobVersionMapper versionMapper = mock(FlinkJobVersionMapper.class);
         SchedulerWorkflowDefinitionService service = service(jobMapper, versionMapper);
 
-        when(versionMapper.selectList(any())).thenReturn(List.of(version("V2", PublishStatus.BUILDING.value(), null)));
+        when(versionMapper.selectLatestSummaries(2L, List.of(20L)))
+                .thenReturn(List.of(version("V2", PublishStatus.BUILDING.value(), null)));
 
         assertThrows(BusinessException.class, () -> service.assertRunnablePublishedJobs(List.of(node()), 2L));
     }

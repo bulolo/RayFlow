@@ -20,6 +20,7 @@ import com.rayflow.server.model.response.flink.FlinkJobImportResponse;
 import com.rayflow.server.model.response.flink.FlinkJobImportValidationResponse;
 import com.rayflow.server.model.response.flink.FlinkJobVersionResponse;
 import com.rayflow.server.model.response.flink.FlinkJobVersionDetailResponse;
+import com.rayflow.server.model.response.flink.FlinkJobVersionImageBuildResponse;
 import com.rayflow.server.model.response.flink.FlinkK8sDiagnosticsResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointRecordResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointResponse;
@@ -67,7 +68,7 @@ public class FlinkJobController {
     public R<PageResponse<FlinkJobSummaryResponse>> listSummaries(
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "size", defaultValue = "200") int size) {
-        PageRequestParams pagination = PageRequestParams.of(1, page, Math.min(size, 500));
+        PageRequestParams pagination = PageRequestParams.of(1, page, size);
         IPage<FlinkJob> result = flinkJobService.pageJobSummaries(pagination.toPage());
         return R.ok(PageResponse.fromPage(result, FlinkJobSummaryResponse::from));
     }
@@ -101,11 +102,7 @@ public class FlinkJobController {
             @RequestParam(name = "runtimeMode", required = false) String runtimeMode,
             @RequestParam(name = "sort", defaultValue = "jobName") String sort,
             @RequestParam(name = "order", defaultValue = "asc") String order) {
-        PageRequestParams pagination = PageRequestParams.of(isPager, page, size);
-        if (!pagination.isPaged()) {
-            return R.ok(PageResponse.fromList(flinkJobService.listJobs(
-                    keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order), FlinkJobResponse::from));
-        }
+        PageRequestParams pagination = PageRequestParams.of(1, page, size);
         IPage<FlinkJob> result = flinkJobService.pageJobs(
                 pagination.toPage(), keyword, jobName, jobTags, status, k8sStatus, jobType, runtimeMode, sort, order);
         return R.ok(PageResponse.fromPage(result, FlinkJobResponse::from));
@@ -177,6 +174,14 @@ public class FlinkJobController {
     @GetMapping("/jobs/{id}/versions/{versionId}")
     public R<FlinkJobVersionDetailResponse> getVersion(@PathVariable Long id, @PathVariable Long versionId) {
         return R.ok(flinkJobVersionService.getVersionDetail(id, versionId));
+    }
+
+    @Operation(summary = "查询作业版本镜像构建状态", operationId = "getFlinkJobVersionImageBuild")
+    @GetMapping("/jobs/{id}/versions/{versionId}/image-build")
+    public R<FlinkJobVersionImageBuildResponse> getVersionImageBuild(
+            @PathVariable Long id,
+            @PathVariable Long versionId) {
+        return R.ok(flinkJobVersionService.getVersionImageBuild(id, versionId));
     }
 
     @Operation(summary = "重试 K8s 作业版本镜像构建", operationId = "retryFlinkJobVersionImageBuild")

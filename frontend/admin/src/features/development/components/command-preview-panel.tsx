@@ -3,8 +3,7 @@
 import { Check, Copy } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { FlinkJobRequest } from '@/shared/api';
-import { useListFlinkJarResources } from '@/shared/api';
-import { LARGE_PAGE_PARAMS } from '@/shared/api/pagination';
+import { useDevelopmentJarResources } from '@/features/development/hooks/use-development-options';
 import { Button } from '@/components/ui';
 import {
   buildFlinkRunCommand,
@@ -47,21 +46,21 @@ function commandLineClass(line: string) {
 export function CommandPreviewPanel({ draft }: { draft: FlinkJobRequest }) {
   const hasToken = useAuthStore((state) => state.authenticated);
   const [copied, setCopied] = useState(false);
-  const jarResources = useListFlinkJarResources(LARGE_PAGE_PARAMS, { query: { enabled: hasToken, refetchOnMount: 'always' } });
+  const jarResources = useDevelopmentJarResources(hasToken);
   const dependencyIds = useMemo(
     () => new Set((draft.dependencyRefs ?? '').split(',').map((value) => Number(value.trim())).filter(Boolean)),
     [draft.dependencyRefs],
   );
   const dependencyUris = useMemo(
-    () => (jarResources.data?.list ?? [])
+    () => (jarResources.data ?? [])
       .filter((resource) => resource.id && dependencyIds.has(resource.id) && resource.storageUri)
       .map((resource) => resource.storageUri as string),
-    [dependencyIds, jarResources.data?.list],
+    [dependencyIds, jarResources.data],
   );
   const dependencies = useMemo(
-    () => (jarResources.data?.list ?? [])
+    () => (jarResources.data ?? [])
       .filter((resource) => resource.id && dependencyIds.has(resource.id)),
-    [dependencyIds, jarResources.data?.list],
+    [dependencyIds, jarResources.data],
   );
   const flinkConfigState = useMemo(() => parseFlinkConfigObject(draft.flinkConfig), [draft.flinkConfig]);
   const command = useMemo(() => {

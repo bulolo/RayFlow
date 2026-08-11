@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
   AlertTriangle,
@@ -13,26 +14,23 @@ import {
 } from 'lucide-react';
 import {
   type FlinkRuntimeResponse,
-  type FlinkJobResponse,
+  type FlinkJobSummaryResponse,
+  listFlinkJobSummaries,
   useListFlinkRuntimes,
-  useListFlinkJobs,
 } from '@/shared/api';
-import { LARGE_PAGE_PARAMS } from '@/shared/api/pagination';
+import { collectAllPages } from '@/shared/api/pagination';
 import { Badge, Button, Card } from '@/components/ui';
 import { useAuthStore } from '@/stores/auth-store';
 import { getErrorMessage } from '@/lib/error-message';
 import { jobStatusLabel, jobTypeLabel, submitTypeLabel } from '@/shared/domain/job-labels';
 import { statusTone } from '@/shared/ui/status-tone';
+import { getStoredTenantSlug } from '@/shared/tenant/storage';
 
 type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 const overviewMetricSkeletons = Array.from({ length: 4 });
 const overviewJobSkeletons = Array.from({ length: 5 });
 const overviewRuntimeSkeletons = Array.from({ length: 4 });
 const overviewStatusSkeletons = Array.from({ length: 4 });
-
-function normalizeJobs(data: { list?: FlinkJobResponse[] } | undefined) {
-  return data?.list ?? [];
-}
 
 function runtimeStatusLabel(status?: string) {
   const labels: Record<string, string> = {
@@ -59,11 +57,19 @@ function gatewayStatusLabel(status?: string) {
 
 export function OverviewDashboard() {
   const authenticated = useAuthStore((state) => state.authenticated);
+  const tenantSlug = getStoredTenantSlug();
 
   const clusters = useListFlinkRuntimes(undefined, { query: { enabled: authenticated } });
-  const jobs = useListFlinkJobs(LARGE_PAGE_PARAMS, { query: { enabled: authenticated } });
+  const jobs = useQuery({
+    queryKey: ['overview-job-summaries', tenantSlug],
+    enabled: authenticated,
+    queryFn: () => collectAllPages(
+      (page, size) => listFlinkJobSummaries({ page, size }),
+      (job) => job.id,
+    ),
+  });
 
-  const jobRows = authenticated ? normalizeJobs(jobs.data) : [];
+  const jobRows = authenticated ? jobs.data ?? [] : [];
   const clusterRows = clusters.data?.list ?? [];
   const currentJobs = jobRows;
 
@@ -231,7 +237,7 @@ function MetricCard({
   );
 }
 
-function JobRow({ job }: { job: FlinkJobResponse }) {
+function JobRow({ job }: { job: FlinkJobSummaryResponse }) {
   const isRunning = job.status === 'RUNNING';
 
   return (

@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { Activity, DatabaseZap, Eye, Pencil, Search, Trash2 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
 import {
   type StarRocksConnectionRequest,
   type StarRocksConnectionResponse,
@@ -18,7 +17,6 @@ import { ConnectionStatusBadge } from '@/features/resource-center/components/con
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
 import { useAutoCheckUntestedConnections } from '@/features/resource-center/hooks/use-auto-check-untested-connections';
-import { listStarRocksDeploymentJobs, starRocksDeploymentJobsQueryKey } from '@/features/resource-center/api/starrocks-deployment-jobs';
 import {
   connectionStatusLabel,
   emptyStarRocksForm,
@@ -36,8 +34,6 @@ export function StarRocksConnectionsPanel() {
   const deleteConnection = useDeleteStarRocksConnection();
   const checkConnection = useCheckStarRocksConnection();
   const rows = useMemo(() => starrocks.data?.list ?? [], [starrocks.data?.list]);
-  const deploymentJobs = useQuery({ queryKey: starRocksDeploymentJobsQueryKey, queryFn: listStarRocksDeploymentJobs, refetchOnMount: 'always' });
-  const deploymentRows = useMemo(() => deploymentJobs.data?.list ?? [], [deploymentJobs.data?.list]);
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -67,9 +63,7 @@ export function StarRocksConnectionsPanel() {
   );
   const selectedConnection = paginatedRows.find((row) => row.id === selectedId) ?? paginatedRows[0];
   const saving = createConnection.isPending || updateConnection.isPending || deleteConnection.isPending || checkConnection.isPending;
-  const initialLoading =
-    (!starrocks.data && (starrocks.isLoading || starrocks.isFetching)) ||
-    (!deploymentJobs.data && (deploymentJobs.isLoading || deploymentJobs.isFetching));
+  const initialLoading = !starrocks.data && (starrocks.isLoading || starrocks.isFetching);
   const activeConnectionCount = rows.filter((row) => row.connectionStatus === 'ACTIVE').length;
   const unavailableConnectionCount = rows.filter((row) => row.connectionStatus === 'UNREACHABLE').length;
   const autoCheckConnection = useCallback(async (connection: StarRocksConnectionResponse) => {
@@ -319,12 +313,8 @@ export function StarRocksConnectionsPanel() {
         <StarRocksBrowserSection
           key={detailConnection?.id ?? 'empty'}
           connection={detailConnection ?? undefined}
-          deploymentJobsFetching={deploymentJobs.isFetching}
-          deploymentJobsLoading={deploymentJobs.isLoading}
-          deploymentRows={deploymentRows}
           mode={detailTab}
           onModeChange={setDetailTab}
-          onDeploymentJobsRefetch={deploymentJobs.refetch}
         />
       </Modal>
 

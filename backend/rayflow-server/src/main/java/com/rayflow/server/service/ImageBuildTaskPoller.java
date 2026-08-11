@@ -13,6 +13,7 @@ import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 /**
@@ -44,8 +45,13 @@ public class ImageBuildTaskPoller {
     public void poll() {
         List<FlinkJobVersion> buildingVersions = flinkJobVersionMapper.selectList(
                 new LambdaQueryWrapper<FlinkJobVersion>()
+                        .select(FlinkJobVersion::getId, FlinkJobVersion::getJobId,
+                                FlinkJobVersion::getTenantId, FlinkJobVersion::getImageBuildTaskId,
+                                FlinkJobVersion::getCreatedAt, FlinkJobVersion::getUpdatedAt)
                         .eq(FlinkJobVersion::getImagePublishStatus, PublishStatus.BUILDING.value())
                         .isNotNull(FlinkJobVersion::getImageBuildTaskId)
+                        .orderByAsc(FlinkJobVersion::getUpdatedAt, FlinkJobVersion::getId)
+                        .last("LIMIT 100")
         );
 
         if (buildingVersions.isEmpty()) {
@@ -80,7 +86,7 @@ public class ImageBuildTaskPoller {
 
         if (!"SUCCEEDED".equals(workerStatus) && !"FAILED".equals(workerStatus)) {
             syncRunningLog(version, status);
-            if (isTimedOut(version)) {
+            if (isTimedOut(version, status)) {
                 markFailed(version, "镜像构建超过 " + imagePublishProperties.timeoutSeconds() + " 秒，请检查 Worker 日志后重试");
             }
             return;
@@ -124,12 +130,30 @@ public class ImageBuildTaskPoller {
         return isTimedOut(version, imagePublishProperties.timeoutSeconds(), LocalDateTime.now());
     }
 
+    private boolean isTimedOut(FlinkJobVersion version, ImageBuildWorkerClient.WorkerTaskResponse status) {
+        if (status != null && StringUtils.hasText(status.getStartedAt())) {
+            try {
+                Instant startedAt = Instant.parse(status.getStartedAt());
+                return isTimedOut(startedAt, imagePublishProperties.timeoutSeconds(), Instant.now());
+            } catch (RuntimeException ignored) {
+                log.debug("[build-poller] invalid worker startedAt: taskId={} startedAt={}",
+                        status.getTaskId(), status.getStartedAt());
+            }
+        }
+        return isTimedOut(version);
+    }
+
     static boolean isTimedOut(FlinkJobVersion version, long timeoutSeconds, LocalDateTime now) {
         LocalDateTime buildStartedAt = version.getUpdatedAt() != null
                 ? version.getUpdatedAt()
                 : version.getCreatedAt();
         return buildStartedAt != null
                 && Duration.between(buildStartedAt, now).getSeconds() >= Math.max(60, timeoutSeconds);
+    }
+
+    static boolean isTimedOut(Instant startedAt, long timeoutSeconds, Instant now) {
+        return startedAt != null
+                && Duration.between(startedAt, now).getSeconds() >= Math.max(60, timeoutSeconds);
     }
 
     private void markFailed(FlinkJobVersion version, String message) {

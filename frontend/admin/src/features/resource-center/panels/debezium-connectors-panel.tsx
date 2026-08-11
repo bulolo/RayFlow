@@ -1,12 +1,11 @@
 'use client';
 
 import { Tooltip } from '@/components/ui';
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Activity, Cable, ListTree, Pencil, Trash2 } from 'lucide-react';
 import { Button, ConfirmModal } from '@/components/ui';
 import { TablePagination } from '@/components/data-display/table-shell';
-import { LARGE_PAGE_PARAMS } from '@/shared/api/pagination';
 import { ConnectionStatusBadge } from '@/features/resource-center/components/connection-status-badge';
 import { ResourceActionButton } from '@/features/resource-center/components/resource-action-button';
 import { ResourcePanelSkeleton } from '@/features/resource-center/components/resource-panel-skeleton';
@@ -75,7 +74,27 @@ import {
 import type { SortOrder } from '@/components/data-display/table-column-controls';
 
 export function DebeziumConnectorsPanel() {
-  const connectors = useQuery({ queryKey: debeziumConnectorQueryKey, queryFn: listDebeziumConnectors, refetchOnMount: 'always' });
+  const [connectorKeyword, setConnectorKeyword] = useState('');
+  const [connectorPage, setConnectorPage] = useState(1);
+  const [connectorPageSize, setConnectorPageSize] = useState(10);
+  const [connectorOptionKeyword, setConnectorOptionKeyword] = useState('');
+  const deferredConnectorOptionKeyword = useDeferredValue(connectorOptionKeyword);
+  const connectorListParams = useMemo(() => ({
+    isPager: 1,
+    page: connectorPage,
+    size: connectorPageSize,
+    keyword: connectorKeyword.trim() || undefined,
+  }), [connectorKeyword, connectorPage, connectorPageSize]);
+  const connectors = useQuery({
+    queryKey: debeziumConnectorQueryKey(connectorListParams),
+    queryFn: () => listDebeziumConnectors(connectorListParams),
+    refetchOnMount: 'always',
+  });
+  const connectorOptionsQuery = useQuery({
+    queryKey: debeziumConnectorQueryKey({ isPager: 1, page: 1, size: 100, keyword: deferredConnectorOptionKeyword.trim() || undefined }),
+    queryFn: () => listDebeziumConnectors({ isPager: 1, page: 1, size: 100, keyword: deferredConnectorOptionKeyword.trim() || undefined }),
+    refetchOnMount: 'always',
+  });
   const createConnector = useMutation({ mutationFn: createDebeziumConnector });
   const updateConnector = useMutation({ mutationFn: updateDebeziumConnector });
   const deleteConnector = useMutation({ mutationFn: deleteDebeziumConnector });
@@ -93,10 +112,8 @@ export function DebeziumConnectorsPanel() {
   const remoteConnectorAction = useMutation({ mutationFn: operateDebeziumRemoteConnector });
   const remoteTaskRestart = useMutation({ mutationFn: restartDebeziumRemoteConnectorTask });
   const connectorRows = useMemo(() => connectors.data?.list ?? [], [connectors.data?.list]);
-  const [connectorKeyword, setConnectorKeyword] = useState('');
+  const connectorOptions = useMemo(() => connectorOptionsQuery.data?.list ?? [], [connectorOptionsQuery.data?.list]);
   const [jobKeyword, setJobKeyword] = useState('');
-  const [connectorPage, setConnectorPage] = useState(1);
-  const [connectorPageSize, setConnectorPageSize] = useState(10);
   const [jobPage, setJobPage] = useState(1);
   const [jobPageSize, setJobPageSize] = useState(10);
   const [jobSortField, setJobSortField] = useState<DebeziumJobSortField>('jobName');
@@ -122,6 +139,16 @@ export function DebeziumConnectorsPanel() {
   const [connectorForm, setConnectorForm] = useState<DebeziumConnectorFormState>(emptyDebeziumConnectorForm);
   const [jobForm, setJobForm] = useState<DebeziumCdcJobFormState>(emptyDebeziumCdcJobForm);
   const [detailTab, setDetailTab] = useState<'remote' | 'jobs'>('remote');
+  const connectorOptionRows = useMemo(() => {
+    const byId = new Map<number, DebeziumConnector>();
+    for (const connector of connectorOptions) {
+      if (connector.id) byId.set(connector.id, connector);
+    }
+    const selectedConnectorId = Number(deployConnectorId);
+    const selectedConnector = connectorRows.find((connector) => connector.id === selectedConnectorId);
+    if (selectedConnector?.id) byId.set(selectedConnector.id, selectedConnector);
+    return Array.from(byId.values());
+  }, [connectorOptions, connectorRows, deployConnectorId]);
   const viewingRemoteConnectorId = viewingRemoteConnector?.id;
   const jobListParams = useMemo<DebeziumJobListParams>(() => {
     const params: DebeziumJobListParams = {
@@ -144,19 +171,7 @@ export function DebeziumConnectorsPanel() {
     enabled: Boolean(viewingRemoteConnectorId),
     refetchOnMount: 'always',
   });
-  const associatedJobListParams = useMemo<DebeziumJobListParams>(() => {
-    const params: DebeziumJobListParams = { ...LARGE_PAGE_PARAMS, sort: 'jobName', order: 'asc' };
-    if (viewingRemoteConnectorId) params.connectorId = viewingRemoteConnectorId;
-    return params;
-  }, [viewingRemoteConnectorId]);
-  const associatedJobs = useQuery({
-    queryKey: ['debezium-associated-jobs', associatedJobListParams],
-    queryFn: () => listDebeziumJobs(associatedJobListParams),
-    enabled: Boolean(viewingRemoteConnectorId),
-    refetchOnMount: 'always',
-  });
   const jobRows = useMemo(() => jobs.data?.list ?? [], [jobs.data?.list]);
-  const associatedJobRows = useMemo(() => associatedJobs.data?.list ?? [], [associatedJobs.data?.list]);
   const jobPagination = jobs.data?.pagination;
   const jobTotal = jobPagination?.total ?? jobRows.length;
   const jobPageCount = Math.max(1, jobPagination?.pages ?? Math.ceil(jobTotal / jobPageSize));
@@ -188,17 +203,9 @@ export function DebeziumConnectorsPanel() {
     (!jobs.data && (jobs.isLoading || jobs.isFetching));
   const failedDeploymentCount = jobRows.reduce((total, row) => total + (row.deployments ?? []).filter((deployment) => (deployment.deploymentStatus ?? '').toUpperCase() === 'FAILED').length, 0);
 
-  const filteredConnectors = useMemo(() => {
-    const keyword = connectorKeyword.trim().toLowerCase();
-    if (!keyword) return connectorRows;
-    return connectorRows.filter((row) => [row.connectorName, row.connectUrl, row.connectionStatus, row.status, row.description].join(' ').toLowerCase().includes(keyword));
-  }, [connectorKeyword, connectorRows]);
-  const connectorPageCount = Math.max(1, Math.ceil(filteredConnectors.length / connectorPageSize));
+  const connectorTotal = connectors.data?.pagination?.total ?? connectorRows.length;
+  const connectorPageCount = Math.max(1, connectors.data?.pagination?.pages ?? Math.ceil(connectorTotal / connectorPageSize));
   const currentConnectorPage = Math.min(connectorPage, connectorPageCount);
-  const paginatedConnectors = useMemo(
-    () => filteredConnectors.slice((currentConnectorPage - 1) * connectorPageSize, currentConnectorPage * connectorPageSize),
-    [connectorPageSize, currentConnectorPage, filteredConnectors],
-  );
 
   function openRemoteConnector(connector: DebeziumConnector) {
     setJobPage(1);
@@ -206,7 +213,7 @@ export function DebeziumConnectorsPanel() {
   }
 
   async function refetchAll() {
-    await Promise.all([connectors.refetch(), jobs.refetch()]);
+    await Promise.all([connectors.refetch(), connectorOptionsQuery.refetch(), jobs.refetch()]);
   }
 
   function openCreateConnector() {
@@ -295,7 +302,12 @@ export function DebeziumConnectorsPanel() {
       await deleteConnector.mutateAsync(pendingDeleteConnector.id);
       toast.success(`Debezium 连接器「${pendingDeleteConnector.connectorName}」已删除`);
       setPendingDeleteConnector(null);
-      await refetchAll();
+      if (connectorRows.length === 1 && connectorPage > 1) {
+        setConnectorPage(connectorPage - 1);
+        await Promise.all([connectorOptionsQuery.refetch(), jobs.refetch()]);
+      } else {
+        await refetchAll();
+      }
     } catch (error) {
       toast.error(getErrorMessage(error, '删除 Debezium 连接器失败'));
     }
@@ -305,14 +317,14 @@ export function DebeziumConnectorsPanel() {
     if (!connector.id) return;
     try {
       const ok = await checkConnector.mutateAsync(connector.id);
-      await connectors.refetch();
+      await Promise.all([connectors.refetch(), connectorOptionsQuery.refetch()]);
       if (ok) {
         toast.success(`Debezium 连接器「${connector.connectorName}」连通正常`);
         return;
       }
       toast.error(`Debezium 连接器「${connector.connectorName}」不可用`);
     } catch (error) {
-      await connectors.refetch();
+      await Promise.all([connectors.refetch(), connectorOptionsQuery.refetch()]);
       toast.error(getErrorMessage(error, '检测 Debezium 连接器失败'));
     }
   }
@@ -353,11 +365,8 @@ export function DebeziumConnectorsPanel() {
   }
 
   function openDeployJob(job: DebeziumCdcJob) {
-    const availableConnectors = deployableConnectors(job, connectorRows);
-    if (!availableConnectors.length) {
-      toast.error(`部署作业「${job.jobName ?? ''}」已部署到全部 Debezium 连接器，请先卸载目标 Debezium 连接器后再重新部署`);
-      return;
-    }
+    const availableConnectors = deployableConnectors(job, connectorOptionRows);
+    setConnectorOptionKeyword('');
     setPendingDeployJob(job);
     setDeployConnectorId(String(availableConnectors[0]?.id ?? ''));
     setDeployOffsetStorageTopic(availableConnectors[0]?.offsetStorageTopic ?? '');
@@ -369,12 +378,16 @@ export function DebeziumConnectorsPanel() {
       openDeployJob(job);
       return;
     }
-    const availableConnectors = deployableConnectors(job, connectorRows);
+    const optionRows = connectorOptionRows.some((item) => item.id === connector.id)
+      ? connectorOptionRows
+      : [connector, ...connectorOptionRows];
+    const availableConnectors = deployableConnectors(job, optionRows);
     if (!availableConnectors.some((item) => item.id === connector.id)) {
       toast.error(`部署作业「${job.jobName ?? ''}」已部署到当前 Debezium 连接器，请先卸载后再重新部署`);
       return;
     }
     setPendingDeployJob(job);
+    setConnectorOptionKeyword('');
     setDeployConnectorId(String(connector.id));
     setDeployOffsetStorageTopic(connector.offsetStorageTopic ?? '');
     setDeployMode('normal');
@@ -390,7 +403,7 @@ export function DebeziumConnectorsPanel() {
     const jobId = pendingDeployJob?.id;
     const connectorId = Number(deployConnectorId);
     if (!jobId || !connectorId) return;
-    const connector = deployableConnectors(pendingDeployJob, connectorRows).find((row) => row.id === connectorId);
+    const connector = deployableConnectors(pendingDeployJob, connectorOptionRows).find((row) => row.id === connectorId);
     if (!connector) {
       toast.error('该部署作业已部署到所选 Debezium 连接器，请先卸载后再重新部署');
       return;
@@ -453,9 +466,13 @@ export function DebeziumConnectorsPanel() {
 
   async function handleSyncAllJobDeploymentStatus() {
     try {
-      await syncAllJobStatus.mutateAsync();
+      const result = await syncAllJobStatus.mutateAsync();
       await jobs.refetch();
-      toast.success('全部部署作业状态已同步');
+      if (result.failed) {
+        toast.warning(`部署状态同步完成：成功 ${result.succeeded ?? 0}，失败 ${result.failed}`);
+      } else {
+        toast.success(`全部部署作业状态已同步，共 ${result.succeeded ?? 0} 个`);
+      }
     } catch (error) {
       toast.error(getErrorMessage(error, '一键同步部署作业状态失败'));
     }
@@ -475,9 +492,13 @@ export function DebeziumConnectorsPanel() {
 
   async function handleCheckAllJobSourceCdc() {
     try {
-      await checkAllJobSourceCdc.mutateAsync();
+      const result = await checkAllJobSourceCdc.mutateAsync();
       await jobs.refetch();
-      toast.success('源表 CDC 批量检测完成');
+      if (result.failed) {
+        toast.warning(`源表 CDC 检测完成：成功 ${result.succeeded ?? 0}，失败 ${result.failed}`);
+      } else {
+        toast.success(`源表 CDC 批量检测完成，共 ${result.succeeded ?? 0} 个`);
+      }
     } catch (error) {
       await jobs.refetch();
       toast.error(getErrorMessage(error, '源表 CDC 批量检测失败'));
@@ -565,8 +586,8 @@ export function DebeziumConnectorsPanel() {
                 <span>更新时间</span>
                 <span className="text-right">操作</span>
               </div>
-              {paginatedConnectors.length ? (
-                paginatedConnectors.map((row) => (
+              {connectorRows.length ? (
+                connectorRows.map((row) => (
                   <div key={row.id} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_minmax(0,0.7fr)_12rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-sm transition hover:bg-slate-50" onClick={() => openRemoteConnector(row)}>
                     <div className="min-w-0">
                       <Tooltip asChild content={row.connectorName}><div className="break-words font-bold text-slate-900">{row.connectorName}</div></Tooltip>
@@ -585,13 +606,13 @@ export function DebeziumConnectorsPanel() {
                   </div>
                 ))
               ) : (
-                <EmptyRow message={connectorRows.length === 0 ? '暂无 Debezium 连接器，请先添加 Kafka Connect 地址。' : '没有匹配的 Debezium 连接器'} />
+                <EmptyRow message={connectorTotal === 0 && !connectorKeyword.trim() ? '暂无 Debezium 连接器，请先添加 Kafka Connect 地址。' : '没有匹配的 Debezium 连接器'} />
               )}
             </div>
           </div>
           <TablePagination
             disabled={connectors.isFetching || saving}
-            end={Math.min(currentConnectorPage * connectorPageSize, filteredConnectors.length)}
+            end={Math.min(currentConnectorPage * connectorPageSize, connectorTotal)}
             onPageChange={setConnectorPage}
             onPageSizeChange={(size) => {
               setConnectorPage(1);
@@ -600,8 +621,8 @@ export function DebeziumConnectorsPanel() {
             page={currentConnectorPage}
             pageCount={connectorPageCount}
             pageSize={connectorPageSize}
-            start={filteredConnectors.length === 0 ? 0 : (currentConnectorPage - 1) * connectorPageSize + 1}
-            total={filteredConnectors.length}
+            start={connectorTotal === 0 ? 0 : (currentConnectorPage - 1) * connectorPageSize + 1}
+            total={connectorTotal}
           />
         </div>
       </div>
@@ -613,7 +634,7 @@ export function DebeziumConnectorsPanel() {
       <RemoteConnectorsModal
         actionDisabled={saving}
         connector={viewingRemoteConnector}
-        connectorRows={connectorRows}
+        connectorRows={connectorOptionRows}
         data={remoteConnectors.data ?? []}
         detailTab={detailTab}
         error={remoteConnectors.error}
@@ -624,12 +645,11 @@ export function DebeziumConnectorsPanel() {
         jobPageSize={jobPageSize}
         jobStatusFilter={jobStatusFilter}
         jobRows={jobRows}
-        jobsLoading={jobs.isLoading || jobs.isFetching || associatedJobs.isLoading || associatedJobs.isFetching}
+        jobsLoading={jobs.isLoading || jobs.isFetching}
         jobSortField={jobSortField}
         jobSortOrder={jobSortOrder}
         jobTotal={jobTotal}
         deploymentStatusFilter={deploymentStatusFilter}
-        jobs={associatedJobRows}
         loading={remoteConnectors.isLoading || remoteConnectors.isFetching}
         onAction={(action, name) => {
           if (action === 'delete') {
@@ -658,7 +678,6 @@ export function DebeziumConnectorsPanel() {
         onRefresh={() => void remoteConnectors.refetch()}
         onRefreshJobs={() => {
           void jobs.refetch();
-          void associatedJobs.refetch();
         }}
         onRestartTask={(name, taskId) => void handleRestartRemoteTask(name, taskId)}
         onSyncAllJobs={() => void handleSyncAllJobDeploymentStatus()}
@@ -669,16 +688,18 @@ export function DebeziumConnectorsPanel() {
         saving={saving}
       />
       <DeployCdcJobModal
-        connectors={deployableConnectors(pendingDeployJob, connectorRows)}
+        connectors={deployableConnectors(pendingDeployJob, connectorOptionRows)}
         disabled={saving}
         job={pendingDeployJob}
         mode={deployMode}
+        connectorKeyword={connectorOptionKeyword}
         offsetStorageTopic={deployOffsetStorageTopic}
         onClose={() => setPendingDeployJob(null)}
         onConnectorChange={(value) => {
           setDeployConnectorId(value);
-          setDeployOffsetStorageTopic(connectorRows.find((connector) => String(connector.id) === value)?.offsetStorageTopic ?? '');
+          setDeployOffsetStorageTopic(connectorOptionRows.find((connector) => String(connector.id) === value)?.offsetStorageTopic ?? '');
         }}
+        onConnectorKeywordChange={setConnectorOptionKeyword}
         onModeChange={setDeployMode}
         onOffsetStorageTopicChange={setDeployOffsetStorageTopic}
         onSubmit={handleDeployJob}

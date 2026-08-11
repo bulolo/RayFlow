@@ -4,8 +4,9 @@ import {
   deployStarRocksDeploymentJob as deployStarRocksDeploymentJobSdk,
   dropStarRocksDeploymentJob as dropStarRocksDeploymentJobSdk,
   getListStarRocksDeploymentJobsQueryKey,
+  listStarRocksDeploymentJobGroups,
   listStarRocksDeploymentJobs as listStarRocksDeploymentJobsSdk,
-  LARGE_PAGE_PARAMS,
+  type ListStarRocksDeploymentJobsParams,
   syncAllStarRocksDeploymentJobStatus as syncAllStarRocksDeploymentJobStatusSdk,
   syncStarRocksDeploymentJobStatus as syncStarRocksDeploymentJobStatusSdk,
   updateStarRocksDeploymentJob as updateStarRocksDeploymentJobSdk,
@@ -13,10 +14,7 @@ import {
 import type {
   StarRocksDeploymentJobForm,
 } from '@/features/resource-center/types/starrocks-deployment-jobs';
-
-const starRocksDeploymentJobsParams = LARGE_PAGE_PARAMS;
-
-export const starRocksDeploymentJobsQueryKey = getListStarRocksDeploymentJobsQueryKey(starRocksDeploymentJobsParams);
+export const starRocksDeploymentJobsQueryKey = (params: ListStarRocksDeploymentJobsParams) => getListStarRocksDeploymentJobsQueryKey(params);
 
 export const emptyDeploymentJobForm: StarRocksDeploymentJobForm = {
   jobName: '',
@@ -43,8 +41,12 @@ export function normalizeDeploymentJobForm(form: StarRocksDeploymentJobForm) {
   };
 }
 
-export function listStarRocksDeploymentJobs() {
-  return listStarRocksDeploymentJobsSdk(starRocksDeploymentJobsParams);
+export function listStarRocksDeploymentJobs(params: ListStarRocksDeploymentJobsParams) {
+  return listStarRocksDeploymentJobsSdk(params);
+}
+
+export function listStarRocksDeploymentGroups() {
+  return listStarRocksDeploymentJobGroups();
 }
 
 export function createStarRocksDeploymentJob(data: StarRocksDeploymentJobForm) {

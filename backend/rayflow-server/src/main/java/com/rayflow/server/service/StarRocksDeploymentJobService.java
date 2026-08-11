@@ -13,6 +13,7 @@ import com.rayflow.server.model.entity.StarRocksDeploymentJob;
 import com.rayflow.server.model.entity.StarRocksDeploymentRecord;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.response.resource.StarRocksDeploymentJobResponse;
+import com.rayflow.server.model.response.resource.BatchOperationResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -33,30 +34,39 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeploymentJobMapper, StarRocksDeploymentJob> {
 
+    private static final int BATCH_SIZE = 100;
+
     private final TenantAccessService tenantAccessService;
     private final StarRocksConnectionService connectionService;
     private final StarRocksDeploymentRecordMapper recordMapper;
 
-    public List<StarRocksDeploymentJobResponse> listCurrentTenantJobs() {
-        List<StarRocksDeploymentJob> jobs = buildTenantJobQuery().list();
+    public List<StarRocksDeploymentJobResponse> listCurrentTenantJobs(String keyword, String group) {
+        List<StarRocksDeploymentJob> jobs = buildTenantJobQuery(keyword, group).list();
         Map<Long, List<StarRocksDeploymentJobResponse.StarRocksDeployment>> deploymentsByJobId = loadDeployments(jobs);
         return jobs.stream()
                 .map(job -> toResponse(job, deploymentsByJobId))
                 .toList();
     }
 
-    public IPage<StarRocksDeploymentJobResponse> pageCurrentTenantJobs(Page<StarRocksDeploymentJob> page) {
-        IPage<StarRocksDeploymentJob> jobs = buildTenantJobQuery().page(page);
+    public IPage<StarRocksDeploymentJobResponse> pageCurrentTenantJobs(
+            Page<StarRocksDeploymentJob> page,
+            String keyword,
+            String group) {
+        IPage<StarRocksDeploymentJob> jobs = buildTenantJobQuery(keyword, group).page(page);
         Map<Long, List<StarRocksDeploymentJobResponse.StarRocksDeployment>> deploymentsByJobId = loadDeployments(jobs.getRecords());
         return jobs.convert(job -> toResponse(job, deploymentsByJobId));
     }
 
     public List<String> listGroups() {
-        return listCurrentTenantJobs().stream()
-                .map(StarRocksDeploymentJobResponse::getGroupName)
-                .filter(StringUtils::hasText)
-                .distinct()
-                .sorted()
+        return baseMapper.selectObjs(new LambdaQueryWrapper<StarRocksDeploymentJob>()
+                        .select(StarRocksDeploymentJob::getGroupName)
+                        .eq(StarRocksDeploymentJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+                        .isNotNull(StarRocksDeploymentJob::getGroupName)
+                        .ne(StarRocksDeploymentJob::getGroupName, "")
+                        .groupBy(StarRocksDeploymentJob::getGroupName)
+                        .orderByAsc(StarRocksDeploymentJob::getGroupName))
+                .stream()
+                .map(String::valueOf)
                 .toList();
     }
 
@@ -142,15 +152,31 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
         return getResponse(id);
     }
 
-    public List<StarRocksDeploymentJobResponse> syncAllDeploymentStatus() {
-        List<StarRocksDeploymentJob> jobs = buildTenantJobQuery().list();
-        for (StarRocksDeploymentJob job : jobs) {
-            syncJobDeploymentRecords(job);
+    public BatchOperationResponse syncAllDeploymentStatus() {
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        BatchOperationAccumulator result = new BatchOperationAccumulator();
+        long lastId = 0;
+        while (true) {
+            List<StarRocksDeploymentJob> jobs = baseMapper.selectList(new LambdaQueryWrapper<StarRocksDeploymentJob>()
+                    .eq(StarRocksDeploymentJob::getTenantId, tenantId)
+                    .gt(StarRocksDeploymentJob::getId, lastId)
+                    .orderByAsc(StarRocksDeploymentJob::getId)
+                    .last("LIMIT " + BATCH_SIZE));
+            if (jobs.isEmpty()) {
+                break;
+            }
+            for (StarRocksDeploymentJob job : jobs) {
+                try {
+                    syncJobDeploymentRecords(job);
+                    result.recordSuccess();
+                } catch (Exception e) {
+                    log.warn("Failed to sync StarRocks deployment status in batch: jobId={}", job.getId(), e);
+                    result.recordFailure(job.getId(), job.getJobName(), e.getMessage());
+                }
+            }
+            lastId = jobs.get(jobs.size() - 1).getId();
         }
-        Map<Long, List<StarRocksDeploymentJobResponse.StarRocksDeployment>> deploymentsByJobId = loadDeployments(jobs);
-        return jobs.stream()
-                .map(job -> toResponse(job, deploymentsByJobId))
-                .toList();
+        return result.toResponse();
     }
 
     public boolean dropDeployment(Long id, Long connectionId) {
@@ -167,9 +193,26 @@ public class StarRocksDeploymentJobService extends ServiceImpl<StarRocksDeployme
         }
     }
 
-    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<StarRocksDeploymentJob> buildTenantJobQuery() {
+    private com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper<StarRocksDeploymentJob> buildTenantJobQuery(
+            String keyword,
+            String group) {
+        String normalizedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        String normalizedGroup = StringUtils.hasText(group) ? group.trim() : null;
         return lambdaQuery()
                 .eq(StarRocksDeploymentJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(StringUtils.hasText(normalizedGroup), StarRocksDeploymentJob::getGroupName, normalizedGroup)
+                .and(StringUtils.hasText(normalizedKeyword), query -> query
+                        .like(StarRocksDeploymentJob::getJobName, normalizedKeyword)
+                        .or()
+                        .like(StarRocksDeploymentJob::getGroupName, normalizedKeyword)
+                        .or()
+                        .like(StarRocksDeploymentJob::getObjectType, normalizedKeyword)
+                        .or()
+                        .like(StarRocksDeploymentJob::getDatabaseName, normalizedKeyword)
+                        .or()
+                        .like(StarRocksDeploymentJob::getDescription, normalizedKeyword)
+                        .or()
+                        .like(StarRocksDeploymentJob::getSqlContent, normalizedKeyword))
                 .orderByAsc(StarRocksDeploymentJob::getSortOrder)
                 .orderByDesc(StarRocksDeploymentJob::getId);
     }

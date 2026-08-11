@@ -19,10 +19,12 @@ services:
       # System JAR source used by backend bootstrap and the built-in Flink runtime view.
       - ${RAYFLOW_FLINK_LIB_DIR:-./docker/flink/custom-lib}:/opt/rayflow/flink-lib:ro
       - ${RAYFLOW_KUBECONFIG_DIR:-${HOME}/.kube}:/root/.kube:ro
+      - backend_heapdumps:/var/lib/rayflow/heapdumps
       # Reuse internal host mappings required by the mounted kubeconfig.
       - /etc/hosts:/etc/hosts:ro
     environment:
       - RAYFLOW_WORKER_URL=http://worker:8090
+      - JAVA_TOOL_OPTIONS=${RAYFLOW_BACKEND_JAVA_TOOL_OPTIONS:--Xms512m -Xmx1280m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/lib/rayflow/heapdumps -XX:+ExitOnOutOfMemoryError}
     restart: unless-stopped
     logging: *default-logging
     deploy:
@@ -259,3 +261,4 @@ volumes:
   rustfs_data:
   worker_docker_data:
   worker_state_data:
+  backend_heapdumps:

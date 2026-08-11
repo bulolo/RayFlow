@@ -1,6 +1,7 @@
 package com.rayflow.server.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rayflow.server.mapper.DebeziumCdcJobMapper;
 import com.rayflow.server.mapper.DebeziumCdcJobDeploymentMapper;
 import com.rayflow.server.model.entity.DebeziumCdcJob;
 import com.rayflow.server.model.entity.DebeziumConnector;
@@ -16,6 +17,7 @@ class DebeziumCdcJobServiceTest {
 
     private final DebeziumConnectorService connectorService = new DebeziumConnectorService(
             mock(TenantAccessService.class),
+            mock(DebeziumCdcJobMapper.class),
             mock(DebeziumCdcJobDeploymentMapper.class),
             new ObjectMapper());
     private final DebeziumCdcJobService service = new DebeziumCdcJobService(

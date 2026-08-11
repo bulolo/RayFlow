@@ -32,12 +32,3 @@ export function deployableConnectors(job: DebeziumCdcJob | null, connectors: Deb
   const deployedConnectorIds = new Set(activeDeployments(job).map((deployment) => deployment.connectorId).filter(Boolean));
   return connectors.filter((connector) => connector.id && !deployedConnectorIds.has(connector.id));
 }
-
-export function findAssociatedJob(connectorId: number | undefined, remoteName: string | undefined, jobs: DebeziumCdcJob[]) {
-  if (!connectorId || !remoteName) {
-    return undefined;
-  }
-  return jobs.find((job) => (job.deployments ?? []).some((deployment) => (
-    deployment.connectorId === connectorId && (deployment.remoteName ?? job.jobName) === remoteName
-  )));
-}
