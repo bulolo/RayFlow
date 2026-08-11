@@ -116,7 +116,8 @@ function nextCronRunTimes(cron: string, count = 5) {
   return result.length ? { times: result } : { error: '未来 3 年内没有匹配的运行时间', times: [] as Date[] };
 }
 
-export function ScheduleConfigModal({
+export function WorkflowConfigModal({
+  mode,
   open,
   workflow,
   channelsList,
@@ -124,6 +125,7 @@ export function ScheduleConfigModal({
   onClose,
   onSave,
 }: {
+  mode: 'schedule' | 'runtime';
   open: boolean;
   workflow: Workflow | null;
   channelsList: NotificationChannelResponse[];
@@ -133,7 +135,7 @@ export function ScheduleConfigModal({
 }) {
   if (!open || !workflow) return null;
   const cronPreview = nextCronRunTimes(workflow.cron);
-  const canSave = Boolean(workflow.name.trim() && !cronPreview.error);
+  const canSave = mode === 'runtime' || Boolean(workflow.name.trim() && !cronPreview.error);
   const selectedAlertRules = alertRuleSet(workflow.alertRule);
 
   return (
@@ -142,25 +144,31 @@ export function ScheduleConfigModal({
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}
-      title="工作流运行配置"
+      title={mode === 'schedule' ? '工作流调度设置' : '工作流运行配置'}
       titleExtra={<Badge tone="neutral" className="text-xs font-bold">工作流 ID {workflow.id}</Badge>}
-      submitLabel="保存配置"
+      submitLabel={mode === 'schedule' ? '保存并生效' : '保存到草稿'}
       onSubmit={onSave}
       submitDisabled={!canSave}
       size="xl"
       bodyClassName="p-6"
     >
       <div className="space-y-4">
+        {mode === 'schedule' ? (
+          <>
+          <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">本页设置保存后立即生效。</div>
           <div className="grid grid-cols-2 gap-4">
             <Field label="工作流名称" value={workflow.name} onChange={(event) => onWorkflowChange({ ...workflow, name: event.target.value })} required error={!workflow.name.trim() ? '请输入工作流名称' : undefined} />
             <Field label="周期描述" value={workflow.period} onChange={(event) => onWorkflowChange({ ...workflow, period: event.target.value })} placeholder="e.g. 每天 01:00" />
           </div>
 
           <div className="border-t border-border-subtle pt-4">
-            <span className="mb-3 flex items-center gap-1.5 text-xs font-bold text-foreground">
-              <Clock className="h-4 w-4 text-primary" />
-              定时计划
-            </span>
+            <div className="mb-3 flex items-center gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                <Clock className="h-4 w-4 text-primary" />
+                定时计划
+              </span>
+              <Badge tone="success" className="text-[10px] font-bold">保存后生效</Badge>
+            </div>
 
             <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
               <Field
@@ -234,11 +242,19 @@ export function ScheduleConfigModal({
             </div>
           </div>
 
+          <Textarea label="工作流描述" value={workflow.description} onChange={(event) => onWorkflowChange({ ...workflow, description: event.target.value })} rows={2} />
+          </>
+        ) : (
+          <>
+          <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">本页设置保存到当前草稿，发布新版本后用于定时运行和“运行发布版本”。</div>
           <div className="mt-2 border-t border-border-subtle pt-4">
-            <span className="mb-3 flex items-center gap-1.5 text-xs font-bold text-foreground">
-              <ShieldAlert className="h-4 w-4 text-primary" />
-              工作流控制与容错策略
-            </span>
+            <div className="mb-3 flex items-center gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                <ShieldAlert className="h-4 w-4 text-primary" />
+                工作流控制与容错策略
+              </span>
+              <Badge tone="warning" className="text-[10px] font-bold">发布后生效</Badge>
+            </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -326,10 +342,13 @@ export function ScheduleConfigModal({
 
           <div className="mt-2 border-t border-border-subtle pt-4">
             <div className="mb-3 flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                <Sliders className="h-4 w-4 text-primary" />
-                工作流全局上下文参数
-              </span>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-foreground">
+                  <Sliders className="h-4 w-4 shrink-0 text-primary" />
+                  <span className="truncate">工作流全局上下文参数</span>
+                </span>
+                <Badge tone="warning" className="shrink-0 text-[10px] font-bold">发布后生效</Badge>
+              </div>
               <Button
                 onClick={() => onWorkflowChange({ ...workflow, variables: [...workflow.variables, { key: `param_${Date.now().toString().slice(-4)}`, value: '' }] })}
                 variant="secondary"
@@ -380,8 +399,8 @@ export function ScheduleConfigModal({
               </div>
             )}
           </div>
-
-        <Textarea label="工作流描述" value={workflow.description} onChange={(event) => onWorkflowChange({ ...workflow, description: event.target.value })} rows={2} />
+          </>
+        )}
       </div>
     </Modal>
   );

@@ -22,7 +22,7 @@ import {
   useUpdateSchedulerWorkflowDefinition,
 } from '@/shared/api';
 import { toAtomicJob, toDefinitionRequest, toEdge, toNode, toWorkflowFromDefinition } from '@/features/scheduler/api-adapters';
-import { CreateWorkflowModal, NodeConfigModal, ScheduleConfigModal } from '@/features/scheduler/components/scheduler-config-modals';
+import { CreateWorkflowModal, NodeConfigModal, WorkflowConfigModal } from '@/features/scheduler/components/scheduler-config-modals';
 import { SchedulerExecutionLogsModal } from '@/features/scheduler/components/scheduler-execution-logs-modal';
 import { DeleteWorkflowModal } from '@/features/scheduler/components/scheduler-feedback';
 import { HistoryVersionsModal, SaveVersionModal } from '@/features/scheduler/components/scheduler-history-modals';
@@ -185,7 +185,7 @@ export function SchedulerWorkspace() {
     handleOpenScheduleConfig,
     handleRequestDelete,
     handleRefreshWorkflows,
-    handleSaveScheduleConfig,
+    saveWorkflowConfigFields,
     handleWorkflowAlertFilterChange,
     handleWorkflowExecutionFilterChange,
     handleWorkflowSortChange,
@@ -195,16 +195,18 @@ export function SchedulerWorkspace() {
     handleWorkflowStatusFilterChange,
     newWorkflowDesc,
     newWorkflowName,
-    scheduleModalOpen,
+    workflowConfigModalOpen,
     setCreateModalOpen,
     setDeleteConfirmOpen,
     setNewWorkflowDesc,
     setNewWorkflowName,
-    setScheduleModalOpen,
+    setWorkflowConfigModalOpen,
     setWorkflowPage,
+    setWorkflowConfigMode,
     setWorkflowToConfig,
     setWorkflowToDelete,
     workflowAlertFilter,
+    workflowConfigMode,
     workflowExecutionFilter,
     workflowKeyword,
     workflowPage,
@@ -480,6 +482,20 @@ export function SchedulerWorkspace() {
     }
   }
 
+  async function saveWorkflowConfig() {
+    if (workflowConfigMode === 'schedule') {
+      await saveWorkflowConfigFields();
+      return;
+    }
+    const updatedWorkflow = await saveWorkflowConfigFields({ deferCompletion: true });
+    if (!updatedWorkflow) return;
+    const savedDefinition = await saveCurrentDefinition(updatedWorkflow, designerNodes, designerEdges);
+    if (!savedDefinition) return;
+    setWorkflowConfigModalOpen(false);
+    setWorkflowToConfig(null);
+    showToast('运行配置已保存到草稿，发布新版本后生效');
+  }
+
   async function saveNodeConfig() {
     if (!nodeToConfig || !selectedWorkflow) return;
     const nextNodes = designerNodes.map((node) => (node.id === nodeToConfig.id ? { ...nodeToConfig } : node));
@@ -606,7 +622,8 @@ export function SchedulerWorkspace() {
               <Button
                 onClick={() => {
                   setWorkflowToConfig({ ...selectedWorkflow });
-                  setScheduleModalOpen(true);
+                  setWorkflowConfigMode('runtime');
+                  setWorkflowConfigModalOpen(true);
                 }}
                 variant="secondary"
                 size="sm"
@@ -614,7 +631,7 @@ export function SchedulerWorkspace() {
                 disabled={isRunning}
               >
                 <Clock className="h-3.5 w-3.5" />
-                控制与变量设置
+                运行配置
               </Button>
               <Button
                 onClick={() => void cancelRunningWorkflow()}
@@ -734,10 +751,10 @@ export function SchedulerWorkspace() {
           onPageChange={setWorkflowPage}
           onCancelRun={() => void cancelRunningWorkflow()}
           onRefresh={() => void handleRefreshWorkflows()}
+          onScheduleOpen={handleOpenScheduleConfig}
           onRun={runWorkflowFromList}
           runningWorkflowId={runningWorkflowId}
           refreshing={workflowsRefreshing}
-          onScheduleOpen={handleOpenScheduleConfig}
           onSearchChange={handleWorkflowSearchChange}
           onSortChange={handleWorkflowSortChange}
           onStatusFilterChange={handleWorkflowStatusFilterChange}
@@ -877,16 +894,17 @@ export function SchedulerWorkspace() {
         onConfirm={handleConfirmSaveVersion}
       />
 
-      <ScheduleConfigModal
-        open={scheduleModalOpen}
+      <WorkflowConfigModal
+        mode={workflowConfigMode}
+        open={workflowConfigModalOpen}
         workflow={workflowToConfig}
         channelsList={channelsList}
         onWorkflowChange={setWorkflowToConfig}
         onClose={() => {
-          setScheduleModalOpen(false);
+          setWorkflowConfigModalOpen(false);
           setWorkflowToConfig(null);
         }}
-        onSave={handleSaveScheduleConfig}
+        onSave={() => void saveWorkflowConfig()}
       />
 
       <CreateWorkflowModal

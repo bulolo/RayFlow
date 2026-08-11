@@ -2,7 +2,7 @@
 
 import { Tooltip } from '@/components/ui';
 import { useMemo } from 'react';
-import { GitBranch, Play, Plus, RefreshCw, Settings2, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
+import { CalendarClock, GitBranch, Play, Plus, RefreshCw, Sliders, Terminal, Trash2, Waypoints, X } from 'lucide-react';
 import { Button, Badge } from '@/components/ui';
 import { TableEmpty, TablePagination, TableShell, TableToolbar } from '@/components/data-display/table-shell';
 import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
@@ -50,9 +50,9 @@ export function WorkflowListView({
   onCancelRun,
   onRun,
   onRefresh,
+  onScheduleOpen,
   runningWorkflowId,
   refreshing,
-  onScheduleOpen,
   onSearchChange,
   onSortChange,
   onStatusFilterChange,
@@ -83,9 +83,9 @@ export function WorkflowListView({
   onCancelRun: (workflow: Workflow) => void;
   onRun: (workflow: Workflow) => void;
   onRefresh: () => void;
+  onScheduleOpen: (workflow: Workflow) => void;
   runningWorkflowId: number | null;
   refreshing: boolean;
-  onScheduleOpen: (workflow: Workflow) => void;
   onSearchChange: (value: string) => void;
   onSortChange: (field: WorkflowSortField) => void;
   onStatusFilterChange: (value: WorkflowStatusFilter) => void;
@@ -330,8 +330,8 @@ export function WorkflowListView({
                   </td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-1.5">
-                      <Button onClick={() => onScheduleOpen(workflow)} variant="ghost" className="h-7 w-7 p-0" title="运行配置" aria-label="运行配置">
-                        <Settings2 className="h-3.5 w-3.5" />
+                      <Button onClick={() => onScheduleOpen(workflow)} variant="ghost" className="h-7 w-7 p-0" title="调度设置" aria-label="调度设置">
+                        <CalendarClock className="h-3.5 w-3.5" />
                       </Button>
                       <Button onClick={() => onDesignerOpen(workflow)} variant="ghost" className="h-7 w-7 p-0" title="任务编排" aria-label="任务编排">
                         <Waypoints className="h-3.5 w-3.5" />

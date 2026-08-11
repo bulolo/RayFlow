@@ -37,7 +37,8 @@ export function useSchedulerWorkflowState({
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [newWorkflowDesc, setNewWorkflowDesc] = useState('');
   const [newWorkflowName, setNewWorkflowName] = useState('');
-  const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  const [workflowConfigModalOpen, setWorkflowConfigModalOpen] = useState(false);
+  const [workflowConfigMode, setWorkflowConfigMode] = useState<'schedule' | 'runtime'>('schedule');
   const [workflowKeyword, setWorkflowKeyword] = useState('');
   const [workflowPage, setWorkflowPage] = useState(1);
   const [workflowPageSize, setWorkflowPageSize] = useState(10);
@@ -212,24 +213,31 @@ export function useSchedulerWorkflowState({
 
   function handleOpenScheduleConfig(workflow: Workflow) {
     setWorkflowToConfig({ ...workflow });
-    setScheduleModalOpen(true);
+    setWorkflowConfigMode('schedule');
+    setWorkflowConfigModalOpen(true);
   }
 
-  async function handleSaveScheduleConfig() {
-    if (!workflowToConfig) return;
+  async function saveWorkflowConfigFields({ deferCompletion = false } = {}): Promise<Workflow | null> {
+    if (!workflowToConfig) return null;
     try {
       const updated = await updateWorkflowMutation.mutateAsync({
         id: workflowToConfig.id,
         data: toWorkflowRequest(workflowToConfig),
       });
+      const updatedWorkflow = { ...toWorkflow(updated), variables: workflowToConfig.variables };
       invalidateWorkflows();
       if (selectedWorkflow?.id === workflowToConfig.id) {
-        setSelectedWorkflow({ ...toWorkflow(updated), variables: workflowToConfig.variables });
+        setSelectedWorkflow(updatedWorkflow);
       }
-      setScheduleModalOpen(false);
-      showToast('运行配置与变量参数保存成功');
+      if (!deferCompletion) {
+        setWorkflowConfigModalOpen(false);
+        setWorkflowToConfig(null);
+        showToast('调度设置已保存并生效');
+      }
+      return updatedWorkflow;
     } catch (error) {
-      showToast(getErrorMessage(error, '保存调度配置失败'));
+      showToast(getErrorMessage(error, '保存工作流配置失败'));
+      return null;
     }
   }
 
@@ -243,7 +251,7 @@ export function useSchedulerWorkflowState({
     handleOpenScheduleConfig,
     handleRequestDelete,
     handleRefreshWorkflows,
-    handleSaveScheduleConfig,
+    saveWorkflowConfigFields,
     handleWorkflowAlertFilterChange,
     handleWorkflowExecutionFilterChange,
     handleWorkflowStatusFilterChange,
@@ -253,19 +261,21 @@ export function useSchedulerWorkflowState({
     handleWorkflowSearchChange,
     newWorkflowDesc,
     newWorkflowName,
-    scheduleModalOpen,
+    workflowConfigModalOpen,
     setCreateModalOpen,
     setDeleteConfirmOpen,
     setNewWorkflowDesc,
     setNewWorkflowName,
-    setScheduleModalOpen,
+    setWorkflowConfigModalOpen,
     setWorkflowPage,
+    setWorkflowConfigMode,
     setWorkflowToConfig,
     setWorkflowToDelete,
     workflowsLoading: workflowsQuery.isLoading,
     workflowsRefreshing: workflowsQuery.isFetching,
     workflowKeyword,
     workflowAlertFilter,
+    workflowConfigMode,
     workflowExecutionFilter,
     workflowPage,
     workflowPageCount,
