@@ -6,8 +6,8 @@ import com.rayflow.flink.client.FlinkErrorParser;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.config.properties.RayflowPreviewProperties;
-import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.constants.BuiltinResourceNames;
+import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.request.flink.FlinkSqlValidateRequest;
 import com.rayflow.server.model.response.flink.FlinkSqlValidateResponse;
 import com.rayflow.server.service.submit.FlinkSqlStatementInspector;
@@ -23,6 +23,11 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class FlinkSqlValidationService {
+
+    private static final String MISSING_GATEWAY_ERROR = "当前运行时未配置 SQL Gateway 地址，无法执行 SQL 检查";
+    private static final String MISSING_BUILTIN_RUNTIME_ERROR = "当前 K8s Application 运行时未配置 SQL Gateway，且未找到内置 Flink 运行时，无法执行基础 SQL 检查";
+    private static final String MISSING_BUILTIN_GATEWAY_ERROR = "当前 K8s Application 运行时未配置 SQL Gateway，且内置 Flink 运行时未配置 SQL Gateway，无法执行基础 SQL 检查";
+    private static final String K8S_APPLICATION_FALLBACK_NOTICE = "当前作业运行时为 K8s Application，已使用内置 Flink SQL Gateway 做基础执行计划检查；结果不代表 K8s 作业镜像依赖、网络和运行配置完全一致。";
 
     private final FlinkClusterService flinkClusterService;
     private final VariableService variableService;
@@ -69,32 +74,25 @@ public class FlinkSqlValidationService {
 
     private ValidationRuntime resolveValidationRuntime(FlinkCluster requestedCluster) {
         if (hasGateway(requestedCluster)) {
-            return new ValidationRuntime(requestedCluster, null, null);
+            return ValidationRuntime.ready(requestedCluster);
         }
-        if (!isKubernetesApplication(requestedCluster)) {
-            return new ValidationRuntime(null, null, "当前运行时未配置 SQL Gateway 地址，无法执行 SQL 检查");
+        if (!FlinkK8sMode.isApplication(requestedCluster)) {
+            return ValidationRuntime.error(MISSING_GATEWAY_ERROR);
         }
         FlinkCluster builtinRuntime;
         try {
             builtinRuntime = flinkClusterService.getRequiredGlobalByName(BuiltinResourceNames.FLINK_RUNTIME);
         } catch (BusinessException e) {
-            return new ValidationRuntime(null, null, "当前 K8s Application 运行时未配置 SQL Gateway，且未找到内置 Flink 运行时，无法执行基础 SQL 检查");
+            return ValidationRuntime.error(MISSING_BUILTIN_RUNTIME_ERROR);
         }
         if (!hasGateway(builtinRuntime)) {
-            return new ValidationRuntime(null, null, "当前 K8s Application 运行时未配置 SQL Gateway，且内置 Flink 运行时未配置 SQL Gateway，无法执行基础 SQL 检查");
+            return ValidationRuntime.error(MISSING_BUILTIN_GATEWAY_ERROR);
         }
-        String notice = "当前作业运行时为 K8s Application，已使用内置 Flink SQL Gateway 做基础执行计划检查；结果不代表 K8s 作业镜像依赖、网络和运行配置完全一致。";
-        return new ValidationRuntime(builtinRuntime, notice, null);
+        return ValidationRuntime.readyWithNotice(builtinRuntime, K8S_APPLICATION_FALLBACK_NOTICE);
     }
 
     private boolean hasGateway(FlinkCluster cluster) {
         return cluster != null && cluster.getGatewayAddress() != null && !cluster.getGatewayAddress().isBlank();
-    }
-
-    private boolean isKubernetesApplication(FlinkCluster cluster) {
-        return cluster != null
-                && "kubernetes".equalsIgnoreCase(cluster.getClusterType())
-                && "application".equalsIgnoreCase(cluster.getDeploymentMode());
     }
 
     private FlinkSqlValidateResponse appendRuntimeNotice(FlinkSqlValidateResponse response, String notice) {
@@ -380,5 +378,17 @@ public class FlinkSqlValidationService {
     }
 
     private record ValidationRuntime(FlinkCluster cluster, String notice, String error) {
+
+        static ValidationRuntime ready(FlinkCluster cluster) {
+            return new ValidationRuntime(cluster, null, null);
+        }
+
+        static ValidationRuntime readyWithNotice(FlinkCluster cluster, String notice) {
+            return new ValidationRuntime(cluster, notice, null);
+        }
+
+        static ValidationRuntime error(String message) {
+            return new ValidationRuntime(null, null, message);
+        }
     }
 }

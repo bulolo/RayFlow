@@ -21,6 +21,7 @@ import { JobOpsView, type OpsColumnFilterOption } from '@/features/development/c
 import type { RightPanelTab } from '@/features/development/components/panel-rails';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
+import { jobTabIdsByIndex, otherJobTabIds } from '@/features/development/lib/job-tabs';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
 
@@ -351,12 +352,12 @@ export function DevelopmentMainContent({
 
   function closeOtherTabs(jobId: number) {
     setTabContextMenu(null);
-    onCloseJobTabs(openJobs.map((job) => job.id).filter((id): id is number => Boolean(id && id !== jobId)));
+    onCloseJobTabs(otherJobTabIds(openJobs, jobId));
   }
 
   function closeTabsByIndex(predicate: (index: number) => boolean) {
     setTabContextMenu(null);
-    onCloseJobTabs(openJobs.map((job, index) => (job.id && predicate(index) ? job.id : null)).filter((id): id is number => Boolean(id)));
+    onCloseJobTabs(jobTabIdsByIndex(openJobs, predicate));
   }
 
   if (initialLoading) {

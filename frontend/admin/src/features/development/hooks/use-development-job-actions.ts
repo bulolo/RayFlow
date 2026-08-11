@@ -115,6 +115,10 @@ function clearOperatingFlag(
   });
 }
 
+function definedJobIds(jobs: Array<{ id?: number }>) {
+  return jobs.map((job) => job.id).filter((id): id is number => Boolean(id));
+}
+
 function toWritableJobRequest(data: FlinkJobRequest): FlinkJobRequest {
   const payload = { ...data };
   delete payload.applicationImage;
@@ -361,7 +365,7 @@ export function useDevelopmentJobActions({
       return;
     }
     try {
-      await Promise.all(runnable.map((job) => startJob.mutateAsync({ id: job.id! })));
+      await Promise.all(definedJobIds(runnable).map((id) => startJob.mutateAsync({ id })));
       setSelectedOpsJobIds([]);
       await jobsRefetch();
       toast.success(`已运行 ${runnable.length} 个正式版本`);
@@ -388,14 +392,15 @@ export function useDevelopmentJobActions({
   }
 
   async function handleCancel() {
-    if (!selectedJob?.id) return;
+    const jobId = selectedJob?.id;
+    if (!jobId) return;
     setConfirmDialog({
       title: '停止 Flink 作业',
       description: `确认停止并取消运行 Flink 作业「${selectedJob.jobName}」？`,
       submitLabel: '停止作业',
       onConfirm: async () => {
         try {
-          await cancelJob.mutateAsync({ id: selectedJob.id! });
+          await cancelJob.mutateAsync({ id: jobId });
           await jobsRefetch();
           toast.success(`作业「${selectedJob.jobName}」已取消`);
           setConfirmDialog(null);
@@ -407,44 +412,46 @@ export function useDevelopmentJobActions({
   }
 
   async function handleCancelJob(job: FlinkJobResponse) {
-    if (!job.id) return;
+    const jobId = job.id;
+    if (!jobId) return;
     setConfirmDialog({
       title: '停止 Flink 作业',
-      description: `确认停止并取消运行 Flink 作业「${job.jobName ?? job.id}」？`,
+      description: `确认停止并取消运行 Flink 作业「${job.jobName ?? jobId}」？`,
       submitLabel: '停止作业',
       onConfirm: async () => {
-        withOperatingFlag(setOperatingJobIds, [job.id!], 'cancel');
+        withOperatingFlag(setOperatingJobIds, [jobId], 'cancel');
         try {
-          await cancelJob.mutateAsync({ id: job.id! });
+          await cancelJob.mutateAsync({ id: jobId });
           await jobsRefetch();
-          toast.success(`作业「${job.jobName ?? job.id}」已取消`);
+          toast.success(`作业「${job.jobName ?? jobId}」已取消`);
           setConfirmDialog(null);
         } catch (error) {
           toast.error(getErrorMessage(error, '停止作业失败，请确认 Flink Job ID 已配置且 Flink 运行时在线'));
         } finally {
-          clearOperatingFlag(setOperatingJobIds, [job.id!]);
+          clearOperatingFlag(setOperatingJobIds, [jobId]);
         }
       },
     });
   }
 
   async function handleForceCancelJob(job: FlinkJobResponse) {
-    if (!job.id) return;
+    const jobId = job.id;
+    if (!jobId) return;
     setConfirmDialog({
       title: '强制停止 Flink 作业',
-      description: `确认强制停止「${job.jobName ?? job.id}」？此操作不会再请求远端 Flink，只会清理 RayFlow 内的运行状态和当前执行记录。仅在远端任务已不存在或无法取消时使用。`,
+      description: `确认强制停止「${job.jobName ?? jobId}」？此操作不会再请求远端 Flink，只会清理 RayFlow 内的运行状态和当前执行记录。仅在远端任务已不存在或无法取消时使用。`,
       submitLabel: '强制停止',
       onConfirm: async () => {
-        withOperatingFlag(setOperatingJobIds, [job.id!], 'cancel');
+        withOperatingFlag(setOperatingJobIds, [jobId], 'cancel');
         try {
-          await forceCancelJob.mutateAsync({ id: job.id! });
+          await forceCancelJob.mutateAsync({ id: jobId });
           await jobsRefetch();
-          toast.success(`作业「${job.jobName ?? job.id}」已强制停止`);
+          toast.success(`作业「${job.jobName ?? jobId}」已强制停止`);
           setConfirmDialog(null);
         } catch (error) {
           toast.error(getErrorMessage(error, '强制停止作业失败'));
         } finally {
-          clearOperatingFlag(setOperatingJobIds, [job.id!]);
+          clearOperatingFlag(setOperatingJobIds, [jobId]);
         }
       },
     });
@@ -458,10 +465,10 @@ export function useDevelopmentJobActions({
       description: `确认取消 ${runningRows.length} 个运行中的作业？`,
       submitLabel: '确认取消',
       onConfirm: async () => {
-        const jobIds = runningRows.map((job) => job.id!);
+        const jobIds = definedJobIds(runningRows);
         withOperatingFlag(setOperatingJobIds, jobIds, 'cancel');
         try {
-          await Promise.all(runningRows.map((job) => cancelJob.mutateAsync({ id: job.id! })));
+          await Promise.all(jobIds.map((id) => cancelJob.mutateAsync({ id })));
           setSelectedOpsJobIds([]);
           await jobsRefetch();
           toast.success(`已取消 ${runningRows.length} 个作业`);

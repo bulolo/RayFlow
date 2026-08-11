@@ -29,9 +29,7 @@ import { LeftPanelTabs, type LeftPanelTab } from '@/features/development/compone
 import { VariablesPanel } from '@/features/development/components/variables-panel';
 import { emptyJobForm, extractSqlSchema, formFromJob } from '@/features/development/lib/job-forms';
 import { isRuntimeAvailableForExecutionMode } from '@/features/development/lib/execution-mode';
-import {
-  extractSqlPlaceholders,
-} from '@/features/development/lib/variables';
+import { extractSqlPlaceholders } from '@/features/development/lib/variables';
 import {
   buildGroupTree,
   normalizeGroupPath,
@@ -520,9 +518,10 @@ export function DevelopmentWorkspace({
   }, [currentJobIds]);
 
   useEffect(() => {
-    if (viewMode !== 'develop' || !selectedJob?.id) return;
+    const jobId = selectedJob?.id;
+    if (viewMode !== 'develop' || !jobId) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setOpenJobIds((current) => (current.includes(selectedJob.id!) ? current : [...current, selectedJob.id!]));
+    setOpenJobIds((current) => (current.includes(jobId) ? current : [...current, jobId]));
   }, [selectedJob?.id, viewMode]);
 
   const closeJobTabsImmediately = useCallback((jobIds: number[]) => {

@@ -62,6 +62,10 @@ function loadStoredCustomGroups() {
   }
 }
 
+function jobsWithIds(jobs: ExtendedFlinkJob[]) {
+  return jobs.filter((job): job is ExtendedFlinkJob & { id: number } => Boolean(job.id));
+}
+
 export function useDevelopmentJobGroups({
   confirmDialog,
   currentJobs,
@@ -278,17 +282,15 @@ export function useDevelopmentJobGroups({
 
     try {
       await Promise.all(
-        affectedJobs
-          .filter((job) => job.id)
-          .map((job) =>
-            updateJob.mutateAsync({
-              id: job.id!,
-              data: {
-                ...formFromJob(job, firstClusterId),
-                jobGroup: remapGroupPath(job.jobGroup, normalizedSource, destinationRoot),
-              },
-            }),
-          ),
+        jobsWithIds(affectedJobs).map((job) =>
+          updateJob.mutateAsync({
+            id: job.id,
+            data: {
+              ...formFromJob(job, firstClusterId),
+              jobGroup: remapGroupPath(job.jobGroup, normalizedSource, destinationRoot),
+            },
+          }),
+        ),
       );
 
       setJobGroupOverrides((prev) => {
@@ -352,17 +354,15 @@ export function useDevelopmentJobGroups({
 
     try {
       await Promise.all(
-        affectedJobs
-          .filter((job) => job.id)
-          .map((job) =>
-            updateJob.mutateAsync({
-              id: job.id!,
-              data: {
-                ...formFromJob(job, firstClusterId),
-                jobGroup: remapGroupPath(job.jobGroup, normalizedSource, destinationRoot),
-              },
-            }),
-          ),
+        jobsWithIds(affectedJobs).map((job) =>
+          updateJob.mutateAsync({
+            id: job.id,
+            data: {
+              ...formFromJob(job, firstClusterId),
+              jobGroup: remapGroupPath(job.jobGroup, normalizedSource, destinationRoot),
+            },
+          }),
+        ),
       );
 
       setJobGroupOverrides((prev) => {
@@ -448,17 +448,15 @@ export function useDevelopmentJobGroups({
 
     try {
       await Promise.all(
-        affectedJobs
-          .filter((job) => job.id)
-          .map((job) =>
-            updateJob.mutateAsync({
-              id: job.id!,
-              data: {
-                ...formFromJob(job, firstClusterId),
-                jobGroup: remapGroupPath(job.jobGroup, sourceGroup, targetGroup),
-              },
-            }),
-          ),
+        jobsWithIds(affectedJobs).map((job) =>
+          updateJob.mutateAsync({
+            id: job.id,
+            data: {
+              ...formFromJob(job, firstClusterId),
+              jobGroup: remapGroupPath(job.jobGroup, sourceGroup, targetGroup),
+            },
+          }),
+        ),
       );
 
       setJobGroupOverrides((prev) => {
