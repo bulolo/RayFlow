@@ -57,9 +57,6 @@ public class RayFlowSqlRunner {
                 ? EnvironmentSettings.newInstance().inBatchMode().build()
                 : EnvironmentSettings.newInstance().inStreamingMode().build();
         StreamTableEnvironment tableEnv = StreamTableEnvironment.create(env, settings);
-        if (jobName != null && !jobName.isBlank()) {
-            tableEnv.getConfig().getConfiguration().setString("pipeline.name", jobName);
-        }
         StatementSet statementSet = tableEnv.createStatementSet();
 
         boolean hasInsert = false;
@@ -82,6 +79,7 @@ public class RayFlowSqlRunner {
         if (!hasInsert) {
             throw new IllegalArgumentException("Flink SQL must contain at least one INSERT statement");
         }
+        applyPipelineName(tableEnv, jobName);
         statementSet.execute();
     }
 
@@ -108,9 +106,6 @@ public class RayFlowSqlRunner {
                     ? EnvironmentSettings.newInstance().inBatchMode().build()
                     : EnvironmentSettings.newInstance().inStreamingMode().build();
             StreamTableEnvironment tableEnv = StreamTableEnvironment.create(env, settings);
-            if (jobName != null && !jobName.isBlank()) {
-                tableEnv.getConfig().getConfiguration().setString("pipeline.name", jobName);
-            }
 
             List<String> statements = splitStatements(sql);
             if (statements.isEmpty()) {
@@ -162,6 +157,7 @@ public class RayFlowSqlRunner {
                 throw new IllegalArgumentException("Preview mode requires a query statement or one INSERT INTO ... SELECT ... statement");
             }
 
+            applyPipelineName(tableEnv, jobName);
             collectTableResult(env, tableEnv, querySql, previewLimit, previewType, callbackUrl, callbackToken, jobName);
         } catch (Exception e) {
             try {
@@ -170,6 +166,12 @@ public class RayFlowSqlRunner {
                 // ignore callback failure after original preview exception
             }
             throw new RuntimeException("Failed to execute preview SQL: " + e.getMessage(), e);
+        }
+    }
+
+    private static void applyPipelineName(StreamTableEnvironment tableEnv, String jobName) {
+        if (jobName != null && !jobName.isBlank()) {
+            tableEnv.getConfig().getConfiguration().setString("pipeline.name", jobName);
         }
     }
 

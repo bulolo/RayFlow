@@ -1,0 +1,45 @@
+package com.rayflow.server.service;
+
+import com.rayflow.server.model.entity.FlinkJob;
+import org.junit.jupiter.api.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class FlinkJobVersionServiceTest {
+
+    @Test
+    void rebuildsManagedK8sSqlRunnerArgsAfterCopyOrRename() {
+        String oldName = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("source-job".getBytes(StandardCharsets.UTF_8));
+        String newName = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("copied-job".getBytes(StandardCharsets.UTF_8));
+        FlinkJob job = new FlinkJob();
+        job.setJobName("copied-job");
+        job.setParallelism(4);
+        job.setArgs("--sql-file /old/job.sql --job-name-base64 " + oldName
+                + " --parallelism 1 --custom-option custom-value");
+
+        String args = FlinkJobVersionService.buildK8sSqlRunnerArgs(job);
+
+        assertEquals("--sql-file " + FlinkJobImagePublisher.SQL_FILE_PATH
+                + " --job-name-base64 " + newName
+                + " --parallelism 4 --custom-option custom-value", args);
+        assertFalse(args.contains(oldName));
+    }
+
+    @Test
+    void preservesUnmanagedArgumentsContainingSqlFileText() {
+        FlinkJob job = new FlinkJob();
+        job.setJobName("sql-job");
+        job.setArgs("--custom-option --sql-file-suffix");
+
+        String args = FlinkJobVersionService.buildK8sSqlRunnerArgs(job);
+
+        assertTrue(args.endsWith("--custom-option --sql-file-suffix"));
+    }
+}

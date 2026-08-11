@@ -32,12 +32,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class FlinkJobVersionService {
+
+    private static final Pattern K8S_SQL_RUNNER_MANAGED_ARGS = Pattern.compile(
+            "^\\s*--sql-file\\s+\\S+\\s+--job-name-base64\\s+\\S+\\s+--parallelism\\s+\\S+(?:\\s+|$)");
 
     private final FlinkJobMapper flinkJobMapper;
     private final FlinkJobVersionMapper flinkJobVersionMapper;
@@ -331,16 +335,16 @@ public class FlinkJobVersionService {
     }
 
     public static String buildK8sSqlRunnerArgs(FlinkJob job) {
-        if (StringUtils.hasText(job.getArgs()) && job.getArgs().contains("--sql-file")) {
-            return job.getArgs().trim();
-        }
         String jobNameBase64 = Base64.getUrlEncoder()
                 .withoutPadding()
                 .encodeToString(job.getJobName().getBytes(StandardCharsets.UTF_8));
         String args = "--sql-file " + FlinkJobImagePublisher.SQL_FILE_PATH
                 + " --job-name-base64 " + jobNameBase64
                 + " --parallelism " + (job.getParallelism() == null ? 1 : job.getParallelism());
-        return StringUtils.hasText(job.getArgs()) ? args + " " + job.getArgs().trim() : args;
+        String customArgs = StringUtils.hasText(job.getArgs())
+                ? K8S_SQL_RUNNER_MANAGED_ARGS.matcher(job.getArgs()).replaceFirst("").trim()
+                : "";
+        return StringUtils.hasText(customArgs) ? args + " " + customArgs : args;
     }
 
     private FlinkJob getRequired(Long id) {

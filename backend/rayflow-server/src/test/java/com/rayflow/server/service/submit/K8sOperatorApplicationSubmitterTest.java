@@ -136,7 +136,7 @@ class K8sOperatorApplicationSubmitterTest {
         job.setMainClass("com.rayflow.flink.sqlrunner.RayFlowSqlRunner");
         job.setFlinkConfig("""
                 {
-                  "pipeline.name": "k8s-sql-batch-demo",
+                  "pipeline.name": "copied-source-job",
                   "kubernetes.jobmanager.cpu.limit-factor": "10",
                   "kubernetes.taskmanager.cpu.limit-factor": "2"
                 }

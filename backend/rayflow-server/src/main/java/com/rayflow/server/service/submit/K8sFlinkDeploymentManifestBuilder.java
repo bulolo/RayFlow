@@ -38,7 +38,9 @@ class K8sFlinkDeploymentManifestBuilder {
             String deploymentName,
             String imagePullSecretName) {
         Map<String, Object> flinkConfiguration = parseFlinkConfig(job.getFlinkConfig());
-        putIfText(flinkConfiguration, "pipeline.name", job.getJobName());
+        if (StringUtils.hasText(job.getJobName())) {
+            flinkConfiguration.put("pipeline.name", job.getJobName().trim());
+        }
         K8sOperatorJobPolicy.appendJobStorageDirectories(flinkConfiguration, job, cluster);
         putIfText(flinkConfiguration, "kubernetes.rest-service.exposed.type", serviceExposureType(cluster.getServiceExposureType()));
         Integer taskSlots = firstPositive(job.getTaskSlots(), cluster.getDefaultTaskSlots(), 1);
