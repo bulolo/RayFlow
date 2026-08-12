@@ -1,6 +1,7 @@
 package com.rayflow.server.service;
 
 import com.rayflow.common.exception.BusinessException;
+import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerEdgeRequest;
 import com.rayflow.server.model.request.scheduler.SchedulerNodeRequest;
@@ -73,7 +74,12 @@ public class SchedulerDefinitionValidator {
                         flinkJobService.getRequiredForTenant(node.getFlinkJobId(), tenantId);
                     }
                 } catch (BusinessException e) {
-                    errors.add("节点 " + nodeKey + " 绑定的 Flink 作业不存在或无权限访问");
+                    if (e.getCode() == ResultCode.NOT_FOUND.getCode()
+                            || e.getCode() == ResultCode.FORBIDDEN.getCode()) {
+                        errors.add("节点 " + nodeKey + " 绑定的 Flink 作业不存在或无权限访问");
+                    } else {
+                        errors.add("节点 " + nodeKey + " 校验 Flink 作业失败: " + e.getMessage());
+                    }
                 }
             }
         }

@@ -101,8 +101,12 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     }
 
     private void enrichJobList(List<FlinkJob> jobs) {
+        enrichJobList(jobs, tenantAccessService.requireCurrentTenantId());
+    }
+
+    private void enrichJobList(List<FlinkJob> jobs, Long tenantId) {
         enrichCreatorNames(jobs);
-        enrichLatestVersionSummary(jobs);
+        enrichLatestVersionSummary(jobs, tenantId);
     }
 
     private void enrichCreatorNames(List<FlinkJob> jobs) {
@@ -126,6 +130,10 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     }
 
     private void enrichLatestVersionSummary(List<FlinkJob> jobs) {
+        enrichLatestVersionSummary(jobs, tenantAccessService.requireCurrentTenantId());
+    }
+
+    private void enrichLatestVersionSummary(List<FlinkJob> jobs, Long tenantId) {
         List<Long> jobIds = jobs.stream()
                 .map(FlinkJob::getId)
                 .filter(Objects::nonNull)
@@ -133,7 +141,6 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         if (jobIds.isEmpty()) {
             return;
         }
-        Long tenantId = tenantAccessService.requireCurrentTenantId();
         Map<Long, FlinkJobVersion> latestVersionByJobId = flinkJobVersionMapper
                 .selectLatestSummaries(tenantId, jobIds)
                 .stream()
@@ -297,15 +304,14 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     }
 
     public FlinkJob getRequiredForTenant(Long id, Long tenantId) {
-        FlinkJob job = lambdaQuery()
+        FlinkJob job = baseMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
                 .eq(FlinkJob::getId, id)
                 .eq(FlinkJob::getTenantId, tenantId)
-                .last("LIMIT 1")
-                .one();
+                .last("LIMIT 1"));
         if (job == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
-        enrichJobList(List.of(job));
+        enrichJobList(List.of(job), tenantId);
         return job;
     }
 
