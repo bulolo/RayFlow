@@ -29,6 +29,12 @@ public class FlinkRestClient {
 
     private static final long JOB_DISCOVERY_POLL_INTERVAL_MS = 1000L;
 
+    public static class FlinkJobNotFoundException extends RuntimeException {
+        public FlinkJobNotFoundException(String jobId) {
+            super("Flink Job 不存在: " + jobId);
+        }
+    }
+
     @Data
     public static class ClusterProbeResult {
         private final boolean healthy;
@@ -127,6 +133,7 @@ public class FlinkRestClient {
                 }
                 return readString(map.get("state"));
             }
+            throw new FlinkJobNotFoundException(jobId);
         }
         return null;
     }

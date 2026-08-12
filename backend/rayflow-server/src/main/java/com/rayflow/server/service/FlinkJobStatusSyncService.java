@@ -181,17 +181,30 @@ public class FlinkJobStatusSyncService {
                     : status.errorLog();
             return new RuntimeStatus(status.status(), errorLog, status.statusSnapshot(), status.runtimeJobId());
         }
-        FlinkRestClient restClient = new FlinkRestClient(
-                cluster.getAddress(),
-                flinkProperties.restConnectTimeoutMs(),
-                flinkProperties.restReadTimeoutMs());
-        String flinkState = restClient.getJobState(flinkJobId);
+        FlinkRestClient restClient = createRestClient(cluster);
+        String flinkState;
+        try {
+            flinkState = restClient.getJobState(flinkJobId);
+        } catch (FlinkRestClient.FlinkJobNotFoundException e) {
+            return new RuntimeStatus(
+                    FlinkJobStatus.FAILED.value(),
+                    "Flink 集群中已找不到运行作业: " + flinkJobId,
+                    null,
+                    flinkJobId);
+        }
         if (!StringUtils.hasText(flinkState)) {
             return null;
         }
         String mappedState = FlinkJobStatus.normalizeRuntimeState(flinkState);
         String errorLog = FlinkJobStatus.FAILED.is(mappedState) ? restClient.getJobExceptionLog(flinkJobId) : null;
         return new RuntimeStatus(mappedState, errorLog, null, flinkJobId);
+    }
+
+    FlinkRestClient createRestClient(FlinkCluster cluster) {
+        return new FlinkRestClient(
+                cluster.getAddress(),
+                flinkProperties.restConnectTimeoutMs(),
+                flinkProperties.restReadTimeoutMs());
     }
 
     private void syncExecutionStatus(Long executionId, FlinkCluster cluster, RuntimeStatus runtimeStatus, String trackingId) {
