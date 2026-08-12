@@ -186,17 +186,25 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         if (FlinkClusterRuntimePolicy.isKubernetesApplication(cluster)) {
             log.info("K8s Application cluster check: id={}, namespace={}", id, cluster.getNamespaceName());
             boolean k8sHealthy;
+            String failureReason = null;
             try {
                 k8sOperatorApplicationSubmitter.preflight(cluster);
                 k8sHealthy = true;
             } catch (Exception e) {
                 k8sHealthy = false;
+                failureReason = e.getMessage();
                 log.warn("Kubernetes preflight failed: clusterId={}, error={}", cluster.getId(), e.getMessage());
             }
             cluster.setStatus(k8sHealthy ? ResourceStatus.RUNNING.value() : ResourceStatus.UNREACHABLE.value());
             cluster.setGatewayStatus(ResourceStatus.NOT_CONFIGURED.value());
             updateById(cluster);
-            return new FlinkClusterCheckResponse(k8sHealthy, cluster.getStatus(), cluster.getGatewayStatus(), cluster.getFlinkVersion());
+            return new FlinkClusterCheckResponse(
+                    k8sHealthy,
+                    cluster.getStatus(),
+                    cluster.getGatewayStatus(),
+                    cluster.getFlinkVersion(),
+                    failureReason
+            );
         }
         log.info("Cluster check: id={}, address={}", id, cluster.getAddress());
         boolean healthy;
@@ -224,7 +232,7 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
         cluster.setGatewayStatus(gatewayStatus);
         cluster.setStatus(clusterStatus);
         updateById(cluster);
-        return new FlinkClusterCheckResponse(healthy, clusterStatus, gatewayStatus, cluster.getFlinkVersion());
+        return new FlinkClusterCheckResponse(healthy, clusterStatus, gatewayStatus, cluster.getFlinkVersion(), null);
     }
 
     public void ensureSupportedFlink2Cluster(FlinkCluster cluster) {

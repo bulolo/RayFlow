@@ -706,11 +706,10 @@ SET
   status = 'UNTESTED',
   flink_version = :'flink_version',
   namespace_name = 'flink-dev',
-  service_account = 'flink-dev',
+  service_account = 'flink',
   image = :'k8s_image',
   image_pull_policy = 'IfNotPresent',
   service_exposure_type = 'NODE_PORT',
-  kube_config_ref = NULL,
   pod_template = $pod_template$
 apiVersion: v1
 kind: Pod
@@ -795,7 +794,7 @@ SELECT
   'UNTESTED',
   :'flink_version',
   'flink-dev',
-  'flink-dev',
+  'flink',
   :'k8s_image',
   'IfNotPresent',
   'NODE_PORT',

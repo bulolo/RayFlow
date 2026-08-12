@@ -3,28 +3,28 @@
 本文记录从空白 Kubernetes 集群部署 RayFlow K8s Application 运行环境的
 完整过程，包括：
 
-1. 检查和准备节点标签、taint。
-2. 安装 cert-manager `v1.8.2`。
+1. 检查和准备节点标签。
+2. 安装 cert-manager `v1.21.1`。
 3. 安装 Flink Kubernetes Operator `1.15.0`。
 4. 验证 CRD、Webhook、RBAC 和 RayFlow Flink 2.2.1 作业。
 
-本文只描述全新安装，不包含旧版本升级。所有命令均在 RayFlow 仓库根目录
-执行。
+本文只描述全新安装，不包含旧版本升级。Operator Chart 相关命令统一在
+`deploy/kubernetes` 目录执行。
 
 ## 1. 部署版本
 
 | 组件 | 版本 | 说明 |
 | --- | --- | --- |
-| Kubernetes | `1.24.4` | 当前目标集群版本 |
+| Kubernetes | `1.34` | 当前目标集群版本 |
 | Helm | `3.x` | Kubernetes 包管理工具 |
-| cert-manager | `v1.8.2` | 为 Operator Webhook 签发证书 |
+| cert-manager | `v1.21.1` | 为 Operator Webhook 签发证书 |
 | Flink Kubernetes Operator | `1.15.0` | 支持 Flink 2.2.x 和 `v2_2` CRD |
 | Flink | `2.2.1` | RayFlow K8s Application 作业运行时 |
 
 Operator Helm 包已保存到仓库：
 
 ```text
-deploy/kubernetes/flink-kubernetes-operator-1.15.0-helm.tgz
+./flink-kubernetes-operator-1.15.0-helm.tgz
 ```
 
 ## 2. 检查 Kubernetes 和 Helm
@@ -37,48 +37,28 @@ kubectl get nodes -o wide
 
 确认集群可访问，并且目标节点处于 `Ready` 状态。
 
-## 3. 准备节点标签和 taint
+## 3. 准备节点标签
 
-cert-manager 组件限制在同时具有以下标签的节点：
+cert-manager 和 Flink Operator 组件都限制在具有以下标签的节点：
 
 ```text
-env=prod
 system=true
-kubernetes.io/os=linux
-```
-
-Flink Operator 限制在同时具有以下标签的节点：
-
-```text
-env=prod
-data-center=true
 ```
 
 检查符合条件的节点：
 
 ```bash
-kubectl get nodes -l 'env=prod,system=true,kubernetes.io/os=linux'
-kubectl get nodes -l 'env=prod,data-center=true'
+kubectl get nodes -l 'system=true'
 ```
 
-两条命令都至少要返回一个 `Ready` 节点，否则对应 Pod 会一直处于
+该命令至少要返回一个 `Ready` 节点，否则对应 Pod 会一直处于
 `Pending`。
 
 如果节点尚未设置标签，可按实际节点名称执行：
 
 ```bash
-kubectl label node <NODE_NAME> env=prod --overwrite
 kubectl label node <NODE_NAME> system=true --overwrite
-kubectl label node <NODE_NAME> data-center=true --overwrite
 ```
-
-如果生产节点配置了下面的 taint：
-
-```bash
-kubectl taint node <NODE_NAME> env=prod:NoSchedule
-```
-
-后续 Helm 命令已经为 cert-manager 和 Operator 配置对应 toleration。
 
 ## 4. 安装 cert-manager
 
@@ -89,42 +69,24 @@ helm repo add jetstack https://charts.jetstack.io
 helm repo update jetstack
 ```
 
-安装 cert-manager `v1.8.2`。命令同时创建 cert-manager CRD，并按目标集群
-的节点限制配置 toleration：
+安装 cert-manager `v1.21.1`。命令同时创建 cert-manager CRD，并将所有组件
+限制到 `system=true` 节点：
+
+该 Chart 已在 Jetstack Helm 仓库和官方 OCI 仓库验证可用，要求 Kubernetes
+`>= 1.22.0`，本文目标集群 `1.34` 满足要求。`installCRDs` 已弃用，因此使用
+`crds.enabled=true`。命令只额外增加 `system=true`；Chart 默认保留的
+`kubernetes.io/os=linux` 在全 Linux 集群中不会进一步缩小调度范围。
 
 ```bash
 helm install cert-manager jetstack/cert-manager \
   --namespace cert-manager \
   --create-namespace \
-  --version v1.8.2 \
-  --set installCRDs=true \
-  --set nodeSelector.env=prod \
+  --version v1.21.1 \
+  --set crds.enabled=true \
   --set-string nodeSelector.system=true \
-  --set 'nodeSelector.kubernetes\.io/os=linux' \
-  --set 'tolerations[0].key=env' \
-  --set 'tolerations[0].operator=Equal' \
-  --set 'tolerations[0].value=prod' \
-  --set 'tolerations[0].effect=NoSchedule' \
-  --set webhook.nodeSelector.env=prod \
   --set-string webhook.nodeSelector.system=true \
-  --set 'webhook.nodeSelector.kubernetes\.io/os=linux' \
-  --set 'webhook.tolerations[0].key=env' \
-  --set 'webhook.tolerations[0].operator=Equal' \
-  --set 'webhook.tolerations[0].value=prod' \
-  --set 'webhook.tolerations[0].effect=NoSchedule' \
-  --set cainjector.nodeSelector.env=prod \
   --set-string cainjector.nodeSelector.system=true \
-  --set 'cainjector.nodeSelector.kubernetes\.io/os=linux' \
-  --set 'cainjector.tolerations[0].key=env' \
-  --set 'cainjector.tolerations[0].operator=Equal' \
-  --set 'cainjector.tolerations[0].value=prod' \
-  --set 'cainjector.tolerations[0].effect=NoSchedule' \
-  --set startupapicheck.nodeSelector.env=prod \
   --set-string startupapicheck.nodeSelector.system=true \
-  --set 'startupapicheck.tolerations[0].key=env' \
-  --set 'startupapicheck.tolerations[0].operator=Equal' \
-  --set 'startupapicheck.tolerations[0].value=prod' \
-  --set 'startupapicheck.tolerations[0].effect=NoSchedule' \
   --wait \
   --timeout 10m
 ```
@@ -160,7 +122,7 @@ kubectl get crd certificates.cert-manager.io \
 
 ```bash
 helm show chart \
-  deploy/kubernetes/flink-kubernetes-operator-1.15.0-helm.tgz
+  ./flink-kubernetes-operator-1.15.0-helm.tgz
 ```
 
 期望输出包含：
@@ -181,40 +143,44 @@ appVersion: 1.15.0
 
 ```bash
 shasum -a 512 \
-  deploy/kubernetes/flink-kubernetes-operator-1.15.0-helm.tgz
+  ./flink-kubernetes-operator-1.15.0-helm.tgz
 ```
 
 ## 6. 安装 Flink Kubernetes Operator
 
-Operator 安装到 `data-center` 命名空间。官方包和包内 values 保持不变，
-通过 `helm install --set` 设置目标环境所需的镜像、节点调度和 RBAC 配置：
+Operator 安装到 `flink` Namespace，并且只监听 `flink`、`flink-dev`。
+通过 `helm upgrade --install` 设置目标环境所需的镜像、节点调度和 RBAC：
 
 ```bash
-helm install flink-kubernetes-operator \
-  deploy/kubernetes/flink-kubernetes-operator-1.15.0-helm.tgz \
-  --namespace data-center \
+kubectl create namespace flink-dev --dry-run=client -o yaml | kubectl apply -f -
+
+helm upgrade --install flink-kubernetes-operator \
+  ./flink-kubernetes-operator-1.15.0-helm.tgz \
+  --namespace flink \
   --create-namespace \
-  --set image.repository=apache/flink-kubernetes-operator \
+  --set 'watchNamespaces={flink,flink-dev}' \
+  --set image.repository=ghcr.m.daocloud.io/apache/flink-kubernetes-operator \
   --set image.tag=1.15.0 \
-  --set operatorPod.nodeSelector.env=prod \
-  --set-string operatorPod.nodeSelector.data-center=true \
-  --set 'operatorPod.tolerations[0].key=env' \
-  --set 'operatorPod.tolerations[0].operator=Equal' \
-  --set 'operatorPod.tolerations[0].value=prod' \
-  --set 'operatorPod.tolerations[0].effect=NoSchedule' \
+  --set-string operatorPod.nodeSelector.system=true \
+  --set rbac.create=true \
   --set rbac.nodesRule.create=true \
+  --set jobServiceAccount.create=true \
+  --set jobServiceAccount.name=flink \
   --wait \
   --timeout 10m
 ```
 
 安装参数的作用：
 
-- 使用 `apache/flink-kubernetes-operator:1.15.0` 镜像。
-- Operator Pod 只调度到 `env=prod,data-center=true` 节点。
-- 容忍 `env=prod:NoSchedule` taint。
+- 使用 `ghcr.m.daocloud.io/apache/flink-kubernetes-operator:1.15.0` 镜像。
+- Operator Pod 只调度到 `system=true` 节点。
 - 创建 Node 读取权限，支持 Flink REST Service 使用 NodePort。
-- 默认监听所有命名空间，可管理 `flink-dev` 等命名空间中的作业。
-- Operator 和作业 ServiceAccount 分别为 `flink-operator`、`flink`。
+- 只监听 `flink` 和 `flink-dev`，并由 Helm 在两个 Namespace 中分别创建
+  Flink 作业账号 `flink`、作业 Role/RoleBinding 和 Operator Role/RoleBinding。
+- Operator 控制器 Pod 使用 Helm 自动配置的 `flink/flink-operator`，无需在
+  RayFlow 中填写。
+- Flink JobManager/TaskManager 使用各作业 Namespace 内的 `flink`，实际身份为
+  `flink/flink` 或 `flink-dev/flink`。
 
 首次安装会创建以下 Flink CRD：
 
@@ -228,30 +194,30 @@ helm install flink-kubernetes-operator \
 查看 Helm release 和 Deployment：
 
 ```bash
-helm status flink-kubernetes-operator -n data-center
+helm status flink-kubernetes-operator -n flink
 
 kubectl rollout status deployment/flink-kubernetes-operator \
-  -n data-center \
+  -n flink \
   --timeout=5m
 
-kubectl get deployment,pod -n data-center \
+kubectl get deployment,pod -n flink \
   -l app.kubernetes.io/name=flink-kubernetes-operator \
   -o wide
 ```
 
-确认镜像、节点选择和 toleration：
+确认镜像和节点选择：
 
 ```bash
 kubectl get deployment flink-kubernetes-operator \
-  -n data-center \
-  -o jsonpath='{.spec.template.spec.containers[*].image}{"\n"}{.spec.template.spec.nodeSelector}{"\n"}{.spec.template.spec.tolerations}{"\n"}'
+  -n flink \
+  -o jsonpath='{.spec.template.spec.containers[*].image}{"\n"}{.spec.template.spec.nodeSelector}{"\n"}'
 ```
 
 检查 Operator 日志：
 
 ```bash
 kubectl logs deployment/flink-kubernetes-operator \
-  -n data-center \
+  -n flink \
   -c flink-kubernetes-operator \
   --tail=200
 ```
@@ -262,8 +228,8 @@ Operator Chart 会创建自签名 Issuer 和 Certificate，cert-manager 负责�
 Webhook Secret：
 
 ```bash
-kubectl get issuer,certificate,certificaterequest -n data-center
-kubectl get secret webhook-server-cert -n data-center
+kubectl get issuer,certificate,certificaterequest -n flink
+kubectl get secret webhook-server-cert -n flink
 
 kubectl get validatingwebhookconfiguration,mutatingwebhookconfiguration \
   | grep flink
@@ -300,14 +266,36 @@ kubectl get crd flinkdeployments.flink.apache.org \
 
 ```bash
 kubectl auth can-i list flinkdeployments.flink.apache.org \
-  --as=system:serviceaccount:data-center:flink-operator \
-  --all-namespaces
+  --as=system:serviceaccount:flink:flink-operator \
+  -n flink
+
+kubectl auth can-i list flinkdeployments.flink.apache.org \
+  --as=system:serviceaccount:flink:flink-operator \
+  -n flink-dev
 
 kubectl auth can-i list nodes \
-  --as=system:serviceaccount:data-center:flink-operator
+  --as=system:serviceaccount:flink:flink-operator
 ```
 
-两条命令都应返回 `yes`。
+三条命令都应返回 `yes`。
+
+确认 Helm 已在两个作业 Namespace 创建 Flink 作业账号 `flink`，并验证其
+作业资源权限：
+
+```bash
+kubectl get serviceaccount flink -n flink
+kubectl get serviceaccount flink -n flink-dev
+
+kubectl auth can-i create pods \
+  --as=system:serviceaccount:flink:flink \
+  -n flink
+
+kubectl auth can-i create pods \
+  --as=system:serviceaccount:flink-dev:flink \
+  -n flink-dev
+```
+
+四条命令均应成功；两个权限检查应返回 `yes`。
 
 RayFlow 通过后端代理统一访问所有部署模式的 Flink UI，浏览器不会直接访问 Docker 内部
 地址或 Kubernetes Service。Kubernetes Application 运行时使用配置中的 KubeConfig 建立
@@ -344,16 +332,19 @@ RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://<K8S可访问的宿主机IP>:9000
 可以从 Operator Pod 验证 TCP 连通性：
 
 ```bash
-kubectl exec -n data-center deployment/flink-kubernetes-operator \
+kubectl exec -n flink deployment/flink-kubernetes-operator \
   -c flink-kubernetes-operator -- \
   bash -lc 'timeout 5 bash -c "</dev/tcp/<K8S可访问的宿主机IP>/9000"'
 ```
 
 1. 在资源中心创建或检查 Kubernetes Application 运行时。
 2. Namespace 设置为作业命名空间，例如 `flink-dev`。
-3. Flink 版本设置为 `2.2.1`。
-4. 执行运行时连接检查。
-5. 发布并运行 `flink-k8s-sql-datagen-demo`。
+3. 作业 ServiceAccount 设置为 `flink`；不要填写 Operator 使用的
+   `flink-operator`。Namespace 为 `flink-dev` 时，实际使用的是
+   `flink-dev/flink`。
+4. Flink 版本设置为 `2.2.1`。
+5. 执行运行时连接检查。
+6. 发布并运行 `flink-k8s-sql-datagen-demo`。
 
 RayFlow 会在运行时配置的 checkpoint/savepoint 根目录下自动追加可读的作业目录：
 
@@ -393,22 +384,22 @@ Unsupported value: "v2_2"
 
 ### Operator Pod Pending
 
-检查目标节点标签和 taint：
+检查目标节点标签和 Pod 调度事件：
 
 ```bash
-kubectl get nodes -l 'env=prod,data-center=true'
-kubectl describe pod -n data-center \
+kubectl get nodes -l 'system=true'
+kubectl describe pod -n flink \
   -l app.kubernetes.io/name=flink-kubernetes-operator
 ```
 
 ### ImagePullBackOff
 
 ```bash
-kubectl describe pod -n data-center \
+kubectl describe pod -n flink \
   -l app.kubernetes.io/name=flink-kubernetes-operator
 ```
 
-确认节点可以拉取 `apache/flink-kubernetes-operator:1.15.0`。
+确认节点可以拉取 `ghcr.m.daocloud.io/apache/flink-kubernetes-operator:1.15.0`。
 
 ### Operator 日志出现 `nodes is forbidden`
 
@@ -416,7 +407,7 @@ kubectl describe pod -n data-center \
 
 ```bash
 kubectl auth can-i list nodes \
-  --as=system:serviceaccount:data-center:flink-operator
+  --as=system:serviceaccount:flink:flink-operator
 ```
 
 如果返回 `no`，使用仓库内的官方 Chart 补上 `nodesRule`，无需单独维护 RBAC
@@ -424,8 +415,8 @@ kubectl auth can-i list nodes \
 
 ```bash
 helm upgrade flink-kubernetes-operator \
-  deploy/kubernetes/flink-kubernetes-operator-1.15.0-helm.tgz \
-  --namespace data-center \
+  ./flink-kubernetes-operator-1.15.0-helm.tgz \
+  --namespace flink \
   --reuse-values \
   --set rbac.nodesRule.create=true \
   --wait \
@@ -438,8 +429,8 @@ helm upgrade flink-kubernetes-operator \
 
 ```bash
 kubectl get pods -n cert-manager
-kubectl get issuer,certificate,certificaterequest -n data-center
-kubectl get events -n data-center --sort-by=.lastTimestamp
+kubectl get issuer,certificate,certificaterequest -n flink
+kubectl get events -n flink --sort-by=.lastTimestamp
 ```
 
 ### RayFlow 仍提示不支持 v2_2

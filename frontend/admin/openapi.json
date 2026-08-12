@@ -18177,6 +18177,9 @@
           },
           "flinkVersion": {
             "type": "string"
+          },
+          "failureReason": {
+            "type": "string"
           }
         }
       },

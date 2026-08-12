@@ -1119,6 +1119,7 @@ export interface FlinkRuntimeCheckResponse {
   clusterStatus?: string;
   gatewayStatus?: string;
   flinkVersion?: string;
+  failureReason?: string;
 }
 
 export interface FlinkJobResponse {

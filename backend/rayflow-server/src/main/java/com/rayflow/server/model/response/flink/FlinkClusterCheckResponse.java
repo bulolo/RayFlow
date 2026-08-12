@@ -16,4 +16,6 @@ public class FlinkClusterCheckResponse {
     private String gatewayStatus;
 
     private String flinkVersion;
+
+    private String failureReason;
 }

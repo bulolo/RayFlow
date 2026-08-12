@@ -419,7 +419,6 @@ SET
   image = NULL,
   image_pull_policy = NULL,
   service_exposure_type = NULL,
-  kube_config_ref = NULL,
   pod_template = NULL,
   cluster_scope = 'TENANT',
   tenant_id = :prod_tenant_id,
@@ -480,7 +479,6 @@ SET cluster_type = 'kubernetes',
     image = '192.168.103.162:8088/rayflow/flink:' || :'flink_version',
     image_pull_policy = 'IfNotPresent',
     service_exposure_type = 'NODE_PORT',
-    kube_config_ref = NULL,
     pod_template = $pod_template$
 apiVersion: v1
 kind: Pod

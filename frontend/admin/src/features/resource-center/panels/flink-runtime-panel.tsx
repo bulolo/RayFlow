@@ -134,7 +134,7 @@ export function FlinkRuntimePanel() {
         return;
       }
       if (isK8sApp) {
-        toast.error(`K8s 配置「${cluster.clusterName}」不可用，请检查 Kube Config 和 Namespace 是否正确`);
+        toast.error(result.failureReason || `K8s 配置「${cluster.clusterName}」不可用`);
         return;
       }
       toast.error(result.flinkVersion
@@ -151,36 +151,42 @@ export function FlinkRuntimePanel() {
       await createFlinkRuntime.mutateAsync({ data });
       await runtimeSettings.runtimes.refetch();
       toast.success(`Flink 运行时「${data.clusterName}」已添加`);
+      return true;
     } catch (error) {
       toast.error(getErrorMessage(error, '添加 Flink 运行时失败'));
+      return false;
     }
   }
 
   async function handleUpdateRuntime(runtime: FlinkRuntimeResponse, data: FlinkRuntimeRequest) {
     if (!runtime.id) {
       toast.error(`未找到 Flink 运行时「${runtime.clusterName ?? '-'}」`);
-      return;
+      return false;
     }
     try {
       await updateFlinkRuntime.mutateAsync({ id: runtime.id, data });
       await runtimeSettings.runtimes.refetch();
       toast.success(`Flink 运行时「${data.clusterName}」已更新`);
+      return true;
     } catch (error) {
       toast.error(getErrorMessage(error, '更新 Flink 运行时失败'));
+      return false;
     }
   }
 
   async function handleDeleteRuntime(runtime: FlinkRuntimeResponse) {
     if (!runtime.id) {
       toast.error(`未找到 Flink 运行时「${runtime.clusterName ?? '-'}」`);
-      return;
+      return false;
     }
     try {
       await deleteFlinkRuntime.mutateAsync({ id: runtime.id });
       await runtimeSettings.runtimes.refetch();
       toast.success(`Flink 运行时「${runtime.clusterName}」已删除`);
+      return true;
     } catch (error) {
       toast.error(getErrorMessage(error, '删除 Flink 运行时失败'));
+      return false;
     }
   }
 
@@ -215,9 +221,9 @@ function FlinkRuntimeContent({
   initialLoading: boolean;
   mutating: boolean;
   onCheck: (runtime: FlinkRuntimeResponse) => Promise<void>;
-  onCreate: (data: FlinkRuntimeRequest) => Promise<void>;
-  onDelete: (runtime: FlinkRuntimeResponse) => Promise<void>;
-  onUpdate: (runtime: FlinkRuntimeResponse, data: FlinkRuntimeRequest) => Promise<void>;
+  onCreate: (data: FlinkRuntimeRequest) => Promise<boolean>;
+  onDelete: (runtime: FlinkRuntimeResponse) => Promise<boolean>;
+  onUpdate: (runtime: FlinkRuntimeResponse, data: FlinkRuntimeRequest) => Promise<boolean>;
   runtimes: FlinkRuntimeResponse[];
 }) {
   const [keyword, setKeyword] = useState('');
@@ -256,7 +262,7 @@ function FlinkRuntimeContent({
   }
 
   async function handleCreate() {
-    await onCreate(normalizeFlinkRuntimeForm(form));
+    if (!await onCreate(normalizeFlinkRuntimeForm(form))) return;
     setCreateOpen(false);
     setSelectedId(null);
     setForm(emptyFlinkRuntimeForm);
@@ -264,14 +270,14 @@ function FlinkRuntimeContent({
 
   async function handleUpdate() {
     if (!editingRuntime) return;
-    await onUpdate(editingRuntime, normalizeFlinkRuntimeForm(form, editingRuntime));
+    if (!await onUpdate(editingRuntime, normalizeFlinkRuntimeForm(form, editingRuntime))) return;
     setEditingRuntime(null);
     setForm(emptyFlinkRuntimeForm);
   }
 
   async function handleDelete() {
     if (!pendingDeleteRuntime) return;
-    await onDelete(pendingDeleteRuntime);
+    if (!await onDelete(pendingDeleteRuntime)) return;
     if (selectedId === pendingDeleteRuntime.id) {
       setSelectedId(null);
     }
