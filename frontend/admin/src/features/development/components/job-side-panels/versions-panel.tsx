@@ -427,22 +427,18 @@ export function VersionsPanel({
       toast.info(disabledReason);
       return;
     }
-    if (isK8sApplicationJob(job)) {
-      setPendingStartVersion(version);
-      setStartSavepointPath('');
-      setStartSavepoints([]);
-      setStartSavepointsLoading(true);
-      try {
-        const rows = await listFlinkSavepoints(job.id);
-        setStartSavepoints(rows.filter((row) => row.status?.toUpperCase() === 'COMPLETED' && Boolean(row.location)));
-      } catch (error) {
-        toast.error(getErrorMessage(error, '加载 Savepoint 列表失败'));
-      } finally {
-        setStartSavepointsLoading(false);
-      }
-      return;
+    setPendingStartVersion(version);
+    setStartSavepointPath('');
+    setStartSavepoints([]);
+    setStartSavepointsLoading(true);
+    try {
+      const rows = await listFlinkSavepoints(job.id);
+      setStartSavepoints(rows.filter((row) => row.status?.toUpperCase() === 'COMPLETED' && Boolean(row.location)));
+    } catch (error) {
+      toast.error(getErrorMessage(error, '加载 Savepoint 列表失败'));
+    } finally {
+      setStartSavepointsLoading(false);
     }
-    await submitStartVersion(version, '');
   }
 
   async function submitStartVersion(version: FlinkJobVersionResponse, savepointPath: string) {
@@ -512,6 +508,8 @@ export function VersionsPanel({
             ...startSavepoints.map((row) => ({ label: `${formatDateTime(row.createdAt)} · ${row.location}`, value: row.location ?? '' })),
           ]}
         />
+        {startSavepointsLoading ? <p className="text-xs font-medium text-muted-foreground">正在加载 Savepoint……</p> : null}
+        {!startSavepointsLoading && !startSavepoints.length ? <p className="text-xs font-medium text-muted-foreground">当前没有可用的已完成 Savepoint，默认从空状态启动。</p> : null}
         {!startSavepointPath ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">历史版本将从空状态启动。</p> : null}
       </div>
     </Modal>
