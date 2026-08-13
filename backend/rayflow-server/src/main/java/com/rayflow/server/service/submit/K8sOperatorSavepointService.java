@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -69,7 +70,10 @@ public class K8sOperatorSavepointService {
         }
     }
 
-    public OperatorSavepointStatus getLatestSavepoint(FlinkCluster cluster, String deploymentName) {
+    public OperatorSavepointStatus getLatestSavepoint(
+            FlinkCluster cluster,
+            String deploymentName,
+            String expectedRequestId) {
         if (!StringUtils.hasText(deploymentName)) {
             return null;
         }
@@ -84,6 +88,7 @@ public class K8sOperatorSavepointService {
                             snapshot.getMetadata() == null || snapshot.getMetadata().getLabels() == null
                                     ? null
                                     : snapshot.getMetadata().getLabels().get("snapshot.type")))
+                    .filter(snapshot -> createdAfterTrigger(snapshot, expectedRequestId))
                     .max(Comparator.comparing(snapshot -> Objects.toString(
                             snapshot.getMetadata() == null ? null : snapshot.getMetadata().getCreationTimestamp(), "")))
                     .orElse(null);
@@ -102,6 +107,9 @@ public class K8sOperatorSavepointService {
             String location = stringValue(resource.get("status", "jobStatus", "savepointInfo", "lastSavepoint", "location"));
             String nonce = stringValue(resource.get("status", "jobStatus", "savepointInfo", "lastSavepoint", "triggerNonce"));
             String triggerId = stringValue(resource.get("status", "jobStatus", "savepointInfo", "triggerId"));
+            if (!Objects.equals(expectedRequestId, nonce)) {
+                return null;
+            }
             String status = StringUtils.hasText(location)
                     ? "COMPLETED"
                     : StringUtils.hasText(triggerId) ? "TRIGGERING" : "PENDING";
@@ -109,6 +117,19 @@ public class K8sOperatorSavepointService {
         } catch (Exception e) {
             log.warn("Failed to read Operator savepoint status: deployment={}, error={}", deploymentName, e.getMessage());
             return null;
+        }
+    }
+
+    static boolean createdAfterTrigger(GenericKubernetesResource snapshot, String expectedRequestId) {
+        if (!StringUtils.hasText(expectedRequestId) || snapshot == null || snapshot.getMetadata() == null) {
+            return false;
+        }
+        try {
+            long triggerMillis = Long.parseLong(expectedRequestId);
+            String createdAt = snapshot.getMetadata().getCreationTimestamp();
+            return StringUtils.hasText(createdAt) && Instant.parse(createdAt).toEpochMilli() >= triggerMillis;
+        } catch (Exception ignored) {
+            return false;
         }
     }
 

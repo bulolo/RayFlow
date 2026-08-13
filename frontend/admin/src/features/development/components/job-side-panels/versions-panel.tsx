@@ -14,15 +14,18 @@ import {
   type FlinkJobRequest,
   type FlinkJobResponse,
   type FlinkJobVersionResponse,
+  type FlinkSavepointRecordResponse,
   getFlinkJobVersion,
+  listFlinkSavepoints,
   useDeleteFlinkJobVersion,
   useGetFlinkJobVersionImageBuild,
   useGetSystemDefaults,
   useListFlinkJobVersions,
   useRetryFlinkJobVersionImageBuild,
   useStartFlinkJobVersion,
+  useUpdateFlinkJob,
 } from '@/shared/api';
-import { Button, ConfirmModal, Modal } from '@/components/ui';
+import { Button, ConfirmModal, Modal, SelectField } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { Badge, InfoRow } from '@/features/development/components/job-editor-shared';
@@ -249,6 +252,10 @@ export function VersionsPanel({
   const [loadingVersionIds, setLoadingVersionIds] = useState<Record<string, boolean>>({});
   const [pendingRestoreKey, setPendingRestoreKey] = useState<CompareKey | null>(null);
   const [pendingDeleteVersion, setPendingDeleteVersion] = useState<FlinkJobVersionResponse | null>(null);
+  const [pendingStartVersion, setPendingStartVersion] = useState<FlinkJobVersionResponse | null>(null);
+  const [startSavepoints, setStartSavepoints] = useState<FlinkSavepointRecordResponse[]>([]);
+  const [startSavepointPath, setStartSavepointPath] = useState('');
+  const [startSavepointsLoading, setStartSavepointsLoading] = useState(false);
   const systemDefaults = useGetSystemDefaults({
     query: {
       refetchOnWindowFocus: false,
@@ -267,6 +274,7 @@ export function VersionsPanel({
   const retryImageBuild = useRetryFlinkJobVersionImageBuild();
   const deleteVersion = useDeleteFlinkJobVersion();
   const startVersion = useStartFlinkJobVersion();
+  const updateJob = useUpdateFlinkJob();
   const rows = useMemo(() => versions.data ?? [], [versions.data]);
   const imageBuild = useGetFlinkJobVersionImageBuild(
     job?.id ?? 0,
@@ -421,9 +429,36 @@ export function VersionsPanel({
       toast.info(disabledReason);
       return;
     }
+    if (isK8sApplicationJob(job)) {
+      setPendingStartVersion(version);
+      setStartSavepointPath('');
+      setStartSavepoints([]);
+      setStartSavepointsLoading(true);
+      try {
+        const rows = await listFlinkSavepoints(job.id);
+        setStartSavepoints(rows.filter((row) => row.status?.toUpperCase() === 'COMPLETED' && Boolean(row.location)));
+      } catch (error) {
+        toast.error(getErrorMessage(error, '加载 Savepoint 列表失败'));
+      } finally {
+        setStartSavepointsLoading(false);
+      }
+      return;
+    }
+    await submitStartVersion(version, '');
+  }
+
+  async function submitStartVersion(version: FlinkJobVersionResponse, savepointPath: string) {
+    if (!job?.id || !version.id) return;
     try {
+      if (isK8sApplicationJob(job)) {
+        await updateJob.mutateAsync({
+          id: job.id,
+          data: { ...formFromJob(job, draft.clusterId), savepointPath },
+        });
+      }
       await startVersion.mutateAsync({ id: job.id, versionId: version.id });
       toast.success(`已运行 ${version.versionName ?? `V${version.versionNo ?? version.id}`}`);
+      setPendingStartVersion(null);
       await versions.refetch();
       await onVersionsChanged?.();
     } catch (error) {
@@ -459,6 +494,28 @@ export function VersionsPanel({
 
   return (
     <>
+    <Modal
+      open={Boolean(pendingStartVersion)}
+      onOpenChange={(open) => { if (!open) setPendingStartVersion(null); }}
+      title={`启动历史版本 · ${pendingStartVersion?.versionName ?? ''}`}
+      submitLabel="启动作业"
+      onSubmit={() => pendingStartVersion ? submitStartVersion(pendingStartVersion, startSavepointPath) : undefined}
+      disabled={startSavepointsLoading || startVersion.isPending || updateJob.isPending}
+      size="narrow"
+    >
+      <div className="space-y-3">
+        <SelectField
+          label="从 Savepoint 恢复"
+          value={startSavepointPath}
+          onValueChange={setStartSavepointPath}
+          options={[
+            { label: '不使用 Savepoint（空状态启动）', value: '' },
+            ...startSavepoints.map((row) => ({ label: `${formatDateTime(row.createdAt)} · ${row.location}`, value: row.location ?? '' })),
+          ]}
+        />
+        {!startSavepointPath ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">历史版本将从空状态启动。</p> : null}
+      </div>
+    </Modal>
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
       <div className="flex items-start justify-between gap-3 border-b border-border-subtle pb-3">
         <div>

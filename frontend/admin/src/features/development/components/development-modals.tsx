@@ -15,7 +15,7 @@ import { ConfirmModal, Field, Modal, SelectField } from '@/components/ui';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { useAuthStore } from '@/stores/auth-store';
-import { buildSubmitTypeOptions, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
+import { buildSubmitTypeOptions, isK8sApplicationJob, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
 import { cn } from '@/lib/utils';
 
 function getTemplateKey(template: FlinkJobTemplateResponse) {
@@ -563,7 +563,16 @@ export function DevelopmentModals({
         disabled={triggerSavepointPending}
       >
         <div className="space-y-4">
-          <Field label="Savepoint 保存路径 (目标目录)" placeholder="e.g. hdfs:///flink/savepoints/" value={savepointTarget} onChange={(event) => onSavepointTargetChange(event.target.value)} />
+          {[...batchSavepointJobs, ...(savepointJob ? [savepointJob] : [])].every(isK8sApplicationJob) ? (
+            <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium leading-5 text-muted-foreground">K8s Application 使用运行时配置的 Savepoint 目录。</p>
+          ) : (
+            <div className="space-y-2">
+              <Field label="Savepoint 保存路径 (目标目录)" placeholder="e.g. hdfs:///flink/savepoints/" value={savepointTarget} onChange={(event) => onSavepointTargetChange(event.target.value)} />
+              {[...batchSavepointJobs, ...(savepointJob ? [savepointJob] : [])].some(isK8sApplicationJob) ? (
+                <p className="text-[11px] font-medium text-muted-foreground">该目录仅用于 Standalone 作业；K8s Application 使用运行时配置目录。</p>
+              ) : null}
+            </div>
+          )}
         </div>
       </Modal>
 

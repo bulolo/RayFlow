@@ -14,6 +14,10 @@ import { useAuthStore } from '@/stores/auth-store';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { checkpointStatusTone, formatBytes, formatDateTime, formatEpochMillis, formatMillis, readNumber, readText } from './shared';
 
+export function resolveSavepointRestorePath(row: { location?: string; status?: string }) {
+  return row.status?.toUpperCase() === 'COMPLETED' ? row.location || '' : '';
+}
+
 export function SavepointsPanel({
   clusterAddress,
   isRunning,
@@ -222,7 +226,7 @@ export function SavepointsPanel({
             ) : savepointRows.length ? (
               <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
                 {savepointRows.map((row) => {
-                  const restorePath = row.location || row.targetDirectory || '';
+                  const restorePath = resolveSavepointRestorePath(row);
                   return (
                     <div key={row.id ?? row.requestId ?? row.createdAt} className="rounded-lg border border-border bg-white p-3 text-xs shadow-sm">
                       <div className="mb-2 flex items-center justify-between gap-2">

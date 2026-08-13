@@ -6,6 +6,7 @@ import com.rayflow.server.config.properties.RayflowArtifactProperties;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
+import io.fabric8.kubernetes.api.model.ObjectMeta;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -242,6 +243,7 @@ class K8sOperatorApplicationSubmitterTest {
     @Test
     void readsCompletedSavepointFromFlinkStateSnapshot() {
         GenericKubernetesResource snapshot = new GenericKubernetesResource();
+        snapshot.setMetadata(new ObjectMeta());
         snapshot.setAdditionalProperty("status", Map.of(
                 "state", "COMPLETED",
                 "path", "s3://bucket/savepoints/demo-j4/savepoint-abcd",
@@ -252,6 +254,16 @@ class K8sOperatorApplicationSubmitterTest {
 
         assertEquals("COMPLETED", status.status());
         assertEquals("s3://bucket/savepoints/demo-j4/savepoint-abcd", status.location());
+    }
+
+    @Test
+    void ignoresStateSnapshotsCreatedBeforeTheCurrentTrigger() {
+        GenericKubernetesResource snapshot = new GenericKubernetesResource();
+        snapshot.setMetadata(new ObjectMeta());
+        snapshot.getMetadata().setCreationTimestamp("2026-08-13T03:00:00Z");
+
+        assertFalse(K8sOperatorSavepointService.createdAfterTrigger(snapshot, "1786590001000"));
+        assertTrue(K8sOperatorSavepointService.createdAfterTrigger(snapshot, "1786589999000"));
     }
 
     @Test

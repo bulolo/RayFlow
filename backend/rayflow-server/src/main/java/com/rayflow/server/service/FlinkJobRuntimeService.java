@@ -68,9 +68,6 @@ public class FlinkJobRuntimeService {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
-        // Historical-version runs default to an empty state unless the caller has an
-        // explicit restore-point workflow. Do not silently reuse a previous choice.
-        job.setSavepointPath(null);
         FlinkJobVersion version = flinkJobVersionService.getVersionRequired(job.getId(), versionId, job.getTenantId());
         return startJob(job, tenantId, version, Map.of(), operatorId);
     }

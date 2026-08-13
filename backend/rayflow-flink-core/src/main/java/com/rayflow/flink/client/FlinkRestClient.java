@@ -235,6 +235,17 @@ public class FlinkRestClient {
     }
 
     /**
+     * 查询异步 Savepoint 结果
+     * GET /jobs/:jobId/savepoints/:triggerId
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getSavepointStatus(String jobId, String triggerId) {
+        String url = baseUrl + "/jobs/" + jobId + "/savepoints/" + triggerId;
+        log.debug("Flink REST: GET {} (savepoint status)", url);
+        return restTemplate.getForObject(url, Map.class);
+    }
+
+    /**
      * 获取作业 Checkpoint 详情
      * GET /jobs/:jobId/checkpoints
      */

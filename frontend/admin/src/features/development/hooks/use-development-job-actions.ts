@@ -117,10 +117,6 @@ function clearOperatingFlag(
   });
 }
 
-function definedJobIds(jobs: Array<{ id?: number }>) {
-  return jobs.map((job) => job.id).filter((id): id is number => Boolean(id));
-}
-
 function toWritableJobRequest(data: FlinkJobRequest): FlinkJobRequest {
   const payload = { ...data };
   delete payload.applicationImage;
@@ -406,20 +402,38 @@ export function useDevelopmentJobActions({
       toast.info('没有可运行的已发布作业');
       return;
     }
-    try {
-      await Promise.all(runnable
-        .filter((job): job is ExtendedFlinkJob & { id: number } => Boolean(job.id) && isK8sApplicationJob(job))
-        .map((job) => updateJob.mutateAsync({
+    setConfirmDialog({
+      title: '批量启动 Flink 作业',
+      description: `确认启动 ${runnable.length} 个作业？批量启动将全部从空状态启动，不使用 Savepoint；如需恢复状态，请单独启动对应作业。`,
+      submitLabel: '确认启动',
+      onConfirm: async () => executeBatchRunJobs(runnable),
+    });
+  }
+
+  async function executeBatchRunJobs(runnable: ExtendedFlinkJob[]) {
+    const results = await Promise.allSettled(runnable.map(async (job) => {
+      if (!job.id) throw new Error('作业 ID 为空');
+      if (isK8sApplicationJob(job)) {
+        await updateJob.mutateAsync({
           id: job.id,
           data: { ...formFromJob(job, firstClusterId), savepointPath: '' },
-        })));
-      await Promise.all(definedJobIds(runnable).map((id) => startJob.mutateAsync({ id })));
-      setSelectedOpsJobIds([]);
-      await jobsRefetch();
-      toast.success(`已运行 ${runnable.length} 个正式版本`);
-    } catch (error) {
-      toast.error(getErrorMessage(error, '批量运行正式版本失败'));
+        });
+      }
+      await startJob.mutateAsync({ id: job.id });
+    }));
+    const failed = runnable.filter((_, index) => results[index].status === 'rejected');
+    const succeeded = runnable.length - failed.length;
+    setSelectedOpsJobIds(failed.map((job) => job.id).filter((id): id is number => Boolean(id)));
+    await jobsRefetch();
+    setConfirmDialog(null);
+    if (failed.length) {
+      const firstFailure = results.find((result) => result.status === 'rejected');
+      toast.error(`批量启动完成，成功 ${succeeded} 个，失败 ${failed.length} 个`, {
+        description: firstFailure?.status === 'rejected' ? getErrorMessage(firstFailure.reason, '启动失败') : undefined,
+      });
+      return;
     }
+    toast.success(`已运行 ${succeeded} 个正式版本`);
   }
 
   async function handleDelete(job: FlinkJobResponse) {
