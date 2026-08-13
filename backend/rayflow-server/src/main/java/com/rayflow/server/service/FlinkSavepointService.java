@@ -260,7 +260,7 @@ public class FlinkSavepointService {
                 flinkProperties.restConnectTimeoutMs(),
                 flinkProperties.restReadTimeoutMs())
                 .getJobCheckpoints(job.getFlinkJobId());
-        return FlinkCheckpointResponse.from(job.getFlinkJobId(), response);
+        return applyCheckpointRetention(job, FlinkCheckpointResponse.from(job.getFlinkJobId(), response));
     }
 
     private FlinkCheckpointResponse getK8sCheckpoints(FlinkJob job, FlinkCluster cluster) {
@@ -287,8 +287,17 @@ public class FlinkSavepointService {
                         "未在 K8s Flink REST Service 中找到可查询的 Flink Job");
             }
             Map<String, Object> response = restClient.getJobCheckpoints(runtimeJobId);
-            return FlinkCheckpointResponse.from(runtimeJobId, response);
+            return applyCheckpointRetention(job, FlinkCheckpointResponse.from(runtimeJobId, response));
         }
+    }
+
+    private FlinkCheckpointResponse applyCheckpointRetention(FlinkJob job, FlinkCheckpointResponse response) {
+        int retention = systemDefaultsService.checkpointRetention(job.getTenantId());
+        List<Map<String, Object>> history = response.getHistory();
+        if (history != null && history.size() > retention) {
+            response.setHistory(List.copyOf(history.subList(0, retention)));
+        }
+        return response;
     }
 
 

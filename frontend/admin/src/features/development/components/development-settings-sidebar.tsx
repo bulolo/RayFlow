@@ -90,6 +90,7 @@ export function DevelopmentSettingsSidebar({
                 isRunning={isRunning}
                 job={selectedJob}
                 onTrigger={onTriggerSavepoint}
+                onStarted={onVersionsChanged}
                 clusterAddress={clusterAddress}
               />
             ) : null}

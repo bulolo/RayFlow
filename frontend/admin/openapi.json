@@ -16158,6 +16158,12 @@
             "type": "integer",
             "format": "int32"
           },
+          "checkpointRetention": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
           "jobVersionRetention": {
             "maximum": 1000,
             "minimum": 1,
@@ -16180,6 +16186,10 @@
             "format": "int32"
           },
           "savepointRetention": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "checkpointRetention": {
             "type": "integer",
             "format": "int32"
           },

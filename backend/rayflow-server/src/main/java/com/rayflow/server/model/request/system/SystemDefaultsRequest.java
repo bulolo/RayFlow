@@ -17,6 +17,10 @@ public class SystemDefaultsRequest {
 
     @Min(1)
     @Max(1000)
+    private Integer checkpointRetention;
+
+    @Min(1)
+    @Max(1000)
     private Integer jobVersionRetention;
 
     @Min(1)

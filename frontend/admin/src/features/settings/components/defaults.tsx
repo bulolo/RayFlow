@@ -14,6 +14,7 @@ import { getErrorMessage } from '@/lib/error-message';
 
 type DefaultsDraft = {
   defaultParallelism: number;
+  checkpointRetention: number;
   jobExecutionRetention: number;
   jobVersionRetention: number;
   savepointRetention: number;
@@ -21,6 +22,7 @@ type DefaultsDraft = {
 
 const fallbackDefaults: DefaultsDraft = {
   defaultParallelism: 1,
+  checkpointRetention: 10,
   jobExecutionRetention: 10,
   jobVersionRetention: 5,
   savepointRetention: 5,
@@ -33,6 +35,7 @@ function normalizeNumber(value: number | undefined, fallback: number) {
 function toDefaults(source?: SystemDefaultsRequest): DefaultsDraft {
   return {
     defaultParallelism: normalizeNumber(source?.defaultParallelism, fallbackDefaults.defaultParallelism),
+    checkpointRetention: normalizeNumber(source?.checkpointRetention, fallbackDefaults.checkpointRetention),
     jobExecutionRetention: normalizeNumber(source?.jobExecutionRetention, fallbackDefaults.jobExecutionRetention),
     jobVersionRetention: normalizeNumber(source?.jobVersionRetention, fallbackDefaults.jobVersionRetention),
     savepointRetention: normalizeNumber(source?.savepointRetention, fallbackDefaults.savepointRetention),
@@ -80,6 +83,9 @@ export function DefaultSettings() {
         </SectionRow>
         <SectionRow label="Savepoint 保留数量" description="每个作业保留最近的 Savepoint 记录数。">
           <NumberInput value={current.savepointRetention} onChange={(value) => setNumber('savepointRetention', value)} disabled={loading || saving} />
+        </SectionRow>
+        <SectionRow label="Checkpoint 保留数量" description="作业未显式配置时，作为 state.checkpoints.num-retained 的默认值，控制 Flink 保留的最近已完成 Checkpoint 数量；状态快照列表最多展示相同数量。修改后需重新启动作业生效。">
+          <NumberInput value={current.checkpointRetention} onChange={(value) => setNumber('checkpointRetention', value)} disabled={loading || saving} />
         </SectionRow>
         <SectionRow label="作业版本保留数量" description="每个作业最多保留最近发布的版本快照，超出后自动清理更早版本；K8s Application 版本会同步尝试清理对应镜像仓库镜像。">
           <NumberInput value={current.jobVersionRetention} onChange={(value) => setNumber('jobVersionRetention', value)} disabled={loading || saving} />

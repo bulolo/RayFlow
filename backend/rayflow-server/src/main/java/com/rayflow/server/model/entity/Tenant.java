@@ -31,6 +31,8 @@ public class Tenant {
 
     private Integer savepointRetention;
 
+    private Integer checkpointRetention;
+
     private Integer jobVersionRetention;
 
     private Integer jobExecutionRetention;

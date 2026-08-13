@@ -12,6 +12,7 @@ public class SystemDefaultsService {
 
     public static final int DEFAULT_PARALLELISM = 1;
     public static final int DEFAULT_SAVEPOINT_RETENTION = 5;
+    public static final int DEFAULT_CHECKPOINT_RETENTION = 10;
     public static final int DEFAULT_JOB_VERSION_RETENTION = 5;
     public static final int DEFAULT_JOB_EXECUTION_RETENTION = 10;
 
@@ -26,6 +27,7 @@ public class SystemDefaultsService {
         Tenant tenant = tenantAccessService.requireCurrentTenant();
         tenant.setDefaultParallelism(normalize(request.getDefaultParallelism(), DEFAULT_PARALLELISM));
         tenant.setSavepointRetention(normalize(request.getSavepointRetention(), DEFAULT_SAVEPOINT_RETENTION));
+        tenant.setCheckpointRetention(normalize(request.getCheckpointRetention(), DEFAULT_CHECKPOINT_RETENTION));
         tenant.setJobVersionRetention(normalize(request.getJobVersionRetention(), DEFAULT_JOB_VERSION_RETENTION));
         tenant.setJobExecutionRetention(normalize(request.getJobExecutionRetention(), DEFAULT_JOB_EXECUTION_RETENTION));
         tenantService.updateById(tenant);
@@ -40,6 +42,11 @@ public class SystemDefaultsService {
     public int savepointRetention(Long tenantId) {
         Tenant tenant = tenantService.getRequiredById(tenantId);
         return normalize(tenant.getSavepointRetention(), DEFAULT_SAVEPOINT_RETENTION);
+    }
+
+    public int checkpointRetention(Long tenantId) {
+        Tenant tenant = tenantService.getRequiredById(tenantId);
+        return normalize(tenant.getCheckpointRetention(), DEFAULT_CHECKPOINT_RETENTION);
     }
 
     public int jobExecutionRetention(Long tenantId) {

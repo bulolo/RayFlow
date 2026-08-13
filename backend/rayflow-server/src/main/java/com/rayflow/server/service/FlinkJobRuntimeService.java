@@ -2,6 +2,7 @@ package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -209,6 +211,7 @@ public class FlinkJobRuntimeService {
         // Savepoint selection is an execution-time decision and must not mutate the
         // persisted job definition.
         runtimeJob.setSavepointPath(StringUtils.hasText(savepointPath) ? savepointPath.trim() : null);
+        applyCheckpointRetention(runtimeJob, tenantId);
         FlinkJobDefinitionPolicy.normalize(runtimeJob);
         FlinkJobDefinitionPolicy.validateRuntimeCompatibility(runtimeJob, cluster);
         boolean k8sApplication = FlinkK8sMode.isApplication(runtimeJob);
@@ -303,6 +306,20 @@ public class FlinkJobRuntimeService {
         log.info("Job submitted successfully: id={}, name={}, flinkJobId={}, k8sDeploymentName={}, status={}",
                 job.getId(), job.getJobName(), job.getFlinkJobId(), job.getK8sDeploymentName(), job.getStatus());
         return job;
+    }
+
+    private void applyCheckpointRetention(FlinkJob runtimeJob, Long tenantId) {
+        try {
+            Map<String, Object> config = StringUtils.hasText(runtimeJob.getFlinkConfig())
+                    ? new LinkedHashMap<>(objectMapper.readValue(
+                            runtimeJob.getFlinkConfig(), new TypeReference<Map<String, Object>>() {}))
+                    : new LinkedHashMap<>();
+            config.putIfAbsent("state.checkpoints.num-retained",
+                    String.valueOf(systemDefaultsService.checkpointRetention(tenantId)));
+            runtimeJob.setFlinkConfig(objectMapper.writeValueAsString(config));
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 配置 JSON 处理失败: " + e.getMessage());
+        }
     }
 
     private FlinkJobExecution findReusableRuntimeExecution(FlinkJob job, String deploymentName) {

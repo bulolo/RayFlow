@@ -60,6 +60,11 @@ export interface SystemDefaultsRequest {
      * @minimum 1
      * @maximum 1000
      */
+  checkpointRetention?: number;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
   jobVersionRetention?: number;
   /**
      * @minimum 1
@@ -71,6 +76,7 @@ export interface SystemDefaultsRequest {
 export interface SystemDefaultsResponse {
   defaultParallelism?: number;
   savepointRetention?: number;
+  checkpointRetention?: number;
   jobVersionRetention?: number;
   jobExecutionRetention?: number;
 }

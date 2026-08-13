@@ -259,29 +259,28 @@ SET
   status = 'CREATED',
   publish_status = 'UNPUBLISHED',
   content = $job$
--- K8s 流任务示例：random DataGen 是无限数据源，会持续生成数据，不会自行结束。
+-- K8s 有状态流任务示例：按有限键空间持续聚合，Checkpoint 会保存每个 id 的计数状态。
 CREATE TEMPORARY TABLE k8s_learning_source (
-  id BIGINT,
-  name STRING
+  id BIGINT
 ) WITH (
   'connector' = 'datagen',
   'rows-per-second' = '100',
   'fields.id.kind' = 'random',
   'fields.id.min' = '1',
-  'fields.id.max' = '1000000',
-  'fields.name.length' = '8'
+  'fields.id.max' = '1000'
 );
 
 CREATE TEMPORARY TABLE k8s_learning_sink (
   id BIGINT,
-  name STRING
+  event_count BIGINT
 ) WITH (
   'connector' = 'blackhole'
 );
 
 INSERT INTO k8s_learning_sink
-SELECT id, name
-FROM k8s_learning_source;
+SELECT id, COUNT(*) AS event_count
+FROM k8s_learning_source
+GROUP BY id;
 $job$,
   main_class = 'com.rayflow.flink.sqlrunner.RayFlowSqlRunner',
   args = '',
@@ -296,7 +295,7 @@ $config$,
   application_image = NULL,
   jar_uri = NULL,
   dependency_refs = NULL,
-  description = 'K8s SQL 流任务示例：持续生成随机数据并写入 BlackHole。',
+  description = 'K8s SQL 有状态流任务示例：持续按 id 聚合计数，用于验证 Checkpoint 与 Savepoint 恢复。',
   job_tags = 'learning,k8s,sql,streaming,demo',
   alert_channel_id = (
     SELECT id
@@ -316,7 +315,7 @@ WHERE tenant_id = :default_tenant_id
   AND (
     deleted <> 0
     OR content LIKE '%''fields.id.kind'' = ''sequence''%'
-    OR content NOT LIKE '%K8s 流任务示例%'
+    OR content NOT LIKE '%K8s 有状态流任务示例%'
     OR flink_config LIKE '%learning-k8s-sql-datagen%'
     OR alert_rule IS DISTINCT FROM 'FAILED'
     OR description = '学习示例 - K8s Application SQL：发布时构建作业镜像，通过 Flink Kubernetes Operator 运行 Datagen 流任务。'
@@ -363,29 +362,28 @@ SELECT
   'CREATED',
   'UNPUBLISHED',
   $job$
--- K8s 流任务示例：random DataGen 是无限数据源，会持续生成数据，不会自行结束。
+-- K8s 有状态流任务示例：按有限键空间持续聚合，Checkpoint 会保存每个 id 的计数状态。
 CREATE TEMPORARY TABLE k8s_learning_source (
-  id BIGINT,
-  name STRING
+  id BIGINT
 ) WITH (
   'connector' = 'datagen',
   'rows-per-second' = '100',
   'fields.id.kind' = 'random',
   'fields.id.min' = '1',
-  'fields.id.max' = '1000000',
-  'fields.name.length' = '8'
+  'fields.id.max' = '1000'
 );
 
 CREATE TEMPORARY TABLE k8s_learning_sink (
   id BIGINT,
-  name STRING
+  event_count BIGINT
 ) WITH (
   'connector' = 'blackhole'
 );
 
 INSERT INTO k8s_learning_sink
-SELECT id, name
-FROM k8s_learning_source;
+SELECT id, COUNT(*) AS event_count
+FROM k8s_learning_source
+GROUP BY id;
 $job$,
   'com.rayflow.flink.sqlrunner.RayFlowSqlRunner',
   '',
@@ -396,7 +394,7 @@ $job$,
 }
 $config$,
   1,
-  'K8s SQL 流任务示例：持续生成随机数据并写入 BlackHole。',
+  'K8s SQL 有状态流任务示例：持续按 id 聚合计数，用于验证 Checkpoint 与 Savepoint 恢复。',
   'learning,k8s,sql,streaming,demo',
   (
     SELECT id

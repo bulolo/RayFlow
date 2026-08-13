@@ -102,8 +102,10 @@ export function formatMillis(value: unknown) {
 }
 
 export function formatBytes(value: unknown) {
+  if (value === undefined || value === null || value === '') return '-';
   const bytes = Number(value);
-  if (!Number.isFinite(bytes) || bytes <= 0) return '-';
+  if (!Number.isFinite(bytes) || bytes < 0) return '-';
+  if (bytes === 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let size = bytes;
   let unitIndex = 0;
