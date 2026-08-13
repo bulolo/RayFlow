@@ -54,6 +54,19 @@ strip_dollar_quoted_blocks() {
   ' "$file"
 }
 
+require_occurrences() {
+  local file="$1"
+  local expected_count="$2"
+  local text="$3"
+  local actual_count
+
+  actual_count="$(grep -F -c -- "$text" "$file" || true)"
+  if [[ "$actual_count" -ne "$expected_count" ]]; then
+    echo "[ERROR] $(basename "$file") must contain '$text' exactly $expected_count times; found $actual_count."
+    exit 1
+  fi
+}
+
 echo "[Migration] Checking database migration rules..."
 
 if has_forbidden_ddl "$INIT_DB"; then
@@ -70,6 +83,15 @@ if has_forbidden_ddl "$SETUP_DEFAULT"; then
   echo "[ERROR] scripts/setup-default.sql must not contain executable DDL."
   exit 1
 fi
+
+# setup-default contains matching UPDATE and INSERT definitions. Keep both copies aligned.
+require_occurrences "$SETUP_DEFAULT" 2 '    env: "prod"'
+require_occurrences "$SETUP_DEFAULT" 2 '    dws: "true"'
+require_occurrences "$SETUP_DEFAULT" 2 '    ads: "true"'
+require_occurrences "$SETUP_DEFAULT" 2 '      value: "prod"'
+require_occurrences "$SETUP_DEFAULT" 2 '        - mountPath: /mnt/points'
+require_occurrences "$SETUP_DEFAULT" 2 'file:///mnt/points/checkpoints'
+require_occurrences "$SETUP_DEFAULT" 2 'file:///mnt/points/savepoints'
 
 if has_forbidden_ddl "$SETUP_PROD"; then
   echo "[ERROR] scripts/setup-prod.sql is production-data-only and must not contain executable DDL."

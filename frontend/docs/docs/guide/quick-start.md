@@ -57,7 +57,7 @@ make setup-prod SETUP_TARGET=dev
 
 `make init-system-artifacts` 仅用于版本升级、对象存储文件丢失或数据库资源记录需要重新校准的场景。首次启动不需要额外执行。
 
-`make setup-default` 按需为默认工作空间添加 K8s Application 运行时和镜像仓库；`make setup-dev` 用于写入 `standalone`、`k8s`、`k8s-cdc` 本地调试运行时、测试连接和迁移验证数据，其中 StreamPark Paimon CDC JAR 作业会使用 `k8s-cdc`；`make setup-prod SETUP_TARGET=dev` 可在同一开发 PostgreSQL 中生成生产工作空间用于调试。
+`make setup-default` 按需为默认工作空间添加 K8s Application 运行时和镜像仓库，默认挂载 `flink-points-pvc` 到 `/mnt/points`，Checkpoint/Savepoint 根路径分别为 `file:///mnt/points/checkpoints` 和 `file:///mnt/points/savepoints`；`make setup-dev` 用于写入 `standalone`、`k8s`、`k8s-cdc` 本地调试运行时、测试连接和迁移验证数据，其中 StreamPark Paimon CDC JAR 作业会使用 `k8s-cdc`；`make setup-prod SETUP_TARGET=dev` 可在同一开发 PostgreSQL 中生成生产工作空间用于调试。
 
 开发默认账号：
 

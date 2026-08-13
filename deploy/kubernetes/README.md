@@ -344,7 +344,7 @@ kubectl exec -n flink deployment/flink-kubernetes-operator \
    `flink-dev/flink`。
 4. Flink 版本设置为 `2.2.1`。
 5. 执行运行时连接检查。
-6. 发布并运行 `flink-k8s-sql-datagen-demo`。
+6. 发布并运行 `k8s-sql-stream-demo`。
 
 RayFlow 会在运行时配置的 checkpoint/savepoint 根目录下自动追加可读的作业目录：
 
@@ -356,9 +356,13 @@ savepoints/k8s/<规范化作业名>-j<RayFlow作业ID>/savepoint-...
 例如：
 
 ```text
-s3://rayflow-artifacts/checkpoints/k8s/flink-k8s-sql-datagen-demo-j4/<Flink Job ID>/chk-1
-s3://rayflow-artifacts/savepoints/k8s/flink-k8s-sql-datagen-demo-j4/savepoint-...
+file:/mnt/points/checkpoints/k8s-sql-stream-demo-j107/<Flink Job ID>/chk-1
+file:/mnt/points/savepoints/k8s-sql-stream-demo-j107/savepoint-...
 ```
+
+`make setup-default` 默认将共享 PVC `flink-points-pvc` 挂载到 `/mnt/points`，并使用
+`file:///mnt/points/checkpoints`、`file:///mnt/points/savepoints` 作为根路径。其他运行时仍可按
+实际存储方案配置 S3 或其他 Flink 支持的文件系统。
 
 作业 `flinkConfig` 中显式设置的 `execution.checkpointing.dir` 或
 `execution.checkpointing.savepoint-dir` 优先，不会被自动目录覆盖。

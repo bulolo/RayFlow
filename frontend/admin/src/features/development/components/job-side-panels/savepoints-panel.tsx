@@ -62,46 +62,44 @@ function SnapshotRecordCard({
   onStart?: () => void;
 }) {
   return (
-    <article className="group overflow-hidden rounded-xl border border-border bg-white shadow-sm transition hover:border-slate-300 hover:shadow-card">
-      <div className="flex items-start justify-between gap-3 border-b border-border-subtle bg-slate-50/70 px-3 py-2.5">
+    <article className="rounded-lg border border-border bg-white p-2.5 shadow-sm transition hover:border-slate-300">
+      <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="font-mono text-sm font-bold text-slate-800">#{id}</span>
+          <span className="font-mono text-xs font-bold text-slate-800">#{id}</span>
           <Badge tone={statusTone}>{status}</Badge>
         </div>
-        <time className="shrink-0 pt-0.5 text-[10px] font-medium text-slate-500">{timestamp}</time>
+        <time className="shrink-0 text-[10px] font-medium text-slate-500">{timestamp}</time>
       </div>
-      <div className="p-3">
-        <dl className={`grid gap-2 ${metrics.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          {metrics.map((metric) => (
-            <div key={metric.label} className="min-w-0 rounded-lg bg-slate-50 px-2.5 py-2">
-              <dt className="text-[10px] font-semibold text-slate-400">{metric.label}</dt>
-              <dd className="mt-0.5 line-clamp-2 break-all text-xs font-semibold text-slate-700">{metric.value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="mt-2.5 rounded-lg border border-border-subtle bg-slate-50/80 px-2.5 py-2">
-          <div className="text-[10px] font-bold text-slate-400">{pathLabel}</div>
-          <div className="mt-1 max-h-16 overflow-auto break-all font-mono text-[10px] leading-4 text-slate-600">{pathValue}</div>
-        </div>
-        {restorePath && onStart ? (
-          <div className="mt-3 flex items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
-            <Badge tone="success">可用于恢复</Badge>
-            <Button
-              type="button"
-              size="sm"
-              className="h-7 px-2.5 text-[11px]"
-              disabled={restoreStartBlocked || startingRestorePath !== null}
-              onClick={onStart}
-              title={restoreStartBlocked ? '请等待当前运行实例停止或提交完成' : '从此状态快照启动最新发布版本'}
-            >
-              {startingRestorePath === restorePath
-                ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                : <Play className="h-3.5 w-3.5" />}
-              从此启动
-            </Button>
+      <dl className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+        {metrics.map((metric) => (
+          <div key={metric.label} className="flex min-w-0 items-center gap-1">
+            <dt className="shrink-0 font-medium text-slate-400">{metric.label}</dt>
+            <dd className="line-clamp-1 break-all font-semibold text-slate-700">{metric.value}</dd>
           </div>
-        ) : null}
+        ))}
+      </dl>
+      <div className="mt-1.5 rounded bg-slate-50 px-2 py-1.5">
+        <span className="mr-1.5 text-[10px] font-bold text-slate-400">{pathLabel}</span>
+        <span className="line-clamp-2 break-all font-mono text-[10px] leading-4 text-slate-600">{pathValue}</span>
       </div>
+      {restorePath && onStart ? (
+        <div className="mt-1.5 flex items-center justify-between gap-2">
+          <Badge tone="success">可用于恢复</Badge>
+          <Button
+            type="button"
+            size="sm"
+            className="h-6 px-2 text-[10px]"
+            disabled={restoreStartBlocked || startingRestorePath !== null}
+            onClick={onStart}
+            title={restoreStartBlocked ? '请等待当前运行实例停止或提交完成' : '从此状态快照启动最新发布版本'}
+          >
+            {startingRestorePath === restorePath
+              ? <Loader2 className="h-3 w-3 animate-spin" />
+              : <Play className="h-3 w-3" />}
+            从此启动
+          </Button>
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -167,35 +165,34 @@ export function SavepointsPanel({
 
   return (
     <div className="rounded-xl border border-border-subtle bg-white p-5 shadow-card">
-      <div className="flex items-start justify-between gap-3 border-b border-border-subtle pb-3">
+      <div className="border-b border-border-subtle pb-3">
         <div>
           <div className="text-xs font-bold text-muted-foreground">状态快照</div>
           <div className="mt-1 text-[11px] font-medium text-slate-400">查看 Checkpoint 运行记录，或管理 Savepoint 恢复点。</div>
-        </div>
-        <div className="flex shrink-0 rounded-lg border border-border bg-slate-50 p-0.5 text-[11px] font-bold">
-          {[
-            ['checkpoints', 'Checkpoint'],
-            ['savepoints', 'Savepoint'],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setActiveSnapshotTab(key as 'checkpoints' | 'savepoints')}
-              className={`rounded-md px-2.5 py-1 transition ${activeSnapshotTab === key ? 'bg-white text-slate-900 shadow-sm' : 'text-muted-foreground hover:text-slate-700'}`}
-            >
-              {label}
-            </button>
-          ))}
         </div>
       </div>
       <div className="mt-3 space-y-1 text-xs font-medium text-muted-foreground">
         <InfoRow label="Flink Job ID" value={flinkJobIdNode} />
         {isK8sApplication ? <InfoRow label="K8s Application" value={job?.k8sDeploymentName || '-'} /> : null}
         <InfoRow label="当前状态" value={statusMeta?.label || '-'} />
-        {activeSnapshotTab === 'savepoints' ? <InfoRow label="恢复方式" value="启动时选择，或从记录直接启动" /> : null}
+      </div>
+      <div className="mt-4 grid grid-cols-2 rounded-lg border border-border bg-slate-100 p-1 text-xs font-bold">
+        {[
+          ['checkpoints', 'Checkpoint'],
+          ['savepoints', 'Savepoint'],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setActiveSnapshotTab(key as 'checkpoints' | 'savepoints')}
+            className={`rounded-md px-3 py-1.5 transition ${activeSnapshotTab === key ? 'bg-white text-slate-900 shadow-sm' : 'text-muted-foreground hover:text-slate-700'}`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
       {activeSnapshotTab === 'checkpoints' ? (
-        <div className="mt-5 border-t border-border-subtle pt-4">
+        <div className="mt-4">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div>
               <div className="text-xs font-bold text-muted-foreground">Checkpoint 记录</div>
@@ -239,7 +236,7 @@ export function SavepointsPanel({
                 <InfoRow label="本次恢复来源" value={latestRestorePath === '-' ? '未从状态恢复' : latestRestorePath} />
               </div>
               {checkpointHistory.length ? (
-                <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
+                <div className="space-y-2">
                   {checkpointHistory.map((item, index) => {
                     const status = String(item.status ?? '-');
                     const externalPath = readText(item, 'external_path');
@@ -275,22 +272,30 @@ export function SavepointsPanel({
           )}
         </div>
       ) : (
-        <>
-          <Button onClick={onTrigger} disabled={!job || !isRunning} variant="primary" className="mt-4 flex w-full items-center justify-center gap-1.5">
-            <Camera className="h-3.5 w-3.5" />
-            触发 Savepoint
-          </Button>
-          {!isRunning ? <div className="mt-3 text-center text-xs font-medium text-muted-foreground">只有运行中的作业可以触发 Savepoint。</div> : null}
-          <div className="mt-5 border-t border-border-subtle pt-4">
+        <div className="mt-4">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div>
                 <div className="text-xs font-bold text-muted-foreground">Savepoint 记录</div>
                 <div className="mt-0.5 text-[11px] font-medium text-slate-400">已完成的记录可直接用于本次恢复启动，不会修改作业配置。</div>
               </div>
-              <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => void savepoints.refetch()} disabled={!job?.id || savepoints.isFetching}>
-                <RefreshCw className={`h-3.5 w-3.5 ${savepoints.isFetching ? 'animate-spin [animation-duration:1.8s]' : ''}`} />
-                刷新
-              </Button>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  className="h-7 px-2 text-[11px]"
+                  onClick={onTrigger}
+                  disabled={!job || !isRunning}
+                  title={!isRunning ? '只有运行中的作业可以触发 Savepoint' : '触发 Savepoint'}
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  触发
+                </Button>
+                <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => void savepoints.refetch()} disabled={!job?.id || savepoints.isFetching}>
+                  <RefreshCw className={`h-3.5 w-3.5 ${savepoints.isFetching ? 'animate-spin [animation-duration:1.8s]' : ''}`} />
+                  刷新
+                </Button>
+              </div>
             </div>
             {savepoints.isLoading ? (
               <div className="space-y-2">
@@ -299,7 +304,7 @@ export function SavepointsPanel({
                 ))}
               </div>
             ) : savepointRows.length ? (
-              <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
+              <div className="space-y-2">
                 {savepointRows.map((row) => {
                   const restorePath = resolveSavepointRestorePath(row);
                   return (
@@ -328,8 +333,7 @@ export function SavepointsPanel({
                 暂无 Savepoint 记录。运行中的作业触发后会在这里出现。
               </div>
             )}
-          </div>
-        </>
+        </div>
       )}
     </div>
   );
