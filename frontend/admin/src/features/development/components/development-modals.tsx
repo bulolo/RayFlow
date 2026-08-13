@@ -7,6 +7,7 @@ import {
   type FlinkRuntimeResponse,
   type FlinkJobResponse,
   type FlinkJobRequest,
+  type FlinkSavepointRecordResponse,
   type FlinkJobTemplateResponse,
 } from '@/shared/api';
 import { useDevelopmentJobTemplates, useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
@@ -50,13 +51,24 @@ export function DevelopmentModals({
   onNewGroupParentChange,
   onNewJobChange,
   onNewJobOpenChange,
-  onSavepointCancelChange,
   onSavepointOpenChange,
   onSavepointSubmit,
   onSavepointTargetChange,
-  savepointCancel,
+  onRunJobOpenChange,
+  onRunJobSubmit,
+  onRunSavepointPathChange,
+  onStopJobOpenChange,
+  onStopJobSubmit,
+  onStopWithSavepointChange,
+  runJob,
+  runSavepointPath,
+  runSavepoints,
+  runSavepointsLoading,
+  runSubmitting,
   savepointJob,
   savepointTarget,
+  stopJobs,
+  stopWithSavepoint,
   submitPending,
   triggerSavepointPending,
   updatePending,
@@ -89,13 +101,24 @@ export function DevelopmentModals({
   onNewGroupParentChange: (value: string) => void;
   onNewJobChange: (value: FlinkJobRequest) => void;
   onNewJobOpenChange: (open: boolean) => void;
-  onSavepointCancelChange: (checked: boolean) => void;
   onSavepointOpenChange: (open: boolean) => void;
   onSavepointSubmit: () => void;
   onSavepointTargetChange: (value: string) => void;
-  savepointCancel: boolean;
+  onRunJobOpenChange: (open: boolean) => void;
+  onRunJobSubmit: () => void;
+  onRunSavepointPathChange: (value: string) => void;
+  onStopJobOpenChange: (open: boolean) => void;
+  onStopJobSubmit: () => void;
+  onStopWithSavepointChange: (checked: boolean) => void;
+  runJob: FlinkJobResponse | null;
+  runSavepointPath: string;
+  runSavepoints: FlinkSavepointRecordResponse[];
+  runSavepointsLoading: boolean;
+  runSubmitting: boolean;
   savepointJob: FlinkJobResponse | null;
   savepointTarget: string;
+  stopJobs: FlinkJobResponse[];
+  stopWithSavepoint: boolean;
   submitPending: boolean;
   triggerSavepointPending: boolean;
   updatePending: boolean;
@@ -478,6 +501,60 @@ export function DevelopmentModals({
       </Modal>
 
       <Modal
+        open={stopJobs.length > 0}
+        onOpenChange={onStopJobOpenChange}
+        submitLabel="停止作业"
+        title={stopJobs.length > 1 ? `批量停止 Flink 作业 · ${stopJobs.length} 个` : `停止 Flink 作业 · ${stopJobs[0]?.jobName ?? ''}`}
+        onSubmit={onStopJobSubmit}
+        disabled={cancelDeletePending || triggerSavepointPending}
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-sm font-medium leading-6 text-muted-foreground">确认停止当前运行实例？</p>
+          <label className="flex cursor-pointer select-none items-start gap-2 rounded-lg border border-border bg-slate-50 p-3">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-primary focus:ring-primary/20"
+              checked={stopWithSavepoint}
+              onChange={(event) => onStopWithSavepointChange(event.target.checked)}
+            />
+            <span>
+              <span className="block text-xs font-bold text-slate-700">停止前触发 Savepoint</span>
+              <span className="mt-1 block text-[11px] font-medium leading-5 text-muted-foreground">需要保留作业状态并在之后恢复时，请勾选此项。Savepoint 成功后作业将自动停止。</span>
+            </span>
+          </label>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(runJob)}
+        onOpenChange={onRunJobOpenChange}
+        submitLabel="启动作业"
+        title={`启动 Flink 作业 · ${runJob?.jobName ?? ''}`}
+        onSubmit={onRunJobSubmit}
+        disabled={runSavepointsLoading || runSubmitting}
+        size="narrow"
+      >
+        <div className="space-y-3">
+          <SelectField
+            label="从 Savepoint 恢复"
+            value={runSavepointPath}
+            onValueChange={onRunSavepointPathChange}
+            options={[
+              { label: '不使用 Savepoint（空状态启动）', value: '' },
+              ...runSavepoints.map((row) => ({
+                label: `${row.createdAt ?? '未知时间'} · ${row.location}`,
+                value: row.location ?? '',
+              })),
+            ]}
+          />
+          {runSavepointsLoading ? <p className="text-xs font-medium text-muted-foreground">正在加载 Savepoint……</p> : null}
+          {!runSavepointsLoading && !runSavepoints.length ? <p className="text-xs font-medium text-muted-foreground">当前没有可用的已完成 Savepoint，默认从空状态启动。</p> : null}
+          {!runSavepointPath ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium leading-5 text-amber-800">作业将从空状态启动，不恢复之前的计算状态。</p> : null}
+        </div>
+      </Modal>
+
+      <Modal
         onOpenChange={onSavepointOpenChange}
         open={Boolean(savepointJob) || batchSavepointJobs.length > 0}
         submitLabel="触发 Savepoint"
@@ -487,10 +564,6 @@ export function DevelopmentModals({
       >
         <div className="space-y-4">
           <Field label="Savepoint 保存路径 (目标目录)" placeholder="e.g. hdfs:///flink/savepoints/" value={savepointTarget} onChange={(event) => onSavepointTargetChange(event.target.value)} />
-          <label className="mt-2 flex cursor-pointer select-none items-center gap-2">
-            <input type="checkbox" className="h-4 w-4 rounded border-zinc-300 text-primary focus:ring-primary/20" checked={savepointCancel} onChange={(event) => onSavepointCancelChange(event.target.checked)} />
-            <span className="text-xs font-semibold text-muted-foreground">同时停止作业 (Cancel Job)</span>
-          </label>
         </div>
       </Modal>
 

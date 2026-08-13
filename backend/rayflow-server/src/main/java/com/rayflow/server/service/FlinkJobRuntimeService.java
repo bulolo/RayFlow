@@ -195,11 +195,16 @@ public class FlinkJobRuntimeService {
         FlinkJob runtimeJob = version == null
                 ? runtimeSnapshotBuilder.copyJobForRuntime(job, variableOverrides)
                 : runtimeSnapshotBuilder.copyJobForRuntime(flinkJobVersionService.readSnapshot(version, job), variableOverrides);
+        // Savepoint selection is an execution-time decision. Keep using the published
+        // definition for normal fields, but let the current job choose (or clear) the
+        // restore point immediately before each run.
+        runtimeJob.setSavepointPath(job.getSavepointPath());
         FlinkJobDefinitionPolicy.normalize(runtimeJob);
         FlinkJobDefinitionPolicy.validateRuntimeCompatibility(runtimeJob, cluster);
         boolean k8sApplication = FlinkK8sMode.isApplication(runtimeJob);
         if (k8sApplication) {
             runtimeSnapshotBuilder.prepareK8sApplicationRuntimeJob(runtimeJob, cluster, version);
+            cleanupSuspendedK8sDeploymentBeforeRestart(job, cluster);
         }
         FlinkJobExecution execution = flinkJobExecutionService.createSubmitting(
                 job.getId(),
@@ -284,6 +289,15 @@ public class FlinkJobRuntimeService {
         log.info("Job submitted successfully: id={}, name={}, flinkJobId={}, k8sDeploymentName={}, status={}",
                 job.getId(), job.getJobName(), job.getFlinkJobId(), job.getK8sDeploymentName(), job.getStatus());
         return job;
+    }
+
+    private void cleanupSuspendedK8sDeploymentBeforeRestart(FlinkJob job, FlinkCluster cluster) {
+        if (!"SUSPENDED".equalsIgnoreCase(job.getStatus()) || !StringUtils.hasText(job.getK8sDeploymentName())) {
+            return;
+        }
+        k8sOperatorApplicationSubmitter.cancel(cluster, job.getK8sDeploymentName());
+        log.info("Cleaned suspended FlinkDeployment before restart: jobId={}, deployment={}",
+                job.getId(), job.getK8sDeploymentName());
     }
 
     private FlinkJobExecution findReusableRuntimeExecution(FlinkJob job, String deploymentName) {

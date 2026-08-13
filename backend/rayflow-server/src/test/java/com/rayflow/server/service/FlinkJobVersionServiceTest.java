@@ -42,4 +42,14 @@ class FlinkJobVersionServiceTest {
 
         assertTrue(args.endsWith("--custom-option --sql-file-suffix"));
     }
+
+    @Test
+    void treatsSavepointPathAsRuntimeChoiceInsteadOfPublishedDefinition() {
+        FlinkJob current = new FlinkJob();
+        current.setSavepointPath("s3://bucket/savepoints/savepoint-new");
+        FlinkJob snapshot = new FlinkJob();
+        snapshot.setSavepointPath("s3://bucket/savepoints/savepoint-old");
+
+        assertTrue(FlinkJobVersionService.samePublishDefinition(current, snapshot));
+    }
 }

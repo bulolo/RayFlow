@@ -368,6 +368,8 @@ export function DevelopmentWorkspace({
     handleEditJob,
     handleRun,
     handleRunJob,
+    handleRunJobSubmit,
+    handleStopJobSubmit,
     handlePublish,
     handleBatchPublishJobs,
     handlePublishJob,
@@ -379,13 +381,22 @@ export function DevelopmentWorkspace({
     openCreateJob,
     openJobSavepoint,
     operatingJobIds,
-    savepointCancel,
+    runJob,
+    runSavepointPath,
+    runSavepoints,
+    runSavepointsLoading,
+    runSubmitting,
     savepointJob,
     savepointTarget,
     setCreateOpen,
     setNewJob,
-    setSavepointCancel,
     setSavepointTarget,
+    setRunJob,
+    setRunSavepointPath,
+    setStopJobs,
+    setStopWithSavepoint,
+    stopJobs,
+    stopWithSavepoint,
     submitPending,
     publishPending,
     triggerSavepointPending,
@@ -1019,7 +1030,6 @@ export function DevelopmentWorkspace({
         onNewGroupParentChange={setNewGroupParent}
         onNewJobChange={setNewJob}
         onNewJobOpenChange={setCreateOpen}
-        onSavepointCancelChange={setSavepointCancel}
         onSavepointOpenChange={(open) => {
           if (!open) {
             closeSavepointDialog();
@@ -1027,9 +1037,25 @@ export function DevelopmentWorkspace({
         }}
         onSavepointSubmit={handleTriggerSavepoint}
         onSavepointTargetChange={setSavepointTarget}
-        savepointCancel={savepointCancel}
+        onRunJobOpenChange={(open) => {
+          if (!open) setRunJob(null);
+        }}
+        onRunJobSubmit={handleRunJobSubmit}
+        onRunSavepointPathChange={setRunSavepointPath}
+        onStopJobOpenChange={(open) => {
+          if (!open) setStopJobs([]);
+        }}
+        onStopJobSubmit={handleStopJobSubmit}
+        onStopWithSavepointChange={setStopWithSavepoint}
+        runJob={runJob}
+        runSavepointPath={runSavepointPath}
+        runSavepoints={runSavepoints}
+        runSavepointsLoading={runSavepointsLoading}
+        runSubmitting={runSubmitting}
         savepointJob={savepointJob}
         savepointTarget={savepointTarget}
+        stopJobs={stopJobs}
+        stopWithSavepoint={stopWithSavepoint}
         submitPending={submitPending}
         triggerSavepointPending={triggerSavepointPending}
         updatePending={updatePending}

@@ -463,7 +463,7 @@ public class FlinkJobVersionService {
                 .last("LIMIT 1"));
     }
 
-    private static boolean samePublishDefinition(FlinkJob current, FlinkJob snapshot) {
+    static boolean samePublishDefinition(FlinkJob current, FlinkJob snapshot) {
         return Objects.equals(current.getJobName(), snapshot.getJobName())
                 && Objects.equals(current.getJobGroup(), snapshot.getJobGroup())
                 && Objects.equals(current.getJobType(), snapshot.getJobType())
@@ -483,7 +483,6 @@ public class FlinkJobVersionService {
                 && Objects.equals(current.getTaskManagerMemory(), snapshot.getTaskManagerMemory())
                 && Objects.equals(current.getTaskManagerCpu(), snapshot.getTaskManagerCpu())
                 && Objects.equals(current.getTaskSlots(), snapshot.getTaskSlots())
-                && Objects.equals(current.getSavepointPath(), snapshot.getSavepointPath())
                 && Objects.equals(current.getApplicationImage(), snapshot.getApplicationImage())
                 && Objects.equals(current.getJarUri(), snapshot.getJarUri())
                 && Objects.equals(current.getDependencyRefs(), snapshot.getDependencyRefs())
