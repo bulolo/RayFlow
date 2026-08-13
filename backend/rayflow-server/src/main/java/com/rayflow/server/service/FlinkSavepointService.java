@@ -44,10 +44,14 @@ public class FlinkSavepointService {
         FlinkJob job = flinkJobService.getRequired(jobId);
         // Serialize triggers for the same job so the pending-record check and the
         // Operator/Flink request correlation cannot race with another request.
-        flinkJobService.getOne(com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkJob>lambdaQuery()
+        FlinkJob lockedJob = flinkJobService.getOne(com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkJob>lambdaQuery()
                 .eq(FlinkJob::getId, job.getId())
                 .eq(FlinkJob::getTenantId, job.getTenantId())
                 .last("LIMIT 1 FOR UPDATE"));
+        if (lockedJob == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        job = lockedJob;
         Long pendingCount = flinkSavepointMapper.selectCount(
                 com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkSavepoint>lambdaQuery()
                         .eq(FlinkSavepoint::getJobId, job.getId())
