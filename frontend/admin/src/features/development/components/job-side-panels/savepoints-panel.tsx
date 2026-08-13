@@ -1,7 +1,7 @@
 'use client';
 
 import { Camera, Loader2, Play, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 import {
   startFlinkJob,
@@ -34,6 +34,76 @@ export function resolveCheckpointSize(row: Record<string, unknown>) {
     .map((value) => Number(value))
     .filter((value) => Number.isFinite(value) && value >= 0);
   return sizes.length ? Math.max(...sizes) : undefined;
+}
+
+function SnapshotRecordCard({
+  id,
+  status,
+  statusTone,
+  timestamp,
+  metrics,
+  pathLabel,
+  pathValue,
+  restorePath,
+  restoreStartBlocked,
+  startingRestorePath,
+  onStart,
+}: {
+  id: ReactNode;
+  status: string;
+  statusTone: 'success' | 'danger' | 'warning' | 'neutral';
+  timestamp: string;
+  metrics: Array<{ label: string; value: ReactNode }>;
+  pathLabel: string;
+  pathValue: string;
+  restorePath?: string;
+  restoreStartBlocked: boolean;
+  startingRestorePath: string | null;
+  onStart?: () => void;
+}) {
+  return (
+    <article className="group overflow-hidden rounded-xl border border-border bg-white shadow-sm transition hover:border-slate-300 hover:shadow-card">
+      <div className="flex items-start justify-between gap-3 border-b border-border-subtle bg-slate-50/70 px-3 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="font-mono text-sm font-bold text-slate-800">#{id}</span>
+          <Badge tone={statusTone}>{status}</Badge>
+        </div>
+        <time className="shrink-0 pt-0.5 text-[10px] font-medium text-slate-500">{timestamp}</time>
+      </div>
+      <div className="p-3">
+        <dl className={`grid gap-2 ${metrics.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          {metrics.map((metric) => (
+            <div key={metric.label} className="min-w-0 rounded-lg bg-slate-50 px-2.5 py-2">
+              <dt className="text-[10px] font-semibold text-slate-400">{metric.label}</dt>
+              <dd className="mt-0.5 line-clamp-2 break-all text-xs font-semibold text-slate-700">{metric.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-2.5 rounded-lg border border-border-subtle bg-slate-50/80 px-2.5 py-2">
+          <div className="text-[10px] font-bold text-slate-400">{pathLabel}</div>
+          <div className="mt-1 max-h-16 overflow-auto break-all font-mono text-[10px] leading-4 text-slate-600">{pathValue}</div>
+        </div>
+        {restorePath && onStart ? (
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
+            <Badge tone="success">可用于恢复</Badge>
+            <Button
+              type="button"
+              size="sm"
+              className="h-7 px-2.5 text-[11px]"
+              disabled={restoreStartBlocked || startingRestorePath !== null}
+              onClick={onStart}
+              title={restoreStartBlocked ? '请等待当前运行实例停止或提交完成' : '从此状态快照启动最新发布版本'}
+            >
+              {startingRestorePath === restorePath
+                ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                : <Play className="h-3.5 w-3.5" />}
+              从此启动
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    </article>
+  );
 }
 
 export function SavepointsPanel({
@@ -73,6 +143,10 @@ export function SavepointsPanel({
   const latestCompleted = checkpointLatest?.completed as Record<string, unknown> | undefined;
   const latestRestored = checkpointLatest?.restored as Record<string, unknown> | undefined;
   const latestRestorePath = readText(latestRestored, 'external_path');
+  const latestCompletedId = readText(latestCompleted, 'id');
+  const latestCompletedText = latestCompletedId === '-'
+    ? '-'
+    : `#${latestCompletedId} · ${formatEpochMillis(latestCompleted?.trigger_timestamp)}`;
   const checkpointHistory = checkpoints.data?.history ?? [];
   const flinkJobIdNode = <FlinkJobIdLink address={clusterAddress} job={job} />;
   const restoreStartBlocked = isRunning || job?.status?.toUpperCase() === 'SUBMITTING';
@@ -161,52 +235,34 @@ export function SavepointsPanel({
                 ))}
               </div>
               <div className="rounded-lg border border-border bg-slate-50 px-3 py-2 text-xs text-muted-foreground">
-                <InfoRow label="最近成功" value={`#${readText(latestCompleted, 'id')} · ${formatEpochMillis(latestCompleted?.trigger_timestamp)}`} />
+                <InfoRow label="最近成功" value={latestCompletedText} />
                 <InfoRow label="本次恢复来源" value={latestRestorePath === '-' ? '未从状态恢复' : latestRestorePath} />
               </div>
               {checkpointHistory.length ? (
-                <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
                   {checkpointHistory.map((item, index) => {
                     const status = String(item.status ?? '-');
                     const externalPath = readText(item, 'external_path');
                     const pathOrFailure = externalPath !== '-' ? externalPath : readText(item, 'failure_msg');
                     const restorePath = resolveCheckpointRestorePath(item);
                     return (
-                      <div key={`${String(item.id ?? 'checkpoint')}-${index}`} className="rounded-lg border border-border bg-white p-3 text-xs shadow-sm">
-                        <div className="mb-2 flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span className="font-mono font-bold text-slate-700">#{String(item.id ?? '-')}</span>
-                            <Badge tone={checkpointStatusTone(status)}>{status}</Badge>
-                          </div>
-                          <span className="shrink-0 text-[11px] font-medium text-muted-foreground">{formatEpochMillis(item.trigger_timestamp)}</span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-muted-foreground">
-                          <InfoRow label="耗时" value={formatMillis(item.end_to_end_duration)} />
-                          <InfoRow label="大小" value={formatBytes(resolveCheckpointSize(item))} />
-                        </div>
-                        <div className="mt-2 rounded-md bg-slate-50 px-2.5 py-2">
-                          <div className="text-[10px] font-bold text-slate-400">{externalPath !== '-' ? '外部路径' : '失败原因'}</div>
-                          <div className="mt-1 max-h-16 overflow-auto break-all font-mono text-[10px] leading-4 text-slate-600">{pathOrFailure}</div>
-                        </div>
-                        {restorePath ? (
-                          <div className="mt-2 flex items-center justify-between gap-2">
-                            <Badge tone="success">可用于恢复</Badge>
-                            <Button
-                              type="button"
-                              size="sm"
-                              className="h-7 px-2 text-[11px]"
-                              disabled={restoreStartBlocked || startingRestorePath !== null}
-                              onClick={() => void startFromSnapshot(restorePath, 'Checkpoint')}
-                              title={restoreStartBlocked ? '请等待当前运行实例停止或提交完成' : '从此 Checkpoint 启动最新发布版本'}
-                            >
-                              {startingRestorePath === restorePath
-                                ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                : <Play className="h-3.5 w-3.5" />}
-                              从此启动
-                            </Button>
-                          </div>
-                        ) : null}
-                      </div>
+                      <SnapshotRecordCard
+                        key={`${String(item.id ?? 'checkpoint')}-${index}`}
+                        id={String(item.id ?? '-')}
+                        status={status}
+                        statusTone={checkpointStatusTone(status)}
+                        timestamp={formatEpochMillis(item.trigger_timestamp)}
+                        metrics={[
+                          { label: '耗时', value: formatMillis(item.end_to_end_duration) },
+                          { label: '大小', value: formatBytes(resolveCheckpointSize(item)) },
+                        ]}
+                        pathLabel={externalPath !== '-' ? '外部路径' : '失败原因'}
+                        pathValue={pathOrFailure}
+                        restorePath={restorePath}
+                        restoreStartBlocked={restoreStartBlocked}
+                        startingRestorePath={startingRestorePath}
+                        onStart={restorePath ? () => void startFromSnapshot(restorePath, 'Checkpoint') : undefined}
+                      />
                     );
                   })}
                 </div>
@@ -243,47 +299,27 @@ export function SavepointsPanel({
                 ))}
               </div>
             ) : savepointRows.length ? (
-              <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+              <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
                 {savepointRows.map((row) => {
                   const restorePath = resolveSavepointRestorePath(row);
                   return (
-                    <div key={row.id ?? row.requestId ?? row.createdAt} className="rounded-lg border border-border bg-white p-3 text-xs shadow-sm">
-                      <div className="mb-2 flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="font-mono font-bold text-slate-700">#{row.id ?? '-'}</span>
-                          <Badge tone={row.status?.toUpperCase() === 'COMPLETED' ? 'success' : row.status?.toUpperCase() === 'FAILED' ? 'danger' : 'warning'}>
-                            {row.status || 'TRIGGERED'}
-                          </Badge>
-                        </div>
-                        <span className="shrink-0 text-[11px] font-medium text-muted-foreground">{formatDateTime(row.createdAt)}</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-muted-foreground">
-                        <InfoRow label="Request ID" value={row.requestId || '-'} />
-                        <InfoRow label="停止作业" value={row.cancelJob ? '是' : '否'} />
-                      </div>
-                      <div className="mt-2 rounded-md bg-slate-50 px-2.5 py-2">
-                        <div className="text-[10px] font-bold text-slate-400">保存位置</div>
-                        <div className="mt-1 max-h-16 overflow-auto break-all font-mono text-[10px] leading-4 text-slate-600">{restorePath || '-'}</div>
-                      </div>
-                      {restorePath ? (
-                        <div className="mt-2 flex items-center justify-between gap-2">
-                          <Badge tone="success">可用于恢复</Badge>
-                          <Button
-                            type="button"
-                            size="sm"
-                            className="h-7 px-2 text-[11px]"
-                            disabled={restoreStartBlocked || startingRestorePath !== null}
-                            onClick={() => void startFromSnapshot(restorePath, 'Savepoint')}
-                            title={restoreStartBlocked ? '请等待当前运行实例停止或提交完成' : '从此 Savepoint 启动最新发布版本'}
-                          >
-                            {startingRestorePath === restorePath
-                              ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              : <Play className="h-3.5 w-3.5" />}
-                            从此启动
-                          </Button>
-                        </div>
-                      ) : null}
-                    </div>
+                    <SnapshotRecordCard
+                      key={row.id ?? row.requestId ?? row.createdAt}
+                      id={row.id ?? '-'}
+                      status={row.status || 'TRIGGERED'}
+                      statusTone={row.status?.toUpperCase() === 'COMPLETED' ? 'success' : row.status?.toUpperCase() === 'FAILED' ? 'danger' : 'warning'}
+                      timestamp={formatDateTime(row.createdAt)}
+                      metrics={[
+                        { label: 'Request ID', value: row.requestId || '-' },
+                        { label: '停止作业', value: row.cancelJob ? '是' : '否' },
+                      ]}
+                      pathLabel="保存位置"
+                      pathValue={restorePath || '-'}
+                      restorePath={restorePath}
+                      restoreStartBlocked={restoreStartBlocked}
+                      startingRestorePath={startingRestorePath}
+                      onStart={restorePath ? () => void startFromSnapshot(restorePath, 'Savepoint') : undefined}
+                    />
                   );
                 })}
               </div>

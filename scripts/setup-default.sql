@@ -62,7 +62,7 @@ WHERE NOT EXISTS (
 
 -- ------------------------------------------------------------------------------
 -- 默认工作空间 Kubernetes Application 运行时
--- 配置与 make setup-dev 的 k8s 运行时保持一致。
+-- 默认连接 data-center 集群，使用生产 Flink 节点与共享状态 PVC。
 -- ------------------------------------------------------------------------------
 
 UPDATE rf_flink_cluster
@@ -85,18 +85,20 @@ metadata:
   name: pod-template
 spec:
   nodeSelector:
-    env: dev
+    env: "prod"
     flink: "true"
     dwd: "true"
+    dws: "true"
+    ads: "true"
   tolerations:
     - key: "env"
       operator: "Equal"
-      value: dev-flink
+      value: "prod"
       effect: "NoSchedule"
   containers:
     - name: flink-main-container
       volumeMounts:
-        - mountPath: /tmp/points
+        - mountPath: /mnt/points
           name: flink-points-pvc
   volumes:
     - name: flink-points-pvc
@@ -111,8 +113,8 @@ $pod_template$,
   default_task_manager_memory = '1024Mi',
   default_task_manager_cpu = 1,
   default_task_slots = 1,
-  checkpoint_dir = 's3://rayflow-artifacts/checkpoints/k8s',
-  savepoint_dir = 's3://rayflow-artifacts/savepoints/k8s',
+  checkpoint_dir = 'file:///mnt/points/checkpoints',
+  savepoint_dir = 'file:///mnt/points/savepoints',
   description = '默认工作空间 Kubernetes Application Flink Runtime',
   gateway_status = 'NOT_CONFIGURED',
   cluster_scope = 'TENANT',
@@ -171,18 +173,20 @@ metadata:
   name: pod-template
 spec:
   nodeSelector:
-    env: dev
+    env: "prod"
     flink: "true"
     dwd: "true"
+    dws: "true"
+    ads: "true"
   tolerations:
     - key: "env"
       operator: "Equal"
-      value: dev-flink
+      value: "prod"
       effect: "NoSchedule"
   containers:
     - name: flink-main-container
       volumeMounts:
-        - mountPath: /tmp/points
+        - mountPath: /mnt/points
           name: flink-points-pvc
   volumes:
     - name: flink-points-pvc
@@ -197,8 +201,8 @@ $pod_template$,
   '1024Mi',
   1,
   1,
-  's3://rayflow-artifacts/checkpoints/k8s',
-  's3://rayflow-artifacts/savepoints/k8s',
+  'file:///mnt/points/checkpoints',
+  'file:///mnt/points/savepoints',
   '默认工作空间 Kubernetes Application Flink Runtime',
   'NOT_CONFIGURED',
   'TENANT',
