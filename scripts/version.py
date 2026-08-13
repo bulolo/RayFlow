@@ -139,6 +139,21 @@ def set_version(version):
     ):
         print(f"✅ Updated: deploy/helm/rayflow/values.yaml (global.imageTag → {v_num})")
 
+    # 8. 已提交的 OpenAPI 快照与生成 SDK 头部版本标记
+    if update_file(
+        'frontend/admin/openapi.json',
+        r'("version"\s*:\s*")[A-Za-z0-9][A-Za-z0-9._+-]*(")',
+        fr'\g<1>{v_num}\g<2>',
+    ):
+        print(f"✅ Updated: frontend/admin/openapi.json (OpenAPI version → {v_num})")
+    for sdk_path in glob.glob('frontend/admin/src/lib/sdk/*.ts'):
+        if update_file(
+            sdk_path,
+            r'OpenAPI spec version: [A-Za-z0-9][A-Za-z0-9._+-]*',
+            f'OpenAPI spec version: {v_num}',
+        ):
+            print(f"✅ Updated: {sdk_path} (SDK spec version → {v_num})")
+
     print(f"\n🎉 Done. RayFlow version is now successfully set to {v_num}")
 
 if __name__ == '__main__':
