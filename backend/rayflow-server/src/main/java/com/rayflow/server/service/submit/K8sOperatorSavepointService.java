@@ -73,11 +73,16 @@ public class K8sOperatorSavepointService {
     public OperatorSavepointStatus getLatestSavepoint(
             FlinkCluster cluster,
             String deploymentName,
-            String expectedRequestId) {
+            String expectedRequestId,
+            boolean upgradeSavepoint) {
         if (!StringUtils.hasText(deploymentName)) {
             return null;
         }
         try (KubernetesClient client = client(cluster)) {
+            if (!upgradeSavepoint) {
+                OperatorSavepointStatus legacyStatus = getMatchingLegacyStatus(client, cluster, deploymentName, expectedRequestId);
+                if (legacyStatus != null) return legacyStatus;
+            }
             GenericKubernetesResource stateSnapshot = client.genericKubernetesResources(flinkStateSnapshotContext())
                     .inNamespace(namespace(cluster))
                     .withLabel("job-reference.name", deploymentName)
@@ -89,7 +94,7 @@ public class K8sOperatorSavepointService {
                                     ? null
                                     : snapshot.getMetadata().getLabels().get("snapshot.type")))
                     .filter(snapshot -> createdAfterTrigger(snapshot, expectedRequestId))
-                    .max(Comparator.comparing(snapshot -> Objects.toString(
+                    .min(Comparator.comparing(snapshot -> Objects.toString(
                             snapshot.getMetadata() == null ? null : snapshot.getMetadata().getCreationTimestamp(), "")))
                     .orElse(null);
             OperatorSavepointStatus snapshotStatus = savepointStatusFromStateSnapshot(stateSnapshot);
@@ -97,27 +102,35 @@ public class K8sOperatorSavepointService {
                 return snapshotStatus;
             }
 
-            GenericKubernetesResource resource = client.genericKubernetesResources(flinkDeploymentContext())
-                    .inNamespace(namespace(cluster))
-                    .withName(deploymentName)
-                    .get();
-            if (resource == null) {
-                return null;
-            }
-            String location = stringValue(resource.get("status", "jobStatus", "savepointInfo", "lastSavepoint", "location"));
-            String nonce = stringValue(resource.get("status", "jobStatus", "savepointInfo", "lastSavepoint", "triggerNonce"));
-            String triggerId = stringValue(resource.get("status", "jobStatus", "savepointInfo", "triggerId"));
-            if (!Objects.equals(expectedRequestId, nonce)) {
-                return null;
-            }
-            String status = StringUtils.hasText(location)
-                    ? "COMPLETED"
-                    : StringUtils.hasText(triggerId) ? "TRIGGERING" : "PENDING";
-            return new OperatorSavepointStatus(nonce, location, status);
+            return getMatchingLegacyStatus(client, cluster, deploymentName, expectedRequestId);
         } catch (Exception e) {
             log.warn("Failed to read Operator savepoint status: deployment={}, error={}", deploymentName, e.getMessage());
             return null;
         }
+    }
+
+    private OperatorSavepointStatus getMatchingLegacyStatus(
+            KubernetesClient client,
+            FlinkCluster cluster,
+            String deploymentName,
+            String expectedRequestId) {
+        GenericKubernetesResource resource = client.genericKubernetesResources(flinkDeploymentContext())
+                .inNamespace(namespace(cluster))
+                .withName(deploymentName)
+                .get();
+        if (resource == null) {
+            return null;
+        }
+        String location = stringValue(resource.get("status", "jobStatus", "savepointInfo", "lastSavepoint", "location"));
+        String nonce = stringValue(resource.get("status", "jobStatus", "savepointInfo", "lastSavepoint", "triggerNonce"));
+        String triggerId = stringValue(resource.get("status", "jobStatus", "savepointInfo", "triggerId"));
+        if (!Objects.equals(expectedRequestId, nonce)) {
+            return null;
+        }
+        String status = StringUtils.hasText(location)
+                ? "COMPLETED"
+                : StringUtils.hasText(triggerId) ? "TRIGGERING" : "PENDING";
+        return new OperatorSavepointStatus(nonce, location, status);
     }
 
     static boolean createdAfterTrigger(GenericKubernetesResource snapshot, String expectedRequestId) {

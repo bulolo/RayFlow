@@ -669,25 +669,6 @@ export function DevelopmentWorkspace({
     }
   }
 
-  async function handleSelectRestorePoint(path: string) {
-    if (!selectedJob?.id) {
-      toast.error('请先选择作业');
-      return;
-    }
-    const nextDraft = { ...draft, savepointPath: path };
-    const payload = { ...nextDraft };
-    delete payload.applicationImage;
-    try {
-      await updateJob.mutateAsync({ id: selectedJob.id, data: payload });
-      markDraftSaved(selectedJob.id, nextDraft);
-      await refetchActiveJobs();
-      toast.success(path ? '已保存恢复点，下一次启动将从该 Savepoint 恢复' : '已清空恢复点');
-    } catch (error) {
-      toast.error(getErrorMessage(error, path ? '保存恢复点失败' : '清空恢复点失败'));
-      throw error;
-    }
-  }
-
   async function handleSaveCurrentJob() {
     const saved = await handleSave();
     if (saved && selectedJob?.id) {
@@ -885,7 +866,6 @@ export function DevelopmentWorkspace({
           onCloseJobTab={handleCloseJobTab}
           onCloseJobTabs={handleCloseJobTabs}
           onSelectJobTab={openJobTab}
-          onSelectRestorePoint={handleSelectRestorePoint}
           onValidateSql={handleValidateSql}
           onVersionsChanged={async () => {
             await refetchAllJobs();

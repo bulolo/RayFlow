@@ -20,7 +20,6 @@ interface DevelopmentSettingsSidebarProps {
   isRunning: boolean;
   onChangeDraft: (value: FlinkJobRequest) => void;
   onPublish: (remark?: string) => void | Promise<void>;
-  onSelectRestorePoint: (path: string) => Promise<void> | void;
   onTriggerSavepoint: () => void;
   onToggle: () => void;
   onVersionsChanged?: () => void | Promise<void>;
@@ -50,7 +49,6 @@ export function DevelopmentSettingsSidebar({
   isRunning,
   onChangeDraft,
   onPublish,
-  onSelectRestorePoint,
   onToggle,
   onTriggerSavepoint,
   onVersionsChanged,
@@ -91,7 +89,6 @@ export function DevelopmentSettingsSidebar({
               <SavepointsPanel
                 isRunning={isRunning}
                 job={selectedJob}
-                onSelectRestorePoint={onSelectRestorePoint}
                 onTrigger={onTriggerSavepoint}
                 clusterAddress={clusterAddress}
               />

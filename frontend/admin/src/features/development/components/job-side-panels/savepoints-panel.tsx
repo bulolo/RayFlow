@@ -1,6 +1,6 @@
 'use client';
 
-import { Camera, Loader2, RefreshCw } from 'lucide-react';
+import { Camera, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import {
   type FlinkJobResponse,
@@ -22,17 +22,14 @@ export function SavepointsPanel({
   clusterAddress,
   isRunning,
   job,
-  onSelectRestorePoint,
   onTrigger,
 }: {
   clusterAddress?: string;
   isRunning: boolean;
   job: FlinkJobResponse | null;
-  onSelectRestorePoint: (path: string) => Promise<void> | void;
   onTrigger: () => void;
 }) {
   const [activeSnapshotTab, setActiveSnapshotTab] = useState<'checkpoints' | 'savepoints'>('checkpoints');
-  const [savingRestorePath, setSavingRestorePath] = useState<string | null>(null);
   const statusMeta = getJobStatusMeta(job?.status);
   const isK8sApplication = isK8sApplicationJob(job);
   const hasToken = useAuthStore((state) => state.authenticated);
@@ -85,31 +82,7 @@ export function SavepointsPanel({
         <InfoRow label="Flink Job ID" value={flinkJobIdNode} />
         {isK8sApplication ? <InfoRow label="K8s Application" value={job?.k8sDeploymentName || '-'} /> : null}
         <InfoRow label="当前状态" value={statusMeta?.label || '-'} />
-        {activeSnapshotTab === 'savepoints' ? (
-          <InfoRow
-            label="已选恢复点"
-            value={job?.savepointPath ? (
-              <span className="inline-flex items-center gap-2">
-                <span>{job.savepointPath}</span>
-                <button
-                  type="button"
-                  className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500 transition hover:bg-rose-50 hover:text-rose-600"
-                  onClick={async () => {
-                    setSavingRestorePath('__clear__');
-                    try {
-                      await onSelectRestorePoint('');
-                    } finally {
-                      setSavingRestorePath(null);
-                    }
-                  }}
-                  disabled={savingRestorePath === '__clear__'}
-                >
-                  清空
-                </button>
-              </span>
-            ) : '-'}
-          />
-        ) : null}
+        {activeSnapshotTab === 'savepoints' ? <InfoRow label="恢复方式" value="启动作业时选择 Savepoint" /> : null}
       </div>
       {activeSnapshotTab === 'checkpoints' ? (
         <div className="mt-4 rounded-lg border border-border bg-zinc-50 p-3">
@@ -238,30 +211,7 @@ export function SavepointsPanel({
                         <InfoRow label="Request ID" value={row.requestId || '-'} />
                         <InfoRow label="停止作业" value={row.cancelJob ? '是' : '否'} />
                       </div>
-                      <div className="mt-2 flex items-center justify-between gap-2">
-                        {job?.savepointPath && restorePath === job.savepointPath ? (
-                          <Badge tone="success">当前恢复点</Badge>
-                        ) : <span />}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={restorePath && restorePath === job?.savepointPath ? 'ghost' : 'primary'}
-                          className="h-7 px-2 text-xs"
-                          disabled={!restorePath || savingRestorePath === restorePath}
-                          onClick={async () => {
-                            if (!restorePath) return;
-                            setSavingRestorePath(restorePath);
-                            try {
-                              await onSelectRestorePoint(restorePath);
-                            } finally {
-                              setSavingRestorePath(null);
-                            }
-                          }}
-                        >
-                          {savingRestorePath === restorePath ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                          {restorePath === job?.savepointPath ? '已选中' : '从此恢复'}
-                        </Button>
-                      </div>
+                      {restorePath ? <div className="mt-2"><Badge tone="success">可用于恢复</Badge></div> : null}
                     </div>
                   );
                 })}

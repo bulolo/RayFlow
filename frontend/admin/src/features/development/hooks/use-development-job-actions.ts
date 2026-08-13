@@ -13,9 +13,10 @@ import {
   type FlinkJobVersionRequest,
   type FlinkJobVersionResponse,
   recoverFlinkJobRuntime,
+  startFlinkJob,
 } from '@/shared/api';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
-import { defaultSql, emptyJobForm, formFromJob } from '@/features/development/lib/job-forms';
+import { defaultSql, emptyJobForm } from '@/features/development/lib/job-forms';
 import { getErrorMessage } from '@/lib/error-message';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
@@ -282,22 +283,18 @@ export function useDevelopmentJobActions({
       toast.info(isK8sApplicationJob(job) && (job.latestVersionImagePublishStatus === 'BUILDING' || !job.applicationImage) ? '请等待作业镜像构建完成' : '请先发布版本');
       return;
     }
-    if (isK8sApplicationJob(job)) {
-      setRunJob(job);
-      setRunSavepointPath('');
-      setRunSavepoints([]);
-      setRunSavepointsLoading(true);
-      try {
-        const rows = await listFlinkSavepoints(job.id);
-        setRunSavepoints(rows.filter((row) => row.status?.toUpperCase() === 'COMPLETED' && Boolean(row.location)));
-      } catch (error) {
-        toast.error(getErrorMessage(error, '加载 Savepoint 列表失败'));
-      } finally {
-        setRunSavepointsLoading(false);
-      }
-      return;
+    setRunJob(job);
+    setRunSavepointPath('');
+    setRunSavepoints([]);
+    setRunSavepointsLoading(true);
+    try {
+      const rows = await listFlinkSavepoints(job.id);
+      setRunSavepoints(rows.filter((row) => row.status?.toUpperCase() === 'COMPLETED' && Boolean(row.location)));
+    } catch (error) {
+      toast.error(getErrorMessage(error, '加载 Savepoint 列表失败'));
+    } finally {
+      setRunSavepointsLoading(false);
     }
-    await runPublishedJob(job, '');
   }
 
   async function runPublishedJob(job: FlinkJobResponse, savepointPath: string) {
@@ -305,13 +302,7 @@ export function useDevelopmentJobActions({
     withOperatingFlag(setOperatingJobIds, [job.id], 'run');
     setRunSubmitting(true);
     try {
-      if (isK8sApplicationJob(job)) {
-        await updateJob.mutateAsync({
-          id: job.id,
-          data: { ...formFromJob(job, firstClusterId), savepointPath },
-        });
-      }
-      await startJob.mutateAsync({ id: job.id });
+      await startFlinkJob(job.id, savepointPath?.trim() ? { savepointPath: savepointPath.trim() } : undefined);
       await jobsRefetch();
       toast.success(`作业「${job.jobName ?? job.id}」已开始运行正式版本`);
       setRunJob(null);
@@ -413,12 +404,6 @@ export function useDevelopmentJobActions({
   async function executeBatchRunJobs(runnable: ExtendedFlinkJob[]) {
     const results = await Promise.allSettled(runnable.map(async (job) => {
       if (!job.id) throw new Error('作业 ID 为空');
-      if (isK8sApplicationJob(job)) {
-        await updateJob.mutateAsync({
-          id: job.id,
-          data: { ...formFromJob(job, firstClusterId), savepointPath: '' },
-        });
-      }
       await startJob.mutateAsync({ id: job.id });
     }));
     const failed = runnable.filter((_, index) => results[index].status === 'rejected');

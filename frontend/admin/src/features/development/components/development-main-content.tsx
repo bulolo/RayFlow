@@ -98,7 +98,6 @@ interface DevelopmentMainContentProps {
   onCloseJobTab: (jobId: number) => void;
   onCloseJobTabs: (jobIds: number[]) => void;
   onSelectJobTab: (jobId: number) => void;
-  onSelectRestorePoint: (path: string) => Promise<void> | void;
   onValidateSql: () => void;
   onVersionsChanged?: () => void | Promise<void>;
   onSelectedOpsJobIdsChange: (ids: number[]) => void;
@@ -207,7 +206,6 @@ export function DevelopmentMainContent({
   onCloseJobTab,
   onCloseJobTabs,
   onSelectJobTab,
-  onSelectRestorePoint,
   onValidateSql,
   onVersionsChanged,
   onSelectedOpsJobIdsChange,
@@ -746,7 +744,6 @@ export function DevelopmentMainContent({
             isRunning={isRunning}
             onChangeDraft={onChangeDraft}
             onPublish={onPublish}
-            onSelectRestorePoint={onSelectRestorePoint}
             onToggle={onToggleSettings}
             onTriggerSavepoint={onTriggerSavepoint}
             onVersionsChanged={onVersionsChanged}

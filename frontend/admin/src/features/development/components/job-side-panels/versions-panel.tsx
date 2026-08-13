@@ -17,13 +17,12 @@ import {
   type FlinkSavepointRecordResponse,
   getFlinkJobVersion,
   listFlinkSavepoints,
+  startFlinkJobVersion,
   useDeleteFlinkJobVersion,
   useGetFlinkJobVersionImageBuild,
   useGetSystemDefaults,
   useListFlinkJobVersions,
   useRetryFlinkJobVersionImageBuild,
-  useStartFlinkJobVersion,
-  useUpdateFlinkJob,
 } from '@/shared/api';
 import { Button, ConfirmModal, Modal, SelectField } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
@@ -256,6 +255,7 @@ export function VersionsPanel({
   const [startSavepoints, setStartSavepoints] = useState<FlinkSavepointRecordResponse[]>([]);
   const [startSavepointPath, setStartSavepointPath] = useState('');
   const [startSavepointsLoading, setStartSavepointsLoading] = useState(false);
+  const [startVersionSubmitting, setStartVersionSubmitting] = useState(false);
   const systemDefaults = useGetSystemDefaults({
     query: {
       refetchOnWindowFocus: false,
@@ -273,8 +273,6 @@ export function VersionsPanel({
   });
   const retryImageBuild = useRetryFlinkJobVersionImageBuild();
   const deleteVersion = useDeleteFlinkJobVersion();
-  const startVersion = useStartFlinkJobVersion();
-  const updateJob = useUpdateFlinkJob();
   const rows = useMemo(() => versions.data ?? [], [versions.data]);
   const imageBuild = useGetFlinkJobVersionImageBuild(
     job?.id ?? 0,
@@ -449,20 +447,21 @@ export function VersionsPanel({
 
   async function submitStartVersion(version: FlinkJobVersionResponse, savepointPath: string) {
     if (!job?.id || !version.id) return;
+    setStartVersionSubmitting(true);
     try {
-      if (isK8sApplicationJob(job)) {
-        await updateJob.mutateAsync({
-          id: job.id,
-          data: { ...formFromJob(job, draft.clusterId), savepointPath },
-        });
-      }
-      await startVersion.mutateAsync({ id: job.id, versionId: version.id });
+      await startFlinkJobVersion(
+        job.id,
+        version.id,
+        savepointPath?.trim() ? { savepointPath: savepointPath.trim() } : undefined,
+      );
       toast.success(`已运行 ${version.versionName ?? `V${version.versionNo ?? version.id}`}`);
       setPendingStartVersion(null);
       await versions.refetch();
       await onVersionsChanged?.();
     } catch (error) {
       toast.error(getErrorMessage(error, '运行历史版本失败'));
+    } finally {
+      setStartVersionSubmitting(false);
     }
   }
 
@@ -500,7 +499,7 @@ export function VersionsPanel({
       title={`启动历史版本 · ${pendingStartVersion?.versionName ?? ''}`}
       submitLabel="启动作业"
       onSubmit={() => pendingStartVersion ? submitStartVersion(pendingStartVersion, startSavepointPath) : undefined}
-      disabled={startSavepointsLoading || startVersion.isPending || updateJob.isPending}
+      disabled={startSavepointsLoading || startVersionSubmitting}
       size="narrow"
     >
       <div className="space-y-3">
@@ -677,10 +676,10 @@ export function VersionsPanel({
                     variant={version.currentRunning ? 'secondary' : 'ghost'}
                     className="h-7 px-2 text-[11px]"
                     onClick={() => void handleStartVersion(version)}
-                    disabled={startVersion.isPending || Boolean(runDisabledReason)}
+                    disabled={startVersionSubmitting || Boolean(runDisabledReason)}
                     title={runDisabledReason ?? '运行此历史版本'}
                   >
-                    {startVersion.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                    {startVersionSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                     {version.currentRunning ? '运行中' : '运行'}
                   </Button>
                   {version.imageBuildTaskId || version.imagePublishStatus || version.imageUri ? (

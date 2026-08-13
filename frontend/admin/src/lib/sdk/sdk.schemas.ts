@@ -3329,6 +3329,10 @@ export type TriggerFlinkSavepoint405 = { [key: string]: unknown };
 
 export type TriggerFlinkSavepoint500 = { [key: string]: unknown };
 
+export type StartFlinkJobParams = {
+savepointPath?: string;
+};
+
 export type StartFlinkJob400 = { [key: string]: unknown };
 
 export type StartFlinkJob404 = { [key: string]: unknown };
@@ -3388,6 +3392,10 @@ export type CancelFlinkJob404 = { [key: string]: unknown };
 export type CancelFlinkJob405 = { [key: string]: unknown };
 
 export type CancelFlinkJob500 = { [key: string]: unknown };
+
+export type StartFlinkJobVersionParams = {
+savepointPath?: string;
+};
 
 export type StartFlinkJobVersion400 = { [key: string]: unknown };
 

@@ -50,6 +50,11 @@ public class FlinkJobRuntimeService {
 
     @Transactional(noRollbackFor = BusinessException.class)
     public FlinkJob startJob(Long id) {
+        return startJob(id, null);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public FlinkJob startJob(Long id, String savepointPath) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
@@ -60,16 +65,21 @@ public class FlinkJobRuntimeService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
         }
         FlinkJobVersion version = flinkJobVersionService.latestVersionRequired(job.getId(), job.getTenantId());
-        return startJob(job, tenantId, version, Map.of(), operatorId);
+        return startJob(job, tenantId, version, Map.of(), operatorId, savepointPath);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
     public FlinkJob startJobVersion(Long id, Long versionId) {
+        return startJobVersion(id, versionId, null);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public FlinkJob startJobVersion(Long id, Long versionId, String savepointPath) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
         FlinkJobVersion version = flinkJobVersionService.getVersionRequired(job.getId(), versionId, job.getTenantId());
-        return startJob(job, tenantId, version, Map.of(), operatorId);
+        return startJob(job, tenantId, version, Map.of(), operatorId, savepointPath);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
@@ -92,14 +102,14 @@ public class FlinkJobRuntimeService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
         }
         FlinkJobVersion version = flinkJobVersionService.latestVersionRequired(job.getId(), tenantId);
-        return startJob(job, tenantId, version, variableOverrides, operatorId);
+        return startJob(job, tenantId, version, variableOverrides, operatorId, null);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
     public FlinkJob startLatestPublishedJobForTenant(Long id, Long tenantId, Map<String, String> variableOverrides, Long operatorId) {
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
         FlinkJobVersion version = flinkJobVersionService.latestVersionRequired(job.getId(), tenantId);
-        return startJob(job, tenantId, version, variableOverrides, operatorId);
+        return startJob(job, tenantId, version, variableOverrides, operatorId, null);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
@@ -107,7 +117,7 @@ public class FlinkJobRuntimeService {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
-        return startJob(job, tenantId, null, Map.of(), operatorId);
+        return startJob(job, tenantId, null, Map.of(), operatorId, job.getSavepointPath());
     }
 
     public void cancelJob(Long id) {
@@ -182,7 +192,8 @@ public class FlinkJobRuntimeService {
             Long tenantId,
             FlinkJobVersion version,
             Map<String, String> variableOverrides,
-            Long operatorId) {
+            Long operatorId,
+            String savepointPath) {
         if (FlinkJobStatus.RUNNING.value().equals(job.getStatus())) {
             job = flinkJobStatusSyncService.syncJobStatusForTenant(job, tenantId);
         }
@@ -195,17 +206,17 @@ public class FlinkJobRuntimeService {
         FlinkJob runtimeJob = version == null
                 ? runtimeSnapshotBuilder.copyJobForRuntime(job, variableOverrides)
                 : runtimeSnapshotBuilder.copyJobForRuntime(flinkJobVersionService.readSnapshot(version, job), variableOverrides);
-        // Savepoint selection is an execution-time decision. Keep using the published
-        // definition for normal fields, but let the current job choose (or clear) the
-        // restore point immediately before each run.
-        runtimeJob.setSavepointPath(job.getSavepointPath());
+        // Savepoint selection is an execution-time decision and must not mutate the
+        // persisted job definition.
+        runtimeJob.setSavepointPath(StringUtils.hasText(savepointPath) ? savepointPath.trim() : null);
         FlinkJobDefinitionPolicy.normalize(runtimeJob);
         FlinkJobDefinitionPolicy.validateRuntimeCompatibility(runtimeJob, cluster);
         boolean k8sApplication = FlinkK8sMode.isApplication(runtimeJob);
         if (k8sApplication) {
             runtimeSnapshotBuilder.prepareK8sApplicationRuntimeJob(runtimeJob, cluster, version);
-            cleanupSuspendedK8sDeploymentBeforeRestart(job, cluster);
         }
+        String suspendedDeploymentName = "SUSPENDED".equalsIgnoreCase(job.getStatus())
+                ? job.getK8sDeploymentName() : null;
         FlinkJobExecution execution = flinkJobExecutionService.createSubmitting(
                 job.getId(),
                 version == null ? null : version.getId(),
@@ -230,6 +241,9 @@ public class FlinkJobRuntimeService {
         flinkJobExecutionService.attachSubmitPayload(execution, runtimeSnapshotBuilder.buildSubmitPayload(runtimeJob, cluster, version));
 
         try {
+            if (k8sApplication && StringUtils.hasText(suspendedDeploymentName)) {
+                k8sOperatorApplicationSubmitter.cleanupForRestart(cluster, suspendedDeploymentName);
+            }
             FlinkJobSubmissionResult submissionResult;
             if (k8sApplication) {
                 submissionResult = k8sOperatorApplicationSubmitter.submit(runtimeJob, cluster);
@@ -285,22 +299,10 @@ public class FlinkJobRuntimeService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "启动作业失败: " + FlinkErrorParser.parse(e));
         }
 
-        if (k8sApplication && StringUtils.hasText(job.getSavepointPath())) {
-            job.setSavepointPath(null);
-        }
         updateJobRuntimeState(job, false);
         log.info("Job submitted successfully: id={}, name={}, flinkJobId={}, k8sDeploymentName={}, status={}",
                 job.getId(), job.getJobName(), job.getFlinkJobId(), job.getK8sDeploymentName(), job.getStatus());
         return job;
-    }
-
-    private void cleanupSuspendedK8sDeploymentBeforeRestart(FlinkJob job, FlinkCluster cluster) {
-        if (!"SUSPENDED".equalsIgnoreCase(job.getStatus()) || !StringUtils.hasText(job.getK8sDeploymentName())) {
-            return;
-        }
-        k8sOperatorApplicationSubmitter.cancel(cluster, job.getK8sDeploymentName());
-        log.info("Cleaned suspended FlinkDeployment before restart: jobId={}, deployment={}",
-                job.getId(), job.getK8sDeploymentName());
     }
 
     private FlinkJobExecution findReusableRuntimeExecution(FlinkJob job, String deploymentName) {

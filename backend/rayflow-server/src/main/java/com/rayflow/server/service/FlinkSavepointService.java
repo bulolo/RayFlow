@@ -14,6 +14,8 @@ import com.rayflow.server.model.response.flink.FlinkSavepointResponse;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import com.rayflow.server.service.submit.K8sOperatorSavepointService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -24,6 +26,7 @@ import java.util.Map;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class FlinkSavepointService {
 
     private final FlinkJobService flinkJobService;
@@ -37,6 +40,14 @@ public class FlinkSavepointService {
 
     public FlinkSavepointResponse trigger(Long jobId, String targetDirectory, boolean cancelJob) {
         FlinkJob job = flinkJobService.getRequired(jobId);
+        Long pendingCount = flinkSavepointMapper.selectCount(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkSavepoint>lambdaQuery()
+                        .eq(FlinkSavepoint::getJobId, job.getId())
+                        .eq(FlinkSavepoint::getTenantId, job.getTenantId())
+                        .in(FlinkSavepoint::getStatus, "TRIGGERED", "SUSPENDING", "TRIGGERING"));
+        if (pendingCount != null && pendingCount > 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前作业已有正在执行的 Savepoint，请等待完成后重试");
+        }
         FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
         Map<String, Object> response;
         if (FlinkK8sMode.isApplication(cluster)) {
@@ -72,10 +83,6 @@ public class FlinkSavepointService {
         savepoint.setTriggerMessage(readString(response, "status"));
         savepoint.setTenantId(job.getTenantId());
         flinkSavepointMapper.insert(savepoint);
-        if (savepoint.getLocation() != null && !savepoint.getLocation().isBlank()) {
-            job.setSavepointPath(savepoint.getLocation());
-            flinkJobService.updateById(job);
-        }
         pruneByJob(job.getId(), job.getTenantId(), systemDefaultsService.savepointRetention(job.getTenantId()));
         return FlinkSavepointResponse.from(savepoint.getId(), job.getFlinkJobId(), targetDirectory, cancelJob, response);
     }
@@ -99,6 +106,30 @@ public class FlinkSavepointService {
                 .toList();
     }
 
+    @Scheduled(fixedDelayString = "${rayflow.flink.savepoint-sync-delay-ms:10000}")
+    public void syncPendingSavepoints() {
+        List<Long> jobIds = flinkSavepointMapper.selectList(
+                        com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkSavepoint>lambdaQuery()
+                                .select(FlinkSavepoint::getJobId)
+                                .in(FlinkSavepoint::getStatus, "TRIGGERED", "SUSPENDING", "TRIGGERING"))
+                .stream()
+                .map(FlinkSavepoint::getJobId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
+        for (Long jobId : jobIds) {
+            try {
+                FlinkJob job = flinkJobService.getById(jobId);
+                if (job == null || job.getClusterId() == null || job.getTenantId() == null) continue;
+                FlinkCluster cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), job.getTenantId());
+                if (FlinkK8sMode.isApplication(cluster)) syncLatestK8sSavepoint(job, cluster);
+                else syncStandaloneSavepoints(job, cluster);
+            } catch (Exception e) {
+                log.debug("Pending Savepoint sync deferred: jobId={}, error={}", jobId, e.getMessage());
+            }
+        }
+    }
+
     private void syncLatestK8sSavepoint(FlinkJob job, FlinkCluster cluster) {
         String deploymentName = job.getK8sDeploymentName();
         if (deploymentName == null || deploymentName.isBlank()) {
@@ -119,7 +150,8 @@ public class FlinkSavepointService {
             return;
         }
         K8sOperatorSavepointService.OperatorSavepointStatus status =
-                k8sOperatorSavepointService.getLatestSavepoint(cluster, deploymentName, pending.getRequestId());
+                k8sOperatorSavepointService.getLatestSavepoint(
+                        cluster, deploymentName, pending.getRequestId(), Boolean.TRUE.equals(pending.getCancelJob()));
         if (status == null) {
             return;
         }
@@ -142,10 +174,6 @@ public class FlinkSavepointService {
             return;
         }
         flinkSavepointMapper.updateById(pending);
-        if (pending.getLocation() != null && !pending.getLocation().isBlank()) {
-            job.setSavepointPath(pending.getLocation());
-            flinkJobService.updateById(job);
-        }
     }
 
     @SuppressWarnings("unchecked")
@@ -174,15 +202,15 @@ public class FlinkSavepointService {
                     savepoint.setLocation(location);
                     savepoint.setStatus("COMPLETED");
                     savepoint.setTriggerMessage("Flink Savepoint completed");
-                    job.setSavepointPath(location);
-                    flinkJobService.updateById(job);
                 } else {
                     savepoint.setStatus("FAILED");
                     savepoint.setTriggerMessage(String.valueOf(operation.getOrDefault("failure-cause", "Flink Savepoint failed")));
                 }
                 flinkSavepointMapper.updateById(savepoint);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
                 // Keep the request pending when the JobManager is temporarily unavailable.
+                log.debug("Standalone Savepoint sync deferred: jobId={}, requestId={}, error={}",
+                        job.getId(), savepoint.getRequestId(), e.getMessage());
             }
         }
     }

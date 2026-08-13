@@ -148,8 +148,10 @@ public class FlinkJobController {
 
     @Operation(summary = "启动作业", operationId = "startFlinkJob")
     @PostMapping("/jobs/{id}:start")
-    public R<FlinkJobResponse> start(@PathVariable Long id) {
-        return R.ok(FlinkJobResponse.from(flinkJobRuntimeService.startJob(id)));
+    public R<FlinkJobResponse> start(
+            @PathVariable Long id,
+            @RequestParam(name = "savepointPath", required = false) String savepointPath) {
+        return R.ok(FlinkJobResponse.from(flinkJobRuntimeService.startJob(id, savepointPath)));
     }
 
     @Operation(summary = "调试作业草稿", operationId = "debugFlinkJob")
@@ -192,8 +194,11 @@ public class FlinkJobController {
 
     @Operation(summary = "启动指定作业版本", operationId = "startFlinkJobVersion")
     @PostMapping("/jobs/{id}/versions/{versionId}:start")
-    public R<FlinkJobResponse> startVersion(@PathVariable Long id, @PathVariable Long versionId) {
-        return R.ok(FlinkJobResponse.from(flinkJobRuntimeService.startJobVersion(id, versionId)));
+    public R<FlinkJobResponse> startVersion(
+            @PathVariable Long id,
+            @PathVariable Long versionId,
+            @RequestParam(name = "savepointPath", required = false) String savepointPath) {
+        return R.ok(FlinkJobResponse.from(flinkJobRuntimeService.startJobVersion(id, versionId, savepointPath)));
     }
 
     @Operation(summary = "删除作业版本", operationId = "deleteFlinkJobVersion")

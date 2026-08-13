@@ -179,6 +179,20 @@ public class K8sOperatorApplicationSubmitter {
         }
     }
 
+    public void cleanupForRestart(FlinkCluster cluster, String deploymentName) {
+        if (!StringUtils.hasText(deploymentName)) return;
+        try (KubernetesClient client = client(cluster)) {
+            client.genericKubernetesResources(flinkDeploymentContext())
+                    .inNamespace(namespace(cluster))
+                    .withName(deploymentName)
+                    .delete();
+            deleteFlinkWorkloadResources(client, namespace(cluster), deploymentName);
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "清理旧 FlinkDeployment 失败: " + e.getMessage(), e);
+        }
+    }
+
     private void deleteFlinkWorkloadResources(
             KubernetesClient client,
             String namespace,
