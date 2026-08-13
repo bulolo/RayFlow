@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -38,8 +39,15 @@ public class FlinkSavepointService {
     private final K8sOperatorSavepointService k8sOperatorSavepointService;
     private final RayflowFlinkProperties flinkProperties;
 
+    @Transactional
     public FlinkSavepointResponse trigger(Long jobId, String targetDirectory, boolean cancelJob) {
         FlinkJob job = flinkJobService.getRequired(jobId);
+        // Serialize triggers for the same job so the pending-record check and the
+        // Operator/Flink request correlation cannot race with another request.
+        flinkJobService.getOne(com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkJob>lambdaQuery()
+                .eq(FlinkJob::getId, job.getId())
+                .eq(FlinkJob::getTenantId, job.getTenantId())
+                .last("LIMIT 1 FOR UPDATE"));
         Long pendingCount = flinkSavepointMapper.selectCount(
                 com.baomidou.mybatisplus.core.toolkit.Wrappers.<FlinkSavepoint>lambdaQuery()
                         .eq(FlinkSavepoint::getJobId, job.getId())
