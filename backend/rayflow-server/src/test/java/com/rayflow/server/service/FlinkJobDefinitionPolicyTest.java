@@ -13,10 +13,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FlinkJobDefinitionPolicyTest {
 
     @Test
-    void blocksStartingWhileAnExecutionStillOwnsRuntimeResources() {
+    void blocksActiveExecutionsButAllowsSuspendedJobsToRestart() {
         assertTrue(FlinkJobDefinitionPolicy.isStartBlockedStatus("RUNNING"));
         assertTrue(FlinkJobDefinitionPolicy.isStartBlockedStatus("SUBMITTING"));
-        assertTrue(FlinkJobDefinitionPolicy.isStartBlockedStatus("SUSPENDED"));
+        assertFalse(FlinkJobDefinitionPolicy.isStartBlockedStatus("SUSPENDED"));
         assertFalse(FlinkJobDefinitionPolicy.isStartBlockedStatus("FINISHED"));
         assertFalse(FlinkJobDefinitionPolicy.isStartBlockedStatus("FAILED"));
     }

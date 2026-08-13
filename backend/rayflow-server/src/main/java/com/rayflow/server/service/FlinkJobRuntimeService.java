@@ -68,6 +68,9 @@ public class FlinkJobRuntimeService {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
+        // Historical-version runs default to an empty state unless the caller has an
+        // explicit restore-point workflow. Do not silently reuse a previous choice.
+        job.setSavepointPath(null);
         FlinkJobVersion version = flinkJobVersionService.getVersionRequired(job.getId(), versionId, job.getTenantId());
         return startJob(job, tenantId, version, Map.of(), operatorId);
     }
@@ -285,6 +288,9 @@ public class FlinkJobRuntimeService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "启动作业失败: " + FlinkErrorParser.parse(e));
         }
 
+        if (k8sApplication && StringUtils.hasText(job.getSavepointPath())) {
+            job.setSavepointPath(null);
+        }
         updateJobRuntimeState(job, false);
         log.info("Job submitted successfully: id={}, name={}, flinkJobId={}, k8sDeploymentName={}, status={}",
                 job.getId(), job.getJobName(), job.getFlinkJobId(), job.getK8sDeploymentName(), job.getStatus());

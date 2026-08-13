@@ -407,6 +407,12 @@ export function useDevelopmentJobActions({
       return;
     }
     try {
+      await Promise.all(runnable
+        .filter((job): job is ExtendedFlinkJob & { id: number } => Boolean(job.id) && isK8sApplicationJob(job))
+        .map((job) => updateJob.mutateAsync({
+          id: job.id,
+          data: { ...formFromJob(job, firstClusterId), savepointPath: '' },
+        })));
       await Promise.all(definedJobIds(runnable).map((id) => startJob.mutateAsync({ id })));
       setSelectedOpsJobIds([]);
       await jobsRefetch();
@@ -453,19 +459,31 @@ export function useDevelopmentJobActions({
     if (!jobIds.length) return;
     withOperatingFlag(setOperatingJobIds, jobIds, stopWithSavepoint ? 'savepoint' : 'cancel');
     try {
+      const results = await Promise.allSettled(targetJobs.map((job) => stopWithSavepoint
+        ? triggerSavepoint.mutateAsync({ id: job.id, data: { cancelJob: true } })
+        : cancelJob.mutateAsync({ id: job.id })));
+      const failedJobs = targetJobs.filter((_, index) => results[index].status === 'rejected');
+      const succeededJobs = targetJobs.filter((_, index) => results[index].status === 'fulfilled');
       if (stopWithSavepoint) {
-        await Promise.all(jobIds.map((id) => triggerSavepoint.mutateAsync({ id, data: { cancelJob: true } })));
-        await Promise.all(jobIds.map((id) => queryClient.invalidateQueries({ queryKey: getListFlinkSavepointsQueryKey(id) })));
-        toast.success(jobIds.length > 1 ? `${jobIds.length} 个作业正在生成 Savepoint，完成后将自动停止` : `作业「${targetJobs[0].jobName ?? jobIds[0]}」正在生成 Savepoint，完成后将自动停止`);
-      } else {
-        await Promise.all(jobIds.map((id) => cancelJob.mutateAsync({ id })));
-        toast.success(jobIds.length > 1 ? `已停止 ${jobIds.length} 个作业` : `作业「${targetJobs[0].jobName ?? jobIds[0]}」已停止`);
+        await Promise.all(succeededJobs.map((job) => queryClient.invalidateQueries({ queryKey: getListFlinkSavepointsQueryKey(job.id) })));
+      }
+      await jobsRefetch();
+      if (failedJobs.length) {
+        setStopJobs(failedJobs);
+        setSelectedOpsJobIds(failedJobs.map((job) => job.id));
+        const firstFailure = results.find((result) => result.status === 'rejected');
+        toast.error(`操作完成，成功 ${succeededJobs.length} 个，失败 ${failedJobs.length} 个`, {
+          description: firstFailure?.status === 'rejected'
+            ? getErrorMessage(firstFailure.reason, stopWithSavepoint ? '触发 Savepoint 并停止失败' : '停止作业失败')
+            : undefined,
+        });
+        return;
       }
       setStopJobs([]);
       setSelectedOpsJobIds([]);
-      await jobsRefetch();
-    } catch (error) {
-      toast.error(getErrorMessage(error, stopWithSavepoint ? '触发 Savepoint 并停止失败' : '停止作业失败，请确认 Flink 运行时在线'));
+      toast.success(stopWithSavepoint
+        ? (jobIds.length > 1 ? `${jobIds.length} 个作业正在生成 Savepoint，完成后将自动停止` : `作业「${targetJobs[0].jobName ?? jobIds[0]}」正在生成 Savepoint，完成后将自动停止`)
+        : (jobIds.length > 1 ? `已停止 ${jobIds.length} 个作业` : `作业「${targetJobs[0].jobName ?? jobIds[0]}」已停止`));
     } finally {
       clearOperatingFlag(setOperatingJobIds, jobIds);
     }

@@ -39,8 +39,7 @@ public enum FlinkJobStatus {
 
     public static boolean isStartBlocked(String status) {
         return RUNNING.value().equalsIgnoreCase(status)
-                || SUBMITTING.value().equalsIgnoreCase(status)
-                || SUSPENDED.value().equalsIgnoreCase(status);
+                || SUBMITTING.value().equalsIgnoreCase(status);
     }
 
     public static boolean isTerminal(String status) {
