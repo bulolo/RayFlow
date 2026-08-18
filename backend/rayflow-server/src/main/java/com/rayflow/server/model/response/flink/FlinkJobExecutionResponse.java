@@ -3,6 +3,7 @@ package com.rayflow.server.model.response.flink;
 import com.rayflow.server.model.entity.FlinkJobExecution;
 import lombok.Builder;
 import lombok.Data;
+import com.rayflow.server.util.SensitiveLogSanitizer;
 
 import java.time.LocalDateTime;
 
@@ -48,7 +49,7 @@ public class FlinkJobExecutionResponse {
                 .flinkJobId(execution.getFlinkJobId())
                 .k8sDeploymentName(execution.getK8sDeploymentName())
                 .status(execution.getStatus())
-                .submitPayload(execution.getSubmitPayload())
+                .submitPayload(SensitiveLogSanitizer.sanitize(execution.getSubmitPayload()))
                 .errorLog(execution.getErrorLog())
                 .runtimeClusterId(execution.getRuntimeClusterId())
                 .operatorStatusSnapshot(execution.getOperatorStatusSnapshot())

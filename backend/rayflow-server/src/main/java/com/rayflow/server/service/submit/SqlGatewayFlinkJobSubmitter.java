@@ -41,13 +41,18 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         if (job.getContent() == null || job.getContent().isBlank()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "SQL 作业内容不能为空");
         }
+        FlinkSqlStatementInspector.SqlAnalysis sqlAnalysis = FlinkSqlStatementInspector.analyze(job.getContent());
+        if (sqlAnalysis.selectOnly()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "SQL Gateway 正式作业不能只包含 SELECT：流式 SELECT 的生命周期绑定查询 Session，提交结束后会被取消。"
+                            + "请使用 SQL 预览查看查询结果；长期运行的流作业请改为 INSERT INTO ... SELECT ...");
+        }
 
         FlinkSqlGatewayClient client = new FlinkSqlGatewayClient(cluster.getGatewayAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
         String sessionHandle = client.openSession("rayflow-submit-session-" + job.getId());
         try {
             executeDependencyJars(client, sessionHandle, job, cluster);
             executePipelineNameSet(client, sessionHandle, job.getJobName());
-            FlinkSqlStatementInspector.SqlAnalysis sqlAnalysis = FlinkSqlStatementInspector.analyze(job.getContent());
             List<String> ddlOrSetStatements = new ArrayList<>();
             List<String> insertStatements = new ArrayList<>();
 

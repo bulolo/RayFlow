@@ -6,4 +6,8 @@ export type PreviewData = {
   truncated?: boolean;
   columns: ColumnInfo[];
   data: Array<Record<string, unknown>>;
+  changeLog?: Array<Record<string, unknown>>;
+  eventCount?: number;
+  jobId?: string;
+  status?: string;
 };

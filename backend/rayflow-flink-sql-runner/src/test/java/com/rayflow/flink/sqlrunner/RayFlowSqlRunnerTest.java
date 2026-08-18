@@ -3,6 +3,7 @@ package com.rayflow.flink.sqlrunner;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -68,4 +69,83 @@ class RayFlowSqlRunnerTest {
         assertFalse(RayFlowSqlRunner.isTableQueryStatement("SHOW TABLES"));
         assertFalse(RayFlowSqlRunner.isTableQueryStatement("DESCRIBE source_table"));
     }
+
+    @Test
+    void identifiesRuntimeModeSetThatPreviewMustIgnore() {
+        assertTrue(RayFlowSqlRunner.isRuntimeModeSet("SET 'execution.runtime-mode' = 'streaming'"));
+        assertTrue(RayFlowSqlRunner.isRuntimeModeSet("SET \"EXECUTION.RUNTIME-MODE\" = \"BATCH\""));
+        assertFalse(RayFlowSqlRunner.isRuntimeModeSet("SET 'table.local-time-zone' = 'Asia/Shanghai'"));
+        assertFalse(RayFlowSqlRunner.isRuntimeModeSet("SELECT 1"));
+    }
+
+    @Test
+    void ignoresRuntimeModeTextInsideComments() {
+        assertFalse(RayFlowSqlRunner.isBatchRuntime("""
+                SET 'execution.runtime-mode' = 'STREAMING';
+                -- SET 'execution.runtime-mode' = 'batch';
+                /* SET 'execution.runtime-mode' = 'batch'; */
+                INSERT INTO sink_table SELECT * FROM source_table;
+                """));
+    }
+
+    @Test
+    void honorsExecutableBatchRuntimeModeSet() {
+        assertTrue(RayFlowSqlRunner.isBatchRuntime("""
+                -- SET 'execution.runtime-mode' = 'streaming';
+                SET 'execution.runtime-mode' = 'BATCH';
+                INSERT INTO sink_table SELECT * FROM source_table;
+                """));
+    }
+
+    @Test
+    void validatesAuthoritativeRuntimeModeArgument() {
+        assertFalse(RayFlowSqlRunner.isBatchRuntimeModeArgument("STREAMING"));
+        assertTrue(RayFlowSqlRunner.isBatchRuntimeModeArgument("BATCH"));
+        org.junit.jupiter.api.Assertions.assertThrows(
+                IllegalArgumentException.class,
+                () -> RayFlowSqlRunner.isBatchRuntimeModeArgument("stream")
+        );
+    }
+
+    @Test
+    void explicitRuntimeModeArgumentOverridesSqlSetButKeepsOtherSettings() {
+        Map<String, String> parameters = Map.of("runtime-mode", "STREAMING");
+
+        assertFalse(RayFlowSqlRunner.shouldApplySet(
+                parameters,
+                "-- expanded variable\nSET 'execution.runtime-mode' = 'batch'"
+        ));
+        assertTrue(RayFlowSqlRunner.shouldApplySet(
+                parameters,
+                "SET 'execution.checkpointing.interval' = '120s'"
+        ));
+        assertTrue(RayFlowSqlRunner.shouldApplySet(
+                Map.of(),
+                "SET 'execution.runtime-mode' = 'batch'"
+        ));
+    }
+
+    @Test
+    void rewritesOnlyInsertTargetAndPreservesTargetColumnMapping() {
+        String sql = "INSERT INTO catalog_a.db_a.sink_table (target_b, target_a) "
+                + "SELECT source_b, source_a FROM source_table";
+
+        assertEquals(
+                "INSERT INTO __rayflow_preview_sink (target_b, target_a) "
+                        + "SELECT source_b, source_a FROM source_table",
+                RayFlowSqlRunner.rewriteInsertTargetForPreview(sql, "__rayflow_preview_sink")
+        );
+    }
+
+    @Test
+    void rewritesQuotedInsertOverwriteTargetWithoutTouchingQuery() {
+        String sql = "INSERT OVERWRITE TABLE `catalog-a`.`db-a`.`sink-table` "
+                + "SELECT * FROM `catalog-a`.`db-a`.`sink-table`";
+
+        assertEquals(
+                "INSERT OVERWRITE TABLE __preview SELECT * FROM `catalog-a`.`db-a`.`sink-table`",
+                RayFlowSqlRunner.rewriteInsertTargetForPreview(sql, "__preview")
+        );
+    }
+
 }

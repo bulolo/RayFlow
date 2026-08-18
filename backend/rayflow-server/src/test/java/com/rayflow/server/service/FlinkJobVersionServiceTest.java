@@ -21,14 +21,15 @@ class FlinkJobVersionServiceTest {
         FlinkJob job = new FlinkJob();
         job.setJobName("copied-job");
         job.setParallelism(4);
+        job.setRuntimeMode("STREAMING");
         job.setArgs("--sql-file /old/job.sql --job-name-base64 " + oldName
-                + " --parallelism 1 --custom-option custom-value");
+                + " --parallelism 1 --runtime-mode BATCH --custom-option custom-value");
 
         String args = FlinkJobVersionService.buildK8sSqlRunnerArgs(job);
 
         assertEquals("--sql-file " + FlinkJobImagePublisher.SQL_FILE_PATH
                 + " --job-name-base64 " + newName
-                + " --parallelism 4 --custom-option custom-value", args);
+                + " --parallelism 4 --runtime-mode STREAMING --custom-option custom-value", args);
         assertFalse(args.contains(oldName));
     }
 

@@ -55,10 +55,11 @@ public class FlinkSqlGatewayPreviewService {
             }
             List<String> statements = analysis.statements();
             for (int i = 0; i < statements.size(); i++) {
+                boolean resultStatement = i == statements.size() - 1;
                 String statement = statements.get(i);
                 previewOpHandle = client.executeStatement(sessionHandle, statement);
                 waitOperationFinished(client, sessionHandle, previewOpHandle, previewProperties.waitTimeoutMs());
-                if (i < statements.size() - 1) {
+                if (!resultStatement) {
                     previewOpHandle = null;
                 }
             }
@@ -116,9 +117,17 @@ public class FlinkSqlGatewayPreviewService {
         List<Map<String, Object>> rows = new ArrayList<>();
         boolean truncated = false;
         String token = "0";
+        long deadline = System.currentTimeMillis() + previewProperties.waitTimeoutMs();
 
         while (token != null && !token.isBlank()) {
             Map<String, Object> page = client.getExecutionResult(sessionHandle, operationHandle, token);
+            if (isResultNotReady(page)) {
+                if (System.currentTimeMillis() >= deadline) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待查询预览数据超时");
+                }
+                ThreadSleeper.sleepQuietly(500);
+                continue;
+            }
             if (columns.isEmpty()) {
                 columns.addAll(resultParser.parseColumns(page));
             }
@@ -139,11 +148,10 @@ public class FlinkSqlGatewayPreviewService {
             }
 
             token = resultParser.extractNextResultToken(page);
-            if (token == null || token.isBlank() || "0".equals(token)) {
+            if (token == null || token.isBlank()) {
                 break;
             }
         }
-
         FlinkSqlPreviewResponse response = new FlinkSqlPreviewResponse();
         response.setPreviewType("TABLE");
         response.setColumns(columns.stream()
@@ -153,6 +161,10 @@ public class FlinkSqlGatewayPreviewService {
         response.setTruncated(truncated);
         response.setMessage("查询预览结果");
         return response;
+    }
+
+    static boolean isResultNotReady(Map<String, Object> page) {
+        return page != null && "NOT_READY".equalsIgnoreCase(String.valueOf(page.get("resultType")));
     }
 
     private static String escapeSqlLiteral(String value) {

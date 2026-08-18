@@ -127,8 +127,9 @@ rayflow:
     trigger-fixed-delay-ms: ${RAYFLOW_SCHEDULER_TRIGGER_FIXED_DELAY_MS:30000}
     stale-execution-timeout-ms: ${RAYFLOW_SCHEDULER_STALE_EXECUTION_TIMEOUT_MS:900000}
   preview:
-    callback-base-url:
     wait-timeout-ms: ${RAYFLOW_PREVIEW_WAIT_TIMEOUT_MS:60000}
+    # Public RayFlow address reachable from every standalone TaskManager.
+    callback-base-url: ${RAYFLOW_PREVIEW_CALLBACK_BASE_URL:}
   paimon:
     browser:
       cache-ttl-ms: ${RAYFLOW_PAIMON_BROWSER_CACHE_TTL_MS:10800000}

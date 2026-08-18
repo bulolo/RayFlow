@@ -19,6 +19,9 @@ DECLARE
   v_ods_sql TEXT;
   v_dwd_sql TEXT;
   v_dws_sql TEXT;
+  v_preview_select_values_sql TEXT;
+  v_preview_select_bounded_sql TEXT;
+  v_preview_insert_sql TEXT;
   v_timezone TEXT;
 BEGIN
   SELECT id INTO v_tenant_id
@@ -101,6 +104,95 @@ BEGIN
   );
 
   v_timezone := COALESCE(NULLIF(current_setting('rayflow.timezone', true), ''), 'Asia/Shanghai');
+
+  v_preview_select_values_sql := $job$
+-- 【示例 1：持续新增 +I】从“运行草稿”菜单选择“调试预览”，观察数据稳定流入。
+-- 【预期结果】Changelog 持续且只出现 +I；“当前结果”滚动显示最新 50 条，event_id 持续增大。
+-- 【验证点】验证完整 INSERT Planner、纯追加流和 Preview Sink 的持续增量抓取；观察完成后请点击“停止调试”。
+-- 【Preview Sink】保留完整 INSERT INTO ... SELECT，只把原 BlackHole 目标替换为 RayFlow Preview Sink。
+CREATE TEMPORARY TABLE preview_append_source (
+  event_id BIGINT,
+  payload STRING
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '2',
+  'fields.event_id.kind' = 'sequence',
+  'fields.event_id.start' = '1',
+  'fields.event_id.end' = '1000000',
+  'fields.payload.length' = '16'
+);
+
+CREATE TEMPORARY TABLE preview_append_target (
+  event_id BIGINT,
+  payload STRING
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO preview_append_target
+SELECT event_id, payload
+FROM preview_append_source;
+$job$;
+
+  v_preview_select_bounded_sql := $job$
+-- 【示例 2：修改 -U/+U】从“运行草稿”菜单选择“调试预览”，观察两个结果视图。
+-- 【预期结果】每个 bucket 首次出现 +I，计数增长时持续产生 -U/+U；“当前结果”始终只有 3 个 bucket 的最新计数。
+-- 【验证点】验证流式增量拉取和不重复跑数据的 Changelog/当前结果双视图；观察完成后请点击“停止调试”。
+-- 【Preview Sink】SELECT 的变更流直接进入 RayFlow Preview Sink，不写入任何业务表。
+CREATE TEMPORARY TABLE preview_bounded_source (
+  bucket_id INT
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '2',
+  'fields.bucket_id.kind' = 'random',
+  'fields.bucket_id.min' = '1',
+  'fields.bucket_id.max' = '3'
+);
+
+SELECT bucket_id, COUNT(*) AS event_count
+FROM preview_bounded_source
+GROUP BY bucket_id;
+$job$;
+
+  v_preview_insert_sql := $job$
+-- 【示例 3：删除 -D】从“运行草稿”菜单选择“调试预览”；不要选择“正常运行草稿”。
+-- 【预期结果】动态 Top-3 会产生 +I，并在新高分进入榜单时撤回旧记录，可在 Changelog 观察 -D（也可能伴随 -U/+U 排名变化）。
+-- 【验证点】验证 INSERT 完整 Planner、目标列映射，以及调试时把 BlackHole 替换为 Preview Sink，不写真实目标。
+-- 【Preview Sink】保留完整 INSERT INTO ... SELECT，只替换原目标 Sink；观察完成后请点击“停止调试”。
+CREATE TEMPORARY TABLE preview_rank_source (
+  event_id BIGINT,
+  score INT
+) WITH (
+  'connector' = 'datagen',
+  'rows-per-second' = '2',
+  'fields.event_id.kind' = 'sequence',
+  'fields.event_id.start' = '1',
+  'fields.event_id.end' = '1000000',
+  'fields.score.kind' = 'random',
+  'fields.score.min' = '1',
+  'fields.score.max' = '1000000'
+);
+
+CREATE TEMPORARY TABLE preview_insert_target (
+  event_id BIGINT,
+  score INT,
+  rank_no BIGINT,
+  PRIMARY KEY (event_id) NOT ENFORCED
+) WITH (
+  'connector' = 'blackhole'
+);
+
+INSERT INTO preview_insert_target (rank_no, event_id, score)
+SELECT rank_no, event_id, score
+FROM (
+  SELECT
+    event_id,
+    score,
+    ROW_NUMBER() OVER (ORDER BY score DESC) AS rank_no
+  FROM preview_rank_source
+)
+WHERE rank_no <= 3;
+$job$;
 
   v_quickstart_sql := $job$
 -- Paimon 快速上手：创建一张最小订单表并写入三条数据。
@@ -309,6 +401,138 @@ SELECT
 FROM learning.dwd_paid_orders
 GROUP BY dt;
 $job$;
+
+  -- 仅升级系统内置的旧版 Preview Demo；用户自行改写后的内容不会被覆盖。
+  UPDATE rf_flink_job
+  SET content = v_preview_select_values_sql, updated_at = CURRENT_TIMESTAMP
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-preview-select-values'
+    AND job_tags = 'learning,preview,select,values'
+    AND content LIKE '%-- 调试预览 / SELECT：固定 10 行%';
+
+  UPDATE rf_flink_job
+  SET content = v_preview_select_bounded_sql, updated_at = CURRENT_TIMESTAMP
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-preview-select-bounded'
+    AND job_tags = 'learning,preview,select,datagen,bounded'
+    AND content LIKE '%-- 调试预览 / SELECT：有限 DataGen%';
+
+  UPDATE rf_flink_job
+  SET content = v_preview_insert_sql, updated_at = CURRENT_TIMESTAMP
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-preview-insert-mapping'
+    AND job_tags = 'learning,preview,insert,mapping'
+    AND content LIKE '%-- 调试预览 / INSERT：调试时真实 blackhole%';
+
+  -- 为已初始化且仍保持系统示例内容的版本补充 Preview Sink 路由说明。
+  UPDATE rf_flink_job
+  SET content = v_preview_select_values_sql, updated_at = CURRENT_TIMESTAMP
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-preview-select-values'
+    AND job_tags = 'learning,preview,select,values'
+    AND content LIKE '%【验证点】验证 SELECT/VALUES 预览、中文与 DECIMAL/NULL 类型、结果表列宽拖动及横向滚动。%'
+    AND content NOT LIKE '%【Preview Sink】%';
+
+  UPDATE rf_flink_job
+  SET content = v_preview_select_bounded_sql, updated_at = CURRENT_TIMESTAMP
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-preview-select-bounded'
+    AND job_tags = 'learning,preview,select,datagen,bounded'
+    AND content LIKE '%【验证点】验证带 DDL 的 SELECT、有限 Source 自然结束%'
+    AND content NOT LIKE '%【Preview Sink】%';
+
+  UPDATE rf_flink_job
+  SET content = v_preview_insert_sql, updated_at = CURRENT_TIMESTAMP
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-preview-insert-mapping'
+    AND job_tags = 'learning,preview,insert,mapping'
+    AND content LIKE '%【验证点】调试时 BlackHole 被 RayFlow Preview Sink 替换%'
+    AND content NOT LIKE '%【Preview Sink】%';
+
+  -- 将仍保持上一版系统内容的 Preview Demo 升级为新增/修改/删除 Changelog 教程。
+  UPDATE rf_flink_job
+  SET content = v_preview_select_values_sql,
+      description = '调试预览示例 1/3 - 纯 INSERT 追加流：持续产生 +I。',
+      runtime_mode = 'STREAMING', updated_at = CURRENT_TIMESTAMP
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-preview-select-values'
+    AND job_tags = 'learning,preview,select,values'
+    AND content LIKE '%【预期结果】返回 10 行、5 列%';
+
+  UPDATE rf_flink_job
+  SET content = v_preview_select_values_sql,
+      description = '调试预览示例 1/3 - 纯 INSERT 追加流：持续产生 +I。',
+      runtime_mode = 'STREAMING', updated_at = CURRENT_TIMESTAMP
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-preview-select-values'
+    AND job_tags = 'learning,preview,select,values'
+    AND content LIKE '%【示例 1：新增 +I】%';
+
+  UPDATE rf_flink_job
+  SET content = v_preview_select_bounded_sql,
+      description = '调试预览示例 2/3 - 修改事件：聚合计数持续产生 -U/+U。',
+      runtime_mode = 'STREAMING', updated_at = CURRENT_TIMESTAMP
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-preview-select-bounded'
+    AND job_tags = 'learning,preview,select,datagen,bounded'
+    AND content LIKE '%【预期结果】返回 10 行、2 列%';
+
+  UPDATE rf_flink_job
+  SET content = v_preview_insert_sql,
+      description = '调试预览示例 3/3 - 删除事件：INSERT Top-N 产生 -D 并替换为 Preview Sink。',
+      runtime_mode = 'STREAMING', updated_at = CURRENT_TIMESTAMP
+  WHERE tenant_id = v_tenant_id
+    AND job_name = 'learning-preview-insert-mapping'
+    AND job_tags = 'learning,preview,insert,mapping'
+    AND content LIKE '%【预期结果】返回 10 行、3 列%';
+
+  INSERT INTO rf_flink_job (
+    job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
+    cluster_id, status, publish_status, content, args, flink_config, parallelism,
+    description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
+  )
+  SELECT
+    'learning-preview-select-values', 'learning/preview', 'SQL', 'STREAMING', 'SQL_GATEWAY', 'standalone',
+    v_cluster_id, 'CREATED', 'PUBLISHED', v_preview_select_values_sql, '',
+    '{"pipeline.name":"learning-preview-select-values","table.exec.resource.default-parallelism":"1"}', 1,
+    '调试预览示例 1/3 - 纯 INSERT 追加流：持续产生 +I。',
+    'learning,preview,select,values', v_channel_id, 'FAILED', v_tenant_id, v_user_id
+  WHERE NOT EXISTS (
+    SELECT 1 FROM rf_flink_job
+    WHERE tenant_id = v_tenant_id AND job_name = 'learning-preview-select-values'
+  );
+
+  INSERT INTO rf_flink_job (
+    job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
+    cluster_id, status, publish_status, content, args, flink_config, parallelism,
+    description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
+  )
+  SELECT
+    'learning-preview-select-bounded', 'learning/preview', 'SQL', 'STREAMING', 'SQL_GATEWAY', 'standalone',
+    v_cluster_id, 'CREATED', 'PUBLISHED', v_preview_select_bounded_sql, '',
+    '{"pipeline.name":"learning-preview-select-bounded","table.exec.resource.default-parallelism":"1"}', 1,
+    '调试预览示例 2/3 - 修改事件：聚合计数持续产生 -U/+U。',
+    'learning,preview,select,datagen,bounded', v_channel_id, 'FAILED', v_tenant_id, v_user_id
+  WHERE NOT EXISTS (
+    SELECT 1 FROM rf_flink_job
+    WHERE tenant_id = v_tenant_id AND job_name = 'learning-preview-select-bounded'
+  );
+
+  INSERT INTO rf_flink_job (
+    job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
+    cluster_id, status, publish_status, content, args, flink_config, parallelism,
+    description, job_tags, alert_channel_id, alert_rule, tenant_id, created_by
+  )
+  SELECT
+    'learning-preview-insert-mapping', 'learning/preview', 'SQL', 'STREAMING', 'SQL_GATEWAY', 'standalone',
+    v_cluster_id, 'CREATED', 'PUBLISHED', v_preview_insert_sql, '',
+    '{"pipeline.name":"learning-preview-insert-mapping","table.exec.resource.default-parallelism":"1"}', 1,
+    '调试预览示例 3/3 - 删除事件：INSERT Top-N 产生 -D 并替换为 Preview Sink。',
+    'learning,preview,insert,mapping', v_channel_id, 'FAILED', v_tenant_id, v_user_id
+  WHERE NOT EXISTS (
+    SELECT 1 FROM rf_flink_job
+    WHERE tenant_id = v_tenant_id AND job_name = 'learning-preview-insert-mapping'
+  );
 
   INSERT INTO rf_flink_job (
     job_name, job_group, job_type, runtime_mode, submit_type, execution_mode,
@@ -602,6 +826,9 @@ $job$;
   WHERE j.tenant_id = v_tenant_id
     AND j.job_name IN (
       'learning-paimon-quickstart',
+      'learning-preview-select-values',
+      'learning-preview-select-bounded',
+      'learning-preview-insert-mapping',
       'learning-paimon-insert-overwrite',
       'learning-paimon-remove-orphan-files',
       'learning-flink-word-count-jar',

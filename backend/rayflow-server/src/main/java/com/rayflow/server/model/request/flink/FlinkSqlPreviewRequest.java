@@ -23,5 +23,8 @@ public class FlinkSqlPreviewRequest {
     private String dependencyRefs;
 
     /** 最大预览条数，默认 50 */
-    private Integer limit = 50;
+    private Integer limit;
+
+    /** 草稿运行模式: BATCH / STREAMING */
+    private String runtimeMode = "BATCH";
 }

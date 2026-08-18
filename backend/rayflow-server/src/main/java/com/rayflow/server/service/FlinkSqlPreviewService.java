@@ -1,5 +1,6 @@
 package com.rayflow.server.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.flink.client.FlinkRestClient;
@@ -25,6 +26,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.ArrayList;
 
 @Slf4j
 @Service
@@ -34,19 +36,21 @@ public class FlinkSqlPreviewService {
     private static final int DEFAULT_PREVIEW_LIMIT = 50;
     private static final int MAX_PREVIEW_LIMIT = 200;
     private static final String SQL_RUNNER_MAIN_CLASS = "com.rayflow.flink.sqlrunner.RayFlowSqlRunner";
+    private static final String PREVIEW_ACCUMULATOR_NAME = "rayflow.preview.result";
 
     private final FlinkClusterService flinkClusterService;
     private final VariableService variableService;
-    private final FlinkSqlValidationService flinkSqlValidationService;
     private final FlinkSqlGatewayPreviewService flinkSqlGatewayPreviewService;
-    private final FlinkSqlPreviewResultStore previewResultStore;
     private final FlinkJobDependencyValidator dependencyValidator;
     private final TenantAccessService tenantAccessService;
     private final SqlRunnerJarResolver sqlRunnerJarResolver;
-    private final PreviewCallbackTokenProvider previewCallbackTokenProvider;
     private final RayflowFlinkProperties flinkProperties;
     private final RayflowPreviewProperties previewProperties;
+    private final ObjectMapper objectMapper;
+    private final FlinkSqlPreviewResultStore previewResultStore;
+    private final PreviewCallbackTokenProvider previewCallbackTokenProvider;
     private final ConcurrentHashMap<RunnerJarCacheKey, String> runnerJarIds = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, ActivePreview> activePreviews = new ConcurrentHashMap<>();
 
     public FlinkSqlPreviewResponse executePreview(FlinkSqlPreviewRequest request) {
         FlinkCluster cluster = flinkClusterService.getRequired(request.getClusterId());
@@ -60,11 +64,10 @@ public class FlinkSqlPreviewService {
 
         int limit = normalizeLimit(request.getLimit());
         String lastStmt = analysis.statements().get(analysis.statements().size() - 1);
-        if (analysis.hasInsert()) {
-            flinkSqlValidationService.ensurePreviewSqlValid(cluster, analysis.statements());
+        if (analysis.hasInsert() || isRunnerPreviewQueryLike(lastStmt)) {
             return executeRunnerPreview(cluster, request, analysis, limit, dependencies);
         }
-        if (isRunnerPreviewQueryLike(lastStmt) || isGatewayPreviewQueryLike(lastStmt)) {
+        if (isGatewayPreviewQueryLike(lastStmt)) {
             return flinkSqlGatewayPreviewService.execute(cluster, analysis, limit, dependencies);
         }
         throw new BusinessException(
@@ -99,23 +102,35 @@ public class FlinkSqlPreviewService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 运行时连接失败，请检查运行时地址或状态: " + cluster.getAddress());
         }
 
-        String previewId = previewResultStore.createPendingSession();
         String jobId = null;
         try {
             File runnerJar = sqlRunnerJarResolver.resolve();
             RunnerJarCacheKey runnerJarKey = RunnerJarCacheKey.from(cluster.getAddress(), runnerJar);
             String jarId = getCachedRunnerJarId(restClient, runnerJarKey, runnerJar);
+            String previewId = previewResultStore.create();
             try {
-                jobId = runJarWithArgs(restClient, jarId, request, previewId, targetLimit, dependencies);
+                jobId = runJarWithArgs(restClient, jarId, request, targetLimit, dependencies, previewId);
             } catch (Exception runError) {
                 String refreshedJarId = refreshCachedRunnerJarId(restClient, runnerJarKey, runnerJar, jarId);
-                jobId = runJarWithArgs(restClient, refreshedJarId, request, previewId, targetLimit, dependencies);
+                jobId = runJarWithArgs(restClient, refreshedJarId, request, targetLimit, dependencies, previewId);
             }
 
-            return waitPreviewResult(previewId, jobId, restClient);
+            activePreviews.put(jobId, new ActivePreview(
+                    tenantAccessService.requireCurrentTenantId(), cluster.getId(), previewId));
+            if (isStreaming(request)) {
+                return emptyRunningResponse(jobId, analysis.hasInsert() ? "SINK_TABLE" : "TABLE");
+            }
+            FlinkSqlPreviewResponse response = waitPreviewResult(jobId, restClient);
+            response.setJobId(jobId);
+            response.setStatus("FINISHED");
+            ActivePreview completed = activePreviews.remove(jobId);
+            deletePreviewResult(completed);
+            return response;
         } catch (BusinessException e) {
+            cancelPreviewIfActive(jobId, restClient);
             throw e;
         } catch (Exception e) {
+            cancelPreviewIfActive(jobId, restClient);
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "查询预览提交失败: " + FlinkErrorParser.parse(e), e);
         }
     }
@@ -140,9 +155,9 @@ public class FlinkSqlPreviewService {
             FlinkRestClient restClient,
             String jarId,
             FlinkSqlPreviewRequest request,
-            String previewId,
             int targetLimit,
-            List<FlinkJarResource> dependencies
+            List<FlinkJarResource> dependencies,
+            String previewId
     ) {
         String sqlBase64 = Base64.getUrlEncoder()
                 .withoutPadding()
@@ -155,16 +170,18 @@ public class FlinkSqlPreviewService {
                 + " --job-name-base64 " + jobNameBase64
                 + " --parallelism " + 1
                 + " --preview true"
-                + " --preview-id " + previewId
                 + " --preview-limit " + targetLimit
-                + " --preview-callback-url " + buildCallbackUrl(previewId)
-                + " --preview-callback-token " + previewCallbackTokenProvider.token();
+                + " --preview-runtime-mode " + (isStreaming(request) ? "STREAMING" : "BATCH")
+                + " --preview-callback-url-base64 " + encodeArgument(callbackUrl(previewId))
+                + " --preview-callback-token-base64 " + encodeArgument(previewCallbackTokenProvider.token());
 
         LinkedHashSet<String> pipelineJars = new LinkedHashSet<>();
         dependencies.stream().map(FlinkJarResource::getStorageUri).forEach(pipelineJars::add);
-        Map<String, String> flinkConfiguration = pipelineJars.isEmpty()
-                ? Map.of()
-                : Map.of("pipeline.jars", String.join(";", pipelineJars));
+        Map<String, String> flinkConfiguration = new java.util.LinkedHashMap<>();
+        flinkConfiguration.put("restart-strategy.type", "none");
+        if (!pipelineJars.isEmpty()) {
+            flinkConfiguration.put("pipeline.jars", String.join(";", pipelineJars));
+        }
 
         return restClient.runJar(
                 jarId,
@@ -187,34 +204,199 @@ public class FlinkSqlPreviewService {
         return dependencyValidator.validateStandaloneJobResources(previewJob, cluster);
     }
 
-    private FlinkSqlPreviewResponse waitPreviewResult(String previewId, String jobId, FlinkRestClient restClient) {
+    private FlinkSqlPreviewResponse waitPreviewResult(String jobId, FlinkRestClient restClient) {
         long deadline = System.currentTimeMillis() + previewProperties.waitTimeoutMs();
         while (System.currentTimeMillis() < deadline) {
-            FlinkSqlPreviewResultStore.PreviewSession session = previewResultStore.get(previewId);
-            if (session != null) {
-                if (session.getStatus() == FlinkSqlPreviewResultStore.Status.SUCCESS) {
-                    FlinkSqlPreviewResponse response = new FlinkSqlPreviewResponse();
-                    response.setPreviewType(session.getPreviewType() == null ? "TABLE" : session.getPreviewType());
-                    response.setColumns(session.getColumns());
-                    response.setData(session.getData());
-                    response.setTruncated(session.isTruncated());
-                    response.setMessage("SINK_TABLE".equals(session.getPreviewType()) ? "INSERT 预览结果，不会写入真实目标" : "查询预览结果");
+            String state = restClient.getJobState(jobId);
+            if ("FINISHED".equalsIgnoreCase(state)) {
+                FlinkSqlPreviewResponse response = readPreviewResult(activePreviews.get(jobId));
+                if (response == null) response = readPreviewAccumulator(jobId, restClient);
+                if (response != null) {
+                    response.setMessage("SINK_TABLE".equals(response.getPreviewType())
+                            ? "INSERT 预览结果，不会写入真实目标"
+                            : "查询预览结果");
                     return response;
                 }
-                if (session.getStatus() == FlinkSqlPreviewResultStore.Status.FAILED) {
-                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), session.getErrorMessage());
-                }
+            } else if ("FAILED".equalsIgnoreCase(state)
+                    || "CANCELED".equalsIgnoreCase(state)
+                    || "SUSPENDED".equalsIgnoreCase(state)) {
+                String failure = restClient.getJobExceptionLog(jobId);
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                        failure == null || failure.isBlank()
+                                ? "查询预览作业已" + state
+                                : FlinkErrorParser.parse(new RuntimeException(failure)));
             }
             ThreadSleeper.sleepQuietly(500);
         }
-        if (jobId != null && !jobId.isBlank()) {
-            try {
+        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待查询预览结果超时");
+    }
+
+    public FlinkSqlPreviewResponse getPreview(Long clusterId, String jobId) {
+        FlinkCluster cluster = requireActivePreview(clusterId, jobId);
+        FlinkRestClient restClient = new FlinkRestClient(
+                cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
+        String state = restClient.getJobState(jobId);
+        FlinkSqlPreviewResponse response = null;
+        try {
+            response = readPreviewResult(activePreviews.get(jobId));
+            if (response == null) response = readPreviewAccumulator(jobId, restClient);
+        } catch (Exception e) {
+            log.debug("Preview accumulator is not available yet for job {}: {}", jobId, e.getMessage());
+        }
+        if (response == null) {
+            response = emptyRunningResponse(jobId, "TABLE");
+        }
+        response.setJobId(jobId);
+        response.setStatus(state == null ? "UNKNOWN" : state);
+        if ("FAILED".equalsIgnoreCase(state)) {
+            String failure = restClient.getJobExceptionLog(jobId);
+            response.setMessage(failure == null || failure.isBlank()
+                    ? "调试作业运行失败"
+                    : FlinkErrorParser.parse(new RuntimeException(failure)));
+        } else {
+            response.setMessage(previewMessage(response, state));
+        }
+        if (isTerminal(state)) {
+            ActivePreview completed = activePreviews.remove(jobId);
+            deletePreviewResult(completed);
+        }
+        return response;
+    }
+
+    public FlinkSqlPreviewResponse stopPreview(Long clusterId, String jobId) {
+        ActivePreview preview = activePreviews.get(jobId);
+        FlinkCluster cluster = requireActivePreview(clusterId, jobId);
+        FlinkRestClient restClient = new FlinkRestClient(
+                cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
+        String state = restClient.getJobState(jobId);
+        if (!isTerminal(state)) {
+            restClient.cancelJob(jobId);
+            state = "CANCELED";
+        }
+        FlinkSqlPreviewResponse response;
+        try {
+            response = readPreviewResult(preview);
+            if (response == null) response = readPreviewAccumulator(jobId, restClient);
+        } catch (Exception ignored) {
+            response = null;
+        }
+        if (response == null) response = emptyRunningResponse(jobId, "TABLE");
+        response.setJobId(jobId);
+        response.setStatus(state);
+        response.setMessage("调试作业已停止");
+        activePreviews.remove(jobId);
+        deletePreviewResult(preview);
+        return response;
+    }
+
+    private FlinkCluster requireActivePreview(Long clusterId, String jobId) {
+        ActivePreview preview = activePreviews.get(jobId);
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        if (preview == null || !preview.tenantId().equals(tenantId) || !preview.clusterId().equals(clusterId)) {
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "调试作业不存在或已过期");
+        }
+        return flinkClusterService.getRequired(clusterId);
+    }
+
+    private FlinkSqlPreviewResponse emptyRunningResponse(String jobId, String previewType) {
+        FlinkSqlPreviewResponse response = new FlinkSqlPreviewResponse();
+        response.setPreviewType(previewType);
+        response.setColumns(new ArrayList<>());
+        response.setData(new ArrayList<>());
+        response.setChangeLog(new ArrayList<>());
+        response.setEventCount(0L);
+        response.setTruncated(false);
+        response.setJobId(jobId);
+        response.setStatus("RUNNING");
+        response.setMessage("运行中，正在等待首条数据");
+        return response;
+    }
+
+    private String previewMessage(FlinkSqlPreviewResponse response, String state) {
+        if ("RUNNING".equalsIgnoreCase(state)) {
+            long count = response.getEventCount() == null ? 0 : response.getEventCount();
+            return count == 0 ? "运行中，正在等待首条数据" : "运行中，已接收 " + count + " 个变更事件";
+        }
+        return "FINISHED".equalsIgnoreCase(state) ? "调试作业已完成" : "调试作业状态: " + state;
+    }
+
+    private boolean isStreaming(FlinkSqlPreviewRequest request) {
+        return "STREAMING".equalsIgnoreCase(request.getRuntimeMode());
+    }
+
+    private boolean isTerminal(String state) {
+        return state != null && List.of("FINISHED", "FAILED", "CANCELED", "SUSPENDED")
+                .contains(state.toUpperCase());
+    }
+
+    private void cancelPreviewIfActive(String jobId, FlinkRestClient restClient) {
+        if (jobId == null || jobId.isBlank()) {
+            return;
+        }
+        try {
+            String state = restClient.getJobState(jobId);
+            if (!List.of("FINISHED", "FAILED", "CANCELED", "SUSPENDED")
+                    .contains(state == null ? "" : state.toUpperCase())) {
                 restClient.cancelJob(jobId);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to clean up preview job {}: {}", jobId, e.getMessage());
+        } finally {
+            ActivePreview preview = activePreviews.remove(jobId);
+            deletePreviewResult(preview);
+        }
+    }
+
+    private FlinkSqlPreviewResponse readPreviewResult(ActivePreview preview) {
+        if (preview == null) return null;
+        return previewResultStore.get(preview.previewId());
+    }
+
+    private void deletePreviewResult(ActivePreview preview) {
+        if (preview != null) previewResultStore.remove(preview.previewId());
+    }
+
+    private String callbackUrl(String previewId) {
+        String baseUrl = previewProperties.callbackBaseUrl();
+        if (baseUrl == null || baseUrl.isBlank()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未配置外部 Flink 可访问的预览采集地址");
+        }
+        return baseUrl.replaceAll("/+$", "") + "/internal/flink/sql-preview-results/" + previewId;
+    }
+
+    private String encodeArgument(String value) {
+        return Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @SuppressWarnings("unchecked")
+    private FlinkSqlPreviewResponse readPreviewAccumulator(String jobId, FlinkRestClient restClient) {
+        Map<String, Object> response = restClient.getJobAccumulators(jobId);
+        return parsePreviewAccumulator(response, objectMapper);
+    }
+
+    @SuppressWarnings("unchecked")
+    static FlinkSqlPreviewResponse parsePreviewAccumulator(Map<String, Object> response, ObjectMapper objectMapper) {
+        Object rawAccumulators = response == null ? null : response.get("user-task-accumulators");
+        if (!(rawAccumulators instanceof List<?> accumulators)) {
+            return null;
+        }
+        for (Object item : accumulators) {
+            if (!(item instanceof Map<?, ?> accumulator)
+                    || !PREVIEW_ACCUMULATOR_NAME.equals(String.valueOf(accumulator.get("name")))) {
+                continue;
+            }
+            Object value = accumulator.get("value");
+            if (value == null || String.valueOf(value).isBlank()) {
+                return null;
+            }
+            try {
+                return objectMapper.readValue(String.valueOf(value), FlinkSqlPreviewResponse.class);
             } catch (Exception e) {
-                log.warn("Failed to cancel timed-out preview job {}: {}", jobId, e.getMessage());
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "无法解析 Flink 预览结果: " + e.getMessage(), e);
             }
         }
-        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "等待查询预览结果超时");
+        return null;
     }
 
     private int normalizeLimit(Integer limit) {
@@ -240,17 +422,6 @@ public class FlinkSqlPreviewService {
                 || "EXPLAIN".equals(type);
     }
 
-    private String buildCallbackUrl(String previewId) {
-        String base = previewProperties.callbackBaseUrl();
-        if (base == null || base.isBlank()) {
-            base = "http://backend:3000";
-        }
-        while (base.endsWith("/")) {
-            base = base.substring(0, base.length() - 1);
-        }
-        return base + "/internal/flink/sql-preview-results/" + previewId;
-    }
-
     private String normalizePreviewJobName(String jobName) {
         String normalized = jobName == null || jobName.isBlank() ? "rayflow-insert-preview" : jobName.trim();
         return normalized + "-preview";
@@ -266,5 +437,7 @@ public class FlinkSqlPreviewService {
             );
         }
     }
+
+    private record ActivePreview(Long tenantId, Long clusterId, String previewId) {}
 
 }

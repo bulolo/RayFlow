@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import com.rayflow.server.util.SensitiveLogSanitizer;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -72,7 +73,7 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
         if (execution == null || !StringUtils.hasText(submitPayload)) {
             return;
         }
-        execution.setSubmitPayload(submitPayload);
+        execution.setSubmitPayload(SensitiveLogSanitizer.sanitize(submitPayload));
         this.updateById(execution);
     }
 

@@ -1103,6 +1103,7 @@ export interface FlinkSqlPreviewRequest {
   jobName?: string;
   dependencyRefs?: string;
   limit?: number;
+  runtimeMode?: string;
 }
 
 export interface ColumnInfo {
@@ -1116,8 +1117,12 @@ export interface FlinkSqlPreviewResponse {
   previewType?: string;
   columns?: ColumnInfo[];
   data?: FlinkSqlPreviewResponseDataItem[];
+  changeLog?: FlinkSqlPreviewResponseDataItem[];
+  eventCount?: number;
   truncated?: boolean;
   message?: string;
+  jobId?: string;
+  status?: string;
 }
 
 export interface FlinkRuntimeCheckResponse {

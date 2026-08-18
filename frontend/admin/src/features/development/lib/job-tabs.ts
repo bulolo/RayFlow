@@ -15,3 +15,11 @@ export function jobTabIdsByIndex(jobs: FlinkJobResponse[], predicate: (index: nu
     .map((job, index) => (job.id && predicate(index) ? job.id : null))
     .filter((id): id is number => Boolean(id));
 }
+
+export function appendJobTabIds(current: number[], selectedJobId: number | null | undefined, nextJobId: number) {
+  return Array.from(new Set([
+    ...current,
+    ...(selectedJobId ? [selectedJobId] : []),
+    nextJobId,
+  ]));
+}

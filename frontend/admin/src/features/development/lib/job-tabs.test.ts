@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jobIdsFromTabs, jobTabIdsByIndex, otherJobTabIds } from '@/features/development/lib/job-tabs';
+import { appendJobTabIds, jobIdsFromTabs, jobTabIdsByIndex, otherJobTabIds } from '@/features/development/lib/job-tabs';
 
 const tabs = [
   { id: 10, jobName: 'source' },
@@ -19,5 +19,10 @@ describe('development job tabs', () => {
   it('selects tabs by visual index', () => {
     expect(jobTabIdsByIndex(tabs, (index) => index < 1)).toEqual([10]);
     expect(jobTabIdsByIndex(tabs, (index) => index > 1)).toEqual([30]);
+  });
+
+  it('keeps the URL-selected first tab when another job is opened', () => {
+    expect(appendJobTabIds([], 10, 20)).toEqual([10, 20]);
+    expect(appendJobTabIds([10, 20], 10, 20)).toEqual([10, 20]);
   });
 });

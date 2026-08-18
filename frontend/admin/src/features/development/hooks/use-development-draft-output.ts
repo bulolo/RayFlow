@@ -66,7 +66,10 @@ export function useDevelopmentDraftOutput({
     },
   });
 
-  const draftRunExecution = findDraftRunExecution(executions.data, executionId, baselineExecutionId);
+  const outputRequested = syncing || executionId !== null || Boolean(fallbackErrorText);
+  const draftRunExecution = outputRequested
+    ? findDraftRunExecution(executions.data, executionId, baselineExecutionId)
+    : null;
   const shouldFetchExecutionDetail = enabled
     && Boolean(selectedJob?.id && draftRunExecution?.id)
     && !isActiveExecutionStatus(draftRunExecution?.status);
@@ -85,11 +88,13 @@ export function useDevelopmentDraftOutput({
 
   const reset = useCallback(() => {
     setExecutionId(null);
-    setBaselineExecutionId(0);
+    // Ignore every execution that already exists. Resetting the baseline to
+    // zero makes the latest historical failure look like a brand-new run.
+    setBaselineExecutionId(latestExecutionId(executions.data));
     setLookupDeadline(0);
     setSyncing(false);
     setFallbackErrorText('');
-  }, []);
+  }, [executions.data]);
 
   const runWithOutput = useCallback(
     async (runDraft: () => Promise<DraftRunResult>) => {

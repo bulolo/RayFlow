@@ -104,6 +104,14 @@ public class FlinkRestClient {
         return restTemplate.getForObject(url, Map.class);
     }
 
+    /** 获取作业用户累加器，调试预览结果通过该接口由后端主动拉取。 */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getJobAccumulators(String jobId) {
+        String url = baseUrl + "/jobs/" + jobId + "/accumulators";
+        log.debug("Flink REST: GET {}", url);
+        return restTemplate.getForObject(url, Map.class);
+    }
+
     /**
      * 获取作业状态，详情接口不可用时回退到 /jobs/overview
      */
@@ -182,6 +190,19 @@ public class FlinkRestClient {
                     continue;
                 }
                 result.append("[").append(index++).append("]\n").append(text).append("\n\n");
+            }
+        }
+
+        Object history = exceptions.get("exceptionHistory");
+        if (history instanceof Map<?, ?> historyMap && historyMap.get("entries") instanceof List<?> entries) {
+            for (Object entry : entries) {
+                if (!(entry instanceof Map<?, ?> entryMap)) {
+                    continue;
+                }
+                Object stacktrace = entryMap.get("stacktrace");
+                if (stacktrace instanceof String value && !value.isBlank()) {
+                    return value.trim();
+                }
             }
         }
 

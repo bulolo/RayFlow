@@ -41,7 +41,7 @@ import java.util.stream.Collectors;
 public class FlinkJobVersionService {
 
     private static final Pattern K8S_SQL_RUNNER_MANAGED_ARGS = Pattern.compile(
-            "^\\s*--sql-file\\s+\\S+\\s+--job-name-base64\\s+\\S+\\s+--parallelism\\s+\\S+(?:\\s+|$)");
+            "^\\s*--sql-file\\s+\\S+\\s+--job-name-base64\\s+\\S+\\s+--parallelism\\s+\\S+(?:\\s+--runtime-mode\\s+\\S+)?(?:\\s+|$)");
 
     private final FlinkJobMapper flinkJobMapper;
     private final FlinkJobVersionMapper flinkJobVersionMapper;
@@ -340,7 +340,8 @@ public class FlinkJobVersionService {
                 .encodeToString(job.getJobName().getBytes(StandardCharsets.UTF_8));
         String args = "--sql-file " + FlinkJobImagePublisher.SQL_FILE_PATH
                 + " --job-name-base64 " + jobNameBase64
-                + " --parallelism " + (job.getParallelism() == null ? 1 : job.getParallelism());
+                + " --parallelism " + (job.getParallelism() == null ? 1 : job.getParallelism())
+                + " --runtime-mode " + ("BATCH".equalsIgnoreCase(job.getRuntimeMode()) ? "BATCH" : "STREAMING");
         String customArgs = StringUtils.hasText(job.getArgs())
                 ? K8S_SQL_RUNNER_MANAGED_ARGS.matcher(job.getArgs()).replaceFirst("").trim()
                 : "";

@@ -1,14 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { autocompletion, type CompletionContext } from '@codemirror/autocomplete';
 import { linter } from '@codemirror/lint';
 import { sql } from '@codemirror/lang-sql';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
-import { BookOpen, Bug, ExternalLink, FileCheck2, FileCode2, Play, Rocket, Save, Square, TableProperties, Wand2 } from 'lucide-react';
+import { BookOpen, BugPlay, ChevronDown, ExternalLink, FileCheck2, FileCode2, Play, Rocket, Save, Square, Wand2 } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
+import { FloatingMenu } from '@/components/ui/floating-menu';
 import { codeMirrorChinesePhrases } from '@/components/ui/codemirror-localization';
 import type { SqlSchemaMap } from '@/features/development/lib/job-forms';
 import { buildSqlDiagnostics, type SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
@@ -132,6 +133,8 @@ export function SqlEditor({
   docUrl,
 }: SqlEditorProps) {
   const statusMeta = getJobStatusMeta(status);
+  const [runMenuOpen, setRunMenuOpen] = useState(false);
+  const runMenuTriggerRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -321,15 +324,6 @@ export function SqlEditor({
           </EditorToolButton>
           <div className="mx-1 h-3 w-px bg-slate-200" />
           <EditorToolButton
-            onClick={onQuery}
-            disabled={queryDisabled}
-            className="flex h-7 w-7 items-center justify-center p-0 text-blue-500 transition-all hover:bg-blue-50 hover:text-blue-600 disabled:opacity-30"
-            tooltip={editorShortcutTooltip('调试预览', 'preview')}
-          >
-            <TableProperties className="h-4 w-4" />
-          </EditorToolButton>
-          <div className="mx-1 h-3 w-px bg-slate-200" />
-          <EditorToolButton
             onClick={onPublish}
             disabled={publishDisabled}
             className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 transition-all hover:bg-violet-50 hover:text-violet-700 disabled:opacity-30"
@@ -357,14 +351,41 @@ export function SqlEditor({
               <Square className="h-4 w-4 fill-current" />
             </EditorToolButton>
           ) : showRunDebug ? (
-            <EditorToolButton
-              onClick={onRun}
-              disabled={runDisabled}
-              className="flex h-7 w-7 items-center justify-center p-0 text-emerald-500 transition-all hover:bg-emerald-50 hover:text-emerald-600 disabled:opacity-30"
-              tooltip={editorShortcutTooltip(runTooltip, 'run')}
-            >
-              <Bug className="h-4 w-4" />
-            </EditorToolButton>
+            <div ref={runMenuTriggerRef} className="relative inline-flex">
+              <Tooltip content={editorShortcutTooltip(runTooltip, 'run')}>
+                <button
+                  type="button"
+                  onClick={() => setRunMenuOpen((open) => !open)}
+                  disabled={runDisabled && queryDisabled}
+                  aria-expanded={runMenuOpen}
+                  aria-label="运行草稿"
+                  className="flex h-7 items-center gap-0.5 px-1.5 text-emerald-600 transition hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-30"
+                >
+                  <BugPlay className="h-4 w-4" />
+                  <ChevronDown className={`h-3 w-3 transition ${runMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
+              </Tooltip>
+              <FloatingMenu className="p-1.5" onClose={() => setRunMenuOpen(false)} open={runMenuOpen} triggerRef={runMenuTriggerRef} width={250}>
+                <button
+                  type="button"
+                  disabled={runDisabled}
+                  onClick={() => { setRunMenuOpen(false); onRun(); }}
+                  className="flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left transition hover:bg-slate-50 disabled:opacity-40"
+                >
+                  <Play className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                  <span><span className="block text-xs font-semibold">正常运行草稿</span><span className="block text-[10px] text-muted-foreground">执行真实 Sink，写入目标表</span></span>
+                </button>
+                <button
+                  type="button"
+                  disabled={queryDisabled}
+                  onClick={() => { setRunMenuOpen(false); onQuery(); }}
+                  className="flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left transition hover:bg-slate-50 disabled:opacity-40"
+                >
+                  <BugPlay className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+                  <span><span className="block text-xs font-semibold">调试预览</span><span className="block text-[10px] text-muted-foreground">改写到 Preview Sink，不写入目标表</span></span>
+                </button>
+              </FloatingMenu>
+            </div>
           ) : null}
           {flinkUiUrl ? (
             <EditorToolButton

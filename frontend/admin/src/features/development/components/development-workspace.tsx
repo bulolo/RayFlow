@@ -31,6 +31,8 @@ import { JobTransferModals } from '@/features/development/components/job-transfe
 import { LeftPanelTabs, type LeftPanelTab } from '@/features/development/components/panel-rails';
 import { VariablesPanel } from '@/features/development/components/variables-panel';
 import { emptyJobForm, extractSqlSchema, formFromJob } from '@/features/development/lib/job-forms';
+import { appendJobTabIds } from '@/features/development/lib/job-tabs';
+import { buildSqlPreviewOutputText } from '@/features/development/lib/job-executions';
 import { isRuntimeAvailableForExecutionMode } from '@/features/development/lib/execution-mode';
 import { extractSqlPlaceholders } from '@/features/development/lib/variables';
 import {
@@ -148,9 +150,9 @@ export function DevelopmentWorkspace({
   }, [controlledSelectedJobId, onSelectedJobChange]);
 
   const openJobTab = useCallback((jobId: number) => {
-    setOpenJobIds((current) => (current.includes(jobId) ? current : [...current, jobId]));
+    setOpenJobIds((current) => appendJobTabIds(current, selectedJobId, jobId));
     setSelectedJobId(jobId);
-  }, [setSelectedJobId]);
+  }, [selectedJobId, setSelectedJobId]);
 
   const clusters = useListFlinkRuntimes(undefined, { query: { enabled: hasToken } });
   const jobs = useDevelopmentJobIndex(hasToken && viewMode === 'develop');
@@ -200,12 +202,11 @@ export function DevelopmentWorkspace({
     settingsWidth,
     setPreviewHeight,
     setRightPanelTab,
-    setSettingsWidth,
     setSidebarCollapsed,
-    setSidebarWidth,
     sidebarCollapsed,
     sidebarWidth,
-    startHorizontalResize,
+    startSettingsResize,
+    startSidebarResize,
     startVerticalResize,
     toggleSettingsPanel,
     toggleSidebar,
@@ -517,15 +518,25 @@ export function DevelopmentWorkspace({
   const opsInitialLoading = viewMode === 'ops' && !opsJobs.data && (opsJobs.isLoading || opsJobs.isFetching) && !opsJobNameKeyword && !opsTagKeyword;
   const opsRefreshing = viewMode === 'ops' && !opsInitialLoading && opsJobs.isFetching;
   const {
+    activePreviewJobIds,
     handlePreview,
     previewData,
     previewLoading,
+    previewRunning,
     setPreviewData,
+    stopPreview,
+    stopPreviewsForContexts,
   } = useDevelopmentSqlPreview({
+    contextKey: selectedJobId,
     draft,
     previewSql,
     setPreviewHeight,
   });
+  const hasPreviewOutput = previewLoading || previewRunning || previewData !== null;
+  const sqlPreviewOutputText = useMemo(
+    () => buildSqlPreviewOutputText(previewData, previewLoading, previewRunning),
+    [previewData, previewLoading, previewRunning],
+  );
 
   const setDraftAndCache = useCallback((nextDraft: FlinkJobRequest | ((current: FlinkJobRequest) => FlinkJobRequest)) => {
     setDraftState((state) => {
@@ -570,13 +581,14 @@ export function DevelopmentWorkspace({
 
   useJobAutoRefresh(viewMode === 'ops' ? opsRows : baseJobs, refetchJobs, refetchOpsJobs, viewMode);
 
-  const closeJobTabsImmediately = useCallback((jobIds: number[]) => {
+  const closeJobTabsImmediately = useCallback(async (jobIds: number[]) => {
     if (effectiveOpenJobIds.length <= 1) return;
     const closeIdSet = new Set(jobIds);
     const firstClosedIndex = effectiveOpenJobIds.findIndex((id) => closeIdSet.has(id));
     if (firstClosedIndex === -1) return;
     const next = effectiveOpenJobIds.filter((id) => !closeIdSet.has(id));
     if (next.length === 0) return;
+    if (!await stopPreviewsForContexts(jobIds)) return;
     setDraftState((state) => ({
       ...state,
       baselineByJobId: Object.fromEntries(Object.entries(state.baselineByJobId).filter(([id]) => !closeIdSet.has(Number(id)))),
@@ -587,7 +599,7 @@ export function DevelopmentWorkspace({
       const fallbackIndex = Math.min(firstClosedIndex, next.length - 1);
       setSelectedJobId(next[fallbackIndex] ?? null);
     }
-  }, [effectiveOpenJobIds, selectedJobSummary, setSelectedJobId]);
+  }, [effectiveOpenJobIds, selectedJobSummary, setSelectedJobId, stopPreviewsForContexts]);
 
   const handleCloseJobTabs = useCallback((jobIds: number[]) => {
     const targetIds = Array.from(new Set(jobIds)).filter((jobId) => effectiveOpenJobIds.includes(jobId));
@@ -596,7 +608,7 @@ export function DevelopmentWorkspace({
       setPendingCloseJobIds(targetIds);
       return;
     }
-    closeJobTabsImmediately(targetIds);
+    void closeJobTabsImmediately(targetIds);
   }, [closeJobTabsImmediately, dirtyJobIds, effectiveOpenJobIds]);
 
   const handleCloseJobTab = useCallback((jobId: number) => {
@@ -622,14 +634,13 @@ export function DevelopmentWorkspace({
           : state.baselineByJobId,
         current: (nextJobId ? state.cacheByJobId[nextJobId] : undefined) ?? formFromJob(selectedJob, firstClusterId),
       }));
-      setPreviewData(null);
       if (selectedJobChanged) {
         resetDraftOutput();
       }
       resetSqlValidation();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [draftSource, firstClusterId, resetDraftOutput, resetSqlValidation, selectedJob, setPreviewData]);
+  }, [draftSource, firstClusterId, resetDraftOutput, resetSqlValidation, selectedJob]);
 
   const sqlPlaceholders = useMemo(() => extractSqlPlaceholders(draft.content), [draft.content]);
   const unresolvedSqlPlaceholders = useMemo(() => {
@@ -791,7 +802,7 @@ export function DevelopmentWorkspace({
               role="separator"
               aria-orientation="vertical"
               aria-label="拖动调整作业导航宽度"
-              onMouseDown={(event) => startHorizontalResize(event, sidebarWidth, setSidebarWidth, { min: 300, max: 480 })}
+              onMouseDown={startSidebarResize}
               className="h-full w-full cursor-col-resize bg-zinc-100 transition hover:bg-primary/20"
             />
           </Tooltip>
@@ -850,12 +861,15 @@ export function DevelopmentWorkspace({
           onOpsModeFilterChange={handleOpsModeFilterChange}
           onPreview={() => {
             setSqlCheckOutputText('');
+            resetDraftOutput();
             setPreviewTab('result');
             void handlePreview(previewHeight);
           }}
           onPreviewResizeStart={startVerticalResize}
           onRun={async () => {
             setSqlCheckOutputText('');
+            if (!await stopPreview()) return;
+            setPreviewData(null);
             setPreviewTab('output');
             if (previewHeight < 140) setPreviewHeight(224);
             await runWithOutput(handleRun);
@@ -872,7 +886,7 @@ export function DevelopmentWorkspace({
           }}
           onSelectedOpsJobIdsChange={setSelectedOpsJobIds}
           onSelectionModeChange={handleOpsSelectionModeChange}
-          onSettingsResizeStart={(event) => startHorizontalResize(event, settingsWidth, setSettingsWidth, { direction: 'left', min: 440, max: 860 })}
+          onSettingsResizeStart={startSettingsResize}
           onToggleSettings={toggleSettingsPanel}
           onTriggerSavepoint={() => selectedJob && openJobSavepoint(selectedJob)}
           operatingJobIds={operatingJobIds}
@@ -898,10 +912,13 @@ export function DevelopmentWorkspace({
           opsModeFilterOptions={opsModeFilterOptions}
           opsModeFilterValue={opsModeFilter}
           previewData={previewData}
+          activePreviewJobIds={activePreviewJobIds}
           previewHeight={previewHeight}
           previewLoading={previewLoading}
-          previewOutputLoading={sqlCheckLoading || validatingSql || (!sqlCheckOutputText && previewOutputLoading)}
-          previewOutputText={sqlCheckOutputText || previewOutputText}
+          previewRunning={previewRunning}
+          onStopPreview={() => void stopPreview()}
+          previewOutputLoading={sqlCheckLoading || validatingSql || (!hasPreviewOutput && !sqlCheckOutputText && previewOutputLoading)}
+          previewOutputText={sqlCheckOutputText || (hasPreviewOutput ? sqlPreviewOutputText : previewOutputText)}
           previewTab={previewTab}
           rightPanelTab={rightPanelTab}
           saveDisabled={!selectedJob || saving}
@@ -970,9 +987,9 @@ export function DevelopmentWorkspace({
         confirmLabel="放弃修改并关闭"
         description={pendingCloseJobIds.length > 1 ? '要关闭的 tab 中有未保存修改，关闭后这些修改不会保留。' : '当前 tab 有未保存修改，关闭后这些修改不会保留。'}
         onClose={() => setPendingCloseJobIds([])}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (pendingCloseJobIds.length > 0) {
-            closeJobTabsImmediately(pendingCloseJobIds);
+            await closeJobTabsImmediately(pendingCloseJobIds);
           }
           setPendingCloseJobIds([]);
         }}

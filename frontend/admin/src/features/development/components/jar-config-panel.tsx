@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, BookOpen, Bug, ExternalLink, FileCode2, PackagePlus, Play, Rocket, Save, Square } from 'lucide-react';
+import { ArrowRight, BookOpen, BugPlay, ExternalLink, FileCode2, PackagePlus, Play, Rocket, Save, Square } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo } from 'react';
 import { type FlinkJobRequest, useListFlinkJarResources } from '@/shared/api';
@@ -181,7 +181,7 @@ export function JarConfigPanel({
               className="flex h-7 w-7 items-center justify-center p-0 text-emerald-500 transition-all hover:bg-emerald-50 hover:text-emerald-600 disabled:opacity-30"
               tooltip={editorShortcutTooltip(runTooltip, 'run')}
             >
-              <Bug className="h-4 w-4" />
+              <BugPlay className="h-4 w-4" />
             </EditorToolButton>
           ) : null}
           {flinkUiUrl ? (

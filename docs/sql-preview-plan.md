@@ -130,20 +130,19 @@ RayFlow 当前已经有一条可复用的 SQL 物理执行链路：
 
 负责：
 
-1. 提供 preview 结果上报/回传客户端
-2. 提供 preview 结果读取客户端
-3. 封装和 RayFlow Server 的通信
+1. 提供 Flink 作业状态和 accumulator 读取能力
+2. 封装 JobManager REST 通信
 
-### 第一阶段结果回传方案
+### 流式结果回传方案
 
-第一阶段优先选择“Runner 主动回传结果到 Server”，而不是让 Server 主动去 Flink 内部取 accumulator。
+Preview Sink 将有界增量快照发送到 RayFlow Preview Collector，Server 在内存中保存会话最新结果并供前端轮询。作业结束后仍可用 accumulator 作为兜底。
 
 原因：
 
-1. RayFlow 当前没有 Flink 内部结果缓存基础设施
-2. REST/JAR 提交链路已存在，扩展成本更低
-3. 结果回传协议更容易控制
-4. 后续从单 sink 扩成多 sink 时更平滑
+1. 标准 Flink REST 不提供运行中 Sink 行数据，Collector 用于持续流增量结果
+2. TaskManager 只访问 RayFlow HTTP 地址，不直接依赖或访问 RayFlow Redis
+3. Collector 使用每次后端启动随机生成的 token 鉴权，并以 10 分钟 TTL 清理会话
+4. 回传失败只终止当前预览作业，清理异常不会关闭 TaskExecutor
 
 ### 第一阶段 preview sink 形态
 
@@ -155,7 +154,7 @@ RayFlow 当前已经有一条可复用的 SQL 物理执行链路：
 2. 保留列名
 3. 最多缓存前 N 条
 4. 标记是否截断
-5. 执行结束后一次性回传结果
+5. 执行结束后通过 accumulator 暴露结果
 
 ### 第一阶段边界
 
@@ -259,7 +258,7 @@ RayFlow 当前已经有一条可复用的 SQL 物理执行链路：
 | 文档计划落地 | 已完成 | 本文档 |
 | 后端实现 | 已完成 | 统一 preview runner、结果回传、fat jar 均已落地 |
 | 前端适配 | 已完成 | 预览类型、提示文案、截断提示已接入 |
-| 环境配置 | 已完成 | 已移除跨服务 callback 配置，预览结果走系统内置链路 |
+| 环境配置 | 已完成 | 外部集群通过 `RAYFLOW_PREVIEW_CALLBACK_BASE_URL` 访问 Preview Collector；Redis 保持内部使用 |
 | SDK 同步 | 已完成 | 已执行 `make gen-sdk`，OpenAPI 与 SDK 已更新 |
 
 ## 下一步

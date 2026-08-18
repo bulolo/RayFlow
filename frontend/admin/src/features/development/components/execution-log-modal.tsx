@@ -8,6 +8,7 @@ import { Modal } from '@/components/ui';
 import { Badge, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
 import {
   buildRayFlowExecutionInfo,
+  executionLogLabel,
   executionStageLabel,
   formatExecutionDuration,
   formatExecutionTime,
@@ -78,10 +79,11 @@ export function ExecutionLogModal({
   const runtimeSummary = parseExecutionRuntimeSummary(row);
   const overviewMeta = executionOverviewMeta(row);
   const OverviewIcon = overviewMeta.icon;
+  const logLabel = executionLogLabel(row);
 
   const tabs: Array<{ key: ExecutionLogTab; label: string }> = [
     { key: 'overview', label: '概览' },
-    { key: 'flink', label: 'Flink 错误' },
+    { key: 'flink', label: logLabel },
     { key: 'rayflow', label: 'RayFlow 信息' },
   ];
 
@@ -179,9 +181,9 @@ export function ExecutionLogModal({
                   {flinkLog ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <CircleAlert className="h-4 w-4 text-amber-600" />}
                   日志可用性
                 </div>
-                <div className="mt-2 text-base font-bold text-slate-900">{flinkLog ? '已采集 Flink 错误日志' : '暂无 Flink 错误日志'}</div>
+                <div className="mt-2 text-base font-bold text-slate-900">{flinkLog ? `已采集${logLabel}` : `暂无${logLabel}`}</div>
                 <div className="mt-2 text-sm font-medium leading-6 text-muted-foreground">
-                  {flinkLog ? '可在「Flink 错误」tab 查看完整错误堆栈。' : '当前执行没有错误日志，或 Flink Runtime 未返回异常信息。'}
+                  {flinkLog ? `可在「${logLabel}」tab 查看完整日志。` : '当前执行没有可用日志。'}
                 </div>
               </div>
             </div>
@@ -190,10 +192,10 @@ export function ExecutionLogModal({
           <div className="flex min-h-0 flex-1 flex-col bg-slate-950">
             <div className="flex h-10 shrink-0 items-center gap-2 border-b border-slate-800 px-4 text-xs font-bold text-zinc-400">
               <Terminal className="h-3.5 w-3.5 text-amber-500" />
-              Flink 错误日志
+              {logLabel}
             </div>
             <pre className="min-h-0 flex-1 overflow-auto p-5 font-mono text-[12px] leading-5 text-slate-100">
-              {flinkLog || '暂无 Flink 错误日志。'}
+              {flinkLog || `暂无${logLabel}。`}
             </pre>
           </div>
         ) : (

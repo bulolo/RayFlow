@@ -3,12 +3,12 @@ package com.rayflow.flink.sqlrunner;
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.table.api.EnvironmentSettings;
+import org.apache.flink.table.api.Schema;
 import org.apache.flink.table.api.StatementSet;
 import org.apache.flink.table.api.Table;
-import org.apache.flink.table.api.TableResult;
+import org.apache.flink.table.api.TableDescriptor;
 import org.apache.flink.table.api.bridge.java.StreamTableEnvironment;
 import org.apache.flink.table.catalog.ResolvedSchema;
-import org.apache.flink.util.CloseableIterator;
 import org.apache.flink.types.Row;
 
 import java.nio.charset.StandardCharsets;
@@ -17,7 +17,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -51,8 +50,9 @@ public class RayFlowSqlRunner {
             env.setParallelism(parallelism);
         }
 
-        String upperSql = sql.toUpperCase(Locale.ROOT);
-        boolean isBatch = upperSql.contains("EXECUTION.RUNTIME-MODE") && upperSql.contains("BATCH");
+        boolean isBatch = parameters.containsKey("runtime-mode")
+                ? isBatchRuntimeModeArgument(parameters.get("runtime-mode"))
+                : isBatchRuntime(sql);
         EnvironmentSettings settings = isBatch
                 ? EnvironmentSettings.newInstance().inBatchMode().build()
                 : EnvironmentSettings.newInstance().inStreamingMode().build();
@@ -67,7 +67,12 @@ public class RayFlowSqlRunner {
             }
             String upper = normalized.toUpperCase(Locale.ROOT);
             if (upper.startsWith("SET ")) {
-                applySet(tableEnv, normalized);
+                // The runtime mode selected in RayFlow is passed explicitly by
+                // the submitter and must remain authoritative even when a
+                // variable expands to another execution.runtime-mode SET.
+                if (shouldApplySet(parameters, normalized)) {
+                    applySet(tableEnv, normalized);
+                }
             } else if (upper.startsWith("INSERT ")) {
                 statementSet.addInsertSql(normalized);
                 hasInsert = true;
@@ -91,21 +96,24 @@ public class RayFlowSqlRunner {
         }
     }
 
-    private static void executePreview(String sql, String jobName, Map<String, String> parameters) {
-        String callbackUrl = required(parameters, "preview-callback-url");
-        String callbackToken = parameters.getOrDefault("preview-callback-token", "");
+    static void executePreview(String sql, String jobName, Map<String, String> parameters) {
         int previewLimit = Math.max(parseInt(parameters.get("preview-limit"), 50), 1);
-        PreviewResultCallbackClient callbackClient = new PreviewResultCallbackClient();
+        PreviewChannel channel = new PreviewChannel(
+                decodeOptional(parameters.get("preview-callback-url-base64")),
+                decodeOptional(parameters.get("preview-callback-token-base64")));
         try {
             StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
             env.setParallelism(1);
 
-            String upperSql = sql.toUpperCase(Locale.ROOT);
-            boolean isBatch = upperSql.contains("EXECUTION.RUNTIME-MODE") && upperSql.contains("BATCH");
-            EnvironmentSettings settings = isBatch
-                    ? EnvironmentSettings.newInstance().inBatchMode().build()
-                    : EnvironmentSettings.newInstance().inStreamingMode().build();
+            boolean streamingPreview = "STREAMING".equalsIgnoreCase(
+                    parameters.getOrDefault("preview-runtime-mode", "BATCH"));
+            EnvironmentSettings settings = streamingPreview
+                    ? EnvironmentSettings.newInstance().inStreamingMode().build()
+                    : EnvironmentSettings.newInstance().inBatchMode().build();
             StreamTableEnvironment tableEnv = StreamTableEnvironment.create(env, settings);
+            // Preview is intentionally lightweight and must not inherit a large
+            // cluster-wide SQL default parallelism (which can exhaust network buffers).
+            tableEnv.getConfig().getConfiguration().setString("table.exec.resource.default-parallelism", "1");
 
             List<String> statements = splitStatements(sql);
             if (statements.isEmpty()) {
@@ -122,13 +130,15 @@ public class RayFlowSqlRunner {
                 }
                 String upper = normalized.toUpperCase(Locale.ROOT);
                 if (upper.startsWith("SET ")) {
-                    applySet(tableEnv, normalized);
+                    if (!isRuntimeModeSet(normalized)) {
+                        applySet(tableEnv, normalized);
+                    }
                 } else if (upper.startsWith("INSERT ")) {
                     if (insertStatement != null) {
                         throw new IllegalArgumentException("Preview mode only supports a single INSERT statement");
                     }
                     insertStatement = normalized;
-                } else if (isPreviewQueryLike(normalized) || isResultQueryLike(normalized)) {
+                } else if (isPreviewQueryLike(normalized)) {
                     if (index != statements.size() - 1) {
                         throw new IllegalArgumentException("Preview query statement must be the last SQL statement");
                     }
@@ -148,8 +158,9 @@ public class RayFlowSqlRunner {
             String querySql;
             String previewType;
             if (insertStatement != null) {
-                querySql = extractQuerySql(insertStatement);
-                previewType = "SINK_TABLE";
+                applyPipelineName(tableEnv, jobName);
+                executeInsertPreview(tableEnv, insertStatement, previewLimit, channel);
+                return;
             } else if (queryStatement != null) {
                 querySql = queryStatement;
                 previewType = "TABLE";
@@ -158,13 +169,8 @@ public class RayFlowSqlRunner {
             }
 
             applyPipelineName(tableEnv, jobName);
-            collectTableResult(env, tableEnv, querySql, previewLimit, previewType, callbackUrl, callbackToken, jobName);
+            collectTableResult(env, tableEnv, querySql, previewLimit, previewType, jobName, channel, streamingPreview);
         } catch (Exception e) {
-            try {
-                callbackClient.reportFailure(callbackUrl, callbackToken, e.getMessage());
-            } catch (Exception ignored) {
-                // ignore callback failure after original preview exception
-            }
             throw new RuntimeException("Failed to execute preview SQL: " + e.getMessage(), e);
         }
     }
@@ -181,38 +187,14 @@ public class RayFlowSqlRunner {
             String querySql,
             int previewLimit,
             String previewType,
-            String callbackUrl,
-            String callbackToken,
-            String jobName
+            String jobName,
+            PreviewChannel channel,
+            boolean streamingPreview
     ) throws Exception {
-        if (isTableQueryStatement(querySql)) {
-            collectTableQueryResult(env, tableEnv, querySql, previewLimit, previewType, callbackUrl, callbackToken, jobName);
-            return;
+        if (!isTableQueryStatement(querySql)) {
+            throw new IllegalArgumentException("Preview result pull only supports SELECT / WITH / VALUES / TABLE");
         }
-
-        TableResult tableResult = tableEnv.executeSql(querySql);
-        ResolvedSchema schema = tableResult.getResolvedSchema();
-        List<PreviewResultColumn> columns = new ArrayList<>();
-        List<String> columnNames = schema.getColumnNames();
-        List<?> columnTypes = schema.getColumnDataTypes();
-        for (int i = 0; i < columnNames.size(); i++) {
-            columns.add(new PreviewResultColumn(columnNames.get(i), String.valueOf(columnTypes.get(i))));
-        }
-
-        List<Map<String, Object>> rows = new ArrayList<>();
-        boolean truncated = false;
-        try (CloseableIterator<Row> iterator = tableResult.collect()) {
-            while (iterator.hasNext()) {
-                Row row = iterator.next();
-                if (rows.size() >= previewLimit) {
-                    truncated = true;
-                    break;
-                }
-                rows.add(toRecord(row, columns));
-            }
-        }
-
-        new PreviewResultCallbackClient().reportSuccess(callbackUrl, callbackToken, rows, columns, truncated, previewType);
+        collectTableQueryResult(env, tableEnv, querySql, previewLimit, previewType, jobName, channel, streamingPreview);
     }
 
     private static void collectTableQueryResult(
@@ -221,11 +203,12 @@ public class RayFlowSqlRunner {
             String querySql,
             int previewLimit,
             String previewType,
-            String callbackUrl,
-            String callbackToken,
-            String jobName
+            String jobName,
+            PreviewChannel channel,
+            boolean streamingPreview
     ) throws Exception {
-        Table queryTable = tableEnv.sqlQuery(querySql).fetch(previewLimit + 1);
+        Table queryTable = tableEnv.sqlQuery(querySql);
+        if (!streamingPreview) queryTable = queryTable.fetch(previewLimit + 1);
         ResolvedSchema schema = queryTable.getResolvedSchema();
         List<PreviewResultColumn> columns = new ArrayList<>();
         List<String> columnNames = schema.getColumnNames();
@@ -233,42 +216,124 @@ public class RayFlowSqlRunner {
         for (int i = 0; i < columnNames.size(); i++) {
             columns.add(new PreviewResultColumn(columnNames.get(i), String.valueOf(columnTypes.get(i))));
         }
+        Map<String, Integer> columnIndexes = new HashMap<>();
+        for (int i = 0; i < columnNames.size(); i++) {
+            columnIndexes.put(columnNames.get(i), i);
+        }
+        List<Integer> primaryKeyIndexes = schema.getPrimaryKey()
+                .map(key -> key.getColumns().stream().map(columnIndexes::get).filter(java.util.Objects::nonNull).toList())
+                .orElseGet(List::of);
 
-        DataStream<Row> previewStream = tableEnv.toDataStream(queryTable);
+        DataStream<Row> previewStream = tableEnv.toChangelogStream(queryTable);
         previewStream
-                .sinkTo(new PreviewCollectSink(callbackUrl, callbackToken, previewLimit, previewType, columns))
+                .addSink(new PreviewCollectSink<Row>(previewLimit, previewType, columns, primaryKeyIndexes, null,
+                        channel.url(), channel.token()))
                 .name("rayflow-preview-sink")
                 .setParallelism(1);
         env.execute(jobName == null || jobName.isBlank() ? "rayflow-sql-preview" : jobName);
     }
 
-    private static String extractQuerySql(String insertStatement) {
-        int queryStart = findQueryStart(insertStatement);
-        if (queryStart < 0) {
-            throw new IllegalArgumentException("INSERT preview currently requires INSERT INTO ... SELECT ...");
+    private static void executeInsertPreview(
+            StreamTableEnvironment tableEnv,
+            String insertStatement,
+            int previewLimit,
+            PreviewChannel channel
+    ) {
+        InsertTarget target = findInsertTarget(insertStatement);
+        if (target == null) {
+            throw new IllegalArgumentException("INSERT preview requires INSERT INTO or INSERT OVERWRITE with a target table");
         }
-        return insertStatement.substring(queryStart).trim();
+
+        ResolvedSchema targetSchema;
+        try {
+            targetSchema = tableEnv.from(target.identifier()).getResolvedSchema();
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Unable to resolve INSERT target table " + target.identifier(), e);
+        }
+
+        String previewTable = "__rayflow_preview_sink";
+        tableEnv.createTemporaryTable(
+                previewTable,
+                TableDescriptor.forConnector(PreviewDynamicTableSinkFactory.IDENTIFIER)
+                        .schema(Schema.newBuilder().fromResolvedSchema(targetSchema).build())
+                        .option(PreviewDynamicTableSinkFactory.LIMIT, previewLimit)
+                        .option(PreviewDynamicTableSinkFactory.PREVIEW_TYPE, "SINK_TABLE")
+                        .option(PreviewDynamicTableSinkFactory.CALLBACK_URL, channel.url())
+                        .option(PreviewDynamicTableSinkFactory.CALLBACK_TOKEN, channel.token())
+                        .build()
+        );
+
+        String rewritten = insertStatement.substring(0, target.start())
+                + previewTable
+                + insertStatement.substring(target.end());
+        tableEnv.executeSql(rewritten);
     }
 
-    private static int findQueryStart(String statement) {
-        boolean inSingleQuote = false;
-        boolean inDoubleQuote = false;
-        for (int i = 0; i < statement.length(); i++) {
-            char c = statement.charAt(i);
-            if (c == '\'' && !inDoubleQuote && !isEscaped(statement, i)) {
-                inSingleQuote = !inSingleQuote;
-            } else if (c == '"' && !inSingleQuote && !isEscaped(statement, i)) {
-                inDoubleQuote = !inDoubleQuote;
-            }
-            if (inSingleQuote || inDoubleQuote) {
+    static String rewriteInsertTargetForPreview(String statement, String previewTable) {
+        InsertTarget target = findInsertTarget(statement);
+        if (target == null) {
+            throw new IllegalArgumentException("INSERT preview requires INSERT INTO or INSERT OVERWRITE with a target table");
+        }
+        return statement.substring(0, target.start()) + previewTable + statement.substring(target.end());
+    }
+
+    private static String decodeOptional(String encoded) {
+        return encoded == null || encoded.isBlank() ? ""
+                : new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8);
+    }
+
+    private record PreviewChannel(String url, String token) {}
+
+    private static InsertTarget findInsertTarget(String statement) {
+        String normalized = normalizeExecutableStatement(statement);
+        int cursor = skipWhitespace(normalized, 0);
+        if (!matchesKeyword(normalized, cursor, "INSERT")) {
+            return null;
+        }
+        cursor = skipWhitespace(normalized, cursor + "INSERT".length());
+        if (matchesKeyword(normalized, cursor, "INTO")) {
+            cursor = skipWhitespace(normalized, cursor + "INTO".length());
+        } else if (matchesKeyword(normalized, cursor, "OVERWRITE")) {
+            cursor = skipWhitespace(normalized, cursor + "OVERWRITE".length());
+        } else {
+            return null;
+        }
+        if (matchesKeyword(normalized, cursor, "TABLE")) {
+            cursor = skipWhitespace(normalized, cursor + "TABLE".length());
+        }
+        int start = cursor;
+        boolean quoted = false;
+        while (cursor < normalized.length()) {
+            char c = normalized.charAt(cursor);
+            if (c == '`') {
+                if (quoted && cursor + 1 < normalized.length() && normalized.charAt(cursor + 1) == '`') {
+                    cursor += 2;
+                    continue;
+                }
+                quoted = !quoted;
+                cursor++;
                 continue;
             }
-            if (matchesKeyword(statement, i, "SELECT") || matchesKeyword(statement, i, "WITH")) {
-                return i;
+            if (!quoted && !(Character.isLetterOrDigit(c) || c == '_' || c == '$' || c == '.')) {
+                break;
             }
+            cursor++;
         }
-        return -1;
+        if (cursor == start || quoted) {
+            return null;
+        }
+        return new InsertTarget(start, cursor, normalized.substring(start, cursor));
     }
+
+    private static int skipWhitespace(String value, int index) {
+        int cursor = index;
+        while (cursor < value.length() && Character.isWhitespace(value.charAt(cursor))) {
+            cursor++;
+        }
+        return cursor;
+    }
+
+    private record InsertTarget(int start, int end, String identifier) {}
 
     private static boolean matchesKeyword(String statement, int index, String keyword) {
         if (index + keyword.length() > statement.length()) {
@@ -292,14 +357,6 @@ public class RayFlowSqlRunner {
                 || "TABLE".equals(type);
     }
 
-    private static boolean isResultQueryLike(String statement) {
-        String type = extractStatementType(statement);
-        return "SHOW".equals(type)
-                || "DESC".equals(type)
-                || "DESCRIBE".equals(type)
-                || "EXPLAIN".equals(type);
-    }
-
     static boolean isTableQueryStatement(String statement) {
         return isPreviewQueryLike(normalizeExecutableStatement(statement));
     }
@@ -317,14 +374,6 @@ public class RayFlowSqlRunner {
             }
         }
         return normalized.substring(0, Math.max(end, 1)).toUpperCase(Locale.ROOT);
-    }
-
-    private static String required(Map<String, String> parameters, String key) {
-        String value = parameters.get(key);
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("--" + key + " is required");
-        }
-        return value;
     }
 
     private static Map<String, String> parseArgs(String[] args) {
@@ -360,6 +409,44 @@ public class RayFlowSqlRunner {
         String key = stripQuotes(expression.substring(0, eqIndex).trim());
         String value = stripQuotes(expression.substring(eqIndex + 1).trim());
         tableEnv.getConfig().getConfiguration().setString(key, value);
+    }
+
+    static boolean isRuntimeModeSet(String statement) {
+        String normalized = normalizeExecutableStatement(statement);
+        if (!normalized.toUpperCase(Locale.ROOT).startsWith("SET ")) {
+            return false;
+        }
+        String expression = normalized.substring(3).trim();
+        int eqIndex = expression.indexOf('=');
+        if (eqIndex < 0) {
+            return false;
+        }
+        String key = stripQuotes(expression.substring(0, eqIndex).trim());
+        return "execution.runtime-mode".equalsIgnoreCase(key);
+    }
+
+    static boolean shouldApplySet(Map<String, String> parameters, String statement) {
+        return !parameters.containsKey("runtime-mode") || !isRuntimeModeSet(statement);
+    }
+
+    static boolean isBatchRuntime(String sql) {
+        String runtimeMode = "STREAMING";
+        for (String statement : splitStatements(sql == null ? "" : sql)) {
+            String normalized = normalizeExecutableStatement(statement);
+            if (!isRuntimeModeSet(normalized)) {
+                continue;
+            }
+            String expression = normalized.substring(3).trim();
+            int eqIndex = expression.indexOf('=');
+            runtimeMode = stripQuotes(expression.substring(eqIndex + 1).trim());
+        }
+        return "BATCH".equalsIgnoreCase(runtimeMode);
+    }
+
+    static boolean isBatchRuntimeModeArgument(String value) {
+        if ("BATCH".equalsIgnoreCase(value)) return true;
+        if ("STREAMING".equalsIgnoreCase(value)) return false;
+        throw new IllegalArgumentException("--runtime-mode must be BATCH or STREAMING");
     }
 
     private static String stripQuotes(String value) {
@@ -405,25 +492,6 @@ public class RayFlowSqlRunner {
             break;
         }
         return statement.substring(index).trim();
-    }
-
-    private static Map<String, Object> toRecord(Row row, List<PreviewResultColumn> columns) {
-        Map<String, Object> record = new LinkedHashMap<>();
-        for (int i = 0; i < columns.size(); i++) {
-            Object field = i < row.getArity() ? row.getField(i) : null;
-            record.put(columns.get(i).getName(), normalizeValue(field));
-        }
-        return record;
-    }
-
-    private static Object normalizeValue(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Number || value instanceof Boolean || value instanceof CharSequence) {
-            return value;
-        }
-        return value.toString();
     }
 
     static List<String> splitStatements(String sql) {

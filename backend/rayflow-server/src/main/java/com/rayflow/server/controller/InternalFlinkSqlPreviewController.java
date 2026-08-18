@@ -1,12 +1,13 @@
 package com.rayflow.server.controller;
 
 import com.rayflow.common.result.R;
-import com.rayflow.server.model.request.flink.InternalSqlPreviewResultRequest;
+import com.rayflow.server.model.response.flink.FlinkSqlPreviewResponse;
 import com.rayflow.server.service.FlinkSqlPreviewResultStore;
 import com.rayflow.server.service.PreviewCallbackTokenProvider;
 import io.swagger.v3.oas.annotations.Hidden;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,32 +20,20 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/internal/flink/sql-preview-results")
 @RequiredArgsConstructor
 public class InternalFlinkSqlPreviewController {
-
     private static final String TOKEN_HEADER = "X-RayFlow-Preview-Token";
-
-    private final FlinkSqlPreviewResultStore previewResultStore;
-    private final PreviewCallbackTokenProvider previewCallbackTokenProvider;
+    private final FlinkSqlPreviewResultStore resultStore;
+    private final PreviewCallbackTokenProvider tokenProvider;
 
     @PostMapping("/{previewId}")
-    public R<Void> completePreview(
+    public ResponseEntity<R<Void>> update(
             @PathVariable String previewId,
             @RequestHeader(name = TOKEN_HEADER, required = false) String token,
-            @Valid @RequestBody InternalSqlPreviewResultRequest request
-    ) {
-        if (!previewCallbackTokenProvider.token().equals(token)) {
-            return R.fail(403, "preview callback token invalid");
+            @RequestBody FlinkSqlPreviewResponse result) {
+        if (!tokenProvider.token().equals(token)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(R.fail(HttpStatus.FORBIDDEN.value(), "preview callback token invalid"));
         }
-        if (Boolean.TRUE.equals(request.getSuccess())) {
-            previewResultStore.complete(
-                    previewId,
-                    request.getPreviewType(),
-                    request.getColumns(),
-                    request.getData(),
-                    Boolean.TRUE.equals(request.getTruncated())
-            );
-        } else {
-            previewResultStore.fail(previewId, request.getErrorMessage());
-        }
-        return R.ok();
+        resultStore.update(previewId, result);
+        return ResponseEntity.ok(R.ok());
     }
 }

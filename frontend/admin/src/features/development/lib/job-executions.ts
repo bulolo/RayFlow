@@ -16,6 +16,17 @@ export type ExecutionRuntimeSummary = {
   versionName?: string;
 };
 
+type SqlPreviewOutput = {
+  changeLog?: Array<Record<string, unknown>>;
+  data?: Array<Record<string, unknown>>;
+  eventCount?: number;
+  jobId?: string;
+  message?: string;
+  previewType?: string;
+  status?: string;
+  truncated?: boolean;
+};
+
 export function isActiveExecutionStatus(status?: string | null) {
   return ['CREATED', 'SUBMITTING', 'RUNNING'].includes(status ?? '');
 }
@@ -42,6 +53,34 @@ export function executionStageLabel(row?: FlinkJobExecutionResponse | null) {
   if (isActiveExecutionStatus(row.status)) return '执行中';
   if (row.status === 'CANCELED') return '已取消';
   return row.status || '-';
+}
+
+export function executionErrorLabel(row?: FlinkJobExecutionResponse | null) {
+  return row?.flinkJobId ? 'Flink 错误' : 'RayFlow 提交错误';
+}
+
+export function executionLogLabel(row?: FlinkJobExecutionResponse | null) {
+  return ['FAILED', 'ERROR'].includes(row?.status ?? '') ? executionErrorLabel(row) : '运行日志';
+}
+
+export function buildSqlPreviewOutputText(preview?: SqlPreviewOutput | null, loading = false, running = false) {
+  const status = preview?.status || (loading ? 'SUBMITTING' : running ? 'RUNNING' : 'UNKNOWN');
+  const lines = [
+    '==== RayFlow 调试预览输出 ====',
+    '[Preview] sink=Preview Sink',
+    `[Preview] status=${status}`,
+    `[Preview] flinkJobId=${preview?.jobId || '-'}`,
+    `[Preview] previewType=${preview?.previewType || '-'}`,
+    `[Preview] eventCount=${preview?.eventCount ?? 0}`,
+    `[Preview] snapshotRows=${preview?.data?.length ?? 0}`,
+    `[Preview] changelogRows=${preview?.changeLog?.length ?? 0}`,
+    `[Preview] truncated=${preview?.truncated ? 'true' : 'false'}`,
+    `[Preview] message=${preview?.message || (loading ? '正在提交调试预览' : running ? '调试预览运行中' : '-')}`,
+  ];
+  if (status === 'FAILED') {
+    lines.push('', '==== 调试预览错误 ====', preview?.message || '调试预览运行失败');
+  }
+  return lines.join('\n');
 }
 
 function normalizeText(value?: string | null) {
@@ -131,7 +170,7 @@ export function buildExecutionOutputText(row?: FlinkJobExecutionResponse | null,
     '==== RayFlow 信息 ====',
     buildRayFlowExecutionInfo(row, job),
     '',
-    '==== Flink 错误 ====',
+    `==== ${executionLogLabel(row)} ====`,
     row.errorLog?.trim() || (row.status === 'RUNNING' ? '作业正在运行，等待 Flink 返回运行日志。' : '本次执行暂无错误日志。'),
   ].join('\n');
 }
@@ -161,7 +200,7 @@ export function buildFallbackExecutionOutputText(errorMessage: string, job?: Ext
     '==== Flink 提交参数 ====',
     ...buildFlinkSubmitParameters(job),
     '',
-    '==== Flink 错误 ====',
+    '==== RayFlow 提交错误 ====',
     errorMessage,
   ].join('\n');
 }

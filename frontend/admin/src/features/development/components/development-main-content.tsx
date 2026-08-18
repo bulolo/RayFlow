@@ -91,6 +91,7 @@ interface DevelopmentMainContentProps {
   onUpdateJobTags: (job: FlinkJobResponse, tags: string) => Promise<void>;
   onPreview: () => void;
   onPreviewResizeStart: (event: React.MouseEvent) => void;
+  onStopPreview: () => void;
   onPublish: () => void;
   onRun: () => void;
   onRunJob: (job: FlinkJobResponse) => void;
@@ -126,8 +127,10 @@ interface DevelopmentMainContentProps {
   opsModeFilterOptions: OpsColumnFilterOption[];
   opsModeFilterValue: string;
   previewData: PreviewData | null;
+  activePreviewJobIds: number[];
   previewHeight: number;
   previewLoading: boolean;
+  previewRunning: boolean;
   previewOutputLoading: boolean;
   previewOutputText?: string;
   previewTab: 'result' | 'output';
@@ -199,6 +202,7 @@ export function DevelopmentMainContent({
   onUpdateJobTags,
   onPreview,
   onPreviewResizeStart,
+  onStopPreview,
   onPublish,
   onRun,
   onRunJob,
@@ -234,8 +238,10 @@ export function DevelopmentMainContent({
   opsModeFilterOptions,
   opsModeFilterValue,
   previewData,
+  activePreviewJobIds,
   previewHeight,
   previewLoading,
+  previewRunning,
   previewOutputLoading,
   previewOutputText,
   previewTab,
@@ -570,6 +576,12 @@ export function DevelopmentMainContent({
                           {job.jobType === 'JAR' ? 'JAR' : 'SQL'}
                         </span>
                         <span className="truncate">{job.jobName ?? `作业 ${jobId}`}</span>
+                        {activePreviewJobIds.includes(jobId) ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] text-blue-700">
+                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-blue-500" />
+                            预览中
+                          </span>
+                        ) : null}
                         {dirty ? (
                           <span className="inline-flex shrink-0 items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">
                             <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
@@ -658,10 +670,10 @@ export function DevelopmentMainContent({
                   onSave={onSave}
                   onValidate={onValidateSql}
                   onCancel={onCancel}
-                  queryDisabled={!selectedJob || previewLoading}
+                  queryDisabled={!selectedJob || previewLoading || previewRunning}
                   publishDisabled={!selectedJob || saving || publishPending}
                   runDisabled={runDebugDisabled}
-                  runTooltip={runDebugTooltip}
+                  runTooltip="运行草稿"
                   runVersionDisabled={runVersionDisabled}
                   runVersionTooltip={runVersionTooltip}
                   saveDisabled={!selectedJob || saveDisabled}
@@ -710,6 +722,8 @@ export function DevelopmentMainContent({
               <PreviewPanel
                 data={previewData}
                 loading={previewLoading}
+                running={previewRunning}
+                onStop={onStopPreview}
                 outputLoading={previewOutputLoading}
                 outputText={previewOutputText}
                 activeTab={previewTab}

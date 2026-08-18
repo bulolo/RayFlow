@@ -5,6 +5,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.client.ExpectedCount.once;
@@ -55,6 +56,19 @@ class FlinkRestClientTest {
                 .andRespond(withServerError());
 
         assertThrows(Exception.class, () -> client.getJobState("missing-job"));
+        server.verify();
+    }
+
+    @Test
+    void readsFlink22ExceptionHistory() {
+        FlinkRestClient client = new FlinkRestClient("http://flink:8081");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(client.getRestTemplate()).build();
+        server.expect(once(), requestTo("http://flink:8081/jobs/failed-job/exceptions"))
+                .andRespond(withSuccess("""
+                        {"exceptionHistory":{"entries":[{"stacktrace":"java.lang.RuntimeException: preview failed"}]}}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertEquals("java.lang.RuntimeException: preview failed", client.getJobExceptionLog("failed-job"));
         server.verify();
     }
 }
