@@ -58,6 +58,7 @@ PREVIEW_CALLBACK_BASE_URL ?= http://host.docker.internal:3000
 PROD_FLINK_REST_URL ?= http://192.168.103.230:8081
 PROD_FLINK_SQL_GATEWAY_URL ?= $(patsubst %:8081,%:8083,$(PROD_FLINK_REST_URL))
 AUTO_K8S_S3_ENDPOINT ?= 1
+AUTO_PREVIEW_CALLBACK_BASE_URL ?= 1
 PROD_FLINK_VERSION ?= $(RAYFLOW_FLINK_VERSION)
 DEFAULT_FLINK_VERSION ?= $(RAYFLOW_FLINK_VERSION)
 DEFAULT_K8S_IMAGE ?= 192.168.103.162:8088/rayflow/flink:$(RAYFLOW_FLINK_VERSION)
@@ -178,7 +179,7 @@ dev-init:
 	else \
 		echo "💡 backend/.env 已存在，跳过拷贝。"; \
 	fi
-	@AUTO_K8S_S3_ENDPOINT="$(AUTO_K8S_S3_ENDPOINT)" bash scripts/init_compose_env.sh backend/.env dev
+	@AUTO_K8S_S3_ENDPOINT="$(AUTO_K8S_S3_ENDPOINT)" AUTO_PREVIEW_CALLBACK_BASE_URL="$(AUTO_PREVIEW_CALLBACK_BASE_URL)" bash scripts/init_compose_env.sh backend/.env dev
 
 check-prod-env:
 	@if [ ! -f "deploy/.env" ]; then \
@@ -198,7 +199,7 @@ prod-init:
 	else \
 		echo "💡 deploy/.env 已存在，跳过拷贝。"; \
 	fi
-	@AUTO_K8S_S3_ENDPOINT="$(AUTO_K8S_S3_ENDPOINT)" bash scripts/init_compose_env.sh deploy/.env prod
+	@AUTO_K8S_S3_ENDPOINT="$(AUTO_K8S_S3_ENDPOINT)" AUTO_PREVIEW_CALLBACK_BASE_URL="$(AUTO_PREVIEW_CALLBACK_BASE_URL)" bash scripts/init_compose_env.sh deploy/.env prod
 	@echo "✅ 生产环境配置已生成，模板及现有凭据均保持不变。"
 	@echo "💡 RustFS 使用官方端口 9000/9001；默认自动配置 API 内网监听，Console 仅监听 127.0.0.1。"
 

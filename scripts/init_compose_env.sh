@@ -99,3 +99,15 @@ if [[ "${AUTO_K8S_S3_ENDPOINT:-1}" == "1" ]]; then
     echo "⚠️  未能自动识别本机 IP，跳过 K8s RustFS Endpoint。"
   fi
 fi
+
+if [[ "$PROFILE" == "dev" && "${AUTO_PREVIEW_CALLBACK_BASE_URL:-1}" == "1" ]]; then
+  local_ip="$(detect_local_ip)"
+  nginx_port="$(awk -F= '$1 == "RAYFLOW_NGINX_PORT" { print substr($0, length($1) + 2); exit }' "$ENV_FILE")"
+  nginx_port="${nginx_port:-8080}"
+  if [[ -n "$local_ip" ]]; then
+    set_env RAYFLOW_PREVIEW_CALLBACK_BASE_URL "http://$local_ip:$nginx_port"
+    echo "💡 已设置外部 Flink 访问 RayFlow Preview Collector 的地址: http://$local_ip:$nginx_port"
+  else
+    echo "⚠️  未能自动识别本机 IP，跳过 Preview Collector 回调地址。"
+  fi
+fi
