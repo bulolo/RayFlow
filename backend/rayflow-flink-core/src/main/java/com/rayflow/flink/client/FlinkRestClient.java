@@ -10,6 +10,7 @@ import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -39,6 +40,12 @@ public class FlinkRestClient {
     public static class ClusterProbeResult {
         private final boolean healthy;
         private final String flinkVersion;
+    }
+
+    @Data
+    public static class LogFileContent {
+        private final String content;
+        private final boolean truncated;
     }
 
     private final String baseUrl;
@@ -286,6 +293,48 @@ public class FlinkRestClient {
         String url = baseUrl + "/taskmanagers";
         log.debug("Flink REST: GET {}", url);
         return restTemplate.getForObject(url, Map.class);
+    }
+
+    /** 获取 JobManager 可用日志文件。 */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getJobManagerLogs() {
+        String url = baseUrl + "/jobmanager/logs";
+        log.debug("Flink REST: GET {}", url);
+        return restTemplate.getForObject(url, Map.class);
+    }
+
+    /** 获取 TaskManager 可用日志文件。 */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getTaskManagerLogs(String taskManagerId) {
+        String url = baseUrl + "/taskmanagers/{taskManagerId}/logs";
+        log.debug("Flink REST: GET {}", url);
+        return restTemplate.getForObject(url, Map.class, taskManagerId);
+    }
+
+    /** 读取一个 JobManager 日志文件。 */
+    public LogFileContent getJobManagerLogFile(String fileName, int maxBytes) {
+        String url = baseUrl + "/jobmanager/logs/{fileName}";
+        log.debug("Flink REST: GET {}", url);
+        return readLogFile(url, maxBytes, fileName);
+    }
+
+    /** 读取一个 TaskManager 日志文件。 */
+    public LogFileContent getTaskManagerLogFile(String taskManagerId, String fileName, int maxBytes) {
+        String url = baseUrl + "/taskmanagers/{taskManagerId}/logs/{fileName}";
+        log.debug("Flink REST: GET {}", url);
+        return readLogFile(url, maxBytes, taskManagerId, fileName);
+    }
+
+    private LogFileContent readLogFile(String url, int maxBytes, Object... uriVariables) {
+        if (maxBytes < 1) {
+            throw new IllegalArgumentException("maxBytes must be positive");
+        }
+        return restTemplate.execute(url, HttpMethod.GET, null, response -> {
+            byte[] bytes = response.getBody().readNBytes(maxBytes + 1);
+            boolean truncated = bytes.length > maxBytes;
+            int contentLength = Math.min(bytes.length, maxBytes);
+            return new LogFileContent(new String(bytes, 0, contentLength, StandardCharsets.UTF_8), truncated);
+        }, uriVariables);
     }
 
     /**

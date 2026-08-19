@@ -178,18 +178,17 @@ export function PreviewPanel({
                 tooltipClassName="max-w-sm whitespace-normal text-left leading-5"
                 content={(
                   <span>
-                    Preview Sink 收到的 Flink RowKind（+I / -U / +U / -D）。仅查询 Paimon <code>$audit_log</code> 时，
-                    此处通常为 +I；Paimon 原始操作类型请查看结果自带的 <code>rowkind</code> 列。
+                    Preview Sink 收到的 Flink RowKind：+I 新增、-U 更新前、+U 更新后、-D 删除。
                   </span>
                 )}
               >
                 <button
                   type="button"
                   onClick={() => setResultView('changelog')}
-                  aria-label="查看 Changelog；悬停查看含义"
+                  aria-label="查看 Flink Changelog；悬停查看含义"
                   className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold ${resultView === 'changelog' ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-zinc-100'}`}
                 >
-                  Changelog
+                  Flink Changelog
                   <CircleHelp className="h-3 w-3" aria-hidden="true" />
                 </button>
               </Tooltip>

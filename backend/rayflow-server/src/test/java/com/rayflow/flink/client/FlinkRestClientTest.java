@@ -6,8 +6,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -69,6 +71,37 @@ class FlinkRestClientTest {
                         """, MediaType.APPLICATION_JSON));
 
         assertEquals("java.lang.RuntimeException: preview failed", client.getJobExceptionLog("failed-job"));
+        server.verify();
+    }
+
+    @Test
+    void streamsAndTruncatesJobManagerLog() {
+        FlinkRestClient client = new FlinkRestClient("http://flink:8081");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(client.getRestTemplate()).build();
+        server.expect(once(), requestTo("http://flink:8081/jobmanager/logs/flink-jobmanager.log"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("123456", MediaType.TEXT_PLAIN));
+
+        FlinkRestClient.LogFileContent result = client.getJobManagerLogFile("flink-jobmanager.log", 5);
+
+        assertEquals("12345", result.getContent());
+        assertTrue(result.isTruncated());
+        server.verify();
+    }
+
+    @Test
+    void readsTaskManagerLogWithFlink22ResourceId() {
+        FlinkRestClient client = new FlinkRestClient("http://flink:8081");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(client.getRestTemplate()).build();
+        server.expect(once(), requestTo("http://flink:8081/taskmanagers/localhost:41723-fc3d54/logs/flink-taskexecutor.log"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("task log", MediaType.TEXT_PLAIN));
+
+        FlinkRestClient.LogFileContent result = client.getTaskManagerLogFile(
+                "localhost:41723-fc3d54", "flink-taskexecutor.log", 1024);
+
+        assertEquals("task log", result.getContent());
+        assertFalse(result.isTruncated());
         server.verify();
     }
 }

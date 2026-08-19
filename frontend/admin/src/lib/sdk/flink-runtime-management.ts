@@ -40,6 +40,8 @@ import type {
   DeleteFlinkRuntime405,
   DeleteFlinkRuntime500,
   FlinkRuntimeCheckResponse,
+  FlinkRuntimeLogContentResponse,
+  FlinkRuntimeLogsResponse,
   FlinkRuntimeOverviewResponse,
   FlinkRuntimeRequest,
   FlinkRuntimeResponse,
@@ -47,10 +49,19 @@ import type {
   GetFlinkRuntime404,
   GetFlinkRuntime405,
   GetFlinkRuntime500,
+  GetFlinkRuntimeLogContent400,
+  GetFlinkRuntimeLogContent404,
+  GetFlinkRuntimeLogContent405,
+  GetFlinkRuntimeLogContent500,
+  GetFlinkRuntimeLogContentParams,
   GetFlinkRuntimeOverview400,
   GetFlinkRuntimeOverview404,
   GetFlinkRuntimeOverview405,
   GetFlinkRuntimeOverview500,
+  ListFlinkRuntimeLogs400,
+  ListFlinkRuntimeLogs404,
+  ListFlinkRuntimeLogs405,
+  ListFlinkRuntimeLogs500,
   ListFlinkRuntimes400,
   ListFlinkRuntimes404,
   ListFlinkRuntimes405,
@@ -664,6 +675,221 @@ export function useGetFlinkRuntimeOverview<TData = Awaited<ReturnType<typeof get
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetFlinkRuntimeOverviewQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListFlinkRuntimeLogsUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/runtimes/${id}/logs`
+}
+
+/**
+ * @summary 获取 Session 运行时日志列表
+ */
+export const listFlinkRuntimeLogs = async (id: number, options?: RequestInit): Promise<FlinkRuntimeLogsResponse> => {
+
+  return customFetch<FlinkRuntimeLogsResponse>(getListFlinkRuntimeLogsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFlinkRuntimeLogsQueryKey = (id: number,) => {
+    return [
+    `/api/flink/runtimes/${id}/logs`
+    ] as const;
+    }
+
+
+export const getListFlinkRuntimeLogsQueryOptions = <TData = Awaited<ReturnType<typeof listFlinkRuntimeLogs>>, TError = ListFlinkRuntimeLogs400 | ListFlinkRuntimeLogs404 | ListFlinkRuntimeLogs405 | ListFlinkRuntimeLogs500>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimeLogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFlinkRuntimeLogsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFlinkRuntimeLogs>>> = ({ signal }) => listFlinkRuntimeLogs(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimeLogs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListFlinkRuntimeLogsQueryResult = NonNullable<Awaited<ReturnType<typeof listFlinkRuntimeLogs>>>
+export type ListFlinkRuntimeLogsQueryError = ListFlinkRuntimeLogs400 | ListFlinkRuntimeLogs404 | ListFlinkRuntimeLogs405 | ListFlinkRuntimeLogs500
+
+
+export function useListFlinkRuntimeLogs<TData = Awaited<ReturnType<typeof listFlinkRuntimeLogs>>, TError = ListFlinkRuntimeLogs400 | ListFlinkRuntimeLogs404 | ListFlinkRuntimeLogs405 | ListFlinkRuntimeLogs500>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimeLogs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFlinkRuntimeLogs>>,
+          TError,
+          Awaited<ReturnType<typeof listFlinkRuntimeLogs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListFlinkRuntimeLogs<TData = Awaited<ReturnType<typeof listFlinkRuntimeLogs>>, TError = ListFlinkRuntimeLogs400 | ListFlinkRuntimeLogs404 | ListFlinkRuntimeLogs405 | ListFlinkRuntimeLogs500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimeLogs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFlinkRuntimeLogs>>,
+          TError,
+          Awaited<ReturnType<typeof listFlinkRuntimeLogs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListFlinkRuntimeLogs<TData = Awaited<ReturnType<typeof listFlinkRuntimeLogs>>, TError = ListFlinkRuntimeLogs400 | ListFlinkRuntimeLogs404 | ListFlinkRuntimeLogs405 | ListFlinkRuntimeLogs500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimeLogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 获取 Session 运行时日志列表
+ */
+
+export function useListFlinkRuntimeLogs<TData = Awaited<ReturnType<typeof listFlinkRuntimeLogs>>, TError = ListFlinkRuntimeLogs400 | ListFlinkRuntimeLogs404 | ListFlinkRuntimeLogs405 | ListFlinkRuntimeLogs500>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFlinkRuntimeLogs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListFlinkRuntimeLogsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetFlinkRuntimeLogContentUrl = (id: number,
+    params: GetFlinkRuntimeLogContentParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/flink/runtimes/${id}/logs/content?${stringifiedParams}` : `/api/flink/runtimes/${id}/logs/content`
+}
+
+/**
+ * @summary 读取 Session 运行时日志
+ */
+export const getFlinkRuntimeLogContent = async (id: number,
+    params: GetFlinkRuntimeLogContentParams, options?: RequestInit): Promise<FlinkRuntimeLogContentResponse> => {
+
+  return customFetch<FlinkRuntimeLogContentResponse>(getGetFlinkRuntimeLogContentUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFlinkRuntimeLogContentQueryKey = (id: number,
+    params?: GetFlinkRuntimeLogContentParams,) => {
+    return [
+    `/api/flink/runtimes/${id}/logs/content`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetFlinkRuntimeLogContentQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>, TError = GetFlinkRuntimeLogContent400 | GetFlinkRuntimeLogContent404 | GetFlinkRuntimeLogContent405 | GetFlinkRuntimeLogContent500>(id: number,
+    params: GetFlinkRuntimeLogContentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFlinkRuntimeLogContentQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>> = ({ signal }) => getFlinkRuntimeLogContent(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFlinkRuntimeLogContentQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>>
+export type GetFlinkRuntimeLogContentQueryError = GetFlinkRuntimeLogContent400 | GetFlinkRuntimeLogContent404 | GetFlinkRuntimeLogContent405 | GetFlinkRuntimeLogContent500
+
+
+export function useGetFlinkRuntimeLogContent<TData = Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>, TError = GetFlinkRuntimeLogContent400 | GetFlinkRuntimeLogContent404 | GetFlinkRuntimeLogContent405 | GetFlinkRuntimeLogContent500>(
+ id: number,
+    params: GetFlinkRuntimeLogContentParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>,
+          TError,
+          Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlinkRuntimeLogContent<TData = Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>, TError = GetFlinkRuntimeLogContent400 | GetFlinkRuntimeLogContent404 | GetFlinkRuntimeLogContent405 | GetFlinkRuntimeLogContent500>(
+ id: number,
+    params: GetFlinkRuntimeLogContentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>,
+          TError,
+          Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlinkRuntimeLogContent<TData = Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>, TError = GetFlinkRuntimeLogContent400 | GetFlinkRuntimeLogContent404 | GetFlinkRuntimeLogContent405 | GetFlinkRuntimeLogContent500>(
+ id: number,
+    params: GetFlinkRuntimeLogContentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 读取 Session 运行时日志
+ */
+
+export function useGetFlinkRuntimeLogContent<TData = Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>, TError = GetFlinkRuntimeLogContent400 | GetFlinkRuntimeLogContent404 | GetFlinkRuntimeLogContent405 | GetFlinkRuntimeLogContent500>(
+ id: number,
+    params: GetFlinkRuntimeLogContentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkRuntimeLogContent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFlinkRuntimeLogContentQueryOptions(id,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

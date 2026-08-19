@@ -1113,11 +1113,13 @@ export interface ColumnInfo {
 
 export type FlinkSqlPreviewResponseDataItem = {[key: string]: { [key: string]: unknown }};
 
+export type FlinkSqlPreviewResponseChangeLogItem = {[key: string]: { [key: string]: unknown }};
+
 export interface FlinkSqlPreviewResponse {
   previewType?: string;
   columns?: ColumnInfo[];
   data?: FlinkSqlPreviewResponseDataItem[];
-  changeLog?: FlinkSqlPreviewResponseDataItem[];
+  changeLog?: FlinkSqlPreviewResponseChangeLogItem[];
   eventCount?: number;
   truncated?: boolean;
   message?: string;
@@ -1980,6 +1982,31 @@ export interface FlinkRuntimeOverviewResponse {
   jobsRunning?: number;
   jobsFinished?: number;
   jobsFailed?: number;
+}
+
+export interface FlinkRuntimeLogFileResponse {
+  name?: string;
+  size?: number;
+}
+
+export interface FlinkRuntimeLogProcessResponse {
+  processType?: string;
+  processId?: string;
+  displayName?: string;
+  files?: FlinkRuntimeLogFileResponse[];
+  error?: string;
+}
+
+export interface FlinkRuntimeLogsResponse {
+  processes?: FlinkRuntimeLogProcessResponse[];
+}
+
+export interface FlinkRuntimeLogContentResponse {
+  processType?: string;
+  processId?: string;
+  fileName?: string;
+  content?: string;
+  truncated?: boolean;
 }
 
 export interface PageResponseFlinkJobResponse {
@@ -3011,6 +3038,26 @@ export type CreatePlatformTenant404 = { [key: string]: unknown };
 export type CreatePlatformTenant405 = { [key: string]: unknown };
 
 export type CreatePlatformTenant500 = { [key: string]: unknown };
+
+export type UploadPlatformObjectStorageObjectParams = {
+bucket?: string;
+path: string;
+overwrite?: boolean;
+};
+
+export type UploadPlatformObjectStorageObjectBody = {
+  file: Blob;
+};
+
+export type UploadPlatformObjectStorageObject200 = { [key: string]: unknown };
+
+export type UploadPlatformObjectStorageObject400 = { [key: string]: unknown };
+
+export type UploadPlatformObjectStorageObject404 = { [key: string]: unknown };
+
+export type UploadPlatformObjectStorageObject405 = { [key: string]: unknown };
+
+export type UploadPlatformObjectStorageObject500 = { [key: string]: unknown };
 
 export type ListPaimonCatalogsParams = {
 isPager?: number;
@@ -4113,6 +4160,30 @@ export type GetFlussTopicStats405 = { [key: string]: unknown };
 
 export type GetFlussTopicStats500 = { [key: string]: unknown };
 
+export type GetFlinkSqlPreviewParams = {
+clusterId: number;
+};
+
+export type GetFlinkSqlPreview400 = { [key: string]: unknown };
+
+export type GetFlinkSqlPreview404 = { [key: string]: unknown };
+
+export type GetFlinkSqlPreview405 = { [key: string]: unknown };
+
+export type GetFlinkSqlPreview500 = { [key: string]: unknown };
+
+export type StopFlinkSqlPreviewParams = {
+clusterId: number;
+};
+
+export type StopFlinkSqlPreview400 = { [key: string]: unknown };
+
+export type StopFlinkSqlPreview404 = { [key: string]: unknown };
+
+export type StopFlinkSqlPreview405 = { [key: string]: unknown };
+
+export type StopFlinkSqlPreview500 = { [key: string]: unknown };
+
 export type GetFlinkRuntimeOverview400 = { [key: string]: unknown };
 
 export type GetFlinkRuntimeOverview404 = { [key: string]: unknown };
@@ -4120,6 +4191,28 @@ export type GetFlinkRuntimeOverview404 = { [key: string]: unknown };
 export type GetFlinkRuntimeOverview405 = { [key: string]: unknown };
 
 export type GetFlinkRuntimeOverview500 = { [key: string]: unknown };
+
+export type ListFlinkRuntimeLogs400 = { [key: string]: unknown };
+
+export type ListFlinkRuntimeLogs404 = { [key: string]: unknown };
+
+export type ListFlinkRuntimeLogs405 = { [key: string]: unknown };
+
+export type ListFlinkRuntimeLogs500 = { [key: string]: unknown };
+
+export type GetFlinkRuntimeLogContentParams = {
+processType: string;
+processId?: string;
+fileName: string;
+};
+
+export type GetFlinkRuntimeLogContent400 = { [key: string]: unknown };
+
+export type GetFlinkRuntimeLogContent404 = { [key: string]: unknown };
+
+export type GetFlinkRuntimeLogContent405 = { [key: string]: unknown };
+
+export type GetFlinkRuntimeLogContent500 = { [key: string]: unknown };
 
 export type ListFlinkJobVersions400 = { [key: string]: unknown };
 

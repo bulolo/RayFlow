@@ -15,6 +15,8 @@ import com.rayflow.server.security.SecretCipher;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import com.rayflow.server.model.response.flink.FlinkClusterCheckResponse;
 import com.rayflow.server.model.response.flink.FlinkClusterOverviewResponse;
+import com.rayflow.server.model.response.flink.FlinkRuntimeLogContentResponse;
+import com.rayflow.server.model.response.flink.FlinkRuntimeLogsResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.flink.client.FlinkRestClient;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
@@ -24,6 +26,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Map;
 
 /**
@@ -35,6 +39,7 @@ import java.util.Map;
 public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCluster> {
     private static final String SCOPE_PLATFORM = "PLATFORM";
     private static final String SCOPE_TENANT = "TENANT";
+    private static final int MAX_LOG_CONTENT_BYTES = 10 * 1024 * 1024;
 
     private final TenantAccessService tenantAccessService;
     private final SecretCipher secretCipher;
@@ -319,6 +324,124 @@ public class FlinkClusterService extends ServiceImpl<FlinkClusterMapper, FlinkCl
             log.warn("Failed to fetch Flink overview: id={}, error={}", id, e.getMessage());
             throw new BusinessException(ResultCode.INTERNAL_ERROR.getCode(), "无法连接到 Flink 集群 REST API: " + e.getMessage());
         }
+    }
+
+    public FlinkRuntimeLogsResponse getRuntimeLogs(Long id) {
+        FlinkCluster cluster = requireSessionRuntime(id);
+        FlinkRestClient client = restClient(cluster);
+        try {
+            List<FlinkRuntimeLogsResponse.ProcessLog> processes = new ArrayList<>();
+            processes.add(FlinkRuntimeLogsResponse.ProcessLog.builder()
+                    .processType("JOB_MANAGER")
+                    .processId("jobmanager")
+                    .displayName("JobManager")
+                    .files(readLogFiles(client.getJobManagerLogs()))
+                    .build());
+            Object rawTaskManagers = client.getTaskManagers().get("taskmanagers");
+            if (rawTaskManagers instanceof List<?> taskManagers) {
+                for (Object item : taskManagers) {
+                    if (!(item instanceof Map<?, ?> taskManager)) continue;
+                    String taskManagerId = String.valueOf(taskManager.get("id"));
+                    if (!StringUtils.hasText(taskManagerId) || "null".equals(taskManagerId)) continue;
+                    try {
+                        processes.add(FlinkRuntimeLogsResponse.ProcessLog.builder()
+                                .processType("TASK_MANAGER")
+                                .processId(taskManagerId)
+                                .displayName("TaskManager · " + taskManagerId)
+                                .files(readLogFiles(client.getTaskManagerLogs(taskManagerId)))
+                                .build());
+                    } catch (Exception e) {
+                        log.warn("Failed to list TaskManager logs: clusterId={}, taskManagerId={}, error={}", id, taskManagerId, e.getMessage());
+                        processes.add(FlinkRuntimeLogsResponse.ProcessLog.builder()
+                                .processType("TASK_MANAGER")
+                                .processId(taskManagerId)
+                                .displayName("TaskManager · " + taskManagerId)
+                                .files(List.of())
+                                .error("该 TaskManager 日志暂不可用")
+                                .build());
+                    }
+                }
+            }
+            return FlinkRuntimeLogsResponse.builder().processes(processes).build();
+        } catch (Exception e) {
+            log.warn("Failed to list Flink runtime logs: id={}, error={}", id, e.getMessage());
+            throw new BusinessException(ResultCode.INTERNAL_ERROR.getCode(), "读取 Flink 运行日志列表失败: " + e.getMessage());
+        }
+    }
+
+    public FlinkRuntimeLogContentResponse getRuntimeLogContent(
+            Long id, String processType, String processId, String fileName) {
+        FlinkCluster cluster = requireSessionRuntime(id);
+        String normalizedType = processType == null ? "" : processType.trim().toUpperCase();
+        if (!List.of("JOB_MANAGER", "TASK_MANAGER").contains(normalizedType)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "未知的 Flink 进程类型");
+        }
+        if (!StringUtils.hasText(fileName) || fileName.contains("/") || fileName.contains("\\") || fileName.contains("..")) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "日志文件名不合法");
+        }
+        FlinkRestClient client = restClient(cluster);
+        try {
+            Map<String, Object> availableLogs;
+            if ("JOB_MANAGER".equals(normalizedType)) {
+                availableLogs = client.getJobManagerLogs();
+                processId = "jobmanager";
+            } else {
+                if (!StringUtils.hasText(processId)) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "TaskManager ID 不能为空");
+                }
+                availableLogs = client.getTaskManagerLogs(processId);
+            }
+            boolean exists = readLogFiles(availableLogs).stream().anyMatch(file -> fileName.equals(file.getName()));
+            if (!exists) {
+                throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "Flink 日志文件不存在");
+            }
+            FlinkRestClient.LogFileContent logContent = "JOB_MANAGER".equals(normalizedType)
+                    ? client.getJobManagerLogFile(fileName, MAX_LOG_CONTENT_BYTES)
+                    : client.getTaskManagerLogFile(processId, fileName, MAX_LOG_CONTENT_BYTES);
+            return FlinkRuntimeLogContentResponse.builder()
+                    .processType(normalizedType)
+                    .processId(processId)
+                    .fileName(fileName)
+                    .content(logContent == null ? "" : logContent.getContent())
+                    .truncated(logContent != null && logContent.isTruncated())
+                    .build();
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("Failed to read Flink runtime log: id={}, process={}, file={}, error={}", id, processId, fileName, e.getMessage());
+            throw new BusinessException(ResultCode.INTERNAL_ERROR.getCode(), "读取 Flink 运行日志失败: " + e.getMessage());
+        }
+    }
+
+    private FlinkCluster requireSessionRuntime(Long id) {
+        FlinkCluster cluster = getRequired(id);
+        if (!"session".equalsIgnoreCase(cluster.getDeploymentMode())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "运行时日志仅支持具有固定 REST 地址的 Session 集群");
+        }
+        if (!StringUtils.hasText(cluster.getAddress())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "运行时 REST 地址为空");
+        }
+        return cluster;
+    }
+
+    private FlinkRestClient restClient(FlinkCluster cluster) {
+        return new FlinkRestClient(cluster.getAddress(), flinkProperties.restConnectTimeoutMs(), flinkProperties.restReadTimeoutMs());
+    }
+
+    private List<FlinkRuntimeLogsResponse.LogFile> readLogFiles(Map<String, Object> response) {
+        List<FlinkRuntimeLogsResponse.LogFile> files = new ArrayList<>();
+        Object rawLogs = response == null ? null : response.get("logs");
+        if (!(rawLogs instanceof List<?> logs)) return files;
+        for (Object item : logs) {
+            if (!(item instanceof Map<?, ?> logFile)) continue;
+            Object rawName = logFile.get("name");
+            if (rawName == null || !StringUtils.hasText(rawName.toString())) continue;
+            Object rawSize = logFile.get("size");
+            Long size = rawSize instanceof Number number ? number.longValue() : null;
+            files.add(FlinkRuntimeLogsResponse.LogFile.builder().name(rawName.toString()).size(size).build());
+        }
+        files.sort(Comparator.comparing(FlinkRuntimeLogsResponse.LogFile::getName));
+        return files;
     }
 
     private Integer asInteger(Object obj) {

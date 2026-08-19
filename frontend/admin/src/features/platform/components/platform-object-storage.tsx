@@ -13,7 +13,7 @@ import {
   useDeletePlatformObjectStorageObject,
   useListPlatformObjectStorageBuckets,
   useListPlatformObjectStorageObjects,
-  uploadPlatformObjectStorageFile,
+  uploadPlatformObjectStorageObject,
 } from '@/shared/api';
 import { formatBytes, formatDateTime } from '@/shared/domain/resource-format';
 import { getErrorMessage } from '@/lib/error-message';
@@ -170,12 +170,10 @@ export function PlatformObjectStorage() {
     if (!selectedBucket || !pendingUpload) return;
     setUploading(true);
     try {
-      await uploadPlatformObjectStorageFile({
-        bucket: selectedBucket,
-        path: pendingUpload.path,
-        file: pendingUpload.file,
-        overwrite: pendingUpload.overwrite,
-      });
+      await uploadPlatformObjectStorageObject(
+        { bucket: selectedBucket, path: pendingUpload.path, overwrite: pendingUpload.overwrite },
+        { file: pendingUpload.file },
+      );
       toast.success(pendingUpload.overwrite
         ? `对象「${pendingUpload.file.name}」已替换`
         : `对象「${pendingUpload.file.name}」已上传`);

@@ -7,6 +7,8 @@ import com.rayflow.server.model.request.flink.FlinkClusterRequest;
 import com.rayflow.server.model.response.flink.FlinkClusterCheckResponse;
 import com.rayflow.server.model.response.flink.FlinkClusterOverviewResponse;
 import com.rayflow.server.model.response.flink.FlinkClusterResponse;
+import com.rayflow.server.model.response.flink.FlinkRuntimeLogContentResponse;
+import com.rayflow.server.model.response.flink.FlinkRuntimeLogsResponse;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
@@ -86,6 +88,24 @@ public class ClusterController {
     @GetMapping("/{id}/overview")
     public R<FlinkClusterOverviewResponse> getOverview(@PathVariable Long id) {
         return R.ok(clusterService.getClusterOverview(id));
+    }
+
+    @Operation(summary = "获取 Session 运行时日志列表", operationId = "listFlinkRuntimeLogs")
+    @GetMapping("/{id}/logs")
+    @RequireTenantAdmin
+    public R<FlinkRuntimeLogsResponse> logs(@PathVariable Long id) {
+        return R.ok(clusterService.getRuntimeLogs(id));
+    }
+
+    @Operation(summary = "读取 Session 运行时日志", operationId = "getFlinkRuntimeLogContent")
+    @GetMapping("/{id}/logs/content")
+    @RequireTenantAdmin
+    public R<FlinkRuntimeLogContentResponse> logContent(
+            @PathVariable Long id,
+            @RequestParam String processType,
+            @RequestParam(required = false) String processId,
+            @RequestParam String fileName) {
+        return R.ok(clusterService.getRuntimeLogContent(id, processType, processId, fileName));
     }
 
     @Operation(summary = "删除运行时", operationId = "deleteFlinkRuntime")

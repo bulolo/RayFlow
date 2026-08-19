@@ -52,7 +52,14 @@ import type {
   PreviewPlatformObjectStorageObject404,
   PreviewPlatformObjectStorageObject405,
   PreviewPlatformObjectStorageObject500,
-  PreviewPlatformObjectStorageObjectParams
+  PreviewPlatformObjectStorageObjectParams,
+  UploadPlatformObjectStorageObject200,
+  UploadPlatformObjectStorageObject400,
+  UploadPlatformObjectStorageObject404,
+  UploadPlatformObjectStorageObject405,
+  UploadPlatformObjectStorageObject500,
+  UploadPlatformObjectStorageObjectBody,
+  UploadPlatformObjectStorageObjectParams
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
@@ -78,7 +85,89 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getListPlatformObjectStorageObjectsUrl = (params?: ListPlatformObjectStorageObjectsParams,) => {
+export const getUploadPlatformObjectStorageObjectUrl = (params: UploadPlatformObjectStorageObjectParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/platform/object-storage/objects:upload?${stringifiedParams}` : `/api/platform/object-storage/objects:upload`
+}
+
+/**
+ * @summary 上传或替换平台对象存储文件
+ */
+export const uploadPlatformObjectStorageObject = async (params: UploadPlatformObjectStorageObjectParams,
+    uploadPlatformObjectStorageObjectBody?: UploadPlatformObjectStorageObjectBody, options?: RequestInit): Promise<UploadPlatformObjectStorageObject200> => {
+    const formData = new FormData();
+if(uploadPlatformObjectStorageObjectBody?.file !== undefined) {
+ formData.append(`file`, uploadPlatformObjectStorageObjectBody.file);
+ }
+
+  return customFetch<UploadPlatformObjectStorageObject200>(getUploadPlatformObjectStorageObjectUrl(params),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getUploadPlatformObjectStorageObjectMutationOptions = <TError = UploadPlatformObjectStorageObject400 | UploadPlatformObjectStorageObject404 | UploadPlatformObjectStorageObject405 | UploadPlatformObjectStorageObject500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadPlatformObjectStorageObject>>, TError,{params: UploadPlatformObjectStorageObjectParams;data?: UploadPlatformObjectStorageObjectBody}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadPlatformObjectStorageObject>>, TError,{params: UploadPlatformObjectStorageObjectParams;data?: UploadPlatformObjectStorageObjectBody}, TContext> => {
+
+const mutationKey = ['uploadPlatformObjectStorageObject'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadPlatformObjectStorageObject>>, {params: UploadPlatformObjectStorageObjectParams;data?: UploadPlatformObjectStorageObjectBody}> = (props) => {
+          const {params,data} = props ?? {};
+
+          return  uploadPlatformObjectStorageObject(params,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadPlatformObjectStorageObjectMutationResult = NonNullable<Awaited<ReturnType<typeof uploadPlatformObjectStorageObject>>>
+    export type UploadPlatformObjectStorageObjectMutationBody = UploadPlatformObjectStorageObjectBody | undefined
+    export type UploadPlatformObjectStorageObjectMutationError = UploadPlatformObjectStorageObject400 | UploadPlatformObjectStorageObject404 | UploadPlatformObjectStorageObject405 | UploadPlatformObjectStorageObject500
+
+    /**
+ * @summary 上传或替换平台对象存储文件
+ */
+export const useUploadPlatformObjectStorageObject = <TError = UploadPlatformObjectStorageObject400 | UploadPlatformObjectStorageObject404 | UploadPlatformObjectStorageObject405 | UploadPlatformObjectStorageObject500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadPlatformObjectStorageObject>>, TError,{params: UploadPlatformObjectStorageObjectParams;data?: UploadPlatformObjectStorageObjectBody}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadPlatformObjectStorageObject>>,
+        TError,
+        {params: UploadPlatformObjectStorageObjectParams;data?: UploadPlatformObjectStorageObjectBody},
+        TContext
+      > => {
+      return useMutation(getUploadPlatformObjectStorageObjectMutationOptions(options), queryClient);
+    }
+    export const getListPlatformObjectStorageObjectsUrl = (params?: ListPlatformObjectStorageObjectsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {

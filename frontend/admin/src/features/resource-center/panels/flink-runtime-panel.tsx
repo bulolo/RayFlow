@@ -1,13 +1,16 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { yaml } from '@codemirror/lang-yaml';
 import { EditorView } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
-import { Activity, ExternalLink, Pencil, Search, Trash2, Waypoints } from 'lucide-react';
+import { Activity, ExternalLink, FileText, Pencil, RefreshCw, Search, Trash2, Waypoints } from 'lucide-react';
 import {
   type FlinkRuntimeRequest,
   type FlinkRuntimeResponse,
+  type FlinkRuntimeLogProcessResponse,
+  getFlinkRuntimeLogContent,
+  listFlinkRuntimeLogs,
   useCheckFlinkRuntime,
   useCreateFlinkRuntime,
   useDeleteFlinkRuntime,
@@ -55,6 +58,10 @@ function runtimeDeploymentLabel(runtime: FlinkRuntimeResponse) {
     return 'Application (Operator)';
   }
   return runtime.deploymentMode ?? '-';
+}
+
+function supportsRuntimeLogs(runtime: FlinkRuntimeResponse) {
+  return runtime.deploymentMode === 'session' && Boolean(runtime.address) && runtime.status === 'RUNNING';
 }
 
 const yamlEditorTheme = EditorView.theme({
@@ -233,6 +240,7 @@ function FlinkRuntimeContent({
   const [createOpen, setCreateOpen] = useState(false);
   const [editingRuntime, setEditingRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [pendingDeleteRuntime, setPendingDeleteRuntime] = useState<FlinkRuntimeResponse | null>(null);
+  const [logRuntime, setLogRuntime] = useState<FlinkRuntimeResponse | null>(null);
   const [form, setForm] = useState<FlinkRuntimeRequest>(emptyFlinkRuntimeForm);
   const filteredRuntimes = useMemo(() => {
     const normalizedKeyword = keyword.trim().toLowerCase();
@@ -319,7 +327,7 @@ function FlinkRuntimeContent({
         </div>
         <div className="overflow-hidden">
           <div className="w-full">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_10rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_12rem] items-center gap-4 border-b border-border-subtle bg-slate-50/70 px-5 py-2 text-xs font-semibold text-slate-500">
               <span>名称</span>
               <span>类型</span>
               <span>模式</span>
@@ -337,7 +345,7 @@ function FlinkRuntimeContent({
                     key={runtime.id}
                     onClick={() => setSelectedId(runtime.id ?? null)}
                     className={cn(
-                      'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_10rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-left text-sm transition-colors',
+                      'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)_12rem] items-center gap-4 border-b border-border-subtle px-5 py-3 last:border-b-0 text-left text-sm transition-colors',
                       selected ? 'bg-primary/5' : 'hover:bg-slate-50',
                     )}
                   >
@@ -352,7 +360,19 @@ function FlinkRuntimeContent({
                     <span className="min-w-0 break-words text-slate-600">{runtime.flinkVersion ?? '-'}</span>
                     <span className="text-right"><ConnectionStatusBadge status={connectionStatusLabel(runtime.status)} /></span>
                     <span className="flex justify-end gap-2">
-                      {runtime.clusterType === 'standalone' && runtime.status === 'RUNNING' ? (
+                      {supportsRuntimeLogs(runtime) ? (
+                        <ResourceActionButton
+                          disabled={!canManage}
+                          label="查看运行日志"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setLogRuntime(runtime);
+                          }}
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                        </ResourceActionButton>
+                      ) : null}
+                      {supportsRuntimeLogs(runtime) ? (
                         <Tooltip content="打开 Flink UI">
                           <Button size="icon" className="h-7 w-7" aria-label="打开 Flink UI" asChild>
                             <a
@@ -459,7 +479,213 @@ function FlinkRuntimeContent({
         title="删除 Flink 运行时"
         tone="danger"
       />
+      <FlinkRuntimeLogsModal runtime={logRuntime} onOpenChange={(open) => {
+        if (!open) setLogRuntime(null);
+      }} />
     </div>
+  );
+}
+
+function formatLogSize(size?: number) {
+  if (size === undefined || size === null) return '';
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function compactLogFileName(name?: string) {
+  if (!name) return '-';
+  if (name.length <= 64) return name;
+  return `${name.slice(0, 34)}…${name.slice(-25)}`;
+}
+
+function preferredLogFile(process: FlinkRuntimeLogProcessResponse) {
+  const processHint = process.processType === 'JOB_MANAGER' ? 'standalonesession' : 'taskexecutor';
+  const files = process.files ?? [];
+  return files.find((file) => file.name?.includes(processHint) && file.name.endsWith('.log'))
+    ?? files.find((file) => file.name?.endsWith('.log'))
+    ?? files[0];
+}
+
+function FlinkRuntimeLogsModal({
+  runtime,
+  onOpenChange,
+}: {
+  runtime: FlinkRuntimeResponse | null;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [processes, setProcesses] = useState<FlinkRuntimeLogProcessResponse[]>([]);
+  const [processKey, setProcessKey] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [content, setContent] = useState('');
+  const [truncated, setTruncated] = useState(false);
+  const [query, setQuery] = useState('');
+  const [loadingList, setLoadingList] = useState(false);
+  const [loadingContent, setLoadingContent] = useState(false);
+  const listRequestId = useRef(0);
+  const contentRequestId = useRef(0);
+
+  const selectedProcess = processes.find((process) => `${process.processType}:${process.processId}` === processKey);
+  const matchCount = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return 0;
+    return content.toLowerCase().split(needle).length - 1;
+  }, [content, query]);
+  const visibleContent = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return content;
+    return content
+      .split('\n')
+      .map((line, index) => ({ line, lineNumber: index + 1 }))
+      .filter(({ line }) => line.toLowerCase().includes(needle))
+      .map(({ line, lineNumber }) => `${lineNumber}: ${line}`)
+      .join('\n');
+  }, [content, query]);
+
+  const loadList = useCallback(async () => {
+    if (!runtime?.id) return;
+    const requestId = ++listRequestId.current;
+    setLoadingList(true);
+    try {
+      const result = await listFlinkRuntimeLogs(runtime.id);
+      if (requestId !== listRequestId.current) return;
+      const nextProcesses = result.processes ?? [];
+      setProcesses(nextProcesses);
+      const firstProcess = nextProcesses[0];
+      if (!firstProcess) {
+        setProcessKey('');
+        setFileName('');
+        setContent('');
+        return;
+      }
+      const currentProcess = nextProcesses.find((process) => `${process.processType}:${process.processId}` === processKey) ?? firstProcess;
+      setProcessKey(`${currentProcess.processType}:${currentProcess.processId}`);
+      const nextFile = currentProcess.files?.find((file) => file.name === fileName)
+        ?? preferredLogFile(currentProcess);
+      setFileName(nextFile?.name ?? '');
+    } catch (error) {
+      if (requestId !== listRequestId.current) return;
+      toast.error(getErrorMessage(error, '读取 Flink 运行日志列表失败'));
+    } finally {
+      if (requestId === listRequestId.current) setLoadingList(false);
+    }
+  }, [fileName, processKey, runtime]);
+
+  useEffect(() => {
+    if (!runtime?.id) return;
+    listRequestId.current += 1;
+    contentRequestId.current += 1;
+    // Reset modal-local state before loading the newly selected runtime.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setProcesses([]);
+    setProcessKey('');
+    setFileName('');
+    setContent('');
+    setQuery('');
+    void loadList();
+    // Opening another runtime is the only automatic refresh trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runtime?.id]);
+
+  const loadContent = useCallback(async () => {
+    if (!runtime?.id || !selectedProcess || !fileName) return;
+    const requestId = ++contentRequestId.current;
+    setLoadingContent(true);
+    try {
+      const result = await getFlinkRuntimeLogContent(
+        runtime.id,
+        {
+          processType: selectedProcess.processType ?? '',
+          processId: selectedProcess.processId,
+          fileName,
+        },
+      );
+      if (requestId !== contentRequestId.current) return;
+      setContent(result.content ?? '');
+      setTruncated(Boolean(result.truncated));
+    } catch (error) {
+      if (requestId !== contentRequestId.current) return;
+      setContent('');
+      toast.error(getErrorMessage(error, '读取 Flink 运行日志失败'));
+    } finally {
+      if (requestId === contentRequestId.current) setLoadingContent(false);
+    }
+  }, [fileName, runtime, selectedProcess]);
+
+  useEffect(() => {
+    // Loading state is intentionally owned by the async request started here.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadContent();
+  }, [loadContent]);
+
+  function selectProcess(value: string) {
+    setProcessKey(value);
+    const process = processes.find((item) => `${item.processType}:${item.processId}` === value);
+    const nextFile = process ? preferredLogFile(process) : undefined;
+    setFileName(nextFile?.name ?? '');
+  }
+
+  return (
+    <Modal
+      open={Boolean(runtime)}
+      onOpenChange={onOpenChange}
+      size="fullscreen"
+      showSubmit={false}
+      cancelLabel="关闭"
+      title={`运行日志 · ${runtime?.clusterName ?? ''}`}
+      description="直接读取 Session 集群 Flink REST 提供的 JobManager / TaskManager 日志文件。"
+    >
+      <div className="flex h-full min-h-[65vh] flex-col gap-3">
+        <div className="grid gap-3">
+          <div className="grid gap-3 md:grid-cols-[minmax(16rem,0.8fr)_minmax(20rem,1.2fr)]">
+            <label className="grid min-w-0 gap-1 text-xs font-bold text-slate-600">
+              进程
+              <select className="h-9 min-w-0 rounded-lg border border-border bg-white px-3 text-sm font-medium" value={processKey} onChange={(event) => selectProcess(event.target.value)}>
+                {processes.map((process) => (
+                  <option key={`${process.processType}:${process.processId}`} value={`${process.processType}:${process.processId}`}>{process.displayName}</option>
+                ))}
+              </select>
+            </label>
+            <label className="grid min-w-0 gap-1 text-xs font-bold text-slate-600">
+              日志文件
+              <select
+                className="h-9 w-full min-w-0 max-w-full truncate rounded-lg border border-border bg-white px-3 text-sm font-medium"
+                title={fileName}
+                value={fileName}
+                onChange={(event) => setFileName(event.target.value)}
+              >
+                {(selectedProcess?.files ?? []).map((file) => (
+                  <option key={file.name} value={file.name} title={file.name}>
+                    {compactLogFileName(file.name)}{file.size !== undefined ? ` · ${formatLogSize(file.size)}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-64 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索日志内容" />
+            </div>
+            {['Classpath:', 'ERROR', 'Exception'].map((keyword) => (
+              <Button key={keyword} size="sm" className="h-9" onClick={() => setQuery(keyword)}>{keyword}</Button>
+            ))}
+            <Button size="sm" className="h-9" disabled={loadingList || loadingContent} onClick={() => void loadList()}>
+              <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', (loadingList || loadingContent) && 'animate-spin')} />刷新
+            </Button>
+          </div>
+        </div>
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <span className={selectedProcess?.error ? 'font-bold text-amber-700' : undefined}>
+            {selectedProcess?.error ?? (query.trim() ? `匹配 ${matchCount} 处，当前显示匹配行及原始行号` : '选择日志文件后显示完整内容')}
+          </span>
+          {truncated ? <span className="font-bold text-amber-700">日志超过 10 MB，页面仅显示前 10 MB</span> : null}
+        </div>
+        <pre className="min-h-0 flex-1 overflow-auto rounded-lg bg-slate-950 p-4 font-mono text-xs leading-5 text-slate-100 selection:bg-amber-400/40">
+          {loadingList || loadingContent ? '正在读取日志…' : visibleContent || (query.trim() ? '没有匹配的日志内容' : '暂无日志内容')}
+        </pre>
+      </div>
+    </Modal>
   );
 }
 

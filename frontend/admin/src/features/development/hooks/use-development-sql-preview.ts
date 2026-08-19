@@ -138,7 +138,7 @@ export function useDevelopmentSqlPreview({
     for (const [key, session] of sessionStore.entries()) {
       nextGeneration(key);
       const preview = session.activePreview;
-      if (preview) void stopFlinkSqlPreview(preview.clusterId, preview.jobId).catch(() => undefined);
+      if (preview) void stopFlinkSqlPreview(preview.jobId, { clusterId: preview.clusterId }).catch(() => undefined);
     }
     sessionStore.clear();
   }, [nextGeneration, sessionStore]);
@@ -151,7 +151,7 @@ export function useDevelopmentSqlPreview({
       if (pollingRef.current) return;
       pollingRef.current = true;
       try {
-        const result = await getFlinkSqlPreview(activePreview.clusterId, activePreview.jobId);
+        const result = await getFlinkSqlPreview(activePreview.jobId, { clusterId: activePreview.clusterId });
         if (disposed) return;
         const terminal = ['FINISHED', 'FAILED', 'CANCELED', 'SUSPENDED'].includes(result.status ?? '');
         updateSession(pollingContext, {
@@ -196,7 +196,7 @@ export function useDevelopmentSqlPreview({
     }
     if (previous) {
       try {
-        await stopFlinkSqlPreview(previous.clusterId, previous.jobId);
+        await stopFlinkSqlPreview(previous.jobId, { clusterId: previous.clusterId });
       } catch (error) {
         toast.error(getErrorMessage(error, '旧调试预览停止失败，已取消新预览提交'));
         return;
@@ -218,7 +218,7 @@ export function useDevelopmentSqlPreview({
       });
       if (requestGenerationsRef.current.get(requestContext) !== generation) {
         if (res?.jobId && res.status === 'RUNNING') {
-          await stopFlinkSqlPreview(draft.clusterId, res.jobId).catch(() => undefined);
+          await stopFlinkSqlPreview(res.jobId, { clusterId: draft.clusterId }).catch(() => undefined);
         }
         return;
       }
@@ -242,7 +242,7 @@ export function useDevelopmentSqlPreview({
     const preview = sessionFor(key).activePreview;
     if (!preview) return true;
     try {
-      const result = await stopFlinkSqlPreview(preview.clusterId, preview.jobId);
+      const result = await stopFlinkSqlPreview(preview.jobId, { clusterId: preview.clusterId });
       updateSession(key, {
         previewData: showResult ? toPreviewData(result as unknown as PreviewResponseLike) : null,
         activePreview: null,

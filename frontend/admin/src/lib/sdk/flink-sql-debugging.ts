@@ -6,13 +6,22 @@
  * OpenAPI spec version: 1.1.5
  */
 import {
-  useMutation
+  useMutation,
+  useQuery
 } from '@tanstack/react-query';
 import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
   MutationFunction,
   QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
   UseMutationOptions,
-  UseMutationResult
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
@@ -24,6 +33,16 @@ import type {
   FlinkSqlPreviewResponse,
   FlinkSqlValidateRequest,
   FlinkSqlValidateResponse,
+  GetFlinkSqlPreview400,
+  GetFlinkSqlPreview404,
+  GetFlinkSqlPreview405,
+  GetFlinkSqlPreview500,
+  GetFlinkSqlPreviewParams,
+  StopFlinkSqlPreview400,
+  StopFlinkSqlPreview404,
+  StopFlinkSqlPreview405,
+  StopFlinkSqlPreview500,
+  StopFlinkSqlPreviewParams,
   ValidateFlinkSql400,
   ValidateFlinkSql404,
   ValidateFlinkSql405,
@@ -37,6 +56,21 @@ import { customFetch } from '../../shared/api/client';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    });
+  }
+  return result;
+};
 
 export const getValidateFlinkSqlUrl = () => {
 
@@ -177,4 +211,198 @@ export const useExecuteFlinkSqlPreview = <TError = ExecuteFlinkSqlPreview400 | E
         TContext
       > => {
       return useMutation(getExecuteFlinkSqlPreviewMutationOptions(options), queryClient);
+    }
+    export const getGetFlinkSqlPreviewUrl = (jobId: string,
+    params: GetFlinkSqlPreviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/flink/sql:preview/${jobId}?${stringifiedParams}` : `/api/flink/sql:preview/${jobId}`
+}
+
+/**
+ * @summary 读取运行中的 SQL 调试结果
+ */
+export const getFlinkSqlPreview = async (jobId: string,
+    params: GetFlinkSqlPreviewParams, options?: RequestInit): Promise<FlinkSqlPreviewResponse> => {
+
+  return customFetch<FlinkSqlPreviewResponse>(getGetFlinkSqlPreviewUrl(jobId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFlinkSqlPreviewQueryKey = (jobId: string,
+    params?: GetFlinkSqlPreviewParams,) => {
+    return [
+    `/api/flink/sql:preview/${jobId}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetFlinkSqlPreviewQueryOptions = <TData = Awaited<ReturnType<typeof getFlinkSqlPreview>>, TError = GetFlinkSqlPreview400 | GetFlinkSqlPreview404 | GetFlinkSqlPreview405 | GetFlinkSqlPreview500>(jobId: string,
+    params: GetFlinkSqlPreviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkSqlPreview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFlinkSqlPreviewQueryKey(jobId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFlinkSqlPreview>>> = ({ signal }) => getFlinkSqlPreview(jobId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFlinkSqlPreview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFlinkSqlPreviewQueryResult = NonNullable<Awaited<ReturnType<typeof getFlinkSqlPreview>>>
+export type GetFlinkSqlPreviewQueryError = GetFlinkSqlPreview400 | GetFlinkSqlPreview404 | GetFlinkSqlPreview405 | GetFlinkSqlPreview500
+
+
+export function useGetFlinkSqlPreview<TData = Awaited<ReturnType<typeof getFlinkSqlPreview>>, TError = GetFlinkSqlPreview400 | GetFlinkSqlPreview404 | GetFlinkSqlPreview405 | GetFlinkSqlPreview500>(
+ jobId: string,
+    params: GetFlinkSqlPreviewParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkSqlPreview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlinkSqlPreview>>,
+          TError,
+          Awaited<ReturnType<typeof getFlinkSqlPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlinkSqlPreview<TData = Awaited<ReturnType<typeof getFlinkSqlPreview>>, TError = GetFlinkSqlPreview400 | GetFlinkSqlPreview404 | GetFlinkSqlPreview405 | GetFlinkSqlPreview500>(
+ jobId: string,
+    params: GetFlinkSqlPreviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkSqlPreview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFlinkSqlPreview>>,
+          TError,
+          Awaited<ReturnType<typeof getFlinkSqlPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFlinkSqlPreview<TData = Awaited<ReturnType<typeof getFlinkSqlPreview>>, TError = GetFlinkSqlPreview400 | GetFlinkSqlPreview404 | GetFlinkSqlPreview405 | GetFlinkSqlPreview500>(
+ jobId: string,
+    params: GetFlinkSqlPreviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkSqlPreview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 读取运行中的 SQL 调试结果
+ */
+
+export function useGetFlinkSqlPreview<TData = Awaited<ReturnType<typeof getFlinkSqlPreview>>, TError = GetFlinkSqlPreview400 | GetFlinkSqlPreview404 | GetFlinkSqlPreview405 | GetFlinkSqlPreview500>(
+ jobId: string,
+    params: GetFlinkSqlPreviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFlinkSqlPreview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFlinkSqlPreviewQueryOptions(jobId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getStopFlinkSqlPreviewUrl = (jobId: string,
+    params: StopFlinkSqlPreviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/flink/sql:preview/${jobId}?${stringifiedParams}` : `/api/flink/sql:preview/${jobId}`
+}
+
+/**
+ * @summary 停止 SQL 调试作业
+ */
+export const stopFlinkSqlPreview = async (jobId: string,
+    params: StopFlinkSqlPreviewParams, options?: RequestInit): Promise<FlinkSqlPreviewResponse> => {
+
+  return customFetch<FlinkSqlPreviewResponse>(getStopFlinkSqlPreviewUrl(jobId,params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getStopFlinkSqlPreviewMutationOptions = <TError = StopFlinkSqlPreview400 | StopFlinkSqlPreview404 | StopFlinkSqlPreview405 | StopFlinkSqlPreview500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopFlinkSqlPreview>>, TError,{jobId: string;params: StopFlinkSqlPreviewParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof stopFlinkSqlPreview>>, TError,{jobId: string;params: StopFlinkSqlPreviewParams}, TContext> => {
+
+const mutationKey = ['stopFlinkSqlPreview'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof stopFlinkSqlPreview>>, {jobId: string;params: StopFlinkSqlPreviewParams}> = (props) => {
+          const {jobId,params} = props ?? {};
+
+          return  stopFlinkSqlPreview(jobId,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StopFlinkSqlPreviewMutationResult = NonNullable<Awaited<ReturnType<typeof stopFlinkSqlPreview>>>
+
+    export type StopFlinkSqlPreviewMutationError = StopFlinkSqlPreview400 | StopFlinkSqlPreview404 | StopFlinkSqlPreview405 | StopFlinkSqlPreview500
+
+    /**
+ * @summary 停止 SQL 调试作业
+ */
+export const useStopFlinkSqlPreview = <TError = StopFlinkSqlPreview400 | StopFlinkSqlPreview404 | StopFlinkSqlPreview405 | StopFlinkSqlPreview500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopFlinkSqlPreview>>, TError,{jobId: string;params: StopFlinkSqlPreviewParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof stopFlinkSqlPreview>>,
+        TError,
+        {jobId: string;params: StopFlinkSqlPreviewParams},
+        TContext
+      > => {
+      return useMutation(getStopFlinkSqlPreviewMutationOptions(options), queryClient);
     }
