@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { CircleHelp } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
 import type { PreviewData } from '@/features/development/components/job-editor-types';
 
@@ -172,13 +173,26 @@ export function PreviewPanel({
               >
                 {appendOnly ? '最新 50 条' : '当前结果'}
               </button>
-              <button
-                type="button"
-                onClick={() => setResultView('changelog')}
-                className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${resultView === 'changelog' ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-zinc-100'}`}
+              <Tooltip
+                side="bottom"
+                tooltipClassName="max-w-sm whitespace-normal text-left leading-5"
+                content={(
+                  <span>
+                    Preview Sink 收到的 Flink RowKind（+I / -U / +U / -D）。仅查询 Paimon <code>$audit_log</code> 时，
+                    此处通常为 +I；Paimon 原始操作类型请查看结果自带的 <code>rowkind</code> 列。
+                  </span>
+                )}
               >
-                Changelog
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setResultView('changelog')}
+                  aria-label="查看 Changelog；悬停查看含义"
+                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold ${resultView === 'changelog' ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-zinc-100'}`}
+                >
+                  Changelog
+                  <CircleHelp className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </Tooltip>
               {data?.previewType === 'SINK_TABLE' ? (
                 <span className="inline-flex items-center rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">
                   INSERT 预览
