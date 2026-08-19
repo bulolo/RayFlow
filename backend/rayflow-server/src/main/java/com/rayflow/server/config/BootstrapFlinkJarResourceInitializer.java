@@ -7,6 +7,7 @@ import com.rayflow.server.model.enums.FlinkJarLoadTarget;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.service.FlinkJarResourceService;
 import io.minio.BucketExistsArgs;
+import io.minio.GetObjectArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
@@ -107,18 +108,19 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
                 .last("LIMIT 1")
                 .one();
         String storageUri = "s3://" + artifactProperties.s3().bucket() + "/" + spec.objectKey();
+        boolean existingObject = objectExists(client, spec.objectKey());
         if (resource != null
                 && ResourceStatus.ACTIVE.value().equals(resource.getStatus())
                 && storageUri.equals(resource.getStorageUri())
                 && BuiltinResourceNames.FLINK_LINE.equals(resource.getCompatibleFlinkVersion())
                 && spec.loadTarget().name().equals(resource.getLoadTarget())
                 && !StringUtils.hasText(resource.getPluginDirectory())
-                && checksum.equals(resource.getChecksum())
-                && objectExists(client, spec.objectKey())) {
+                && StringUtils.hasText(resource.getChecksum())
+                && existingObject) {
             return;
         }
 
-        if (!objectExists(client, spec.objectKey()) || resource == null || !checksum.equals(resource.getChecksum())) {
+        if (!existingObject) {
             uploadJar(client, spec);
         }
         if (resource == null) {
@@ -131,7 +133,15 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
         resource.setTenantId(null);
         resource.setCompatibleFlinkVersion(BuiltinResourceNames.FLINK_LINE);
         resource.setStorageUri(storageUri);
-        resource.setChecksum(checksum);
+        // An administrator may intentionally replace a built-in object from
+        // Platform Settings. Keep its synchronized checksum when the object is
+        // present; bootstrap only restores the packaged checksum if the object
+        // itself had to be provisioned again.
+        if (!existingObject) {
+            resource.setChecksum(checksum);
+        } else if (!StringUtils.hasText(resource.getChecksum())) {
+            resource.setChecksum(calculateObjectChecksum(client, spec.objectKey()));
+        }
         resource.setStatus(ResourceStatus.ACTIVE.value());
         resource.setLoadTarget(spec.loadTarget().name());
         resource.setPluginDirectory(null);
@@ -170,6 +180,21 @@ public class BootstrapFlinkJarResourceInitializer implements ApplicationRunner {
             log.info("Built-in Flink JAR uploaded: s3://{}/{}", s3.bucket(), spec.objectKey());
         } catch (Exception e) {
             throw new IllegalStateException("Failed to upload built-in Flink JAR to Artifact Bucket: " + spec.resourceName(), e);
+        }
+    }
+
+    private String calculateObjectChecksum(MinioClient client, String objectKey) {
+        try (InputStream object = client.getObject(GetObjectArgs.builder()
+                .bucket(artifactProperties.s3().bucket())
+                .object(objectKey)
+                .build())) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (DigestInputStream input = new DigestInputStream(object, digest)) {
+                input.transferTo(java.io.OutputStream.nullOutputStream());
+            }
+            return "sha256:" + HexFormat.of().formatHex(digest.digest());
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to calculate existing system JAR checksum: " + objectKey, e);
         }
     }
 

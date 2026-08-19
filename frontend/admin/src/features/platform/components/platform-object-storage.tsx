@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ArrowUp, Clipboard, Download, Eye, File, Folder, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowUp, Clipboard, Download, Eye, File, Folder, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge, Button, SectionCard, SectionHeader } from '@/components/ui';
 import { TableEmpty, TableShell } from '@/components/data-display/table-shell';
@@ -13,6 +13,7 @@ import {
   useDeletePlatformObjectStorageObject,
   useListPlatformObjectStorageBuckets,
   useListPlatformObjectStorageObjects,
+  uploadPlatformObjectStorageFile,
 } from '@/shared/api';
 import { formatBytes, formatDateTime } from '@/shared/domain/resource-format';
 import { getErrorMessage } from '@/lib/error-message';
@@ -53,6 +54,8 @@ export function PlatformObjectStorage() {
   const [preview, setPreview] = useState<ObjectStorageContentResponse | null>(null);
   const [previewingPath, setPreviewingPath] = useState('');
   const [pendingDelete, setPendingDelete] = useState<ObjectStorageEntryResponse | null>(null);
+  const [pendingUpload, setPendingUpload] = useState<{ file: globalThis.File; path: string; overwrite: boolean } | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const buckets = useListPlatformObjectStorageBuckets({ query: { staleTime: 30_000 } });
   const bucketOptions = useMemo(
@@ -81,6 +84,7 @@ export function PlatformObjectStorage() {
     setPreview(null);
     setPreviewingPath('');
     setPendingDelete(null);
+    setPendingUpload(null);
   }
 
   function handleBucketChange(value: string) {
@@ -154,6 +158,37 @@ export function PlatformObjectStorage() {
     }
   }
 
+  function selectUpload(file?: globalThis.File) {
+    if (!file || !selectedBucket) return;
+    const targetPath = `${path}${file.name}`;
+    const overwrite = entries.some((entry) => entry.type !== 'directory' && entry.path === targetPath);
+    setPendingDelete(null);
+    setPendingUpload({ file, path: targetPath, overwrite });
+  }
+
+  async function handleUpload() {
+    if (!selectedBucket || !pendingUpload) return;
+    setUploading(true);
+    try {
+      await uploadPlatformObjectStorageFile({
+        bucket: selectedBucket,
+        path: pendingUpload.path,
+        file: pendingUpload.file,
+        overwrite: pendingUpload.overwrite,
+      });
+      toast.success(pendingUpload.overwrite
+        ? `对象「${pendingUpload.file.name}」已替换`
+        : `对象「${pendingUpload.file.name}」已上传`);
+      setPendingUpload(null);
+      resetSelection();
+      await objects.refetch();
+    } catch (error) {
+      toast.error(getErrorMessage(error, pendingUpload.overwrite ? '替换对象失败' : '上传对象失败'));
+    } finally {
+      setUploading(false);
+    }
+  }
+
   return (
     <div className="max-w-7xl space-y-4">
       <SectionHeader
@@ -196,6 +231,25 @@ export function PlatformObjectStorage() {
                   <ArrowUp className="h-4 w-4" />
                   上级
                 </Button>
+              </div>
+
+              <div className="flex justify-end">
+                <label className={cn(
+                  'inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border bg-white px-4 text-xs font-bold transition hover:bg-slate-50',
+                  uploading && 'pointer-events-none opacity-50',
+                )}>
+                  <Upload className="h-4 w-4" />
+                  上传到当前目录
+                  <input
+                    type="file"
+                    className="hidden"
+                    disabled={uploading}
+                    onChange={(event) => {
+                      selectUpload(event.currentTarget.files?.[0]);
+                      event.currentTarget.value = '';
+                    }}
+                  />
+                </label>
               </div>
 
               <div className="flex min-h-9 flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-slate-50/70 px-3 py-2">
@@ -344,6 +398,29 @@ export function PlatformObjectStorage() {
                 <Button size="sm" onClick={() => setPendingDelete(null)}>取消</Button>
                 <Button size="sm" disabled={deleteObject.isPending} className="border-rose-700 bg-rose-600 text-white hover:bg-rose-500 hover:text-white" onClick={() => void handleDelete()}>
                   删除
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {pendingUpload ? (
+            <div className="flex items-center justify-between gap-4 border-t border-sky-200 bg-sky-50 px-5 py-3">
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-sky-800">
+                  {pendingUpload.overwrite ? '确认替换同名对象' : '确认上传对象'}
+                </div>
+                <div className="mt-0.5 truncate font-mono text-xs text-sky-700/80">
+                  s3://{selectedBucket}/{pendingUpload.path} · {formatBytes(pendingUpload.file.size)}
+                </div>
+                {pendingUpload.overwrite ? (
+                  <div className="mt-1 text-xs font-semibold text-amber-700">替换会立即覆盖当前对象，请确认 JAR 与当前 Flink/Paimon 版本兼容。</div>
+                ) : null}
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <Button size="sm" disabled={uploading} onClick={() => setPendingUpload(null)}>取消</Button>
+                <Button size="sm" disabled={uploading} onClick={() => void handleUpload()}>
+                  <Upload className="h-4 w-4" />
+                  {uploading ? '上传中...' : pendingUpload.overwrite ? '确认替换' : '确认上传'}
                 </Button>
               </div>
             </div>

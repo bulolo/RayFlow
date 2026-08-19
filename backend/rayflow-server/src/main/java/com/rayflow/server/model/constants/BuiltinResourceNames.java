@@ -7,6 +7,7 @@ import java.util.Properties;
 public final class BuiltinResourceNames {
 
     private static final Properties RUNTIME_MANIFEST = loadRuntimeManifest();
+    public static final String SYSTEM_JAR_OBJECT_PREFIX = "flink-jars/system/";
 
     public static final String DEFAULT_TENANT_SLUG = "default";
     public static final String FLINK_RUNTIME = "内置";
@@ -19,7 +20,7 @@ public final class BuiltinResourceNames {
     public static final String PAIMON_ACTION_JAR_RESOURCE = "paimon-flink-action";
     public static final String PAIMON_ACTION_JAR_VERSION = manifest("paimon.version");
     public static final String PAIMON_ACTION_JAR_FILENAME = PAIMON_ACTION_JAR_RESOURCE + "-" + PAIMON_ACTION_JAR_VERSION + ".jar";
-    public static final String PAIMON_ACTION_JAR_OBJECT_KEY = "flink-jars/system/" + PAIMON_ACTION_JAR_FILENAME;
+    public static final String PAIMON_ACTION_JAR_OBJECT_KEY = SYSTEM_JAR_OBJECT_PREFIX + PAIMON_ACTION_JAR_FILENAME;
     public static final String PAIMON_FLINK_JAR_RESOURCE = "paimon-flink";
     public static final String PAIMON_FLINK_JAR_VERSION = manifest("paimon.version");
     public static final String PAIMON_FLINK_JAR_FILENAME = PAIMON_FLINK_JAR_RESOURCE + "-" + FLINK_LINE + "-" + PAIMON_FLINK_JAR_VERSION + ".jar";
@@ -43,14 +44,14 @@ public final class BuiltinResourceNames {
     public static final String FLINK_WORD_COUNT_JAR_RESOURCE = "flink-word-count";
     public static final String FLINK_WORD_COUNT_JAR_VERSION = FLINK_VERSION;
     public static final String FLINK_WORD_COUNT_JAR_FILENAME = FLINK_WORD_COUNT_JAR_RESOURCE + "-" + FLINK_WORD_COUNT_JAR_VERSION + ".jar";
-    public static final String FLINK_WORD_COUNT_JAR_OBJECT_KEY = "flink-jars/system/" + FLINK_WORD_COUNT_JAR_FILENAME;
+    public static final String FLINK_WORD_COUNT_JAR_OBJECT_KEY = SYSTEM_JAR_OBJECT_PREFIX + FLINK_WORD_COUNT_JAR_FILENAME;
 
     public static String versionedJarFilename(String resourceName, String resourceVersion) {
         return resourceName + "-" + resourceVersion + ".jar";
     }
 
     public static String systemJarObjectKey(String filename) {
-        return "flink-jars/system/" + filename;
+        return SYSTEM_JAR_OBJECT_PREFIX + filename;
     }
 
     private BuiltinResourceNames() {

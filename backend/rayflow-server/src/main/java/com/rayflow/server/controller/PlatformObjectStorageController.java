@@ -16,6 +16,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.MediaType;
 
 import java.util.List;
 
@@ -40,6 +44,17 @@ public class PlatformObjectStorageController {
             @RequestParam(name = "bucket", required = false) String bucket,
             @RequestParam(name = "path", required = false) String path) {
         return R.ok(platformObjectStorageService.listObjects(bucket, path));
+    }
+
+    @Operation(summary = "上传或替换平台对象存储文件", operationId = "uploadPlatformObjectStorageObject")
+    @PostMapping(value = "/objects:upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public R<Void> uploadObject(
+            @RequestParam(name = "bucket", required = false) String bucket,
+            @RequestParam(name = "path") String path,
+            @RequestParam(name = "overwrite", required = false, defaultValue = "false") boolean overwrite,
+            @RequestPart("file") MultipartFile file) {
+        platformObjectStorageService.uploadObject(bucket, path, file, overwrite);
+        return R.ok();
     }
 
     @Operation(summary = "预览平台对象存储文件内容", operationId = "previewPlatformObjectStorageObject")

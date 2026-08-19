@@ -15,6 +15,7 @@ import io.minio.ListBucketsArgs;
 import io.minio.ListObjectsArgs;
 import io.minio.MinioClient;
 import io.minio.RemoveObjectArgs;
+import io.minio.PutObjectArgs;
 import io.minio.Result;
 import io.minio.StatObjectArgs;
 import io.minio.StatObjectResponse;
@@ -28,14 +29,19 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.HexFormat;
 
 @Service
 @RequiredArgsConstructor
@@ -43,9 +49,11 @@ public class PlatformObjectStorageService {
 
     private static final int MAX_FILE_ENTRIES = 1000;
     private static final int MAX_FILE_CONTENT_BYTES = 256 * 1024;
+    private static final long MAX_UPLOAD_BYTES = 256L * 1024 * 1024;
 
     private final RayflowArtifactProperties artifactProperties;
     private final TenantAccessService tenantAccessService;
+    private final FlinkJarResourceService flinkJarResourceService;
 
     public List<ObjectStorageBucketResponse> listBuckets() {
         tenantAccessService.requirePlatformAdmin();
@@ -133,6 +141,49 @@ public class PlatformObjectStorageService {
         }
     }
 
+    public void uploadObject(String bucket, String path, MultipartFile file, boolean overwrite) {
+        tenantAccessService.requirePlatformAdmin();
+        String normalizedBucket = normalizeBucket(bucket);
+        String objectKey = normalizeFilePath(path);
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "上传文件不能为空");
+        }
+        if (file.getSize() > MAX_UPLOAD_BYTES) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "上传文件不能超过 256 MB");
+        }
+        ensureBucketExists(normalizedBucket);
+        if (objectExists(normalizedBucket, objectKey) && !overwrite) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "对象已存在，请确认后执行替换: " + objectKey);
+        }
+        if (objectKey.toLowerCase().endsWith(".jar")) {
+            FlinkJarResourceService.validateJarArchive(file);
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (InputStream input = file.getInputStream();
+                 DigestInputStream digestInput = new DigestInputStream(input, digest)) {
+                client().putObject(PutObjectArgs.builder()
+                        .bucket(normalizedBucket)
+                        .object(objectKey)
+                        .stream(digestInput, file.getSize(), -1)
+                        .contentType(StringUtils.hasText(file.getContentType())
+                                ? file.getContentType()
+                                : MediaType.APPLICATION_OCTET_STREAM_VALUE)
+                        .build());
+            }
+            String storageUri = "s3://" + normalizedBucket + "/" + objectKey;
+            String checksum = "sha256:" + HexFormat.of().formatHex(digest.digest());
+            flinkJarResourceService.lambdaUpdate()
+                    .eq(com.rayflow.server.model.entity.FlinkJarResource::getStorageUri, storageUri)
+                    .set(com.rayflow.server.model.entity.FlinkJarResource::getChecksum, checksum)
+                    .update();
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "上传对象失败: " + e.getMessage());
+        }
+    }
+
     public ResponseEntity<InputStreamResource> downloadObject(String bucket, String path) {
         tenantAccessService.requirePlatformAdmin();
         String normalizedBucket = normalizeBucket(bucket);
@@ -187,8 +238,7 @@ public class PlatformObjectStorageService {
 
     private boolean isSystemObject(String bucket, String objectKey) {
         return artifactProperties.s3().bucket().equals(bucket)
-                && (BuiltinResourceNames.PAIMON_ACTION_JAR_OBJECT_KEY.equals(objectKey)
-                || BuiltinResourceNames.FLINK_WORD_COUNT_JAR_OBJECT_KEY.equals(objectKey));
+                && objectKey.startsWith(BuiltinResourceNames.SYSTEM_JAR_OBJECT_PREFIX);
     }
 
     private ObjectStorageBucketResponse toBucket(Bucket bucket) {
@@ -228,6 +278,15 @@ public class PlatformObjectStorageService {
             throw e;
         } catch (Exception e) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "检查 Bucket 失败: " + e.getMessage());
+        }
+    }
+
+    private boolean objectExists(String bucket, String objectKey) {
+        try {
+            client().statObject(StatObjectArgs.builder().bucket(bucket).object(objectKey).build());
+            return true;
+        } catch (Exception ignored) {
+            return false;
         }
     }
 
