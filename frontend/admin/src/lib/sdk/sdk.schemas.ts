@@ -1741,6 +1741,9 @@ export interface PaimonTableFilesResponse {
   tablePath?: string;
   currentPath?: string;
   parentPath?: string;
+  page?: number;
+  pageSize?: number;
+  hasMore?: boolean;
   entries?: Entry[];
 }
 
@@ -4058,6 +4061,8 @@ export type PreviewPaimonTable500 = { [key: string]: unknown };
 
 export type ListPaimonTableFilesParams = {
 path?: string;
+page?: number;
+size?: number;
 refresh?: boolean;
 };
 

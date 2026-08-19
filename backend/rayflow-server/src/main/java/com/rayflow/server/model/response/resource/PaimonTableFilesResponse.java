@@ -18,6 +18,9 @@ public class PaimonTableFilesResponse {
     private String tablePath;
     private String currentPath;
     private String parentPath;
+    private Integer page;
+    private Integer pageSize;
+    private Boolean hasMore;
     private List<Entry> entries;
 
     @Data

@@ -150,9 +150,12 @@ public class PaimonCatalogBrowserService {
         });
     }
 
-    public PaimonTableFilesResponse listTableFiles(Long catalogId, String databaseName, String tableName, String path, boolean refresh) {
-        String cacheKey = "files:" + catalogId + ":" + databaseName + ":" + tableName + ":" + (path == null ? "" : path);
-        return cached(cacheKey, refresh, () -> paimonTableFileBrowserService.listTableFiles(catalogId, databaseName, tableName, path));
+    public PaimonTableFilesResponse listTableFiles(
+            Long catalogId, String databaseName, String tableName, String path, int page, int size, boolean refresh) {
+        String cacheKey = "files:" + catalogId + ":" + databaseName + ":" + tableName + ":"
+                + (path == null ? "" : path) + ":" + page + ":" + size;
+        return cached(cacheKey, refresh,
+                () -> paimonTableFileBrowserService.listTableFiles(catalogId, databaseName, tableName, path, page, size));
     }
 
     public PaimonTableFileContentResponse getTableFileContent(Long catalogId, String databaseName, String tableName, String path) {

@@ -19,26 +19,49 @@ import org.apache.paimon.catalog.Catalog;
 import org.apache.paimon.catalog.CatalogContext;
 import org.apache.paimon.catalog.CatalogFactory;
 import org.apache.paimon.catalog.Identifier;
+import org.apache.paimon.data.InternalArray;
+import org.apache.paimon.data.InternalMap;
+import org.apache.paimon.data.InternalRow;
+import org.apache.paimon.format.FileFormat;
+import org.apache.paimon.format.FormatReaderFactory;
+import org.apache.paimon.format.parquet.ParquetSchemaConverter;
+import org.apache.paimon.format.parquet.ParquetUtil;
+import org.apache.paimon.fileindex.FileIndexFormat;
+import org.apache.paimon.fs.FileIO;
+import org.apache.paimon.fs.Path;
 import org.apache.paimon.options.Options;
+import org.apache.paimon.reader.FileRecordReader;
+import org.apache.paimon.reader.RecordReader;
 import org.apache.paimon.table.FileStoreTable;
 import org.apache.paimon.table.Table;
+import org.apache.paimon.types.ArrayType;
+import org.apache.paimon.types.DataType;
+import org.apache.paimon.types.MapType;
+import org.apache.paimon.types.MultisetType;
+import org.apache.paimon.types.RowType;
+import org.apache.paimon.utils.InternalRowUtils;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 public class PaimonTableFileBrowserService {
 
-    private static final int MAX_FILE_ENTRIES = 500;
+    private static final int MAX_FILE_PAGE_SIZE = 500;
     private static final int MAX_FILE_CONTENT_BYTES = 256 * 1024;
+    private static final int MAX_DATA_FILE_ROWS = 200;
 
     private final PaimonCatalogService paimonCatalogService;
     private final PaimonTableManifestReaderService paimonTableManifestReaderService;
@@ -48,10 +71,15 @@ public class PaimonTableFileBrowserService {
             Long catalogId,
             String databaseName,
             String tableName,
-            String path) {
+            String path,
+            int page,
+            int size) {
         String normalizedDatabase = requireIdentifier(databaseName, "databaseName");
         String normalizedTable = requireIdentifier(tableName, "tableName");
         String normalizedPath = normalizeRelativePath(path);
+        int normalizedPage = Math.max(1, page);
+        int normalizedSize = Math.max(1, Math.min(size, MAX_FILE_PAGE_SIZE));
+        int scanLimit = Math.addExact(Math.multiplyExact(normalizedPage, normalizedSize), 1);
         try {
             PaimonCatalog catalogConfig = paimonCatalogService.getRequiredRuntimeCatalog(catalogId);
             String tablePath = resolveTablePath(catalogId, normalizedDatabase, normalizedTable);
@@ -72,20 +100,27 @@ public class PaimonTableFileBrowserService {
                     continue;
                 }
                 entries.add(toFileEntry(item, relative));
-                if (entries.size() >= MAX_FILE_ENTRIES) {
+                if (entries.size() >= scanLimit) {
                     break;
                 }
             }
             entries.sort(Comparator
                     .comparing((PaimonTableFilesResponse.Entry entry) -> !"directory".equals(entry.getType()))
                     .thenComparing(PaimonTableFilesResponse.Entry::getName));
+            int fromIndex = Math.min((normalizedPage - 1) * normalizedSize, entries.size());
+            int toIndex = Math.min(fromIndex + normalizedSize, entries.size());
+            boolean hasMore = entries.size() > toIndex;
+            List<PaimonTableFilesResponse.Entry> pageEntries = new ArrayList<>(entries.subList(fromIndex, toIndex));
             return PaimonTableFilesResponse.builder()
                     .databaseName(normalizedDatabase)
                     .tableName(normalizedTable)
                     .tablePath(tablePath)
                     .currentPath(normalizedPath)
                     .parentPath(parentPath(normalizedPath))
-                    .entries(entries)
+                    .page(normalizedPage)
+                    .pageSize(normalizedSize)
+                    .hasMore(hasMore)
+                    .entries(pageEntries)
                     .build();
         } catch (Exception e) {
             throw paimonApiException("读取 Paimon Table 文件目录失败", e);
@@ -104,6 +139,12 @@ public class PaimonTableFileBrowserService {
             if (paimonTableManifestReaderService.supports(normalizedPath)) {
                 return paimonTableManifestReaderService.readContent(catalogId, normalizedDatabase, normalizedTable, normalizedPath);
             }
+            if (normalizedPath.toLowerCase().endsWith(".parquet.index")) {
+                return readParquetIndexContent(catalogId, normalizedDatabase, normalizedTable, normalizedPath);
+            }
+            if (normalizedPath.toLowerCase().endsWith(".parquet")) {
+                return readParquetContent(catalogId, normalizedDatabase, normalizedTable, normalizedPath);
+            }
             PaimonCatalog catalogConfig = paimonCatalogService.getRequiredRuntimeCatalog(catalogId);
             String tablePath = resolveTablePath(catalogId, normalizedDatabase, normalizedTable);
             S3Location location = parseS3Location(tablePath);
@@ -119,13 +160,16 @@ public class PaimonTableFileBrowserService {
                 String contentType = response.headers() == null ? null : response.headers().get("Content-Type");
                 boolean viewable = isTextContent(previewBytes, contentType, normalizedPath);
                 String content = viewable ? formatContent(previewBytes, contentType, normalizedPath) : null;
+                String resolvedContentType = content != null && looksLikeJson(content)
+                        ? "application/json"
+                        : contentType;
                 return PaimonTableFileContentResponse.builder()
                         .databaseName(normalizedDatabase)
                         .tableName(normalizedTable)
                         .tablePath(tablePath)
                         .path(normalizedPath)
                         .name(fileName(normalizedPath))
-                        .contentType(contentType)
+                        .contentType(resolvedContentType)
                         .size(response.headers() == null ? null : parseLong(response.headers().get("Content-Length")))
                         .truncated(truncated)
                         .viewable(viewable)
@@ -135,6 +179,195 @@ public class PaimonTableFileBrowserService {
             }
         } catch (Exception e) {
             throw paimonApiException("读取 Paimon Table 文件内容失败", e);
+        }
+    }
+
+    private PaimonTableFileContentResponse readParquetIndexContent(
+            Long catalogId,
+            String databaseName,
+            String tableName,
+            String relativePath) throws Exception {
+        try (Catalog catalog = createPaimonCatalog(catalogId)) {
+            Table table = catalog.getTable(Identifier.create(databaseName, tableName));
+            if (!(table instanceof FileStoreTable fileStoreTable)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前表不是 Paimon FileStore 表");
+            }
+
+            String tablePath = stringValue(fileStoreTable.options().get("path"));
+            if (tablePath == null || tablePath.isBlank()) {
+                tablePath = ensureNoTrailingSlash(paimonCatalogService.getRequiredRuntimeCatalog(catalogId).getWarehouse())
+                        + "/" + databaseName + ".db/" + tableName;
+            }
+            Path filePath = new Path(new Path(tablePath), relativePath);
+            try (FileIO fileIO = FileIO.get(filePath, fileStoreTable.catalogEnvironment().catalogContext())) {
+                long fileSize = fileIO.getFileSize(filePath);
+                List<Map<String, Object>> rows = new ArrayList<>();
+                try (FileIndexFormat.Reader reader = FileIndexFormat.createReader(
+                        fileIO.newInputStream(filePath), fileStoreTable.rowType())) {
+                    reader.readAll().forEach((columnName, indexes) -> indexes.forEach((indexType, payload) -> {
+                        Map<String, Object> row = new LinkedHashMap<>();
+                        row.put("column", columnName);
+                        row.put("index_type", indexType);
+                        row.put("payload_size", payload == null ? 0 : payload.length);
+                        rows.add(row);
+                    }));
+                }
+                return PaimonTableFileContentResponse.builder()
+                        .databaseName(databaseName)
+                        .tableName(tableName)
+                        .tablePath(tablePath)
+                        .path(relativePath)
+                        .name(fileName(relativePath))
+                        .contentType("application/x-paimon-file-index")
+                        .size(fileSize)
+                        .truncated(false)
+                        .viewable(true)
+                        .columns(List.of("column", "index_type", "payload_size"))
+                        .rows(rows)
+                        .message("展示 Paimon 列索引结构；索引载荷为内部二进制数据")
+                        .build();
+            }
+        }
+    }
+
+    private PaimonTableFileContentResponse readParquetContent(
+            Long catalogId,
+            String databaseName,
+            String tableName,
+            String relativePath) throws Exception {
+        try (Catalog catalog = createPaimonCatalog(catalogId)) {
+            Table table = catalog.getTable(Identifier.create(databaseName, tableName));
+            if (!(table instanceof FileStoreTable fileStoreTable)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前表不是 Paimon FileStore 表");
+            }
+
+            String tablePath = stringValue(fileStoreTable.options().get("path"));
+            if (tablePath == null || tablePath.isBlank()) {
+                tablePath = ensureNoTrailingSlash(paimonCatalogService.getRequiredRuntimeCatalog(catalogId).getWarehouse())
+                        + "/" + databaseName + ".db/" + tableName;
+            }
+            Path filePath = new Path(new Path(tablePath), relativePath);
+            Options formatOptions = new Options();
+            fileStoreTable.options().forEach(formatOptions::set);
+
+            try (FileIO fileIO = FileIO.get(filePath, fileStoreTable.catalogEnvironment().catalogContext())) {
+                long fileSize = fileIO.getFileSize(filePath);
+                RowType physicalRowType;
+                try (var parquetReader = ParquetUtil.getParquetReader(fileIO, filePath, fileSize, formatOptions)) {
+                    physicalRowType = ParquetSchemaConverter.convertToPaimonRowType(
+                            parquetReader.getFooter().getFileMetaData().getSchema());
+                }
+
+                FileFormat fileFormat = FileFormat.fromIdentifier("parquet", formatOptions);
+                FormatReaderFactory readerFactory = fileFormat.createReaderFactory(
+                        physicalRowType, physicalRowType, List.of());
+                List<String> columns = physicalRowType.getFieldNames();
+                List<Map<String, Object>> rows = new ArrayList<>();
+                boolean truncated = false;
+                try (FileRecordReader<InternalRow> reader = readerFactory.createReader(new FormatReaderContext(
+                        fileIO, filePath, fileSize))) {
+                    RecordReader.RecordIterator<InternalRow> batch;
+                    outer:
+                    while ((batch = reader.readBatch()) != null) {
+                        try {
+                            InternalRow row;
+                            while ((row = batch.next()) != null) {
+                                if (rows.size() >= MAX_DATA_FILE_ROWS) {
+                                    truncated = true;
+                                    break outer;
+                                }
+                                rows.add(toPreviewRow(row, physicalRowType));
+                            }
+                        } finally {
+                            batch.releaseBatch();
+                        }
+                    }
+                }
+
+                return PaimonTableFileContentResponse.builder()
+                        .databaseName(databaseName)
+                        .tableName(tableName)
+                        .tablePath(tablePath)
+                        .path(relativePath)
+                        .name(fileName(relativePath))
+                        .contentType("application/vnd.apache.parquet")
+                        .size(fileSize)
+                        .truncated(truncated)
+                        .viewable(true)
+                        .columns(columns)
+                        .rows(rows)
+                        .message(truncated ? "仅展示前 " + MAX_DATA_FILE_ROWS + " 行" : "ok")
+                        .build();
+            }
+        }
+    }
+
+    private Map<String, Object> toPreviewRow(InternalRow row, RowType rowType) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        for (int index = 0; index < rowType.getFieldCount(); index++) {
+            DataType type = rowType.getTypeAt(index);
+            Object value = InternalRowUtils.get(row, index, type);
+            values.put(rowType.getFieldNames().get(index), toJsonValue(value, type));
+        }
+        return values;
+    }
+
+    private Object toJsonValue(Object value, DataType type) {
+        if (value == null) {
+            return null;
+        }
+        return switch (type.getTypeRoot()) {
+            case CHAR, VARCHAR, DECIMAL, TIMESTAMP_WITHOUT_TIME_ZONE, TIMESTAMP_WITH_LOCAL_TIME_ZONE,
+                    VARIANT, BLOB, VECTOR -> value.toString();
+            case BINARY, VARBINARY -> Base64.getEncoder().encodeToString((byte[]) value);
+            case DATE -> LocalDate.ofEpochDay(((Number) value).longValue()).toString();
+            case ARRAY -> toJsonArray((InternalArray) value, ((ArrayType) type).getElementType());
+            case MULTISET -> toJsonMultiset((InternalMap) value, (MultisetType) type);
+            case MAP -> toJsonMap((InternalMap) value, (MapType) type);
+            case ROW -> toPreviewRow((InternalRow) value, (RowType) type);
+            default -> value;
+        };
+    }
+
+    private List<Object> toJsonArray(InternalArray array, DataType elementType) {
+        List<Object> values = new ArrayList<>(array.size());
+        for (int index = 0; index < array.size(); index++) {
+            values.add(toJsonValue(InternalRowUtils.get(array, index, elementType), elementType));
+        }
+        return values;
+    }
+
+    private Map<String, Object> toJsonMap(InternalMap map, MapType mapType) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        InternalArray keys = map.keyArray();
+        InternalArray mapValues = map.valueArray();
+        for (int index = 0; index < map.size(); index++) {
+            Object key = toJsonValue(InternalRowUtils.get(keys, index, mapType.getKeyType()), mapType.getKeyType());
+            Object value = toJsonValue(
+                    InternalRowUtils.get(mapValues, index, mapType.getValueType()), mapType.getValueType());
+            values.put(String.valueOf(key), value);
+        }
+        return values;
+    }
+
+    private Map<String, Object> toJsonMultiset(InternalMap map, MultisetType multisetType) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        InternalArray elements = map.keyArray();
+        InternalArray counts = map.valueArray();
+        for (int index = 0; index < map.size(); index++) {
+            Object element = toJsonValue(
+                    InternalRowUtils.get(elements, index, multisetType.getElementType()),
+                    multisetType.getElementType());
+            values.put(String.valueOf(element), counts.getInt(index));
+        }
+        return values;
+    }
+
+    private record FormatReaderContext(FileIO fileIO, Path filePath, long fileSize)
+            implements FormatReaderFactory.Context {
+        @Override
+        public org.apache.paimon.utils.RoaringBitmap32 selection() {
+            return null;
         }
     }
 

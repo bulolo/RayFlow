@@ -18,7 +18,7 @@ import {
   useListPaimonTables,
   usePreviewPaimonTable,
 } from '@/shared/api';
-import { Button, ConfirmModal, Tooltip } from '@/components/ui';
+import { Button, ConfirmModal, Modal, Tooltip } from '@/components/ui';
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
 import { ResourceDefinitionCard } from '@/features/resource-center/components/resource-definition-card';
 import { formatBytes, formatDateTime } from '@/shared/domain/resource-format';
@@ -37,6 +37,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
   >(null);
   const [activeDetail, setActiveDetail] = useState<'definition' | 'schema' | 'snapshots' | 'files' | 'preview'>('definition');
   const [filesPath, setFilesPath] = useState('');
+  const [filesPage, setFilesPage] = useState(1);
   const [selectedFilePath, setSelectedFilePath] = useState('');
   const [refreshVersion, setRefreshVersion] = useState(0);
   const refreshParams = refreshVersion > 0 ? { refresh: true } : undefined;
@@ -79,7 +80,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
       retry: false,
     },
   });
-  const files = useListPaimonTableFiles(catalogId, resolvedDatabase, resolvedTable, { path: filesPath, ...refreshParams }, {
+  const files = useListPaimonTableFiles(catalogId, resolvedDatabase, resolvedTable, { path: filesPath, page: filesPage, size: 200, ...refreshParams }, {
     query: {
       enabled: Boolean(catalogId && resolvedDatabase && resolvedTable && activeDetail === 'files'),
       retry: false,
@@ -142,7 +143,6 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
     || (resolvedDatabase && resolvedTable && activeDetail === 'schema' ? schema.error : null)
     || (resolvedDatabase && resolvedTable && activeDetail === 'snapshots' ? snapshots.error : null)
     || (resolvedDatabase && resolvedTable && activeDetail === 'files' ? files.error : null)
-    || (resolvedDatabase && resolvedTable && activeDetail === 'files' ? fileContent.error : null)
     || (resolvedDatabase && resolvedTable && activeDetail === 'preview' ? preview.error : null);
   const currentPreview = preview.data?.databaseName === resolvedDatabase && preview.data?.tableName === resolvedTable ? preview.data : undefined;
   const previewColumns = currentPreview?.columns ?? [];
@@ -167,6 +167,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
         if (resolvedDatabase === pendingDelete.databaseName && resolvedTable === pendingDelete.tableName) {
           setSelectedTable('');
           setFilesPath('');
+          setFilesPage(1);
           setSelectedFilePath('');
         }
         await tables.refetch();
@@ -177,6 +178,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
           setSelectedDatabase('');
           setSelectedTable('');
           setFilesPath('');
+          setFilesPage(1);
           setSelectedFilePath('');
         }
         await databases.refetch();
@@ -237,6 +239,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
                             setSelectedDatabase((current) => (current === databaseName ? '' : databaseName));
                             setSelectedTable('');
                             setFilesPath('');
+                            setFilesPage(1);
                             setSelectedFilePath('');
                           }}
                           className={`flex h-9 min-w-0 flex-1 items-center justify-between pl-3 pr-2 text-left text-xs font-bold transition ${
@@ -272,6 +275,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
                                     onClick={() => {
                                       setSelectedTable(tableName);
                                       setFilesPath('');
+                                      setFilesPage(1);
                                       setSelectedFilePath('');
                                     }}
                                     className={`flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-xs font-semibold transition ${
@@ -377,13 +381,13 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
             ) : activeDetail === 'files' ? (
               <TableFilesPanel
                 files={files.data}
-                fileContent={fileContent.data}
-                fileContentLoading={fileContent.isFetching}
                 loading={files.isFetching}
                 onChangePath={(nextPath) => {
                   setFilesPath(nextPath);
+                  setFilesPage(1);
                   setSelectedFilePath('');
                 }}
+                onChangePage={setFilesPage}
                 onOpenFile={(path) => setSelectedFilePath(path)}
               />
             ) : activeDetail === 'preview' ? (
@@ -407,6 +411,20 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
       </div>
         </div>
       </div>
+      <Modal
+        open={Boolean(selectedFilePath)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedFilePath('');
+        }}
+        size="fullscreen"
+        showSubmit={false}
+        cancelLabel="关闭"
+        title={fileContent.data?.name || selectedFilePath.split('/').pop() || '文件预览'}
+        description="Paimon 物理文件内容预览"
+        bodyClassName="overflow-hidden p-0 sm:p-0"
+      >
+        <FileContentPreview content={fileContent.data} error={fileContent.error} loading={fileContent.isFetching} />
+      </Modal>
       <ConfirmModal
         confirmLabel="删除"
         description={pendingDelete?.type === 'table'
@@ -475,18 +493,16 @@ function TableDefinitionPanel({ definition }: { definition?: PaimonTableDefiniti
 }
 
 function TableFilesPanel({
-  fileContent,
-  fileContentLoading,
   files,
   loading,
   onChangePath,
+  onChangePage,
   onOpenFile,
 }: {
-  fileContent?: PaimonTableFileContentResponse;
-  fileContentLoading: boolean;
   files?: PaimonTableFilesResponse;
   loading: boolean;
   onChangePath: (path: string) => void;
+  onChangePage: (page: number) => void;
   onOpenFile: (path: string) => void;
 }) {
   const entries = files?.entries ?? [];
@@ -512,35 +528,44 @@ function TableFilesPanel({
 
       {entries.length ? (
         <div className="overflow-auto rounded-lg border border-border-subtle">
-          <table className="min-w-full text-left text-xs">
+          <table className="w-full table-fixed text-left text-xs">
             <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500">
               <tr>
-                <th className="px-3 py-2 font-bold">名称</th>
-                <th className="px-3 py-2 font-bold">类型</th>
-                <th className="px-3 py-2 font-bold">大小</th>
-                <th className="px-3 py-2 font-bold">修改时间</th>
-                <th className="px-3 py-2 font-bold">路径</th>
+                <th className="w-[30%] px-3 py-2 font-bold">名称</th>
+                <th className="w-16 px-3 py-2 font-bold">类型</th>
+                <th className="w-24 px-3 py-2 font-bold">大小</th>
+                <th className="w-40 px-3 py-2 font-bold">修改时间</th>
+                <th className="w-[30%] px-3 py-2 font-bold">路径</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle bg-white">
               {entries.map((entry) => {
                 const isDirectory = entry.type === 'directory';
+                const previewable = !isDirectory && isPreviewablePaimonFile(entry.path ?? entry.name ?? '');
                 return (
                   <tr
                     key={entry.path}
-                    className="cursor-pointer hover:bg-slate-50"
-                    onClick={() => (isDirectory ? onChangePath(entry.path ?? '') : onOpenFile(entry.path ?? ''))}
+                    className={cn((isDirectory || previewable) && 'cursor-pointer hover:bg-slate-50')}
+                    onClick={() => {
+                      if (isDirectory) onChangePath(entry.path ?? '');
+                      else if (previewable) onOpenFile(entry.path ?? '');
+                    }}
                   >
-                    <td className="max-w-[280px] px-3 py-2 font-bold text-slate-800">
-                      <span className="inline-flex min-w-0 items-center gap-2">
-                        {isDirectory ? <Folder className="h-3.5 w-3.5 shrink-0 text-amber-500" /> : <File className="h-3.5 w-3.5 shrink-0 text-slate-400" />}
-                        <span className="truncate">{entry.name ?? '-'}</span>
-                      </span>
-                    </td>
+                    <Tooltip asChild content={entry.name ?? '-'}>
+                      <td className="min-w-0 px-3 py-2 font-bold text-slate-800">
+                        <span className="flex min-w-0 items-center gap-2 overflow-hidden">
+                          {isDirectory ? <Folder className="h-3.5 w-3.5 shrink-0 text-amber-500" /> : <File className="h-3.5 w-3.5 shrink-0 text-slate-400" />}
+                          {previewable ? (
+                            <Eye className="h-3.5 w-3.5 shrink-0 text-blue-500" aria-label="可点击查看文件内容" />
+                          ) : null}
+                          <span className="truncate">{entry.name ?? '-'}</span>
+                        </span>
+                      </td>
+                    </Tooltip>
                     <td className="px-3 py-2 font-medium text-slate-600">{isDirectory ? '目录' : '文件'}</td>
                     <td className="px-3 py-2 font-medium text-slate-600">{isDirectory ? '-' : formatBytes(entry.size)}</td>
                     <td className="px-3 py-2 font-medium text-slate-600">{formatDateTime(entry.lastModified)}</td>
-                    <Tooltip asChild content={entry.path ?? ''}><td className="max-w-[360px] truncate px-3 py-2 font-mono text-[11px] font-medium text-slate-500">{entry.path ?? '-'}</td></Tooltip>
+                    <Tooltip asChild content={entry.path ?? ''}><td className="truncate px-3 py-2 font-mono text-[11px] font-medium text-slate-500">{entry.path ?? '-'}</td></Tooltip>
                   </tr>
                 );
               })}
@@ -553,38 +578,51 @@ function TableFilesPanel({
         </div>
       )}
 
-      <FileContentPreview content={fileContent} loading={fileContentLoading} />
+      {(files?.page ?? 1) > 1 || files?.hasMore ? (
+        <div className="flex items-center justify-between rounded-lg border border-border-subtle bg-slate-50 px-3 py-2">
+          <span className="text-xs font-semibold text-slate-500">
+            第 {files?.page ?? 1} 页，每页 {files?.pageSize ?? 200} 项
+          </span>
+          <div className="flex gap-2">
+            <Button size="sm" disabled={loading || (files?.page ?? 1) <= 1} onClick={() => onChangePage((files?.page ?? 1) - 1)}>上一页</Button>
+            <Button size="sm" disabled={loading || !files?.hasMore} onClick={() => onChangePage((files?.page ?? 1) + 1)}>下一页</Button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function FileContentPreview({ content, loading }: { content?: PaimonTableFileContentResponse; loading: boolean }) {
+function FileContentPreview({ content, error, loading }: { content?: PaimonTableFileContentResponse; error?: unknown; loading: boolean }) {
   if (loading) {
-    return <div className="rounded-lg border border-border-subtle bg-slate-50 px-4 py-6 text-sm font-medium text-slate-500">正在读取文件内容...</div>;
+    return <div className="flex h-full min-h-[65vh] items-center justify-center bg-slate-50 px-4 py-6 text-sm font-medium text-slate-500">正在读取文件内容...</div>;
+  }
+  if (error) {
+    return <div className="flex h-full min-h-[65vh] items-center justify-center bg-rose-50 px-4 py-6 text-sm font-semibold text-rose-700">文件预览失败：{getErrorMessage(error, '服务器内部错误')}</div>;
   }
   if (!content) {
-    return <div className="rounded-lg border border-dashed border-slate-200 px-4 py-8 text-center text-sm font-medium text-slate-400">点击文件后在这里查看内容。</div>;
+    return <div className="flex h-full min-h-[65vh] items-center justify-center px-4 py-8 text-center text-sm font-medium text-slate-400">暂无文件内容。</div>;
   }
   const structuredRows = content.rows ?? [];
   const structuredColumns = content.columns ?? [];
   return (
-    <div className="rounded-lg border border-border-subtle bg-white">
+    <div className="flex h-full min-h-[65vh] flex-col bg-white">
       <div className="flex flex-col gap-2 border-b border-border-subtle px-4 py-3 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0">
           <div className="truncate text-sm font-bold text-slate-900">{content.name || content.path}</div>
           <div className="mt-1 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-400">
             <span>{formatBytes(content.size)}</span>
             <span>{content.contentType || 'unknown'}</span>
-            {content.truncated ? <span>已截断显示前 256KB</span> : null}
+            {content.truncated ? <span>{structuredColumns.length ? content.message || '已截断显示' : '已截断显示前 256KB'}</span> : null}
           </div>
         </div>
       </div>
-      {structuredRows.length ? (
-        <div className="p-4">
+      {structuredColumns.length ? (
+        <div className="min-h-0 flex-1 overflow-auto p-4">
           <ObjectTable columns={structuredColumns} rows={structuredRows} />
         </div>
       ) : content.viewable ? (
-        <pre className="max-h-[420px] overflow-auto bg-slate-950 p-4 text-xs leading-5 text-slate-100">
+        <pre className="min-h-0 flex-1 overflow-auto bg-slate-950 p-4 text-xs leading-5 text-slate-100">
           <code>{content.content || ''}</code>
         </pre>
       ) : (
@@ -594,4 +632,24 @@ function FileContentPreview({ content, loading }: { content?: PaimonTableFileCon
       )}
     </div>
   );
+}
+
+function isPreviewablePaimonFile(fileName: string) {
+  const normalizedPath = fileName.toLowerCase();
+  const normalizedName = normalizedPath.split('/').pop() ?? '';
+  return normalizedName.endsWith('.parquet.index')
+    || normalizedName.endsWith('.parquet')
+    || normalizedName.endsWith('.json')
+    || normalizedName.endsWith('.txt')
+    || normalizedName.endsWith('.csv')
+    || normalizedName.endsWith('.log')
+    || normalizedName.endsWith('.yaml')
+    || normalizedName.endsWith('.yml')
+    || (normalizedPath.startsWith('schema/') && /^schema-\d+$/.test(normalizedName))
+    || (normalizedPath.startsWith('snapshot/') && /^snapshot-\d+$/.test(normalizedName))
+    || (normalizedPath.startsWith('snapshot/') && (normalizedName === 'latest' || normalizedName === 'earliest'))
+    || (normalizedPath.startsWith('consumer/') && normalizedName.startsWith('consumer-'))
+    || (normalizedPath.startsWith('manifest/') && normalizedName.startsWith('manifest-'))
+    || (normalizedPath.startsWith('manifest/') && normalizedName.startsWith('index-manifest-'))
+    || (normalizedPath.startsWith('index/') && normalizedName.startsWith('index-'));
 }

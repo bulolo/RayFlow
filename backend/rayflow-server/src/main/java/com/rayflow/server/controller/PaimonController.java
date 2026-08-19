@@ -152,8 +152,10 @@ public class PaimonController {
             @PathVariable String databaseName,
             @PathVariable String tableName,
             @RequestParam(name = "path", required = false) String path,
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "size", defaultValue = "200") int size,
             @RequestParam(name = "refresh", defaultValue = "false") boolean refresh) {
-        return R.ok(paimonCatalogBrowserService.listTableFiles(id, databaseName, tableName, path, refresh));
+        return R.ok(paimonCatalogBrowserService.listTableFiles(id, databaseName, tableName, path, page, size, refresh));
     }
 
     @Operation(summary = "预览 Paimon Table 文件内容", operationId = "getPaimonTableFileContent")
