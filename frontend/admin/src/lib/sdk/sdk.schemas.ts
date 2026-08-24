@@ -753,6 +753,14 @@ export interface FlinkJobRequest {
   alertRule?: string;
 }
 
+export interface FlinkJobNameRequest {
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  jobName: string;
+}
+
 export interface FlinkJobGroupRequest {
   /**
      * @minLength 0
@@ -2639,6 +2647,16 @@ export type DeleteFlinkJob404 = { [key: string]: unknown };
 export type DeleteFlinkJob405 = { [key: string]: unknown };
 
 export type DeleteFlinkJob500 = { [key: string]: unknown };
+
+export type RenameFlinkJob200 = { [key: string]: unknown };
+
+export type RenameFlinkJob400 = { [key: string]: unknown };
+
+export type RenameFlinkJob404 = { [key: string]: unknown };
+
+export type RenameFlinkJob405 = { [key: string]: unknown };
+
+export type RenameFlinkJob500 = { [key: string]: unknown };
 
 export type UpdateFlinkJobGroup200 = { [key: string]: unknown };
 

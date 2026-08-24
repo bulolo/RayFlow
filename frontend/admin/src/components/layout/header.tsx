@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
   Building2,
@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import {
   getListNotificationRecordsQueryKey,
-  markAllInAppNotificationRecordsRead,
   type ChangePasswordRequest,
   type NotificationRecordResponse,
   type PageResponseNotificationRecordResponse,
@@ -32,6 +31,7 @@ import {
   useListMyTenants,
   useListNotificationRecords,
   useLogout,
+  useMarkAllNotificationRecordsRead,
   useMarkNotificationRecordRead,
 } from '@/shared/api';
 import { getPlatformRoleLabel, isPlatformSuperAdmin } from '@/shared/auth/roles';
@@ -193,16 +193,17 @@ export function Header() {
     },
   });
 
-  const markAllNotificationsRead = useMutation({
-    mutationFn: markAllInAppNotificationRecordsRead,
-    onSuccess: () => {
-      const readAt = new Date().toISOString();
-      queryClient.setQueryData<PageResponseNotificationRecordResponse>(NOTIFICATIONS_QUERY_KEY, (current) =>
-        buildNotificationPage(
-          current,
-          (current?.list ?? []).map((item) => ({ ...item, readAt: item.readAt ?? readAt })),
-        ),
-      );
+  const markAllNotificationsRead = useMarkAllNotificationRecordsRead({
+    mutation: {
+      onSuccess: () => {
+        const readAt = new Date().toISOString();
+        queryClient.setQueryData<PageResponseNotificationRecordResponse>(NOTIFICATIONS_QUERY_KEY, (current) =>
+          buildNotificationPage(
+            current,
+            (current?.list ?? []).map((item) => ({ ...item, readAt: item.readAt ?? readAt })),
+          ),
+        );
+      },
     },
   });
 
@@ -477,7 +478,7 @@ export function Header() {
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => markAllNotificationsRead.mutate()}
+                          onClick={() => markAllNotificationsRead.mutate({ params: { channelType: IN_APP_NOTIFICATION_CHANNEL_TYPE } })}
                           disabled={!unreadCount || markAllNotificationsRead.isPending}
                           className="rounded-md px-2 py-1 text-[11px] font-bold text-slate-500 transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
                         >

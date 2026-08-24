@@ -9,6 +9,7 @@ import com.rayflow.server.model.request.flink.FlinkJobExportRequest;
 import com.rayflow.server.model.request.flink.FlinkJobImportRequest;
 import com.rayflow.server.model.request.flink.FlinkJobGroupMoveRequest;
 import com.rayflow.server.model.request.flink.FlinkJobGroupRequest;
+import com.rayflow.server.model.request.flink.FlinkJobNameRequest;
 import com.rayflow.server.model.request.flink.FlinkJobVersionRequest;
 import com.rayflow.server.model.request.flink.SavepointRequest;
 import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
@@ -77,6 +78,13 @@ public class FlinkJobController {
     @PutMapping("/jobs/{id}/group")
     public R<Void> updateJobGroup(@PathVariable Long id, @Valid @RequestBody FlinkJobGroupRequest request) {
         flinkJobService.updateJobGroup(id, request.getJobGroup());
+        return R.ok();
+    }
+
+    @Operation(summary = "重命名作业", operationId = "renameFlinkJob")
+    @PutMapping("/jobs/{id}/name")
+    public R<Void> renameJob(@PathVariable Long id, @Valid @RequestBody FlinkJobNameRequest request) {
+        flinkJobService.renameJob(id, request.getJobName());
         return R.ok();
     }
 

@@ -38,6 +38,8 @@ export function DevelopmentModals({
   newGroupName,
   newGroupParent,
   newJob,
+  renameJobName,
+  renameJobOpen,
   onConfirmDialogOpenChange,
   onConfirmDialogSubmit,
   onCreateGroup,
@@ -51,6 +53,9 @@ export function DevelopmentModals({
   onNewGroupParentChange,
   onNewJobChange,
   onNewJobOpenChange,
+  onRenameJobNameChange,
+  onRenameJobOpenChange,
+  onRenameJobSubmit,
   onSavepointOpenChange,
   onSavepointSubmit,
   onSavepointTargetChange,
@@ -88,6 +93,8 @@ export function DevelopmentModals({
   newGroupName: string;
   newGroupParent: string;
   newJob: FlinkJobRequest;
+  renameJobName: string;
+  renameJobOpen: boolean;
   onConfirmDialogOpenChange: (open: boolean) => void;
   onConfirmDialogSubmit: () => Promise<void>;
   onCreateGroup: () => void;
@@ -101,6 +108,9 @@ export function DevelopmentModals({
   onNewGroupParentChange: (value: string) => void;
   onNewJobChange: (value: FlinkJobRequest) => void;
   onNewJobOpenChange: (open: boolean) => void;
+  onRenameJobNameChange: (value: string) => void;
+  onRenameJobOpenChange: (open: boolean) => void;
+  onRenameJobSubmit: () => void;
   onSavepointOpenChange: (open: boolean) => void;
   onSavepointSubmit: () => void;
   onSavepointTargetChange: (value: string) => void;
@@ -491,6 +501,25 @@ export function DevelopmentModals({
             options={[{ label: '根目录', value: '' }, ...groupOptions.filter((group) => group !== editingGroupPath && !group.startsWith(`${editingGroupPath}/`)).map((group) => ({ label: group, value: group }))]}
           />
         </div>
+      </Modal>
+
+      <Modal
+        onOpenChange={onRenameJobOpenChange}
+        open={renameJobOpen}
+        submitLabel="保存"
+        title="重命名作业"
+        onSubmit={onRenameJobSubmit}
+        disabled={updatePending}
+        submitDisabled={updatePending || !renameJobName.trim()}
+        size="sm"
+      >
+        <Field
+          label="作业名称"
+          value={renameJobName}
+          onChange={(event) => onRenameJobNameChange(event.target.value)}
+          required
+          error={renameJobOpen && !renameJobName.trim() ? '请输入作业名称' : undefined}
+        />
       </Modal>
 
       <Modal onOpenChange={onNewGroupOpenChange} open={createGroupOpen} submitLabel="创建目录" title="新建作业目录" onSubmit={onCreateGroup} submitDisabled={!canCreateGroup}>

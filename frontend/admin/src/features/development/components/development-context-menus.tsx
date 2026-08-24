@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Download, Folder, FolderPlus, Plus, Trash2 } from 'lucide-react';
+import { Copy, Download, Folder, FolderPlus, Pencil, Plus, Trash2 } from 'lucide-react';
 import type {
   DevelopmentGroupContextMenuState,
   DevelopmentJobContextMenuState,
@@ -13,6 +13,7 @@ export function DevelopmentContextMenus({
   onContextDelete,
   onCopyJob,
   onExportJob,
+  onRenameJob,
   onCreateJobInGroup,
   onCreateSubGroup,
   onDeleteGroup,
@@ -23,6 +24,7 @@ export function DevelopmentContextMenus({
   onContextDelete: () => void;
   onCopyJob: () => void;
   onExportJob: () => void;
+  onRenameJob: () => void;
   onCreateJobInGroup: () => void;
   onCreateSubGroup: () => void;
   onDeleteGroup: () => void;
@@ -36,6 +38,14 @@ export function DevelopmentContextMenus({
           style={{ left: jobContextMenu.x, top: jobContextMenu.y }}
           onClick={(event) => event.stopPropagation()}
         >
+          <button
+            type="button"
+            onClick={onRenameJob}
+            className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-foreground transition hover:bg-zinc-50"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            重命名
+          </button>
           <button
             type="button"
             onClick={onCopyJob}

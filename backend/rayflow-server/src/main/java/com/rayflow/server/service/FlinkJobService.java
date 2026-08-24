@@ -421,12 +421,16 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         assertNotReferencedByScheduler(job);
         cleanupK8sResources(job);
         List<FlinkJobVersion> versions = flinkJobVersionMapper.selectList(new LambdaQueryWrapper<FlinkJobVersion>()
-                .select(FlinkJobVersion::getImageUri, FlinkJobVersion::getImageDigest)
+                // Keep a non-null column in the projection. MyBatis maps a row whose selected
+                // nullable columns are all NULL to a null list element.
+                .select(FlinkJobVersion::getId, FlinkJobVersion::getImageUri, FlinkJobVersion::getImageDigest)
                 .eq(FlinkJobVersion::getJobId, job.getId())
                 .eq(FlinkJobVersion::getTenantId, job.getTenantId()));
         Long jobTenantId = job.getTenantId();
-        versions.forEach(version -> imageRegistryConfigService.deletePublishedImage(
-                jobTenantId, version.getImageUri(), version.getImageDigest()));
+        versions.stream()
+                .filter(Objects::nonNull)
+                .forEach(version -> imageRegistryConfigService.deletePublishedImage(
+                        jobTenantId, version.getImageUri(), version.getImageDigest()));
         flinkJobVersionMapper.delete(new LambdaQueryWrapper<FlinkJobVersion>()
                 .eq(FlinkJobVersion::getJobId, job.getId())
                 .eq(FlinkJobVersion::getTenantId, job.getTenantId()));
@@ -524,6 +528,15 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 .eq(FlinkJob::getId, job.getId())
                 .eq(FlinkJob::getTenantId, job.getTenantId())
                 .set(FlinkJob::getJobGroup, normalizeJobGroup(jobGroup))
+                .update();
+    }
+
+    public void renameJob(Long id, String jobName) {
+        FlinkJob job = getRequired(id);
+        lambdaUpdate()
+                .eq(FlinkJob::getId, job.getId())
+                .eq(FlinkJob::getTenantId, job.getTenantId())
+                .set(FlinkJob::getJobName, jobName.trim())
                 .update();
     }
 

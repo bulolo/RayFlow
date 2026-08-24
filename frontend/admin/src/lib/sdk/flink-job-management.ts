@@ -66,6 +66,7 @@ import type {
   FlinkJobImportRequest,
   FlinkJobImportResponse,
   FlinkJobImportValidationResponse,
+  FlinkJobNameRequest,
   FlinkJobRequest,
   FlinkJobResponse,
   FlinkJobVersionDetailResponse,
@@ -146,6 +147,11 @@ import type {
   RecoverFlinkJobRuntime404,
   RecoverFlinkJobRuntime405,
   RecoverFlinkJobRuntime500,
+  RenameFlinkJob200,
+  RenameFlinkJob400,
+  RenameFlinkJob404,
+  RenameFlinkJob405,
+  RenameFlinkJob500,
   RetryFlinkJobVersionImageBuild400,
   RetryFlinkJobVersionImageBuild404,
   RetryFlinkJobVersionImageBuild405,
@@ -444,6 +450,77 @@ export const useDeleteFlinkJob = <TError = DeleteFlinkJob400 | DeleteFlinkJob404
         TContext
       > => {
       return useMutation(getDeleteFlinkJobMutationOptions(options), queryClient);
+    }
+    export const getRenameFlinkJobUrl = (id: number,) => {
+
+
+
+
+  return `/api/flink/jobs/${id}/name`
+}
+
+/**
+ * @summary 重命名作业
+ */
+export const renameFlinkJob = async (id: number,
+    flinkJobNameRequest: FlinkJobNameRequest, options?: RequestInit): Promise<RenameFlinkJob200> => {
+
+  return customFetch<RenameFlinkJob200>(getRenameFlinkJobUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(flinkJobNameRequest)
+  }
+);}
+
+
+
+
+
+export const getRenameFlinkJobMutationOptions = <TError = RenameFlinkJob400 | RenameFlinkJob404 | RenameFlinkJob405 | RenameFlinkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renameFlinkJob>>, TError,{id: number;data: FlinkJobNameRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof renameFlinkJob>>, TError,{id: number;data: FlinkJobNameRequest}, TContext> => {
+
+const mutationKey = ['renameFlinkJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof renameFlinkJob>>, {id: number;data: FlinkJobNameRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  renameFlinkJob(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RenameFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof renameFlinkJob>>>
+    export type RenameFlinkJobMutationBody = FlinkJobNameRequest
+    export type RenameFlinkJobMutationError = RenameFlinkJob400 | RenameFlinkJob404 | RenameFlinkJob405 | RenameFlinkJob500
+
+    /**
+ * @summary 重命名作业
+ */
+export const useRenameFlinkJob = <TError = RenameFlinkJob400 | RenameFlinkJob404 | RenameFlinkJob405 | RenameFlinkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renameFlinkJob>>, TError,{id: number;data: FlinkJobNameRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof renameFlinkJob>>,
+        TError,
+        {id: number;data: FlinkJobNameRequest},
+        TContext
+      > => {
+      return useMutation(getRenameFlinkJobMutationOptions(options), queryClient);
     }
     export const getUpdateFlinkJobGroupUrl = (id: number,) => {
 

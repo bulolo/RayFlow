@@ -21,6 +21,7 @@ import {
   useTriggerFlinkSavepoint,
   useUpdateFlinkJobGroup,
   useUpdateFlinkJob,
+  useRenameFlinkJob,
 } from '@/shared/api';
 import { ConfirmModal, Tooltip } from '@/components/ui';
 import { DevelopmentContextMenus } from '@/features/development/components/development-context-menus';
@@ -141,6 +142,8 @@ export function DevelopmentWorkspace({
   } = useDevelopmentOpsState();
   const [jobGroupOverrides, setJobGroupOverrides] = useState<Record<number, string>>({});
   const [confirmDialog, setConfirmDialog] = useState<DevelopmentConfirmDialogState | null>(null);
+  const [renameJob, setRenameJob] = useState<ExtendedFlinkJob | null>(null);
+  const [renameJobName, setRenameJobName] = useState('');
 
   const setSelectedJobId = useCallback((jobId: number | null) => {
     if (controlledSelectedJobId === undefined) {
@@ -177,6 +180,7 @@ export function DevelopmentWorkspace({
   const refetchOpsJobs = opsJobs.refetch;
   const createJob = useCreateFlinkJob();
   const updateJob = useUpdateFlinkJob();
+  const renameJobMutation = useRenameFlinkJob();
   const updateJobGroup = useUpdateFlinkJobGroup();
   const moveJobGroup = useMoveFlinkJobGroup();
   const deleteJob = useDeleteFlinkJob();
@@ -680,6 +684,37 @@ export function DevelopmentWorkspace({
     }
   }
 
+  async function handleRenameJob() {
+    const jobId = renameJob?.id;
+    const currentName = renameJob?.jobName?.trim();
+    const nextName = renameJobName.trim();
+    if (!jobId || !nextName) return;
+    if (nextName === currentName) {
+      setRenameJob(null);
+      return;
+    }
+    try {
+      await renameJobMutation.mutateAsync({
+        id: jobId,
+        data: { jobName: nextName },
+      });
+      setDraftState((state) => ({
+        baselineByJobId: state.baselineByJobId[jobId]
+          ? { ...state.baselineByJobId, [jobId]: { ...state.baselineByJobId[jobId], jobName: nextName } }
+          : state.baselineByJobId,
+        cacheByJobId: state.cacheByJobId[jobId]
+          ? { ...state.cacheByJobId, [jobId]: { ...state.cacheByJobId[jobId], jobName: nextName } }
+          : state.cacheByJobId,
+        current: draftSource?.jobId === jobId ? { ...state.current, jobName: nextName } : state.current,
+      }));
+      await refetchActiveJobs();
+      setRenameJob(null);
+      toast.success(`作业已重命名为「${nextName}」`);
+    } catch (error) {
+      toast.error(getErrorMessage(error, '重命名作业失败'));
+    }
+  }
+
   async function handleSaveCurrentJob() {
     const saved = await handleSave();
     if (saved && selectedJob?.id) {
@@ -957,6 +992,12 @@ export function DevelopmentWorkspace({
           setJobContextMenu(null);
           void jobTransfer.exportJobs([job]);
         }}
+        onRenameJob={() => {
+          if (!jobContextMenu) return;
+          setRenameJob(jobContextMenu.job);
+          setRenameJobName(jobContextMenu.job.jobName ?? '');
+          setJobContextMenu(null);
+        }}
         onCreateJobInGroup={handleCreateJobInGroup}
         onCreateSubGroup={handleCreateSubGroup}
         onDeleteGroup={handleDeleteGroup}
@@ -1014,6 +1055,8 @@ export function DevelopmentWorkspace({
         newGroupName={newGroupName}
         newGroupParent={newGroupParent}
         newJob={newJob}
+        renameJobName={renameJobName}
+        renameJobOpen={Boolean(renameJob)}
         onConfirmDialogOpenChange={handleConfirmDialogOpenChange}
         onConfirmDialogSubmit={handleConfirmSubmit}
         onCreateGroup={handleCreateGroup}
@@ -1027,6 +1070,11 @@ export function DevelopmentWorkspace({
         onNewGroupParentChange={setNewGroupParent}
         onNewJobChange={setNewJob}
         onNewJobOpenChange={setCreateOpen}
+        onRenameJobNameChange={setRenameJobName}
+        onRenameJobOpenChange={(open) => {
+          if (!open && !renameJobMutation.isPending) setRenameJob(null);
+        }}
+        onRenameJobSubmit={() => void handleRenameJob()}
         onSavepointOpenChange={(open) => {
           if (!open) {
             closeSavepointDialog();
@@ -1055,7 +1103,7 @@ export function DevelopmentWorkspace({
         stopWithSavepoint={stopWithSavepoint}
         submitPending={submitPending}
         triggerSavepointPending={triggerSavepointPending}
-        updatePending={updatePending}
+        updatePending={updatePending || renameJobMutation.isPending}
       />
     </>
   );
