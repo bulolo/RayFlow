@@ -67,7 +67,7 @@ flink_version="$(manifest_value flink.version)"
 set_env SPRING_PROFILES_ACTIVE "$PROFILE"
 if [[ "$PROFILE" == "prod" ]]; then
   set_env RAYFLOW_ENVIRONMENT production
-  set_env PULSE_HEARTBEAT_URL https://pulse.catwiki.cn/api/rayflow/v1/telemetry/heartbeat
+  set_env PULSE_HEARTBEAT_URL https://pulse.szplanner.com/api/rayflow/v1/telemetry/heartbeat
 else
   set_env RAYFLOW_ENVIRONMENT development
   set_env PULSE_HEARTBEAT_URL http://host.docker.internal:7080/api/rayflow/v1/telemetry/heartbeat

@@ -97,7 +97,7 @@ public class PulseTelemetryService {
             return coreProperties.pulse().heartbeatUrl();
         }
         if ("production".equals(coreProperties.environment())) {
-            return "https://pulse.catwiki.cn/api/rayflow/v1/telemetry/heartbeat";
+            return "https://pulse.szplanner.com/api/rayflow/v1/telemetry/heartbeat";
         }
         return "http://host.docker.internal:7080/api/rayflow/v1/telemetry/heartbeat";
     }
