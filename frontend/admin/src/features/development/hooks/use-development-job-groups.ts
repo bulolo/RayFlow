@@ -82,7 +82,9 @@ export function useDevelopmentJobGroups({
   moveJobGroup,
 }: UseDevelopmentJobGroupsOptions) {
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
-  const [customGroups, setCustomGroups] = useState<string[]>(loadStoredCustomGroups);
+  // Keep the server render and the browser's first render identical. Restore
+  // browser-only directory state after hydration instead of in the initializer.
+  const [customGroups, setCustomGroups] = useState<string[]>([]);
   const [draggingGroupKey, setDraggingGroupKey] = useState<string | null>(null);
   const [draggingJobId, setDraggingJobId] = useState<number | null>(null);
   const [dragOverGroupKey, setDragOverGroupKey] = useState<string | null>(null);
@@ -96,6 +98,11 @@ export function useDevelopmentJobGroups({
   const [editingGroupPath, setEditingGroupPath] = useState('');
   const [editGroupName, setEditGroupName] = useState('');
   const [editGroupParent, setEditGroupParent] = useState('');
+  useEffect(() => {
+    const restoreTimer = window.setTimeout(() => setCustomGroups(loadStoredCustomGroups()), 0);
+    return () => window.clearTimeout(restoreTimer);
+  }, []);
+
   useEffect(() => {
     if (!jobContextMenu && !groupContextMenu) return;
     const closeAllMenus = () => {
