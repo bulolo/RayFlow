@@ -96,7 +96,11 @@ public class PulseTelemetryService {
         if (coreProperties.pulse() != null && StringUtils.hasText(coreProperties.pulse().heartbeatUrl())) {
             return coreProperties.pulse().heartbeatUrl();
         }
-        if ("production".equals(coreProperties.environment())) {
+        return defaultHeartbeatUrl(coreProperties.environment());
+    }
+
+    static String defaultHeartbeatUrl(String environment) {
+        if ("production".equals(environment)) {
             return "https://pulse.szplanner.com/api/rayflow/v1/telemetry/heartbeat";
         }
         return "http://host.docker.internal:7080/api/rayflow/v1/telemetry/heartbeat";

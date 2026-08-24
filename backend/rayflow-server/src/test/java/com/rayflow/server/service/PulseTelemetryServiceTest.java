@@ -16,6 +16,16 @@ import static org.mockito.Mockito.when;
 class PulseTelemetryServiceTest {
 
     @Test
+    void resolvesEnvironmentDefaultHeartbeatUrls() {
+        org.junit.jupiter.api.Assertions.assertEquals(
+                "https://pulse.szplanner.com/api/rayflow/v1/telemetry/heartbeat",
+                PulseTelemetryService.defaultHeartbeatUrl("production"));
+        org.junit.jupiter.api.Assertions.assertEquals(
+                "http://host.docker.internal:7080/api/rayflow/v1/telemetry/heartbeat",
+                PulseTelemetryService.defaultHeartbeatUrl("development"));
+    }
+
+    @Test
     void submitsTelemetryThroughPulseAgent() throws Exception {
         InstallationIdentityService identity = mock(InstallationIdentityService.class);
         when(identity.getInstallationId()).thenReturn("3f1a4be5-8284-4b22-8099-ee2ab067e167");
