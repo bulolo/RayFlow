@@ -148,15 +148,18 @@ shasum -a 512 \
 
 ## 6. 安装 Flink Kubernetes Operator
 
-Operator 安装到 `flink` Namespace，并且只监听 `flink`、`flink-dev`。
+Operator 安装到独立的 `flink-operator-system` Namespace，并且只监听作业
+Namespace `flink`、`flink-dev`。将控制器与作业资源隔离，可以避免清理作业
+Namespace 时误删 Operator。
 通过 `helm upgrade --install` 设置目标环境所需的镜像、节点调度和 RBAC：
 
 ```bash
+kubectl create namespace flink --dry-run=client -o yaml | kubectl apply -f -
 kubectl create namespace flink-dev --dry-run=client -o yaml | kubectl apply -f -
 
 helm upgrade --install flink-kubernetes-operator \
   ./flink-kubernetes-operator-1.15.0-helm.tgz \
-  --namespace flink \
+  --namespace flink-operator-system \
   --create-namespace \
   --set 'watchNamespaces={flink,flink-dev}' \
   --set image.repository=ghcr.m.daocloud.io/apache/flink-kubernetes-operator \
@@ -177,8 +180,8 @@ helm upgrade --install flink-kubernetes-operator \
 - 创建 Node 读取权限，支持 Flink REST Service 使用 NodePort。
 - 只监听 `flink` 和 `flink-dev`，并由 Helm 在两个 Namespace 中分别创建
   Flink 作业账号 `flink`、作业 Role/RoleBinding 和 Operator Role/RoleBinding。
-- Operator 控制器 Pod 使用 Helm 自动配置的 `flink/flink-operator`，无需在
-  RayFlow 中填写。
+- Operator 控制器 Pod 使用 Helm 自动配置的
+  `flink-operator-system/flink-operator`，无需在 RayFlow 中填写。
 - Flink JobManager/TaskManager 使用各作业 Namespace 内的 `flink`，实际身份为
   `flink/flink` 或 `flink-dev/flink`。
 
@@ -194,13 +197,13 @@ helm upgrade --install flink-kubernetes-operator \
 查看 Helm release 和 Deployment：
 
 ```bash
-helm status flink-kubernetes-operator -n flink
+helm status flink-kubernetes-operator -n flink-operator-system
 
 kubectl rollout status deployment/flink-kubernetes-operator \
-  -n flink \
+  -n flink-operator-system \
   --timeout=5m
 
-kubectl get deployment,pod -n flink \
+kubectl get deployment,pod -n flink-operator-system \
   -l app.kubernetes.io/name=flink-kubernetes-operator \
   -o wide
 ```
@@ -209,7 +212,7 @@ kubectl get deployment,pod -n flink \
 
 ```bash
 kubectl get deployment flink-kubernetes-operator \
-  -n flink \
+  -n flink-operator-system \
   -o jsonpath='{.spec.template.spec.containers[*].image}{"\n"}{.spec.template.spec.nodeSelector}{"\n"}'
 ```
 
@@ -217,7 +220,7 @@ kubectl get deployment flink-kubernetes-operator \
 
 ```bash
 kubectl logs deployment/flink-kubernetes-operator \
-  -n flink \
+  -n flink-operator-system \
   -c flink-kubernetes-operator \
   --tail=200
 ```
@@ -228,8 +231,8 @@ Operator Chart 会创建自签名 Issuer 和 Certificate，cert-manager 负责�
 Webhook Secret：
 
 ```bash
-kubectl get issuer,certificate,certificaterequest -n flink
-kubectl get secret webhook-server-cert -n flink
+kubectl get issuer,certificate,certificaterequest -n flink-operator-system
+kubectl get secret webhook-server-cert -n flink-operator-system
 
 kubectl get validatingwebhookconfiguration,mutatingwebhookconfiguration \
   | grep flink
@@ -266,15 +269,15 @@ kubectl get crd flinkdeployments.flink.apache.org \
 
 ```bash
 kubectl auth can-i list flinkdeployments.flink.apache.org \
-  --as=system:serviceaccount:flink:flink-operator \
+  --as=system:serviceaccount:flink-operator-system:flink-operator \
   -n flink
 
 kubectl auth can-i list flinkdeployments.flink.apache.org \
-  --as=system:serviceaccount:flink:flink-operator \
+  --as=system:serviceaccount:flink-operator-system:flink-operator \
   -n flink-dev
 
 kubectl auth can-i list nodes \
-  --as=system:serviceaccount:flink:flink-operator
+  --as=system:serviceaccount:flink-operator-system:flink-operator
 ```
 
 三条命令都应返回 `yes`。
@@ -332,7 +335,7 @@ RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT=http://<K8S可访问的宿主机IP>:9000
 可以从 Operator Pod 验证 TCP 连通性：
 
 ```bash
-kubectl exec -n flink deployment/flink-kubernetes-operator \
+kubectl exec -n flink-operator-system deployment/flink-kubernetes-operator \
   -c flink-kubernetes-operator -- \
   bash -lc 'timeout 5 bash -c "</dev/tcp/<K8S可访问的宿主机IP>/9000"'
 ```
@@ -392,14 +395,14 @@ Unsupported value: "v2_2"
 
 ```bash
 kubectl get nodes -l 'system=true'
-kubectl describe pod -n flink \
+kubectl describe pod -n flink-operator-system \
   -l app.kubernetes.io/name=flink-kubernetes-operator
 ```
 
 ### ImagePullBackOff
 
 ```bash
-kubectl describe pod -n flink \
+kubectl describe pod -n flink-operator-system \
   -l app.kubernetes.io/name=flink-kubernetes-operator
 ```
 
@@ -411,7 +414,7 @@ kubectl describe pod -n flink \
 
 ```bash
 kubectl auth can-i list nodes \
-  --as=system:serviceaccount:flink:flink-operator
+  --as=system:serviceaccount:flink-operator-system:flink-operator
 ```
 
 如果返回 `no`，使用仓库内的官方 Chart 补上 `nodesRule`，无需单独维护 RBAC
@@ -420,7 +423,7 @@ kubectl auth can-i list nodes \
 ```bash
 helm upgrade flink-kubernetes-operator \
   ./flink-kubernetes-operator-1.15.0-helm.tgz \
-  --namespace flink \
+  --namespace flink-operator-system \
   --reuse-values \
   --set rbac.nodesRule.create=true \
   --wait \
@@ -433,8 +436,8 @@ helm upgrade flink-kubernetes-operator \
 
 ```bash
 kubectl get pods -n cert-manager
-kubectl get issuer,certificate,certificaterequest -n flink
-kubectl get events -n flink --sort-by=.lastTimestamp
+kubectl get issuer,certificate,certificaterequest -n flink-operator-system
+kubectl get events -n flink-operator-system --sort-by=.lastTimestamp
 ```
 
 ### RayFlow 仍提示不支持 v2_2
