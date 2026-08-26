@@ -14,6 +14,11 @@ export const K8S_RUNTIME_STORAGE_CONFIG_LABELS = {
   'execution.checkpointing.savepoint-dir': 'Savepoint 目录',
 } as const;
 
+export const STANDALONE_CONTROLLED_FLINK_CONFIG_LABELS = {
+  'parallelism.default': '作业并行度',
+  'taskmanager.numberOfTaskSlots': 'TM Slots（集群级）',
+} as const;
+
 export type K8sResourceFlinkConfigKey = keyof typeof K8S_RESOURCE_FLINK_CONFIG_LABELS;
 export type K8sRuntimeStorageConfigKey = keyof typeof K8S_RUNTIME_STORAGE_CONFIG_LABELS;
 
@@ -49,6 +54,41 @@ export function findK8sRuntimeStorageConfig(rawConfig?: string) {
   return (Object.keys(K8S_RUNTIME_STORAGE_CONFIG_LABELS) as K8sRuntimeStorageConfigKey[])
     .filter((key) => Object.prototype.hasOwnProperty.call(config, key))
     .map((key) => ({ key, label: K8S_RUNTIME_STORAGE_CONFIG_LABELS[key], value: config[key] }));
+}
+
+export function findStandaloneControlledFlinkConfig(rawConfig?: string) {
+  const config = parseConfig(rawConfig);
+  if (!config) return [];
+  return (Object.keys(STANDALONE_CONTROLLED_FLINK_CONFIG_LABELS) as Array<keyof typeof STANDALONE_CONTROLLED_FLINK_CONFIG_LABELS>)
+    .filter((key) => Object.prototype.hasOwnProperty.call(config, key))
+    .map((key) => ({ key, label: STANDALONE_CONTROLLED_FLINK_CONFIG_LABELS[key], value: config[key] }));
+}
+
+export function migrateStandaloneControlledFlinkConfig(draft: FlinkJobRequest): {
+  draft: FlinkJobRequest;
+  invalidKeys: string[];
+  migratedKeys: string[];
+} {
+  const config = parseConfig(draft.flinkConfig);
+  if (!config) return { draft, invalidKeys: [], migratedKeys: [] };
+  const parallelism = positiveInteger(config['parallelism.default']);
+  const hasParallelism = Object.prototype.hasOwnProperty.call(config, 'parallelism.default');
+  const hasTaskSlots = Object.prototype.hasOwnProperty.call(config, 'taskmanager.numberOfTaskSlots');
+  const invalidKeys = hasParallelism && parallelism === undefined ? ['parallelism.default'] : [];
+  const migratedKeys: string[] = [];
+  if (!invalidKeys.length && hasParallelism) {
+    delete config['parallelism.default'];
+    migratedKeys.push('parallelism.default');
+  }
+  if (hasTaskSlots) {
+    delete config['taskmanager.numberOfTaskSlots'];
+    migratedKeys.push('taskmanager.numberOfTaskSlots');
+  }
+  return { draft: {
+    ...draft,
+    ...(parallelism === undefined ? {} : { parallelism }),
+    flinkConfig: JSON.stringify(config, null, 2),
+  }, invalidKeys, migratedKeys };
 }
 
 export function removeK8sRuntimeStorageConfig(draft: FlinkJobRequest): FlinkJobRequest {

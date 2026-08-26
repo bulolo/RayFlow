@@ -63,7 +63,7 @@ class FlinkJobDefinitionPolicyTest {
                 """);
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> FlinkJobDefinitionPolicy.validateK8sResourceConfigOwnership(job, new ObjectMapper()));
+                () -> FlinkJobDefinitionPolicy.validateResourceConfigOwnership(job, new ObjectMapper()));
         assertTrue(exception.getMessage().contains("运行资源"));
         assertTrue(exception.getMessage().contains("kubernetes.jobmanager.cpu.amount"));
         assertTrue(exception.getMessage().contains("taskmanager.memory.process.size"));
@@ -78,11 +78,28 @@ class FlinkJobDefinitionPolicyTest {
                   "kubernetes.taskmanager.cpu.limit-factor": "2"
                 }
                 """);
-        FlinkJobDefinitionPolicy.validateK8sResourceConfigOwnership(k8sJob, new ObjectMapper());
+        FlinkJobDefinitionPolicy.validateResourceConfigOwnership(k8sJob, new ObjectMapper());
 
         FlinkJob standaloneJob = job("SQL", "standalone", "REST");
         standaloneJob.setFlinkConfig("{\"jobmanager.memory.process.size\":\"2048m\"}");
-        FlinkJobDefinitionPolicy.validateK8sResourceConfigOwnership(standaloneJob, new ObjectMapper());
+        FlinkJobDefinitionPolicy.validateResourceConfigOwnership(standaloneJob, new ObjectMapper());
+    }
+
+    @Test
+    void rejectsParallelismAndClusterSlotsInStandaloneAdvancedConfig() {
+        FlinkJob job = job("SQL", "standalone", "SQL_GATEWAY");
+        job.setFlinkConfig("""
+                {
+                  "parallelism.default": 5,
+                  "taskmanager.numberOfTaskSlots": 5
+                }
+                """);
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> FlinkJobDefinitionPolicy.validateResourceConfigOwnership(job, new ObjectMapper()));
+        assertTrue(exception.getMessage().contains("作业“并行度”"));
+        assertTrue(exception.getMessage().contains("parallelism.default"));
+        assertTrue(exception.getMessage().contains("taskmanager.numberOfTaskSlots"));
     }
 
     @Test
@@ -91,7 +108,7 @@ class FlinkJobDefinitionPolicyTest {
         job.setFlinkConfig("{\"execution.checkpointing.dir\":\"file:///tmp/custom\"}");
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> FlinkJobDefinitionPolicy.validateK8sResourceConfigOwnership(job, new ObjectMapper()));
+                () -> FlinkJobDefinitionPolicy.validateResourceConfigOwnership(job, new ObjectMapper()));
         assertTrue(exception.getMessage().contains("改用运行时目录"));
     }
 

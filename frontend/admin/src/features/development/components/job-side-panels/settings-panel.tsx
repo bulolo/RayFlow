@@ -14,12 +14,54 @@ import { buildSubmitTypeOptions, isRuntimeAvailableForExecutionMode, normalizeSu
 import {
   findK8sResourceFlinkConfig,
   findK8sRuntimeStorageConfig,
+  findStandaloneControlledFlinkConfig,
   migrateK8sResourceFlinkConfig,
+  migrateStandaloneControlledFlinkConfig,
   removeK8sRuntimeStorageConfig,
 } from '@/features/development/lib/flink-resource-config';
 import { flinkJarUsageLabel } from '@/shared/domain/flink-jar-usage';
 import { useAuthStore } from '@/stores/auth-store';
 import { FieldLabelWithHelp, standaloneDependencyModeMeta } from './shared';
+
+function OptionalPositiveNumberField({
+  label,
+  onChange,
+  placeholder,
+  resetKey,
+  value,
+}: {
+  label: string;
+  onChange: (value: number | undefined) => void;
+  placeholder: string;
+  resetKey: string;
+  value?: number;
+}) {
+  return (
+    <Field
+      key={`${label}-${resetKey}`}
+      label={label}
+      type="number"
+      step="0.1"
+      min="0.1"
+      defaultValue={value ?? ''}
+      onChange={(event) => {
+        if (event.target.value === '') {
+          onChange(undefined);
+          return;
+        }
+        const parsed = Number(event.target.value);
+        if (Number.isFinite(parsed) && parsed > 0) onChange(parsed);
+      }}
+      onBlur={(event) => {
+        const parsed = Number(event.currentTarget.value);
+        if (!Number.isFinite(parsed) || parsed <= 0) {
+          event.currentTarget.value = value ? String(value) : '';
+        }
+      }}
+      placeholder={placeholder}
+    />
+  );
+}
 
 export function SettingsPanel({
   clusterList,
@@ -143,6 +185,10 @@ export function SettingsPanel({
     () => draft.executionMode === 'k8s-application' ? findK8sRuntimeStorageConfig(draft.flinkConfig) : [],
     [draft.executionMode, draft.flinkConfig],
   );
+  const reservedStandaloneEntries = useMemo(
+    () => draft.executionMode === 'standalone' ? findStandaloneControlledFlinkConfig(draft.flinkConfig) : [],
+    [draft.executionMode, draft.flinkConfig],
+  );
   const effectiveK8sResources = useMemo(() => ({
     jobManagerMemory: draft.jobManagerMemory?.trim() || selectedCluster?.defaultJobManagerMemory || '1024Mi',
     jobManagerCpu: draft.jobManagerCpu || selectedCluster?.defaultJobManagerCpu || 1,
@@ -182,6 +228,16 @@ export function SettingsPanel({
       return;
     }
     toast.success(`已将 ${result.migratedKeys.length} 项配置迁移到运行资源`);
+  }
+
+  function migrateReservedStandaloneConfig() {
+    const result = migrateStandaloneControlledFlinkConfig(draft);
+    onChange(result.draft);
+    if (result.invalidKeys.length) {
+      toast.error('parallelism.default 必须是大于等于 1 的整数，请修正后重新迁移');
+      return;
+    }
+    toast.success(`已迁移并清理 ${result.migratedKeys.length} 项 Standalone 资源配置`);
   }
 
   function useK8sRuntimeStorage() {
@@ -305,7 +361,28 @@ export function SettingsPanel({
             ) : null}
           </div>
         ) : null}
-        <Field label="并行度" type="number" value={String(draft.parallelism ?? 1)} onChange={(event) => onChange({ ...draft, parallelism: Number(event.target.value) || 1 })} min={1} required />
+        <Field
+          key={`parallelism-${draft.jobName ?? 'new'}-${reservedStandaloneEntries.length}-${reservedK8sResourceEntries.length}`}
+          label="并行度"
+          type="number"
+          defaultValue={draft.parallelism ?? 1}
+          onChange={(event) => {
+            const value = event.target.value;
+            const parsed = Number(value);
+            if (value !== '' && Number.isInteger(parsed) && parsed >= 1) {
+              onChange({ ...draft, parallelism: parsed });
+            }
+          }}
+          onBlur={(event) => {
+            const parsed = Number(event.currentTarget.value);
+            if (!Number.isInteger(parsed) || parsed < 1) {
+              event.currentTarget.value = String(draft.parallelism ?? 1);
+            }
+          }}
+          min={1}
+          step={1}
+          required
+        />
         {draft.executionMode === 'k8s-application' ? (
           <div className="space-y-3 rounded-xl border border-border-subtle bg-slate-50/70 p-3">
             <div>
@@ -359,9 +436,21 @@ export function SettingsPanel({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <Field label="JM 内存" value={draft.jobManagerMemory ?? ''} onChange={(event) => onChange({ ...draft, jobManagerMemory: event.target.value })} placeholder={`继承 ${selectedCluster?.defaultJobManagerMemory || '1024Mi'}`} />
-                <Field label="JM CPU" type="number" step="0.1" value={draft.jobManagerCpu ? String(draft.jobManagerCpu) : ''} onChange={(event) => onChange({ ...draft, jobManagerCpu: Number(event.target.value) || undefined })} placeholder={`继承 ${selectedCluster?.defaultJobManagerCpu || 1}`} />
+                <OptionalPositiveNumberField
+                  label="JM CPU"
+                  value={draft.jobManagerCpu}
+                  onChange={(value) => onChange({ ...draft, jobManagerCpu: value })}
+                  placeholder={`继承 ${selectedCluster?.defaultJobManagerCpu || 1}`}
+                  resetKey={`${draft.jobName ?? 'new'}-${reservedK8sResourceEntries.length}`}
+                />
                 <Field label="TM 内存" value={draft.taskManagerMemory ?? ''} onChange={(event) => onChange({ ...draft, taskManagerMemory: event.target.value })} placeholder={`继承 ${selectedCluster?.defaultTaskManagerMemory || '1024Mi'}`} />
-                <Field label="TM CPU" type="number" step="0.1" value={draft.taskManagerCpu ? String(draft.taskManagerCpu) : ''} onChange={(event) => onChange({ ...draft, taskManagerCpu: Number(event.target.value) || undefined })} placeholder={`继承 ${selectedCluster?.defaultTaskManagerCpu || 1}`} />
+                <OptionalPositiveNumberField
+                  label="TM CPU"
+                  value={draft.taskManagerCpu}
+                  onChange={(value) => onChange({ ...draft, taskManagerCpu: value })}
+                  placeholder={`继承 ${selectedCluster?.defaultTaskManagerCpu || 1}`}
+                  resetKey={`${draft.jobName ?? 'new'}-${reservedK8sResourceEntries.length}`}
+                />
                 <div className="col-span-2">
                   <Field label="TM Slots" type="number" value={draft.taskSlots ? String(draft.taskSlots) : ''} onChange={(event) => onChange({ ...draft, taskSlots: Number(event.target.value) || undefined })} placeholder={`继承 ${selectedCluster?.defaultTaskSlots || 1}`} />
                 </div>
@@ -392,6 +481,18 @@ export function SettingsPanel({
             </div>
           </div>
           <div className="space-y-2 rounded-lg border border-border bg-white p-2.5">
+            {reservedStandaloneEntries.length ? (
+              <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <div className="font-bold">检测到重复或无效的 Standalone 资源参数</div>
+                <div className="mt-1 leading-5">
+                  {reservedStandaloneEntries.map((entry) => `${entry.label}（${entry.key}）`).join('、')}
+                </div>
+                <div className="mt-1 text-amber-800">并行度由上方“并行度”统一管理；TM Slots 是 Standalone 集群启动级配置，不能由单个作业修改。</div>
+                <Button type="button" size="sm" variant="secondary" className="mt-2 h-7 px-2 text-xs" onClick={migrateReservedStandaloneConfig}>
+                  迁移并清理配置
+                </Button>
+              </div>
+            ) : null}
             {reservedK8sResourceEntries.length ? (
               <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                 <div className="font-bold">检测到重复的运行资源参数</div>
@@ -426,7 +527,7 @@ export function SettingsPanel({
                   className="min-h-40 w-full rounded-lg border border-border bg-white px-3 py-2.5 font-mono text-xs leading-5 outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
                 />
                 <div className="text-[11px] leading-5 text-muted-foreground">
-                  配置会保存为作业级 flinkConfiguration。K8s CPU、总内存、并行度和 Slots 由“运行资源”统一管理。
+                  配置会保存为作业级 flinkConfiguration。作业并行度请使用上方“并行度”；Standalone TM Slots 由运行时集群管理，K8s 基础资源由“运行资源”管理。
                 </div>
               </>
             ) : (

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  findStandaloneControlledFlinkConfig,
   findK8sResourceFlinkConfig,
   findK8sRuntimeStorageConfig,
   migrateK8sResourceFlinkConfig,
+  migrateStandaloneControlledFlinkConfig,
   removeK8sRuntimeStorageConfig,
 } from './flink-resource-config';
 
@@ -76,5 +78,38 @@ describe('K8s resource Flink config', () => {
     expect(JSON.parse(removeK8sRuntimeStorageConfig(draft).flinkConfig ?? '{}')).toEqual({
       'execution.checkpointing.interval': '30s',
     });
+  });
+});
+
+describe('Standalone controlled Flink config', () => {
+  it('moves parallelism to the structured field and removes cluster-level slots', () => {
+    const draft = {
+      jobName: 'demo',
+      parallelism: 1,
+      flinkConfig: JSON.stringify({
+        'parallelism.default': 5,
+        'taskmanager.numberOfTaskSlots': 5,
+        'execution.checkpointing.interval': '30s',
+      }),
+    };
+
+    expect(findStandaloneControlledFlinkConfig(draft.flinkConfig)).toHaveLength(2);
+    const result = migrateStandaloneControlledFlinkConfig(draft);
+    expect(result.invalidKeys).toEqual([]);
+    expect(result.draft.parallelism).toBe(5);
+    expect(JSON.parse(result.draft.flinkConfig ?? '{}')).toEqual({
+      'execution.checkpointing.interval': '30s',
+    });
+  });
+
+  it('keeps an invalid parallelism value for correction', () => {
+    const result = migrateStandaloneControlledFlinkConfig({
+      jobName: 'demo',
+      parallelism: 1,
+      flinkConfig: JSON.stringify({ 'parallelism.default': 'many' }),
+    });
+
+    expect(result.invalidKeys).toEqual(['parallelism.default']);
+    expect(JSON.parse(result.draft.flinkConfig ?? '{}')).toEqual({ 'parallelism.default': 'many' });
   });
 });

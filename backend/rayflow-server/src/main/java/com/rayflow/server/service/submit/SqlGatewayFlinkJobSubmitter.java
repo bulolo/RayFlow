@@ -53,6 +53,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         try {
             executeDependencyJars(client, sessionHandle, job, cluster);
             executePipelineNameSet(client, sessionHandle, job.getJobName());
+            executeParallelismSet(client, sessionHandle, job.getParallelism());
             List<String> ddlOrSetStatements = new ArrayList<>();
             List<String> insertStatements = new ArrayList<>();
 
@@ -244,6 +245,16 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         String statement = "SET 'pipeline.name' = '" + escapeSqlLiteral(normalizedJobName) + "'";
         String opHandle = client.executeStatement(sessionHandle, statement);
         waitOperationFinished(client, sessionHandle, opHandle, sqlGatewayProperties().ddlWaitTimeoutMs());
+    }
+
+    private void executeParallelismSet(FlinkSqlGatewayClient client, String sessionHandle, Integer parallelism) {
+        String opHandle = client.executeStatement(sessionHandle, parallelismSetStatement(parallelism));
+        waitOperationFinished(client, sessionHandle, opHandle, sqlGatewayProperties().ddlWaitTimeoutMs());
+    }
+
+    static String parallelismSetStatement(Integer parallelism) {
+        int normalizedParallelism = parallelism == null || parallelism < 1 ? 1 : parallelism;
+        return "SET 'parallelism.default' = '" + normalizedParallelism + "'";
     }
 
     private long preStatementWaitTimeoutMs(String statementType) {

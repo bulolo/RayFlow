@@ -6,8 +6,15 @@ import com.rayflow.server.model.entity.FlinkJob;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class SqlGatewayFlinkJobSubmitterTest {
+
+    @Test
+    void buildsSessionParallelismFromStructuredJobValue() {
+        assertEquals("SET 'parallelism.default' = '5'", SqlGatewayFlinkJobSubmitter.parallelismSetStatement(5));
+        assertEquals("SET 'parallelism.default' = '1'", SqlGatewayFlinkJobSubmitter.parallelismSetStatement(null));
+    }
 
     @Test
     void rejectsSelectOnlyStreamingJobBeforeOpeningGatewaySession() {

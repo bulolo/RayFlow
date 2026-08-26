@@ -16,6 +16,9 @@ import java.util.Map;
 final class FlinkJobDefinitionPolicy {
 
     private static final Map<String, String> K8S_STRUCTURED_RESOURCE_KEYS = new LinkedHashMap<>();
+    private static final Map<String, String> STANDALONE_CONTROLLED_RESOURCE_KEYS = Map.of(
+            "parallelism.default", "作业并行度",
+            "taskmanager.numberOfTaskSlots", "TM Slots（集群级）");
 
     static {
         K8S_STRUCTURED_RESOURCE_KEYS.put("kubernetes.jobmanager.cpu.amount", "JM CPU");
@@ -98,9 +101,8 @@ final class FlinkJobDefinitionPolicy {
         }
     }
 
-    static void validateK8sResourceConfigOwnership(FlinkJob job, ObjectMapper objectMapper) {
-        if (!"k8s-application".equalsIgnoreCase(job.getExecutionMode())
-                || !StringUtils.hasText(job.getFlinkConfig())) {
+    static void validateResourceConfigOwnership(FlinkJob job, ObjectMapper objectMapper) {
+        if (!StringUtils.hasText(job.getFlinkConfig())) {
             return;
         }
         try {
@@ -108,14 +110,19 @@ final class FlinkJobDefinitionPolicy {
             if (config == null || !config.isObject()) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 配置必须是 JSON 对象");
             }
-            List<String> duplicates = K8S_STRUCTURED_RESOURCE_KEYS.entrySet().stream()
+            boolean k8sApplication = "k8s-application".equalsIgnoreCase(job.getExecutionMode());
+            Map<String, String> controlledKeys = k8sApplication
+                    ? K8S_STRUCTURED_RESOURCE_KEYS
+                    : STANDALONE_CONTROLLED_RESOURCE_KEYS;
+            List<String> duplicates = controlledKeys.entrySet().stream()
                     .filter(entry -> config.has(entry.getKey()))
                     .map(entry -> entry.getValue() + "（" + entry.getKey() + "）")
                     .toList();
             if (!duplicates.isEmpty()) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
-                        "检测到 K8s 结构化或运行时管理项，请先使用“运行资源”迁移或改用运行时目录: "
-                                + String.join("、", duplicates));
+                String message = k8sApplication
+                        ? "检测到 K8s 结构化或运行时管理项，请先使用“运行资源”迁移或改用运行时目录: "
+                        : "检测到 Standalone 受控资源项：并行度请使用作业“并行度”，TM Slots 请在运行时集群配置中修改: ";
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message + String.join("、", duplicates));
             }
         } catch (BusinessException exception) {
             throw exception;
