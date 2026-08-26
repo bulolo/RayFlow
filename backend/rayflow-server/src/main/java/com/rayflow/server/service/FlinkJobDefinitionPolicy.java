@@ -132,6 +132,14 @@ final class FlinkJobDefinitionPolicy {
         }
     }
 
+    /**
+     * 保留旧入口，兼容开发热加载或滚动发布期间尚未刷新的调用方字节码。
+     */
+    @Deprecated
+    static void validateK8sResourceConfigOwnership(FlinkJob job, ObjectMapper objectMapper) {
+        validateResourceConfigOwnership(job, objectMapper);
+    }
+
     private static void normalizeRuntimeMode(FlinkJob job) {
         if (!StringUtils.hasText(job.getRuntimeMode())) {
             job.setRuntimeMode("STREAMING");
