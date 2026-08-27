@@ -1,5 +1,7 @@
 package com.rayflow.server.service.submit;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.flink.client.FlinkSqlGatewayClient;
 import com.rayflow.flink.client.FlinkErrorParser;
 import com.rayflow.flink.client.FlinkRestClient;
@@ -16,6 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -29,6 +32,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
 
     private final FlinkJobDependencyValidator dependencyValidator;
     private final RayflowFlinkProperties flinkProperties;
+    private final ObjectMapper objectMapper;
 
     @Override
     public FlinkJobSubmissionResult submit(FlinkJob job, FlinkCluster cluster) {
@@ -52,6 +56,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         String sessionHandle = client.openSession("rayflow-submit-session-" + job.getId());
         try {
             executeDependencyJars(client, sessionHandle, job, cluster);
+            executeFlinkConfigSets(client, sessionHandle, job.getFlinkConfig());
             executePipelineNameSet(client, sessionHandle, job.getJobName());
             executeParallelismSet(client, sessionHandle, job.getParallelism());
             List<String> ddlOrSetStatements = new ArrayList<>();
@@ -247,6 +252,32 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         waitOperationFinished(client, sessionHandle, opHandle, sqlGatewayProperties().ddlWaitTimeoutMs());
     }
 
+    private void executeFlinkConfigSets(FlinkSqlGatewayClient client, String sessionHandle, String flinkConfig) {
+        for (String statement : flinkConfigSetStatements(flinkConfig, objectMapper)) {
+            String opHandle = client.executeStatement(sessionHandle, statement);
+            waitOperationFinished(client, sessionHandle, opHandle, sqlGatewayProperties().ddlWaitTimeoutMs());
+        }
+    }
+
+    static List<String> flinkConfigSetStatements(String flinkConfig, ObjectMapper objectMapper) {
+        if (flinkConfig == null || flinkConfig.isBlank() || "{}".equals(flinkConfig.trim())) {
+            return List.of();
+        }
+        try {
+            Map<String, Object> config = objectMapper.readValue(flinkConfig, new TypeReference<LinkedHashMap<String, Object>>() {});
+            List<String> statements = new ArrayList<>();
+            config.forEach((key, value) -> {
+                if (key != null && !key.isBlank() && value != null) {
+                    statements.add("SET '" + escapeSqlLiteral(key) + "' = '"
+                            + escapeSqlLiteral(String.valueOf(value)) + "'");
+                }
+            });
+            return statements;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "Flink 配置必须是 JSON 对象: " + e.getMessage());
+        }
+    }
+
     private void executeParallelismSet(FlinkSqlGatewayClient client, String sessionHandle, Integer parallelism) {
         String opHandle = client.executeStatement(sessionHandle, parallelismSetStatement(parallelism));
         waitOperationFinished(client, sessionHandle, opHandle, sqlGatewayProperties().ddlWaitTimeoutMs());
@@ -268,7 +299,7 @@ public class SqlGatewayFlinkJobSubmitter implements FlinkJobSubmitter {
         return flinkProperties.sqlGateway();
     }
 
-    private String escapeSqlLiteral(String value) {
+    private static String escapeSqlLiteral(String value) {
         return value.replace("'", "''");
     }
 
