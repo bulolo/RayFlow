@@ -30,6 +30,12 @@ services:
       - "127.0.0.1:${RAYFLOW_BACKEND_PORT:-3000}:3000"
     volumes:
       - ./backend:/app
+      # Keep container build outputs isolated from host Maven runs. Sharing
+      # target/classes can hot-reload a partially compiled class graph.
+      - backend_common_target:/app/rayflow-common/target
+      - backend_flink_core_target:/app/rayflow-flink-core/target
+      - backend_sql_runner_target:/app/rayflow-flink-sql-runner/target
+      - backend_server_target:/app/rayflow-server/target
       # System JAR source used by backend bootstrap and the built-in Flink runtime view.
       - ${RAYFLOW_FLINK_LIB_DIR:-./deploy/docker/flink/custom-lib}:/opt/rayflow/flink-lib:ro
       - m2:/root/.m2
@@ -310,6 +316,10 @@ services:
 volumes:
   pgdata:
   m2:
+  backend_common_target:
+  backend_flink_core_target:
+  backend_sql_runner_target:
+  backend_server_target:
   rustfs_data:
   worker_docker_data:
   worker_state_data:
