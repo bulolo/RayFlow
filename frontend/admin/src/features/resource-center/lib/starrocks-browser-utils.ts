@@ -36,6 +36,12 @@ export function quoteSqlIdentifier(identifier: string) {
   return `\`${identifier.replaceAll('`', '``')}\``;
 }
 
+export function formatStarRocksColumnExtra(value?: string | null) {
+  const normalized = value?.trim();
+  if (!normalized || normalized.toUpperCase() === 'NONE' || normalized.toUpperCase() === 'NULL') return '-';
+  return normalized;
+}
+
 export function extractStarRocksObjectComment(createSql?: string) {
   const sql = createSql?.trim();
   if (!sql) return '';

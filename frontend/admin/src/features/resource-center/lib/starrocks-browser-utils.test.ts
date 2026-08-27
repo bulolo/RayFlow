@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractStarRocksObjectComment, parseStarRocksPartitions, quoteSqlIdentifier } from '@/features/resource-center/lib/starrocks-browser-utils';
+import { extractStarRocksObjectComment, formatStarRocksColumnExtra, parseStarRocksPartitions, quoteSqlIdentifier } from '@/features/resource-center/lib/starrocks-browser-utils';
 
 describe('StarRocks SQL helpers', () => {
   it('quotes embedded identifier delimiters', () => {
@@ -9,6 +9,12 @@ describe('StarRocks SQL helpers', () => {
   it('extracts the object comment before table options', () => {
     expect(extractStarRocksObjectComment("CREATE TABLE t (id BIGINT) COMMENT 'daily sales' DISTRIBUTED BY HASH(id)"))
       .toBe('daily sales');
+  });
+
+  it('hides empty StarRocks column extension markers', () => {
+    expect(formatStarRocksColumnExtra('NONE')).toBe('-');
+    expect(formatStarRocksColumnExtra('')).toBe('-');
+    expect(formatStarRocksColumnExtra('BLOOM_FILTER')).toBe('BLOOM_FILTER');
   });
 
   it('derives partition dates from common partition names', () => {

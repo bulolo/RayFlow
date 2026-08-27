@@ -17,7 +17,7 @@ import { Button, Tooltip } from '@/components/ui';
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
 import { StarRocksSqlCommandPanel } from '@/features/resource-center/components/starrocks-operation-ui';
 import { StarRocksObjectOperationsPanel } from '@/features/resource-center/components/starrocks-object-operations';
-import { buildStarRocksQuickCommands, buildStarRocksRefreshHistorySql, buildStarRocksRefreshTaskNameSql, extractStarRocksTaskNames, objectTypeLabel, sortStarRocksPartitionRows } from '@/features/resource-center/lib/starrocks-browser-utils';
+import { buildStarRocksQuickCommands, buildStarRocksRefreshHistorySql, buildStarRocksRefreshTaskNameSql, extractStarRocksTaskNames, formatStarRocksColumnExtra, objectTypeLabel, sortStarRocksPartitionRows } from '@/features/resource-center/lib/starrocks-browser-utils';
 import { getErrorMessage } from '@/lib/error-message';
 import { StarRocksDeploymentJobsPanel } from '@/features/resource-center/components/starrocks-deployment-jobs-content';
 import { cn } from '@/lib/utils';
@@ -539,7 +539,7 @@ export function StarRocksBrowserSection({
                   column.nullable ?? '-',
                   column.key ?? '-',
                   column.defaultValue ?? '-',
-                  column.extra ?? '-',
+                  formatStarRocksColumnExtra(column.extra),
                   column.comment ?? '-',
                 ])}
                 empty="暂无 Schema 信息"
