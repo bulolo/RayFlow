@@ -90,6 +90,7 @@ class FlinkJobDefinitionPolicyTest {
         FlinkJob job = job("SQL", "standalone", "SQL_GATEWAY");
         job.setFlinkConfig("""
                 {
+                  "execution.runtime-mode": "batch",
                   "parallelism.default": 5,
                   "taskmanager.numberOfTaskSlots": 5
                 }
@@ -97,7 +98,8 @@ class FlinkJobDefinitionPolicyTest {
 
         BusinessException exception = assertThrows(BusinessException.class,
                 () -> FlinkJobDefinitionPolicy.validateResourceConfigOwnership(job, new ObjectMapper()));
-        assertTrue(exception.getMessage().contains("作业“并行度”"));
+        assertTrue(exception.getMessage().contains("运行模式和并行度"));
+        assertTrue(exception.getMessage().contains("execution.runtime-mode"));
         assertTrue(exception.getMessage().contains("parallelism.default"));
         assertTrue(exception.getMessage().contains("taskmanager.numberOfTaskSlots"));
     }
@@ -110,6 +112,47 @@ class FlinkJobDefinitionPolicyTest {
         BusinessException exception = assertThrows(BusinessException.class,
                 () -> FlinkJobDefinitionPolicy.validateResourceConfigOwnership(job, new ObjectMapper()));
         assertTrue(exception.getMessage().contains("改用运行时目录"));
+    }
+
+    @Test
+    void rejectsStructuredFieldsConfiguredByExecutableSqlSet() {
+        FlinkJob job = job("SQL", "standalone", "SQL_GATEWAY");
+        job.setContent("""
+                SET 'execution.runtime-mode' = 'batch';
+                SET 'parallelism.default' = '2';
+                INSERT INTO sink_table SELECT * FROM source_table;
+                """);
+        job.setFlinkConfig("{}");
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> FlinkJobDefinitionPolicy.validateSqlStructuredConfigOwnership(job));
+        assertTrue(exception.getMessage().contains("运行模式"));
+        assertTrue(exception.getMessage().contains("并行度"));
+    }
+
+    @Test
+    void allowsSqlSetToOverrideOtherAdvancedConfig() {
+        FlinkJob job = job("SQL", "standalone", "SQL_GATEWAY");
+        job.setContent("""
+                SET 'EXECUTION.CHECKPOINTING.INTERVAL' = '120s';
+                INSERT INTO sink_table SELECT * FROM source_table;
+                """);
+        job.setFlinkConfig("{\"execution.checkpointing.interval\":\"30s\"}");
+
+        FlinkJobDefinitionPolicy.validateSqlStructuredConfigOwnership(job);
+    }
+
+    @Test
+    void ignoresCommentedSetWhenCheckingConfigSources() {
+        FlinkJob job = job("SQL", "standalone", "SQL_GATEWAY");
+        job.setContent("""
+                -- SET 'parallelism.default' = '2';
+                /* SET 'execution.checkpointing.interval' = '120s'; */
+                INSERT INTO sink_table SELECT * FROM source_table;
+                """);
+        job.setFlinkConfig("{\"execution.checkpointing.interval\":\"30s\"}");
+
+        FlinkJobDefinitionPolicy.validateSqlStructuredConfigOwnership(job);
     }
 
     private static FlinkJob job(String jobType, String executionMode, String submitType) {

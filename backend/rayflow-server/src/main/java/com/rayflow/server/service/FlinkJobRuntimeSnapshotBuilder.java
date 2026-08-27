@@ -101,7 +101,7 @@ public class FlinkJobRuntimeSnapshotBuilder {
         runtime.setStatus(source.getStatus());
         runtime.setPublishStatus(source.getPublishStatus());
         runtime.setContent("SQL".equalsIgnoreCase(source.getJobType())
-                ? applySqlRuntimeMode(variableService.renderSql(source.getContent(), source.getTenantId(), variableOverrides), runtime.getRuntimeMode())
+                ? variableService.renderSql(source.getContent(), source.getTenantId(), variableOverrides)
                 : source.getContent());
         runtime.setMainClass(source.getMainClass());
         runtime.setArgs(variableService.renderText(source.getArgs(), source.getTenantId(), variableOverrides, false));
@@ -122,6 +122,10 @@ public class FlinkJobRuntimeSnapshotBuilder {
         runtime.setCreatedAt(source.getCreatedAt());
         runtime.setUpdatedAt(source.getUpdatedAt());
         runtime.setDeleted(source.getDeleted());
+        if ("SQL".equalsIgnoreCase(runtime.getJobType())) {
+            FlinkJobDefinitionPolicy.validateSqlStructuredConfigOwnership(runtime);
+            runtime.setContent(prependRuntimeMode(runtime.getContent(), runtime.getRuntimeMode()));
+        }
         return runtime;
     }
 
@@ -204,19 +208,11 @@ public class FlinkJobRuntimeSnapshotBuilder {
         return value.trim().replaceAll("[^A-Za-z0-9._-]", "-");
     }
 
-    private static String applySqlRuntimeMode(String sql, String runtimeMode) {
+    private static String prependRuntimeMode(String sql, String runtimeMode) {
         if (sql == null || sql.isBlank()) {
             return sql;
         }
         String normalizedMode = "BATCH".equalsIgnoreCase(runtimeMode) ? "BATCH" : "STREAMING";
-        StringBuilder cleaned = new StringBuilder();
-        for (String line : sql.replace("\r\n", "\n").split("\n")) {
-            String normalizedLine = line.trim().toUpperCase();
-            if (normalizedLine.matches("^SET\\s+['\"]?EXECUTION\\.RUNTIME-MODE['\"]?\\s*=.*;?$")) {
-                continue;
-            }
-            cleaned.append(line).append('\n');
-        }
-        return "SET 'execution.runtime-mode' = '" + normalizedMode + "';\n\n" + cleaned.toString().trim();
+        return "SET 'execution.runtime-mode' = '" + normalizedMode + "';\n\n" + sql.trim();
     }
 }

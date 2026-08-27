@@ -98,7 +98,8 @@ function trimLeadingBlankLines(value: string) {
 export function FlinkRuntimePanel() {
   const hasToken = useAuthStore((state) => state.authenticated);
   const user = useAuthStore((state) => state.user);
-  const { selectedTenantSlug, tenantOptions } = useTenantStore();
+  const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
+  const tenantOptions = useTenantStore((state) => state.tenantOptions);
   const selectedTenant = tenantOptions.find((tenant) => tenant.tenantSlug === selectedTenantSlug) ?? tenantOptions[0];
   const canManage = user?.role === 'SUPER_ADMIN' || selectedTenant?.tenantRole === 'ADMIN';
   const runtimeSettings = useRuntimeSettings(hasToken);

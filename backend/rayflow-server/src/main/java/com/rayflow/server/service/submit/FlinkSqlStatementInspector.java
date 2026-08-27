@@ -186,6 +186,27 @@ public final class FlinkSqlStatementInspector {
         return normalized.substring(0, Math.max(end, 1)).toUpperCase(Locale.ROOT);
     }
 
+    public static String setOptionKey(String statement) {
+        if (!"SET".equals(statementType(statement))) {
+            return null;
+        }
+        String normalized = statement == null ? "" : statement.trim();
+        String expression = normalized.substring(3).trim();
+        int equalsIndex = expression.indexOf('=');
+        if (equalsIndex < 1) {
+            return null;
+        }
+        String key = expression.substring(0, equalsIndex).trim();
+        if (key.length() >= 2) {
+            char first = key.charAt(0);
+            char last = key.charAt(key.length() - 1);
+            if ((first == '\'' && last == '\'') || (first == '"' && last == '"') || (first == '`' && last == '`')) {
+                key = key.substring(1, key.length() - 1).trim();
+            }
+        }
+        return key.isEmpty() ? null : key.toLowerCase(Locale.ROOT);
+    }
+
     public record SqlAnalysis(
             List<String> statements,
             boolean hasInsert,

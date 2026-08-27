@@ -20,7 +20,7 @@ const emptyRuntimeForm: FlinkRuntimeResponse = {
 };
 
 export function useRuntimeSettings(enabled: boolean) {
-  const runtimes = useListFlinkRuntimes(undefined, { query: { enabled, refetchOnMount: 'always' } });
+  const runtimes = useListFlinkRuntimes(undefined, { query: { enabled } });
   const createRuntime = useCreateFlinkRuntime();
   const [form, setForm] = useState<FlinkRuntimeResponse>(emptyRuntimeForm);
 

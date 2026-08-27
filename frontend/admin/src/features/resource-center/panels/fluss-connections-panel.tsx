@@ -41,14 +41,14 @@ export function FlussConnectionsPanel() {
   const [managingCluster, setManagingCluster] = useState<FlussClusterResponse | null>(null);
   const [topicPage, setTopicPage] = useState(1);
   const [topicPageSize, setTopicPageSize] = useState(10);
-  const clusters = useListFlussClusters(undefined, { query: { refetchOnMount: 'always' } });
+  const clusters = useListFlussClusters();
   const topics = useListFlussTopics(
     { clusterId: managingCluster?.id, isPager: 1, page: topicPage, size: topicPageSize },
-    { query: { enabled: Boolean(managingCluster?.id), refetchOnMount: 'always' } },
+    { query: { enabled: Boolean(managingCluster?.id) } },
   );
   const topicStats = useGetFlussTopicStats(
     { clusterId: managingCluster?.id ?? 0 },
-    { query: { enabled: Boolean(managingCluster?.id), refetchOnMount: 'always' } },
+    { query: { enabled: Boolean(managingCluster?.id) } },
   );
   const createCluster = useCreateFlussCluster();
   const updateCluster = useUpdateFlussCluster();

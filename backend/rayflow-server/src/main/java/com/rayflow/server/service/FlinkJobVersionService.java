@@ -59,6 +59,8 @@ public class FlinkJobVersionService {
         User currentUser = tenantAccessService.requireCurrentUser();
         FlinkJob job = getRequiredForTenantForUpdate(jobId, tenantId);
         FlinkJobDefinitionPolicy.normalize(job);
+        FlinkJobDefinitionPolicy.validateResourceConfigOwnership(job, objectMapper);
+        FlinkJobDefinitionPolicy.validateSqlStructuredConfigOwnership(job);
         Integer nextVersionNo = nextVersionNo(job.getId(), job.getTenantId());
 
         String buildTaskId = flinkJobImagePublisher.submitBuild(job, nextVersionNo);

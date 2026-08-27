@@ -34,7 +34,7 @@ import { PaimonBrowserSection } from '@/features/resource-center/components/paim
 import { toast } from 'sonner';
 
 export function PaimonConnectionsPanel() {
-  const paimon = useListPaimonCatalogs(undefined, { query: { refetchOnMount: 'always' } });
+  const paimon = useListPaimonCatalogs();
   const createCatalog = useCreatePaimonCatalog();
   const updateCatalog = useUpdatePaimonCatalog();
   const deleteCatalog = useDeletePaimonCatalog();

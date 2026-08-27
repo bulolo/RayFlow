@@ -1,16 +1,29 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import type { FlinkRuntimeResponse, FlinkJobResponse, FlinkJobRequest } from '@/shared/api';
-import {
-  AlertSettingsPanel,
-  CommandPreviewPanel,
-  HistoryPanel,
-  JobInfoPanel,
-  SavepointsPanel,
-  SettingsPanel,
-  VersionsPanel,
-} from '@/features/development/components/job-side-panels';
+import { AlertSettingsPanel } from '@/features/development/components/alert-settings-panel';
+import { CommandPreviewPanel } from '@/features/development/components/command-preview-panel';
+import { JobInfoPanel } from '@/features/development/components/job-info-panel';
+import { SettingsPanel } from '@/features/development/components/job-side-panels/settings-panel';
 import { RightPanelTabs, type RightPanelTab } from '@/features/development/components/panel-rails';
+
+function SidePanelLoading() {
+  return <div className="h-48 animate-pulse rounded-lg bg-slate-100" aria-label="作业面板加载中" />;
+}
+
+const HistoryPanel = dynamic(
+  () => import('@/features/development/components/job-side-panels/history-panel').then((module) => module.HistoryPanel),
+  { loading: SidePanelLoading },
+);
+const SavepointsPanel = dynamic(
+  () => import('@/features/development/components/job-side-panels/savepoints-panel').then((module) => module.SavepointsPanel),
+  { loading: SidePanelLoading },
+);
+const VersionsPanel = dynamic(
+  () => import('@/features/development/components/job-side-panels/versions-panel').then((module) => module.VersionsPanel),
+  { loading: SidePanelLoading },
+);
 
 interface DevelopmentSettingsSidebarProps {
   clusterAddress?: string;

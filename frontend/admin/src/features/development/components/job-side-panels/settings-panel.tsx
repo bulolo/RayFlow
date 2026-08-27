@@ -227,7 +227,7 @@ export function SettingsPanel({
       toast.error('部分运行资源值格式不正确，请修正后重新迁移');
       return;
     }
-    toast.success(`已将 ${result.migratedKeys.length} 项配置迁移到运行资源`);
+    toast.success(`已迁移并清理 ${result.migratedKeys.length} 项受控配置`);
   }
 
   function migrateReservedStandaloneConfig() {
@@ -462,7 +462,7 @@ export function SettingsPanel({
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <FieldLabelWithHelp
               label="高级 Flink 配置"
-              content="管理 Checkpoint、状态后端、RocksDB、网络、重启策略等运行行为。K8s 作业的基础资源请在运行资源中配置。"
+              content="运行模式、并行度使用上方配置；其他配置以 SQL SET 为准。"
             />
             <div className="flex rounded-lg border border-border bg-slate-50 p-0.5">
               {[
@@ -481,13 +481,18 @@ export function SettingsPanel({
             </div>
           </div>
           <div className="space-y-2 rounded-lg border border-border bg-white p-2.5">
+            {draft.jobType === 'SQL' ? (
+              <div className="text-[11px] leading-5 text-muted-foreground">
+                运行模式、并行度使用上方配置；其他配置以 <code className="font-bold text-slate-700">SQL SET</code> 为准。
+              </div>
+            ) : null}
             {reservedStandaloneEntries.length ? (
               <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                <div className="font-bold">检测到重复或无效的 Standalone 资源参数</div>
+                <div className="font-bold">检测到受控配置</div>
                 <div className="mt-1 leading-5">
                   {reservedStandaloneEntries.map((entry) => `${entry.label}（${entry.key}）`).join('、')}
                 </div>
-                <div className="mt-1 text-amber-800">并行度由上方“并行度”统一管理；TM Slots 是 Standalone 集群启动级配置，不能由单个作业修改。</div>
+                <div className="mt-1 text-amber-800">运行模式、并行度由上方配置统一管理；TM Slots 是 Standalone 集群启动级配置。</div>
                 <Button type="button" size="sm" variant="secondary" className="mt-2 h-7 px-2 text-xs" onClick={migrateReservedStandaloneConfig}>
                   迁移并清理配置
                 </Button>
@@ -495,13 +500,13 @@ export function SettingsPanel({
             ) : null}
             {reservedK8sResourceEntries.length ? (
               <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                <div className="font-bold">检测到重复的运行资源参数</div>
+                <div className="font-bold">检测到受控配置</div>
                 <div className="mt-1 leading-5">
                   {reservedK8sResourceEntries.map((entry) => `${entry.label}（${entry.key}）`).join('、')}
                 </div>
-                <div className="mt-1 text-amber-800">这些参数由“运行资源”统一管理，迁移后会从高级配置中删除。</div>
+                <div className="mt-1 text-amber-800">运行模式、并行度及运行资源由上方配置统一管理。</div>
                 <Button type="button" size="sm" variant="secondary" className="mt-2 h-7 px-2 text-xs" onClick={migrateReservedK8sResources}>
-                  迁移到运行资源
+                  迁移并清理
                 </Button>
               </div>
             ) : null}

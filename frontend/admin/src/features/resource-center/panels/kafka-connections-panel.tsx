@@ -45,7 +45,7 @@ type KafkaManageTab = 'brokers' | 'topics' | 'consumers';
 type KafkaTopicDetailTab = 'overview' | 'partitions' | 'configs';
 
 export function KafkaConnectionsPanel() {
-  const clusters = useListKafkaClusters(undefined, { query: { refetchOnMount: 'always' } });
+  const clusters = useListKafkaClusters();
   const createCluster = useCreateKafkaCluster();
   const updateCluster = useUpdateKafkaCluster();
   const deleteCluster = useDeleteKafkaCluster();
@@ -102,11 +102,11 @@ export function KafkaConnectionsPanel() {
       keyword: deferredTopicKeyword.trim() || undefined,
       cleanupPolicy: topicCleanupPolicyFilter === 'all' ? undefined : topicCleanupPolicyFilter,
     },
-    { query: { enabled: Boolean(managingCluster?.id) && kafkaManageTab === 'topics', refetchOnMount: 'always' } },
+    { query: { enabled: Boolean(managingCluster?.id) && kafkaManageTab === 'topics' } },
   );
   const brokers = useListKafkaBrokers(
     { clusterId: managingCluster?.id ?? 0 },
-    { query: { enabled: Boolean(managingCluster?.id) && kafkaManageTab === 'brokers', refetchOnMount: 'always' } },
+    { query: { enabled: Boolean(managingCluster?.id) && kafkaManageTab === 'brokers' } },
   );
   const consumers = useListKafkaConsumers(
     {
@@ -116,7 +116,7 @@ export function KafkaConnectionsPanel() {
       size: consumerPageSize,
       keyword: deferredConsumerKeyword.trim() || undefined,
     },
-    { query: { enabled: Boolean(managingCluster?.id) && kafkaManageTab === 'consumers', refetchOnMount: 'always' } },
+    { query: { enabled: Boolean(managingCluster?.id) && kafkaManageTab === 'consumers' } },
   );
   const brokerRows = useMemo(() => brokers.data?.list ?? [], [brokers.data?.list]);
   const topicRows = useMemo(() => topics.data?.list ?? [], [topics.data?.list]);

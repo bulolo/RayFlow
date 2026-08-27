@@ -1,6 +1,7 @@
 import type { FlinkJobRequest } from '@/shared/api';
 
 export const K8S_RESOURCE_FLINK_CONFIG_LABELS = {
+  'execution.runtime-mode': '运行模式',
   'kubernetes.jobmanager.cpu.amount': 'JM CPU',
   'kubernetes.taskmanager.cpu.amount': 'TM CPU',
   'jobmanager.memory.process.size': 'JM 内存',
@@ -15,6 +16,7 @@ export const K8S_RUNTIME_STORAGE_CONFIG_LABELS = {
 } as const;
 
 export const STANDALONE_CONTROLLED_FLINK_CONFIG_LABELS = {
+  'execution.runtime-mode': '运行模式',
   'parallelism.default': '作业并行度',
   'taskmanager.numberOfTaskSlots': 'TM Slots（集群级）',
 } as const;
@@ -72,10 +74,15 @@ export function migrateStandaloneControlledFlinkConfig(draft: FlinkJobRequest): 
   const config = parseConfig(draft.flinkConfig);
   if (!config) return { draft, invalidKeys: [], migratedKeys: [] };
   const parallelism = positiveInteger(config['parallelism.default']);
+  const hasRuntimeMode = Object.prototype.hasOwnProperty.call(config, 'execution.runtime-mode');
   const hasParallelism = Object.prototype.hasOwnProperty.call(config, 'parallelism.default');
   const hasTaskSlots = Object.prototype.hasOwnProperty.call(config, 'taskmanager.numberOfTaskSlots');
   const invalidKeys = hasParallelism && parallelism === undefined ? ['parallelism.default'] : [];
   const migratedKeys: string[] = [];
+  if (hasRuntimeMode) {
+    delete config['execution.runtime-mode'];
+    migratedKeys.push('execution.runtime-mode');
+  }
   if (!invalidKeys.length && hasParallelism) {
     delete config['parallelism.default'];
     migratedKeys.push('parallelism.default');
@@ -165,6 +172,8 @@ export function migrateK8sResourceFlinkConfig(draft: FlinkJobRequest): {
     delete nextConfig[key];
     migratedKeys.push(key);
   }
+
+  migrate('execution.runtime-mode', () => true);
 
   migrate('jobmanager.memory.process.size', (value) => {
     const parsed = normalizeKubernetesMemory(value);

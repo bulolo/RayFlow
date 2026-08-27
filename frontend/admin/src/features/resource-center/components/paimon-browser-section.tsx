@@ -64,13 +64,13 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
 
   const schema = useGetPaimonTableSchema(catalogId, resolvedDatabase, resolvedTable, refreshParams, {
     query: {
-      enabled: Boolean(catalogId && resolvedDatabase && resolvedTable),
+      enabled: Boolean(catalogId && resolvedDatabase && resolvedTable && activeDetail === 'schema'),
       retry: false,
     },
   });
   const definition = useGetPaimonTableDefinition(catalogId, resolvedDatabase, resolvedTable, refreshParams, {
     query: {
-      enabled: Boolean(catalogId && resolvedDatabase && resolvedTable),
+      enabled: Boolean(catalogId && resolvedDatabase && resolvedTable && activeDetail === 'definition'),
       retry: false,
     },
   });

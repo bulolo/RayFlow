@@ -7,6 +7,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 class FlinkSqlStatementInspectorTest {
 
     @Test
+    void extractsNormalizedSetOptionKeys() {
+        assertThat(FlinkSqlStatementInspector.setOptionKey(
+                "SET 'EXECUTION.RUNTIME-MODE' = 'batch'")).isEqualTo("execution.runtime-mode");
+        assertThat(FlinkSqlStatementInspector.setOptionKey(
+                "SET `parallelism.default` = '4'")).isEqualTo("parallelism.default");
+        assertThat(FlinkSqlStatementInspector.setOptionKey("SELECT 1")).isNull();
+    }
+
+    @Test
     void shouldExtractStatementType() {
         assertThat(FlinkSqlStatementInspector.statementType(null)).isEqualTo("EMPTY");
         assertThat(FlinkSqlStatementInspector.statementType("   ")).isEqualTo("EMPTY");

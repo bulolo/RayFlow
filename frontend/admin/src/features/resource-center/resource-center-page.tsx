@@ -1,18 +1,48 @@
 'use client';
 
 import { ArrowLeft, DatabaseZap, FolderTree } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui';
 import type { ConnectionTab } from '@/features/resource-center/lib/resource-center-forms';
 import { ResourceConnectionTabs, resourceTabs } from '@/features/resource-center/components/resource-connection-tabs';
-import { FlinkJarResourcesPanel } from '@/features/resource-center/panels/flink-jar-resources-panel';
-import { FlinkRuntimePanel } from '@/features/resource-center/panels/flink-runtime-panel';
-import { FlussConnectionsPanel } from '@/features/resource-center/panels/fluss-connections-panel';
-import { KafkaConnectionsPanel } from '@/features/resource-center/panels/kafka-connections-panel';
-import { WorkspaceObjectStoragePanel } from '@/features/resource-center/panels/workspace-object-storage-panel';
-import { PaimonConnectionsPanel } from '@/features/resource-center/panels/paimon-connections-panel';
-import { StarRocksConnectionsPanel } from '@/features/resource-center/panels/starrocks-connections-panel';
-import { DebeziumConnectorsPanel } from '@/features/resource-center/panels/debezium-connectors-panel';
+
+function ResourcePanelLoading() {
+  return <div className="h-80 animate-pulse rounded-xl border border-border bg-white" aria-label="资源面板加载中" />;
+}
+
+const FlinkJarResourcesPanel = dynamic(
+  () => import('@/features/resource-center/panels/flink-jar-resources-panel').then((module) => module.FlinkJarResourcesPanel),
+  { loading: ResourcePanelLoading },
+);
+const FlinkRuntimePanel = dynamic(
+  () => import('@/features/resource-center/panels/flink-runtime-panel').then((module) => module.FlinkRuntimePanel),
+  { loading: ResourcePanelLoading },
+);
+const FlussConnectionsPanel = dynamic(
+  () => import('@/features/resource-center/panels/fluss-connections-panel').then((module) => module.FlussConnectionsPanel),
+  { loading: ResourcePanelLoading },
+);
+const KafkaConnectionsPanel = dynamic(
+  () => import('@/features/resource-center/panels/kafka-connections-panel').then((module) => module.KafkaConnectionsPanel),
+  { loading: ResourcePanelLoading },
+);
+const WorkspaceObjectStoragePanel = dynamic(
+  () => import('@/features/resource-center/panels/workspace-object-storage-panel').then((module) => module.WorkspaceObjectStoragePanel),
+  { loading: ResourcePanelLoading },
+);
+const PaimonConnectionsPanel = dynamic(
+  () => import('@/features/resource-center/panels/paimon-connections-panel').then((module) => module.PaimonConnectionsPanel),
+  { loading: ResourcePanelLoading },
+);
+const StarRocksConnectionsPanel = dynamic(
+  () => import('@/features/resource-center/panels/starrocks-connections-panel').then((module) => module.StarRocksConnectionsPanel),
+  { loading: ResourcePanelLoading },
+);
+const DebeziumConnectorsPanel = dynamic(
+  () => import('@/features/resource-center/panels/debezium-connectors-panel').then((module) => module.DebeziumConnectorsPanel),
+  { loading: ResourcePanelLoading },
+);
 
 const DEFAULT_TAB: ConnectionTab = 'flink';
 const TAB_PARAM = 'tab';

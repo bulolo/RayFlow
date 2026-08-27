@@ -144,7 +144,7 @@ export function StarRocksBrowserSection({
   });
   const partitions = useListStarRocksObjectPartitions(connectionId, resolvedDatabase, resolvedObject, catalogAwareParams, {
     query: {
-      enabled: Boolean(connectionId && resolvedDatabase && resolvedObject),
+      enabled: Boolean(connectionId && resolvedDatabase && resolvedObject && activeDetail === 'partitions'),
       retry: false,
     },
   });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { PlayCircle } from 'lucide-react';
 import {
   type FlinkJobResponse,
@@ -106,12 +106,15 @@ export function DevelopmentWorkspace({
     current: emptyJobForm(),
   });
   const draft = draftState.current;
-  const draftCacheByJobId = draftState.cacheByJobId;
-  const draftBaselineByJobId = draftState.baselineByJobId;
+  const deferredDraftState = useDeferredValue(draftState);
+  const deferredDraft = deferredDraftState.current;
+  const draftCacheByJobId = deferredDraftState.cacheByJobId;
+  const draftBaselineByJobId = deferredDraftState.baselineByJobId;
   const [previewTab, setPreviewTab] = useState<'result' | 'output'>('result');
   const [draftSource, setDraftSource] = useState<{ clusterId?: number; jobId: number | null } | null>(null);
   const [jobSearch, setJobSearch] = useState('');
   const [debouncedJobSearch, setDebouncedJobSearch] = useState('');
+  const [analyzedSql, setAnalyzedSql] = useState('');
   const {
     debouncedOpsJobNameKeyword,
     debouncedOpsTagKeyword,
@@ -161,6 +164,11 @@ export function DevelopmentWorkspace({
     const timer = window.setTimeout(() => setDebouncedJobSearch(jobSearch), 300);
     return () => window.clearTimeout(timer);
   }, [jobSearch]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAnalyzedSql(draft.content ?? ''), 300);
+    return () => window.clearTimeout(timer);
+  }, [draft.content]);
 
   const clusters = useListFlinkRuntimes(undefined, { query: { enabled: hasToken } });
   const jobs = useDevelopmentJobIndex(hasToken && viewMode === 'develop');
@@ -286,14 +294,14 @@ export function DevelopmentWorkspace({
     const dirtyIds = new Set<number>();
     for (const job of openJobs) {
       if (!job.id) continue;
-      const jobDraft = selectedJob?.id === job.id ? draft : draftCacheByJobId[job.id];
+      const jobDraft = selectedJob?.id === job.id ? deferredDraft : draftCacheByJobId[job.id];
       const baseline = draftBaselineByJobId[job.id];
       if (jobDraft && baseline && JSON.stringify(normalizeDraftForCompare(jobDraft)) !== JSON.stringify(normalizeDraftForCompare(baseline))) {
         dirtyIds.add(job.id);
       }
     }
     return dirtyIds;
-  }, [draft, draftBaselineByJobId, draftCacheByJobId, openJobs, selectedJob?.id]);
+  }, [deferredDraft, draftBaselineByJobId, draftCacheByJobId, openJobs, selectedJob?.id]);
   const {
     outputLoading: previewOutputLoading,
     outputText: previewOutputText,
@@ -665,12 +673,12 @@ export function DevelopmentWorkspace({
     return () => window.clearTimeout(timer);
   }, [draftSource, firstClusterId, resetDraftOutput, resetSqlValidation, selectedJob]);
 
-  const sqlPlaceholders = useMemo(() => extractSqlPlaceholders(draft.content), [draft.content]);
+  const sqlPlaceholders = useMemo(() => extractSqlPlaceholders(analyzedSql), [analyzedSql]);
   const unresolvedSqlPlaceholders = useMemo(() => {
     const defined = new Set(variableRows.map((item) => item.variableName).filter(Boolean));
     return sqlPlaceholders.filter((name) => !defined.has(name));
   }, [sqlPlaceholders, variableRows]);
-  const sqlSchema = useMemo(() => extractSqlSchema(draft.content ?? ''), [draft.content]);
+  const sqlSchema = useMemo(() => extractSqlSchema(analyzedSql), [analyzedSql]);
 
   async function handleRefreshJobs() {
     try {

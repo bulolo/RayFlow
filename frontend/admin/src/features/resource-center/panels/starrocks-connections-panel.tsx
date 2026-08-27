@@ -28,7 +28,7 @@ import { toast } from 'sonner';
 import { StarRocksBrowserSection } from '@/features/resource-center/components/starrocks-connections-content';
 
 export function StarRocksConnectionsPanel() {
-  const starrocks = useListStarRocksConnections(undefined, { query: { refetchOnMount: 'always' } });
+  const starrocks = useListStarRocksConnections();
   const createConnection = useCreateStarRocksConnection();
   const updateConnection = useUpdateStarRocksConnection();
   const deleteConnection = useDeleteStarRocksConnection();

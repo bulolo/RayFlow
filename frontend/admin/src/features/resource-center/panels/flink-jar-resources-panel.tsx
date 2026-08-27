@@ -34,7 +34,6 @@ export function FlinkJarResourcesPanel() {
   const [keyword, setKeyword] = useState('');
   const resources = useListFlinkJarResources(
     { isPager: 1, keyword: keyword.trim() || undefined, page, size: pageSize },
-    { query: { refetchOnMount: 'always' } },
   );
   const createResource = useCreateFlinkJarResource();
   const updateResource = useUpdateFlinkJarResource();

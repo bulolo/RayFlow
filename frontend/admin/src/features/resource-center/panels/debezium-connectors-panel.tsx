@@ -88,12 +88,10 @@ export function DebeziumConnectorsPanel() {
   const connectors = useQuery({
     queryKey: debeziumConnectorQueryKey(connectorListParams),
     queryFn: () => listDebeziumConnectors(connectorListParams),
-    refetchOnMount: 'always',
   });
   const connectorOptionsQuery = useQuery({
     queryKey: debeziumConnectorQueryKey({ isPager: 1, page: 1, size: 100, keyword: deferredConnectorOptionKeyword.trim() || undefined }),
     queryFn: () => listDebeziumConnectors({ isPager: 1, page: 1, size: 100, keyword: deferredConnectorOptionKeyword.trim() || undefined }),
-    refetchOnMount: 'always',
   });
   const createConnector = useMutation({ mutationFn: createDebeziumConnector });
   const updateConnector = useMutation({ mutationFn: updateDebeziumConnector });

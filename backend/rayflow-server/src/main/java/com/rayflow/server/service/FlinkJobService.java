@@ -388,6 +388,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     public FlinkJob createJob(FlinkJob job) {
         FlinkJobDefinitionPolicy.normalize(job);
         FlinkJobDefinitionPolicy.validateResourceConfigOwnership(job, objectMapper);
+        FlinkJobDefinitionPolicy.validateSqlStructuredConfigOwnership(job);
         FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
         FlinkJobDefinitionPolicy.validateRuntimeCompatibility(job, cluster);
         job.setClusterId(cluster.getId());
@@ -507,6 +508,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         nextJob.setApplicationImage(existing.getApplicationImage());
         FlinkJobDefinitionPolicy.normalize(nextJob);
         FlinkJobDefinitionPolicy.validateResourceConfigOwnership(nextJob, objectMapper);
+        FlinkJobDefinitionPolicy.validateSqlStructuredConfigOwnership(nextJob);
         FlinkCluster cluster = flinkClusterService.getRequiredForTenant(nextJob.getClusterId(), existing.getTenantId());
         FlinkJobDefinitionPolicy.validateRuntimeCompatibility(nextJob, cluster);
         validateAlertChannel(nextJob);
