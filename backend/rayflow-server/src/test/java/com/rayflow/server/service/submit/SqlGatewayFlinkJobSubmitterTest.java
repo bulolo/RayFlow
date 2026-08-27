@@ -15,7 +15,7 @@ class SqlGatewayFlinkJobSubmitterTest {
 
     @Test
     void buildsSessionParallelismFromStructuredJobValue() {
-        assertEquals("SET 'parallelism.default' = '5'", SqlGatewayFlinkJobSubmitter.parallelismSetStatement(5));
+        assertEquals("SET 'parallelism.default' = '4'", SqlGatewayFlinkJobSubmitter.parallelismSetStatement(4));
         assertEquals("SET 'parallelism.default' = '1'", SqlGatewayFlinkJobSubmitter.parallelismSetStatement(null));
     }
 

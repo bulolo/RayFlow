@@ -246,8 +246,8 @@ public class PaimonCatalogBrowserService {
                 .type(field.type().asSQLString())
                 .nullable(String.valueOf(field.type().isNullable()))
                 .key(schema.primaryKeys().contains(name) ? "PRI" : "")
-                .extras(field.defaultValue() == null || field.defaultValue().isBlank() ? field.description() : "DEFAULT " + field.defaultValue())
-                .watermark("")
+                .defaultValue(field.defaultValue())
+                .comment(field.description())
                 .build();
     }
 

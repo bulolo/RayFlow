@@ -16017,6 +16017,14 @@
               "format": "int32",
               "default": 200
             }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -19760,6 +19768,9 @@
           },
           "extra": {
             "type": "string"
+          },
+          "comment": {
+            "type": "string"
           }
         }
       },
@@ -20373,10 +20384,10 @@
           "key": {
             "type": "string"
           },
-          "extras": {
+          "defaultValue": {
             "type": "string"
           },
-          "watermark": {
+          "comment": {
             "type": "string"
           }
         }

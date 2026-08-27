@@ -68,9 +68,10 @@ public class FlinkJobController {
     @GetMapping("/jobs/summaries")
     public R<PageResponse<FlinkJobSummaryResponse>> listSummaries(
             @RequestParam(name = "page", defaultValue = "1") int page,
-            @RequestParam(name = "size", defaultValue = "200") int size) {
+            @RequestParam(name = "size", defaultValue = "200") int size,
+            @RequestParam(name = "keyword", required = false) String keyword) {
         PageRequestParams pagination = PageRequestParams.of(1, page, size);
-        IPage<FlinkJob> result = flinkJobService.pageJobSummaries(pagination.toPage());
+        IPage<FlinkJob> result = flinkJobService.pageJobSummaries(pagination.toPage(), keyword);
         return R.ok(PageResponse.fromPage(result, FlinkJobSummaryResponse::from));
     }
 

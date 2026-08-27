@@ -12,9 +12,8 @@ public final class FlinkSqlStatementInspector {
     public static SqlAnalysis analyze(String sql) {
         List<String> statements = new ArrayList<>();
         for (String statement : splitStatements(sql)) {
-            String cleaned = cleanStatement(statement);
-            if (!cleaned.isEmpty()) {
-                statements.add(cleaned);
+            if (!statement.isEmpty()) {
+                statements.add(statement);
             }
         }
 
@@ -45,17 +44,30 @@ public final class FlinkSqlStatementInspector {
         if (sql == null || sql.isBlank()) {
             return statements;
         }
+        String executableSql = stripComments(sql);
         StringBuilder sb = new StringBuilder();
         boolean inSingleQuote = false;
         boolean inDoubleQuote = false;
-        for (int i = 0; i < sql.length(); i++) {
-            char c = sql.charAt(i);
-            if (c == '\'' && !inDoubleQuote) {
-                inSingleQuote = !inSingleQuote;
-            } else if (c == '"' && !inSingleQuote) {
-                inDoubleQuote = !inDoubleQuote;
+        boolean inBacktick = false;
+        for (int i = 0; i < executableSql.length(); i++) {
+            char c = executableSql.charAt(i);
+            char next = i + 1 < executableSql.length() ? executableSql.charAt(i + 1) : '\0';
+            if ((inSingleQuote && c == '\'' && next == '\'')
+                    || (inDoubleQuote && c == '"' && next == '"')
+                    || (inBacktick && c == '`' && next == '`')
+                    || (c == '\\' && (inSingleQuote || inDoubleQuote) && next != '\0')) {
+                sb.append(c).append(next);
+                i++;
+                continue;
             }
-            if (c == ';' && !inSingleQuote && !inDoubleQuote) {
+            if (c == '\'' && !inDoubleQuote && !inBacktick) {
+                inSingleQuote = !inSingleQuote;
+            } else if (c == '"' && !inSingleQuote && !inBacktick) {
+                inDoubleQuote = !inDoubleQuote;
+            } else if (c == '`' && !inSingleQuote && !inDoubleQuote) {
+                inBacktick = !inBacktick;
+            }
+            if (c == ';' && !inSingleQuote && !inDoubleQuote && !inBacktick) {
                 if (!sb.toString().trim().isEmpty()) {
                     statements.add(sb.toString().trim());
                     sb.setLength(0);
@@ -70,17 +82,93 @@ public final class FlinkSqlStatementInspector {
         return statements;
     }
 
-    public static String cleanStatement(String stmt) {
-        String[] lines = stmt.split("\n");
-        StringBuilder sb = new StringBuilder();
-        for (String line : lines) {
-            String trimmed = line.trim();
-            if (trimmed.startsWith("--") || trimmed.startsWith("#")) {
+    private static String stripComments(String sql) {
+        if (sql == null || sql.isEmpty()) {
+            return "";
+        }
+        StringBuilder cleaned = new StringBuilder(sql.length());
+        char quote = '\0';
+        boolean lineComment = false;
+        boolean blockComment = false;
+        boolean blockHint = false;
+        boolean onlyWhitespaceOnLine = true;
+
+        for (int i = 0; i < sql.length(); i++) {
+            char current = sql.charAt(i);
+            char next = i + 1 < sql.length() ? sql.charAt(i + 1) : '\0';
+
+            if (lineComment) {
+                if (current == '\n') {
+                    cleaned.append(current);
+                    lineComment = false;
+                    onlyWhitespaceOnLine = true;
+                }
                 continue;
             }
-            sb.append(line).append("\n");
+            if (blockComment) {
+                if (blockHint) {
+                    cleaned.append(current);
+                }
+                if (current == '*' && next == '/') {
+                    if (blockHint) {
+                        cleaned.append(next);
+                    } else if (cleaned.length() > 0
+                            && !Character.isWhitespace(cleaned.charAt(cleaned.length() - 1))) {
+                        cleaned.append(' ');
+                    }
+                    i++;
+                    blockComment = false;
+                    blockHint = false;
+                }
+                continue;
+            }
+            if (quote != '\0') {
+                cleaned.append(current);
+                if (current == '\\' && next != '\0' && quote != '`') {
+                    cleaned.append(next);
+                    i++;
+                } else if (current == quote && next == quote) {
+                    cleaned.append(next);
+                    i++;
+                } else if (current == quote) {
+                    quote = '\0';
+                }
+                onlyWhitespaceOnLine = false;
+                continue;
+            }
+            if (current == '\'' || current == '"' || current == '`') {
+                quote = current;
+                cleaned.append(current);
+                onlyWhitespaceOnLine = false;
+                continue;
+            }
+            if (current == '-' && next == '-') {
+                lineComment = true;
+                i++;
+                continue;
+            }
+            if (current == '#' && onlyWhitespaceOnLine) {
+                lineComment = true;
+                continue;
+            }
+            if (current == '/' && next == '*') {
+                blockComment = true;
+                blockHint = i + 2 < sql.length() && sql.charAt(i + 2) == '+';
+                if (blockHint) {
+                    cleaned.append(current).append(next);
+                }
+                i++;
+                continue;
+            }
+
+            cleaned.append(current);
+            if (current == '\n') {
+                onlyWhitespaceOnLine = true;
+            } else if (!Character.isWhitespace(current)) {
+                onlyWhitespaceOnLine = false;
+            }
         }
-        return sb.toString().trim();
+        return cleaned.toString();
     }
 
     public static String statementType(String statement) {

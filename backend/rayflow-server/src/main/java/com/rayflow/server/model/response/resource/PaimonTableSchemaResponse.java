@@ -27,7 +27,7 @@ public class PaimonTableSchemaResponse {
         private String type;
         private String nullable;
         private String key;
-        private String extras;
-        private String watermark;
+        private String defaultValue;
+        private String comment;
     }
 }

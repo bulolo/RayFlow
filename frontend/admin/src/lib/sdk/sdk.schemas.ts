@@ -1494,6 +1494,7 @@ export interface StarRocksObjectSchemaColumn {
   key?: string;
   defaultValue?: string;
   extra?: string;
+  comment?: string;
 }
 
 export interface StarRocksObjectSchemaResponse {
@@ -1710,8 +1711,8 @@ export interface PaimonTableSchemaColumn {
   type?: string;
   nullable?: string;
   key?: string;
-  extras?: string;
-  watermark?: string;
+  defaultValue?: string;
+  comment?: string;
 }
 
 export interface PaimonTableSchemaResponse {
@@ -4318,6 +4319,7 @@ export type GetFlinkCheckpoints500 = { [key: string]: unknown };
 export type ListFlinkJobSummariesParams = {
 page?: number;
 size?: number;
+keyword?: string;
 };
 
 export type ListFlinkJobSummaries400 = { [key: string]: unknown };

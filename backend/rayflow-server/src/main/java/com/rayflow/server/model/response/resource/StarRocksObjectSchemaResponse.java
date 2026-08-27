@@ -29,5 +29,6 @@ public class StarRocksObjectSchemaResponse {
         private String key;
         private String defaultValue;
         private String extra;
+        private String comment;
     }
 }

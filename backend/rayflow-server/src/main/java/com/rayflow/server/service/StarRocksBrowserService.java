@@ -110,7 +110,7 @@ public class StarRocksBrowserService {
         String object = requireIdentifier(objectName, "对象");
         return cached("starrocks:" + connectionId + ":schema:" + catalog + "." + database + "." + object, refresh, () -> {
             List<StarRocksObjectSchemaResponse.Column> columns = new ArrayList<>();
-            executeQuery(connection, "DESC " + qualifiedName(catalog, database, object), resultSet -> {
+            executeQuery(connection, "SHOW FULL COLUMNS FROM " + qualifiedName(catalog, database, object), resultSet -> {
                 ResultSetMetaData metaData = resultSet.getMetaData();
                 while (resultSet.next()) {
                     columns.add(new StarRocksObjectSchemaResponse.Column(
@@ -119,7 +119,8 @@ public class StarRocksBrowserService {
                             findColumnValue(resultSet, metaData, "Null", "nullable"),
                             findColumnValue(resultSet, metaData, "Key", "key"),
                             findColumnValue(resultSet, metaData, "Default", "default"),
-                            findColumnValue(resultSet, metaData, "Extra", "extra")
+                            findColumnValue(resultSet, metaData, "Extra", "extra"),
+                            findColumnValue(resultSet, metaData, "Comment", "comment")
                     ));
                 }
             });

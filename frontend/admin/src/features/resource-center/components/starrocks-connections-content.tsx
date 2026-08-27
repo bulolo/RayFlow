@@ -532,7 +532,7 @@ export function StarRocksBrowserSection({
               <StarRocksDefinitionPanel definition={definition.data} />
             ) : activeDetail === 'schema' ? (
               <SimpleTable
-                columns={['字段', '类型', '可空', '键', '默认值', '扩展']}
+                columns={['字段', '类型', '可空', '键', '默认值', '扩展', '注释']}
                 rows={(schema.data?.columns ?? []).map((column) => [
                   column.name ?? '-',
                   column.type ?? '-',
@@ -540,6 +540,7 @@ export function StarRocksBrowserSection({
                   column.key ?? '-',
                   column.defaultValue ?? '-',
                   column.extra ?? '-',
+                  column.comment ?? '-',
                 ])}
                 empty="暂无 Schema 信息"
               />

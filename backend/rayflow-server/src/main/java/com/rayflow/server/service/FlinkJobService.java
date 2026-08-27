@@ -68,7 +68,8 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         return pageJobs(page, null, null, null, null, null, null, null, null, null);
     }
 
-    public IPage<FlinkJob> pageJobSummaries(Page<FlinkJob> page) {
+    public IPage<FlinkJob> pageJobSummaries(Page<FlinkJob> page, String keyword) {
+        String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
         IPage<FlinkJob> result = lambdaQuery()
                 .select(FlinkJob::getId, FlinkJob::getJobName, FlinkJob::getJobGroup,
                         FlinkJob::getJobType, FlinkJob::getRuntimeMode, FlinkJob::getSubmitType,
@@ -76,6 +77,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                         FlinkJob::getPublishStatus, FlinkJob::getFlinkJobId, FlinkJob::getDescription,
                         FlinkJob::getJobTags, FlinkJob::getCreatedAt, FlinkJob::getUpdatedAt)
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .and(StringUtils.hasText(trimmedKeyword), wrapper -> applyJobKeywordFilter(wrapper, trimmedKeyword))
                 .orderByAsc(FlinkJob::getJobName)
                 .orderByAsc(FlinkJob::getId)
                 .page(page);
@@ -171,25 +173,11 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         String trimmedJobName = StringUtils.hasText(jobName) ? jobName.trim() : null;
         String trimmedJobTags = StringUtils.hasText(jobTags) ? jobTags.trim() : null;
         String[] statusValues = StringUtils.hasText(status) ? status.split(",") : new String[0];
-        Long keywordId = parseLong(trimmedKeyword);
         SortRequestParams sorting = SortRequestParams.of(sort, order, "jobName", JOB_SORT_FIELDS);
         boolean ascending = sorting.isAscending();
         return this.lambdaQuery()
                 .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .and(StringUtils.hasText(trimmedKeyword), wrapper -> {
-                    if (keywordId != null) {
-                        wrapper.eq(FlinkJob::getId, keywordId).or();
-                    }
-                    wrapper.like(FlinkJob::getJobName, trimmedKeyword)
-                            .or()
-                            .like(FlinkJob::getJobGroup, trimmedKeyword)
-                            .or()
-                            .like(FlinkJob::getFlinkJobId, trimmedKeyword)
-                            .or()
-                            .like(FlinkJob::getDescription, trimmedKeyword)
-                            .or()
-                            .like(FlinkJob::getJobTags, trimmedKeyword);
-                })
+                .and(StringUtils.hasText(trimmedKeyword), wrapper -> applyJobKeywordFilter(wrapper, trimmedKeyword))
                 .like(StringUtils.hasText(trimmedJobName), FlinkJob::getJobName, trimmedJobName)
                 .like(StringUtils.hasText(trimmedJobTags), FlinkJob::getJobTags, trimmedJobTags)
                 .in(statusValues.length > 0, FlinkJob::getStatus, (Object[]) statusValues)
@@ -203,6 +191,22 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 .orderByAsc(sorting.isSort("updatedAt") && ascending, FlinkJob::getUpdatedAt)
                 .orderByDesc(sorting.isSort("updatedAt") && !ascending, FlinkJob::getUpdatedAt)
                 .orderByDesc(FlinkJob::getId);
+    }
+
+    private void applyJobKeywordFilter(LambdaQueryWrapper<FlinkJob> wrapper, String keyword) {
+        Long keywordId = parseLong(keyword);
+        if (keywordId != null) {
+            wrapper.eq(FlinkJob::getId, keywordId).or();
+        }
+        wrapper.like(FlinkJob::getJobName, keyword)
+                .or()
+                .like(FlinkJob::getJobGroup, keyword)
+                .or()
+                .like(FlinkJob::getFlinkJobId, keyword)
+                .or()
+                .like(FlinkJob::getDescription, keyword)
+                .or()
+                .like(FlinkJob::getJobTags, keyword);
     }
 
     private Long parseLong(String value) {

@@ -648,18 +648,19 @@ function FlinkRuntimeLogsModal({
             </label>
             <label className="grid min-w-0 gap-1 text-xs font-bold text-slate-600">
               日志文件
-              <select
-                className="h-9 w-full min-w-0 max-w-full truncate rounded-lg border border-border bg-white px-3 text-sm font-medium"
-                title={fileName}
-                value={fileName}
-                onChange={(event) => setFileName(event.target.value)}
-              >
-                {(selectedProcess?.files ?? []).map((file) => (
-                  <option key={file.name} value={file.name} title={file.name}>
-                    {compactLogFileName(file.name)}{file.size !== undefined ? ` · ${formatLogSize(file.size)}` : ''}
-                  </option>
-                ))}
-              </select>
+              <Tooltip asChild content={fileName}>
+                <select
+                  className="h-9 w-full min-w-0 max-w-full truncate rounded-lg border border-border bg-white px-3 text-sm font-medium"
+                  value={fileName}
+                  onChange={(event) => setFileName(event.target.value)}
+                >
+                  {(selectedProcess?.files ?? []).map((file) => (
+                    <option key={file.name} value={file.name}>
+                      {compactLogFileName(file.name)}{file.size !== undefined ? ` · ${formatLogSize(file.size)}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </Tooltip>
             </label>
           </div>
           <div className="flex flex-wrap items-center gap-2">

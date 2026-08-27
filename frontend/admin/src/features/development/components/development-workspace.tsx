@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { keepPreviousData } from '@tanstack/react-query';
 import { PlayCircle } from 'lucide-react';
 import {
   type FlinkJobResponse,
@@ -112,6 +111,7 @@ export function DevelopmentWorkspace({
   const [previewTab, setPreviewTab] = useState<'result' | 'output'>('result');
   const [draftSource, setDraftSource] = useState<{ clusterId?: number; jobId: number | null } | null>(null);
   const [jobSearch, setJobSearch] = useState('');
+  const [debouncedJobSearch, setDebouncedJobSearch] = useState('');
   const {
     debouncedOpsJobNameKeyword,
     debouncedOpsTagKeyword,
@@ -157,8 +157,17 @@ export function DevelopmentWorkspace({
     setSelectedJobId(jobId);
   }, [selectedJobId, setSelectedJobId]);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedJobSearch(jobSearch), 300);
+    return () => window.clearTimeout(timer);
+  }, [jobSearch]);
+
   const clusters = useListFlinkRuntimes(undefined, { query: { enabled: hasToken } });
   const jobs = useDevelopmentJobIndex(hasToken && viewMode === 'develop');
+  const searchedJobs = useDevelopmentJobIndex(
+    hasToken && viewMode === 'develop' && Boolean(debouncedJobSearch.trim()),
+    debouncedJobSearch,
+  );
   const opsJobs = useListFlinkJobs(
     {
       isPager: 1,
@@ -173,10 +182,11 @@ export function DevelopmentWorkspace({
       sort: opsSortField,
       order: opsSortOrder,
     },
-    { query: { enabled: hasToken && viewMode === 'ops', placeholderData: keepPreviousData } },
+    { query: { enabled: hasToken && viewMode === 'ops' } },
   );
   const refetchClusters = clusters.refetch;
   const refetchJobs = jobs.refetch;
+  const refetchSearchedJobs = searchedJobs.refetch;
   const refetchOpsJobs = opsJobs.refetch;
   const createJob = useCreateFlinkJob();
   const updateJob = useUpdateFlinkJob();
@@ -294,29 +304,35 @@ export function DevelopmentWorkspace({
     selectedJob,
   });
   const filteredJobs = useMemo(() => {
-    const keyword = jobSearch.trim().toLowerCase();
-    return currentJobs.filter((job) => {
-      if (!keyword) return true;
-      return `${job.jobName ?? ''} ${job.status ?? ''} ${job.jobType ?? ''}`.toLowerCase().includes(keyword);
+    if (!debouncedJobSearch.trim()) return currentJobs;
+    return ((searchedJobs.data ?? []) as ExtendedFlinkJob[]).map((job) => {
+      if (!job.id || !(job.id in jobGroupOverrides)) return job;
+      return { ...job, jobGroup: jobGroupOverrides[job.id] };
     });
-  }, [currentJobs, jobSearch]);
+  }, [currentJobs, debouncedJobSearch, jobGroupOverrides, searchedJobs.data]);
   const opsRows = useMemo(() => normalizeJobs(opsJobs.data), [opsJobs.data]);
+  const refetchDevelopJobs = useCallback(async () => {
+    await Promise.all([
+      refetchJobs(),
+      debouncedJobSearch.trim() ? refetchSearchedJobs() : Promise.resolve(),
+    ]);
+  }, [debouncedJobSearch, refetchJobs, refetchSearchedJobs]);
   const refetchActiveJobs = useCallback(async () => {
     if (viewMode === 'ops') {
       await refetchOpsJobs();
       return;
     }
-    await refetchJobs();
-  }, [refetchJobs, refetchOpsJobs, viewMode]);
+    await refetchDevelopJobs();
+  }, [refetchDevelopJobs, refetchOpsJobs, viewMode]);
   const refetchAllJobs = useCallback(async () => {
-    await Promise.all([refetchJobs(), refetchOpsJobs()]);
-  }, [refetchJobs, refetchOpsJobs]);
+    await Promise.all([refetchDevelopJobs(), refetchOpsJobs()]);
+  }, [refetchDevelopJobs, refetchOpsJobs]);
   const refetchActiveJobsAndClusters = useCallback(async () => {
     await Promise.all([
-      viewMode === 'ops' ? refetchOpsJobs() : refetchJobs(),
+      viewMode === 'ops' ? refetchOpsJobs() : refetchDevelopJobs(),
       refetchClusters(),
     ]);
-  }, [refetchClusters, refetchJobs, refetchOpsJobs, viewMode]);
+  }, [refetchClusters, refetchDevelopJobs, refetchOpsJobs, viewMode]);
   const selectedOpsJobs = useMemo(
     () => {
       const selectedIds = new Set(selectedOpsJobIds);
@@ -516,9 +532,12 @@ export function DevelopmentWorkspace({
   const isSql = draft.jobType === 'SQL';
   const hasJobs = currentJobs.length > 0;
   const jobsInitialLoading = hasToken && !jobs.data && (jobs.isLoading || jobs.isFetching);
+  const jobsSearchLoading = Boolean(debouncedJobSearch.trim())
+    && !searchedJobs.data
+    && (searchedJobs.isLoading || searchedJobs.isFetching);
   const clustersInitialLoading = hasToken && !clusters.data && (clusters.isLoading || clusters.isFetching);
   const developInitialLoading = viewMode === 'develop' && (jobsInitialLoading || clustersInitialLoading);
-  const developRefreshing = !developInitialLoading && (jobs.isFetching || clusters.isFetching);
+  const developRefreshing = !developInitialLoading && (jobs.isFetching || searchedJobs.isFetching || clusters.isFetching);
   const opsInitialLoading = viewMode === 'ops' && !opsJobs.data && (opsJobs.isLoading || opsJobs.isFetching) && !opsJobNameKeyword && !opsTagKeyword;
   const opsRefreshing = viewMode === 'ops' && !opsInitialLoading && opsJobs.isFetching;
   const {
@@ -583,7 +602,7 @@ export function DevelopmentWorkspace({
     setPreviewTab,
   });
 
-  useJobAutoRefresh(viewMode === 'ops' ? opsRows : baseJobs, refetchJobs, refetchOpsJobs, viewMode);
+  useJobAutoRefresh(viewMode === 'ops' ? opsRows : baseJobs, refetchDevelopJobs, refetchOpsJobs, viewMode);
 
   const closeJobTabsImmediately = useCallback(async (jobIds: number[]) => {
     if (effectiveOpenJobIds.length <= 1) return;
@@ -770,7 +789,7 @@ export function DevelopmentWorkspace({
                 groupTree={groupTree}
                 isRefreshing={developRefreshing}
                 jobSearch={jobSearch}
-                loading={developInitialLoading}
+                loading={developInitialLoading || jobsSearchLoading}
                 onCreateGroup={() => openCreateGroup()}
                 onCreateJob={() => openCreateJob()}
                 onDragLeaveGroup={(groupKey) => {

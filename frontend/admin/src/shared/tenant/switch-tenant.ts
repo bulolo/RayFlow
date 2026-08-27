@@ -8,5 +8,6 @@ export async function switchTenant<TTenant extends TenantSelection>(
 ) {
   await queryClient.cancelQueries();
   selectTenant(tenant);
-  queryClient.clear();
+  queryClient.removeQueries({ type: 'inactive' });
+  await queryClient.resetQueries({ type: 'active' });
 }

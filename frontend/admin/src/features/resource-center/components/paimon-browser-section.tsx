@@ -360,13 +360,14 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
               <TableDefinitionPanel definition={definition.data} />
             ) : activeDetail === 'schema' ? (
               <SimpleTable
-                columns={['字段', '类型', '可空', '键', '扩展']}
+                columns={['字段', '类型', '可空', '键', '默认值', '注释']}
                 rows={(schema.data?.columns ?? []).map((column) => [
                   column.name ?? '-',
                   column.type ?? '-',
                   column.nullable ?? '-',
                   column.key ?? '-',
-                  column.extras || column.watermark || '-',
+                  column.defaultValue || '-',
+                  column.comment || '-',
                 ])}
                 empty="暂无 Schema 信息"
               />
