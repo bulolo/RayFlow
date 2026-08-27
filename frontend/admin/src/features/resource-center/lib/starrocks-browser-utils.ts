@@ -38,7 +38,7 @@ export function quoteSqlIdentifier(identifier: string) {
 
 export function formatStarRocksColumnExtra(value?: string | null) {
   const normalized = value?.trim();
-  if (!normalized || normalized.toUpperCase() === 'NONE' || normalized.toUpperCase() === 'NULL') return '-';
+  if (!normalized || ['NONE', 'NULL'].includes(normalized.toUpperCase())) return '-';
   return normalized;
 }
 

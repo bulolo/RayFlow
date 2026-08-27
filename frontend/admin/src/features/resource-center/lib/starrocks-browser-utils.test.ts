@@ -14,6 +14,7 @@ describe('StarRocks SQL helpers', () => {
   it('hides empty StarRocks column extension markers', () => {
     expect(formatStarRocksColumnExtra('NONE')).toBe('-');
     expect(formatStarRocksColumnExtra('')).toBe('-');
+    expect(formatStarRocksColumnExtra(' null ')).toBe('-');
     expect(formatStarRocksColumnExtra('BLOOM_FILTER')).toBe('BLOOM_FILTER');
   });
 

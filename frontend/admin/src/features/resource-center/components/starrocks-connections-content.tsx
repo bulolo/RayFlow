@@ -540,7 +540,7 @@ export function StarRocksBrowserSection({
                   column.key ?? '-',
                   column.defaultValue ?? '-',
                   formatStarRocksColumnExtra(column.extra),
-                  column.comment ?? '-',
+                  column.comment || '-',
                 ])}
                 empty="暂无 Schema 信息"
               />
