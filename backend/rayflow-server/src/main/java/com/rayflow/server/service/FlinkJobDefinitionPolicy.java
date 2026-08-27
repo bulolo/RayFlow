@@ -140,9 +140,9 @@ final class FlinkJobDefinitionPolicy {
         }
     }
 
-    static void validateSqlRuntimeModeConsistency(FlinkJob job) {
+    static String validateSqlRuntimeModeConsistency(FlinkJob job) {
         if (!"SQL".equalsIgnoreCase(job.getJobType()) || !StringUtils.hasText(job.getContent())) {
-            return;
+            return null;
         }
         String sqlRuntimeMode = null;
         for (String statement : FlinkSqlStatementInspector.analyze(job.getContent()).statements()) {
@@ -152,7 +152,7 @@ final class FlinkJobDefinitionPolicy {
             }
         }
         if (sqlRuntimeMode == null) {
-            return;
+            return null;
         }
         if (!"BATCH".equals(sqlRuntimeMode) && !"STREAMING".equals(sqlRuntimeMode)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
@@ -164,6 +164,7 @@ final class FlinkJobDefinitionPolicy {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                     "SQL SET 为“" + label + "”，请将运行模式同步为“" + label + "”后再保存");
         }
+        return sqlRuntimeMode;
     }
 
     private static void normalizeRuntimeMode(FlinkJob job) {

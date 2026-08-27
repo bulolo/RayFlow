@@ -129,7 +129,7 @@ class FlinkJobDefinitionPolicyTest {
         assertTrue(exception.getMessage().contains("同步为“批处理”"));
 
         job.setRuntimeMode("BATCH");
-        FlinkJobDefinitionPolicy.validateSqlRuntimeModeConsistency(job);
+        assertEquals("BATCH", FlinkJobDefinitionPolicy.validateSqlRuntimeModeConsistency(job));
     }
 
     private static FlinkJob job(String jobType, String executionMode, String submitType) {
