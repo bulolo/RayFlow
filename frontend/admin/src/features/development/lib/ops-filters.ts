@@ -1,14 +1,14 @@
 import { jobTypeLabel } from '@/shared/domain/job-labels';
 
-export type OpsStatusFilter = 'all' | 'running' | 'abnormal' | 'created' | 'canceled' | 'finished';
-export type OpsK8sStatusFilter = 'all' | 'running' | 'deploying' | 'abnormal' | 'finished' | 'canceled' | 'suspended' | 'not_running' | 'non_k8s';
-export type OpsTypeFilter = 'all' | 'SQL' | 'JAR' | 'PYTHON';
-export type OpsModeFilter = 'all' | 'STREAMING' | 'BATCH';
+export const opsStatusFilters = ['all', 'running', 'submitting', 'abnormal', 'created', 'suspended', 'canceled', 'finished'] as const;
+export const opsK8sStatusFilters = ['all', 'running', 'deploying', 'abnormal', 'finished', 'canceled', 'suspended', 'not_running', 'non_k8s'] as const;
+export const opsTypeFilters = ['all', 'SQL', 'JAR', 'PYTHON'] as const;
+export const opsModeFilters = ['all', 'STREAMING', 'BATCH'] as const;
 
-export const opsStatusFilters: OpsStatusFilter[] = ['all', 'running', 'abnormal', 'created', 'canceled', 'finished'];
-export const opsK8sStatusFilters: OpsK8sStatusFilter[] = ['all', 'running', 'deploying', 'abnormal', 'finished', 'canceled', 'suspended', 'not_running', 'non_k8s'];
-export const opsTypeFilters: OpsTypeFilter[] = ['all', 'SQL', 'JAR', 'PYTHON'];
-export const opsModeFilters: OpsModeFilter[] = ['all', 'STREAMING', 'BATCH'];
+export type OpsStatusFilter = (typeof opsStatusFilters)[number];
+export type OpsK8sStatusFilter = (typeof opsK8sStatusFilters)[number];
+export type OpsTypeFilter = (typeof opsTypeFilters)[number];
+export type OpsModeFilter = (typeof opsModeFilters)[number];
 
 export function opsModeFilterLabel(filter: OpsModeFilter) {
   if (filter === 'all') return '全部';
@@ -21,8 +21,10 @@ export function opsStatusFilterLabel(filter: OpsStatusFilter) {
   const labels: Record<OpsStatusFilter, string> = {
     all: '全部',
     running: '运行中',
+    submitting: '提交中',
     abnormal: '异常',
     created: '已创建',
+    suspended: '已暂停',
     canceled: '已取消',
     finished: '已完成',
   };

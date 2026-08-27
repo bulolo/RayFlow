@@ -251,8 +251,8 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                     .ne(FlinkJob::getK8sDeploymentName, "")
                     .apply(k8sStatusExistsSql("""
                             UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) = 'RUNNING'
-                            AND UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) = 'STABLE'
-                            AND UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobManagerDeploymentStatus', '')) = 'READY'
+                            AND UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) IN ('', 'STABLE')
+                            AND UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobManagerDeploymentStatus', '')) IN ('', 'READY')
                             """));
             case "deploying" -> query
                     .in(FlinkJob::getStatus, "SUBMITTING", "RUNNING")

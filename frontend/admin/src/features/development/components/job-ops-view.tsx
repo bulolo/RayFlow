@@ -287,7 +287,7 @@ export function JobOpsView({
                 <th className="px-5 py-2 font-semibold">
                   <ColumnFilterHeader
                     activeValue={statusFilterValue}
-                    label="状态"
+                    label="作业状态"
                     onChange={onStatusFilterChange}
                     options={statusFilterOptions}
                   />
