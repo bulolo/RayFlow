@@ -242,40 +242,29 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         query.eq(FlinkJob::getExecutionMode, "k8s-application");
         switch (normalized) {
             case "not_running", "not-running" -> query.and(wrapper -> wrapper
-                    .isNull(FlinkJob::getFlinkJobId)
+                    .isNull(FlinkJob::getK8sDeploymentName)
                     .or()
-                    .eq(FlinkJob::getFlinkJobId, ""));
-            case "running" -> query.apply(k8sStatusExistsSql("""
-                    UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) = 'RUNNING'
-                    AND UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) = 'STABLE'
-                    AND UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobManagerDeploymentStatus', '')) = 'READY'
-                    """));
-            case "deploying" -> query.apply(k8sStatusExistsSql("""
-                    UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) IN ('CREATED', 'INITIALIZING', 'RECONCILING')
-                    OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) IN ('DEPLOYING', 'DEPLOYED', 'UPGRADING', 'RECONCILING')
-                    OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobManagerDeploymentStatus', '')) IN ('DEPLOYING', 'DEPLOYED_NOT_READY', 'MISSING')
-                    """));
-            case "abnormal" -> query.and(wrapper -> wrapper
-                    .in(FlinkJob::getStatus, "FAILED", "ERROR")
-                    .or()
+                    .eq(FlinkJob::getK8sDeploymentName, ""));
+            case "running" -> query
+                    .eq(FlinkJob::getStatus, "RUNNING")
+                    .isNotNull(FlinkJob::getK8sDeploymentName)
+                    .ne(FlinkJob::getK8sDeploymentName, "")
                     .apply(k8sStatusExistsSql("""
-                            COALESCE(e.operator_status_snapshot::jsonb ->> 'error', '') <> ''
-                            OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) IN ('FAILED', 'FAILING', 'ERROR')
-                            OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) IN ('FAILED', 'ERROR')
-                            OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobManagerDeploymentStatus', '')) = 'ERROR'
-                            """)));
-            case "finished" -> query.and(wrapper -> wrapper
-                    .eq(FlinkJob::getStatus, "FINISHED")
-                    .or()
-                    .apply(k8sStatusExistsSql("UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) = 'FINISHED'")));
-            case "canceled", "cancelled" -> query.and(wrapper -> wrapper
-                    .in(FlinkJob::getStatus, "CANCELED", "CANCELLED")
-                    .or()
-                    .apply(k8sStatusExistsSql("UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) IN ('CANCELED', 'CANCELLED', 'CANCELLING')")));
-            case "suspended" -> query.and(wrapper -> wrapper
-                    .eq(FlinkJob::getStatus, "SUSPENDED")
-                    .or()
-                    .apply(k8sStatusExistsSql("UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) = 'SUSPENDED'")));
+                            UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) = 'RUNNING'
+                            AND UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) = 'STABLE'
+                            AND UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobManagerDeploymentStatus', '')) = 'READY'
+                            """));
+            case "deploying" -> query
+                    .in(FlinkJob::getStatus, "SUBMITTING", "RUNNING")
+                    .apply(k8sStatusExistsSql("""
+                            UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobState', '')) IN ('CREATED', 'INITIALIZING', 'RECONCILING')
+                            OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'lifecycleState', '')) IN ('DEPLOYING', 'DEPLOYED', 'UPGRADING', 'RECONCILING')
+                            OR UPPER(COALESCE(e.operator_status_snapshot::jsonb ->> 'jobManagerDeploymentStatus', '')) IN ('DEPLOYING', 'DEPLOYED_NOT_READY', 'MISSING')
+                            """));
+            case "abnormal" -> query.in(FlinkJob::getStatus, "FAILED", "ERROR");
+            case "finished" -> query.eq(FlinkJob::getStatus, "FINISHED");
+            case "canceled", "cancelled" -> query.in(FlinkJob::getStatus, "CANCELED", "CANCELLED");
+            case "suspended" -> query.eq(FlinkJob::getStatus, "SUSPENDED");
             default -> {
             }
         }
