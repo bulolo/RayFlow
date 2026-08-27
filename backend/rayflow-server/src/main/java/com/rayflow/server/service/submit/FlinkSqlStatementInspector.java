@@ -186,25 +186,33 @@ public final class FlinkSqlStatementInspector {
         return normalized.substring(0, Math.max(end, 1)).toUpperCase(Locale.ROOT);
     }
 
-    public static String setOptionKey(String statement) {
-        if (!"SET".equals(statementType(statement))) {
+    public static String setOptionValue(String statement, String optionKey) {
+        if (!"SET".equals(statementType(statement)) || optionKey == null) {
             return null;
         }
-        String normalized = statement == null ? "" : statement.trim();
-        String expression = normalized.substring(3).trim();
+        String expression = statement.trim().substring(3).trim();
         int equalsIndex = expression.indexOf('=');
         if (equalsIndex < 1) {
             return null;
         }
-        String key = expression.substring(0, equalsIndex).trim();
-        if (key.length() >= 2) {
-            char first = key.charAt(0);
-            char last = key.charAt(key.length() - 1);
-            if ((first == '\'' && last == '\'') || (first == '"' && last == '"') || (first == '`' && last == '`')) {
-                key = key.substring(1, key.length() - 1).trim();
-            }
+        String key = stripOptionToken(expression.substring(0, equalsIndex));
+        if (!optionKey.equalsIgnoreCase(key)) {
+            return null;
         }
-        return key.isEmpty() ? null : key.toLowerCase(Locale.ROOT);
+        return stripOptionToken(expression.substring(equalsIndex + 1));
+    }
+
+    private static String stripOptionToken(String value) {
+        String normalized = value.trim().replaceFirst(";+\\s*$", "");
+        if (normalized.length() < 2) {
+            return normalized;
+        }
+        char first = normalized.charAt(0);
+        char last = normalized.charAt(normalized.length() - 1);
+        if (first == last && (first == '\'' || first == '"' || first == '`')) {
+            return normalized.substring(1, normalized.length() - 1).trim();
+        }
+        return normalized;
     }
 
     public record SqlAnalysis(

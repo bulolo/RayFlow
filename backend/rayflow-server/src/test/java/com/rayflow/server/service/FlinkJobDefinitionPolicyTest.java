@@ -115,44 +115,21 @@ class FlinkJobDefinitionPolicyTest {
     }
 
     @Test
-    void rejectsStructuredFieldsConfiguredByExecutableSqlSet() {
+    void rejectsSqlRuntimeModeThatDiffersFromSelection() {
         FlinkJob job = job("SQL", "standalone", "SQL_GATEWAY");
+        job.setRuntimeMode("STREAMING");
         job.setContent("""
+                -- SET 'execution.runtime-mode' = 'streaming';
                 SET 'execution.runtime-mode' = 'batch';
-                SET 'parallelism.default' = '2';
                 INSERT INTO sink_table SELECT * FROM source_table;
                 """);
-        job.setFlinkConfig("{}");
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> FlinkJobDefinitionPolicy.validateSqlStructuredConfigOwnership(job));
-        assertTrue(exception.getMessage().contains("运行模式"));
-        assertTrue(exception.getMessage().contains("并行度"));
-    }
+                () -> FlinkJobDefinitionPolicy.validateSqlRuntimeModeConsistency(job));
+        assertTrue(exception.getMessage().contains("同步为“批处理”"));
 
-    @Test
-    void allowsSqlSetToOverrideOtherAdvancedConfig() {
-        FlinkJob job = job("SQL", "standalone", "SQL_GATEWAY");
-        job.setContent("""
-                SET 'EXECUTION.CHECKPOINTING.INTERVAL' = '120s';
-                INSERT INTO sink_table SELECT * FROM source_table;
-                """);
-        job.setFlinkConfig("{\"execution.checkpointing.interval\":\"30s\"}");
-
-        FlinkJobDefinitionPolicy.validateSqlStructuredConfigOwnership(job);
-    }
-
-    @Test
-    void ignoresCommentedSetWhenCheckingConfigSources() {
-        FlinkJob job = job("SQL", "standalone", "SQL_GATEWAY");
-        job.setContent("""
-                -- SET 'parallelism.default' = '2';
-                /* SET 'execution.checkpointing.interval' = '120s'; */
-                INSERT INTO sink_table SELECT * FROM source_table;
-                """);
-        job.setFlinkConfig("{\"execution.checkpointing.interval\":\"30s\"}");
-
-        FlinkJobDefinitionPolicy.validateSqlStructuredConfigOwnership(job);
+        job.setRuntimeMode("BATCH");
+        FlinkJobDefinitionPolicy.validateSqlRuntimeModeConsistency(job);
     }
 
     private static FlinkJob job(String jobType, String executionMode, String submitType) {

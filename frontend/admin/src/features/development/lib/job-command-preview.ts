@@ -133,6 +133,108 @@ function cleanStatementForPreview(statement: string) {
     .trim();
 }
 
+function stripSqlTokenQuotes(value: string) {
+  const normalized = value.trim();
+  if (normalized.length < 2) return normalized;
+  const first = normalized[0];
+  const last = normalized[normalized.length - 1];
+  return first === last && (first === "'" || first === '"' || first === '`')
+    ? normalized.slice(1, -1).trim()
+    : normalized;
+}
+
+export function findLastSqlSetValue(sql: string | undefined, optionKey: string) {
+  let matchedValue: string | undefined;
+  for (const statement of splitSqlStatements(sql)) {
+    const normalized = cleanStatementForPreview(statement);
+    if (!/^SET\s+/i.test(normalized)) continue;
+    const expression = normalized.replace(/^SET\s+/i, '');
+    const equalsIndex = expression.indexOf('=');
+    if (equalsIndex < 1) continue;
+    const key = stripSqlTokenQuotes(expression.slice(0, equalsIndex)).toLowerCase();
+    if (key !== optionKey.toLowerCase()) continue;
+    matchedValue = stripSqlTokenQuotes(expression.slice(equalsIndex + 1));
+  }
+  return matchedValue;
+}
+
+function maskSqlComments(sql: string) {
+  let masked = '';
+  let quote: "'" | '"' | '`' | null = null;
+  let lineComment = false;
+  let blockComment = false;
+  for (let index = 0; index < sql.length; index += 1) {
+    const char = sql[index] ?? '';
+    const next = sql[index + 1] ?? '';
+    if (lineComment) {
+      masked += char === '\n' ? '\n' : ' ';
+      if (char === '\n') lineComment = false;
+      continue;
+    }
+    if (blockComment) {
+      masked += ' ';
+      if (char === '*' && next === '/') {
+        masked += ' ';
+        index += 1;
+        blockComment = false;
+      }
+      continue;
+    }
+    if (quote) {
+      masked += char;
+      if (char === quote) quote = null;
+      if (char === '\\' && next) {
+        masked += next;
+        index += 1;
+      }
+      continue;
+    }
+    if (char === '-' && next === '-') {
+      masked += '  ';
+      index += 1;
+      lineComment = true;
+      continue;
+    }
+    if (char === '/' && next === '*') {
+      masked += '  ';
+      index += 1;
+      blockComment = true;
+      continue;
+    }
+    masked += char;
+    if (char === "'" || char === '"' || char === '`') quote = char;
+  }
+  return masked;
+}
+
+export function replaceLastSqlRuntimeMode(sql: string | undefined, runtimeMode: 'BATCH' | 'STREAMING') {
+  if (!sql) return sql;
+  const executableSql = maskSqlComments(sql);
+  const pattern = /SET\s+(['"`]?)execution\.runtime-mode\1\s*=\s*(['"`]?)(BATCH|STREAMING)\2/gi;
+  let lastMatch: RegExpExecArray | null = null;
+  for (let match = pattern.exec(executableSql); match; match = pattern.exec(executableSql)) {
+    lastMatch = match;
+  }
+  if (!lastMatch || lastMatch.index === undefined) return sql;
+  const currentValue = lastMatch[3];
+  const valueOffset = lastMatch[0].lastIndexOf(currentValue);
+  const valueStart = lastMatch.index + valueOffset;
+  return `${sql.slice(0, valueStart)}${runtimeMode}${sql.slice(valueStart + currentValue.length)}`;
+}
+
+export function getSqlRuntimeModeWarning(sql: string | undefined, selectedRuntimeMode: string | undefined) {
+  const sqlRuntimeMode = findLastSqlSetValue(sql, 'execution.runtime-mode')?.trim().toUpperCase();
+  if (!sqlRuntimeMode || sqlRuntimeMode === (selectedRuntimeMode || 'STREAMING').toUpperCase()) return undefined;
+  const label = sqlRuntimeMode === 'BATCH'
+    ? '批处理'
+    : sqlRuntimeMode === 'STREAMING'
+      ? '流处理'
+      : undefined;
+  return label
+    ? `SQL SET 为“${label}”，请将运行模式同步为“${label}”后再保存。`
+    : `SQL SET 的 execution.runtime-mode 值“${sqlRuntimeMode}”无效，请修正后再保存。`;
+}
+
 function variablePlaceholder(statement: string) {
   return cleanStatementForPreview(statement).match(/^\$\{[^}]+}/)?.[0] ?? statement.trim().split(/\s+/, 1)[0] ?? '${variable}';
 }

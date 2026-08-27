@@ -123,7 +123,7 @@ public class FlinkJobRuntimeSnapshotBuilder {
         runtime.setUpdatedAt(source.getUpdatedAt());
         runtime.setDeleted(source.getDeleted());
         if ("SQL".equalsIgnoreCase(runtime.getJobType())) {
-            FlinkJobDefinitionPolicy.validateSqlStructuredConfigOwnership(runtime);
+            FlinkJobDefinitionPolicy.validateSqlRuntimeModeConsistency(runtime);
             runtime.setContent(prependRuntimeMode(runtime.getContent(), runtime.getRuntimeMode()));
         }
         return runtime;

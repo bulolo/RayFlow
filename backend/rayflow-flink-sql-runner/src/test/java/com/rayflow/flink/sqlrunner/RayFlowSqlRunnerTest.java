@@ -3,7 +3,6 @@ package com.rayflow.flink.sqlrunner;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -98,6 +97,15 @@ class RayFlowSqlRunnerTest {
     }
 
     @Test
+    void lastExecutableRuntimeModeSetWins() {
+        assertTrue(RayFlowSqlRunner.isBatchRuntime("""
+                SET 'execution.runtime-mode' = 'STREAMING';
+                SET 'execution.runtime-mode' = 'BATCH';
+                INSERT INTO sink_table SELECT * FROM source_table;
+                """));
+    }
+
+    @Test
     void validatesAuthoritativeRuntimeModeArgument() {
         assertFalse(RayFlowSqlRunner.isBatchRuntimeModeArgument("STREAMING"));
         assertTrue(RayFlowSqlRunner.isBatchRuntimeModeArgument("BATCH"));
@@ -108,21 +116,22 @@ class RayFlowSqlRunnerTest {
     }
 
     @Test
-    void explicitRuntimeModeArgumentOverridesSqlSetButKeepsOtherSettings() {
-        Map<String, String> parameters = Map.of("runtime-mode", "STREAMING");
+    void detectsOnlyExecutableRuntimeModeSettings() {
+        assertTrue(RayFlowSqlRunner.hasRuntimeModeSet(
+                "-- ignored\nSET 'execution.runtime-mode' = 'batch'"
+        ));
+        assertFalse(RayFlowSqlRunner.hasRuntimeModeSet(
+                "-- SET 'execution.runtime-mode' = 'batch';\nSELECT 1"
+        ));
+    }
 
-        assertFalse(RayFlowSqlRunner.shouldApplySet(
-                parameters,
-                "-- expanded variable\nSET 'execution.runtime-mode' = 'batch'"
-        ));
-        assertTrue(RayFlowSqlRunner.shouldApplySet(
-                parameters,
-                "SET 'execution.checkpointing.interval' = '120s'"
-        ));
-        assertTrue(RayFlowSqlRunner.shouldApplySet(
-                Map.of(),
-                "SET 'execution.runtime-mode' = 'batch'"
-        ));
+    @Test
+    void sqlRuntimeModeOverridesFallbackSelection() {
+        String sql = "SET 'execution.runtime-mode' = 'BATCH'; SELECT 1";
+
+        assertTrue(RayFlowSqlRunner.resolveBatchRuntime(sql, "STREAMING"));
+        assertTrue(RayFlowSqlRunner.resolveBatchRuntime("SELECT 1", "BATCH"));
+        assertFalse(RayFlowSqlRunner.resolveBatchRuntime("SELECT 1", "STREAMING"));
     }
 
     @Test

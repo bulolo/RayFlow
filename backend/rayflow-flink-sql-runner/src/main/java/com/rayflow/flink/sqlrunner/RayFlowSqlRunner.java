@@ -50,9 +50,7 @@ public class RayFlowSqlRunner {
             env.setParallelism(parallelism);
         }
 
-        boolean isBatch = parameters.containsKey("runtime-mode")
-                ? isBatchRuntimeModeArgument(parameters.get("runtime-mode"))
-                : isBatchRuntime(sql);
+        boolean isBatch = resolveBatchRuntime(sql, parameters.getOrDefault("runtime-mode", "STREAMING"));
         EnvironmentSettings settings = isBatch
                 ? EnvironmentSettings.newInstance().inBatchMode().build()
                 : EnvironmentSettings.newInstance().inStreamingMode().build();
@@ -67,12 +65,7 @@ public class RayFlowSqlRunner {
             }
             String upper = normalized.toUpperCase(Locale.ROOT);
             if (upper.startsWith("SET ")) {
-                // The runtime mode selected in RayFlow is passed explicitly by
-                // the submitter and must remain authoritative even when a
-                // variable expands to another execution.runtime-mode SET.
-                if (shouldApplySet(parameters, normalized)) {
-                    applySet(tableEnv, normalized);
-                }
+                applySet(tableEnv, normalized);
             } else if (upper.startsWith("INSERT ")) {
                 statementSet.addInsertSql(normalized);
                 hasInsert = true;
@@ -105,7 +98,8 @@ public class RayFlowSqlRunner {
             StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
             env.setParallelism(1);
 
-            boolean streamingPreview = "STREAMING".equalsIgnoreCase(
+            boolean streamingPreview = !resolveBatchRuntime(
+                    sql,
                     parameters.getOrDefault("preview-runtime-mode", "BATCH"));
             EnvironmentSettings settings = streamingPreview
                     ? EnvironmentSettings.newInstance().inStreamingMode().build()
@@ -130,9 +124,7 @@ public class RayFlowSqlRunner {
                 }
                 String upper = normalized.toUpperCase(Locale.ROOT);
                 if (upper.startsWith("SET ")) {
-                    if (!isRuntimeModeSet(normalized)) {
-                        applySet(tableEnv, normalized);
-                    }
+                    applySet(tableEnv, normalized);
                 } else if (upper.startsWith("INSERT ")) {
                     if (insertStatement != null) {
                         throw new IllegalArgumentException("Preview mode only supports a single INSERT statement");
@@ -425,8 +417,16 @@ public class RayFlowSqlRunner {
         return "execution.runtime-mode".equalsIgnoreCase(key);
     }
 
-    static boolean shouldApplySet(Map<String, String> parameters, String statement) {
-        return !parameters.containsKey("runtime-mode") || !isRuntimeModeSet(statement);
+    static boolean hasRuntimeModeSet(String sql) {
+        return splitStatements(sql == null ? "" : sql).stream()
+                .map(RayFlowSqlRunner::normalizeExecutableStatement)
+                .anyMatch(RayFlowSqlRunner::isRuntimeModeSet);
+    }
+
+    static boolean resolveBatchRuntime(String sql, String fallbackRuntimeMode) {
+        return hasRuntimeModeSet(sql)
+                ? isBatchRuntime(sql)
+                : isBatchRuntimeModeArgument(fallbackRuntimeMode);
     }
 
     static boolean isBatchRuntime(String sql) {

@@ -17,6 +17,7 @@ import {
 } from '@/shared/api';
 import type { DevelopmentConfirmDialogState } from '@/features/development/types';
 import { defaultSql, emptyJobForm } from '@/features/development/lib/job-forms';
+import { getSqlRuntimeModeWarning } from '@/features/development/lib/job-command-preview';
 import { getErrorMessage } from '@/lib/error-message';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
@@ -202,6 +203,13 @@ export function useDevelopmentJobActions({
       toast.error('请选择 Flink 运行时');
       return;
     }
+    const runtimeModeWarning = newJob.jobType === 'SQL'
+      ? getSqlRuntimeModeWarning(newJob.content, newJob.runtimeMode)
+      : undefined;
+    if (runtimeModeWarning) {
+      toast.warning(runtimeModeWarning);
+      return;
+    }
     try {
       const created = await createJob.mutateAsync({ data: toWritableJobRequest(newJob) });
       await jobsRefetch();
@@ -220,6 +228,13 @@ export function useDevelopmentJobActions({
     }
     if (!draft.jobName?.trim()) {
       toast.error('作业名称不能为空');
+      return false;
+    }
+    const runtimeModeWarning = draft.jobType === 'SQL'
+      ? getSqlRuntimeModeWarning(draft.content, draft.runtimeMode)
+      : undefined;
+    if (runtimeModeWarning) {
+      toast.warning(runtimeModeWarning);
       return false;
     }
     try {

@@ -19,9 +19,6 @@ import java.util.Set;
 
 final class FlinkJobDefinitionPolicy {
 
-    private static final Map<String, String> SQL_STRUCTURED_CONFIG_KEYS = Map.of(
-            "execution.runtime-mode", "运行模式",
-            "parallelism.default", "并行度");
     private static final Map<String, String> K8S_STRUCTURED_RESOURCE_KEYS = new LinkedHashMap<>();
     private static final Map<String, String> STANDALONE_CONTROLLED_RESOURCE_KEYS = Map.of(
             "execution.runtime-mode", "运行模式",
@@ -143,29 +140,29 @@ final class FlinkJobDefinitionPolicy {
         }
     }
 
-    static void validateSqlStructuredConfigOwnership(FlinkJob job) {
+    static void validateSqlRuntimeModeConsistency(FlinkJob job) {
         if (!"SQL".equalsIgnoreCase(job.getJobType()) || !StringUtils.hasText(job.getContent())) {
             return;
         }
-        Set<String> sqlSetKeys = new LinkedHashSet<>();
+        String sqlRuntimeMode = null;
         for (String statement : FlinkSqlStatementInspector.analyze(job.getContent()).statements()) {
-            String key = FlinkSqlStatementInspector.setOptionKey(statement);
-            if (key != null) {
-                sqlSetKeys.add(key);
+            String value = FlinkSqlStatementInspector.setOptionValue(statement, "execution.runtime-mode");
+            if (value != null) {
+                sqlRuntimeMode = value.trim().toUpperCase(Locale.ROOT);
             }
         }
-        if (sqlSetKeys.isEmpty()) {
+        if (sqlRuntimeMode == null) {
             return;
         }
-
-        List<String> structuredConflicts = SQL_STRUCTURED_CONFIG_KEYS.entrySet().stream()
-                .filter(entry -> sqlSetKeys.contains(entry.getKey()))
-                .map(entry -> entry.getValue() + "（" + entry.getKey() + "）")
-                .toList();
-        if (!structuredConflicts.isEmpty()) {
+        if (!"BATCH".equals(sqlRuntimeMode) && !"STREAMING".equals(sqlRuntimeMode)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
-                    "运行模式和并行度由上方配置统一管理，请删除 SQL 中的重复 SET: "
-                            + String.join("、", structuredConflicts));
+                    "SQL SET 的 execution.runtime-mode 值“" + sqlRuntimeMode + "”无效，请修正后再保存");
+        }
+        String selectedRuntimeMode = "BATCH".equalsIgnoreCase(job.getRuntimeMode()) ? "BATCH" : "STREAMING";
+        if (!sqlRuntimeMode.equals(selectedRuntimeMode)) {
+            String label = "BATCH".equals(sqlRuntimeMode) ? "批处理" : "流处理";
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "SQL SET 为“" + label + "”，请将运行模式同步为“" + label + "”后再保存");
         }
     }
 

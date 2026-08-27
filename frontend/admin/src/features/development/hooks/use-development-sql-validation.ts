@@ -7,6 +7,7 @@ import { useValidateFlinkSql } from '@/shared/api';
 import { formatSql } from '@/features/development/lib/job-forms';
 import type { SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
 import { formatSqlCheckOutput } from '@/features/development/lib/sql-check-output';
+import { findLastSqlSetValue, replaceLastSqlRuntimeMode } from '@/features/development/lib/job-command-preview';
 import { getErrorMessage } from '@/lib/error-message';
 
 export function useDevelopmentSqlValidation({
@@ -49,10 +50,23 @@ export function useDevelopmentSqlValidation({
   }
 
   function handleDraftChange(nextDraft: FlinkJobRequest) {
-    if (nextDraft.content !== draft.content) {
-      resetSqlValidation();
+    let resolvedDraft = nextDraft;
+    if (nextDraft.jobType === 'SQL') {
+      if (nextDraft.content !== draft.content) {
+        const sqlRuntimeMode = findLastSqlSetValue(nextDraft.content, 'execution.runtime-mode')?.trim().toUpperCase();
+        if (sqlRuntimeMode === 'BATCH' || sqlRuntimeMode === 'STREAMING') {
+          resolvedDraft = { ...nextDraft, runtimeMode: sqlRuntimeMode };
+        }
+      } else if (nextDraft.runtimeMode !== draft.runtimeMode) {
+        const runtimeMode = nextDraft.runtimeMode === 'BATCH' ? 'BATCH' : 'STREAMING';
+        resolvedDraft = {
+          ...nextDraft,
+          content: replaceLastSqlRuntimeMode(nextDraft.content, runtimeMode),
+        };
+      }
     }
-    setDraft(nextDraft);
+    if (resolvedDraft.content !== draft.content) resetSqlValidation();
+    setDraft(resolvedDraft);
   }
 
   async function handleValidateSql() {

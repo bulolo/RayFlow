@@ -9,7 +9,7 @@ import {
   useListFlinkJarResources,
 } from '@/shared/api';
 import { Button, Field, SelectField } from '@/components/ui';
-import { type FlinkConfigEntry, parseFlinkConfigEntries, stringifyFlinkConfigEntries } from '@/features/development/lib/job-command-preview';
+import { getSqlRuntimeModeWarning, type FlinkConfigEntry, parseFlinkConfigEntries, stringifyFlinkConfigEntries } from '@/features/development/lib/job-command-preview';
 import { buildSubmitTypeOptions, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
 import {
   findK8sResourceFlinkConfig,
@@ -94,6 +94,10 @@ export function SettingsPanel({
   const selectedCluster = useMemo(
     () => clusterList.find((cluster) => cluster.id === draft.clusterId),
     [clusterList, draft.clusterId],
+  );
+  const runtimeModeWarning = useMemo(
+    () => draft.jobType === 'SQL' ? getSqlRuntimeModeWarning(draft.content, draft.runtimeMode) : undefined,
+    [draft.content, draft.jobType, draft.runtimeMode],
   );
   const isSelectedK8sApplicationRuntime = selectedCluster?.clusterType === 'kubernetes'
     && selectedCluster?.deploymentMode === 'application';
@@ -282,7 +286,7 @@ export function SettingsPanel({
               label="运行模式"
               content={draft.jobType === 'JAR'
                 ? '标识 JAR 作业按有限数据批处理执行，还是作为无界流任务持续运行；用于运维筛选、目录标记和调度认知。'
-                : '决定 SQL 作业按有限数据批处理执行，还是按无界数据流持续执行。RayFlow 提交时会自动生成 execution.runtime-mode SET，不需要在 SQL 里手写。'}
+                : 'SQL 未设置 execution.runtime-mode 时使用此选项；SQL SET 的优先级更高。'}
             />
             <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-slate-50 p-1">
               {[
@@ -303,6 +307,11 @@ export function SettingsPanel({
                 </button>
               ))}
             </div>
+            {runtimeModeWarning ? (
+              <div className="mt-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-semibold text-amber-900">
+                {runtimeModeWarning}
+              </div>
+            ) : null}
           </div>
         ) : null}
         <SelectField
@@ -462,7 +471,7 @@ export function SettingsPanel({
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <FieldLabelWithHelp
               label="高级 Flink 配置"
-              content="运行模式、并行度使用上方配置；其他配置以 SQL SET 为准。"
+              content="SQL SET 优先；SQL 未设置时使用上方配置和高级配置。"
             />
             <div className="flex rounded-lg border border-border bg-slate-50 p-0.5">
               {[
@@ -483,7 +492,7 @@ export function SettingsPanel({
           <div className="space-y-2 rounded-lg border border-border bg-white p-2.5">
             {draft.jobType === 'SQL' ? (
               <div className="text-[11px] leading-5 text-muted-foreground">
-                运行模式、并行度使用上方配置；其他配置以 <code className="font-bold text-slate-700">SQL SET</code> 为准。
+                <code className="font-bold text-slate-700">SQL SET</code> 优先；SQL 未设置时使用上方配置和高级配置。
               </div>
             ) : null}
             {reservedStandaloneEntries.length ? (
