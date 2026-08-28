@@ -2,7 +2,7 @@ import type { FlinkJobResponse } from '@/shared/api';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 
-export const PUBLISH_TOOLTIP_CLASS_NAME = 'w-max max-w-[min(20rem,calc(100vw-1rem))] whitespace-pre-line break-words text-left leading-5';
+export const ACTION_TOOLTIP_CLASS_NAME = 'w-max max-w-[min(20rem,calc(100vw-1rem))] whitespace-pre-line break-words text-left leading-5';
 
 export type PublishAttentionTone = 'amber' | 'blue';
 

@@ -6,6 +6,7 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.NotificationChannel;
+import com.rayflow.server.model.enums.FlinkJarLoadTarget;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.request.flink.FlinkJobCopyRequest;
 import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
@@ -17,18 +18,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 
 @Service
 @RequiredArgsConstructor
 public class FlinkJobTransferService {
 
-    public static final int SCHEMA_VERSION = 1;
+    public static final int SCHEMA_VERSION = 2;
     public static final String DOCUMENT_KIND = "RayFlowFlinkJobs";
 
     private final FlinkJobService flinkJobService;
@@ -58,14 +59,16 @@ public class FlinkJobTransferService {
         if (ids == null || ids.isEmpty()) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请选择要导出的作业");
         }
+        List<FlinkCluster> clusters = flinkClusterService.listCurrentTenantClusters();
+        List<FlinkJarResource> resources = flinkJarResourceService.listCurrentTenantResources();
+        List<NotificationChannel> channels = notificationChannelService.listCurrentTenantChannelEntities();
         List<FlinkJobExportDocument.JobDefinition> definitions = new ArrayList<>();
         for (Long id : new LinkedHashSet<>(ids)) {
-            definitions.add(toExportDefinition(flinkJobService.getRequired(id)));
+            definitions.add(toExportDefinition(flinkJobService.getRequired(id), clusters, resources, channels));
         }
         return FlinkJobExportDocument.builder()
                 .schemaVersion(SCHEMA_VERSION)
                 .kind(DOCUMENT_KIND)
-                .exportedAt(OffsetDateTime.now())
                 .jobs(definitions)
                 .build();
     }
@@ -74,9 +77,15 @@ public class FlinkJobTransferService {
         validateDocumentHeader(document);
         List<FlinkCluster> clusters = flinkClusterService.listCurrentTenantClusters();
         List<FlinkJarResource> resources = flinkJarResourceService.listCurrentTenantResources();
-        List<NotificationChannel> channels = notificationChannelService.lambdaQuery()
-                .eq(NotificationChannel::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .list();
+        List<NotificationChannel> channels = notificationChannelService.listCurrentTenantChannelEntities();
+        return validateImport(document, clusters, resources, channels);
+    }
+
+    private FlinkJobImportValidationResponse validateImport(
+            FlinkJobExportDocument document,
+            List<FlinkCluster> clusters,
+            List<FlinkJarResource> resources,
+            List<NotificationChannel> channels) {
         Set<String> reservedNames = new LinkedHashSet<>();
         List<FlinkJobImportValidationResponse.Item> items = new ArrayList<>();
 
@@ -84,14 +93,38 @@ public class FlinkJobTransferService {
             FlinkJobExportDocument.JobDefinition definition = document.getJobs().get(index);
             List<String> errors = new ArrayList<>();
             List<String> warnings = new ArrayList<>();
+            validateSupportedFields("作业 " + (index + 1), definition.getUnsupportedFields(), errors);
+            if (definition.getRuntime() != null) {
+                validateSupportedFields("作业 " + (index + 1) + " 的运行时", definition.getRuntime().getUnsupportedFields(), errors);
+            }
+            if (definition.getMainJar() != null) {
+                validateSupportedFields("作业 " + (index + 1) + " 的主 JAR", definition.getMainJar().getUnsupportedFields(), errors);
+            }
+            for (FlinkJobExportDocument.ResourceReference dependency : safeList(definition.getDependencies())) {
+                if (dependency != null) {
+                    validateSupportedFields("作业 " + (index + 1) + " 的依赖资源", dependency.getUnsupportedFields(), errors);
+                }
+            }
+            if (definition.getAlertChannel() != null) {
+                validateSupportedFields("作业 " + (index + 1) + " 的告警渠道", definition.getAlertChannel().getUnsupportedFields(), errors);
+            }
             FlinkCluster cluster = resolveCluster(definition.getRuntime(), clusters);
             if (cluster == null) {
                 errors.add("未找到匹配的 Flink 运行时: " + runtimeName(definition));
             }
             for (FlinkJobExportDocument.ResourceReference dependency : safeList(definition.getDependencies())) {
+                if (dependency == null) {
+                    errors.add("依赖资源不能为空");
+                    continue;
+                }
                 if (resolveResource(dependency, resources) == null) {
                     errors.add("未找到依赖资源: " + resourceLabel(dependency));
                 }
+            }
+            if (definition.getMainJar() != null && resolveResource(definition.getMainJar(), resources) == null) {
+                errors.add("未找到主 JAR 资源: " + resourceLabel(definition.getMainJar()));
+            } else if (definition.getMainJar() == null && StringUtils.hasText(definition.getJarUri())) {
+                warnings.add("主 JAR 使用原始 URI，导入后不会自动切换到当前环境资源: " + definition.getJarUri());
             }
             if (definition.getAlertChannel() != null
                     && resolveAlertChannel(definition.getAlertChannel(), channels) == null) {
@@ -134,7 +167,11 @@ public class FlinkJobTransferService {
 
     @Transactional
     public FlinkJobImportResponse importJobs(FlinkJobExportDocument document) {
-        FlinkJobImportValidationResponse validation = validateImport(document);
+        validateDocumentHeader(document);
+        List<FlinkCluster> clusters = flinkClusterService.listCurrentTenantClusters();
+        List<FlinkJarResource> resources = flinkJarResourceService.listCurrentTenantResources();
+        List<NotificationChannel> channels = notificationChannelService.listCurrentTenantChannelEntities();
+        FlinkJobImportValidationResponse validation = validateImport(document, clusters, resources, channels);
         if (!validation.isValid()) {
             String firstError = validation.getItems().stream()
                     .flatMap(item -> item.getErrors().stream())
@@ -142,11 +179,6 @@ public class FlinkJobTransferService {
                     .orElse("导入校验失败");
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), firstError);
         }
-        List<FlinkCluster> clusters = flinkClusterService.listCurrentTenantClusters();
-        List<FlinkJarResource> resources = flinkJarResourceService.listCurrentTenantResources();
-        List<NotificationChannel> channels = notificationChannelService.lambdaQuery()
-                .eq(NotificationChannel::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .list();
         List<FlinkJobResponse> imported = new ArrayList<>();
         for (FlinkJobImportValidationResponse.Item item : validation.getItems()) {
             FlinkJobExportDocument.JobDefinition definition = document.getJobs().get(item.getIndex());
@@ -161,19 +193,33 @@ public class FlinkJobTransferService {
                 .build();
     }
 
-    private FlinkJobExportDocument.JobDefinition toExportDefinition(FlinkJob job) {
-        FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
+    private FlinkJobExportDocument.JobDefinition toExportDefinition(
+            FlinkJob job,
+            List<FlinkCluster> clusters,
+            List<FlinkJarResource> resources,
+            List<NotificationChannel> channels) {
+        FlinkCluster cluster = findById(clusters, job.getClusterId(), FlinkCluster::getId, "Flink 运行时不存在");
         List<FlinkJobExportDocument.ResourceReference> dependencies = parseDependencyIds(job.getDependencyRefs()).stream()
-                .map(flinkJarResourceService::getRequired)
-                .map(resource -> FlinkJobExportDocument.ResourceReference.builder()
-                        .name(resource.getResourceName())
-                        .version(resource.getResourceVersion())
-                        .checksum(resource.getChecksum())
-                        .build())
+                .map(id -> findById(resources, id, FlinkJarResource::getId, "依赖资源不存在"))
+                .map(FlinkJobTransferService::toResourceReference)
                 .toList();
+        FlinkJobExportDocument.ResourceReference mainJar = null;
+        if (StringUtils.hasText(job.getJarUri())) {
+            mainJar = resources.stream()
+                    .filter(resource -> ResourceStatus.ACTIVE.value().equals(resource.getStatus()))
+                    .filter(resource -> FlinkJarLoadTarget.from(resource.getLoadTarget()) == FlinkJarLoadTarget.USER_LIB)
+                    .filter(resource -> job.getJarUri().trim().equals(resource.getStorageUri()))
+                    .findFirst()
+                    .map(FlinkJobTransferService::toResourceReference)
+                    .orElse(null);
+        }
         FlinkJobExportDocument.AlertReference alert = null;
         if (job.getAlertChannelId() != null) {
-            NotificationChannel channel = notificationChannelService.getRequired(job.getAlertChannelId());
+            NotificationChannel channel = findById(
+                    channels,
+                    job.getAlertChannelId(),
+                    NotificationChannel::getId,
+                    "告警渠道不存在");
             alert = FlinkJobExportDocument.AlertReference.builder()
                     .name(channel.getName())
                     .type(channel.getType())
@@ -196,7 +242,8 @@ public class FlinkJobTransferService {
                 .taskManagerMemory(job.getTaskManagerMemory())
                 .taskManagerCpu(job.getTaskManagerCpu())
                 .taskSlots(job.getTaskSlots())
-                .jarUri(job.getJarUri())
+                .jarUri(mainJar == null ? job.getJarUri() : null)
+                .mainJar(mainJar)
                 .description(job.getDescription())
                 .jobTags(job.getJobTags())
                 .docUrl(job.getDocUrl())
@@ -234,7 +281,8 @@ public class FlinkJobTransferService {
         job.setTaskManagerMemory(definition.getTaskManagerMemory());
         job.setTaskManagerCpu(definition.getTaskManagerCpu());
         job.setTaskSlots(definition.getTaskSlots());
-        job.setJarUri(definition.getJarUri());
+        FlinkJarResource mainJar = resolveResource(definition.getMainJar(), resources);
+        job.setJarUri(mainJar == null ? definition.getJarUri() : mainJar.getStorageUri());
         job.setDescription(definition.getDescription());
         job.setJobTags(definition.getJobTags());
         job.setDocUrl(definition.getDocUrl());
@@ -307,6 +355,8 @@ public class FlinkJobTransferService {
                         || reference.getVersion().equals(resource.getResourceVersion()))
                 .filter(resource -> !StringUtils.hasText(reference.getChecksum())
                         || reference.getChecksum().equalsIgnoreCase(resource.getChecksum()))
+                .filter(resource -> !StringUtils.hasText(reference.getLoadTarget())
+                        || reference.getLoadTarget().equalsIgnoreCase(FlinkJarLoadTarget.from(resource.getLoadTarget()).name()))
                 .findFirst()
                 .orElse(null);
     }
@@ -371,6 +421,39 @@ public class FlinkJobTransferService {
         if (document.getJobs().size() > 100) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "单次最多导入 100 个作业");
         }
+        if (document.getJobs().stream().anyMatch(Objects::isNull)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业定义不能为空");
+        }
+        if (!document.getUnsupportedFields().isEmpty()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
+                    "导入文档包含不支持的字段: " + String.join(", ", document.getUnsupportedFields()));
+        }
+    }
+
+    private static FlinkJobExportDocument.ResourceReference toResourceReference(FlinkJarResource resource) {
+        return FlinkJobExportDocument.ResourceReference.builder()
+                .name(resource.getResourceName())
+                .version(resource.getResourceVersion())
+                .checksum(resource.getChecksum())
+                .loadTarget(FlinkJarLoadTarget.from(resource.getLoadTarget()).name())
+                .build();
+    }
+
+    private static void validateSupportedFields(String subject, Set<String> unsupportedFields, List<String> errors) {
+        if (!unsupportedFields.isEmpty()) {
+            errors.add(subject + " 包含不支持的字段: " + String.join(", ", unsupportedFields));
+        }
+    }
+
+    private static <T> T findById(
+            List<T> values,
+            Long id,
+            Function<T, Long> idExtractor,
+            String message) {
+        return values.stream()
+                .filter(value -> Objects.equals(idExtractor.apply(value), id))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ResultCode.NOT_FOUND.getCode(), message));
     }
 
     private static Set<Long> parseDependencyIds(String dependencyRefs) {

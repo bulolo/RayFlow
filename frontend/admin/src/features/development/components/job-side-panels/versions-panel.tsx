@@ -27,7 +27,7 @@ import { Button, ConfirmModal, Modal, SelectField, Tooltip } from '@/components/
 import { getErrorMessage } from '@/lib/error-message';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { ActionStatusDot, Badge, InfoRow } from '@/features/development/components/job-editor-shared';
-import { PUBLISH_TOOLTIP_CLASS_NAME, type PublishAttentionTone } from '@/features/development/lib/publish-status';
+import { ACTION_TOOLTIP_CLASS_NAME, type PublishAttentionTone } from '@/features/development/lib/publish-status';
 import { formFromJob } from '@/features/development/lib/job-forms';
 import { formatActorName, formatDateTime, imagePublishStatusMeta } from './shared';
 
@@ -537,7 +537,7 @@ export function VersionsPanel({
             <GitCompare className="h-3.5 w-3.5" />
             版本对比
           </Button>
-          <Tooltip content={publishTooltip} tooltipClassName={PUBLISH_TOOLTIP_CLASS_NAME}>
+          <Tooltip content={publishTooltip} tooltipClassName={ACTION_TOOLTIP_CLASS_NAME}>
             <Button
               type="button"
               size="sm"

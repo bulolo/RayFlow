@@ -17,7 +17,7 @@ import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { AlertCell, JobTags, K8sOpsSummary, RuntimeModeIcon, RuntimeResourceCell, actionButtonClass, actionTooltip, isLatestK8sImageBuilding, splitJobTags } from '@/features/development/components/job-ops-view-cells';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
-import { PUBLISH_TOOLTIP_CLASS_NAME, publishActionTooltip, publishAttentionTone } from '@/features/development/lib/publish-status';
+import { ACTION_TOOLTIP_CLASS_NAME, publishActionTooltip, publishAttentionTone } from '@/features/development/lib/publish-status';
 import { ActionStatusDot } from '@/features/development/components/job-editor-shared';
 import { formatBackendUtcDateTime } from '@/lib/date';
 
@@ -524,7 +524,7 @@ export function JobOpsView({
                       <div className="flex justify-end gap-1.5">
                         <Tooltip
                           content={publishActionTooltip(job, canPublish, publishDisabledReason)}
-                          tooltipClassName={PUBLISH_TOOLTIP_CLASS_NAME}
+                          tooltipClassName={ACTION_TOOLTIP_CLASS_NAME}
                         >
                           <Button
                             size="sm"
@@ -619,17 +619,23 @@ export function JobOpsView({
                                 <Copy className="h-3.5 w-3.5" />
                                 复制
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActionMenuJobId(null);
-                                  onBatchExport([job]);
-                                }}
-                                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                              <Tooltip
+                                asChild
+                                content="导出当前已保存的作业定义；不含运行状态、发布版本、镜像、保存点、执行记录和日志"
+                                tooltipClassName={ACTION_TOOLTIP_CLASS_NAME}
                               >
-                                <Download className="h-3.5 w-3.5" />
-                                导出
-                              </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActionMenuJobId(null);
+                                    onBatchExport([job]);
+                                  }}
+                                  className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                                >
+                                  <Download className="h-3.5 w-3.5" />
+                                  导出定义
+                                </button>
+                              </Tooltip>
                               <Tooltip asChild content={!canSavepoint ? (isRunningJob ? '当前正在处理其他操作' : '作业未运行，不能触发保存点') : undefined}><button
                                 type="button"
                                 disabled={!canSavepoint}
@@ -723,16 +729,18 @@ export function JobOpsView({
               清空
             </Button>
             <div className="mx-1 h-5 w-px bg-slate-200" />
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-8 px-2.5 text-slate-600"
-              disabled={loading || !selectedJobs.length}
-              onClick={() => onBatchExport(selectedJobs)}
-            >
-              <Download className="h-3.5 w-3.5" />
-              导出作业
-            </Button>
+            <Tooltip content="批量导出当前已保存的作业定义；导入目标环境后会创建新草稿，需重新发布上线" tooltipClassName={ACTION_TOOLTIP_CLASS_NAME}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 px-2.5 text-slate-600"
+                disabled={loading || !selectedJobs.length}
+                onClick={() => onBatchExport(selectedJobs)}
+              >
+                <Download className="h-3.5 w-3.5" />
+                导出定义
+              </Button>
+            </Tooltip>
             <Button
               size="sm"
               variant="ghost"

@@ -41,6 +41,10 @@ public class NotificationChannelService extends ServiceImpl<NotificationChannelM
                 .toList();
     }
 
+    public List<NotificationChannel> listCurrentTenantChannelEntities() {
+        return listCurrentTenantChannelEntities(null);
+    }
+
     public IPage<NotificationChannel> pageCurrentTenantChannels(Page<NotificationChannel> page, String keyword) {
         return buildTenantChannelQuery(keyword)
                 .page(page);

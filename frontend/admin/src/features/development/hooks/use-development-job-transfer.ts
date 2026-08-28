@@ -74,7 +74,9 @@ export function useDevelopmentJobTransfer({
       const document = await exportMutation.mutateAsync({ data: { ids } });
       const baseName = rows.length === 1 ? sanitizeFileName(rows[0]?.jobName || 'job') : `jobs-${rows.length}`;
       downloadJson(document, `rayflow-${baseName}.json`);
-      toast.success(rows.length === 1 ? '作业已导出' : `已导出 ${rows.length} 个作业`);
+      toast.success(rows.length === 1
+        ? '作业定义已导出（不含运行与版本历史）'
+        : `已导出 ${rows.length} 个作业定义（不含运行与版本历史）`);
     } catch (error) {
       toast.error(getErrorMessage(error, '导出作业失败'));
     }

@@ -18954,10 +18954,6 @@
           "kind": {
             "type": "string"
           },
-          "exportedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
           "jobs": {
             "maxItems": 100,
             "minItems": 0,
@@ -18992,18 +18988,24 @@
             "type": "string"
           },
           "jobGroup": {
+            "maxLength": 128,
+            "minLength": 0,
             "type": "string"
           },
           "jobType": {
+            "pattern": "JAR|SQL",
             "type": "string"
           },
           "runtimeMode": {
+            "pattern": "BATCH|STREAMING",
             "type": "string"
           },
           "submitType": {
+            "pattern": "REST|SQL_GATEWAY|K8S_APPLICATION",
             "type": "string"
           },
           "executionMode": {
+            "pattern": "standalone|k8s-application",
             "type": "string"
           },
           "content": {
@@ -19019,37 +19021,62 @@
             "type": "string"
           },
           "parallelism": {
+            "maximum": 1024,
+            "minimum": 1,
             "type": "integer",
             "format": "int32"
           },
           "jobManagerMemory": {
+            "maxLength": 64,
+            "minLength": 0,
             "type": "string"
           },
           "jobManagerCpu": {
+            "maximum": 1024,
+            "exclusiveMaximum": false,
+            "minimum": 0.001,
+            "exclusiveMinimum": false,
             "type": "number",
             "format": "double"
           },
           "taskManagerMemory": {
+            "maxLength": 64,
+            "minLength": 0,
             "type": "string"
           },
           "taskManagerCpu": {
+            "maximum": 1024,
+            "exclusiveMaximum": false,
+            "minimum": 0.001,
+            "exclusiveMinimum": false,
             "type": "number",
             "format": "double"
           },
           "taskSlots": {
+            "maximum": 1024,
+            "minimum": 1,
             "type": "integer",
             "format": "int32"
           },
           "jarUri": {
+            "maxLength": 512,
+            "minLength": 0,
             "type": "string"
+          },
+          "mainJar": {
+            "$ref": "#/components/schemas/ResourceReference"
           },
           "description": {
             "type": "string"
           },
           "jobTags": {
+            "maxLength": 512,
+            "minLength": 0,
             "type": "string"
           },
           "docUrl": {
+            "maxLength": 1024,
+            "minLength": 0,
             "type": "string"
           },
           "alertRule": {
@@ -19082,6 +19109,10 @@
             "type": "string"
           },
           "checksum": {
+            "type": "string"
+          },
+          "loadTarget": {
+            "pattern": "USER_LIB|FLINK_LIB|PLUGIN",
             "type": "string"
           }
         }

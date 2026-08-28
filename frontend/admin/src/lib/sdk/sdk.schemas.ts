@@ -1192,16 +1192,18 @@ export interface AlertReference {
   type?: string;
 }
 
-export interface RuntimeReference {
-  name: string;
-  clusterType?: string;
-  deploymentMode?: string;
-}
-
 export interface ResourceReference {
   name: string;
   version?: string;
   checksum?: string;
+  /** @pattern USER_LIB|FLINK_LIB|PLUGIN */
+  loadTarget?: string;
+}
+
+export interface RuntimeReference {
+  name: string;
+  clusterType?: string;
+  deploymentMode?: string;
 }
 
 export interface JobDefinition {
@@ -1210,24 +1212,69 @@ export interface JobDefinition {
      * @maxLength 256
      */
   jobName: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
   jobGroup?: string;
+  /** @pattern JAR|SQL */
   jobType?: string;
+  /** @pattern BATCH|STREAMING */
   runtimeMode?: string;
+  /** @pattern REST|SQL_GATEWAY|K8S_APPLICATION */
   submitType?: string;
+  /** @pattern standalone|k8s-application */
   executionMode?: string;
   content?: string;
   mainClass?: string;
   args?: string;
   flinkConfig?: string;
+  /**
+     * @minimum 1
+     * @maximum 1024
+     */
   parallelism?: number;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
   jobManagerMemory?: string;
+  /**
+     * @minimum 0.001
+     * @maximum 1024
+     */
   jobManagerCpu?: number;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
   taskManagerMemory?: string;
+  /**
+     * @minimum 0.001
+     * @maximum 1024
+     */
   taskManagerCpu?: number;
+  /**
+     * @minimum 1
+     * @maximum 1024
+     */
   taskSlots?: number;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
   jarUri?: string;
+  mainJar?: ResourceReference;
   description?: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
   jobTags?: string;
+  /**
+     * @minLength 0
+     * @maxLength 1024
+     */
   docUrl?: string;
   alertRule?: string;
   runtime: RuntimeReference;
@@ -1238,7 +1285,6 @@ export interface JobDefinition {
 export interface FlinkJobExportDocument {
   schemaVersion: number;
   kind: string;
-  exportedAt?: string;
   /**
      * @minItems 0
      * @maxItems 100

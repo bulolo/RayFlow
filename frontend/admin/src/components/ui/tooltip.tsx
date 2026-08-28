@@ -8,6 +8,8 @@ import {
   type ReactElement,
   type ReactNode,
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -29,7 +31,32 @@ interface TooltipPosition {
 }
 
 const TOOLTIP_GAP = 8;
+const TOOLTIP_VIEWPORT_PADDING = 8;
 const TOOLTIP_OPEN_EVENT = 'rayflow:tooltip-open';
+
+export function tooltipViewportOffset(
+  rect: Pick<DOMRect, 'bottom' | 'height' | 'left' | 'right' | 'top' | 'width'>,
+  viewportWidth: number,
+  viewportHeight: number,
+) {
+  const availableWidth = Math.max(0, viewportWidth - TOOLTIP_VIEWPORT_PADDING * 2);
+  const availableHeight = Math.max(0, viewportHeight - TOOLTIP_VIEWPORT_PADDING * 2);
+  const left = rect.width > availableWidth
+    ? TOOLTIP_VIEWPORT_PADDING - rect.left
+    : rect.left < TOOLTIP_VIEWPORT_PADDING
+      ? TOOLTIP_VIEWPORT_PADDING - rect.left
+      : rect.right > viewportWidth - TOOLTIP_VIEWPORT_PADDING
+        ? viewportWidth - TOOLTIP_VIEWPORT_PADDING - rect.right
+        : 0;
+  const top = rect.height > availableHeight
+    ? TOOLTIP_VIEWPORT_PADDING - rect.top
+    : rect.top < TOOLTIP_VIEWPORT_PADDING
+      ? TOOLTIP_VIEWPORT_PADDING - rect.top
+      : rect.bottom > viewportHeight - TOOLTIP_VIEWPORT_PADDING
+        ? viewportHeight - TOOLTIP_VIEWPORT_PADDING - rect.bottom
+        : 0;
+  return { left, top };
+}
 
 export function Tooltip({
   asChild = false,
@@ -41,6 +68,7 @@ export function Tooltip({
 }: TooltipProps) {
   const [position, setPosition] = useState<TooltipPosition | null>(null);
   const [owner] = useState(() => Symbol('tooltip'));
+  const tooltipRef = useRef<HTMLDivElement>(null);
 
   function hideTooltip() {
     setPosition(null);
@@ -53,6 +81,21 @@ export function Tooltip({
     window.addEventListener(TOOLTIP_OPEN_EVENT, dismissOtherTooltip);
     return () => window.removeEventListener(TOOLTIP_OPEN_EVENT, dismissOtherTooltip);
   }, [owner]);
+
+  useLayoutEffect(() => {
+    if (!position || !tooltipRef.current) return;
+    const offset = tooltipViewportOffset(
+      tooltipRef.current.getBoundingClientRect(),
+      window.innerWidth,
+      window.innerHeight,
+    );
+    if (Math.abs(offset.left) < 0.5 && Math.abs(offset.top) < 0.5) return;
+    setPosition((current) => current && ({
+      ...current,
+      left: current.left + offset.left,
+      top: current.top + offset.top,
+    }));
+  }, [position]);
 
   function showTooltip(target: HTMLElement) {
     if (content === undefined || content === null || content === false || content === '') return;
@@ -92,6 +135,7 @@ export function Tooltip({
   const tooltip = position && typeof document !== 'undefined'
     ? createPortal(
         <div
+          ref={tooltipRef}
           className="pointer-events-none fixed z-[200]"
           style={{
             left: position.left,

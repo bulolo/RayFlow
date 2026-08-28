@@ -93,7 +93,7 @@ export function JobTransferModals({
         onOpenChange={onImportOpenChange}
         onSubmit={onImportSubmit}
         title="导入作业"
-        description="支持 RayFlowFlinkJobs schemaVersion 1，单次最多 100 个作业、2 MB。"
+        description="支持 RayFlowFlinkJobs schemaVersion 2，单次最多 100 个作业、2 MB。"
         submitLabel="确认导入"
         disabled={importPending}
         submitDisabled={importPending || validateImportPending || !importValidation?.valid}
@@ -157,9 +157,11 @@ export function JobTransferModals({
             </div>
           ) : null}
 
-          <p className="text-xs leading-5 text-muted-foreground">
-            导入会保留 SQL/JAR 定义、参数、标签和资源配置；不会导入运行状态、发布版本、镜像及执行历史。JSON 中的 SQL、参数和 Flink 配置可能包含敏感信息。
-          </p>
+          <div className="space-y-1 text-xs leading-5 text-muted-foreground">
+            <p>导入后会创建新的未发布草稿，需在当前环境重新发布后上线；不会导入运行状态、发布版本、镜像、保存点、执行记录或日志。</p>
+            <p>Flink 运行时、依赖 JAR、主 JAR 和告警渠道会按稳定标识匹配当前环境；无法匹配时会在预检中阻止导入或给出警告。</p>
+            <p>JSON 中的 SQL、参数和 Flink 配置属于作业定义，可能包含敏感信息，请通过变量或密钥管理避免写入明文凭据。</p>
+          </div>
         </div>
       </Modal>
     </>
