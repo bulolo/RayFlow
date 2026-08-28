@@ -109,6 +109,28 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     private void enrichJobList(List<FlinkJob> jobs, Long tenantId) {
         enrichCreatorNames(jobs);
         enrichLatestVersionSummary(jobs, tenantId);
+        enrichCurrentRunningVersionSummary(jobs, tenantId);
+    }
+
+    private void enrichCurrentRunningVersionSummary(List<FlinkJob> jobs, Long tenantId) {
+        List<Long> executionIds = jobs.stream()
+                .filter(job -> FlinkJobStatus.isActive(job.getStatus()))
+                .map(FlinkJob::getCurrentExecutionId)
+                .filter(Objects::nonNull)
+                .toList();
+        if (executionIds.isEmpty()) {
+            return;
+        }
+        Map<Long, FlinkJobExecution> executionById = flinkJobExecutionService
+                .listRuntimeVersionReferences(executionIds, tenantId)
+                .stream()
+                .collect(Collectors.toMap(FlinkJobExecution::getId, Function.identity()));
+        jobs.forEach(job -> {
+            FlinkJobExecution execution = executionById.get(job.getCurrentExecutionId());
+            if (execution != null) {
+                job.setCurrentRunningVersionName(execution.getVersionName());
+            }
+        });
     }
 
     private void enrichCreatorNames(List<FlinkJob> jobs) {

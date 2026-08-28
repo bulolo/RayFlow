@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.1.7
+ * OpenAPI spec version: 1.1.8
  */
 export interface VariableRequest {
   /**
@@ -1170,6 +1170,7 @@ export interface FlinkJobResponse {
   savepointPath?: string;
   applicationImage?: string;
   latestVersionName?: string;
+  currentRunningVersionName?: string;
   latestVersionImageUri?: string;
   latestVersionImagePublishStatus?: string;
   latestVersionImageBuildTaskId?: string;

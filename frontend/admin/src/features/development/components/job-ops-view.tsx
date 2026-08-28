@@ -332,7 +332,12 @@ export function JobOpsView({
                       : isK8sApplication && !job.applicationImage
                         ? '请等待作业镜像构建完成'
                         : '当前正在处理其他操作';
-                const publishNeedsAttention = job.publishStatus !== 'PUBLISHED';
+                const hasUnpublishedDraft = job.publishStatus !== 'PUBLISHED';
+                const hasNewPublishedVersion = isActiveJob
+                  && job.publishStatus === 'PUBLISHED'
+                  && Boolean(job.latestVersionName)
+                  && job.currentRunningVersionName !== job.latestVersionName;
+                const publishNeedsAttention = hasUnpublishedDraft || hasNewPublishedVersion;
                 return (
                   <tr key={jobId ?? job.jobName} className={isSelected ? 'bg-primary/5' : 'transition-colors hover:bg-slate-50/50'}>
                     {selectionMode ? (
@@ -530,7 +535,7 @@ export function JobOpsView({
                             onClick={() => onPublish(job)}
                           >
                             {publishNeedsAttention && canPublish ? (
-                              <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" />
+                              <span className={`absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full ring-2 ring-white ${hasUnpublishedDraft ? 'bg-amber-500' : 'bg-blue-500'}`} />
                             ) : null}
                             {currentOperation === 'publish' || isK8sImageBuilding ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />

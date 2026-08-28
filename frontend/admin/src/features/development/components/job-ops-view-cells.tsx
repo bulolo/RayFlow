@@ -226,7 +226,26 @@ export function AlertCell({ channelName, job }: { channelName?: string; job: Fli
 export function publishActionTooltip(job: FlinkJobResponse, enabled: boolean, reason: string) {
   const action = isK8sApplicationJob(job) ? '发布当前保存定义并构建镜像' : '发布当前保存定义';
   if (!enabled) return `发布不可用：${reason}`;
-  if (job.publishStatus === 'OUTDATED') return `${action}：存在未发布的新版本`;
-  if (job.publishStatus === 'UNPUBLISHED') return `${action}：当前作业还没有发布版本`;
-  return action;
+  const active = isActiveJobStatus(job.status);
+  const runningVersion = active ? job.currentRunningVersionName || '草稿' : null;
+  const latestVersion = job.latestVersionName;
+  const runtimeVersionState = runningVersion && latestVersion
+    ? runningVersion === latestVersion
+      ? `当前运行 ${runningVersion}，与最新发布版本一致`
+      : `当前运行 ${runningVersion}，最新发布 ${latestVersion}，新版本待重新运行后生效`
+    : runningVersion
+      ? `当前运行 ${runningVersion}`
+      : latestVersion
+        ? `最新发布 ${latestVersion}`
+        : null;
+  if (job.publishStatus === 'OUTDATED') {
+    return `${action}：${runtimeVersionState ? `${runtimeVersionState}；` : ''}草稿已修改但尚未发布`;
+  }
+  if (job.publishStatus === 'UNPUBLISHED') {
+    return `${action}：${runtimeVersionState ? `${runtimeVersionState}；` : ''}当前尚无发布版本`;
+  }
+  if (runtimeVersionState) {
+    return `${action}：${runtimeVersionState}；再次发布将创建新版本`;
+  }
+  return `${action}：再次发布将创建新版本`;
 }

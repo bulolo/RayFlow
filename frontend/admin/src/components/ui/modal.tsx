@@ -1,6 +1,6 @@
 'use client';
 
-import { X } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import type React from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
@@ -33,6 +33,7 @@ export interface ModalProps {
   size?: ModalSize;
   submitDisabled?: boolean;
   submitLabel?: string;
+  submitLoading?: boolean;
   submitClassName?: string;
   title: string;
   titleExtra?: React.ReactNode;
@@ -52,6 +53,7 @@ export function Modal({
   open,
   submitDisabled,
   submitLabel = '创建',
+  submitLoading = false,
   submitClassName,
   size = 'md',
   showFooter = true,
@@ -66,7 +68,7 @@ export function Modal({
 }: ModalProps) {
   if (!open || typeof document === 'undefined') return null;
   const closeBlocked = closeDisabled ?? disabled;
-  const submitBlocked = submitDisabled ?? disabled;
+  const submitBlocked = submitLoading || (submitDisabled ?? disabled);
   async function handleSubmit() {
     try {
       await onSubmit?.();
@@ -114,6 +116,7 @@ export function Modal({
                 disabled={submitBlocked}
                 className={submitClassName}
               >
+                {submitLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 {submitLabel}
               </Button>
             ) : null}

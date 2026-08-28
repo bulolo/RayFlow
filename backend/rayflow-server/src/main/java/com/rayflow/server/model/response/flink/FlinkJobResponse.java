@@ -40,6 +40,7 @@ public class FlinkJobResponse {
     private String savepointPath;
     private String applicationImage;
     private String latestVersionName;
+    private String currentRunningVersionName;
     private String latestVersionImageUri;
     private String latestVersionImagePublishStatus;
     private String latestVersionImageBuildTaskId;
@@ -83,6 +84,7 @@ public class FlinkJobResponse {
                 .savepointPath(job.getSavepointPath())
                 .applicationImage(job.getApplicationImage())
                 .latestVersionName(job.getLatestVersionName())
+                .currentRunningVersionName(job.getCurrentRunningVersionName())
                 .latestVersionImageUri(job.getLatestVersionImageUri())
                 .latestVersionImagePublishStatus(job.getLatestVersionImagePublishStatus())
                 .latestVersionImageBuildTaskId(job.getLatestVersionImageBuildTaskId())

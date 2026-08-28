@@ -17,6 +17,7 @@ import com.rayflow.server.util.SensitiveLogSanitizer;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
@@ -334,6 +335,17 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
             return null;
         }
         return execution;
+    }
+
+    public List<FlinkJobExecution> listRuntimeVersionReferences(Collection<Long> executionIds, Long tenantId) {
+        if (executionIds == null || executionIds.isEmpty()) {
+            return List.of();
+        }
+        return lambdaQuery()
+                .select(FlinkJobExecution::getId, FlinkJobExecution::getVersionId, FlinkJobExecution::getVersionName)
+                .in(FlinkJobExecution::getId, executionIds)
+                .eq(FlinkJobExecution::getTenantId, tenantId)
+                .list();
     }
 
     public Long resolveRuntimeClusterId(FlinkJobExecution execution, Long fallbackClusterId) {

@@ -558,13 +558,23 @@ export function DevelopmentModals({
       <Modal
         open={Boolean(runJob)}
         onOpenChange={onRunJobOpenChange}
-        submitLabel="启动作业"
+        submitLabel={runSubmitting ? '正在启动…' : '启动作业'}
+        submitLoading={runSubmitting}
         title={`启动 Flink 作业 · ${runJob?.jobName ?? ''}`}
         onSubmit={onRunJobSubmit}
         disabled={runSavepointsLoading || runSubmitting}
         size="narrow"
       >
         <div className="space-y-3">
+          <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5">
+            <div className="text-[11px] font-semibold text-blue-600">即将运行的版本</div>
+            <div className="mt-0.5 text-sm font-bold text-blue-900">{runJob?.latestVersionName || '最新发布版本'}</div>
+            <div className="mt-1 text-[11px] font-medium leading-5 text-blue-700">
+              {runJob?.publishStatus === 'OUTDATED'
+                ? '当前草稿还有未发布修改，本次仍运行上方已发布版本。'
+                : '本次运行使用该发布版本的固定快照。'}
+            </div>
+          </div>
           <SelectField
             label="从 Savepoint 恢复"
             value={runSavepointPath}

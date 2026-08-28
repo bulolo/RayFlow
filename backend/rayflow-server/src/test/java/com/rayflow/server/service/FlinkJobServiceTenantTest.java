@@ -7,6 +7,7 @@ import com.rayflow.server.mapper.SchedulerWorkflowMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkCluster;
+import com.rayflow.server.model.entity.FlinkJobExecution;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import org.junit.jupiter.api.Test;
@@ -83,11 +84,12 @@ class FlinkJobServiceTenantTest {
         FlinkJobMapper jobMapper = mock(FlinkJobMapper.class);
         FlinkJobVersionMapper versionMapper = mock(FlinkJobVersionMapper.class);
         TenantAccessService tenantAccessService = mock(TenantAccessService.class);
+        FlinkJobExecutionService executionService = mock(FlinkJobExecutionService.class);
         FlinkJobService service = new FlinkJobService(
                 mock(FlinkClusterService.class),
                 tenantAccessService,
                 mock(K8sOperatorApplicationSubmitter.class),
-                mock(FlinkJobExecutionService.class),
+                executionService,
                 mock(FlinkJobStatusSyncService.class),
                 versionMapper,
                 mock(FlinkJobVersionService.class),
@@ -103,12 +105,19 @@ class FlinkJobServiceTenantTest {
         FlinkJob job = new FlinkJob();
         job.setId(7L);
         job.setTenantId(3L);
+        job.setStatus("RUNNING");
+        job.setCurrentExecutionId(11L);
+        FlinkJobExecution execution = new FlinkJobExecution();
+        execution.setId(11L);
+        execution.setVersionName("V3");
         when(jobMapper.selectOne(any())).thenReturn(job);
         when(versionMapper.selectLatestSummaries(3L, List.of(7L))).thenReturn(List.of());
+        when(executionService.listRuntimeVersionReferences(List.of(11L), 3L)).thenReturn(List.of(execution));
 
         FlinkJob result = service.getRequiredForTenant(7L, 3L);
 
         assertSame(job, result);
+        assertEquals("V3", result.getCurrentRunningVersionName());
         verify(versionMapper).selectLatestSummaries(3L, List.of(7L));
         verify(tenantAccessService, never()).requireCurrentTenantId();
     }
