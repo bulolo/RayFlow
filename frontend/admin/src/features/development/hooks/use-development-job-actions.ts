@@ -126,12 +126,23 @@ function toWritableJobRequest(data: FlinkJobRequest): FlinkJobRequest {
   return payload;
 }
 
-function canRunPublishedJob(job: FlinkJobResponse): boolean {
+export function canRunPublishedJob(job: FlinkJobResponse): boolean {
   const latestImageBuilding = job.latestVersionImagePublishStatus === 'BUILDING';
   return Boolean(job.id)
-    && job.status !== 'RUNNING'
+    && !isActiveJobStatus(job.status)
     && job.publishStatus === 'PUBLISHED'
     && (!isK8sApplicationJob(job) || (!latestImageBuilding && Boolean(job.applicationImage)));
+}
+
+export function runPublishedJobDisabledReason(job: FlinkJobResponse) {
+  if (isActiveJobStatus(job.status)) {
+    return job.status === 'SUBMITTING' ? '作业正在提交' : '作业正在运行';
+  }
+  if (job.publishStatus !== 'PUBLISHED') return '请先发布版本';
+  if (isK8sApplicationJob(job) && (job.latestVersionImagePublishStatus === 'BUILDING' || !job.applicationImage)) {
+    return '请等待作业镜像构建完成';
+  }
+  return '当前无法启动作业';
 }
 
 export function useDevelopmentJobActions({
@@ -298,7 +309,7 @@ export function useDevelopmentJobActions({
   async function handleRunJob(job: FlinkJobResponse) {
     if (!job.id) return;
     if (!canRunPublishedJob(job)) {
-      toast.info(isK8sApplicationJob(job) && (job.latestVersionImagePublishStatus === 'BUILDING' || !job.applicationImage) ? '请等待作业镜像构建完成' : '请先发布版本');
+      toast.info(runPublishedJobDisabledReason(job));
       return;
     }
     setRunJob(job);

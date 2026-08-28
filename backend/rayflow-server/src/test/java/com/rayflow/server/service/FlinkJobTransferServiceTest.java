@@ -22,7 +22,9 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class FlinkJobTransferServiceTest {
@@ -144,6 +146,27 @@ class FlinkJobTransferServiceTest {
         assertThat(imported.getJarUri()).isNull();
         assertThat(imported.getMainClass()).isNull();
         assertThat(imported.getArgs()).isEqualTo("--custom value");
+        verify(flinkJobService).validateAndNormalizeDefinition(any(FlinkJob.class), any(FlinkCluster.class));
+    }
+
+    @Test
+    void preflightReportsTheSameDefinitionValidationFailureAsCreate() {
+        FlinkCluster targetCluster = cluster(17L, "prod");
+        FlinkJobExportDocument document = FlinkJobExportDocument.builder()
+                .schemaVersion(FlinkJobTransferService.SCHEMA_VERSION)
+                .kind(FlinkJobTransferService.DOCUMENT_KIND)
+                .jobs(List.of(sqlDefinition("orders", "prod")))
+                .build();
+        when(flinkClusterService.listCurrentTenantClusters()).thenReturn(List.of(targetCluster));
+        when(flinkJarResourceService.listCurrentTenantResources()).thenReturn(List.of());
+        when(notificationChannelService.listCurrentTenantChannelEntities()).thenReturn(List.of());
+        doThrow(new BusinessException(400, "SQL 运行模式不一致"))
+                .when(flinkJobService).validateAndNormalizeDefinition(any(FlinkJob.class), any(FlinkCluster.class));
+
+        FlinkJobImportValidationResponse validation = service.validateImport(document);
+
+        assertThat(validation.isValid()).isFalse();
+        assertThat(validation.getItems().get(0).getErrors()).contains("SQL 运行模式不一致");
     }
 
     @Test

@@ -320,7 +320,7 @@ export function JobOpsView({
                 const canSavepoint = !loading && isRunningJob && !isOperating;
                 const canEdit = !isOperating;
                 const canDelete = !loading && !isActiveJob && !isOperating;
-                const canOpenFlinkUi = isActiveJob && Boolean(job.flinkJobId);
+                const canOpenFlinkUi = isRunningJob && Boolean(job.flinkJobId);
                 const flinkUiAddress = job.clusterId ? clusterAddressById.get(job.clusterId) : undefined;
                 const actionMenuOpen = Boolean(jobId && actionMenuJobId === jobId);
                 const publishDisabledReason = isK8sImageBuilding

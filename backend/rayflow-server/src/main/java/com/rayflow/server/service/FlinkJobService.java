@@ -428,15 +428,10 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     }
 
     public FlinkJob createJob(FlinkJob job) {
-        FlinkJobDefinitionPolicy.normalize(job);
-        FlinkJobDefinitionPolicy.validateResourceConfigOwnership(job, objectMapper);
-        FlinkJobDefinitionPolicy.validateSqlRuntimeModeConsistency(job);
         FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
-        FlinkJobDefinitionPolicy.validateRuntimeCompatibility(job, cluster);
+        validateAndNormalizeDefinition(job, cluster);
         job.setClusterId(cluster.getId());
         job.setTenantId(tenantAccessService.requireCurrentTenantId());
-        validateAlertChannel(job);
-        dependencyValidator.validate(job, cluster.getFlinkVersion());
         job.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         job.setStatus(FlinkJobStatus.CREATED.value());
         job.setPublishStatus(PublishStatus.UNPUBLISHED.value());
@@ -543,15 +538,19 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         nextJob.setCurrentExecutionId(existing.getCurrentExecutionId());
         nextJob.setStatus(existing.getStatus());
         nextJob.setApplicationImage(existing.getApplicationImage());
-        FlinkJobDefinitionPolicy.normalize(nextJob);
-        FlinkJobDefinitionPolicy.validateResourceConfigOwnership(nextJob, objectMapper);
-        FlinkJobDefinitionPolicy.validateSqlRuntimeModeConsistency(nextJob);
         FlinkCluster cluster = flinkClusterService.getRequiredForTenant(nextJob.getClusterId(), existing.getTenantId());
-        FlinkJobDefinitionPolicy.validateRuntimeCompatibility(nextJob, cluster);
-        validateAlertChannel(nextJob);
-        dependencyValidator.validate(nextJob, cluster.getFlinkVersion());
+        validateAndNormalizeDefinition(nextJob, cluster);
         nextJob.setPublishStatus(flinkJobVersionService.resolvePublishStatusAfterUpdate(existing, nextJob));
         updateById(nextJob);
+    }
+
+    public void validateAndNormalizeDefinition(FlinkJob job, FlinkCluster cluster) {
+        FlinkJobDefinitionPolicy.normalize(job);
+        FlinkJobDefinitionPolicy.validateResourceConfigOwnership(job, objectMapper);
+        FlinkJobDefinitionPolicy.validateSqlRuntimeModeConsistency(job);
+        FlinkJobDefinitionPolicy.validateRuntimeCompatibility(job, cluster);
+        validateAlertChannel(job);
+        dependencyValidator.validate(job, cluster.getFlinkVersion());
     }
 
     public void updateJobGroup(Long id, String jobGroup) {

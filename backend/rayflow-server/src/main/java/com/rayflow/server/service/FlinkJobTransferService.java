@@ -146,8 +146,7 @@ public class FlinkJobTransferService {
             if (cluster != null) {
                 try {
                     FlinkJob candidate = fromImportDefinition(definition, cluster, resources, channels);
-                    FlinkJobDefinitionPolicy.normalize(candidate);
-                    FlinkJobDefinitionPolicy.validateRuntimeCompatibility(candidate, cluster);
+                    flinkJobService.validateAndNormalizeDefinition(candidate, cluster);
                 } catch (BusinessException exception) {
                     errors.add(exception.getMessage());
                 }
