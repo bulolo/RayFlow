@@ -23,6 +23,11 @@ describe('publishActionTooltip', () => {
     expect(tooltip).toContain('当前运行 V3');
     expect(tooltip).toContain('最新发布 V4');
     expect(tooltip).toContain('待重新运行后生效');
+    expect(tooltip.split('\n')).toEqual([
+      '发布当前保存定义',
+      '当前运行 V3，最新发布 V4，新版本待重新运行后生效',
+      '再次发布将创建新版本',
+    ]);
   });
 
   it('keeps the disabled reason', () => {

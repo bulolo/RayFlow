@@ -238,14 +238,12 @@ export function publishActionTooltip(job: FlinkJobResponse, enabled: boolean, re
       : latestVersion
         ? `最新发布 ${latestVersion}`
         : null;
+  const lines = [action, runtimeVersionState];
   if (job.publishStatus === 'OUTDATED') {
-    return `${action}：${runtimeVersionState ? `${runtimeVersionState}；` : ''}草稿已修改但尚未发布`;
+    return [...lines, '草稿已修改但尚未发布'].filter(Boolean).join('\n');
   }
   if (job.publishStatus === 'UNPUBLISHED') {
-    return `${action}：${runtimeVersionState ? `${runtimeVersionState}；` : ''}当前尚无发布版本`;
+    return [...lines, '当前尚无发布版本'].filter(Boolean).join('\n');
   }
-  if (runtimeVersionState) {
-    return `${action}：${runtimeVersionState}；再次发布将创建新版本`;
-  }
-  return `${action}：再次发布将创建新版本`;
+  return [...lines, '再次发布将创建新版本'].filter(Boolean).join('\n');
 }

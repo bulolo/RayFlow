@@ -525,7 +525,10 @@ export function JobOpsView({
                     </td>
                     <td className="px-5 py-2">
                       <div className="flex justify-end gap-1.5">
-                        <Tooltip content={publishActionTooltip(job, canPublish, publishDisabledReason)}>
+                        <Tooltip
+                          content={publishActionTooltip(job, canPublish, publishDisabledReason)}
+                          tooltipClassName="w-max max-w-[min(20rem,calc(100vw-1rem))] whitespace-pre-line break-words text-left leading-5"
+                        >
                           <Button
                             size="sm"
                             variant="ghost"
