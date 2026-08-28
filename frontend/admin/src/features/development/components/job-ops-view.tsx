@@ -12,7 +12,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { Badge, Button, Tooltip } from '@/components/ui';
 import { FloatingMenu } from '@/components/ui/floating-menu';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
-import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel, runtimeModeLabel } from '@/shared/domain/job-labels';
+import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel } from '@/shared/domain/job-labels';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { AlertCell, JobTags, K8sOpsSummary, RuntimeModeIcon, RuntimeResourceCell, actionButtonClass, actionTooltip, isLatestK8sImageBuilding, splitJobTags } from '@/features/development/components/job-ops-view-cells';
@@ -242,7 +242,7 @@ export function JobOpsView({
           </label>
         </div>
         <TableShell className="min-h-[240px] flex flex-col justify-between">
-          <table className="w-full min-w-[1240px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[1160px] border-collapse text-left text-sm">
             <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
               <tr>
                 {selectionMode ? (
@@ -286,7 +286,7 @@ export function JobOpsView({
                   />
                 </th>
                 <th className="px-5 py-2 font-semibold">运行资源</th>
-                <th className="px-5 py-2 font-semibold">告警</th>
+                <th className="w-[150px] min-w-[150px] max-w-[150px] px-3 py-2 font-semibold">告警</th>
                 <th className="px-5 py-2 font-semibold">
                   <ColumnFilterHeader
                     activeValue={statusFilterValue}
@@ -298,7 +298,6 @@ export function JobOpsView({
                 <th className="px-5 py-2 font-semibold">
                   <SortHeader field="updatedAt" label="更新时间" onChange={onSortChange} sortField={sortField} sortOrder={sortOrder} />
                 </th>
-                <th className="whitespace-nowrap px-5 py-2 text-center font-semibold">Flink UI</th>
                 <th className="px-5 py-2 font-semibold">创建人</th>
                 <th className="px-5 py-2 text-right font-semibold">操作</th>
               </tr>
@@ -321,6 +320,8 @@ export function JobOpsView({
                 const canSavepoint = !loading && isRunningJob && !isOperating;
                 const canEdit = !isOperating;
                 const canDelete = !loading && !isActiveJob && !isOperating;
+                const canOpenFlinkUi = isActiveJob && Boolean(job.flinkJobId);
+                const flinkUiAddress = job.clusterId ? clusterAddressById.get(job.clusterId) : undefined;
                 const actionMenuOpen = Boolean(jobId && actionMenuJobId === jobId);
                 const publishDisabledReason = isK8sImageBuilding
                     ? '镜像构建中'
@@ -454,10 +455,7 @@ export function JobOpsView({
                     <td className="px-5 py-2 text-xs font-semibold text-slate-600">{jobTypeLabel(job.jobType)}</td>
                     <td className="px-5 py-2 text-xs font-semibold text-slate-600">
                       {job.jobType === 'SQL' || job.jobType === 'JAR' ? (
-                        <div className="flex items-center gap-1.5">
-                          <RuntimeModeIcon jobType={job.jobType} mode={job.runtimeMode} />
-                          <span>{runtimeModeLabel(job.runtimeMode, 'short')}</span>
-                        </div>
+                        <RuntimeModeIcon jobType={job.jobType} mode={job.runtimeMode} />
                       ) : (
                         <span>-</span>
                       )}
@@ -475,44 +473,30 @@ export function JobOpsView({
                     <td className="px-5 py-2">
                       <RuntimeResourceCell job={job} />
                     </td>
-                    <td className="px-5 py-2 text-xs">
+                    <td className="w-[150px] min-w-[150px] max-w-[150px] px-3 py-2 text-xs">
                       <AlertCell channelName={job.alertChannelId ? channelMap.get(job.alertChannelId) : undefined} job={job} />
                     </td>
                     <td className="px-5 py-2">
-                      <Badge tone={jobStatusTone(job.status)}>{jobStatusLabel(job.status)}</Badge>
+                      <div className="flex items-center gap-1.5">
+                        <Badge tone={jobStatusTone(job.status)}>{jobStatusLabel(job.status)}</Badge>
+                        {canOpenFlinkUi ? (
+                          <Tooltip content={`打开 Flink UI · ${job.flinkJobId}`}>
+                            <a
+                              href={getFlinkUiUrl(flinkUiAddress || '', job)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-primary/20 bg-primary/5 text-primary transition hover:bg-primary/10"
+                              aria-label="打开 Flink UI"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          </Tooltip>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="whitespace-nowrap px-5 py-2 text-xs font-medium text-slate-500">
                       {formatBackendUtcDateTime(job.updatedAt)}
                     </td>
-                    {(() => {
-                      const address = job.clusterId ? clusterAddressById.get(job.clusterId) : undefined;
-                      const showCurrentFlinkJobId = isActiveJobStatus(job.status) && Boolean(job.flinkJobId);
-                      const showFlinkUi = showCurrentFlinkJobId;
-                      if (showFlinkUi && job.id && job.flinkJobId) {
-                        return (
-                          <td className="whitespace-nowrap px-5 py-2 text-center">
-                            <Tooltip content={`打开 Flink UI · ${job.flinkJobId}`}>
-                              <a
-                                href={getFlinkUiUrl(address || '', job)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-primary/20 bg-primary/5 text-primary transition hover:bg-primary/10"
-                                aria-label="打开 Flink UI"
-                              >
-                                <ExternalLink className="h-3.5 w-3.5" />
-                              </a>
-                            </Tooltip>
-                          </td>
-                        );
-                      }
-                      return (
-                        <td className="whitespace-nowrap px-5 py-2 text-center text-xs text-slate-400">
-                          <Tooltip content={job.flinkJobId && !showCurrentFlinkJobId ? '作业已结束，历史 Flink Job ID 请查看执行记录' : isK8sApplication && job.k8sDeploymentName ? '等待 Flink Job ID 回写后可打开 Flink UI' : '当前没有运行中的 Flink Job'}>
-                            <div className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-slate-50 font-semibold">-</div>
-                          </Tooltip>
-                        </td>
-                      );
-                    })()}
                     <td className="max-w-[160px] px-5 py-2 text-xs font-semibold text-slate-500">
                       <Tooltip content={job.creatorName || (job.createdBy ? `用户 #${job.createdBy}` : '未知')}>
                         <div className="truncate">
@@ -695,7 +679,7 @@ export function JobOpsView({
                 );
               })}
               {!jobs.length ? (
-                <TableEmpty colSpan={selectionMode ? 14 : 13} message="当前筛选暂无作业，可调整表头筛选或搜索条件" />
+                <TableEmpty colSpan={selectionMode ? 12 : 11} message="当前筛选暂无作业，可调整表头筛选或搜索条件" />
               ) : null}
             </tbody>
           </table>

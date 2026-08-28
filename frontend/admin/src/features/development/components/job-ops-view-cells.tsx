@@ -201,7 +201,7 @@ export function AlertCell({ channelName, job }: { channelName?: string; job: Fli
         </div>
       )}
     >
-      <div className="min-w-[190px] max-w-[230px] space-y-1">
+      <div className="min-w-0 max-w-full space-y-1">
         <div className="truncate text-xs font-bold text-slate-700">{displayName}</div>
         <div className="flex flex-wrap gap-1">
           {rules.length ? rules.map((rule) => (
