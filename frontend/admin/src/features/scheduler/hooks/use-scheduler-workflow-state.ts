@@ -154,6 +154,10 @@ export function useSchedulerWorkflowState({
 
   async function handleToggleWorkflowStatus(workflow: Workflow) {
     const nextStatus = workflow.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
+    if (nextStatus === 'ACTIVE' && !workflow.latestVersion?.trim()) {
+      showToast(`工作流「${workflow.name}」尚未发布版本，请先发布后再启用`);
+      return;
+    }
     try {
       const updated = await updateWorkflowMutation.mutateAsync({
         id: workflow.id,
@@ -219,6 +223,10 @@ export function useSchedulerWorkflowState({
 
   async function saveWorkflowConfigFields({ deferCompletion = false } = {}): Promise<Workflow | null> {
     if (!workflowToConfig) return null;
+    if (workflowToConfig.status === 'ACTIVE' && !workflowToConfig.latestVersion?.trim()) {
+      showToast(`工作流「${workflowToConfig.name}」尚未发布版本，请先发布后再启用`);
+      return null;
+    }
     try {
       const updated = await updateWorkflowMutation.mutateAsync({
         id: workflowToConfig.id,

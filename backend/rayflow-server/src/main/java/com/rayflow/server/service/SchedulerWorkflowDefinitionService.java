@@ -136,10 +136,19 @@ public class SchedulerWorkflowDefinitionService {
     }
 
     public void assertRunnablePublishedJobs(List<SchedulerWorkflowNode> nodes, Long tenantId) {
-        Map<Long, NodeJobSummary> summaries = loadNodeJobSummaries(safeNodeEntities(nodes), tenantId);
-        List<String> errors = safeNodeEntities(nodes).stream()
+        assertPublishedJobs(nodes, tenantId, "运行工作流");
+    }
+
+    public void assertPublishableCurrentDefinition(Long workflowId, Long tenantId) {
+        assertPublishedJobs(listNodes(workflowId, tenantId), tenantId, "发布工作流");
+    }
+
+    private void assertPublishedJobs(List<SchedulerWorkflowNode> nodes, Long tenantId, String action) {
+        List<SchedulerWorkflowNode> safeNodes = safeNodeEntities(nodes);
+        Map<Long, NodeJobSummary> summaries = loadNodeJobSummaries(safeNodes, tenantId);
+        List<String> errors = safeNodes.stream()
                 .filter(node -> defaultBoolean(node.getExecutionEnabled(), NODE_EXECUTION_ENABLED_DEFAULT))
-                .map(node -> runnableJobError(node, summaries.get(node.getFlinkJobId())))
+                .map(node -> publishedJobError(node, summaries.get(node.getFlinkJobId()), action))
                 .filter(Objects::nonNull)
                 .toList();
         if (!errors.isEmpty()) {
@@ -213,14 +222,15 @@ public class SchedulerWorkflowDefinitionService {
         }).toList();
     }
 
-    private String runnableJobError(SchedulerWorkflowNode node, NodeJobSummary summary) {
+    private String publishedJobError(SchedulerWorkflowNode node, NodeJobSummary summary, String action) {
         if (summary == null) {
             return "节点 " + node.getNodeKey() + " 绑定的 Flink 作业不存在或无权限访问";
         }
         FlinkJob job = summary.job();
         FlinkJobVersion latestVersion = summary.latestVersion();
         if (latestVersion == null) {
-            return "节点 " + node.getNodeKey() + " 关联作业 " + job.getJobName() + " 还没有发布版本，请先发布后再运行";
+            return "节点 " + node.getNodeKey() + " 关联作业 " + job.getJobName()
+                    + " 还没有发布版本，请先发布作业后再" + action;
         }
         if (!FlinkK8sMode.isApplication(job)) {
             return null;
@@ -234,7 +244,7 @@ public class SchedulerWorkflowDefinitionService {
                 : "未开始";
         return "节点 " + node.getNodeKey() + " 关联作业 " + job.getJobName()
                 + " 的最新发布版本 " + latestVersion.getVersionName()
-                + " 镜像尚未构建完成，当前状态: " + imageStatus;
+                + " 镜像尚未构建完成，当前状态: " + imageStatus + "，不能" + action;
     }
 
     private Map<Long, NodeJobSummary> loadNodeJobSummaries(List<SchedulerWorkflowNode> nodes, Long tenantId) {

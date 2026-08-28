@@ -8,21 +8,14 @@ import { Badge } from '@/components/ui';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import { schedulerStatusLabel } from '@/features/scheduler/status';
 import type { WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
-import { flinkJobSchedulePublishBadge } from '@/features/scheduler/utils';
+import { SchedulerRunVersionBadge } from '@/features/scheduler/components/scheduler-run-version-badge';
+import { useSchedulerDesignerLayout } from '@/features/scheduler/hooks/use-scheduler-designer-layout';
 
 const workflowNodeWidth = 256;
 const workflowNodeHeight = 164;
 const workflowNodeAnchorY = 62;
 const defaultNodeMaxRetries = 0;
 const defaultNodeRetryInterval = 60;
-
-const publishBadgeClasses: Record<ReturnType<typeof flinkJobSchedulePublishBadge>['tone'], string> = {
-  neutral: 'bg-slate-100 text-slate-500 ring-1 ring-slate-200',
-  success: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100',
-  warning: 'bg-amber-50 text-amber-700 ring-1 ring-amber-100',
-  danger: 'bg-rose-50 text-rose-700 ring-1 ring-rose-100',
-  info: 'bg-blue-50 text-blue-700 ring-1 ring-blue-100',
-};
 
 function sortWorkflowNodesByExecutionOrder(nodes: WorkflowNode[], edges: WorkflowEdge[]) {
   const sortedNodes = [...nodes].sort((left, right) => left.x - right.x || left.y - right.y || left.jobName.localeCompare(right.jobName));
@@ -159,6 +152,12 @@ export function WorkflowDesignerView({
   const [orderDropTarget, setOrderDropTarget] = useState<{ nodeId: string; placement: 'before' | 'after' } | null>(null);
   const [jobSidebarOpen, setJobSidebarOpen] = useState(true);
   const [orderSidebarOpen, setOrderSidebarOpen] = useState(true);
+  const {
+    jobSidebarWidth,
+    orderSidebarWidth,
+    startJobSidebarResize,
+    startOrderSidebarResize,
+  } = useSchedulerDesignerLayout();
   const jobDescriptionById = useMemo(() => {
     return new Map(atomicJobs.map((job) => [job.id, job.desc]));
   }, [atomicJobs]);
@@ -304,19 +303,14 @@ export function WorkflowDesignerView({
     highlightDesignerNode(movedNode.id);
     setOrderDropTarget(null);
   };
-  const designerLayoutGridClass = jobSidebarOpen
-    ? orderSidebarOpen
-      ? 'lg:grid-cols-[280px_minmax(0,1fr)_288px]'
-      : 'lg:grid-cols-[280px_minmax(0,1fr)_40px]'
-    : orderSidebarOpen
-      ? 'lg:grid-cols-[40px_minmax(0,1fr)_288px]'
-      : 'lg:grid-cols-[40px_minmax(0,1fr)_40px]';
-
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className={`grid min-h-0 flex-1 grid-cols-1 gap-4 ${designerLayoutGridClass}`}>
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:flex lg:gap-0">
         {jobSidebarOpen ? (
-          <div className="flex min-h-0 flex-col rounded-xl border border-border-subtle bg-white shadow-card">
+          <div
+            className="flex min-h-0 w-full shrink-0 flex-col rounded-xl border border-border-subtle bg-white shadow-card lg:w-[var(--scheduler-job-sidebar-width)]"
+            style={{ '--scheduler-job-sidebar-width': `${jobSidebarWidth}px` } as React.CSSProperties}
+          >
             <div className="border-b border-border-subtle px-3 py-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -348,9 +342,6 @@ export function WorkflowDesignerView({
               ) : null}
               <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto pr-1 select-none">
                 {filteredAtomicJobs.length ? filteredAtomicJobs.map((job) => (
-                  (() => {
-                    const publishBadge = flinkJobSchedulePublishBadge(job.publishStatus, job.latestVersion, job.latestVersionImagePublishStatus);
-                    return (
                   <div
                     key={job.id}
                     draggable={!isRunning}
@@ -360,16 +351,17 @@ export function WorkflowDesignerView({
                     <div className="flex min-w-0 w-full items-center gap-2">
                       <span className={`w-10 shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-bold leading-none ${job.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{job.type}</span>
                       <Tooltip asChild content={job.name}><span className="flex-1 truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary">{job.name}</span></Tooltip>
-                      <Tooltip asChild content={publishBadge.title}><span className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-bold ${publishBadgeClasses[publishBadge.tone]}`}>
-                        {publishBadge.label}
-                      </span></Tooltip>
+                      <SchedulerRunVersionBadge
+                        className="px-1.5 py-0.5"
+                        publishStatus={job.publishStatus}
+                        latestVersion={job.latestVersion}
+                        latestVersionImagePublishStatus={job.latestVersionImagePublishStatus}
+                      />
                     </div>
                     {job.desc ? (
                       <Tooltip asChild content={job.desc}><span className="block w-full truncate pl-12 text-xs text-muted-foreground">{job.desc}</span></Tooltip>
                     ) : null}
                   </div>
-                    );
-                  })()
                 )) : (
                   <div className="rounded-lg border border-dashed border-border bg-slate-50/70 p-4 text-center text-xs font-medium text-muted-foreground">
                     {atomicJobs.length ? '未找到匹配的作业。' : '暂无可编排的 Flink 作业，请先在开发运维中新建作业。'}
@@ -379,7 +371,7 @@ export function WorkflowDesignerView({
             </div>
           </div>
         ) : (
-          <div className="hidden min-h-0 rounded-xl border border-border-subtle bg-white shadow-card lg:flex">
+          <div className="hidden min-h-0 w-10 shrink-0 rounded-xl border border-border-subtle bg-white shadow-card lg:flex">
             <Tooltip asChild content="展开可编排作业"><button
               type="button"
               onClick={() => setJobSidebarOpen(true)}
@@ -392,7 +384,19 @@ export function WorkflowDesignerView({
           </div>
         )}
 
-        <div className="flex min-h-0 min-w-0 flex-col rounded-xl border border-border-subtle bg-white shadow-card">
+        {jobSidebarOpen ? (
+          <Tooltip content="拖动调整可编排作业宽度" side="right" className="hidden w-2 shrink-0 self-stretch lg:block">
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="拖动调整可编排作业宽度"
+              onMouseDown={startJobSidebarResize}
+              className="h-full w-full cursor-col-resize bg-zinc-100 transition hover:bg-primary/20"
+            />
+          </Tooltip>
+        ) : null}
+
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-xl border border-border-subtle bg-white shadow-card">
           <div className="flex items-center justify-between border-b border-border-subtle bg-zinc-50/50 px-4 py-3 backdrop-blur-sm">
             <span className="text-xs font-bold text-foreground">DAG 可视化拓扑连线画布</span>
             <span className="text-xs font-medium text-muted-foreground">双击节点可配置执行状态、重试和超时策略</span>
@@ -450,12 +454,6 @@ export function WorkflowDesignerView({
                 const outputAnchorTitle = hasOutgoingEdge ? '输出端已连接，需先删除现有连线' : '拉出连接线 (输出端)';
                 const jobDescription = node.jobDescription ?? jobDescriptionById.get(node.flinkJobId) ?? '';
                 const runtimeBadges = nodeRuntimeBadges(node);
-                const publishBadge = flinkJobSchedulePublishBadge(
-                  node.flinkJobPublishStatus,
-                  node.flinkJobLatestVersion,
-                  node.flinkJobLatestVersionImagePublishStatus,
-                );
-
                 return (
                 <Tooltip key={node.id} asChild content={node.executionEnabled ? '双击配置节点级调度属性' : '此节点已禁止执行，运行时会自动跳过'}><div
                   style={{ left: `${node.x}px`, top: `${node.y}px` }}
@@ -472,9 +470,6 @@ export function WorkflowDesignerView({
                         作业 ID {node.flinkJobId || '-'}
                       </span></Tooltip>
                       <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.type === 'SQL' ? 'border border-blue-100 bg-blue-50 text-blue-600' : 'border border-amber-100 bg-amber-50 text-amber-600'}`}>{node.type}</span>
-                      <Tooltip asChild content={publishBadge.title}><span className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-bold ${publishBadgeClasses[publishBadge.tone]}`}>
-                        {publishBadge.label}
-                      </span></Tooltip>
                     </div>
                     <span className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${node.status === 'SUCCESS' ? 'bg-emerald-50 text-emerald-600' : node.status === 'RUNNING' ? 'bg-amber-50 text-amber-600' : node.status === 'FAILED' ? 'bg-rose-50 text-rose-600' : 'bg-slate-50 text-muted-foreground/70'}`}>
                       {node.status === 'RUNNING' && <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />}
@@ -485,7 +480,15 @@ export function WorkflowDesignerView({
                   </div>
                   <div className="flex min-h-0 flex-1 flex-col gap-2">
                     <div className={jobDescription ? 'min-h-[58px]' : 'min-h-10'}>
-                      <Tooltip asChild content={node.jobName}><div className="truncate text-sm font-bold leading-5 text-foreground">{node.jobName}</div></Tooltip>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Tooltip asChild content={node.jobName}><div className="min-w-0 flex-1 truncate text-sm font-bold leading-5 text-foreground">{node.jobName}</div></Tooltip>
+                        <SchedulerRunVersionBadge
+                          className="px-1.5 py-0.5"
+                          publishStatus={node.flinkJobPublishStatus}
+                          latestVersion={node.flinkJobLatestVersion}
+                          latestVersionImagePublishStatus={node.flinkJobLatestVersionImagePublishStatus}
+                        />
+                      </div>
                       {jobDescription ? (
                         <Tooltip asChild content={jobDescription}><div className="mt-1 line-clamp-2 break-words text-xs font-medium leading-[18px] text-muted-foreground">
                           {jobDescription}
@@ -579,7 +582,21 @@ export function WorkflowDesignerView({
           </div>
         </div>
         {orderSidebarOpen ? (
-          <aside className="hidden min-h-0 w-full shrink-0 flex-col rounded-xl border border-border-subtle bg-white shadow-card xl:flex">
+          <Tooltip content="拖动调整节点顺序宽度" side="left" className="hidden w-2 shrink-0 self-stretch xl:block">
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="拖动调整节点顺序宽度"
+              onMouseDown={startOrderSidebarResize}
+              className="h-full w-full cursor-col-resize bg-zinc-100 transition hover:bg-primary/20"
+            />
+          </Tooltip>
+        ) : null}
+        {orderSidebarOpen ? (
+          <aside
+            className="hidden min-h-0 w-full shrink-0 flex-col rounded-xl border border-border-subtle bg-white shadow-card xl:flex xl:w-[var(--scheduler-order-sidebar-width)]"
+            style={{ '--scheduler-order-sidebar-width': `${orderSidebarWidth}px` } as React.CSSProperties}
+          >
             <div className="border-b border-border-subtle px-3 py-3">
               <div className="flex items-center justify-between gap-2">
                 <Tooltip asChild content="收起节点顺序"><button
@@ -671,7 +688,7 @@ export function WorkflowDesignerView({
             </div>
           </aside>
         ) : (
-          <aside className="hidden min-h-0 w-full rounded-xl border border-border-subtle bg-white shadow-card xl:flex">
+          <aside className="hidden min-h-0 w-10 shrink-0 rounded-xl border border-border-subtle bg-white shadow-card xl:flex">
             <Tooltip asChild content="展开节点顺序"><button
               type="button"
               onClick={() => setOrderSidebarOpen(true)}

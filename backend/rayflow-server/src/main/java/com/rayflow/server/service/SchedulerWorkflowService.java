@@ -224,6 +224,9 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     @Transactional
     public SchedulerWorkflowResponse createWorkflow(SchedulerWorkflowRequest request) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
+        if (WORKFLOW_STATUS_ACTIVE.equals(request.getStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流尚未发布版本，新建时不能直接启用");
+        }
         validateUniqueName(request.getWorkflowName(), tenantId, null);
         SchedulerWorkflow workflow = new SchedulerWorkflow();
         applyWorkflowRequest(workflow, request);
@@ -236,6 +239,10 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     @Transactional
     public SchedulerWorkflowResponse updateWorkflow(Long id, SchedulerWorkflowRequest request) {
         SchedulerWorkflow workflow = getRequired(id);
+        if (WORKFLOW_STATUS_ACTIVE.equals(request.getStatus())
+                && latestVersion(workflow.getId()) == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流尚未发布版本，请先发布后再启用");
+        }
         validateUniqueName(request.getWorkflowName(), workflow.getTenantId(), id);
         applyWorkflowRequest(workflow, request);
         updateById(workflow);
@@ -287,13 +294,15 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     public SchedulerVersionResponse publishVersion(Long workflowId, String remark) {
         SchedulerWorkflow workflow = getRequired(workflowId);
         SchedulerValidationResponse validation = validateCurrentDefinition(workflowId);
-        if (!Boolean.TRUE.equals(validation.getValid()) || definitionService.countNodes(workflowId) == 0) {
+        int nodeCount = definitionService.countNodes(workflowId);
+        if (!Boolean.TRUE.equals(validation.getValid()) || nodeCount == 0) {
             List<String> errors = new ArrayList<>(validation.getErrors());
-            if (definitionService.countNodes(workflowId) == 0) {
+            if (nodeCount == 0) {
                 errors.add("工作流没有节点，不能发布版本");
             }
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), String.join("; ", errors));
         }
+        definitionService.assertPublishableCurrentDefinition(workflowId, workflow.getTenantId());
 
         Integer nextVersionNo = nextVersionNo(workflowId);
         SchedulerWorkflowVersion version = new SchedulerWorkflowVersion();

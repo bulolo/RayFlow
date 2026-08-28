@@ -2,6 +2,7 @@ import type { WorkflowEdge } from '@/features/scheduler/types';
 
 export type SchedulerFlinkPublishBadge = {
   label: string;
+  statusLabel: string;
   title: string;
   tone: 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 };
@@ -15,34 +16,39 @@ export function flinkJobSchedulePublishBadge(
   const imageStatus = latestVersionImagePublishStatus?.trim();
   if (!version) {
     return {
-      label: '未发布',
+      label: '无运行版本',
+      statusLabel: '未发布',
       title: '关联 Flink 作业还没有发布版本，调度运行会被阻断',
-      tone: 'warning',
+      tone: 'neutral',
     };
   }
   if (imageStatus && imageStatus !== 'PUBLISHED') {
     if (imageStatus === 'BUILDING') {
       return {
-        label: `构建中 ${version}`,
+        label: `运行版本 ${version}`,
+        statusLabel: '镜像构建中',
         title: `关联 Flink 作业最新发布版本 ${version} 正在构建镜像，调度运行会被阻断`,
         tone: 'info',
       };
     }
     return {
-      label: `镜像失败 ${version}`,
+      label: `运行版本 ${version}`,
+      statusLabel: '镜像异常',
       title: `关联 Flink 作业最新发布版本 ${version} 镜像状态为 ${imageStatus}，调度运行会被阻断`,
       tone: 'danger',
     };
   }
   if (publishStatus === 'OUTDATED') {
     return {
-      label: `运行 ${version}`,
+      label: `运行版本 ${version}`,
+      statusLabel: '草稿待发布',
       title: `调度运行会提交最新发布版本 ${version}；当前作业草稿有未发布改动`,
       tone: 'warning',
     };
   }
   return {
-    label: `运行 ${version}`,
+    label: `运行版本 ${version}`,
+    statusLabel: '已同步',
     title: `调度运行会提交关联 Flink 作业的最新发布版本 ${version}`,
     tone: 'success',
   };

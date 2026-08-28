@@ -58,7 +58,11 @@ export function useSchedulerVersionState({
       });
       void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowVersionsQueryKey(selectedWorkflow.id) });
       void queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() });
-      setSelectedWorkflow({ ...selectedWorkflow, nodeCount: designerNodes.length });
+      setSelectedWorkflow({
+        ...selectedWorkflow,
+        nodeCount: designerNodes.length,
+        latestVersion: version.versionName ?? selectedWorkflow.latestVersion,
+      });
       setSaveRemarkModalOpen(false);
       showToast(`版本 ${version.versionName ?? ''} 发布成功`);
     } catch (error) {

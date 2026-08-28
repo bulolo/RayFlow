@@ -340,8 +340,7 @@ export function WorkflowListView({
                         onClick={() => runningWorkflowId === workflow.id ? onCancelRun(workflow) : onRun(workflow)}
                         variant="ghost"
                         className={`h-7 w-7 p-0 ${runningWorkflowId === workflow.id ? 'text-rose-600 hover:text-rose-700' : ''}`}
-                        disabled={workflow.nodeCount === 0}
-                        title={runningWorkflowId === workflow.id ? '取消运行' : workflow.nodeCount === 0 ? '当前工作流没有节点，无法运行' : '运行发布版本'}
+                        title={runningWorkflowId === workflow.id ? '取消运行' : workflow.latestVersion ? `运行发布版本 ${workflow.latestVersion}` : '尚未发布工作流版本'}
                         aria-label={runningWorkflowId === workflow.id ? '取消运行' : '运行发布版本'}
                       >
                         {runningWorkflowId === workflow.id ? <X className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}

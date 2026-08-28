@@ -7,7 +7,7 @@ import type { NotificationChannelResponse } from '@/shared/api';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import { DEFAULT_WORKFLOW_ALERT_RULE, WORKFLOW_ALERT_EVENTS } from '@/features/scheduler/types';
 import type { Workflow, WorkflowNode } from '@/features/scheduler/types';
-import { flinkJobSchedulePublishBadge } from '@/features/scheduler/utils';
+import { SchedulerRunVersionBadge } from '@/features/scheduler/components/scheduler-run-version-badge';
 
 const CRON_PRESETS = [
   { cron: '', label: '手动运行', period: '' },
@@ -497,18 +497,12 @@ export function NodeConfigModal({
               </div></Tooltip>
             ) : null}
             <div className="mt-2">
-              {(() => {
-                const publishBadge = flinkJobSchedulePublishBadge(
-                  selectedJob?.publishStatus ?? node.flinkJobPublishStatus,
-                  selectedJob?.latestVersion ?? node.flinkJobLatestVersion,
-                  selectedJob?.latestVersionImagePublishStatus ?? node.flinkJobLatestVersionImagePublishStatus,
-                );
-                return (
-                  <Tooltip asChild content={publishBadge.title}>
-                    <Badge tone={publishBadge.tone} className="text-xs font-bold">{publishBadge.label}</Badge>
-                  </Tooltip>
-                );
-              })()}
+              <SchedulerRunVersionBadge
+                className="text-xs"
+                publishStatus={selectedJob?.publishStatus ?? node.flinkJobPublishStatus}
+                latestVersion={selectedJob?.latestVersion ?? node.flinkJobLatestVersion}
+                latestVersionImagePublishStatus={selectedJob?.latestVersionImagePublishStatus ?? node.flinkJobLatestVersionImagePublishStatus}
+              />
             </div>
           </div>
           <div>

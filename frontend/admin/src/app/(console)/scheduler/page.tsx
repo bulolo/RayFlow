@@ -1,10 +1,10 @@
 import { Suspense } from 'react';
-import { SchedulerWorkspace } from '@/features/scheduler';
+import { SchedulerPageClient } from './scheduler-page-client';
 
 export default function SchedulerPage() {
   return (
     <Suspense fallback={null}>
-      <SchedulerWorkspace />
+      <SchedulerPageClient />
     </Suspense>
   );
 }

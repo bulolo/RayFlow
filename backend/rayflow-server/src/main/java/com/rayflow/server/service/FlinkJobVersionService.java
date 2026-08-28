@@ -406,10 +406,14 @@ public class FlinkJobVersionService {
         if (!retainedIds.isEmpty()) {
             query.notIn(FlinkJobVersion::getId, retainedIds);
         }
+        // Keep a non-null column in the projection. MyBatis maps a row whose selected
+        // nullable image fields are both null to a null list element.
         List<FlinkJobVersion> prunedVersions = flinkJobVersionMapper.selectList(query.clone()
-                .select(FlinkJobVersion::getImageUri, FlinkJobVersion::getImageDigest));
-        prunedVersions.forEach(version -> imageRegistryConfigService.deletePublishedImage(
-                tenantId, version.getImageUri(), version.getImageDigest()));
+                .select(FlinkJobVersion::getId, FlinkJobVersion::getImageUri, FlinkJobVersion::getImageDigest));
+        prunedVersions.stream()
+                .filter(Objects::nonNull)
+                .forEach(version -> imageRegistryConfigService.deletePublishedImage(
+                        tenantId, version.getImageUri(), version.getImageDigest()));
         flinkJobVersionMapper.delete(query);
     }
 

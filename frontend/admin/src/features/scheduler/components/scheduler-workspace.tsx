@@ -508,8 +508,12 @@ export function SchedulerWorkspace() {
   }
 
   async function submitWorkflowRun(workflow: Workflow, mode: SchedulerRunRequest['mode']) {
-    if (workflow.nodeCount === 0) {
-      showToast('当前工作流没有节点，无法运行');
+    if (mode === RUN_MODE_PUBLISHED && !workflow.latestVersion?.trim()) {
+      showToast(`工作流「${workflow.name}」尚未发布版本，请先发布后再运行`);
+      return null;
+    }
+    if (mode === RUN_MODE_DRAFT && workflow.nodeCount === 0) {
+      showToast('当前工作流没有节点，无法运行草稿');
       return null;
     }
 
