@@ -14,8 +14,10 @@ import {
   useValidateFlinkJobImport,
 } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
+import { normalizeGroupPath } from '@/features/development/lib/job-groups';
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+export type ImportGroupMode = 'PRESERVE' | 'TARGET';
 
 export function useDevelopmentJobTransfer({
   clusterList,
@@ -35,8 +37,11 @@ export function useDevelopmentJobTransfer({
   const [importOpen, setImportOpen] = useState(false);
   const [importFileName, setImportFileName] = useState('');
   const [importDocument, setImportDocument] = useState<FlinkJobExportDocument | null>(null);
+  const [importSourceDocument, setImportSourceDocument] = useState<FlinkJobExportDocument | null>(null);
   const [importValidation, setImportValidation] = useState<FlinkJobImportValidationResponse | null>(null);
   const [importError, setImportError] = useState('');
+  const [importGroupMode, setImportGroupModeState] = useState<ImportGroupMode>('TARGET');
+  const [importTargetGroup, setImportTargetGroupState] = useState('');
 
   function openCopy(job: FlinkJobResponse) {
     setCopySource(job);
@@ -86,13 +91,34 @@ export function useDevelopmentJobTransfer({
     setImportOpen(true);
     setImportFileName('');
     setImportDocument(null);
+    setImportSourceDocument(null);
     setImportValidation(null);
     setImportError('');
+    setImportGroupModeState('TARGET');
+    setImportTargetGroupState('');
+  }
+
+  async function validateImportDocument(
+    source: FlinkJobExportDocument,
+    mode: ImportGroupMode,
+    targetGroup: string,
+  ) {
+    const document = applyImportPlacement(source, mode, targetGroup);
+    setImportDocument(document);
+    setImportValidation(null);
+    setImportError('');
+    try {
+      const validation = await validateImportMutation.mutateAsync({ data: { document } });
+      setImportValidation(validation);
+    } catch (error) {
+      setImportError(getErrorMessage(error, '导入预检失败'));
+    }
   }
 
   async function selectImportFile(file?: File) {
     setImportError('');
     setImportDocument(null);
+    setImportSourceDocument(null);
     setImportValidation(null);
     setImportFileName(file?.name ?? '');
     if (!file) return;
@@ -102,11 +128,25 @@ export function useDevelopmentJobTransfer({
     }
     try {
       const parsed = JSON.parse(await file.text()) as FlinkJobExportDocument;
-      const validation = await validateImportMutation.mutateAsync({ data: { document: parsed } });
-      setImportDocument(parsed);
-      setImportValidation(validation);
+      setImportSourceDocument(parsed);
+      await validateImportDocument(parsed, importGroupMode, importTargetGroup);
     } catch (error) {
       setImportError(getErrorMessage(error, 'JSON 文件格式不正确'));
+    }
+  }
+
+  async function setImportGroupMode(mode: ImportGroupMode) {
+    setImportGroupModeState(mode);
+    if (importSourceDocument) {
+      await validateImportDocument(importSourceDocument, mode, importTargetGroup);
+    }
+  }
+
+  async function setImportTargetGroup(value: string) {
+    const normalized = normalizeGroupPath(value);
+    setImportTargetGroupState(normalized);
+    if (importSourceDocument) {
+      await validateImportDocument(importSourceDocument, importGroupMode, normalized);
     }
   }
 
@@ -134,8 +174,10 @@ export function useDevelopmentJobTransfer({
     exportPending: exportMutation.isPending,
     importError,
     importFileName,
+    importGroupMode,
     importOpen,
     importPending: importMutation.isPending,
+    importTargetGroup,
     importValidation,
     openCopy,
     openImport,
@@ -143,9 +185,24 @@ export function useDevelopmentJobTransfer({
     setCopyDraft,
     setCopyOpen: (open: boolean) => !open && setCopySource(null),
     setImportOpen,
+    setImportGroupMode,
+    setImportTargetGroup,
     submitCopy,
     submitImport,
     validateImportPending: validateImportMutation.isPending,
+  };
+}
+
+export function applyImportPlacement(
+  document: FlinkJobExportDocument,
+  mode: ImportGroupMode,
+  targetGroup: string,
+): FlinkJobExportDocument {
+  if (mode === 'PRESERVE') return document;
+  const jobGroup = normalizeGroupPath(targetGroup);
+  return {
+    ...document,
+    jobs: document.jobs.map((job) => ({ ...job, jobGroup })),
   };
 }
 

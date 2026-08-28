@@ -453,11 +453,6 @@ export function DevelopmentWorkspace({
     triggerSavepoint,
     updateJob,
   });
-  const jobTransfer = useDevelopmentJobTransfer({
-    clusterList,
-    jobsRefetch: refetchActiveJobs,
-    setSelectedJobId,
-  });
   const {
     collapsedGroups,
     createGroupOpen,
@@ -529,6 +524,11 @@ export function DevelopmentWorkspace({
       .map((key) => ({ key, label: key, rows: groups.get(key) ?? [] }));
   }, [customGroups, filteredJobs]);
   const groupOptions = useMemo(() => jobGroups.map((group) => group.key), [jobGroups]);
+  const jobTransfer = useDevelopmentJobTransfer({
+    clusterList,
+    jobsRefetch: refetchActiveJobs,
+    setSelectedJobId,
+  });
   const groupTree = useMemo(() => buildGroupTree(jobGroups), [jobGroups]);
   const ungroupedJobs = useMemo(
     () => filteredJobs.filter((job) => !normalizeGroupPath(job.jobGroup)),
@@ -1039,15 +1039,20 @@ export function DevelopmentWorkspace({
         copySource={jobTransfer.copySource}
         importError={jobTransfer.importError}
         importFileName={jobTransfer.importFileName}
+        importGroupMode={jobTransfer.importGroupMode}
+        importGroupOptions={groupOptions}
         importOpen={jobTransfer.importOpen}
         importPending={jobTransfer.importPending}
+        importTargetGroup={jobTransfer.importTargetGroup}
         importValidation={jobTransfer.importValidation}
         onCopyDraftChange={jobTransfer.setCopyDraft}
         onCopyOpenChange={jobTransfer.setCopyOpen}
         onCopySubmit={jobTransfer.submitCopy}
         onImportFile={jobTransfer.selectImportFile}
+        onImportGroupModeChange={jobTransfer.setImportGroupMode}
         onImportOpenChange={jobTransfer.setImportOpen}
         onImportSubmit={jobTransfer.submitImport}
+        onImportTargetGroupChange={jobTransfer.setImportTargetGroup}
         validateImportPending={jobTransfer.validateImportPending}
       />
 

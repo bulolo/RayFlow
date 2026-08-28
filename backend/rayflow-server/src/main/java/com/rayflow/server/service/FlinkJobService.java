@@ -318,6 +318,34 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         return job;
     }
 
+    public List<FlinkJob> listDefinitionsRequired(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<Long> uniqueIds = ids.stream().distinct().toList();
+        Map<Long, FlinkJob> jobsById = lambdaQuery()
+                .in(FlinkJob::getId, uniqueIds)
+                .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .list()
+                .stream()
+                .collect(Collectors.toMap(FlinkJob::getId, Function.identity()));
+        if (jobsById.size() != uniqueIds.size()) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        return uniqueIds.stream().map(jobsById::get).toList();
+    }
+
+    public Set<String> listCurrentTenantJobNames() {
+        return lambdaQuery()
+                .select(FlinkJob::getJobName)
+                .eq(FlinkJob::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .list()
+                .stream()
+                .map(FlinkJob::getJobName)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
     public FlinkJob getRequiredForTenant(Long id, Long tenantId) {
         FlinkJob job = baseMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
                 .eq(FlinkJob::getId, id)

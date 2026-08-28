@@ -3,6 +3,10 @@ import type { ExtendedFlinkJob } from '@/types/extended';
 export const DEFAULT_JOB_GROUP = '未分组';
 export const CUSTOM_GROUPS_KEY = 'rayflow_flink_job_groups';
 
+export function customGroupsStorageKey(tenantSlug?: string | null) {
+  return `${CUSTOM_GROUPS_KEY}:${tenantSlug || 'default'}`;
+}
+
 export type GroupTreeNode = {
   children: GroupTreeNode[];
   key: string;

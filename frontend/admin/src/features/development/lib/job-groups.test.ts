@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildGroupTree, groupPathChain, normalizeGroupPath } from '@/features/development/lib/job-groups';
+import { buildGroupTree, customGroupsStorageKey, groupPathChain, normalizeGroupPath } from '@/features/development/lib/job-groups';
 
 describe('job group paths', () => {
+  it('isolates custom directories by workspace', () => {
+    expect(customGroupsStorageKey('development')).toBe('rayflow_flink_job_groups:development');
+    expect(customGroupsStorageKey('default')).toBe('rayflow_flink_job_groups:default');
+  });
+
   it('normalizes and expands nested paths', () => {
     expect(normalizeGroupPath(' team / stream// prod ')).toBe('team/stream/prod');
     expect(groupPathChain('team/stream/prod')).toEqual(['team', 'team/stream', 'team/stream/prod']);

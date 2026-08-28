@@ -9,6 +9,8 @@ import type {
 } from '@/shared/api';
 import { Field, Modal, SelectField } from '@/components/ui';
 import { isRuntimeAvailableForExecutionMode } from '@/features/development/lib/execution-mode';
+import { DEFAULT_JOB_GROUP } from '@/features/development/lib/job-groups';
+import type { ImportGroupMode } from '@/features/development/hooks/use-development-job-transfer';
 
 export function JobTransferModals({
   clusterList,
@@ -18,14 +20,19 @@ export function JobTransferModals({
   copySource,
   importError,
   importFileName,
+  importGroupMode,
+  importGroupOptions,
   importOpen,
   importPending,
+  importTargetGroup,
   importValidation,
   onCopyDraftChange,
   onCopyOpenChange,
   onCopySubmit,
   onImportFile,
   onImportOpenChange,
+  onImportGroupModeChange,
+  onImportTargetGroupChange,
   onImportSubmit,
   validateImportPending,
 }: {
@@ -36,14 +43,19 @@ export function JobTransferModals({
   copySource: FlinkJobResponse | null;
   importError: string;
   importFileName: string;
+  importGroupMode: ImportGroupMode;
+  importGroupOptions: string[];
   importOpen: boolean;
   importPending: boolean;
+  importTargetGroup: string;
   importValidation: FlinkJobImportValidationResponse | null;
   onCopyDraftChange: (value: FlinkJobCopyRequest) => void;
   onCopyOpenChange: (open: boolean) => void;
   onCopySubmit: () => Promise<void>;
   onImportFile: (file?: File) => Promise<void>;
   onImportOpenChange: (open: boolean) => void;
+  onImportGroupModeChange: (value: ImportGroupMode) => Promise<void>;
+  onImportTargetGroupChange: (value: string) => Promise<void>;
   onImportSubmit: () => Promise<void>;
   validateImportPending: boolean;
 }) {
@@ -100,6 +112,33 @@ export function JobTransferModals({
         size="lg"
       >
         <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SelectField
+              label="目录处理"
+              value={importGroupMode}
+              onValueChange={(value) => void onImportGroupModeChange(value as ImportGroupMode)}
+              options={[
+                { label: '指定导入位置', value: 'TARGET' },
+                { label: '保留源目录结构', value: 'PRESERVE' },
+              ]}
+            />
+            <SelectField
+              label="导入位置"
+              value={importTargetGroup || DEFAULT_JOB_GROUP}
+              onValueChange={(value) => void onImportTargetGroupChange(value === DEFAULT_JOB_GROUP ? '' : value)}
+              options={[
+                { label: '根目录（未分组）', value: DEFAULT_JOB_GROUP },
+                ...importGroupOptions.map((group) => ({ label: group, value: group })),
+              ]}
+              disabled={importGroupMode === 'PRESERVE'}
+            />
+          </div>
+          <p className="text-xs leading-5 text-muted-foreground">
+            {importGroupMode === 'PRESERVE'
+              ? '将沿用导出文件中的目录路径，目标环境会据此展示相同目录结构。'
+              : `所有导入作业将放入${importTargetGroup ? `「${importTargetGroup}」` : '根目录'}，不会创建源环境目录。`}
+          </p>
+
           <label className="flex cursor-pointer items-center justify-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-5 py-7 text-sm font-semibold text-slate-600 transition hover:border-primary/50 hover:bg-primary/5">
             {validateImportPending ? <Loader2 className="h-5 w-5 animate-spin text-primary" /> : <Upload className="h-5 w-5 text-primary" />}
             <span>{importFileName || '选择 .json 文件'}</span>

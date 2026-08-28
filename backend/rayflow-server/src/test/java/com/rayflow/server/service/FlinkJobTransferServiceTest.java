@@ -17,6 +17,7 @@ import org.mockito.Answers;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -40,6 +41,7 @@ class FlinkJobTransferServiceTest {
         when(flinkJobService.lambdaQuery()).thenReturn(jobQuery);
         when(jobQuery.eq(any(SFunction.class), any())).thenReturn(jobQuery);
         when(tenantAccessService.requireCurrentTenantId()).thenReturn(1L);
+        when(flinkJobService.listCurrentTenantJobNames()).thenReturn(Set.of());
         service = new FlinkJobTransferService(
                 flinkJobService,
                 flinkClusterService,
@@ -61,8 +63,8 @@ class FlinkJobTransferServiceTest {
         FlinkJob jarJob = job(1L, "orders", "JAR", sourceMainJar.getStorageUri());
         FlinkJob sqlJob = job(2L, "events", "SQL", null);
 
-        when(flinkJobService.getRequired(1L)).thenReturn(jarJob);
-        when(flinkJobService.getRequired(2L)).thenReturn(sqlJob);
+        when(flinkJobService.listDefinitionsRequired(List.of(1L))).thenReturn(List.of(jarJob));
+        when(flinkJobService.listDefinitionsRequired(List.of(1L, 2L, 1L))).thenReturn(List.of(jarJob, sqlJob));
         when(flinkClusterService.listCurrentTenantClusters()).thenReturn(List.of(cluster));
         when(flinkJarResourceService.listCurrentTenantResources()).thenReturn(List.of(sourceMainJar));
         when(notificationChannelService.listCurrentTenantChannelEntities()).thenReturn(List.of());
@@ -148,15 +150,23 @@ class FlinkJobTransferServiceTest {
         when(flinkClusterService.listCurrentTenantClusters()).thenReturn(List.of(targetCluster));
         when(flinkJarResourceService.listCurrentTenantResources()).thenReturn(List.of());
         when(notificationChannelService.listCurrentTenantChannelEntities()).thenReturn(List.of());
-        when(flinkJobService.createJob(any(FlinkJob.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(flinkJobService.createJob(any(FlinkJob.class))).thenAnswer(invocation -> {
+            FlinkJob job = invocation.getArgument(0);
+            assertThat(job.getStatus()).isNull();
+            assertThat(job.getPublishStatus()).isNull();
+            assertThat(job.getCurrentExecutionId()).isNull();
+            job.setStatus("CREATED");
+            job.setPublishStatus("UNPUBLISHED");
+            return job;
+        });
 
         FlinkJobImportResponse result = service.importJobs(document);
 
         assertThat(result.getImportedCount()).isEqualTo(2);
         assertThat(result.getJobs()).extracting("jobName").containsExactly("orders", "events");
         assertThat(result.getJobs()).allSatisfy(job -> {
-            assertThat(job.getStatus()).isNull();
-            assertThat(job.getPublishStatus()).isNull();
+            assertThat(job.getStatus()).isEqualTo("CREATED");
+            assertThat(job.getPublishStatus()).isEqualTo("UNPUBLISHED");
             assertThat(job.getFlinkJobId()).isNull();
             assertThat(job.getApplicationImage()).isNull();
             assertThat(job.getLatestVersionName()).isNull();

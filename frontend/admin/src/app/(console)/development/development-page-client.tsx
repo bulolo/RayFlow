@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { DevelopmentWorkspace } from '@/features/development';
 import { DEVELOPMENT_VIEW_MODE_KEY, normalizeViewMode, type DevelopmentViewMode } from '@/features/development/lib/view-mode';
+import { useTenantStore } from '@/stores/tenant-store';
 
 function isEditableShortcutTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
@@ -28,6 +29,8 @@ export function DevelopmentPageClient({ initialViewMode }: { initialViewMode: De
   const searchParams = useSearchParams();
   const viewMode = normalizeViewMode(searchParams.get('view')) ?? initialViewMode;
   const selectedJobId = normalizeJobId(searchParams.get('jobId'));
+  const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
+  const previousTenantSlugRef = useRef<string | null>(null);
 
   const updateViewModeUrl = useCallback((mode: DevelopmentViewMode) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -57,6 +60,15 @@ export function DevelopmentPageClient({ initialViewMode }: { initialViewMode: De
   }, [updateSelectedJobUrl]);
 
   useEffect(() => {
+    if (!selectedTenantSlug) return;
+    const previousTenantSlug = previousTenantSlugRef.current;
+    previousTenantSlugRef.current = selectedTenantSlug;
+    if (previousTenantSlug && previousTenantSlug !== selectedTenantSlug && selectedJobId) {
+      updateSelectedJobUrl(null);
+    }
+  }, [selectedJobId, selectedTenantSlug, updateSelectedJobUrl]);
+
+  useEffect(() => {
     const handleViewModeShortcut = (event: KeyboardEvent) => {
       if (!event.shiftKey || event.metaKey || event.ctrlKey || event.altKey || event.isComposing || isEditableShortcutTarget(event.target)) {
         return;
@@ -76,6 +88,7 @@ export function DevelopmentPageClient({ initialViewMode }: { initialViewMode: De
   return (
     <main className="min-h-0 overflow-y-auto px-6 py-5 lg:px-8 animate-in fade-in-50 duration-200">
       <DevelopmentWorkspace
+        key={selectedTenantSlug ?? 'no-tenant'}
         selectedJobId={selectedJobId}
         viewMode={viewMode}
         onSelectedJobChange={handleSelectedJobChange}

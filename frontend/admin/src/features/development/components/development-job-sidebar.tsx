@@ -111,11 +111,11 @@ export function DevelopmentJobSidebar({
               <FolderPlus className="h-4 w-4" />
             </Button>
           </Tooltip>
-          <Tooltip content="导入作业">
+          <Tooltip content="导入作业定义并创建未发布草稿">
             <Button
               onClick={onImportJobs}
               className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 bg-white p-0 text-slate-650 shadow-sm transition-all hover:bg-slate-50 active:scale-95"
-              aria-label="导入作业"
+              aria-label="导入作业定义"
             >
               <Upload className="h-4 w-4" />
             </Button>

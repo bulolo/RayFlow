@@ -63,8 +63,8 @@ public class FlinkJobTransferService {
         List<FlinkJarResource> resources = flinkJarResourceService.listCurrentTenantResources();
         List<NotificationChannel> channels = notificationChannelService.listCurrentTenantChannelEntities();
         List<FlinkJobExportDocument.JobDefinition> definitions = new ArrayList<>();
-        for (Long id : new LinkedHashSet<>(ids)) {
-            definitions.add(toExportDefinition(flinkJobService.getRequired(id), clusters, resources, channels));
+        for (FlinkJob job : flinkJobService.listDefinitionsRequired(ids)) {
+            definitions.add(toExportDefinition(job, clusters, resources, channels));
         }
         return FlinkJobExportDocument.builder()
                 .schemaVersion(SCHEMA_VERSION)
@@ -87,6 +87,7 @@ public class FlinkJobTransferService {
             List<FlinkJarResource> resources,
             List<NotificationChannel> channels) {
         Set<String> reservedNames = new LinkedHashSet<>();
+        Set<String> existingNames = flinkJobService.listCurrentTenantJobNames();
         List<FlinkJobImportValidationResponse.Item> items = new ArrayList<>();
 
         for (int index = 0; index < document.getJobs().size(); index++) {
@@ -134,7 +135,7 @@ public class FlinkJobTransferService {
                 errors.add("作业名称不能为空");
             }
 
-            String resolvedName = nextAvailableName(definition.getJobName(), reservedNames);
+            String resolvedName = nextAvailableName(definition.getJobName(), reservedNames, existingNames);
             reservedNames.add(resolvedName);
             if (!Objects.equals(resolvedName, definition.getJobName())) {
                 warnings.add("名称已存在，导入后将重命名为 " + resolvedName);
@@ -380,10 +381,18 @@ public class FlinkJobTransferService {
     }
 
     private String nextAvailableName(String preferredName, Set<String> reservedNames) {
+        return nextAvailableName(preferredName, reservedNames, null);
+    }
+
+    private String nextAvailableName(
+            String preferredName,
+            Set<String> reservedNames,
+            Set<String> existingNames) {
         String base = StringUtils.hasText(preferredName) ? preferredName.trim() : "imported-job";
         String candidate = trimName(base);
         int suffix = 2;
-        while (reservedNames.contains(candidate) || jobNameExists(candidate)) {
+        while (reservedNames.contains(candidate)
+                || (existingNames == null ? jobNameExists(candidate) : existingNames.contains(candidate))) {
             String suffixText = "-" + suffix++;
             candidate = trimName(base, 256 - suffixText.length()) + suffixText;
         }

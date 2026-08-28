@@ -8,7 +8,7 @@ import type {
   DevelopmentJobContextMenuState,
 } from '@/features/development/types';
 import {
-  CUSTOM_GROUPS_KEY,
+  customGroupsStorageKey,
   DEFAULT_JOB_GROUP,
   groupPathChain,
   normalizeGroupPath,
@@ -16,6 +16,7 @@ import {
 import { getErrorMessage } from '@/lib/error-message';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
 import type { ExtendedFlinkJob } from '@/types/extended';
+import { useTenantStore } from '@/stores/tenant-store';
 
 type UpdateJobGroupInput = {
   data: { jobGroup?: string };
@@ -56,10 +57,10 @@ function remapGroupPath(value: string | undefined, sourceGroup: string, targetGr
   return normalized;
 }
 
-function loadStoredCustomGroups() {
+function loadStoredCustomGroups(storageKey: string) {
   if (typeof window === 'undefined') return [];
   try {
-    const stored = JSON.parse(window.localStorage.getItem(CUSTOM_GROUPS_KEY) || '[]');
+    const stored = JSON.parse(window.localStorage.getItem(storageKey) || '[]');
     if (!Array.isArray(stored)) return [];
     return stored.filter((item): item is string => typeof item === 'string').map(normalizeGroupPath).filter(Boolean);
   } catch {
@@ -82,6 +83,8 @@ export function useDevelopmentJobGroups({
   updateJobGroup,
   moveJobGroup,
 }: UseDevelopmentJobGroupsOptions) {
+  const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
+  const customGroupStorageKey = customGroupsStorageKey(selectedTenantSlug);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   // Keep the server render and the browser's first render identical. Restore
   // browser-only directory state after hydration instead of in the initializer.
@@ -100,9 +103,9 @@ export function useDevelopmentJobGroups({
   const [editGroupName, setEditGroupName] = useState('');
   const [editGroupParent, setEditGroupParent] = useState('');
   useEffect(() => {
-    const restoreTimer = window.setTimeout(() => setCustomGroups(loadStoredCustomGroups()), 0);
+    const restoreTimer = window.setTimeout(() => setCustomGroups(loadStoredCustomGroups(customGroupStorageKey)), 0);
     return () => window.clearTimeout(restoreTimer);
-  }, []);
+  }, [customGroupStorageKey]);
 
   useEffect(() => {
     if (!jobContextMenu && !groupContextMenu) return;
@@ -121,7 +124,7 @@ export function useDevelopmentJobGroups({
   function persistCustomGroups(groups: string[]) {
     setCustomGroups(groups);
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem(CUSTOM_GROUPS_KEY, JSON.stringify(groups));
+      window.localStorage.setItem(customGroupStorageKey, JSON.stringify(groups));
     }
   }
 

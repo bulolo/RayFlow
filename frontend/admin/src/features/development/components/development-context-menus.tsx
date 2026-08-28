@@ -61,7 +61,7 @@ export function DevelopmentContextMenus({
             className="flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-xs font-bold text-foreground transition hover:bg-zinc-50"
           >
             <Download className="h-3.5 w-3.5" />
-            导出作业
+            导出定义
           </button>
           <button
             type="button"
