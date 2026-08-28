@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   type FlinkRuntimeResponse,
@@ -8,6 +8,7 @@ import {
   type FlinkJobExportDocument,
   type FlinkJobImportValidationResponse,
   type FlinkJobResponse,
+  type NotificationChannelResponse,
   useCopyFlinkJob,
   useExportFlinkJobs,
   useImportFlinkJobs,
@@ -15,6 +16,7 @@ import {
 } from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { normalizeGroupPath } from '@/features/development/lib/job-groups';
+import { useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 export type ImportGroupMode = 'PRESERVE' | 'TARGET';
@@ -35,6 +37,7 @@ export function useDevelopmentJobTransfer({
   const [copySource, setCopySource] = useState<FlinkJobResponse | null>(null);
   const [copyDraft, setCopyDraft] = useState<FlinkJobCopyRequest>({});
   const [importOpen, setImportOpen] = useState(false);
+  const notificationChannels = useDevelopmentNotificationChannels(importOpen);
   const [importFileName, setImportFileName] = useState('');
   const [importDocument, setImportDocument] = useState<FlinkJobExportDocument | null>(null);
   const [importSourceDocument, setImportSourceDocument] = useState<FlinkJobExportDocument | null>(null);
@@ -42,6 +45,10 @@ export function useDevelopmentJobTransfer({
   const [importError, setImportError] = useState('');
   const [importGroupMode, setImportGroupModeState] = useState<ImportGroupMode>('TARGET');
   const [importTargetGroup, setImportTargetGroupState] = useState('');
+  const [importRuntimeMappings, setImportRuntimeMappings] = useState<Record<string, number>>({});
+  const [importAlertMappings, setImportAlertMappings] = useState<Record<string, number>>({});
+  const importValidationRequestId = useRef(0);
+  const alertChannels = notificationChannels.data ?? [];
 
   function openCopy(job: FlinkJobResponse) {
     setCopySource(job);
@@ -96,22 +103,38 @@ export function useDevelopmentJobTransfer({
     setImportError('');
     setImportGroupModeState('TARGET');
     setImportTargetGroupState('');
+    setImportRuntimeMappings({});
+    setImportAlertMappings({});
+    importValidationRequestId.current += 1;
   }
 
   async function validateImportDocument(
     source: FlinkJobExportDocument,
     mode: ImportGroupMode,
     targetGroup: string,
+    runtimeMappings: Record<string, number>,
+    alertMappings: Record<string, number>,
   ) {
-    const document = applyImportPlacement(source, mode, targetGroup);
+    const document = applyImportAlertMappings(
+      applyImportRuntimeMappings(
+        applyImportPlacement(source, mode, targetGroup),
+        runtimeMappings,
+        clusterList,
+      ),
+      alertMappings,
+      alertChannels,
+    );
+    const requestId = ++importValidationRequestId.current;
     setImportDocument(document);
     setImportValidation(null);
     setImportError('');
     try {
       const validation = await validateImportMutation.mutateAsync({ data: { document } });
-      setImportValidation(validation);
+      if (requestId === importValidationRequestId.current) setImportValidation(validation);
     } catch (error) {
-      setImportError(getErrorMessage(error, '导入预检失败'));
+      if (requestId === importValidationRequestId.current) {
+        setImportError(getErrorMessage(error, '导入预检失败'));
+      }
     }
   }
 
@@ -120,6 +143,9 @@ export function useDevelopmentJobTransfer({
     setImportDocument(null);
     setImportSourceDocument(null);
     setImportValidation(null);
+    setImportRuntimeMappings({});
+    setImportAlertMappings({});
+    importValidationRequestId.current += 1;
     setImportFileName(file?.name ?? '');
     if (!file) return;
     if (file.size > MAX_IMPORT_BYTES) {
@@ -129,7 +155,7 @@ export function useDevelopmentJobTransfer({
     try {
       const parsed = JSON.parse(await file.text()) as FlinkJobExportDocument;
       setImportSourceDocument(parsed);
-      await validateImportDocument(parsed, importGroupMode, importTargetGroup);
+      await validateImportDocument(parsed, importGroupMode, importTargetGroup, {}, {});
     } catch (error) {
       setImportError(getErrorMessage(error, 'JSON 文件格式不正确'));
     }
@@ -138,7 +164,13 @@ export function useDevelopmentJobTransfer({
   async function setImportGroupMode(mode: ImportGroupMode) {
     setImportGroupModeState(mode);
     if (importSourceDocument) {
-      await validateImportDocument(importSourceDocument, mode, importTargetGroup);
+      await validateImportDocument(
+        importSourceDocument,
+        mode,
+        importTargetGroup,
+        importRuntimeMappings,
+        importAlertMappings,
+      );
     }
   }
 
@@ -146,9 +178,50 @@ export function useDevelopmentJobTransfer({
     const normalized = normalizeGroupPath(value);
     setImportTargetGroupState(normalized);
     if (importSourceDocument) {
-      await validateImportDocument(importSourceDocument, importGroupMode, normalized);
+      await validateImportDocument(
+        importSourceDocument,
+        importGroupMode,
+        normalized,
+        importRuntimeMappings,
+        importAlertMappings,
+      );
     }
   }
+
+  async function setImportRuntimeMapping(sourceRuntimeName: string, clusterId?: number) {
+    const nextMappings = { ...importRuntimeMappings };
+    if (clusterId) nextMappings[sourceRuntimeName] = clusterId;
+    else delete nextMappings[sourceRuntimeName];
+    setImportRuntimeMappings(nextMappings);
+    if (importSourceDocument) {
+      await validateImportDocument(
+        importSourceDocument,
+        importGroupMode,
+        importTargetGroup,
+        nextMappings,
+        importAlertMappings,
+      );
+    }
+  }
+
+  async function setImportAlertMapping(sourceChannelName: string, channelId?: number) {
+    const nextMappings = { ...importAlertMappings };
+    if (channelId) nextMappings[sourceChannelName] = channelId;
+    else delete nextMappings[sourceChannelName];
+    setImportAlertMappings(nextMappings);
+    if (importSourceDocument) {
+      await validateImportDocument(
+        importSourceDocument,
+        importGroupMode,
+        importTargetGroup,
+        importRuntimeMappings,
+        nextMappings,
+      );
+    }
+  }
+
+  const importRuntimeNames = unresolvedRuntimeNames(importSourceDocument, clusterList, importRuntimeMappings);
+  const importAlertNames = unresolvedAlertNames(importSourceDocument, alertChannels, importAlertMappings);
 
   async function submitImport() {
     if (!importDocument || !importValidation?.valid) return;
@@ -165,6 +238,7 @@ export function useDevelopmentJobTransfer({
   }
 
   return {
+    alertChannels,
     clusterList,
     copyDraft,
     copyOpen: Boolean(copySource),
@@ -177,6 +251,10 @@ export function useDevelopmentJobTransfer({
     importGroupMode,
     importOpen,
     importPending: importMutation.isPending,
+    importAlertMappings,
+    importAlertNames,
+    importRuntimeMappings,
+    importRuntimeNames,
     importTargetGroup,
     importValidation,
     openCopy,
@@ -186,11 +264,46 @@ export function useDevelopmentJobTransfer({
     setCopyOpen: (open: boolean) => !open && setCopySource(null),
     setImportOpen,
     setImportGroupMode,
+    setImportAlertMapping,
+    setImportRuntimeMapping,
     setImportTargetGroup,
     submitCopy,
     submitImport,
     validateImportPending: validateImportMutation.isPending,
   };
+}
+
+function unresolvedRuntimeNames(
+  document: FlinkJobExportDocument | null,
+  runtimes: FlinkRuntimeResponse[],
+  mappings: Record<string, number>,
+) {
+  const names = document?.jobs
+    .map((job) => job.runtime)
+    .filter((runtime) => runtime?.name && !runtimes.some((candidate) => (
+      candidate.clusterName === runtime.name
+      && (!runtime.clusterType || candidate.clusterType?.toLowerCase() === runtime.clusterType.toLowerCase())
+      && (!runtime.deploymentMode || candidate.deploymentMode?.toLowerCase() === runtime.deploymentMode.toLowerCase())
+    )))
+    .map((runtime) => runtime?.name)
+    .filter((name): name is string => Boolean(name)) ?? [];
+  return Array.from(new Set([...Object.keys(mappings), ...names]));
+}
+
+function unresolvedAlertNames(
+  document: FlinkJobExportDocument | null,
+  channels: NotificationChannelResponse[],
+  mappings: Record<string, number>,
+) {
+  const names = document?.jobs
+    .map((job) => job.alertChannel)
+    .filter((channel) => channel?.name && !channels.some((candidate) => (
+      candidate.name === channel.name
+      && (!channel.type || candidate.type?.toLowerCase() === channel.type.toLowerCase())
+    )))
+    .map((channel) => channel?.name)
+    .filter((name): name is string => Boolean(name)) ?? [];
+  return Array.from(new Set([...Object.keys(mappings), ...names]));
 }
 
 export function applyImportPlacement(
@@ -203,6 +316,52 @@ export function applyImportPlacement(
   return {
     ...document,
     jobs: document.jobs.map((job) => ({ ...job, jobGroup })),
+  };
+}
+
+export function applyImportRuntimeMappings(
+  document: FlinkJobExportDocument,
+  mappings: Record<string, number>,
+  runtimes: FlinkRuntimeResponse[],
+): FlinkJobExportDocument {
+  if (!Object.keys(mappings).length) return document;
+  const runtimeById = new Map(runtimes.map((runtime) => [runtime.id, runtime]));
+  return {
+    ...document,
+    jobs: document.jobs.map((job) => {
+      const sourceName = job.runtime?.name;
+      const target = sourceName ? runtimeById.get(mappings[sourceName]) : undefined;
+      if (!target?.clusterName) return job;
+      return {
+        ...job,
+        runtime: {
+          name: target.clusterName,
+          clusterType: target.clusterType,
+          deploymentMode: target.deploymentMode,
+        },
+      };
+    }),
+  };
+}
+
+export function applyImportAlertMappings(
+  document: FlinkJobExportDocument,
+  mappings: Record<string, number>,
+  channels: NotificationChannelResponse[],
+): FlinkJobExportDocument {
+  if (!Object.keys(mappings).length) return document;
+  const channelById = new Map(channels.map((channel) => [channel.id, channel]));
+  return {
+    ...document,
+    jobs: document.jobs.map((job) => {
+      const sourceName = job.alertChannel?.name;
+      const target = sourceName ? channelById.get(mappings[sourceName]) : undefined;
+      if (!target?.name) return job;
+      return {
+        ...job,
+        alertChannel: { name: target.name, type: target.type },
+      };
+    }),
   };
 }
 

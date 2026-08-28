@@ -6,6 +6,7 @@ import type {
   FlinkJobCopyRequest,
   FlinkJobImportValidationResponse,
   FlinkJobResponse,
+  NotificationChannelResponse,
 } from '@/shared/api';
 import { Field, Modal, SelectField } from '@/components/ui';
 import { isRuntimeAvailableForExecutionMode } from '@/features/development/lib/execution-mode';
@@ -24,14 +25,21 @@ export function JobTransferModals({
   importGroupOptions,
   importOpen,
   importPending,
+  importAlertMappings,
+  importAlertNames,
+  importRuntimeMappings,
+  importRuntimeNames,
   importTargetGroup,
   importValidation,
+  notificationChannels,
   onCopyDraftChange,
   onCopyOpenChange,
   onCopySubmit,
   onImportFile,
   onImportOpenChange,
   onImportGroupModeChange,
+  onImportAlertMappingChange,
+  onImportRuntimeMappingChange,
   onImportTargetGroupChange,
   onImportSubmit,
   validateImportPending,
@@ -47,14 +55,21 @@ export function JobTransferModals({
   importGroupOptions: string[];
   importOpen: boolean;
   importPending: boolean;
+  importAlertMappings: Record<string, number>;
+  importAlertNames: string[];
+  importRuntimeMappings: Record<string, number>;
+  importRuntimeNames: string[];
   importTargetGroup: string;
   importValidation: FlinkJobImportValidationResponse | null;
+  notificationChannels: NotificationChannelResponse[];
   onCopyDraftChange: (value: FlinkJobCopyRequest) => void;
   onCopyOpenChange: (open: boolean) => void;
   onCopySubmit: () => Promise<void>;
   onImportFile: (file?: File) => Promise<void>;
   onImportOpenChange: (open: boolean) => void;
   onImportGroupModeChange: (value: ImportGroupMode) => Promise<void>;
+  onImportAlertMappingChange: (sourceChannelName: string, channelId?: number) => Promise<void>;
+  onImportRuntimeMappingChange: (sourceRuntimeName: string, clusterId?: number) => Promise<void>;
   onImportTargetGroupChange: (value: string) => Promise<void>;
   onImportSubmit: () => Promise<void>;
   validateImportPending: boolean;
@@ -196,9 +211,69 @@ export function JobTransferModals({
             </div>
           ) : null}
 
+          {importRuntimeNames.length ? (
+            <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+              <div>
+                <div className="text-sm font-bold text-amber-900">调整运行时映射</div>
+                <p className="mt-1 text-xs leading-5 text-amber-700">选择当前工作空间中的目标运行时后会立即重新预检；同名源运行时会统一替换。</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {importRuntimeNames.map((sourceName) => (
+                  <SelectField
+                    key={sourceName}
+                    label={`源运行时：${sourceName}`}
+                    value={String(importRuntimeMappings[sourceName] ?? '__unmapped__')}
+                    onValueChange={(value) => void onImportRuntimeMappingChange(
+                      sourceName,
+                      value === '__unmapped__' ? undefined : Number(value),
+                    )}
+                    options={[
+                      { label: '请选择目标运行时', value: '__unmapped__' },
+                      ...clusterList.filter((runtime) => runtime.id).map((runtime) => ({
+                        label: runtime.clusterName || `运行时 ${runtime.id}`,
+                        value: String(runtime.id),
+                      })),
+                    ]}
+                    disabled={validateImportPending}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {importAlertNames.length ? (
+            <div className="space-y-3 rounded-xl border border-sky-200 bg-sky-50/60 p-4">
+              <div>
+                <div className="text-sm font-bold text-sky-900">调整告警渠道映射</div>
+                <p className="mt-1 text-xs leading-5 text-sky-700">可改绑到当前工作空间的启用渠道；不选择时将按“不绑定”导入。</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {importAlertNames.map((sourceName) => (
+                  <SelectField
+                    key={sourceName}
+                    label={`源告警渠道：${sourceName}`}
+                    value={String(importAlertMappings[sourceName] ?? '__unbound__')}
+                    onValueChange={(value) => void onImportAlertMappingChange(
+                      sourceName,
+                      value === '__unbound__' ? undefined : Number(value),
+                    )}
+                    options={[
+                      { label: '不绑定（默认）', value: '__unbound__' },
+                      ...notificationChannels.filter((channel) => channel.id && channel.enabled !== false).map((channel) => ({
+                        label: channel.name || `告警渠道 ${channel.id}`,
+                        value: String(channel.id),
+                      })),
+                    ]}
+                    disabled={validateImportPending}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           <div className="space-y-1 text-xs leading-5 text-muted-foreground">
             <p>导入后会创建新的未发布草稿，需在当前环境重新发布后上线；不会导入运行状态、发布版本、镜像、保存点、执行记录或日志。</p>
-            <p>Flink 运行时、依赖 JAR、主 JAR 和告警渠道会按稳定标识匹配当前环境；无法匹配时会在预检中阻止导入或给出警告。</p>
+            <p>Flink 运行时和告警渠道无法匹配时可在预检中改映射；依赖 JAR 和主 JAR 缺失仍会阻止导入。</p>
             <p>JSON 中的 SQL、参数和 Flink 配置属于作业定义，可能包含敏感信息，请通过变量或密钥管理避免写入明文凭据。</p>
           </div>
         </div>
