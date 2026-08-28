@@ -448,10 +448,10 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     @Transactional
     public void deleteJob(Long id) {
         FlinkJob job = getRequired(id);
-        if (FlinkJobStatus.isActive(job.getStatus())) {
+        if (FlinkJobStatus.isStartBlocked(job.getStatus())) {
             job = syncJobStatus(job);
         }
-        if (FlinkJobStatus.isActive(job.getStatus())) {
+        if (FlinkJobStatus.isStartBlocked(job.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业正在提交或运行中，请先取消后再删除");
         }
         assertNotReferencedByScheduler(job);

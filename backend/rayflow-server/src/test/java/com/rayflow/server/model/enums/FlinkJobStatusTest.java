@@ -18,5 +18,8 @@ class FlinkJobStatusTest {
         assertThat(FlinkJobStatus.isTerminal("STOPPED")).isTrue();
         assertThat(FlinkJobStatus.isTerminal("RUNNING")).isFalse();
         assertThat(FlinkJobStatus.isActive("SUBMITTING")).isTrue();
+        assertThat(FlinkJobStatus.isStartBlocked("CREATED")).isFalse();
+        assertThat(FlinkJobStatus.isStartBlocked("SUBMITTING")).isTrue();
+        assertThat(FlinkJobStatus.isStartBlocked("RUNNING")).isTrue();
     }
 }
