@@ -626,6 +626,7 @@ migration-verify:
 	@./scripts/verify_migration_rules.sh
 
 set-version:
+	@if [ -z "$(v)" ]; then echo "❌ Usage: make set-version v=<version>"; exit 2; fi
 	@python3 scripts/version.py $(v)
 
 # ee-only:start

@@ -9,6 +9,10 @@ import sys
 import json
 import glob
 
+VERSION_PATTERN = re.compile(
+    r'^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$'
+)
+
 def update_file(file_path, pattern, replacement):
     if not os.path.exists(file_path):
         return False
@@ -48,6 +52,12 @@ def get_current_maven_version():
         except Exception:
             pass
     return '0.1.0-SNAPSHOT'
+
+def print_usage():
+    print(f"RayFlow Current Frontend Version: {get_current_version()}")
+    print(f"RayFlow Current Maven Version:    {get_current_maven_version()}")
+    print("\nUsage: make set-version v=<version>")
+    print("Example: make set-version v=1.1.9")
 
 def set_version(version):
     v_num = version.lstrip('v')
@@ -157,9 +167,11 @@ def set_version(version):
     print(f"\n🎉 Done. RayFlow version is now successfully set to {v_num}")
 
 if __name__ == '__main__':
-    if len(sys.argv) < 2:
-        print(f"RayFlow Current Frontend Version: {get_current_version()}")
-        print(f"RayFlow Current Maven Version:    {get_current_maven_version()}")
-        print("\nUsage: make set-version v=<version>")
+    if len(sys.argv) == 1 or sys.argv[1] in {'-h', '--help'}:
+        print_usage()
         sys.exit(0)
+    if len(sys.argv) != 2 or not VERSION_PATTERN.fullmatch(sys.argv[1]):
+        print(f"❌ Invalid version: {' '.join(sys.argv[1:])}", file=sys.stderr)
+        print("Expected SemVer, for example 1.1.9 or 1.1.9-rc.1", file=sys.stderr)
+        sys.exit(2)
     set_version(sys.argv[1])
