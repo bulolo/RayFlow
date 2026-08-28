@@ -12,7 +12,7 @@
 	setup-flink-paimon prepare-flink-runtime verify-flink-libs verify-flink-paimon-matrix mirror-flink-base-image \
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
-	format check-admin check-website check-docs check-backend check-worker check-all \
+	format check-admin check-website check-docs check-backend check-worker check-scripts check-all \
 	gen-swagger gen-sdk init init-system-artifacts setup-default setup-dev setup-prod migrate-reset migrate-streampark-jobs backfill-k8s-sql-paimon-hadoop-dependency \
 	migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
@@ -129,7 +129,8 @@ help:
 	@echo "  make check-website       检查 Website 前端 (lint + typecheck)"
 	@echo "  make check-docs          检查 Docs 文档站构建"
 	@echo "  make check-backend       检查后端编译与迁移规范"
-	@echo "  make check-all           全量检查 (后端 + Admin + Website + Docs + diff 空白)"
+	@echo "  make check-scripts       检查项目维护脚本"
+	@echo "  make check-all           全量检查 (后端 + Admin + Website + Docs + 脚本 + diff 空白)"
 	@echo ""
 	@echo " 🚀 [本地运行]"
 	@echo "  make run-backend         本地启动后端"
@@ -448,6 +449,10 @@ check-worker:
 		exit 1; \
 	fi
 
+check-scripts:
+	@echo "[Scripts] Running maintenance script tests..."
+	python3 scripts/test_version.py
+
 check-all:
 	@echo "[RayFlow] Running full checks..."
 	$(MAKE) check-backend
@@ -455,6 +460,7 @@ check-all:
 	$(MAKE) check-admin
 	$(MAKE) check-website
 	$(MAKE) check-docs
+	$(MAKE) check-scripts
 	@echo "[Git] Checking diff whitespace..."
 	git diff --check
 	@echo "[RayFlow] Full checks passed"

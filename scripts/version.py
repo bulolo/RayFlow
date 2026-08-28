@@ -29,6 +29,17 @@ def update_file(file_path, pattern, replacement):
         f.write(new_content)
     return True
 
+def update_maven_file_version(file_path, old_version, new_version):
+    """Update only versions attached to RayFlow Maven coordinates."""
+    pattern = (
+        r'(<groupId>\s*com\.rayflow\s*</groupId>\s*'
+        r'<artifactId>\s*rayflow(?:-[A-Za-z0-9._-]+)?\s*</artifactId>\s*'
+        r'<version>\s*)'
+        + re.escape(old_version)
+        + r'(\s*</version>)'
+    )
+    return update_file(file_path, pattern, fr'\g<1>{new_version}\g<2>')
+
 def get_current_version():
     pkg_path = 'frontend/admin/package.json'
     if os.path.exists(pkg_path):
@@ -85,16 +96,12 @@ def set_version(version):
             print(f"❌ Error updating {pkg_path}: {e}")
 
     # 2. 后端 Maven pom.xml 版本变更
-    # 提取旧版本号进行精准替换，避免篡改 Spring Boot 等第三方依赖的版本
+    # 只更新 com.rayflow 坐标对应的项目、父项目和内部模块版本，避免改动第三方依赖。
     old_mvn_ver = get_current_maven_version()
-    escaped_mvn_ver = re.escape(old_mvn_ver)
-    
+
     pom_files = glob.glob('backend/**/pom.xml', recursive=True)
     for pom_path in pom_files:
-        # a. 匹配 <version>old_mvn_ver</version> 并替换
-        pattern = fr'<version>{escaped_mvn_ver}</version>'
-        replacement = f'<version>{v_num}</version>'
-        if update_file(pom_path, pattern, replacement):
+        if update_maven_file_version(pom_path, old_mvn_ver, v_num):
             print(f"✅ Updated: {pom_path} (Maven version → {v_num})")
 
     # 3. Makefile set-version 帮助说明中的版本示例变更
