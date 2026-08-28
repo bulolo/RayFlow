@@ -1,6 +1,5 @@
 'use client';
 
-import { Tooltip } from '@/components/ui';
 import { json } from '@codemirror/lang-json';
 import { sql } from '@codemirror/lang-sql';
 import { MergeView } from '@codemirror/merge';
@@ -24,10 +23,11 @@ import {
   useListFlinkJobVersions,
   useRetryFlinkJobVersionImageBuild,
 } from '@/shared/api';
-import { Button, ConfirmModal, Modal, SelectField } from '@/components/ui';
+import { Button, ConfirmModal, Modal, SelectField, Tooltip } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
-import { Badge, InfoRow } from '@/features/development/components/job-editor-shared';
+import { ActionStatusDot, Badge, InfoRow } from '@/features/development/components/job-editor-shared';
+import { PUBLISH_TOOLTIP_CLASS_NAME, type PublishAttentionTone } from '@/features/development/lib/publish-status';
 import { formFromJob } from '@/features/development/lib/job-forms';
 import { formatActorName, formatDateTime, imagePublishStatusMeta } from './shared';
 
@@ -219,18 +219,24 @@ function CodeMergeDiffView({
 
 export function VersionsPanel({
   draft,
+  hasUnsavedChanges,
   job,
   onPublish,
   onRestoreDraft,
   onVersionsChanged,
   publishPending,
+  publishStatusDot,
+  publishTooltip,
 }: {
   draft: FlinkJobRequest;
+  hasUnsavedChanges: boolean;
   job: FlinkJobResponse | null;
   onPublish: (remark?: string) => void | Promise<void>;
   onRestoreDraft: (draft: FlinkJobRequest) => void;
   onVersionsChanged?: () => void | Promise<void>;
   publishPending: boolean;
+  publishStatusDot?: PublishAttentionTone;
+  publishTooltip: string;
 }) {
   const [remark, setRemark] = useState('');
   const [imageLogDialog, setImageLogDialog] = useState<{
@@ -531,16 +537,19 @@ export function VersionsPanel({
             <GitCompare className="h-3.5 w-3.5" />
             版本对比
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            className="h-7 px-2 text-xs"
-            onClick={() => void handlePublish()}
-            disabled={!job?.id || publishPending}
-          >
-            {publishPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
-            {publishPending ? (publishesImage ? '构建镜像中' : '发布中') : publishesImage ? '发布并构建镜像' : '发布'}
-          </Button>
+          <Tooltip content={publishTooltip} tooltipClassName={PUBLISH_TOOLTIP_CLASS_NAME}>
+            <Button
+              type="button"
+              size="sm"
+              className="relative h-7 px-2 text-xs"
+              onClick={() => void handlePublish()}
+              disabled={!job?.id || publishPending}
+            >
+              <ActionStatusDot tone={publishStatusDot} />
+              {publishPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
+              {publishPending ? (publishesImage ? '构建镜像中' : '发布中') : publishesImage ? '发布并构建镜像' : '发布'}
+            </Button>
+          </Tooltip>
         </div>
       </div>
       <div className="mt-4 space-y-2">
@@ -553,9 +562,13 @@ export function VersionsPanel({
           disabled={!job?.id || publishPending}
         />
         <div className="text-[11px] font-semibold text-muted-foreground">
-          {publishesImage
-            ? '发布会记录当前已保存的作业定义快照，并构建 SQL 作业镜像推送到镜像仓库。'
-            : '发布会记录当前已保存的作业定义快照。'}
+          {hasUnsavedChanges
+            ? publishesImage
+              ? '发布时会先保存编辑器修改、记录作业定义快照，再构建 SQL 作业镜像并推送到镜像仓库。'
+              : '发布时会先保存编辑器修改，再记录作业定义快照。'
+            : publishesImage
+              ? '发布会记录当前已保存的作业定义快照，并构建 SQL 作业镜像推送到镜像仓库。'
+              : '发布会记录当前已保存的作业定义快照。'}
           仅保留最近 {versionRetention} 个发布版本，版本号会持续递增。
         </div>
       </div>

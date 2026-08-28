@@ -7,6 +7,7 @@ import { CommandPreviewPanel } from '@/features/development/components/command-p
 import { JobInfoPanel } from '@/features/development/components/job-info-panel';
 import { SettingsPanel } from '@/features/development/components/job-side-panels/settings-panel';
 import { RightPanelTabs, type RightPanelTab } from '@/features/development/components/panel-rails';
+import type { PublishAttentionTone } from '@/features/development/lib/publish-status';
 
 function SidePanelLoading() {
   return <div className="h-48 animate-pulse rounded-lg bg-slate-100" aria-label="作业面板加载中" />;
@@ -30,6 +31,7 @@ interface DevelopmentSettingsSidebarProps {
   clusterList: FlinkRuntimeResponse[];
   draft: FlinkJobRequest;
   groupOptions: string[];
+  hasUnsavedChanges: boolean;
   isRunning: boolean;
   onChangeDraft: (value: FlinkJobRequest) => void;
   onPublish: (remark?: string) => void | Promise<void>;
@@ -42,6 +44,8 @@ interface DevelopmentSettingsSidebarProps {
   settingsCollapsed: boolean;
   settingsWidth: number;
   publishPending: boolean;
+  publishStatusDot?: PublishAttentionTone;
+  publishTooltip: string;
 }
 
 function rightPanelTitle(tab: RightPanelTab) {
@@ -59,6 +63,7 @@ export function DevelopmentSettingsSidebar({
   clusterList,
   draft,
   groupOptions,
+  hasUnsavedChanges,
   isRunning,
   onChangeDraft,
   onPublish,
@@ -71,6 +76,8 @@ export function DevelopmentSettingsSidebar({
   settingsCollapsed,
   settingsWidth,
   publishPending,
+  publishStatusDot,
+  publishTooltip,
 }: DevelopmentSettingsSidebarProps) {
   return (
     <aside
@@ -92,10 +99,13 @@ export function DevelopmentSettingsSidebar({
               <VersionsPanel
                 job={selectedJob}
                 draft={draft}
+                hasUnsavedChanges={hasUnsavedChanges}
                 onPublish={onPublish}
                 onRestoreDraft={onChangeDraft}
                 onVersionsChanged={onVersionsChanged}
                 publishPending={publishPending}
+                publishStatusDot={publishStatusDot}
+                publishTooltip={publishTooltip}
               />
             ) : null}
             {rightPanelTab === 'savepoints' ? (

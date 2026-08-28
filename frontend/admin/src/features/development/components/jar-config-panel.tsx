@@ -12,6 +12,7 @@ import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcu
 import { useDevelopmentEditorShortcuts } from '@/features/development/hooks/use-development-editor-shortcuts';
 import { isFlinkJobMainJarUsage } from '@/shared/domain/flink-jar-usage';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
+import { PUBLISH_TOOLTIP_CLASS_NAME, type PublishAttentionTone } from '@/features/development/lib/publish-status';
 
 interface JarConfigPanelProps {
   cancelDisabled: boolean;
@@ -27,7 +28,7 @@ interface JarConfigPanelProps {
   onRunVersion?: () => void;
   onSave: () => void;
   publishDisabled: boolean;
-  publishStatusDot?: 'amber' | 'blue';
+  publishStatusDot?: PublishAttentionTone;
   publishTooltip?: string;
   runDisabled: boolean;
   runTooltip?: string;
@@ -158,7 +159,7 @@ export function JarConfigPanel({
             className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 transition-all hover:bg-violet-50 hover:text-violet-700 disabled:opacity-30"
             statusDot={publishStatusDot}
             tooltip={publishTooltip}
-            tooltipClassName="w-max max-w-[min(20rem,calc(100vw-1rem))] whitespace-pre-line break-words text-left leading-5"
+            tooltipClassName={PUBLISH_TOOLTIP_CLASS_NAME}
           >
             <Rocket className="h-4 w-4" />
           </EditorToolButton>

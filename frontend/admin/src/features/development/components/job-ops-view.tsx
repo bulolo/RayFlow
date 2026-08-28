@@ -15,8 +15,10 @@ import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import { isActiveJobStatus, jobStatusLabel, jobStatusTone, jobTypeLabel, runtimeModeLabel } from '@/shared/domain/job-labels';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
-import { AlertCell, JobTags, K8sOpsSummary, RuntimeModeIcon, RuntimeResourceCell, actionButtonClass, actionTooltip, isLatestK8sImageBuilding, publishActionTooltip, splitJobTags } from '@/features/development/components/job-ops-view-cells';
+import { AlertCell, JobTags, K8sOpsSummary, RuntimeModeIcon, RuntimeResourceCell, actionButtonClass, actionTooltip, isLatestK8sImageBuilding, splitJobTags } from '@/features/development/components/job-ops-view-cells';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
+import { PUBLISH_TOOLTIP_CLASS_NAME, publishActionTooltip, publishAttentionTone } from '@/features/development/lib/publish-status';
+import { ActionStatusDot } from '@/features/development/components/job-editor-shared';
 import { formatBackendUtcDateTime } from '@/lib/date';
 
 export type OpsColumnFilterOption = ColumnFilterOption;
@@ -332,12 +334,7 @@ export function JobOpsView({
                       : isK8sApplication && !job.applicationImage
                         ? '请等待作业镜像构建完成'
                         : '当前正在处理其他操作';
-                const hasUnpublishedDraft = job.publishStatus !== 'PUBLISHED';
-                const hasNewPublishedVersion = isActiveJob
-                  && job.publishStatus === 'PUBLISHED'
-                  && Boolean(job.latestVersionName)
-                  && job.currentRunningVersionName !== job.latestVersionName;
-                const publishNeedsAttention = hasUnpublishedDraft || hasNewPublishedVersion;
+                const publishStatusDot = publishAttentionTone(job);
                 return (
                   <tr key={jobId ?? job.jobName} className={isSelected ? 'bg-primary/5' : 'transition-colors hover:bg-slate-50/50'}>
                     {selectionMode ? (
@@ -527,19 +524,17 @@ export function JobOpsView({
                       <div className="flex justify-end gap-1.5">
                         <Tooltip
                           content={publishActionTooltip(job, canPublish, publishDisabledReason)}
-                          tooltipClassName="w-max max-w-[min(20rem,calc(100vw-1rem))] whitespace-pre-line break-words text-left leading-5"
+                          tooltipClassName={PUBLISH_TOOLTIP_CLASS_NAME}
                         >
                           <Button
                             size="sm"
                             variant="ghost"
-                            className={`${actionButtonClass(canPublish, publishNeedsAttention ? 'violet' : 'slate')} relative h-7 w-7 p-0 flex items-center justify-center`}
+                            className={`${actionButtonClass(canPublish, publishStatusDot ? 'violet' : 'slate')} relative h-7 w-7 p-0 flex items-center justify-center`}
                             disabled={!canPublish}
                             aria-label={isK8sImageBuilding ? '镜像构建中' : '发布'}
                             onClick={() => onPublish(job)}
                           >
-                            {publishNeedsAttention && canPublish ? (
-                              <span className={`absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full ring-2 ring-white ${hasUnpublishedDraft ? 'bg-amber-500' : 'bg-blue-500'}`} />
-                            ) : null}
+                            <ActionStatusDot tone={canPublish ? publishStatusDot : undefined} />
                             {currentOperation === 'publish' || isK8sImageBuilding ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             ) : (

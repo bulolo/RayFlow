@@ -2,13 +2,14 @@
 
 import type { ReactNode } from 'react';
 import { Badge, Button, Tooltip } from '@/components/ui';
+import type { PublishAttentionTone } from '@/features/development/lib/publish-status';
 
 interface EditorToolButtonProps {
   children: ReactNode;
   className: string;
   disabled?: boolean;
   onClick: () => void;
-  statusDot?: 'amber' | 'blue';
+  statusDot?: PublishAttentionTone;
   tooltip: string;
   tooltipClassName?: string;
 }
@@ -32,15 +33,20 @@ export function EditorToolButton({
         className={`${className}${statusDot ? ' relative' : ''}`}
         aria-label={tooltip}
       >
-        {statusDot ? (
-          <span
-            aria-hidden="true"
-            className={`absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full ring-2 ring-white ${statusDot === 'amber' ? 'bg-amber-500' : 'bg-blue-500'}`}
-          />
-        ) : null}
+        <ActionStatusDot tone={statusDot} />
         {children}
       </Button>
     </Tooltip>
+  );
+}
+
+export function ActionStatusDot({ tone }: { tone?: PublishAttentionTone }) {
+  if (!tone) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className={`absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full ring-2 ring-white ${tone === 'amber' ? 'bg-amber-500' : 'bg-blue-500'}`}
+    />
   );
 }
 

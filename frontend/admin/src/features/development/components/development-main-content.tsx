@@ -25,8 +25,8 @@ import { jobTabIdsByIndex, otherJobTabIds } from '@/features/development/lib/job
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
-import { publishActionTooltip } from '@/features/development/components/job-ops-view-cells';
 import { EDITOR_SHORTCUTS } from '@/features/development/lib/editor-shortcuts';
+import { publishActionTooltip, publishAttentionTone } from '@/features/development/lib/publish-status';
 
 const editorSkeletonRows = Array.from({ length: 13 });
 const settingsSkeletonRows = Array.from({ length: 6 });
@@ -290,17 +290,7 @@ export function DevelopmentMainContent({
     publishActionTooltip(selectedJob ?? {}, !publishDisabled, publishDisabledReason, { hasUnsavedChanges }),
     `快捷键：${EDITOR_SHORTCUTS.publish.label}`,
   ].join('\n');
-  const hasUnpublishedDraft = Boolean(
-    selectedJob && (hasUnsavedChanges || selectedJob.publishStatus !== 'PUBLISHED'),
-  );
-  const hasNewPublishedVersion = Boolean(
-    selectedJob
-    && isActiveJobStatus(selectedJob.status)
-    && selectedJob.publishStatus === 'PUBLISHED'
-    && selectedJob.latestVersionName
-    && selectedJob.currentRunningVersionName !== selectedJob.latestVersionName,
-  );
-  const publishStatusDot = hasUnpublishedDraft ? 'amber' : hasNewPublishedVersion ? 'blue' : undefined;
+  const publishStatusDot = publishAttentionTone(selectedJob, hasUnsavedChanges);
   const k8sApplicationRunnable = Boolean(selectedJob?.applicationImage) && !latestImageBuilding;
   const runDebugTooltip = k8sApplicationDraft
     ? 'K8s Application 草稿不能调试运行，请发布镜像后运行正式版本'
@@ -783,6 +773,7 @@ export function DevelopmentMainContent({
             clusterAddress={selectedJob?.clusterId ? clusterAddressById.get(selectedJob.clusterId) : undefined}
             clusterList={clusterList}
             draft={draft}
+            hasUnsavedChanges={hasUnsavedChanges}
             groupOptions={groupOptions}
             isRunning={isRunning}
             onChangeDraft={onChangeDraft}
@@ -791,6 +782,8 @@ export function DevelopmentMainContent({
             onTriggerSavepoint={onTriggerSavepoint}
             onVersionsChanged={onVersionsChanged}
             publishPending={publishPending || saving}
+            publishStatusDot={publishStatusDot}
+            publishTooltip={publishTooltip}
             rightPanelTab={rightPanelTab}
             selectedJob={selectedJob}
             setRightPanelTab={setRightPanelTab}

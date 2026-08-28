@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { publishActionTooltip } from './job-ops-view-cells';
+import { publishActionTooltip, publishAttentionTone } from './publish-status';
 
 describe('publishActionTooltip', () => {
   it('explains that a saved draft still needs publishing', () => {
@@ -20,9 +20,6 @@ describe('publishActionTooltip', () => {
       latestVersionName: 'V4',
     }, true, '');
 
-    expect(tooltip).toContain('当前运行：V3');
-    expect(tooltip).toContain('最新发布：V4');
-    expect(tooltip).toContain('重新运行后生效');
     expect(tooltip.split('\n')).toEqual([
       '操作：发布当前保存定义',
       '当前运行：V3',
@@ -44,5 +41,34 @@ describe('publishActionTooltip', () => {
       '最新发布：V4',
       '草稿状态：有未保存修改（发布时会先保存）',
     ]);
+  });
+});
+
+describe('publishAttentionTone', () => {
+  it('prioritizes unpublished editor changes', () => {
+    expect(publishAttentionTone({
+      status: 'RUNNING',
+      publishStatus: 'PUBLISHED',
+      currentRunningVersionName: 'V3',
+      latestVersionName: 'V4',
+    }, true)).toBe('amber');
+  });
+
+  it('marks a newer published version waiting to run', () => {
+    expect(publishAttentionTone({
+      status: 'RUNNING',
+      publishStatus: 'PUBLISHED',
+      currentRunningVersionName: 'V3',
+      latestVersionName: 'V4',
+    })).toBe('blue');
+  });
+
+  it('does not mark an aligned published version', () => {
+    expect(publishAttentionTone({
+      status: 'RUNNING',
+      publishStatus: 'PUBLISHED',
+      currentRunningVersionName: 'V4',
+      latestVersionName: 'V4',
+    })).toBeUndefined();
   });
 });
