@@ -57,7 +57,7 @@ def print_usage():
     print(f"RayFlow Current Frontend Version: {get_current_version()}")
     print(f"RayFlow Current Maven Version:    {get_current_maven_version()}")
     print("\nUsage: make set-version v=<version>")
-    print("Example: make set-version v=1.1.9")
+    print("Example: make set-version v=1.2.3")
 
 def set_version(version):
     v_num = version.lstrip('v')
@@ -172,6 +172,6 @@ if __name__ == '__main__':
         sys.exit(0)
     if len(sys.argv) != 2 or not VERSION_PATTERN.fullmatch(sys.argv[1]):
         print(f"❌ Invalid version: {' '.join(sys.argv[1:])}", file=sys.stderr)
-        print("Expected SemVer, for example 1.1.9 or 1.1.9-rc.1", file=sys.stderr)
+        print("Expected SemVer, for example 1.2.3 or 1.2.3-rc.1", file=sys.stderr)
         sys.exit(2)
     set_version(sys.argv[1])
