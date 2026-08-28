@@ -4,12 +4,12 @@ import { publishActionTooltip } from './job-ops-view-cells';
 describe('publishActionTooltip', () => {
   it('explains that a saved draft still needs publishing', () => {
     expect(publishActionTooltip({ publishStatus: 'OUTDATED' }, true, ''))
-      .toContain('草稿已修改但尚未发布');
+      .toContain('草稿状态：已修改，尚未发布');
   });
 
   it('shows the latest published version', () => {
     expect(publishActionTooltip({ publishStatus: 'PUBLISHED', latestVersionName: 'V4' }, true, ''))
-      .toContain('最新发布 V4');
+      .toContain('最新发布：V4');
   });
 
   it('compares the running and latest published versions', () => {
@@ -20,18 +20,29 @@ describe('publishActionTooltip', () => {
       latestVersionName: 'V4',
     }, true, '');
 
-    expect(tooltip).toContain('当前运行 V3');
-    expect(tooltip).toContain('最新发布 V4');
-    expect(tooltip).toContain('待重新运行后生效');
+    expect(tooltip).toContain('当前运行：V3');
+    expect(tooltip).toContain('最新发布：V4');
+    expect(tooltip).toContain('重新运行后生效');
     expect(tooltip.split('\n')).toEqual([
-      '发布当前保存定义',
-      '当前运行 V3，最新发布 V4，新版本待重新运行后生效',
-      '再次发布将创建新版本',
+      '操作：发布当前保存定义',
+      '当前运行：V3',
+      '最新发布：V4（重新运行后生效）',
+      '本次发布：将创建新版本',
     ]);
   });
 
   it('keeps the disabled reason', () => {
     expect(publishActionTooltip({}, false, '镜像构建中'))
-      .toBe('发布不可用：镜像构建中');
+      .toBe('发布不可用\n原因：镜像构建中');
+  });
+
+  it('explains that editor changes are saved before publishing', () => {
+    expect(publishActionTooltip({ publishStatus: 'PUBLISHED', latestVersionName: 'V4' }, true, '', {
+      hasUnsavedChanges: true,
+    }).split('\n')).toEqual([
+      '操作：保存当前草稿并发布新版本',
+      '最新发布：V4',
+      '草稿状态：有未保存修改（发布时会先保存）',
+    ]);
   });
 });

@@ -83,6 +83,8 @@ interface SqlEditorProps {
   onValidate: () => void;
   placeholders?: string[];
   publishDisabled: boolean;
+  publishStatusDot?: 'amber' | 'blue';
+  publishTooltip?: string;
   queryDisabled: boolean;
   runDisabled: boolean;
   runTooltip?: string;
@@ -118,6 +120,8 @@ export function SqlEditor({
   onValidate,
   placeholders = [],
   publishDisabled,
+  publishStatusDot,
+  publishTooltip = editorShortcutTooltip('发布最新版本', 'publish'),
   queryDisabled,
   runDisabled,
   runTooltip = '调试运行草稿',
@@ -328,7 +332,9 @@ export function SqlEditor({
             onClick={onPublish}
             disabled={publishDisabled}
             className="flex h-7 w-7 items-center justify-center p-0 text-violet-600 transition-all hover:bg-violet-50 hover:text-violet-700 disabled:opacity-30"
-            tooltip={editorShortcutTooltip('发布最新版本', 'publish')}
+            statusDot={publishStatusDot}
+            tooltip={publishTooltip}
+            tooltipClassName="w-max max-w-[min(20rem,calc(100vw-1rem))] whitespace-pre-line break-words text-left leading-5"
           >
             <Rocket className="h-4 w-4" />
           </EditorToolButton>

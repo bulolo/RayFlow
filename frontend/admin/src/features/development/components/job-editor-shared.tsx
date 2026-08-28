@@ -8,7 +8,9 @@ interface EditorToolButtonProps {
   className: string;
   disabled?: boolean;
   onClick: () => void;
+  statusDot?: 'amber' | 'blue';
   tooltip: string;
+  tooltipClassName?: string;
 }
 
 export function EditorToolButton({
@@ -16,18 +18,26 @@ export function EditorToolButton({
   className,
   disabled = false,
   onClick,
+  statusDot,
   tooltip,
+  tooltipClassName,
 }: EditorToolButtonProps) {
   return (
-    <Tooltip content={tooltip}>
+    <Tooltip content={tooltip} tooltipClassName={tooltipClassName}>
       <Button
         onClick={() => onClick()}
         disabled={disabled}
         variant="ghost"
         size="sm"
-        className={className}
+        className={`${className}${statusDot ? ' relative' : ''}`}
         aria-label={tooltip}
       >
+        {statusDot ? (
+          <span
+            aria-hidden="true"
+            className={`absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full ring-2 ring-white ${statusDot === 'amber' ? 'bg-amber-500' : 'bg-blue-500'}`}
+          />
+        ) : null}
         {children}
       </Button>
     </Tooltip>

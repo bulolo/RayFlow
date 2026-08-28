@@ -25,6 +25,8 @@ import { jobTabIdsByIndex, otherJobTabIds } from '@/features/development/lib/job
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
 import { isActiveJobStatus } from '@/shared/domain/job-labels';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
+import { publishActionTooltip } from '@/features/development/components/job-ops-view-cells';
+import { EDITOR_SHORTCUTS } from '@/features/development/lib/editor-shortcuts';
 
 const editorSkeletonRows = Array.from({ length: 13 });
 const settingsSkeletonRows = Array.from({ length: 6 });
@@ -277,6 +279,28 @@ export function DevelopmentMainContent({
   const latestVersionLabel = latestPublishedVersionLabel(selectedJobVersions.data);
   const latestImageBuilding = latestVersionImageBuilding(selectedJobVersions.data);
   const k8sApplicationDraft = isK8sApplicationJob(draft);
+  const hasUnsavedChanges = Boolean(selectedJobId && dirtyJobIds.has(selectedJobId));
+  const publishDisabled = !selectedJob || saving || publishPending;
+  const publishDisabledReason = !selectedJob
+    ? '请先选择作业'
+    : publishPending
+      ? '正在发布版本'
+      : '正在保存草稿';
+  const publishTooltip = [
+    publishActionTooltip(selectedJob ?? {}, !publishDisabled, publishDisabledReason, { hasUnsavedChanges }),
+    `快捷键：${EDITOR_SHORTCUTS.publish.label}`,
+  ].join('\n');
+  const hasUnpublishedDraft = Boolean(
+    selectedJob && (hasUnsavedChanges || selectedJob.publishStatus !== 'PUBLISHED'),
+  );
+  const hasNewPublishedVersion = Boolean(
+    selectedJob
+    && isActiveJobStatus(selectedJob.status)
+    && selectedJob.publishStatus === 'PUBLISHED'
+    && selectedJob.latestVersionName
+    && selectedJob.currentRunningVersionName !== selectedJob.latestVersionName,
+  );
+  const publishStatusDot = hasUnpublishedDraft ? 'amber' : hasNewPublishedVersion ? 'blue' : undefined;
   const k8sApplicationRunnable = Boolean(selectedJob?.applicationImage) && !latestImageBuilding;
   const runDebugTooltip = k8sApplicationDraft
     ? 'K8s Application 草稿不能调试运行，请发布镜像后运行正式版本'
@@ -672,7 +696,9 @@ export function DevelopmentMainContent({
                   onValidate={onValidateSql}
                   onCancel={onCancel}
                   queryDisabled={!selectedJob || previewLoading || previewRunning}
-                  publishDisabled={!selectedJob || saving || publishPending}
+                  publishDisabled={publishDisabled}
+                  publishStatusDot={publishStatusDot}
+                  publishTooltip={publishTooltip}
                   runDisabled={runDebugDisabled}
                   runTooltip="运行草稿"
                   runVersionDisabled={runVersionDisabled}
@@ -706,7 +732,9 @@ export function DevelopmentMainContent({
                   runTooltip={runDebugTooltip}
                   runVersionDisabled={runVersionDisabled}
                   runVersionTooltip={runVersionTooltip}
-                  publishDisabled={!selectedJob || saving || publishPending}
+                  publishDisabled={publishDisabled}
+                  publishStatusDot={publishStatusDot}
+                  publishTooltip={publishTooltip}
                   saveDisabled={!selectedJob || saveDisabled}
                   cancelDisabled={cancelDisabled}
                   showRunDebug={!k8sApplicationDraft}
