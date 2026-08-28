@@ -1,5 +1,7 @@
 package com.rayflow.server.service;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.mapper.FlinkJobVersionMapper;
@@ -10,6 +12,8 @@ import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobVersion;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.enums.PublishStatus;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -21,6 +25,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class SchedulerWorkflowDefinitionServiceTest {
+
+    @BeforeAll
+    static void initTableInfo() {
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, FlinkJob.class);
+        TableInfoHelper.initTableInfo(assistant, SchedulerWorkflowNode.class);
+    }
 
     @Test
     void runnableCheckAllowsOutdatedJobWhenLatestVersionExists() {
@@ -48,6 +59,20 @@ class SchedulerWorkflowDefinitionServiceTest {
     }
 
     @Test
+    void publishableCheckAllowsDisabledJobWithoutPublishedVersion() {
+        FlinkJob job = job(PublishStatus.UNPUBLISHED.value(), "standalone");
+        FlinkJobMapper jobMapper = jobMapper(job);
+        FlinkJobVersionMapper versionMapper = mock(FlinkJobVersionMapper.class);
+        SchedulerWorkflowNodeMapper nodeMapper = mock(SchedulerWorkflowNodeMapper.class);
+        SchedulerWorkflowDefinitionService service = service(jobMapper, versionMapper, nodeMapper);
+
+        when(nodeMapper.selectList(any())).thenReturn(List.of(node(false)));
+        when(versionMapper.selectLatestSummaries(2L, List.of(20L))).thenReturn(List.of());
+
+        assertDoesNotThrow(() -> service.assertPublishableCurrentDefinition(10L, 2L));
+    }
+
+    @Test
     void runnableCheckBlocksK8sApplicationWhenImageIsNotPublished() {
         FlinkJob job = job(PublishStatus.PUBLISHED.value(), "k8s-application");
         FlinkJobMapper jobMapper = jobMapper(job);
@@ -61,13 +86,20 @@ class SchedulerWorkflowDefinitionServiceTest {
     }
 
     private static SchedulerWorkflowDefinitionService service(FlinkJobMapper jobMapper, FlinkJobVersionMapper versionMapper) {
+        return service(jobMapper, versionMapper, mock(SchedulerWorkflowNodeMapper.class));
+    }
+
+    private static SchedulerWorkflowDefinitionService service(
+            FlinkJobMapper jobMapper,
+            FlinkJobVersionMapper versionMapper,
+            SchedulerWorkflowNodeMapper nodeMapper) {
         FlinkJobService flinkJobService = mock(FlinkJobService.class);
         return new SchedulerWorkflowDefinitionService(
                 mock(TenantAccessService.class),
                 flinkJobService,
                 jobMapper,
                 versionMapper,
-                mock(SchedulerWorkflowNodeMapper.class),
+                nodeMapper,
                 mock(SchedulerWorkflowEdgeMapper.class),
                 mock(SchedulerWorkflowVariableMapper.class),
                 mock(SchedulerDefinitionValidator.class));
@@ -80,10 +112,14 @@ class SchedulerWorkflowDefinitionServiceTest {
     }
 
     private static SchedulerWorkflowNode node() {
+        return node(true);
+    }
+
+    private static SchedulerWorkflowNode node(boolean executionEnabled) {
         SchedulerWorkflowNode node = new SchedulerWorkflowNode();
         node.setNodeKey("dwm_order");
         node.setFlinkJobId(20L);
-        node.setExecutionEnabled(true);
+        node.setExecutionEnabled(executionEnabled);
         return node;
     }
 
