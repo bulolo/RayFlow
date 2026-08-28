@@ -124,7 +124,9 @@ public class FlinkJobTransferService {
             }
             if (definition.getMainJar() != null && resolveResource(definition.getMainJar(), resources) == null) {
                 errors.add("未找到主 JAR 资源: " + resourceLabel(definition.getMainJar()));
-            } else if (definition.getMainJar() == null && StringUtils.hasText(definition.getJarUri())) {
+            } else if ("JAR".equalsIgnoreCase(definition.getJobType())
+                    && definition.getMainJar() == null
+                    && StringUtils.hasText(definition.getJarUri())) {
                 warnings.add("主 JAR 使用原始 URI，导入后不会自动切换到当前环境资源: " + definition.getJarUri());
             }
             if (definition.getAlertChannel() != null
@@ -204,8 +206,9 @@ public class FlinkJobTransferService {
                 .map(id -> findById(resources, id, FlinkJarResource::getId, "依赖资源不存在"))
                 .map(FlinkJobTransferService::toResourceReference)
                 .toList();
+        boolean jarJob = "JAR".equalsIgnoreCase(job.getJobType());
         FlinkJobExportDocument.ResourceReference mainJar = null;
-        if (StringUtils.hasText(job.getJarUri())) {
+        if (jarJob && StringUtils.hasText(job.getJarUri())) {
             mainJar = resources.stream()
                     .filter(resource -> ResourceStatus.ACTIVE.value().equals(resource.getStatus()))
                     .filter(resource -> FlinkJarLoadTarget.from(resource.getLoadTarget()) == FlinkJarLoadTarget.USER_LIB)
@@ -243,7 +246,7 @@ public class FlinkJobTransferService {
                 .taskManagerMemory(job.getTaskManagerMemory())
                 .taskManagerCpu(job.getTaskManagerCpu())
                 .taskSlots(job.getTaskSlots())
-                .jarUri(mainJar == null ? job.getJarUri() : null)
+                .jarUri(jarJob && mainJar == null ? job.getJarUri() : null)
                 .mainJar(mainJar)
                 .description(job.getDescription())
                 .jobTags(job.getJobTags())
@@ -283,7 +286,9 @@ public class FlinkJobTransferService {
         job.setTaskManagerCpu(definition.getTaskManagerCpu());
         job.setTaskSlots(definition.getTaskSlots());
         FlinkJarResource mainJar = resolveResource(definition.getMainJar(), resources);
-        job.setJarUri(mainJar == null ? definition.getJarUri() : mainJar.getStorageUri());
+        job.setJarUri("SQL".equalsIgnoreCase(definition.getJobType())
+                ? null
+                : mainJar == null ? definition.getJarUri() : mainJar.getStorageUri());
         job.setDescription(definition.getDescription());
         job.setJobTags(definition.getJobTags());
         job.setDocUrl(definition.getDocUrl());

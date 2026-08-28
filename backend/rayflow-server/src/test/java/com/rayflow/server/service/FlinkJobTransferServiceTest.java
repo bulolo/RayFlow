@@ -61,7 +61,11 @@ class FlinkJobTransferServiceTest {
                 "USER_LIB",
                 "s3://test-bucket/orders-job-1.2.3.jar");
         FlinkJob jarJob = job(1L, "orders", "JAR", sourceMainJar.getStorageUri());
-        FlinkJob sqlJob = job(2L, "events", "SQL", null);
+        FlinkJob sqlJob = job(
+                2L,
+                "events",
+                "SQL",
+                "local:///opt/flink/usrlib/rayflow-flink-sql-runner.jar");
 
         when(flinkJobService.listDefinitionsRequired(List.of(1L))).thenReturn(List.of(jarJob));
         when(flinkJobService.listDefinitionsRequired(List.of(1L, 2L, 1L))).thenReturn(List.of(jarJob, sqlJob));
@@ -87,7 +91,8 @@ class FlinkJobTransferServiceTest {
                 .doesNotContain("savepoint")
                 .doesNotContain("createdAt")
                 .doesNotContain("updatedAt")
-                .doesNotContain("executionLog");
+                .doesNotContain("executionLog")
+                .doesNotContain("rayflow-flink-sql-runner.jar");
 
         FlinkJobExportDocument.JobDefinition exportedJar = batch.getJobs().get(0);
         assertThat(exportedJar.getJarUri()).isNull();
@@ -97,6 +102,38 @@ class FlinkJobTransferServiceTest {
             assertThat(reference.getChecksum()).isEqualTo("sha256-orders");
             assertThat(reference.getLoadTarget()).isEqualTo("USER_LIB");
         });
+        assertThat(batch.getJobs().get(1).getJarUri()).isNull();
+        assertThat(batch.getJobs().get(1).getMainJar()).isNull();
+    }
+
+    @Test
+    void sqlRunnerUriIsPlatformRuntimeDetailRatherThanPortableJobDefinition() {
+        FlinkJobExportDocument.JobDefinition definition = sqlDefinition("orders", "prod");
+        definition.setJarUri("local:///opt/flink/usrlib/rayflow-flink-sql-runner.jar");
+        FlinkJobExportDocument document = FlinkJobExportDocument.builder()
+                .schemaVersion(FlinkJobTransferService.SCHEMA_VERSION)
+                .kind(FlinkJobTransferService.DOCUMENT_KIND)
+                .jobs(List.of(definition))
+                .build();
+        FlinkCluster targetCluster = cluster(17L, "prod");
+        when(flinkClusterService.listCurrentTenantClusters()).thenReturn(List.of(targetCluster));
+        when(flinkJarResourceService.listCurrentTenantResources()).thenReturn(List.of());
+        when(notificationChannelService.listCurrentTenantChannelEntities()).thenReturn(List.of());
+
+        FlinkJobImportValidationResponse validation = service.validateImport(document);
+        FlinkJob imported = ReflectionTestUtils.invokeMethod(
+                service,
+                "fromImportDefinition",
+                definition,
+                targetCluster,
+                List.of(),
+                List.of());
+
+        assertThat(validation.isValid()).isTrue();
+        assertThat(validation.getItems().get(0).getWarnings())
+                .noneMatch(message -> message.contains("原始 URI"));
+        assertThat(imported).isNotNull();
+        assertThat(imported.getJarUri()).isNull();
     }
 
     @Test
