@@ -238,8 +238,17 @@ public class FlinkJobVersionService {
 
         FlinkJobVersion latest = latestVersion(job.getId(), job.getTenantId());
         if (latest != null && latest.getId().equals(version.getId()) && PublishStatus.PUBLISHED.value().equalsIgnoreCase(job.getPublishStatus())) {
-            applyK8sPublishedImage(job, imageUri);
-            flinkJobMapper.updateById(job);
+            var update = new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<FlinkJob>()
+                    .eq(FlinkJob::getId, job.getId())
+                    .eq(FlinkJob::getTenantId, job.getTenantId())
+                    .eq(FlinkJob::getPublishStatus, PublishStatus.PUBLISHED.value())
+                    .set(FlinkJob::getApplicationImage, snapshot.getApplicationImage());
+            if ("SQL".equalsIgnoreCase(snapshot.getJobType())) {
+                update.set(FlinkJob::getJarUri, snapshot.getJarUri())
+                        .set(FlinkJob::getMainClass, snapshot.getMainClass())
+                        .set(FlinkJob::getArgs, snapshot.getArgs());
+            }
+            flinkJobMapper.update(null, update);
         }
         log.info("K8s application image published: jobId={}, versionId={}, image={}", job.getId(), version.getId(), imageUri);
     }
@@ -468,7 +477,6 @@ public class FlinkJobVersionService {
 
     static boolean samePublishDefinition(FlinkJob current, FlinkJob snapshot) {
         return Objects.equals(current.getJobName(), snapshot.getJobName())
-                && Objects.equals(current.getJobGroup(), snapshot.getJobGroup())
                 && Objects.equals(current.getJobType(), snapshot.getJobType())
                 && Objects.equals(current.getRuntimeMode(), snapshot.getRuntimeMode())
                 && Objects.equals(current.getSubmitType(), snapshot.getSubmitType())
@@ -488,9 +496,6 @@ public class FlinkJobVersionService {
                 && Objects.equals(current.getTaskSlots(), snapshot.getTaskSlots())
                 && Objects.equals(current.getApplicationImage(), snapshot.getApplicationImage())
                 && Objects.equals(current.getJarUri(), snapshot.getJarUri())
-                && Objects.equals(current.getDependencyRefs(), snapshot.getDependencyRefs())
-                && Objects.equals(current.getDescription(), snapshot.getDescription())
-                && Objects.equals(current.getJobTags(), snapshot.getJobTags())
-                && Objects.equals(current.getDocUrl(), snapshot.getDocUrl());
+                && Objects.equals(current.getDependencyRefs(), snapshot.getDependencyRefs());
     }
 }

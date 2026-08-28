@@ -14,6 +14,7 @@ import {
   normalizeGroupPath,
 } from '@/features/development/lib/job-groups';
 import { getErrorMessage } from '@/lib/error-message';
+import { isActiveJobStatus } from '@/shared/domain/job-labels';
 import type { ExtendedFlinkJob } from '@/types/extended';
 
 type UpdateJobGroupInput = {
@@ -515,8 +516,8 @@ export function useDevelopmentJobGroups({
     if (!jobContextMenu) return;
     const { job } = jobContextMenu;
     setJobContextMenu(null);
-    if (job.status === 'RUNNING') {
-      toast.error('运行中的作业请先停止后再删除');
+    if (isActiveJobStatus(job.status)) {
+      toast.error('提交或运行中的作业请先停止后再删除');
       return;
     }
     void onDeleteJob(job);

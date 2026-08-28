@@ -179,6 +179,7 @@ export function JobOpsView({
   );
   const selectableIdSet = useMemo(() => new Set(selectableIds), [selectableIds]);
   const allCurrentPageSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedJobIdSet.has(id));
+  const selectedActiveJobs = useMemo(() => selectedJobs.filter((job) => isActiveJobStatus(job.status)), [selectedJobs]);
   const selectedRunningJobs = useMemo(() => selectedJobs.filter((job) => job.status === 'RUNNING'), [selectedJobs]);
   const selectedPublishTargetJobs = useMemo(
     () => selectedJobs.filter((job) => job.id),
@@ -186,7 +187,7 @@ export function JobOpsView({
   );
   const selectedRunnableJobs = useMemo(
     () => selectedJobs.filter((job) => (
-      job.status !== 'RUNNING'
+      !isActiveJobStatus(job.status)
       && job.publishStatus === 'PUBLISHED'
       && (!isK8sApplicationJob(job) || (!isLatestK8sImageBuilding(job) && Boolean(job.applicationImage)))
     )),
@@ -304,26 +305,26 @@ export function JobOpsView({
               {jobs.map((job) => {
                 const jobId = job.id;
                 const isRunningJob = job.status === 'RUNNING';
+                const isSubmittingJob = job.status === 'SUBMITTING';
+                const isActiveJob = isActiveJobStatus(job.status);
                 const isSelected = jobId === selectedJobId;
                 const isOperating = jobId ? Boolean(operatingJobIds[jobId]) : false;
                 const currentOperation = jobId ? operatingJobIds[jobId] : undefined;
                 const isK8sApplication = isK8sApplicationJob(job);
                 const isK8sImageBuilding = isLatestK8sImageBuilding(job);
                 const hasRunnablePublishedVersion = job.publishStatus === 'PUBLISHED' && (!isK8sApplication || (!isK8sImageBuilding && Boolean(job.applicationImage)));
-                const canPublish = !loading && !isRunningJob && !isOperating && !isK8sImageBuilding;
-                const canRun = !loading && !isRunningJob && !isOperating && hasRunnablePublishedVersion;
-                const canStop = !loading && isRunningJob && !isOperating;
+                const canPublish = !loading && !isOperating && !isK8sImageBuilding;
+                const canRun = !loading && !isActiveJob && !isOperating && hasRunnablePublishedVersion;
+                const canStop = !loading && isActiveJob && !isOperating;
                 const canSavepoint = !loading && isRunningJob && !isOperating;
                 const canEdit = !isOperating;
-                const canDelete = !loading && !isRunningJob && !isOperating;
+                const canDelete = !loading && !isActiveJob && !isOperating;
                 const actionMenuOpen = Boolean(jobId && actionMenuJobId === jobId);
-                const publishDisabledReason = isRunningJob
-                  ? '作业正在运行'
-                  : isK8sImageBuilding
+                const publishDisabledReason = isK8sImageBuilding
                     ? '镜像构建中'
                     : '当前正在处理其他操作';
-                const runDisabledReason = isRunningJob
-                  ? '作业正在运行'
+                const runDisabledReason = isActiveJob
+                  ? isSubmittingJob ? '作业正在提交' : '作业正在运行'
                   : job.publishStatus !== 'PUBLISHED'
                     ? '请先发布版本'
                     : isK8sImageBuilding
@@ -554,7 +555,7 @@ export function JobOpsView({
                             )}
                           </Button>
                         </Tooltip>
-                        <Tooltip content={actionTooltip('停止', canStop, isRunningJob ? '当前正在处理其他操作' : '作业未运行')}>
+                        <Tooltip content={actionTooltip('停止', canStop, isActiveJob ? '当前正在处理其他操作' : '作业未运行')}>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -652,9 +653,9 @@ export function JobOpsView({
                                 {currentOperation === 'recover' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                                 恢复运行实例
                               </button></Tooltip>
-                              <Tooltip asChild content={!isRunningJob ? '作业未运行，不需要强制停止' : isOperating ? '当前正在处理其他操作' : '远端 Flink 任务已不存在时，仅清理 RayFlow 本地运行状态'}><button
+                              <Tooltip asChild content={!isActiveJob ? '作业未运行，不需要强制停止' : isOperating ? '当前正在处理其他操作' : '远端 Flink 任务已不存在时，仅清理 RayFlow 本地运行状态'}><button
                                 type="button"
-                                disabled={!isRunningJob || isOperating}
+                                disabled={!isActiveJob || isOperating}
                                 onClick={() => {
                                   setActionMenuJobId(null);
                                   onForceCancel(job);
@@ -664,7 +665,7 @@ export function JobOpsView({
                                 {currentOperation === 'cancel' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AlertTriangle className="h-3.5 w-3.5" />}
                                 强制停止
                               </button></Tooltip>
-                              <Tooltip asChild content={!canDelete ? (isRunningJob ? '作业正在运行，不能删除' : '当前正在处理其他操作') : undefined}><button
+                              <Tooltip asChild content={!canDelete ? (isActiveJob ? '作业正在提交或运行，不能删除' : '当前正在处理其他操作') : undefined}><button
                                 type="button"
                                 disabled={!canDelete}
                                 onClick={() => {
@@ -753,7 +754,7 @@ export function JobOpsView({
               size="sm"
               variant="ghost"
               className="h-8 px-2.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700 disabled:text-slate-300"
-              disabled={loading || !selectedRunningJobs.length}
+              disabled={loading || !selectedActiveJobs.length}
               onClick={() => onBatchCancel(selectedJobs)}
             >
               <Square className="h-3.5 w-3.5" />

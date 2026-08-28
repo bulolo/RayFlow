@@ -328,10 +328,11 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     }
 
     private FlinkJobExecution resolveExecutionForDiagnostics(FlinkJob job, Long executionId, Long tenantId) {
-        if (executionId == null) {
+        Long resolvedExecutionId = executionId != null ? executionId : job.getCurrentExecutionId();
+        if (resolvedExecutionId == null) {
             return null;
         }
-        FlinkJobExecution execution = flinkJobExecutionService.getRuntimeReferenceById(executionId);
+        FlinkJobExecution execution = flinkJobExecutionService.getRuntimeReferenceById(resolvedExecutionId);
         if (execution == null
                 || !job.getId().equals(execution.getJobId())
                 || !tenantId.equals(execution.getTenantId())) {
@@ -341,16 +342,7 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     }
 
     private Long resolveExecutionClusterId(FlinkJobExecution execution, Long fallbackClusterId) {
-        if (execution == null || !StringUtils.hasText(execution.getSubmitPayload())) {
-            return fallbackClusterId;
-        }
-        try {
-            long clusterId = objectMapper.readTree(execution.getSubmitPayload()).path("clusterId").asLong(0);
-            return clusterId > 0 ? clusterId : fallbackClusterId;
-        } catch (Exception e) {
-            log.warn("Failed to read clusterId from execution payload, executionId={}: {}", execution.getId(), e.getMessage());
-            return fallbackClusterId;
-        }
+        return flinkJobExecutionService.resolveRuntimeClusterId(execution, fallbackClusterId);
     }
 
     private String resolveK8sDeploymentName(FlinkJob job, Long executionId) {
@@ -406,11 +398,11 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
     @Transactional
     public void deleteJob(Long id) {
         FlinkJob job = getRequired(id);
-        if (FlinkJobStatus.RUNNING.value().equals(job.getStatus())) {
+        if (FlinkJobStatus.isActive(job.getStatus())) {
             job = syncJobStatus(job);
         }
-        if (FlinkJobStatus.RUNNING.value().equals(job.getStatus())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业正在运行中，请先取消后再删除");
+        if (FlinkJobStatus.isActive(job.getStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "作业正在提交或运行中，请先取消后再删除");
         }
         assertNotReferencedByScheduler(job);
         cleanupK8sResources(job);
@@ -489,15 +481,10 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
         }
     }
 
+    @Transactional
     public void updateJob(Long id, FlinkJob nextJob) {
-        FlinkJob existing = getRequired(id);
-        if (FlinkJobStatus.RUNNING.value().equals(existing.getStatus())) {
-            existing = syncJobStatus(existing);
-        }
-        if (FlinkJobDefinitionPolicy.isStartBlockedStatus(existing.getStatus())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
-                    "作业当前状态为 " + existing.getStatus() + "，请先取消现有运行实例后再修改定义");
-        }
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        FlinkJob existing = getRequiredForTenantForUpdate(id, tenantId);
         nextJob.setId(existing.getId());
         nextJob.setTenantId(existing.getTenantId());
         nextJob.setCreatedBy(existing.getCreatedBy());
@@ -526,13 +513,28 @@ public class FlinkJobService extends ServiceImpl<FlinkJobMapper, FlinkJob> {
                 .update();
     }
 
+    @Transactional
     public void renameJob(Long id, String jobName) {
-        FlinkJob job = getRequired(id);
+        FlinkJob job = getRequiredForTenantForUpdate(id, tenantAccessService.requireCurrentTenantId());
+        job.setJobName(jobName.trim());
+        String publishStatus = flinkJobVersionService.resolvePublishStatusAfterUpdate(job, job);
         lambdaUpdate()
                 .eq(FlinkJob::getId, job.getId())
                 .eq(FlinkJob::getTenantId, job.getTenantId())
-                .set(FlinkJob::getJobName, jobName.trim())
+                .set(FlinkJob::getJobName, job.getJobName())
+                .set(FlinkJob::getPublishStatus, publishStatus)
                 .update();
+    }
+
+    private FlinkJob getRequiredForTenantForUpdate(Long id, Long tenantId) {
+        FlinkJob job = baseMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
+                .eq(FlinkJob::getId, id)
+                .eq(FlinkJob::getTenantId, tenantId)
+                .last("LIMIT 1 FOR UPDATE"));
+        if (job == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        return job;
     }
 
     @Transactional

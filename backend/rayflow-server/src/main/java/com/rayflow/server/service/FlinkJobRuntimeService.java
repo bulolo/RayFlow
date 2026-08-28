@@ -145,7 +145,10 @@ public class FlinkJobRuntimeService {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         Long operatorId = tenantAccessService.requireCurrentUser().getId();
         FlinkJob job = getRequiredForTenantForUpdate(id, tenantId);
-        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), tenantId);
+        FlinkJobExecution currentExecution = flinkJobExecutionService.getCurrentRuntimeReference(job);
+        Long runtimeClusterId = currentExecution == null ? job.getClusterId()
+                : flinkJobExecutionService.resolveRuntimeClusterId(currentExecution, job.getClusterId());
+        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(runtimeClusterId, tenantId);
         if (!FlinkK8sMode.isApplication(cluster)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前只支持恢复 Kubernetes Application 作业的运行实例");
         }
@@ -168,7 +171,8 @@ public class FlinkJobRuntimeService {
                     version == null ? null : version.getId(),
                     version == null ? null : version.getVersionName(),
                     tenantId,
-                    operatorId
+                    operatorId,
+                    cluster.getId()
             );
         }
         flinkJobExecutionService.markRunning(execution, deployment.runtimeJobId(), deployment.name());
@@ -196,18 +200,18 @@ public class FlinkJobRuntimeService {
             Map<String, String> variableOverrides,
             Long operatorId,
             String savepointPath) {
-        if (FlinkJobStatus.RUNNING.value().equals(job.getStatus())) {
+        if (FlinkJobStatus.isActive(job.getStatus())) {
             job = flinkJobStatusSyncService.syncJobStatusForTenant(job, tenantId);
         }
         if (FlinkJobStatus.isStartBlocked(job.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                     "作业当前状态为 " + job.getStatus() + "，请先取消现有运行实例后再启动");
         }
-        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), tenantId);
-        flinkClusterService.ensureSupportedFlink2Cluster(cluster);
         FlinkJob runtimeJob = version == null
                 ? runtimeSnapshotBuilder.copyJobForRuntime(job, variableOverrides)
                 : runtimeSnapshotBuilder.copyJobForRuntime(flinkJobVersionService.readSnapshot(version, job), variableOverrides);
+        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(runtimeJob.getClusterId(), tenantId);
+        flinkClusterService.ensureSupportedFlink2Cluster(cluster);
         // Savepoint selection is an execution-time decision and must not mutate the
         // persisted job definition.
         runtimeJob.setSavepointPath(StringUtils.hasText(savepointPath) ? savepointPath.trim() : null);
@@ -225,7 +229,8 @@ public class FlinkJobRuntimeService {
                 version == null ? null : version.getId(),
                 version == null ? null : version.getVersionName(),
                 tenantId,
-                operatorId == null ? job.getCreatedBy() : operatorId
+                operatorId == null ? job.getCreatedBy() : operatorId,
+                cluster.getId()
         );
         runtimeJob.setCurrentExecutionId(execution.getId());
         job.setCurrentExecutionId(execution.getId());
@@ -340,9 +345,16 @@ public class FlinkJobRuntimeService {
     }
 
     private void cancelJob(FlinkJob job, Long tenantId, Long operatorId) {
-        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), tenantId);
-        boolean k8sApplication = FlinkK8sMode.isApplication(cluster) || FlinkK8sMode.isApplication(job);
-        String trackingId = k8sApplication ? job.getK8sDeploymentName() : job.getFlinkJobId();
+        FlinkJobExecution execution = flinkJobExecutionService.getCurrentRuntimeReference(job);
+        Long runtimeClusterId = execution == null ? job.getClusterId()
+                : flinkJobExecutionService.resolveRuntimeClusterId(execution, job.getClusterId());
+        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(runtimeClusterId, tenantId);
+        boolean k8sApplication = FlinkK8sMode.isApplication(cluster);
+        String flinkJobId = execution != null && StringUtils.hasText(execution.getFlinkJobId())
+                ? execution.getFlinkJobId() : job.getFlinkJobId();
+        String deploymentName = execution != null && StringUtils.hasText(execution.getK8sDeploymentName())
+                ? execution.getK8sDeploymentName() : job.getK8sDeploymentName();
+        String trackingId = k8sApplication ? deploymentName : flinkJobId;
         if (!StringUtils.hasText(trackingId)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(),
                     k8sApplication ? "FlinkDeployment 名称为空，无法取消 K8s 作业" : "Flink Job ID 为空，无法取消运行作业");
@@ -363,8 +375,8 @@ public class FlinkJobRuntimeService {
         }
 
         String previousStatus = job.getStatus();
-        String canceledFlinkJobId = job.getFlinkJobId();
-        String canceledDeploymentName = job.getK8sDeploymentName();
+        String canceledFlinkJobId = flinkJobId;
+        String canceledDeploymentName = deploymentName;
         job.setStatus(FlinkJobStatus.CANCELED.value());
         job.setFlinkJobId(null);
         job.setK8sDeploymentName(null);
@@ -450,16 +462,12 @@ public class FlinkJobRuntimeService {
         if (job == null || job.getId() == null) {
             return;
         }
-        if (!clearCurrentFlinkJobId) {
-            flinkJobMapper.updateById(job);
-            return;
-        }
         LambdaUpdateWrapper<FlinkJob> update = new LambdaUpdateWrapper<FlinkJob>()
                 .eq(FlinkJob::getId, job.getId())
                 .set(FlinkJob::getStatus, job.getStatus())
                 .set(FlinkJob::getCurrentExecutionId, job.getCurrentExecutionId())
-                .set(FlinkJob::getFlinkJobId, null)
-                .set(FlinkJob::getK8sDeploymentName, null);
+                .set(FlinkJob::getFlinkJobId, clearCurrentFlinkJobId ? null : job.getFlinkJobId())
+                .set(FlinkJob::getK8sDeploymentName, clearCurrentFlinkJobId ? null : job.getK8sDeploymentName());
         flinkJobMapper.update(null, update);
     }
 
@@ -467,19 +475,7 @@ public class FlinkJobRuntimeService {
         if (execution == null) {
             return fallbackClusterId;
         }
-        if (execution.getRuntimeClusterId() != null) {
-            return execution.getRuntimeClusterId();
-        }
-        if (!StringUtils.hasText(execution.getSubmitPayload())) {
-            return fallbackClusterId;
-        }
-        try {
-            long clusterId = objectMapper.readTree(execution.getSubmitPayload()).path("clusterId").asLong(0);
-            return clusterId > 0 ? clusterId : fallbackClusterId;
-        } catch (Exception e) {
-            log.warn("Failed to read clusterId from execution payload, executionId={}: {}", execution.getId(), e.getMessage());
-            return fallbackClusterId;
-        }
+        return flinkJobExecutionService.resolveRuntimeClusterId(execution, fallbackClusterId);
     }
 
 }

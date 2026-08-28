@@ -53,4 +53,30 @@ class FlinkJobVersionServiceTest {
 
         assertTrue(FlinkJobVersionService.samePublishDefinition(current, snapshot));
     }
+
+    @Test
+    void treatsDocumentationAndOrganizationFieldsAsMetadata() {
+        FlinkJob current = new FlinkJob();
+        current.setJobGroup("production");
+        current.setDescription("new description");
+        current.setJobTags("critical,streaming");
+        current.setDocUrl("https://docs.example.com/jobs/orders");
+        FlinkJob snapshot = new FlinkJob();
+        snapshot.setJobGroup("development");
+        snapshot.setDescription("old description");
+        snapshot.setJobTags("streaming");
+        snapshot.setDocUrl(null);
+
+        assertTrue(FlinkJobVersionService.samePublishDefinition(current, snapshot));
+    }
+
+    @Test
+    void treatsJobNameAsPublishedRuntimeDefinition() {
+        FlinkJob current = new FlinkJob();
+        current.setJobName("orders-v2");
+        FlinkJob snapshot = new FlinkJob();
+        snapshot.setJobName("orders");
+
+        assertFalse(FlinkJobVersionService.samePublishDefinition(current, snapshot));
+    }
 }

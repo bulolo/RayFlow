@@ -39,10 +39,15 @@ public class FlinkJobStatusSyncService {
             return syncJobStatusForTenant(job, job.getTenantId());
         }
         FlinkJob currentJob = flinkJobMapper.selectById(job.getId());
-        if (currentJob == null || currentJob.getClusterId() == null) {
-            return currentJob == null ? job : currentJob;
+        if (currentJob == null) {
+            return job;
         }
-        FlinkCluster cluster = flinkClusterService.getRequired(currentJob.getClusterId());
+        FlinkJobExecution execution = flinkJobExecutionService.getCurrentRuntimeReference(currentJob);
+        Long clusterId = execution == null ? currentJob.getClusterId()
+                : flinkJobExecutionService.resolveRuntimeClusterId(execution, currentJob.getClusterId());
+        if (clusterId == null) return currentJob;
+        applyExecutionTracking(currentJob, execution);
+        FlinkCluster cluster = flinkClusterService.getRequired(clusterId);
         return syncJobStatus(currentJob, cluster);
     }
 
@@ -53,26 +58,36 @@ public class FlinkJobStatusSyncService {
         FlinkJob currentJob = flinkJobMapper.selectOne(new LambdaQueryWrapper<FlinkJob>()
                 .eq(FlinkJob::getId, job.getId())
                 .eq(FlinkJob::getTenantId, tenantId));
-        if (currentJob == null || currentJob.getClusterId() == null) {
-            return currentJob == null ? job : currentJob;
+        if (currentJob == null) {
+            return job;
         }
-        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(currentJob.getClusterId(), tenantId);
+        FlinkJobExecution execution = flinkJobExecutionService.getCurrentRuntimeReference(currentJob);
+        Long clusterId = execution == null ? currentJob.getClusterId()
+                : flinkJobExecutionService.resolveRuntimeClusterId(execution, currentJob.getClusterId());
+        if (clusterId == null) return currentJob;
+        applyExecutionTracking(currentJob, execution);
+        FlinkCluster cluster = flinkClusterService.getRequiredForTenant(clusterId, tenantId);
         return syncJobStatus(currentJob, cluster);
     }
 
     public List<FlinkJobExecution> syncActiveExecutions(FlinkJob job, List<FlinkJobExecution> executions, int retention) {
-        if (executions == null || executions.isEmpty() || job.getClusterId() == null) {
-            return executions;
-        }
-        FlinkCluster cluster;
-        try {
-            cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), job.getTenantId());
-        } catch (Exception e) {
-            log.warn("Failed to resolve Flink cluster for job executions sync, jobId={}: {}", job.getId(), e.getMessage());
+        if (executions == null || executions.isEmpty()) {
             return executions;
         }
         boolean changed = false;
         for (FlinkJobExecution execution : executions) {
+            FlinkCluster cluster;
+            try {
+                FlinkJobExecution runtimeReference = execution.getRuntimeClusterId() == null
+                        ? flinkJobExecutionService.getRuntimeReferenceById(execution.getId()) : execution;
+                Long clusterId = runtimeReference == null ? job.getClusterId()
+                        : flinkJobExecutionService.resolveRuntimeClusterId(runtimeReference, job.getClusterId());
+                if (clusterId == null) continue;
+                cluster = flinkClusterService.getRequiredForTenant(clusterId, job.getTenantId());
+            } catch (Exception e) {
+                log.warn("Failed to resolve Flink cluster for execution, executionId={}: {}", execution.getId(), e.getMessage());
+                continue;
+            }
             String trackingId = FlinkK8sMode.isApplication(cluster) ? execution.getK8sDeploymentName() : execution.getFlinkJobId();
             if (!FlinkJobStatus.isActive(execution.getStatus()) || !StringUtils.hasText(trackingId)) {
                 continue;
@@ -100,6 +115,12 @@ public class FlinkJobStatusSyncService {
             }
         }
         return changed ? flinkJobExecutionService.listSummaryByJob(job.getId(), job.getTenantId(), retention) : executions;
+    }
+
+    private static void applyExecutionTracking(FlinkJob job, FlinkJobExecution execution) {
+        if (execution == null) return;
+        if (StringUtils.hasText(execution.getFlinkJobId())) job.setFlinkJobId(execution.getFlinkJobId());
+        if (StringUtils.hasText(execution.getK8sDeploymentName())) job.setK8sDeploymentName(execution.getK8sDeploymentName());
     }
 
     private FlinkJob syncJobStatus(FlinkJob job, FlinkCluster cluster) {

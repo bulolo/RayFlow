@@ -144,6 +144,31 @@ class FlinkJobAlertServiceTest {
     }
 
     @Test
+    void usesAlertSettingsFromDraftExecutionSnapshot() {
+        FlinkJob job = job();
+        job.setCurrentExecutionId(31L);
+        job.setAlertChannelId(null);
+
+        FlinkJobExecution execution = new FlinkJobExecution();
+        execution.setId(31L);
+        when(flinkJobExecutionService.getSummaryById(31L)).thenReturn(execution);
+        FlinkJobExecution runtimeReference = new FlinkJobExecution();
+        runtimeReference.setId(31L);
+        runtimeReference.setSubmitPayload("{\"jobName\":\"orders-debug\",\"alertChannelId\":12,\"alertRule\":\"FAILED\"}");
+        when(flinkJobExecutionService.getRuntimeReferenceById(31L)).thenReturn(runtimeReference);
+
+        service.notifyStatusChange(job, "RUNNING", "FAILED", "flink-1");
+
+        verify(notificationChannelService).sendAlert(
+                eq(12L),
+                contains("运行失败告警"),
+                contains("作业名称: orders-debug"),
+                eq("FLINK_JOB"),
+                eq(99L),
+                eq("orders-debug"));
+    }
+
+    @Test
     void fallsBackToCurrentAlertSettingsWhenOldVersionSnapshotHasNoAlertFields() throws Exception {
         FlinkJob job = job();
         job.setCurrentExecutionId(31L);

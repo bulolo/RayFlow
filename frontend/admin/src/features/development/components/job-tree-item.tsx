@@ -92,6 +92,14 @@ export function JobTreeItem({
 }
 
 function getJobStatusMeta(status?: string) {
+  if (status === 'SUBMITTING') {
+    return {
+      label: '提交中',
+      dotClass: 'bg-amber-500',
+      activeDotClass: 'bg-white',
+    };
+  }
+
   if (status === 'RUNNING') {
     return {
       label: '运行中',

@@ -21,6 +21,7 @@ import { getSqlRuntimeModeWarning } from '@/features/development/lib/job-command
 import { getErrorMessage } from '@/lib/error-message';
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
+import { isActiveJobStatus } from '@/shared/domain/job-labels';
 
 type MutationWithId = {
   mutateAsync: (input: { id: number }) => Promise<unknown>;
@@ -240,7 +241,9 @@ export function useDevelopmentJobActions({
     try {
       await updateJob.mutateAsync({ id: selectedJob.id, data: toWritableJobRequest(draft) });
       await jobsRefetch();
-      toast.success(`作业「${draft.jobName}」已保存`);
+      toast.success(selectedJob.status === 'RUNNING' || selectedJob.status === 'SUBMITTING'
+        ? `作业「${draft.jobName}」草稿已保存，当前运行实例不受影响`
+        : `作业「${draft.jobName}」已保存`);
       return true;
     } catch (error) {
       toast.error(getErrorMessage(error, '保存作业失败'));
@@ -527,10 +530,10 @@ export function useDevelopmentJobActions({
   }
 
   function handleBatchCancelJobs(rows: ExtendedFlinkJob[]) {
-    const runningRows = rows.filter((job) => job.id && job.status === 'RUNNING');
-    if (!runningRows.length) return;
+    const activeRows = rows.filter((job) => job.id && isActiveJobStatus(job.status));
+    if (!activeRows.length) return;
     setStopWithSavepoint(false);
-    setStopJobs(runningRows);
+    setStopJobs(activeRows);
   }
 
   function openBatchSavepoint(rows: ExtendedFlinkJob[]) {

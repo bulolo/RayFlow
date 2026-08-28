@@ -50,9 +50,7 @@ public class FlinkUiProxyService {
         tenantAccessService.requireTenantAccess(job.getTenantId());
 
         FlinkJobExecution execution = currentExecution(job);
-        Long clusterId = execution != null && execution.getRuntimeClusterId() != null
-                ? execution.getRuntimeClusterId()
-                : job.getClusterId();
+        Long clusterId = executionService.resolveRuntimeClusterId(execution, job.getClusterId());
         if (clusterId == null) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前作业没有可访问的 Flink UI");
         }
@@ -142,11 +140,9 @@ public class FlinkUiProxyService {
     }
 
     private FlinkJobExecution currentExecution(FlinkJob job) {
-        if (job.getCurrentExecutionId() != null) {
-            FlinkJobExecution execution = executionService.getSummaryById(job.getCurrentExecutionId());
-            if (execution != null && job.getId().equals(execution.getJobId())) {
-                return execution;
-            }
+        FlinkJobExecution execution = executionService.getCurrentRuntimeReference(job);
+        if (execution != null) {
+            return execution;
         }
         return executionService.listSummaryByJob(job.getId(), job.getTenantId(), 1).stream().findFirst().orElse(null);
     }

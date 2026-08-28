@@ -2,8 +2,10 @@ package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.mapper.FlinkJobExecutionMapper;
+import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobExecution;
 import com.rayflow.server.model.enums.CleanupStatus;
 import com.rayflow.server.model.enums.FlinkExecutionStatus;
@@ -16,6 +18,7 @@ import com.rayflow.server.util.SensitiveLogSanitizer;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Slf4j
 @Service
@@ -25,14 +28,22 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
     private static final int EXECUTION_DETAIL_TEXT_LIMIT = 200_000;
 
     private final RayflowFlinkProperties flinkProperties;
+    private final ObjectMapper objectMapper;
 
-    public FlinkJobExecution createSubmitting(Long jobId, Long versionId, String versionName, Long tenantId, Long createdBy) {
+    public FlinkJobExecution createSubmitting(
+            Long jobId,
+            Long versionId,
+            String versionName,
+            Long tenantId,
+            Long createdBy,
+            Long runtimeClusterId) {
         FlinkJobExecution execution = new FlinkJobExecution();
         execution.setJobId(jobId);
         execution.setVersionId(versionId);
         execution.setVersionName(versionName);
         execution.setTenantId(tenantId);
         execution.setCreatedBy(createdBy);
+        execution.setRuntimeClusterId(runtimeClusterId);
         execution.setStatus(FlinkExecutionStatus.SUBMITTING.value());
         execution.setStartTime(LocalDateTime.now());
         this.save(execution);
@@ -304,11 +315,45 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
                         FlinkJobExecution::getId,
                         FlinkJobExecution::getJobId,
                         FlinkJobExecution::getTenantId,
+                        FlinkJobExecution::getFlinkJobId,
                         FlinkJobExecution::getK8sDeploymentName,
                         FlinkJobExecution::getRuntimeClusterId,
                         FlinkJobExecution::getSubmitPayload)
                 .eq(FlinkJobExecution::getId, executionId)
                 .last("LIMIT 1"));
+    }
+
+    public FlinkJobExecution getCurrentRuntimeReference(FlinkJob job) {
+        if (job == null || job.getCurrentExecutionId() == null) {
+            return null;
+        }
+        FlinkJobExecution execution = getRuntimeReferenceById(job.getCurrentExecutionId());
+        if (execution == null
+                || !Objects.equals(job.getId(), execution.getJobId())
+                || !Objects.equals(job.getTenantId(), execution.getTenantId())) {
+            return null;
+        }
+        return execution;
+    }
+
+    public Long resolveRuntimeClusterId(FlinkJobExecution execution, Long fallbackClusterId) {
+        if (execution == null) {
+            return fallbackClusterId;
+        }
+        if (execution.getRuntimeClusterId() != null) {
+            return execution.getRuntimeClusterId();
+        }
+        if (!StringUtils.hasText(execution.getSubmitPayload())) {
+            return fallbackClusterId;
+        }
+        try {
+            long clusterId = objectMapper.readTree(execution.getSubmitPayload()).path("clusterId").asLong(0);
+            return clusterId > 0 ? clusterId : fallbackClusterId;
+        } catch (Exception e) {
+            log.warn("Failed to read runtime cluster from execution payload, executionId={}: {}",
+                    execution.getId(), e.getMessage());
+            return fallbackClusterId;
+        }
     }
 
     public List<FlinkJobExecution> listPrunableByJob(Long jobId, Long tenantId, int retention) {

@@ -41,6 +41,8 @@ public class FlinkJobRuntimeSnapshotBuilder {
         payload.put("jobType", job.getJobType());
         payload.put("runtimeMode", job.getRuntimeMode());
         payload.put("executionMode", job.getExecutionMode());
+        payload.put("alertChannelId", job.getAlertChannelId());
+        payload.put("alertRule", job.getAlertRule());
         payload.put("clusterId", job.getClusterId());
         payload.put("clusterName", cluster.getClusterName());
         payload.put("clusterAddress", cluster.getAddress());

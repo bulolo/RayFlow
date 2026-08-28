@@ -23,6 +23,7 @@ import type { ExtendedFlinkJob } from '@/types/extended';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
 import { jobTabIdsByIndex, otherJobTabIds } from '@/features/development/lib/job-tabs';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
+import { isActiveJobStatus } from '@/shared/domain/job-labels';
 import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/use-development-ops-state';
 
 const editorSkeletonRows = Array.from({ length: 13 });
@@ -280,14 +281,14 @@ export function DevelopmentMainContent({
   const runDebugTooltip = k8sApplicationDraft
     ? 'K8s Application 草稿不能调试运行，请发布镜像后运行正式版本'
     : '保存并调试运行草稿';
-  const runDebugDisabled = !selectedJob || saving || selectedJob.status === 'RUNNING' || k8sApplicationDraft;
+  const runDebugDisabled = !selectedJob || saving || isActiveJobStatus(selectedJob.status) || k8sApplicationDraft;
   const runVersionDisabled = !selectedJob
     || saving
-    || selectedJob.status === 'RUNNING'
+    || isActiveJobStatus(selectedJob.status)
     || selectedJob.publishStatus !== 'PUBLISHED'
     || (k8sApplicationDraft && !k8sApplicationRunnable);
-  const runVersionTooltip = selectedJob?.status === 'RUNNING'
-    ? '作业正在运行'
+  const runVersionTooltip = isActiveJobStatus(selectedJob?.status)
+    ? selectedJob?.status === 'SUBMITTING' ? '作业正在提交' : '作业正在运行'
     : selectedJob?.publishStatus !== 'PUBLISHED'
       ? '请先发布版本'
       : k8sApplicationDraft && latestImageBuilding

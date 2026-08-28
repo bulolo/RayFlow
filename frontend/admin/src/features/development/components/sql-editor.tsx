@@ -16,6 +16,7 @@ import { buildSqlDiagnostics, type SqlValidationDiagnostic } from '@/features/de
 import { EditorToolButton, getJobStatusMeta } from '@/features/development/components/job-editor-shared';
 import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
 import { useDevelopmentEditorShortcuts } from '@/features/development/hooks/use-development-editor-shortcuts';
+import { isActiveJobStatus } from '@/shared/domain/job-labels';
 
 const SQL_KEYWORDS = [
   'SELECT',
@@ -174,8 +175,8 @@ export function SqlEditor({
     validate: { run: onValidate, disabled: validateDisabled },
     preview: { run: onQuery, disabled: queryDisabled },
     publish: { run: onPublish, disabled: publishDisabled },
-    run: { run: onRun, disabled: runDisabled || status === 'RUNNING' },
-    stop: { run: onCancel, disabled: cancelDisabled || status !== 'RUNNING' },
+    run: { run: onRun, disabled: runDisabled || isActiveJobStatus(status) },
+    stop: { run: onCancel, disabled: cancelDisabled || !isActiveJobStatus(status) },
   });
 
   const editorExtensions = useMemo(
@@ -272,7 +273,7 @@ export function SqlEditor({
             )}
             {statusMeta ? (
               <span className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[9px] font-bold ${statusMeta.badgeClass}`}>
-                <span className={`h-1.5 w-1.5 rounded-full ${status === 'RUNNING' ? 'animate-pulse' : ''} ${statusMeta.dotClass}`} />
+                <span className={`h-1.5 w-1.5 rounded-full ${isActiveJobStatus(status) ? 'animate-pulse' : ''} ${statusMeta.dotClass}`} />
                 {statusMeta.label}
               </span>
             ) : null}
@@ -341,7 +342,7 @@ export function SqlEditor({
               <Play className="h-4 w-4" />
             </EditorToolButton>
           ) : null}
-          {status === 'RUNNING' ? (
+          {isActiveJobStatus(status) ? (
             <EditorToolButton
               onClick={onCancel}
               disabled={cancelDisabled}

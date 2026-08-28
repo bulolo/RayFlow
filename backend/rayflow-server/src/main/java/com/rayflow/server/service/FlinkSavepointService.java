@@ -7,6 +7,7 @@ import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.mapper.FlinkSavepointMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.FlinkJobExecution;
 import com.rayflow.server.model.entity.FlinkSavepoint;
 import com.rayflow.server.model.response.flink.FlinkCheckpointResponse;
 import com.rayflow.server.model.response.flink.FlinkSavepointRecordResponse;
@@ -60,7 +61,7 @@ public class FlinkSavepointService {
         if (pendingCount != null && pendingCount > 0) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前作业已有正在执行的 Savepoint，请等待完成后重试");
         }
-        FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
+        FlinkCluster cluster = resolveRuntimeCluster(job);
         Map<String, Object> response;
         if (FlinkK8sMode.isApplication(cluster)) {
             targetDirectory = null;
@@ -101,7 +102,7 @@ public class FlinkSavepointService {
 
     public List<FlinkSavepointRecordResponse> listByJob(Long jobId) {
         FlinkJob job = flinkJobService.getRequired(jobId);
-        FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
+        FlinkCluster cluster = resolveRuntimeCluster(job);
         if (FlinkK8sMode.isApplication(cluster)) {
             syncLatestK8sSavepoint(job, cluster);
         } else {
@@ -132,8 +133,8 @@ public class FlinkSavepointService {
         for (Long jobId : jobIds) {
             try {
                 FlinkJob job = flinkJobService.getById(jobId);
-                if (job == null || job.getClusterId() == null || job.getTenantId() == null) continue;
-                FlinkCluster cluster = flinkClusterService.getRequiredForTenant(job.getClusterId(), job.getTenantId());
+                if (job == null || job.getTenantId() == null) continue;
+                FlinkCluster cluster = resolveRuntimeCluster(job);
                 if (FlinkK8sMode.isApplication(cluster)) syncLatestK8sSavepoint(job, cluster);
                 else syncStandaloneSavepoints(job, cluster);
             } catch (Exception e) {
@@ -248,7 +249,7 @@ public class FlinkSavepointService {
 
     public FlinkCheckpointResponse getCheckpoints(Long jobId) {
         FlinkJob job = flinkJobService.getRequired(jobId);
-        FlinkCluster cluster = flinkClusterService.getRequired(job.getClusterId());
+        FlinkCluster cluster = resolveRuntimeCluster(job);
         if (FlinkK8sMode.isApplication(cluster)) {
             return getK8sCheckpoints(job, cluster);
         }
@@ -298,6 +299,24 @@ public class FlinkSavepointService {
             response.setHistory(List.copyOf(history.subList(0, retention)));
         }
         return response;
+    }
+
+    private FlinkCluster resolveRuntimeCluster(FlinkJob job) {
+        FlinkJobExecution execution = flinkJobExecutionService.getCurrentRuntimeReference(job);
+        if (execution != null) {
+            if (execution.getFlinkJobId() != null && !execution.getFlinkJobId().isBlank()) {
+                job.setFlinkJobId(execution.getFlinkJobId());
+            }
+            if (execution.getK8sDeploymentName() != null && !execution.getK8sDeploymentName().isBlank()) {
+                job.setK8sDeploymentName(execution.getK8sDeploymentName());
+            }
+        }
+        Long clusterId = execution == null ? job.getClusterId()
+                : flinkJobExecutionService.resolveRuntimeClusterId(execution, job.getClusterId());
+        if (clusterId == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前执行没有可用的 Flink 运行时");
+        }
+        return flinkClusterService.getRequiredForTenant(clusterId, job.getTenantId());
     }
 
 

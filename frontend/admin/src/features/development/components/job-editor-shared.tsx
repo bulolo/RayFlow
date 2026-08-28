@@ -37,6 +37,14 @@ export function EditorToolButton({
 export function getJobStatusMeta(status?: string) {
   if (!status || status === 'CREATED') return null;
 
+  if (status === 'SUBMITTING') {
+    return {
+      label: '提交中',
+      dotClass: 'bg-amber-500',
+      badgeClass: 'border-amber-200/60 bg-amber-50 text-amber-700',
+    };
+  }
+
   if (status === 'RUNNING') {
     return {
       label: '运行中',

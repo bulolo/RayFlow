@@ -11,6 +11,7 @@ import { jobArgsPlaceholder } from '@/features/development/lib/job-command-previ
 import { editorShortcutTooltip } from '@/features/development/lib/editor-shortcuts';
 import { useDevelopmentEditorShortcuts } from '@/features/development/hooks/use-development-editor-shortcuts';
 import { isFlinkJobMainJarUsage } from '@/shared/domain/flink-jar-usage';
+import { isActiveJobStatus } from '@/shared/domain/job-labels';
 
 interface JarConfigPanelProps {
   cancelDisabled: boolean;
@@ -87,8 +88,8 @@ export function JarConfigPanel({
   useDevelopmentEditorShortcuts({
     save: { run: onSave, disabled: saveDisabled },
     publish: { run: onPublish, disabled: publishDisabled },
-    run: { run: onRun, disabled: runDisabled || status === 'RUNNING' },
-    stop: { run: onCancel, disabled: cancelDisabled || status !== 'RUNNING' },
+    run: { run: onRun, disabled: runDisabled || isActiveJobStatus(status) },
+    stop: { run: onCancel, disabled: cancelDisabled || !isActiveJobStatus(status) },
   });
 
   return (
@@ -111,7 +112,7 @@ export function JarConfigPanel({
           ) : null}
           {statusMeta ? (
             <span className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[9px] font-bold ${statusMeta.badgeClass}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${status === 'RUNNING' ? 'animate-pulse' : ''} ${statusMeta.dotClass}`} />
+                <span className={`h-1.5 w-1.5 rounded-full ${isActiveJobStatus(status) ? 'animate-pulse' : ''} ${statusMeta.dotClass}`} />
               {statusMeta.label}
             </span>
           ) : null}
@@ -165,7 +166,7 @@ export function JarConfigPanel({
               <Play className="h-4 w-4" />
             </EditorToolButton>
           ) : null}
-          {status === 'RUNNING' ? (
+          {isActiveJobStatus(status) ? (
             <EditorToolButton
               onClick={onCancel}
               disabled={cancelDisabled}

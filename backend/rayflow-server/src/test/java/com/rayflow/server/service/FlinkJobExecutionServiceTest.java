@@ -55,7 +55,7 @@ class FlinkJobExecutionServiceTest {
         FlinkJobExecutionMapper mapper = mock(FlinkJobExecutionMapper.class);
         when(mapper.selectSyncStateById(10L)).thenReturn(execution);
         when(mapper.updateById(any(FlinkJobExecution.class))).thenReturn(1);
-        FlinkJobExecutionService service = new FlinkJobExecutionService(flinkProperties());
+        FlinkJobExecutionService service = new FlinkJobExecutionService(flinkProperties(), new com.fasterxml.jackson.databind.ObjectMapper());
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
 
         service.syncK8sStatus(10L, "RUNNING", "latest error", 3L, "{\"jobState\":\"RUNNING\"}");
@@ -70,11 +70,26 @@ class FlinkJobExecutionServiceTest {
         assertNull(updated.getEndTime());
     }
 
+    @Test
+    void resolvesRuntimeClusterFromExecutionInsteadOfCurrentDraft() {
+        FlinkJobExecutionService service = new FlinkJobExecutionService(
+                flinkProperties(), new com.fasterxml.jackson.databind.ObjectMapper());
+        FlinkJobExecution persistedRuntime = new FlinkJobExecution();
+        persistedRuntime.setRuntimeClusterId(7L);
+
+        assertEquals(7L, service.resolveRuntimeClusterId(persistedRuntime, 9L));
+
+        FlinkJobExecution legacyRuntime = new FlinkJobExecution();
+        legacyRuntime.setId(12L);
+        legacyRuntime.setSubmitPayload("{\"clusterId\":8}");
+        assertEquals(8L, service.resolveRuntimeClusterId(legacyRuntime, 9L));
+    }
+
     private static FlinkJobExecutionService service(FlinkJobExecution execution) {
         FlinkJobExecutionMapper mapper = mock(FlinkJobExecutionMapper.class);
         when(mapper.selectSyncStateById(execution.getId())).thenReturn(execution);
         when(mapper.updateById(any(FlinkJobExecution.class))).thenReturn(1);
-        FlinkJobExecutionService service = new FlinkJobExecutionService(flinkProperties());
+        FlinkJobExecutionService service = new FlinkJobExecutionService(flinkProperties(), new com.fasterxml.jackson.databind.ObjectMapper());
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
         return service;
     }

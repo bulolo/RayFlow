@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.server.config.properties.RayflowFlinkProperties;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.FlinkJobExecution;
+import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.enums.FlinkJobStatus;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
@@ -96,6 +98,44 @@ class FlinkJobRuntimeServiceTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Wrapper<FlinkJob>> wrapperCaptor = ArgumentCaptor.forClass(Wrapper.class);
         verify(flinkJobMapper).update(isNull(), wrapperCaptor.capture());
+    }
+
+    @Test
+    void cancelUsesRunningExecutionClusterAfterDraftRuntimeChanges() {
+        User user = new User();
+        user.setId(7L);
+        FlinkJob job = new FlinkJob();
+        job.setId(8L);
+        job.setTenantId(2L);
+        job.setStatus(FlinkJobStatus.RUNNING.value());
+        job.setClusterId(99L);
+        job.setCurrentExecutionId(19L);
+        job.setFlinkJobId("runtime-flink-id");
+        job.setK8sDeploymentName("runtime-deployment");
+        FlinkJobExecution execution = new FlinkJobExecution();
+        execution.setId(19L);
+        execution.setJobId(8L);
+        execution.setTenantId(2L);
+        execution.setRuntimeClusterId(3L);
+        execution.setFlinkJobId("runtime-flink-id");
+        execution.setK8sDeploymentName("runtime-deployment");
+        FlinkCluster runtime = new FlinkCluster();
+        runtime.setId(3L);
+        runtime.setClusterType("kubernetes");
+        runtime.setDeploymentMode("application");
+
+        when(tenantAccessService.requireCurrentUser()).thenReturn(user);
+        when(tenantAccessService.requireCurrentTenantId()).thenReturn(2L);
+        when(flinkJobMapper.selectOne(any())).thenReturn(job);
+        when(flinkJobExecutionService.getCurrentRuntimeReference(job)).thenReturn(execution);
+        when(flinkJobExecutionService.resolveRuntimeClusterId(execution, 99L)).thenReturn(3L);
+        when(flinkClusterService.getRequiredForTenant(3L, 2L)).thenReturn(runtime);
+
+        service.cancelJob(8L);
+
+        verify(k8sOperatorApplicationSubmitter).cancel(runtime, "runtime-deployment");
+        verify(flinkJobExecutionService).syncCanceled(19L);
+        assertEquals(FlinkJobStatus.CANCELED.value(), job.getStatus());
     }
 
     @Test

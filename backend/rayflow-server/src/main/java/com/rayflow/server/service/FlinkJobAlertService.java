@@ -94,7 +94,7 @@ public class FlinkJobAlertService {
             return currentJob;
         }
         if (execution.getVersionId() == null) {
-            return currentJob;
+            return resolveDraftExecutionAlertJob(currentJob, execution);
         }
         FlinkJobVersion version = flinkJobVersionMapper.selectOne(new LambdaQueryWrapper<FlinkJobVersion>()
                 .eq(FlinkJobVersion::getId, execution.getVersionId())
@@ -118,6 +118,31 @@ public class FlinkJobAlertService {
         } catch (Exception e) {
             log.warn("[FlinkJobAlertService] failed to read version alert snapshot: jobId={}, versionId={}, error={}",
                     currentJob.getId(), execution.getVersionId(), e.getMessage());
+            return currentJob;
+        }
+    }
+
+    private FlinkJob resolveDraftExecutionAlertJob(FlinkJob currentJob, FlinkJobExecution execution) {
+        FlinkJobExecution runtimeReference = flinkJobExecutionService.getRuntimeReferenceById(execution.getId());
+        if (runtimeReference == null || !StringUtils.hasText(runtimeReference.getSubmitPayload())) {
+            return currentJob;
+        }
+        try {
+            JsonNode payload = objectMapper.readTree(runtimeReference.getSubmitPayload());
+            FlinkJob alertJob = copyCurrentIdentity(currentJob);
+            if (payload.hasNonNull("jobName")) alertJob.setJobName(payload.path("jobName").asText());
+            if (payload.hasNonNull("clusterId")) alertJob.setClusterId(payload.path("clusterId").asLong());
+            if (payload.hasNonNull("submitter")) alertJob.setSubmitType(payload.path("submitter").asText());
+            if (payload.hasNonNull("executionMode")) alertJob.setExecutionMode(payload.path("executionMode").asText());
+            if (payload.has("alertChannelId")) {
+                alertJob.setAlertChannelId(payload.path("alertChannelId").isNull()
+                        ? null : payload.path("alertChannelId").asLong());
+            }
+            if (payload.hasNonNull("alertRule")) alertJob.setAlertRule(payload.path("alertRule").asText());
+            return alertJob;
+        } catch (Exception e) {
+            log.warn("[FlinkJobAlertService] failed to read draft execution alert snapshot: executionId={}, error={}",
+                    execution.getId(), e.getMessage());
             return currentJob;
         }
     }
