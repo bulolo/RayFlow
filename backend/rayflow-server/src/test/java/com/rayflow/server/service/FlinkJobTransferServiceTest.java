@@ -66,6 +66,8 @@ class FlinkJobTransferServiceTest {
                 "events",
                 "SQL",
                 "local:///opt/flink/usrlib/rayflow-flink-sql-runner.jar");
+        sqlJob.setMainClass("com.rayflow.flink.sqlrunner.RayFlowSqlRunner");
+        sqlJob.setArgs("--sql-file /opt/rayflow/jobs/job.sql --job-name-base64 ZXZlbnRz --parallelism 1 --custom value");
 
         when(flinkJobService.listDefinitionsRequired(List.of(1L))).thenReturn(List.of(jarJob));
         when(flinkJobService.listDefinitionsRequired(List.of(1L, 2L, 1L))).thenReturn(List.of(jarJob, sqlJob));
@@ -92,7 +94,9 @@ class FlinkJobTransferServiceTest {
                 .doesNotContain("createdAt")
                 .doesNotContain("updatedAt")
                 .doesNotContain("executionLog")
-                .doesNotContain("rayflow-flink-sql-runner.jar");
+                .doesNotContain("rayflow-flink-sql-runner.jar")
+                .doesNotContain("com.rayflow.flink.sqlrunner.RayFlowSqlRunner")
+                .doesNotContain("--sql-file");
 
         FlinkJobExportDocument.JobDefinition exportedJar = batch.getJobs().get(0);
         assertThat(exportedJar.getJarUri()).isNull();
@@ -104,12 +108,16 @@ class FlinkJobTransferServiceTest {
         });
         assertThat(batch.getJobs().get(1).getJarUri()).isNull();
         assertThat(batch.getJobs().get(1).getMainJar()).isNull();
+        assertThat(batch.getJobs().get(1).getMainClass()).isNull();
+        assertThat(batch.getJobs().get(1).getArgs()).isEqualTo("--custom value");
     }
 
     @Test
     void sqlRunnerUriIsPlatformRuntimeDetailRatherThanPortableJobDefinition() {
         FlinkJobExportDocument.JobDefinition definition = sqlDefinition("orders", "prod");
         definition.setJarUri("local:///opt/flink/usrlib/rayflow-flink-sql-runner.jar");
+        definition.setMainClass("com.rayflow.flink.sqlrunner.RayFlowSqlRunner");
+        definition.setArgs("--sql-file /opt/rayflow/jobs/job.sql --job-name-base64 b3JkZXJz --parallelism 1 --custom value");
         FlinkJobExportDocument document = FlinkJobExportDocument.builder()
                 .schemaVersion(FlinkJobTransferService.SCHEMA_VERSION)
                 .kind(FlinkJobTransferService.DOCUMENT_KIND)
@@ -134,6 +142,8 @@ class FlinkJobTransferServiceTest {
                 .noneMatch(message -> message.contains("原始 URI"));
         assertThat(imported).isNotNull();
         assertThat(imported.getJarUri()).isNull();
+        assertThat(imported.getMainClass()).isNull();
+        assertThat(imported.getArgs()).isEqualTo("--custom value");
     }
 
     @Test

@@ -207,6 +207,7 @@ public class FlinkJobTransferService {
                 .map(FlinkJobTransferService::toResourceReference)
                 .toList();
         boolean jarJob = "JAR".equalsIgnoreCase(job.getJobType());
+        boolean sqlJob = "SQL".equalsIgnoreCase(job.getJobType());
         FlinkJobExportDocument.ResourceReference mainJar = null;
         if (jarJob && StringUtils.hasText(job.getJarUri())) {
             mainJar = resources.stream()
@@ -237,8 +238,8 @@ public class FlinkJobTransferService {
                 .submitType(job.getSubmitType())
                 .executionMode(job.getExecutionMode())
                 .content(job.getContent())
-                .mainClass(job.getMainClass())
-                .args(job.getArgs())
+                .mainClass(sqlJob ? null : job.getMainClass())
+                .args(sqlJob ? FlinkJobVersionService.portableSqlArgs(job.getArgs()) : job.getArgs())
                 .flinkConfig(job.getFlinkConfig())
                 .parallelism(job.getParallelism())
                 .jobManagerMemory(job.getJobManagerMemory())
@@ -276,8 +277,9 @@ public class FlinkJobTransferService {
         job.setExecutionMode(definition.getExecutionMode());
         job.setClusterId(cluster.getId());
         job.setContent(definition.getContent());
-        job.setMainClass(definition.getMainClass());
-        job.setArgs(definition.getArgs());
+        boolean sqlJob = "SQL".equalsIgnoreCase(definition.getJobType());
+        job.setMainClass(sqlJob ? null : definition.getMainClass());
+        job.setArgs(sqlJob ? FlinkJobVersionService.portableSqlArgs(definition.getArgs()) : definition.getArgs());
         job.setFlinkConfig(definition.getFlinkConfig());
         job.setParallelism(definition.getParallelism());
         job.setJobManagerMemory(definition.getJobManagerMemory());
@@ -286,7 +288,7 @@ public class FlinkJobTransferService {
         job.setTaskManagerCpu(definition.getTaskManagerCpu());
         job.setTaskSlots(definition.getTaskSlots());
         FlinkJarResource mainJar = resolveResource(definition.getMainJar(), resources);
-        job.setJarUri("SQL".equalsIgnoreCase(definition.getJobType())
+        job.setJarUri(sqlJob
                 ? null
                 : mainJar == null ? definition.getJarUri() : mainJar.getStorageUri());
         job.setDescription(definition.getDescription());

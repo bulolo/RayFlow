@@ -353,10 +353,16 @@ public class FlinkJobVersionService {
                 + " --job-name-base64 " + jobNameBase64
                 + " --parallelism " + (job.getParallelism() == null ? 1 : job.getParallelism())
                 + " --runtime-mode " + ("BATCH".equalsIgnoreCase(job.getRuntimeMode()) ? "BATCH" : "STREAMING");
-        String customArgs = StringUtils.hasText(job.getArgs())
-                ? K8S_SQL_RUNNER_MANAGED_ARGS.matcher(job.getArgs()).replaceFirst("").trim()
-                : "";
+        String customArgs = portableSqlArgs(job.getArgs());
         return StringUtils.hasText(customArgs) ? args + " " + customArgs : args;
+    }
+
+    static String portableSqlArgs(String args) {
+        if (!StringUtils.hasText(args)) {
+            return null;
+        }
+        String portable = K8S_SQL_RUNNER_MANAGED_ARGS.matcher(args).replaceFirst("").trim();
+        return StringUtils.hasText(portable) ? portable : null;
     }
 
     private FlinkJob getRequired(Long id) {
