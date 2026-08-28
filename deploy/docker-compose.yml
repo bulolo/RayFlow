@@ -11,7 +11,7 @@ services:
     build:
       context: ..
       dockerfile: backend/Dockerfile.prod
-    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-backend:${RAYFLOW_IMAGE_TAG:-1.1.9}
+    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-backend:${RAYFLOW_IMAGE_TAG:-1.2.0}
     container_name: rayflow_backend
     env_file:
       - .env
@@ -57,7 +57,7 @@ services:
     build:
       context: ../worker
       dockerfile: Dockerfile
-    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-worker:${RAYFLOW_IMAGE_TAG:-1.1.9}
+    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-worker:${RAYFLOW_IMAGE_TAG:-1.2.0}
     container_name: rayflow_worker
     privileged: true
     environment:
@@ -90,7 +90,7 @@ services:
     build:
       context: ../frontend/admin
       dockerfile: Dockerfile.prod
-    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-admin:${RAYFLOW_IMAGE_TAG:-1.1.9}
+    image: ${RAYFLOW_IMAGE_REGISTRY:-ccr.ccs.tencentyun.com/rayflow}/rayflow-admin:${RAYFLOW_IMAGE_TAG:-1.2.0}
     container_name: rayflow_admin
     environment:
       CI: "true"
