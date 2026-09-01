@@ -13,10 +13,16 @@ export function HistoryVersionsModal({
   open: boolean;
   workflow: Workflow | null;
   versions: VersionSnapshot[];
-  onRollback: (snapshot: VersionSnapshot) => void;
+  onRollback: (snapshot: VersionSnapshot) => void | Promise<void>;
   onClose: () => void;
 }) {
   if (!open || !workflow) return null;
+  const hasRunningVersion = versions.some((snapshot) => snapshot.currentRunning);
+  const rollbackButtonLabel = (latest: boolean) => {
+    if (latest) return '当前版本';
+    if (hasRunningVersion) return '运行中不可回滚';
+    return '回滚此版本';
+  };
 
   return (
     <Modal
@@ -36,10 +42,11 @@ export function HistoryVersionsModal({
             <div className="py-8 text-center text-xs italic text-muted-foreground">暂无历史保存的版本快照记录</div>
           ) : (
             versions.map((snapshot, index) => (
-              <div key={index} className="flex items-center justify-between gap-4 rounded-lg border border-border-subtle bg-zinc-50/50 p-3 transition-all hover:bg-white">
+              <div key={snapshot.id} className="flex items-center justify-between gap-4 rounded-lg border border-border-subtle bg-zinc-50/50 p-3 transition-all hover:bg-white">
                 <div>
                   <div className="flex items-center gap-2">
                     <Badge tone="info" className="text-xs font-bold">{snapshot.version}</Badge>
+                    {index === 0 ? <Badge tone="neutral" className="text-xs font-bold">最新发布</Badge> : null}
                     {snapshot.currentRunning ? <Badge tone="success" className="text-xs font-bold">当前运行</Badge> : null}
                     <span className="text-xs font-semibold text-muted-foreground">{snapshot.time}</span>
                   </div>
@@ -48,8 +55,14 @@ export function HistoryVersionsModal({
                     发布人：{snapshot.creatorName ?? '-'} | 节点 {snapshot.nodes.length} 个 | 连线 {snapshot.edges.length} 条
                   </span>
                 </div>
-                <Button onClick={() => onRollback(snapshot)} variant="secondary" size="sm" className="shrink-0">
-                  回滚此版本
+                <Button
+                  onClick={() => void onRollback(snapshot)}
+                  variant="secondary"
+                  size="sm"
+                  className="shrink-0"
+                  disabled={index === 0 || hasRunningVersion}
+                >
+                  {rollbackButtonLabel(index === 0)}
                 </Button>
               </div>
             ))

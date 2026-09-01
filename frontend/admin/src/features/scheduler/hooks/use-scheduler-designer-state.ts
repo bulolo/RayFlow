@@ -4,7 +4,7 @@ import { useState, type RefObject } from 'react';
 import type { AtomicSchedulerJob } from '@/features/scheduler/api-adapters';
 import { formatSchedulerTime } from '@/features/scheduler/lib/runtime';
 import { WORKFLOW_ALERT_EVENTS } from '@/features/scheduler/types';
-import type { VersionSnapshot, Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
+import type { Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import { edgeStrategyLabel, nextEdgeStrategy, wouldCauseCycle } from '@/features/scheduler/utils';
 import type { SchedulerExecutionResponse } from '@/shared/api';
 
@@ -193,12 +193,6 @@ export function useSchedulerDesignerState({
     }
   };
 
-  const handleRollbackSnapshot = (snapshot: VersionSnapshot) => {
-    setDesignerNodes(snapshot.nodes.map((node) => ({ ...node, status: 'IDLE', duration: '-' })));
-    setDesignerEdges(snapshot.edges);
-    showToast(`成功回滚到历史版本: ${snapshot.version}`);
-  };
-
   return {
     connectingFromId,
     runConsoleOpen,
@@ -209,7 +203,6 @@ export function useSchedulerDesignerState({
     handleCanvasDrop,
     handleDragStartFromPool,
     handleNodeMouseDown,
-    handleRollbackSnapshot,
     handleStartRun,
     isRunning,
     nodeConfigModalOpen,

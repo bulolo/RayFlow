@@ -1,12 +1,11 @@
 'use client';
 
-import { Tooltip } from '@/components/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, ChevronDown, Clock, History, Play, RefreshCw, Rocket, Save, Terminal, X } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui';
+import { Button, ConfirmModal, Tooltip } from '@/components/ui';
 import { FloatingMenu } from '@/components/ui/floating-menu';
 import {
   getListSchedulerWorkflowsQueryKey,
@@ -33,7 +32,7 @@ import { useSchedulerExecutionLogsState } from '@/features/scheduler/hooks/use-s
 import { useSchedulerExecutionPolling } from '@/features/scheduler/hooks/use-scheduler-execution-polling';
 import { useSchedulerVersionState } from '@/features/scheduler/hooks/use-scheduler-version-state';
 import { useSchedulerWorkflowState } from '@/features/scheduler/hooks/use-scheduler-workflow-state';
-import type { Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
+import type { VersionSnapshot, Workflow, WorkflowEdge, WorkflowNode } from '@/features/scheduler/types';
 import { formatBackendUtcDuration } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error-message';
 import type { SchedulerRunRequest } from '@/shared/api';
@@ -45,7 +44,9 @@ const MODE_PARAM = 'mode';
 const WORKFLOW_ID_PARAM = 'workflowId';
 const RUN_MODE_DRAFT: SchedulerRunRequest['mode'] = 'DRAFT';
 const RUN_MODE_PUBLISHED: SchedulerRunRequest['mode'] = 'PUBLISHED';
-const UNSAVED_DRAFT_MESSAGE = '当前编排有未保存改动，确定要离开吗？';
+type PendingDesignerNavigation =
+  | { mode: 'workflows' }
+  | { mode: 'designer'; workflowId: number };
 
 export function SchedulerWorkspace() {
   const pathname = usePathname();
@@ -76,6 +77,8 @@ export function SchedulerWorkspace() {
 
   const [viewMode, setViewMode] = useState<'workflows' | 'designer'>('workflows');
   const [selectedWorkflow, setSelectedWorkflow] = useState<Workflow | null>(null);
+  const [pendingDesignerNavigation, setPendingDesignerNavigation] = useState<PendingDesignerNavigation | null>(null);
+  const [pendingRollbackSnapshot, setPendingRollbackSnapshot] = useState<VersionSnapshot | null>(null);
   const [runningWorkflowId, setRunningWorkflowId] = useState<number | null>(null);
   const [runningExecutionId, setRunningExecutionId] = useState<number | null>(null);
   const [runMenuOpen, setRunMenuOpen] = useState(false);
@@ -103,7 +106,6 @@ export function SchedulerWorkspace() {
     handleCanvasDrop,
     handleDragStartFromPool,
     handleNodeMouseDown,
-    handleRollbackSnapshot,
     handleStartRun,
     isRunning,
     nodeConfigModalOpen,
@@ -228,6 +230,7 @@ export function SchedulerWorkspace() {
   });
   const {
     handleConfirmSaveVersion,
+    handleRollbackVersion,
     handleSaveClick,
     historyModalOpen,
     saveRemarkModalOpen,
@@ -236,6 +239,7 @@ export function SchedulerWorkspace() {
     setVersionRemark,
     versionRemark,
     workflowVersions,
+    rollbackVersionId,
   } = useSchedulerVersionState({
     designerEdges,
     designerNodes,
@@ -280,15 +284,14 @@ export function SchedulerWorkspace() {
     setRunLogs([]);
   }, [cancelExecutionPolling, setConnectingFromId, setDesignerEdges, setDesignerNodes, setIsRunning, setRunConsoleOpen, setRunLogs]);
 
-  const confirmDiscardUnsavedDraft = useCallback(() => {
-    return !hasUnsavedDraftChanges || window.confirm(UNSAVED_DRAFT_MESSAGE);
-  }, [hasUnsavedDraftChanges]);
-
   const leaveDesigner = useCallback(() => {
-    if (!confirmDiscardUnsavedDraft()) return;
+    if (hasUnsavedDraftChanges) {
+      setPendingDesignerNavigation({ mode: 'workflows' });
+      return;
+    }
     replaceSchedulerUrl('workflows');
     resetDesignerState();
-  }, [confirmDiscardUnsavedDraft, replaceSchedulerUrl, resetDesignerState]);
+  }, [hasUnsavedDraftChanges, replaceSchedulerUrl, resetDesignerState]);
 
 
   const openWorkflowDesignerById = useCallback(async (workflowId: number, initialWorkflow?: Workflow, syncUrl = true) => {
@@ -413,7 +416,8 @@ export function SchedulerWorkspace() {
     if (!hasDesignerUrl) {
       loadingDesignerWorkflowIdRef.current = null;
       if (viewMode === 'designer') {
-        if (!confirmDiscardUnsavedDraft()) {
+        if (hasUnsavedDraftChanges) {
+          setPendingDesignerNavigation({ mode: 'workflows' });
           if (selectedWorkflow?.id) replaceSchedulerUrl('designer', selectedWorkflow.id);
           return;
         }
@@ -434,14 +438,15 @@ export function SchedulerWorkspace() {
       return;
     }
 
-    if (viewMode === 'designer' && selectedWorkflow?.id !== workflowIdFromUrl && !confirmDiscardUnsavedDraft()) {
+    if (viewMode === 'designer' && selectedWorkflow?.id !== workflowIdFromUrl && hasUnsavedDraftChanges) {
+      setPendingDesignerNavigation({ mode: 'designer', workflowId: workflowIdFromUrl });
       if (selectedWorkflow?.id) replaceSchedulerUrl('designer', selectedWorkflow.id);
       return;
     }
 
     void openWorkflowDesignerById(workflowIdFromUrl, undefined, false);
   }, [
-    confirmDiscardUnsavedDraft,
+    hasUnsavedDraftChanges,
     modeFromUrl,
     openWorkflowDesignerById,
     replaceSchedulerUrl,
@@ -881,13 +886,57 @@ export function SchedulerWorkspace() {
         workflow={selectedWorkflow}
         versions={selectedWorkflow ? workflowVersions[selectedWorkflow.id] ?? [] : []}
         onRollback={(snapshot) => {
-          handleRollbackSnapshot(snapshot);
-          if (selectedWorkflow) {
-            setSelectedWorkflow({ ...selectedWorkflow, variables: snapshot.variables });
-          }
+          setPendingRollbackSnapshot(snapshot);
           setHistoryModalOpen(false);
         }}
         onClose={() => setHistoryModalOpen(false)}
+      />
+
+      <ConfirmModal
+        confirmLabel="放弃修改"
+        description="当前工作流编排存在未保存修改。离开后这些修改不会保留。"
+        onClose={() => setPendingDesignerNavigation(null)}
+        onConfirm={async () => {
+          const destination = pendingDesignerNavigation;
+          if (!destination) return;
+          setPendingDesignerNavigation(null);
+          if (destination.mode === 'workflows') {
+            replaceSchedulerUrl('workflows');
+            resetDesignerState();
+            return;
+          }
+          await openWorkflowDesignerById(destination.workflowId);
+        }}
+        open={pendingDesignerNavigation !== null}
+        title="放弃未保存修改"
+        tone="danger"
+      />
+
+      <ConfirmModal
+        confirmLabel="确认回滚并发布"
+        description={pendingRollbackSnapshot ? (
+          <div className="space-y-2">
+            <p>确定回滚到历史版本「{pendingRollbackSnapshot.version}」吗？</p>
+            <p>系统会恢复该版本的工作流配置、节点、依赖和变量，并发布为一个新的最新版本。</p>
+          </div>
+        ) : null}
+        loading={rollbackVersionId !== null}
+        onClose={() => {
+          if (rollbackVersionId !== null) return;
+          setPendingRollbackSnapshot(null);
+          setHistoryModalOpen(true);
+        }}
+        onConfirm={async () => {
+          if (!selectedWorkflow || !pendingRollbackSnapshot) return;
+          const workflowId = selectedWorkflow.id;
+          const restored = await handleRollbackVersion(pendingRollbackSnapshot);
+          if (!restored) return;
+          setPendingRollbackSnapshot(null);
+          await openWorkflowDesignerById(workflowId, undefined, false);
+        }}
+        open={pendingRollbackSnapshot !== null}
+        title="回滚工作流版本"
+        tone="danger"
       />
 
       <SaveVersionModal

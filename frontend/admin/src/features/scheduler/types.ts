@@ -65,6 +65,7 @@ export interface WorkflowEdge {
 }
 
 export interface VersionSnapshot {
+  id: number;
   version: string;
   time: string;
   nodes: WorkflowNode[];

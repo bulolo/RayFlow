@@ -25,9 +25,6 @@ import com.rayflow.server.model.entity.SchedulerWorkflowVersion;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.request.scheduler.SchedulerDefinitionRequest;
-import com.rayflow.server.model.request.scheduler.SchedulerEdgeRequest;
-import com.rayflow.server.model.request.scheduler.SchedulerNodeRequest;
-import com.rayflow.server.model.request.scheduler.SchedulerVariableRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerEdgeResponse;
 import com.rayflow.server.model.response.scheduler.SchedulerExecutionResponse;
@@ -267,7 +264,7 @@ public class SchedulerWorkflowExecutionService {
         List<SchedulerWorkflowEdge> edges = safeEdges(snapshot).stream()
                 .map(edge -> toEdgeEntity(executionWorkflow, edge))
                 .toList();
-        SchedulerDefinitionRequest validationRequest = toDefinitionRequest(snapshot);
+        SchedulerDefinitionRequest validationRequest = definitionService.toDefinitionRequest(snapshot);
         SchedulerValidationResponse validation = definitionService.validateDefinition(validationRequest, workflow.getTenantId());
         if (!Boolean.TRUE.equals(validation.getValid()) || nodes.isEmpty()) {
             List<String> errors = new java.util.ArrayList<>(validation.getErrors());
@@ -675,43 +672,6 @@ public class SchedulerWorkflowExecutionService {
 
     private static boolean fieldPresent(JsonNode node, String fieldName) {
         return node != null && node.has(fieldName);
-    }
-
-    private SchedulerDefinitionRequest toDefinitionRequest(SchedulerDefinitionResponse snapshot) {
-        SchedulerDefinitionRequest request = new SchedulerDefinitionRequest();
-        request.setNodes(safeNodes(snapshot).stream().map(this::toNodeRequest).toList());
-        request.setEdges(safeEdges(snapshot).stream().map(this::toEdgeRequest).toList());
-        request.setVariables(safeVariables(snapshot).stream().map(this::toVariableRequest).toList());
-        return request;
-    }
-
-    private SchedulerNodeRequest toNodeRequest(SchedulerNodeResponse node) {
-        SchedulerNodeRequest request = new SchedulerNodeRequest();
-        request.setNodeKey(node.getNodeKey());
-        request.setFlinkJobId(node.getFlinkJobId());
-        request.setMaxRetries(node.getMaxRetries());
-        request.setRetryInterval(node.getRetryInterval());
-        request.setTimeoutMinutes(node.getTimeoutMinutes());
-        request.setOnTimeout(node.getOnTimeout());
-        request.setExecutionEnabled(node.getExecutionEnabled());
-        request.setPositionX(node.getPositionX());
-        request.setPositionY(node.getPositionY());
-        return request;
-    }
-
-    private SchedulerEdgeRequest toEdgeRequest(SchedulerEdgeResponse edge) {
-        SchedulerEdgeRequest request = new SchedulerEdgeRequest();
-        request.setFromNodeKey(edge.getFromNodeKey());
-        request.setToNodeKey(edge.getToNodeKey());
-        request.setStrategy(edge.getStrategy());
-        return request;
-    }
-
-    private SchedulerVariableRequest toVariableRequest(SchedulerVariableResponse variable) {
-        SchedulerVariableRequest request = new SchedulerVariableRequest();
-        request.setVariableKey(variable.getVariableKey());
-        request.setVariableValue(variable.getVariableValue());
-        return request;
     }
 
     private Map<String, String> toVariableMap(SchedulerDefinitionResponse snapshot) {

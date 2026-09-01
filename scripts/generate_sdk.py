@@ -104,6 +104,21 @@ def fix_duplicate_operation_ids(spec: dict[str, Any]) -> None:
         print(f"  ✅ 重复 operationId 修复完成 ({fixed} 个)")
 
 
+def stabilize_response_order(spec: dict[str, Any]) -> None:
+    """Keep Springdoc's unordered common error responses deterministic."""
+    common_errors = ("400", "404", "405", "500")
+    for path_item in (spec.get("paths") or {}).values():
+        for operation in path_item.values():
+            if not isinstance(operation, dict):
+                continue
+            responses = operation.get("responses")
+            if not isinstance(responses, dict):
+                continue
+            ordered = {code: responses[code] for code in common_errors if code in responses}
+            ordered.update((code, response) for code, response in responses.items() if code not in ordered)
+            operation["responses"] = ordered
+
+
 def write_openapi(spec: dict[str, Any]) -> None:
     SPEC_OUT.write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"  ✅ OpenAPI → {SPEC_OUT}")
@@ -149,6 +164,7 @@ def main() -> None:
     spec = fetch_openapi()
     unwrap_envelopes(spec)
     fix_duplicate_operation_ids(spec)
+    stabilize_response_order(spec)
     write_openapi(spec)
     if args.openapi_only:
         return

@@ -6,6 +6,7 @@ import {
   getListSchedulerWorkflowsQueryKey,
   useListSchedulerWorkflowVersions,
   usePublishSchedulerWorkflow,
+  useRollbackSchedulerWorkflowVersion,
 } from '@/shared/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { toVersionSnapshot } from '@/features/scheduler/api-adapters';
@@ -35,6 +36,7 @@ export function useSchedulerVersionState({
     query: { enabled: Boolean(selectedWorkflow?.id) },
   });
   const publishMutation = usePublishSchedulerWorkflow();
+  const rollbackMutation = useRollbackSchedulerWorkflowVersion();
 
   const workflowVersions: Record<number, VersionSnapshot[]> = selectedWorkflow?.id
     ? { [selectedWorkflow.id]: (versionsQuery.data ?? []).map(toVersionSnapshot) }
@@ -70,8 +72,32 @@ export function useSchedulerVersionState({
     }
   }
 
+  async function handleRollbackVersion(snapshot: VersionSnapshot) {
+    if (!selectedWorkflow || snapshot.id <= 0) return false;
+    try {
+      const version = await rollbackMutation.mutateAsync({
+        id: selectedWorkflow.id,
+        versionId: snapshot.id,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowVersionsQueryKey(selectedWorkflow.id) }),
+        queryClient.invalidateQueries({ queryKey: getListSchedulerWorkflowsQueryKey() }),
+      ]);
+      setSelectedWorkflow({
+        ...selectedWorkflow,
+        latestVersion: version.versionName ?? selectedWorkflow.latestVersion,
+      });
+      showToast(`已将 ${snapshot.version} 完整回滚并发布为 ${version.versionName ?? '新版本'}`);
+      return true;
+    } catch (error) {
+      showToast(getErrorMessage(error, `回滚版本 ${snapshot.version} 失败`));
+      return false;
+    }
+  }
+
   return {
     handleConfirmSaveVersion,
+    handleRollbackVersion,
     handleSaveClick,
     historyModalOpen,
     saveRemarkModalOpen,
@@ -80,5 +106,6 @@ export function useSchedulerVersionState({
     setVersionRemark,
     versionRemark,
     workflowVersions,
+    rollbackVersionId: rollbackMutation.isPending ? rollbackMutation.variables?.versionId ?? null : null,
   };
 }

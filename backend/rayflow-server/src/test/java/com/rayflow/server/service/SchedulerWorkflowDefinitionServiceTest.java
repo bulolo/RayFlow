@@ -12,6 +12,10 @@ import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobVersion;
 import com.rayflow.server.model.entity.SchedulerWorkflowNode;
 import com.rayflow.server.model.enums.PublishStatus;
+import com.rayflow.server.model.response.scheduler.SchedulerDefinitionResponse;
+import com.rayflow.server.model.response.scheduler.SchedulerEdgeResponse;
+import com.rayflow.server.model.response.scheduler.SchedulerNodeResponse;
+import com.rayflow.server.model.response.scheduler.SchedulerVariableResponse;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -19,6 +23,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -83,6 +89,48 @@ class SchedulerWorkflowDefinitionServiceTest {
                 .thenReturn(List.of(version("V2", PublishStatus.BUILDING.value(), null)));
 
         assertThrows(BusinessException.class, () -> service.assertRunnablePublishedJobs(List.of(node()), 2L));
+    }
+
+    @Test
+    void versionSnapshotConversionKeepsEveryExecutableDefinitionField() {
+        SchedulerWorkflowDefinitionService service = service(mock(FlinkJobMapper.class), mock(FlinkJobVersionMapper.class));
+        SchedulerDefinitionResponse snapshot = SchedulerDefinitionResponse.builder()
+                .nodes(List.of(SchedulerNodeResponse.builder()
+                        .nodeKey("node_a")
+                        .flinkJobId(20L)
+                        .maxRetries(3)
+                        .retryInterval(90)
+                        .timeoutMinutes(15)
+                        .onTimeout("KILL_AND_ALARM")
+                        .executionEnabled(false)
+                        .positionX(120)
+                        .positionY(80)
+                        .build()))
+                .edges(List.of(SchedulerEdgeResponse.builder()
+                        .fromNodeKey("node_a")
+                        .toNodeKey("node_b")
+                        .strategy("WAIT_ENDED")
+                        .build()))
+                .variables(List.of(SchedulerVariableResponse.builder()
+                        .variableKey("biz_date")
+                        .variableValue("2026-09-01")
+                        .build()))
+                .build();
+
+        var request = service.toDefinitionRequest(snapshot);
+
+        assertEquals("node_a", request.getNodes().get(0).getNodeKey());
+        assertEquals(20L, request.getNodes().get(0).getFlinkJobId());
+        assertEquals(3, request.getNodes().get(0).getMaxRetries());
+        assertEquals(90, request.getNodes().get(0).getRetryInterval());
+        assertEquals(15, request.getNodes().get(0).getTimeoutMinutes());
+        assertEquals("KILL_AND_ALARM", request.getNodes().get(0).getOnTimeout());
+        assertFalse(request.getNodes().get(0).getExecutionEnabled());
+        assertEquals(120, request.getNodes().get(0).getPositionX());
+        assertEquals(80, request.getNodes().get(0).getPositionY());
+        assertEquals("WAIT_ENDED", request.getEdges().get(0).getStrategy());
+        assertEquals("biz_date", request.getVariables().get(0).getVariableKey());
+        assertEquals("2026-09-01", request.getVariables().get(0).getVariableValue());
     }
 
     private static SchedulerWorkflowDefinitionService service(FlinkJobMapper jobMapper, FlinkJobVersionMapper versionMapper) {

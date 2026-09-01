@@ -135,6 +135,17 @@ public class SchedulerWorkflowDefinitionService {
         return definitionValidator.validate(request, tenantId);
     }
 
+    public SchedulerDefinitionRequest toDefinitionRequest(SchedulerDefinitionResponse snapshot) {
+        SchedulerDefinitionRequest request = new SchedulerDefinitionRequest();
+        request.setNodes(snapshot == null || snapshot.getNodes() == null
+                ? List.of() : snapshot.getNodes().stream().map(this::toNodeRequest).toList());
+        request.setEdges(snapshot == null || snapshot.getEdges() == null
+                ? List.of() : snapshot.getEdges().stream().map(this::toEdgeRequest).toList());
+        request.setVariables(snapshot == null || snapshot.getVariables() == null
+                ? List.of() : snapshot.getVariables().stream().map(this::toVariableRequest).toList());
+        return request;
+    }
+
     public void assertRunnablePublishedJobs(List<SchedulerWorkflowNode> nodes, Long tenantId) {
         assertPublishedJobs(nodes, tenantId, "运行工作流");
     }
@@ -299,6 +310,35 @@ public class SchedulerWorkflowDefinitionService {
     }
 
     private SchedulerVariableRequest toVariableRequest(SchedulerWorkflowVariable variable) {
+        SchedulerVariableRequest request = new SchedulerVariableRequest();
+        request.setVariableKey(variable.getVariableKey());
+        request.setVariableValue(variable.getVariableValue());
+        return request;
+    }
+
+    private SchedulerNodeRequest toNodeRequest(SchedulerNodeResponse node) {
+        SchedulerNodeRequest request = new SchedulerNodeRequest();
+        request.setNodeKey(node.getNodeKey());
+        request.setFlinkJobId(node.getFlinkJobId());
+        request.setMaxRetries(node.getMaxRetries());
+        request.setRetryInterval(node.getRetryInterval());
+        request.setTimeoutMinutes(node.getTimeoutMinutes());
+        request.setOnTimeout(node.getOnTimeout());
+        request.setExecutionEnabled(node.getExecutionEnabled());
+        request.setPositionX(node.getPositionX());
+        request.setPositionY(node.getPositionY());
+        return request;
+    }
+
+    private SchedulerEdgeRequest toEdgeRequest(SchedulerEdgeResponse edge) {
+        SchedulerEdgeRequest request = new SchedulerEdgeRequest();
+        request.setFromNodeKey(edge.getFromNodeKey());
+        request.setToNodeKey(edge.getToNodeKey());
+        request.setStrategy(edge.getStrategy());
+        return request;
+    }
+
+    private SchedulerVariableRequest toVariableRequest(SchedulerVariableResponse variable) {
         SchedulerVariableRequest request = new SchedulerVariableRequest();
         request.setVariableKey(variable.getVariableKey());
         request.setVariableValue(variable.getVariableValue());

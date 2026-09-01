@@ -5,8 +5,9 @@ import { Modal } from './modal';
 export interface ConfirmModalProps {
   confirmLabel?: string;
   description: React.ReactNode;
+  loading?: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
   open: boolean;
   title: string;
   tone?: 'default' | 'danger';
@@ -15,6 +16,7 @@ export interface ConfirmModalProps {
 export function ConfirmModal({
   confirmLabel = '确认',
   description,
+  loading = false,
   onClose,
   onConfirm,
   open,
@@ -31,6 +33,8 @@ export function ConfirmModal({
       }}
       title={title}
       submitLabel={confirmLabel}
+      submitLoading={loading}
+      closeDisabled={loading}
       submitClassName={tone === 'danger' ? 'border-rose-750 bg-rose-600 text-white hover:bg-rose-500 hover:text-white' : undefined}
       onSubmit={onConfirm}
       size="sm"

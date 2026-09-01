@@ -169,6 +169,7 @@ export function toDefinitionRequest(workflow: Workflow, nodes: WorkflowNode[], e
 export function toVersionSnapshot(version: SchedulerVersionResponse): VersionSnapshot {
   const snapshot = parseVersionSnapshot(version.snapshotJson);
   return {
+    id: version.id ?? 0,
     version: version.versionName ?? `V${version.versionNo ?? '-'}`,
     time: formatBackendUtcDateTime(version.createdAt),
     nodes: snapshot.nodes,

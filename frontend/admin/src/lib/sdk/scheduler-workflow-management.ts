@@ -74,6 +74,10 @@ import type {
   PublishSchedulerWorkflow404,
   PublishSchedulerWorkflow405,
   PublishSchedulerWorkflow500,
+  RollbackSchedulerWorkflowVersion400,
+  RollbackSchedulerWorkflowVersion404,
+  RollbackSchedulerWorkflowVersion405,
+  RollbackSchedulerWorkflowVersion500,
   RunSchedulerWorkflow400,
   RunSchedulerWorkflow404,
   RunSchedulerWorkflow405,
@@ -926,6 +930,78 @@ export const usePublishSchedulerWorkflow = <TError = PublishSchedulerWorkflow400
         TContext
       > => {
       return useMutation(getPublishSchedulerWorkflowMutationOptions(options), queryClient);
+    }
+    export const getRollbackSchedulerWorkflowVersionUrl = (id: number,
+    versionId: number,) => {
+
+
+
+
+  return `/api/scheduler/workflows/${id}/versions/${versionId}:rollback`
+}
+
+/**
+ * @summary 回滚调度工作流发布版本
+ */
+export const rollbackSchedulerWorkflowVersion = async (id: number,
+    versionId: number, options?: RequestInit): Promise<SchedulerVersionResponse> => {
+
+  return customFetch<SchedulerVersionResponse>(getRollbackSchedulerWorkflowVersionUrl(id,versionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRollbackSchedulerWorkflowVersionMutationOptions = <TError = RollbackSchedulerWorkflowVersion400 | RollbackSchedulerWorkflowVersion404 | RollbackSchedulerWorkflowVersion405 | RollbackSchedulerWorkflowVersion500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rollbackSchedulerWorkflowVersion>>, TError,{id: number;versionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rollbackSchedulerWorkflowVersion>>, TError,{id: number;versionId: number}, TContext> => {
+
+const mutationKey = ['rollbackSchedulerWorkflowVersion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rollbackSchedulerWorkflowVersion>>, {id: number;versionId: number}> = (props) => {
+          const {id,versionId} = props ?? {};
+
+          return  rollbackSchedulerWorkflowVersion(id,versionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RollbackSchedulerWorkflowVersionMutationResult = NonNullable<Awaited<ReturnType<typeof rollbackSchedulerWorkflowVersion>>>
+
+    export type RollbackSchedulerWorkflowVersionMutationError = RollbackSchedulerWorkflowVersion400 | RollbackSchedulerWorkflowVersion404 | RollbackSchedulerWorkflowVersion405 | RollbackSchedulerWorkflowVersion500
+
+    /**
+ * @summary 回滚调度工作流发布版本
+ */
+export const useRollbackSchedulerWorkflowVersion = <TError = RollbackSchedulerWorkflowVersion400 | RollbackSchedulerWorkflowVersion404 | RollbackSchedulerWorkflowVersion405 | RollbackSchedulerWorkflowVersion500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rollbackSchedulerWorkflowVersion>>, TError,{id: number;versionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rollbackSchedulerWorkflowVersion>>,
+        TError,
+        {id: number;versionId: number},
+        TContext
+      > => {
+      return useMutation(getRollbackSchedulerWorkflowVersionMutationOptions(options), queryClient);
     }
     export const getCancelSchedulerExecutionUrl = (id: number,) => {
 

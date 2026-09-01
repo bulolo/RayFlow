@@ -132,6 +132,14 @@ public class SchedulerWorkflowController {
         return R.ok(schedulerWorkflowService.listVersions(id));
     }
 
+    @Operation(summary = "回滚调度工作流发布版本", operationId = "rollbackSchedulerWorkflowVersion")
+    @PostMapping("/workflows/{id}/versions/{versionId}:rollback")
+    public R<SchedulerVersionResponse> rollbackVersion(
+            @PathVariable Long id,
+            @PathVariable Long versionId) {
+        return R.ok(schedulerWorkflowService.rollbackVersion(id, versionId));
+    }
+
     @Operation(summary = "查询调度运行实例", operationId = "listSchedulerExecutions")
     @GetMapping("/executions")
     public R<PageResponse<SchedulerExecutionResponse>> listExecutions(

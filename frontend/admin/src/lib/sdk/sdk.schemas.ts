@@ -3083,6 +3083,14 @@ export type PublishSchedulerWorkflow405 = { [key: string]: unknown };
 
 export type PublishSchedulerWorkflow500 = { [key: string]: unknown };
 
+export type RollbackSchedulerWorkflowVersion400 = { [key: string]: unknown };
+
+export type RollbackSchedulerWorkflowVersion404 = { [key: string]: unknown };
+
+export type RollbackSchedulerWorkflowVersion405 = { [key: string]: unknown };
+
+export type RollbackSchedulerWorkflowVersion500 = { [key: string]: unknown };
+
 export type CancelSchedulerExecution400 = { [key: string]: unknown };
 
 export type CancelSchedulerExecution404 = { [key: string]: unknown };
