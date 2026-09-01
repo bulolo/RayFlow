@@ -16712,6 +16712,12 @@
             "type": "integer",
             "format": "int32"
           },
+          "workflowVersionRetention": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
           "jobExecutionRetention": {
             "maximum": 5000,
             "minimum": 1,
@@ -16736,6 +16742,10 @@
             "format": "int32"
           },
           "jobVersionRetention": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "workflowVersionRetention": {
             "type": "integer",
             "format": "int32"
           },

@@ -17,6 +17,7 @@ type DefaultsDraft = {
   checkpointRetention: number;
   jobExecutionRetention: number;
   jobVersionRetention: number;
+  workflowVersionRetention: number;
   savepointRetention: number;
 };
 
@@ -25,6 +26,7 @@ const fallbackDefaults: DefaultsDraft = {
   checkpointRetention: 10,
   jobExecutionRetention: 10,
   jobVersionRetention: 5,
+  workflowVersionRetention: 5,
   savepointRetention: 5,
 };
 
@@ -38,6 +40,7 @@ function toDefaults(source?: SystemDefaultsRequest): DefaultsDraft {
     checkpointRetention: normalizeNumber(source?.checkpointRetention, fallbackDefaults.checkpointRetention),
     jobExecutionRetention: normalizeNumber(source?.jobExecutionRetention, fallbackDefaults.jobExecutionRetention),
     jobVersionRetention: normalizeNumber(source?.jobVersionRetention, fallbackDefaults.jobVersionRetention),
+    workflowVersionRetention: normalizeNumber(source?.workflowVersionRetention, fallbackDefaults.workflowVersionRetention),
     savepointRetention: normalizeNumber(source?.savepointRetention, fallbackDefaults.savepointRetention),
   };
 }
@@ -77,21 +80,28 @@ export function DefaultSettings() {
         description="配置系统级默认值，影响创建资源和运维流程。"
         title="默认设置"
       />
-      <SectionCard title="运行默认值">
-        <SectionRow label="默认并行度" description="创建 Flink 作业未显式配置时采用的并行度。">
+      <SectionCard title="Flink 作业运行默认值">
+        <SectionRow label="Flink 默认并行度" description="创建 Flink 作业且未显式配置并行度时采用。">
           <NumberInput value={current.defaultParallelism} onChange={(value) => setNumber('defaultParallelism', value)} disabled={loading || saving} />
         </SectionRow>
-        <SectionRow label="Savepoint 保留数量" description="每个作业保留最近的 Savepoint 记录数。">
-          <NumberInput value={current.savepointRetention} onChange={(value) => setNumber('savepointRetention', value)} disabled={loading || saving} />
-        </SectionRow>
-        <SectionRow label="Checkpoint 保留数量" description="作业未显式配置时，作为 state.checkpoints.num-retained 的默认值，控制 Flink 保留的最近已完成 Checkpoint 数量；状态快照列表最多展示相同数量。修改后需重新启动作业生效。">
+        <SectionRow label="Flink Checkpoint 保留数量" description="作业未显式配置时，作为 state.checkpoints.num-retained 的默认值；修改后需重新启动作业生效。">
           <NumberInput value={current.checkpointRetention} onChange={(value) => setNumber('checkpointRetention', value)} disabled={loading || saving} />
         </SectionRow>
-        <SectionRow label="作业版本保留数量" description="每个作业最多保留最近发布的版本快照，超出后自动清理更早版本；K8s Application 版本会同步尝试清理对应镜像仓库镜像。">
+      </SectionCard>
+      <SectionCard title="Flink 作业历史保留">
+        <SectionRow label="Savepoint 记录保留数量" description="每个 Flink 作业保留最近的 Savepoint 记录数。">
+          <NumberInput value={current.savepointRetention} onChange={(value) => setNumber('savepointRetention', value)} disabled={loading || saving} />
+        </SectionRow>
+        <SectionRow label="发布版本保留数量" description="每个 Flink 作业保留最近发布的版本快照；K8s Application 版本会同步尝试清理对应镜像。">
           <NumberInput value={current.jobVersionRetention} onChange={(value) => setNumber('jobVersionRetention', value)} disabled={loading || saving} />
         </SectionRow>
-        <SectionRow label="执行记录保留数量" description="每个作业最多保留最近的运行草稿和运行发布版本记录。">
+        <SectionRow label="执行记录保留数量" description="每个 Flink 作业保留最近的运行草稿和运行发布版本记录。">
           <NumberInput value={current.jobExecutionRetention} onChange={(value) => setNumber('jobExecutionRetention', value)} disabled={loading || saving} />
+        </SectionRow>
+      </SectionCard>
+      <SectionCard title="调度工作流历史保留">
+        <SectionRow label="发布版本保留数量" description="每个调度工作流保留最近发布的版本快照；正在运行的旧版本会保留到运行结束。">
+          <NumberInput value={current.workflowVersionRetention} onChange={(value) => setNumber('workflowVersionRetention', value)} disabled={loading || saving} />
         </SectionRow>
       </SectionCard>
     </div>

@@ -35,6 +35,8 @@ public class Tenant {
 
     private Integer jobVersionRetention;
 
+    private Integer workflowVersionRetention;
+
     private Integer jobExecutionRetention;
 
     @TableField(fill = FieldFill.INSERT)

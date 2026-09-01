@@ -8,12 +8,15 @@ import com.rayflow.server.mapper.SchedulerNodeExecutionMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowNodeMapper;
 import com.rayflow.server.mapper.SchedulerWorkflowVersionMapper;
 import com.rayflow.server.model.entity.SchedulerWorkflow;
+import com.rayflow.server.model.entity.SchedulerWorkflowVersion;
 import com.rayflow.server.model.request.scheduler.SchedulerWorkflowRequest;
 import com.rayflow.server.model.response.scheduler.SchedulerValidationResponse;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -23,6 +26,35 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class SchedulerWorkflowServiceTest {
+
+    @Test
+    void retentionKeepsRecentVersionsAndAnOlderRunningVersion() {
+        SchedulerWorkflowVersion latest = version(5L);
+        SchedulerWorkflowVersion previous = version(4L);
+
+        assertEquals(
+                Set.of(5L, 4L, 2L),
+                SchedulerWorkflowService.retainedWorkflowVersionIds(List.of(latest, previous), Set.of(2L)));
+    }
+
+    @Test
+    void retentionDoesNotDuplicateRunningVersionAlreadyAmongRecentVersions() {
+        SchedulerWorkflowVersion latest = version(5L);
+        SchedulerWorkflowVersion previous = version(4L);
+
+        assertEquals(
+                Set.of(5L, 4L),
+                SchedulerWorkflowService.retainedWorkflowVersionIds(List.of(latest, previous), Set.of(4L)));
+    }
+
+    @Test
+    void retentionKeepsEveryRunningVersionForConcurrentWorkflows() {
+        SchedulerWorkflowVersion latest = version(5L);
+
+        assertEquals(
+                Set.of(5L, 2L, 3L),
+                SchedulerWorkflowService.retainedWorkflowVersionIds(List.of(latest), Set.of(2L, 3L)));
+    }
 
     @Test
     void creatingActiveWorkflowIsBlockedBeforePersistence() {
@@ -81,6 +113,13 @@ class SchedulerWorkflowServiceTest {
                 mock(ObjectMapper.class),
                 new RayflowCoreProperties("Asia/Shanghai", "EE", null, "test", null),
                 mock(SchedulerCronService.class),
-                mock(UserService.class));
+                mock(UserService.class),
+                mock(SystemDefaultsService.class));
+    }
+
+    private static SchedulerWorkflowVersion version(Long id) {
+        SchedulerWorkflowVersion version = new SchedulerWorkflowVersion();
+        version.setId(id);
+        return version;
     }
 }

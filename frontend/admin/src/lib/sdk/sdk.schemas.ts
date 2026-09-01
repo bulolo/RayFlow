@@ -68,6 +68,11 @@ export interface SystemDefaultsRequest {
   jobVersionRetention?: number;
   /**
      * @minimum 1
+     * @maximum 1000
+     */
+  workflowVersionRetention?: number;
+  /**
+     * @minimum 1
      * @maximum 5000
      */
   jobExecutionRetention?: number;
@@ -78,6 +83,7 @@ export interface SystemDefaultsResponse {
   savepointRetention?: number;
   checkpointRetention?: number;
   jobVersionRetention?: number;
+  workflowVersionRetention?: number;
   jobExecutionRetention?: number;
 }
 

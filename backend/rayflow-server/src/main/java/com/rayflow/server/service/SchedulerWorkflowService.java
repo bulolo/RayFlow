@@ -37,6 +37,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -67,6 +68,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     private final RayflowCoreProperties coreProperties;
     private final SchedulerCronService schedulerCronService;
     private final UserService userService;
+    private final SystemDefaultsService systemDefaultsService;
 
     public PageResponse<SchedulerWorkflowResponse> listWorkflowResponses(
             PageRequestParams pagination,
@@ -314,39 +316,86 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
         version.setTenantId(workflow.getTenantId());
         version.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
         versionMapper.insert(version);
+        pruneWorkflowVersions(workflowId, workflow.getTenantId(),
+                systemDefaultsService.workflowVersionRetention(workflow.getTenantId()));
         return SchedulerVersionResponse.from(version, creatorName(version.getCreatedBy()));
     }
 
     public List<SchedulerVersionResponse> listVersions(Long workflowId) {
-        getRequired(workflowId);
-        List<SchedulerWorkflowVersion> versions = versionMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowVersion>()
+        SchedulerWorkflow workflow = getRequired(workflowId);
+        int retention = systemDefaultsService.workflowVersionRetention(workflow.getTenantId());
+        Set<Long> runningVersionIds = runningVersionIds(workflowId, workflow.getTenantId());
+        List<SchedulerWorkflowVersion> versions = new ArrayList<>(versionMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowVersion>()
                 .eq(SchedulerWorkflowVersion::getWorkflowId, workflowId)
-                .eq(SchedulerWorkflowVersion::getTenantId, tenantAccessService.requireCurrentTenantId())
-                .orderByDesc(SchedulerWorkflowVersion::getVersionNo));
+                .eq(SchedulerWorkflowVersion::getTenantId, workflow.getTenantId())
+                .orderByDesc(SchedulerWorkflowVersion::getVersionNo)
+                .last("LIMIT " + Math.max(1, retention))));
+        Set<Long> missingRunningVersionIds = new LinkedHashSet<>(runningVersionIds);
+        versions.stream().map(SchedulerWorkflowVersion::getId).forEach(missingRunningVersionIds::remove);
+        if (!missingRunningVersionIds.isEmpty()) {
+            List<SchedulerWorkflowVersion> runningVersions = versionMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowVersion>()
+                    .in(SchedulerWorkflowVersion::getId, missingRunningVersionIds)
+                    .eq(SchedulerWorkflowVersion::getWorkflowId, workflowId)
+                    .eq(SchedulerWorkflowVersion::getTenantId, workflow.getTenantId()));
+            versions.addAll(runningVersions);
+            versions.sort(Comparator.comparing(SchedulerWorkflowVersion::getVersionNo).reversed());
+        }
         Map<Long, String> creatorNames = userDisplayNames(versions.stream()
                 .map(SchedulerWorkflowVersion::getCreatedBy)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet()));
-        Long currentRunningVersionId = currentRunningVersionId(workflowId);
         return versions
                 .stream()
                 .map(version -> SchedulerVersionResponse.from(
                         version,
                         creatorNames.get(version.getCreatedBy()),
-                        Objects.equals(version.getId(), currentRunningVersionId)))
+                        runningVersionIds.contains(version.getId())))
                 .toList();
     }
 
-    private Long currentRunningVersionId(Long workflowId) {
-        SchedulerExecution execution = executionMapper.selectOne(new LambdaQueryWrapper<SchedulerExecution>()
+    private Set<Long> runningVersionIds(Long workflowId, Long tenantId) {
+        return executionMapper.selectList(new LambdaQueryWrapper<SchedulerExecution>()
                 .select(SchedulerExecution::getVersionId)
                 .eq(SchedulerExecution::getWorkflowId, workflowId)
-                .eq(SchedulerExecution::getTenantId, tenantAccessService.requireCurrentTenantId())
+                .eq(SchedulerExecution::getTenantId, tenantId)
                 .eq(SchedulerExecution::getStatus, EXECUTION_STATUS_RUNNING)
-                .isNotNull(SchedulerExecution::getVersionId)
-                .orderByDesc(SchedulerExecution::getId)
-                .last("LIMIT 1"));
-        return execution == null ? null : execution.getVersionId();
+                .isNotNull(SchedulerExecution::getVersionId))
+                .stream()
+                .map(SchedulerExecution::getVersionId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    void pruneWorkflowVersions(Long workflowId, Long tenantId, int retention) {
+        List<SchedulerWorkflowVersion> recentVersions = versionMapper.selectList(
+                new LambdaQueryWrapper<SchedulerWorkflowVersion>()
+                        .select(SchedulerWorkflowVersion::getId)
+                        .eq(SchedulerWorkflowVersion::getWorkflowId, workflowId)
+                        .eq(SchedulerWorkflowVersion::getTenantId, tenantId)
+                        .orderByDesc(SchedulerWorkflowVersion::getVersionNo)
+                        .last("LIMIT " + Math.max(1, retention)));
+        Set<Long> retainedIds = retainedWorkflowVersionIds(
+                recentVersions, runningVersionIds(workflowId, tenantId));
+        LambdaQueryWrapper<SchedulerWorkflowVersion> query = new LambdaQueryWrapper<SchedulerWorkflowVersion>()
+                .eq(SchedulerWorkflowVersion::getWorkflowId, workflowId)
+                .eq(SchedulerWorkflowVersion::getTenantId, tenantId);
+        if (!retainedIds.isEmpty()) {
+            query.notIn(SchedulerWorkflowVersion::getId, retainedIds);
+        }
+        versionMapper.delete(query);
+    }
+
+    static Set<Long> retainedWorkflowVersionIds(
+            List<SchedulerWorkflowVersion> recentVersions,
+            Set<Long> runningVersionIds) {
+        Set<Long> retainedIds = recentVersions.stream()
+                .map(SchedulerWorkflowVersion::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (runningVersionIds != null) {
+            retainedIds.addAll(runningVersionIds);
+        }
+        return retainedIds;
     }
 
     private void assertNoRunningExecution(SchedulerWorkflow workflow) {

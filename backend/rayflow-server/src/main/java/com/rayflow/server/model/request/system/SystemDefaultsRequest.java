@@ -24,6 +24,10 @@ public class SystemDefaultsRequest {
     private Integer jobVersionRetention;
 
     @Min(1)
+    @Max(1000)
+    private Integer workflowVersionRetention;
+
+    @Min(1)
     @Max(5000)
     private Integer jobExecutionRetention;
 }

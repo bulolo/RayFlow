@@ -14,6 +14,7 @@ public class SystemDefaultsService {
     public static final int DEFAULT_SAVEPOINT_RETENTION = 5;
     public static final int DEFAULT_CHECKPOINT_RETENTION = 10;
     public static final int DEFAULT_JOB_VERSION_RETENTION = 5;
+    public static final int DEFAULT_WORKFLOW_VERSION_RETENTION = 5;
     public static final int DEFAULT_JOB_EXECUTION_RETENTION = 10;
 
     private final TenantAccessService tenantAccessService;
@@ -29,6 +30,7 @@ public class SystemDefaultsService {
         tenant.setSavepointRetention(normalize(request.getSavepointRetention(), DEFAULT_SAVEPOINT_RETENTION));
         tenant.setCheckpointRetention(normalize(request.getCheckpointRetention(), DEFAULT_CHECKPOINT_RETENTION));
         tenant.setJobVersionRetention(normalize(request.getJobVersionRetention(), DEFAULT_JOB_VERSION_RETENTION));
+        tenant.setWorkflowVersionRetention(normalize(request.getWorkflowVersionRetention(), DEFAULT_WORKFLOW_VERSION_RETENTION));
         tenant.setJobExecutionRetention(normalize(request.getJobExecutionRetention(), DEFAULT_JOB_EXECUTION_RETENTION));
         tenantService.updateById(tenant);
         return SystemDefaultsResponse.from(tenant);
@@ -37,6 +39,11 @@ public class SystemDefaultsService {
     public int jobVersionRetention(Long tenantId) {
         Tenant tenant = tenantService.getRequiredById(tenantId);
         return normalize(tenant.getJobVersionRetention(), DEFAULT_JOB_VERSION_RETENTION);
+    }
+
+    public int workflowVersionRetention(Long tenantId) {
+        Tenant tenant = tenantService.getRequiredById(tenantId);
+        return normalize(tenant.getWorkflowVersionRetention(), DEFAULT_WORKFLOW_VERSION_RETENTION);
     }
 
     public int savepointRetention(Long tenantId) {

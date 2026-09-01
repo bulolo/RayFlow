@@ -294,6 +294,7 @@ public class TenantService extends ServiceImpl<TenantMapper, Tenant> {
         tenant.setDefaultParallelism(SystemDefaultsService.DEFAULT_PARALLELISM);
         tenant.setSavepointRetention(SystemDefaultsService.DEFAULT_SAVEPOINT_RETENTION);
         tenant.setJobVersionRetention(SystemDefaultsService.DEFAULT_JOB_VERSION_RETENTION);
+        tenant.setWorkflowVersionRetention(SystemDefaultsService.DEFAULT_WORKFLOW_VERSION_RETENTION);
         tenant.setJobExecutionRetention(SystemDefaultsService.DEFAULT_JOB_EXECUTION_RETENTION);
     }
 
