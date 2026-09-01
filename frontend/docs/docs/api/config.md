@@ -28,6 +28,8 @@ RayFlow 应用服务通过 `.env` 文件注入环境变量。开发环境后端�
 | `RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME` | 空 | default 租户管理员用户名。 |
 | `RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD` | `admin123` | default 租户管理员密码。`make prod-init` 保留模板或现有配置值。 |
 | `RAYFLOW_SCHEDULER_TRIGGER_FIXED_DELAY_MS` | `30000` | 工作流定时触发器扫描间隔，单位毫秒。仅影响已启用且配置 Cron 的任务调度工作流。 |
+| `RAYFLOW_SCHEDULER_HEARTBEAT_INTERVAL_MS` | `5000` | 排队及运行中工作流的独立心跳刷新间隔，应显著小于失联回收阈值。心跳覆盖执行器排队、Flink 提交、状态等待及节点重试等阶段。 |
+| `RAYFLOW_SCHEDULER_STALE_EXECUTION_TIMEOUT_MS` | `900000` | 运行实例心跳失联后的回收阈值，最小 15 分钟；与节点配置的运行超时相互独立。 |
 
 ## Artifact S3
 

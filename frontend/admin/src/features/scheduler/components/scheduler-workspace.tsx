@@ -299,13 +299,23 @@ export function SchedulerWorkspace() {
 
     async function recoverLoadedWorkflowExecution(workflow: Workflow) {
       try {
-        const executions = await listSchedulerExecutions({
+        let executions = await listSchedulerExecutions({
           isPager: 1,
           page: 1,
           size: 1,
           status: 'RUNNING',
           workflowId: workflow.id,
         });
+        if (loadedDesignerWorkflowIdRef.current !== workflow.id || loadingDesignerWorkflowIdRef.current !== null) return;
+        if (!(executions.list ?? []).some((execution) => execution.id)) {
+          executions = await listSchedulerExecutions({
+            isPager: 1,
+            page: 1,
+            size: 1,
+            status: 'PENDING',
+            workflowId: workflow.id,
+          });
+        }
         if (loadedDesignerWorkflowIdRef.current !== workflow.id || loadingDesignerWorkflowIdRef.current !== null) return;
         const activeExecution = (executions.list ?? []).find((execution) => execution.id);
         if (!activeExecution?.id) return;

@@ -31,6 +31,8 @@ import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLIC
 import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLICY_SERIAL_RUNS;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_MODE_SERIAL_QUEUE;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_MODE_TOPOLOGY;
+import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_FAILED;
+import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_PENDING;
 import static com.rayflow.server.model.enums.SchedulerConstants.FAILURE_STRATEGY_BLOCK_ALL;
 import static com.rayflow.server.model.enums.SchedulerConstants.FAILURE_STRATEGY_CONTINUE_NEXT;
 import static com.rayflow.server.model.enums.SchedulerConstants.WORKFLOW_STATUS_ACTIVE;
@@ -47,6 +49,58 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SchedulerWorkflowExecutionServiceTest {
+
+    @Test
+    void stalePendingExecutionIsFailedWithoutStartingQueuedTask() {
+        SchedulerWorkflowMapper workflowMapper = mock(SchedulerWorkflowMapper.class);
+        SchedulerExecutionMapper executionMapper = mock(SchedulerExecutionMapper.class);
+        SchedulerNodeExecutionMapper nodeExecutionMapper = mock(SchedulerNodeExecutionMapper.class);
+        SchedulerExecutionLogService executionLogService = mock(SchedulerExecutionLogService.class);
+        SchedulerWorkflowAlertService alertService = mock(SchedulerWorkflowAlertService.class);
+        SchedulerWorkflowRunner runner = mock(SchedulerWorkflowRunner.class);
+        SchedulerWorkflowExecutionService service = new SchedulerWorkflowExecutionService(
+                mock(TenantAccessService.class),
+                mock(TenantService.class),
+                mock(SchedulerWorkflowService.class),
+                workflowMapper,
+                mock(SchedulerWorkflowNodeMapper.class),
+                mock(SchedulerWorkflowEdgeMapper.class),
+                mock(SchedulerWorkflowVersionMapper.class),
+                executionMapper,
+                nodeExecutionMapper,
+                runner,
+                executionLogService,
+                mock(SchedulerWorkflowDefinitionService.class),
+                mock(SchedulerCronService.class),
+                alertService,
+                mock(UserService.class),
+                mock(JdbcTemplate.class),
+                new RayflowSchedulerProperties("test", 900000),
+                new ObjectMapper());
+        SchedulerExecution pending = new SchedulerExecution();
+        pending.setId(144L);
+        pending.setWorkflowId(5L);
+        pending.setTenantId(10L);
+        pending.setStatus(EXECUTION_STATUS_PENDING);
+        pending.setHeartbeatAt(LocalDateTime.now().minusMinutes(20));
+        SchedulerExecution failed = new SchedulerExecution();
+        failed.setId(144L);
+        failed.setWorkflowId(5L);
+        failed.setTenantId(10L);
+        failed.setStatus(EXECUTION_STATUS_FAILED);
+
+        when(executionMapper.selectList(any())).thenReturn(List.of(), List.of(pending));
+        when(executionMapper.update(any(), any())).thenReturn(1);
+        when(executionMapper.selectById(144L)).thenReturn(failed);
+        when(nodeExecutionMapper.selectList(any())).thenReturn(List.of());
+
+        service.recoverStaleExecutions();
+
+        verify(executionLogService).appendExecutionLog(
+                eq(failed), eq("WARN"), eq("RECOVER_STALE_PENDING_EXECUTION"), anyString());
+        verify(alertService).notifyTerminalStatus(any(), eq(failed));
+        verify(runner, never()).execute(any(), any(), any(), any(), any(), any());
+    }
 
     @Test
     void scheduledRunDoesNotCreateDuplicateExecutionWhenNextRunTimeAlreadyAdvanced() {
@@ -241,9 +295,10 @@ class SchedulerWorkflowExecutionServiceTest {
         service.runWorkflowBySchedule(currentWorkflow, dueTime);
 
         var workflowCaptor = forClass(SchedulerWorkflow.class);
+        var executionCaptor = forClass(SchedulerExecution.class);
         verify(runner).execute(
                 workflowCaptor.capture(),
-                any(SchedulerExecution.class),
+                executionCaptor.capture(),
                 any(List.class),
                 any(List.class),
                 any(Map.class),
@@ -255,6 +310,7 @@ class SchedulerWorkflowExecutionServiceTest {
         assertEquals(CONCURRENT_POLICY_CONCURRENT, runtimeWorkflow.getConcurrentPolicy());
         assertEquals(9L, runtimeWorkflow.getAlertChannelId());
         assertEquals(ALERT_EVENT_FAILED, runtimeWorkflow.getAlertRule());
+        assertEquals(EXECUTION_STATUS_PENDING, executionCaptor.getValue().getStatus());
     }
 
     @Test

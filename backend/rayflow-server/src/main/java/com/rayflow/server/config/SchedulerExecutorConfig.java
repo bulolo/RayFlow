@@ -1,8 +1,10 @@
 package com.rayflow.server.config;
 
+import org.springframework.boot.task.ThreadPoolTaskSchedulerBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 import java.util.concurrent.ThreadPoolExecutor;
 
@@ -21,5 +23,19 @@ public class SchedulerExecutorConfig {
         executor.setAwaitTerminationSeconds(5);
         executor.initialize();
         return executor;
+    }
+
+    @Bean(name = "taskScheduler")
+    public ThreadPoolTaskScheduler taskScheduler(ThreadPoolTaskSchedulerBuilder builder) {
+        return builder.build();
+    }
+
+    @Bean(name = "schedulerHeartbeatTaskScheduler")
+    public ThreadPoolTaskScheduler schedulerHeartbeatTaskScheduler(ThreadPoolTaskSchedulerBuilder builder) {
+        return builder
+                .poolSize(1)
+                .threadNamePrefix("rayflow-scheduler-heartbeat-")
+                .additionalCustomizers(scheduler -> scheduler.setRemoveOnCancelPolicy(true))
+                .build();
     }
 }

@@ -1,6 +1,7 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -99,10 +100,10 @@ public class SchedulerWorkflowExecutionService {
 
     @PostConstruct
     public void recoverInterruptedExecutions() {
-        List<SchedulerExecution> runningExecutions = executionMapper.selectList(new LambdaQueryWrapper<SchedulerExecution>()
-                .eq(SchedulerExecution::getStatus, EXECUTION_STATUS_RUNNING)
+        List<SchedulerExecution> activeExecutions = executionMapper.selectList(new LambdaQueryWrapper<SchedulerExecution>()
+                .in(SchedulerExecution::getStatus, EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING)
                 .eq(SchedulerExecution::getOwnerInstanceId, schedulerProperties.instanceId()));
-        for (SchedulerExecution execution : runningExecutions) {
+        for (SchedulerExecution execution : activeExecutions) {
             failInterruptedExecution(execution, "后端服务重启，运行实例已中断，请重新运行", "RECOVER_INTERRUPTED");
         }
     }
@@ -113,18 +114,39 @@ public class SchedulerWorkflowExecutionService {
     public void recoverStaleExecutions() {
         long timeoutMs = Math.max(schedulerProperties.staleExecutionTimeoutMs(), Duration.ofMinutes(15).toMillis());
         LocalDateTime deadline = LocalDateTime.now().minus(Duration.ofMillis(timeoutMs));
+        recoverStaleExecutionsByStatus(
+                deadline,
+                EXECUTION_STATUS_RUNNING,
+                "调度运行心跳超时，已标记为失败，请确认 Flink 作业状态后重新运行",
+                "RECOVER_STALE_EXECUTION");
+        recoverStaleExecutionsByStatus(
+                deadline,
+                EXECUTION_STATUS_PENDING,
+                "调度运行排队超时，已标记为失败，请检查调度执行器负载后重新运行",
+                "RECOVER_STALE_PENDING_EXECUTION");
+    }
+
+    private void recoverStaleExecutionsByStatus(
+            LocalDateTime deadline,
+            String expectedStatus,
+            String message,
+            String eventType) {
         List<SchedulerExecution> staleExecutions = executionMapper.selectList(new LambdaQueryWrapper<SchedulerExecution>()
-                .eq(SchedulerExecution::getStatus, EXECUTION_STATUS_RUNNING)
+                .eq(SchedulerExecution::getStatus, expectedStatus)
                 .and(wrapper -> wrapper
                         .isNull(SchedulerExecution::getHeartbeatAt)
                         .or()
                         .le(SchedulerExecution::getHeartbeatAt, deadline))
-                .last("LIMIT 50"));
+                .last("ORDER BY heartbeat_at ASC NULLS FIRST LIMIT 50"));
         for (SchedulerExecution execution : staleExecutions) {
             try {
-                failInterruptedExecution(execution, "调度运行心跳超时，已标记为失败，请确认 Flink 作业状态后重新运行", "RECOVER_STALE_EXECUTION");
+                failTimedOutExecution(execution, deadline, expectedStatus, message, eventType);
             } catch (RuntimeException e) {
-                log.warn("Failed to recover stale scheduler execution: executionId={}, error={}", execution.getId(), e.getMessage());
+                log.warn(
+                        "Failed to recover stale scheduler execution: executionId={}, status={}, error={}",
+                        execution.getId(),
+                        expectedStatus,
+                        e.getMessage());
             }
         }
     }
@@ -193,15 +215,15 @@ public class SchedulerWorkflowExecutionService {
         execution.setWorkflowId(workflow.getId());
         execution.setVersionId(definition.version() == null ? null : definition.version().getId());
         execution.setTriggerType(triggerType);
-        execution.setStatus(EXECUTION_STATUS_RUNNING);
-        execution.setMessage("调度运行实例已创建，开始按 DAG 拓扑执行 Flink 作业");
+        execution.setStatus(EXECUTION_STATUS_PENDING);
+        execution.setMessage("调度运行实例已创建，等待执行器分配运行线程");
         execution.setStartedAt(LocalDateTime.now());
         execution.setOwnerInstanceId(schedulerProperties.instanceId());
         execution.setHeartbeatAt(execution.getStartedAt());
         execution.setTenantId(workflow.getTenantId());
         execution.setCreatedBy(createdBy);
         executionMapper.insert(execution);
-        executionLogService.appendExecutionLog(execution, "INFO", "EXECUTION_CREATED", "调度运行实例已创建，开始按 DAG 拓扑执行 Flink 作业");
+        executionLogService.appendExecutionLog(execution, "INFO", "EXECUTION_CREATED", execution.getMessage());
 
         Map<String, SchedulerNodeExecution> nodeExecutions = new HashMap<>();
         for (SchedulerWorkflowNode node : nodes) {
@@ -404,17 +426,17 @@ public class SchedulerWorkflowExecutionService {
         if (!CONCURRENT_POLICY_SERIAL_RUNS.equals(workflow.getConcurrentPolicy())) {
             return;
         }
-        Long runningCount = countRunningExecutions(workflow);
-        if (runningCount != null && runningCount > 0) {
+        Long activeCount = countActiveExecutions(workflow);
+        if (activeCount != null && activeCount > 0) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "工作流已有运行中的实例，当前并发策略禁止重复运行");
         }
     }
 
-    private Long countRunningExecutions(SchedulerWorkflow workflow) {
+    private Long countActiveExecutions(SchedulerWorkflow workflow) {
         return executionMapper.selectCount(new LambdaQueryWrapper<SchedulerExecution>()
                 .eq(SchedulerExecution::getWorkflowId, workflow.getId())
                 .eq(SchedulerExecution::getTenantId, workflow.getTenantId())
-                .eq(SchedulerExecution::getStatus, EXECUTION_STATUS_RUNNING));
+                .in(SchedulerExecution::getStatus, EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING));
     }
 
     private void lockWorkflowRunCreation(SchedulerWorkflow workflow) {
@@ -422,19 +444,67 @@ public class SchedulerWorkflowExecutionService {
     }
 
     private void failInterruptedExecution(SchedulerExecution execution, String message, String eventType) {
-        SchedulerExecution latest = executionMapper.selectById(execution.getId());
-        if (latest == null || !EXECUTION_STATUS_RUNNING.equals(latest.getStatus())) {
+        if (execution == null || execution.getId() == null) {
             return;
         }
-        latest.setStatus(EXECUTION_STATUS_FAILED);
-        latest.setMessage(message);
-        latest.setFinishedAt(LocalDateTime.now());
-        latest.setHeartbeatAt(latest.getFinishedAt());
-        executionMapper.updateById(latest);
+        LocalDateTime finishedAt = LocalDateTime.now();
+        SchedulerExecution failed = new SchedulerExecution();
+        failed.setStatus(EXECUTION_STATUS_FAILED);
+        failed.setMessage(message);
+        failed.setFinishedAt(finishedAt);
+        failed.setHeartbeatAt(finishedAt);
+        failed.setUpdatedAt(finishedAt);
+        int updated = executionMapper.update(failed, new LambdaUpdateWrapper<SchedulerExecution>()
+                .eq(SchedulerExecution::getId, execution.getId())
+                .in(SchedulerExecution::getStatus, EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING));
+        if (updated == 0) {
+            return;
+        }
+        SchedulerExecution latest = executionMapper.selectById(execution.getId());
+        if (latest == null) {
+            return;
+        }
         executionLogService.appendExecutionLog(latest, "WARN", eventType, message);
 
+        failActiveNodes(latest, message);
+        workflowAlertService.notifyTerminalStatus(workflowForExecutionAlert(latest), latest);
+    }
+
+    private void failTimedOutExecution(
+            SchedulerExecution execution,
+            LocalDateTime deadline,
+            String expectedStatus,
+            String message,
+            String eventType) {
+        LocalDateTime finishedAt = LocalDateTime.now();
+        SchedulerExecution failed = new SchedulerExecution();
+        failed.setStatus(EXECUTION_STATUS_FAILED);
+        failed.setMessage(message);
+        failed.setFinishedAt(finishedAt);
+        failed.setHeartbeatAt(finishedAt);
+        failed.setUpdatedAt(finishedAt);
+        int updated = executionMapper.update(failed, new LambdaUpdateWrapper<SchedulerExecution>()
+                .eq(SchedulerExecution::getId, execution.getId())
+                .eq(SchedulerExecution::getStatus, expectedStatus)
+                .and(wrapper -> wrapper
+                        .isNull(SchedulerExecution::getHeartbeatAt)
+                        .or()
+                        .le(SchedulerExecution::getHeartbeatAt, deadline)));
+        if (updated == 0) {
+            return;
+        }
+        SchedulerExecution latest = executionMapper.selectById(execution.getId());
+        if (latest == null) {
+            return;
+        }
+        executionLogService.appendExecutionLog(latest, "WARN", eventType, message);
+        failActiveNodes(latest, message);
+        workflowAlertService.notifyTerminalStatus(workflowForExecutionAlert(latest), latest);
+    }
+
+    private void failActiveNodes(SchedulerExecution execution, String message) {
         List<SchedulerNodeExecution> activeNodes = nodeExecutionMapper.selectList(new LambdaQueryWrapper<SchedulerNodeExecution>()
-                .eq(SchedulerNodeExecution::getExecutionId, latest.getId())
+                .eq(SchedulerNodeExecution::getExecutionId, execution.getId())
                 .in(SchedulerNodeExecution::getStatus, EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING, EXECUTION_STATUS_RETRYING));
         for (SchedulerNodeExecution nodeExecution : activeNodes) {
             if (EXECUTION_STATUS_RUNNING.equals(nodeExecution.getStatus()) || EXECUTION_STATUS_RETRYING.equals(nodeExecution.getStatus())) {
@@ -444,9 +514,8 @@ public class SchedulerWorkflowExecutionService {
             nodeExecution.setMessage(message);
             nodeExecution.setFinishedAt(LocalDateTime.now());
             nodeExecutionMapper.updateById(nodeExecution);
-            executionLogService.appendNodeExecutionLog(latest, nodeExecution, "WARN", "NODE_RECOVER_SKIPPED", message);
+            executionLogService.appendNodeExecutionLog(execution, nodeExecution, "WARN", "NODE_RECOVER_SKIPPED", message);
         }
-        workflowAlertService.notifyTerminalStatus(workflowForExecutionAlert(latest), latest);
     }
 
     private SchedulerWorkflow workflowById(Long workflowId, Long tenantId) {
@@ -539,19 +608,40 @@ public class SchedulerWorkflowExecutionService {
             SchedulerExecution execution,
             Map<String, SchedulerNodeExecution> nodeExecutions,
             boolean propagateFailure) {
+        Runnable trackedTask = () -> {
+            try {
+                task.run();
+            } finally {
+                workflowRunner.untrackExecution(execution.getId());
+            }
+        };
+        workflowRunner.trackExecution(execution.getId());
         try {
-            schedulerExecutor.execute(task);
+            schedulerExecutor.execute(trackedTask);
         } catch (RejectedExecutionException e) {
+            workflowRunner.untrackExecution(execution.getId());
+            LocalDateTime finishedAt = LocalDateTime.now();
             execution.setStatus(EXECUTION_STATUS_FAILED);
             execution.setMessage("调度执行器繁忙，提交后台运行失败");
-            execution.setFinishedAt(LocalDateTime.now());
-            executionMapper.updateById(execution);
+            execution.setFinishedAt(finishedAt);
+            execution.setHeartbeatAt(finishedAt);
+            int updated = executionMapper.update(execution, new LambdaUpdateWrapper<SchedulerExecution>()
+                    .eq(SchedulerExecution::getId, execution.getId())
+                    .eq(SchedulerExecution::getStatus, EXECUTION_STATUS_PENDING));
+            if (updated == 0) {
+                log.info("Skip rejected scheduler execution update because its state changed: executionId={}", execution.getId());
+                return;
+            }
             executionLogService.appendExecutionLog(execution, "ERROR", "EXECUTOR_REJECTED", "调度执行器繁忙，提交后台运行失败");
             workflowRunner.markPendingNodesSkipped(execution, nodeExecutions, "调度执行器繁忙，节点未执行");
+            workflowAlertService.notifyTerminalStatus(workflowForExecutionAlert(execution), execution);
             log.warn("Scheduler executor rejected workflow execution: executionId={}", execution.getId());
             if (propagateFailure) {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "调度执行器繁忙，请稍后重试");
             }
+        } catch (RuntimeException e) {
+            workflowRunner.untrackExecution(execution.getId());
+            throw e;
         }
     }
 

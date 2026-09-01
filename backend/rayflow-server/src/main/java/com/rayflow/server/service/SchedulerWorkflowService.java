@@ -48,6 +48,7 @@ import java.util.stream.Collectors;
 import static com.rayflow.server.model.enums.SchedulerConstants.ALERT_RULE_DEFAULT;
 import static com.rayflow.server.model.enums.SchedulerConstants.CONCURRENT_POLICY_SERIAL_RUNS;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_MODE_TOPOLOGY;
+import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_PENDING;
 import static com.rayflow.server.model.enums.SchedulerConstants.EXECUTION_STATUS_RUNNING;
 import static com.rayflow.server.model.enums.SchedulerConstants.FAILURE_STRATEGY_BLOCK_ALL;
 import static com.rayflow.server.model.enums.SchedulerConstants.WORKFLOW_STATUS_ACTIVE;
@@ -353,20 +354,20 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     public List<SchedulerVersionResponse> listVersions(Long workflowId) {
         SchedulerWorkflow workflow = getRequired(workflowId);
         int retention = systemDefaultsService.workflowVersionRetention(workflow.getTenantId());
-        Set<Long> runningVersionIds = runningVersionIds(workflowId, workflow.getTenantId());
+        Set<Long> activeVersionIds = activeVersionIds(workflowId, workflow.getTenantId());
         List<SchedulerWorkflowVersion> versions = new ArrayList<>(versionMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowVersion>()
                 .eq(SchedulerWorkflowVersion::getWorkflowId, workflowId)
                 .eq(SchedulerWorkflowVersion::getTenantId, workflow.getTenantId())
                 .orderByDesc(SchedulerWorkflowVersion::getVersionNo)
                 .last("LIMIT " + Math.max(1, retention))));
-        Set<Long> missingRunningVersionIds = new LinkedHashSet<>(runningVersionIds);
-        versions.stream().map(SchedulerWorkflowVersion::getId).forEach(missingRunningVersionIds::remove);
-        if (!missingRunningVersionIds.isEmpty()) {
-            List<SchedulerWorkflowVersion> runningVersions = versionMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowVersion>()
-                    .in(SchedulerWorkflowVersion::getId, missingRunningVersionIds)
+        Set<Long> missingActiveVersionIds = new LinkedHashSet<>(activeVersionIds);
+        versions.stream().map(SchedulerWorkflowVersion::getId).forEach(missingActiveVersionIds::remove);
+        if (!missingActiveVersionIds.isEmpty()) {
+            List<SchedulerWorkflowVersion> activeVersions = versionMapper.selectList(new LambdaQueryWrapper<SchedulerWorkflowVersion>()
+                    .in(SchedulerWorkflowVersion::getId, missingActiveVersionIds)
                     .eq(SchedulerWorkflowVersion::getWorkflowId, workflowId)
                     .eq(SchedulerWorkflowVersion::getTenantId, workflow.getTenantId()));
-            versions.addAll(runningVersions);
+            versions.addAll(activeVersions);
             versions.sort(Comparator.comparing(SchedulerWorkflowVersion::getVersionNo).reversed());
         }
         Map<Long, String> creatorNames = userDisplayNames(versions.stream()
@@ -378,16 +379,16 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                 .map(version -> SchedulerVersionResponse.from(
                         version,
                         creatorNames.get(version.getCreatedBy()),
-                        runningVersionIds.contains(version.getId())))
+                        activeVersionIds.contains(version.getId())))
                 .toList();
     }
 
-    private Set<Long> runningVersionIds(Long workflowId, Long tenantId) {
+    private Set<Long> activeVersionIds(Long workflowId, Long tenantId) {
         return executionMapper.selectList(new LambdaQueryWrapper<SchedulerExecution>()
                 .select(SchedulerExecution::getVersionId)
                 .eq(SchedulerExecution::getWorkflowId, workflowId)
                 .eq(SchedulerExecution::getTenantId, tenantId)
-                .eq(SchedulerExecution::getStatus, EXECUTION_STATUS_RUNNING)
+                .in(SchedulerExecution::getStatus, EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING)
                 .isNotNull(SchedulerExecution::getVersionId))
                 .stream()
                 .map(SchedulerExecution::getVersionId)
@@ -404,7 +405,7 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
                         .orderByDesc(SchedulerWorkflowVersion::getVersionNo)
                         .last("LIMIT " + Math.max(1, retention)));
         Set<Long> retainedIds = retainedWorkflowVersionIds(
-                recentVersions, runningVersionIds(workflowId, tenantId));
+                recentVersions, activeVersionIds(workflowId, tenantId));
         LambdaQueryWrapper<SchedulerWorkflowVersion> query = new LambdaQueryWrapper<SchedulerWorkflowVersion>()
                 .eq(SchedulerWorkflowVersion::getWorkflowId, workflowId)
                 .eq(SchedulerWorkflowVersion::getTenantId, tenantId);
@@ -416,13 +417,13 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
 
     static Set<Long> retainedWorkflowVersionIds(
             List<SchedulerWorkflowVersion> recentVersions,
-            Set<Long> runningVersionIds) {
+            Set<Long> activeVersionIds) {
         Set<Long> retainedIds = recentVersions.stream()
                 .map(SchedulerWorkflowVersion::getId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
-        if (runningVersionIds != null) {
-            retainedIds.addAll(runningVersionIds);
+        if (activeVersionIds != null) {
+            retainedIds.addAll(activeVersionIds);
         }
         return retainedIds;
     }
@@ -432,18 +433,17 @@ public class SchedulerWorkflowService extends ServiceImpl<SchedulerWorkflowMappe
     }
 
     private void assertNoRunningExecution(SchedulerWorkflow workflow, String message) {
-        Long runningCount = countRunningExecutions(workflow);
-        if (runningCount != null && runningCount > 0) {
+        Long activeCount = countActiveExecutions(workflow);
+        if (activeCount != null && activeCount > 0) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message);
         }
     }
 
-    private Long countRunningExecutions(SchedulerWorkflow workflow) {
-        Long runningCount = executionMapper.selectCount(new LambdaQueryWrapper<SchedulerExecution>()
+    private Long countActiveExecutions(SchedulerWorkflow workflow) {
+        return executionMapper.selectCount(new LambdaQueryWrapper<SchedulerExecution>()
                 .eq(SchedulerExecution::getWorkflowId, workflow.getId())
                 .eq(SchedulerExecution::getTenantId, workflow.getTenantId())
-                .eq(SchedulerExecution::getStatus, EXECUTION_STATUS_RUNNING));
-        return runningCount;
+                .in(SchedulerExecution::getStatus, EXECUTION_STATUS_PENDING, EXECUTION_STATUS_RUNNING));
     }
 
     private void applyWorkflowRequest(SchedulerWorkflow workflow, SchedulerWorkflowRequest request) {
