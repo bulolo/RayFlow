@@ -100,7 +100,7 @@ public class ImageRegistryConfigService extends ServiceImpl<ImageRegistryConfigM
 
     private boolean deleteHarborArtifactIfAvailable(RegistryCredential registry, PublishedImageReference image, String digest) {
         String[] repositoryParts = image.repository().split("/", 2);
-        if (repositoryParts.length != 2 || !StringUtils.hasText(image.reference())) {
+        if (repositoryParts.length != 2 || !StringUtils.hasText(digest)) {
             return false;
         }
         String projectName = repositoryParts[0];
@@ -109,7 +109,7 @@ public class ImageRegistryConfigService extends ServiceImpl<ImageRegistryConfigM
             String url = registry.registryUrl()
                     + "/api/v2.0/projects/" + pathEncode(projectName)
                     + "/repositories/" + pathEncode(repositoryName)
-                    + "/artifacts/" + pathEncode(image.reference());
+                    + "/artifacts/" + pathEncode(digest);
             HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(10))
                     .DELETE();

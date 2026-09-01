@@ -113,6 +113,7 @@ public class FlinkJobImagePublisher {
                 registry.password(),
                 job.getJobType(),
                 resolveSqlContent(job),
+                job.getId(),
                 job.getJobName(),
                 versionNo,
                 resolveFlinkBaseImage(job),

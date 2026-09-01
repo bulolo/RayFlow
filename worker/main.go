@@ -31,6 +31,7 @@ type BuildRequest struct {
 	Password           string          `json:"password"`
 	JobType            string          `json:"jobType"`
 	SQLContent         string          `json:"sqlContent"`
+	JobID              int64           `json:"jobId"`
 	JobName            string          `json:"jobName"`
 	VersionNo          int             `json:"versionNo"`
 	FlinkBaseImage     string          `json:"flinkBaseImage"`
@@ -456,7 +457,7 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 	if flinkBase == "" {
 		flinkBase = "flink:2.2.1"
 	}
-	dockerfile := buildDockerfile(flinkBase, jobType, dependencies)
+	dockerfile := buildDockerfile(flinkBase, jobType, dependencies, req.JobID, buildIDToken(req.TaskID))
 	if err := os.WriteFile(filepath.Join(workDir, "Dockerfile"), []byte(dockerfile), 0644); err != nil {
 		fail(task, &logBuf, "failed to write Dockerfile: "+err.Error())
 		return
@@ -587,19 +588,29 @@ func runBuild(req BuildRequest, task *TaskStatus) {
 		return
 	}
 
-	digest := extractDigest(metadataFile, imageRef)
+	digest := extractDigest(metadataFile)
 	if digest != "" {
 		appendLog("[worker] image digest: " + digest)
 	}
 	appendLog("[worker] build completed successfully")
 	updateTask(task, func(current *TaskStatus) {
 		current.Status = "SUCCEEDED"
-		current.ImageURI = imageRef
+		current.ImageURI = publishedImageURI(imageRef, digest, req.JobID)
 		current.ImageDigest = digest
 		current.FinishedAt = time.Now().UTC().Format(time.RFC3339)
 		current.Log = truncateLog(logBuf.String(), maxBuildLogBytes)
 	})
 	log.Printf("[worker] task %s SUCCEEDED image=%s digest=%s", req.TaskID, imageRef, digest)
+}
+
+func publishedImageURI(imageRef, digest string, jobID int64) string {
+	// An older backend does not send jobId and does not pin imageDigest when it
+	// submits the FlinkDeployment. Return a digest-qualified image URI for that
+	// compatibility path so either rolling-upgrade order remains cache-safe.
+	if jobID <= 0 && digest != "" && !strings.Contains(imageRef, "@") {
+		return imageRef + "@" + digest
+	}
+	return imageRef
 }
 
 // ──────────────────────────────────────────────
@@ -656,13 +667,34 @@ func buildImageRef(req BuildRequest) string {
 	if req.NamespaceName != "" {
 		ns = req.NamespaceName + "/"
 	}
-	// image 名 = 作业名 slug，tag = v{版本号}
-	// 结果示例: 192.168.103.162:8088/rayflow/flink-k8s-sql-datagen-demo:v3
-	return fmt.Sprintf("%s/%s%s:v%d",
-		req.RegistryAuthority, ns, slugify(req.JobName), req.VersionNo)
+	if req.JobID > 0 {
+		// Repository identity follows the immutable RayFlow job ID instead of the
+		// mutable display name. Every build (including retries) gets a unique tag,
+		// so IfNotPresent can never resolve a newly published version to stale node
+		// cache content.
+		return fmt.Sprintf("%s/%sflink-job-%d:v%d-b-%s",
+			req.RegistryAuthority, ns, req.JobID, req.VersionNo, buildIDToken(req.TaskID))
+	}
+	// Requests from an older backend do not contain jobId. Keep the historical
+	// job-name repository, but still use an immutable per-build tag.
+	return fmt.Sprintf("%s/%s%s:v%d-b-%s",
+		req.RegistryAuthority, ns, slugify(req.JobName), req.VersionNo, buildIDToken(req.TaskID))
 }
 
-func buildDockerfile(flinkBase, jobType string, dependencies []DependencyJar) string {
+func buildIDToken(taskID string) string {
+	normalized := strings.ToLower(taskID)
+	if len(normalized) == 36 && normalized[8] == '-' && normalized[13] == '-' &&
+		normalized[18] == '-' && normalized[23] == '-' {
+		compact := strings.ReplaceAll(normalized, "-", "")
+		if decoded, err := hex.DecodeString(compact); err == nil && len(decoded) == 16 {
+			return compact
+		}
+	}
+	digest := sha256.Sum256([]byte(taskID))
+	return hex.EncodeToString(digest[:16])
+}
+
+func buildDockerfile(flinkBase, jobType string, dependencies []DependencyJar, jobID int64, buildID string) string {
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf(`ARG FLINK_BASE_IMAGE=%s
 FROM ${FLINK_BASE_IMAGE}
@@ -674,6 +706,9 @@ RUN set -eu; \
     mkdir -p /opt/flink/plugins/s3-fs-hadoop; \
     ln -s /opt/flink/opt/flink-s3-fs-hadoop-*.jar /opt/flink/plugins/s3-fs-hadoop/
 `, flinkBase))
+	if jobID > 0 {
+		b.WriteString(fmt.Sprintf("LABEL com.rayflow.job.id=\"%d\" com.rayflow.build.id=\"%s\"\n", jobID, buildID))
+	}
 	for _, dependency := range dependencies {
 		switch dependency.LoadTarget {
 		case "FLINK_LIB":
@@ -965,27 +1000,37 @@ func runCmd(workDir string, command ...string) (string, error) {
 	return output, nil
 }
 
-func extractDigest(metadataFile, imageRef string) string {
+func extractDigest(metadataFile string) string {
 	data, err := os.ReadFile(metadataFile)
 	if err != nil {
 		return ""
 	}
-	content := string(data)
-	marker := `"containerimage.digest":"`
-	start := strings.Index(content, marker)
-	if start < 0 {
+	var metadata map[string]json.RawMessage
+	if err := json.Unmarshal(data, &metadata); err != nil {
 		return ""
 	}
-	start += len(marker)
-	end := strings.Index(content[start:], `"`)
-	if end < 0 {
+	value, ok := metadata["containerimage.digest"]
+	if !ok {
 		return ""
 	}
-	digest := content[start : start+end]
-	if digest != "" {
-		return imageRef + "@" + digest
+	var digest string
+	if err := json.Unmarshal(value, &digest); err != nil {
+		return ""
 	}
-	return ""
+	return canonicalImageDigest(digest)
+}
+
+func canonicalImageDigest(value string) string {
+	digest := strings.TrimSpace(strings.ToLower(value))
+	const prefix = "sha256:"
+	if !strings.HasPrefix(digest, prefix) {
+		return ""
+	}
+	decoded, err := hex.DecodeString(strings.TrimPrefix(digest, prefix))
+	if err != nil || len(decoded) != sha256.Size {
+		return ""
+	}
+	return digest
 }
 
 func truncateLog(s string, maxBytes int) string {

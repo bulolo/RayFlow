@@ -52,7 +52,7 @@ func TestBuildDockerfilePlacesDependenciesByLoadTarget(t *testing.T) {
 		{FileName: "paimon-flink.jar", LoadTarget: "FLINK_LIB"},
 		{FileName: "action.jar", LoadTarget: "USER_LIB"},
 		{FileName: "metrics.jar", LoadTarget: "PLUGIN", PluginDirectory: "metrics"},
-	})
+	}, 0, "")
 
 	for _, expected := range []string{
 		"COPY paimon-flink.jar /opt/flink/lib/paimon-flink.jar",
@@ -71,9 +71,22 @@ func TestBuildDockerfilePlacesDependenciesByLoadTarget(t *testing.T) {
 func TestBuildDockerfileIncludesSqlDependencies(t *testing.T) {
 	dockerfile := buildDockerfile("flink:2.2.1", "SQL", []DependencyJar{
 		{FileName: "paimon-flink.jar", LoadTarget: "FLINK_LIB"},
-	})
+	}, 0, "")
 	if !strings.Contains(dockerfile, "COPY paimon-flink.jar /opt/flink/lib/paimon-flink.jar") {
 		t.Fatalf("SQL Dockerfile missing dependency:\n%s", dockerfile)
+	}
+}
+
+func TestBuildDockerfileMakesNewBuildDigestUnique(t *testing.T) {
+	dockerfile := buildDockerfile("flink:2.2.1", "SQL", nil, 91, "ac0c12209f0c42349bd3a98c5a0ae482")
+
+	for _, expected := range []string{
+		`com.rayflow.job.id="91"`,
+		`com.rayflow.build.id="ac0c12209f0c42349bd3a98c5a0ae482"`,
+	} {
+		if !strings.Contains(dockerfile, expected) {
+			t.Fatalf("Dockerfile missing immutable build label %q:\n%s", expected, dockerfile)
+		}
 	}
 }
 
@@ -234,5 +247,105 @@ func TestBuildkitImageSupportsExplicitHttpsRegistry(t *testing.T) {
 	}
 	if config.Insecure {
 		t.Fatal("expected explicit https buildkit image registry to be secure")
+	}
+}
+
+func TestBuildImageRefUsesStableJobIDAndUniqueBuildTag(t *testing.T) {
+	req := BuildRequest{
+		TaskID:            "ac0c1220-9f0c-4234-9bd3-a98c5a0ae482",
+		RegistryAuthority: "192.168.103.162:8088",
+		NamespaceName:     "rayflow-prod",
+		JobID:             91,
+		JobName:           "renamed-job",
+		VersionNo:         1,
+	}
+
+	got := buildImageRef(req)
+	want := "192.168.103.162:8088/rayflow-prod/flink-job-91:v1-b-ac0c12209f0c42349bd3a98c5a0ae482"
+	if got != want {
+		t.Fatalf("unexpected image ref: got %q want %q", got, want)
+	}
+
+	req.JobName = "renamed-again"
+	if renamed := buildImageRef(req); renamed != want {
+		t.Fatalf("job rename changed stable image ref: got %q want %q", renamed, want)
+	}
+
+	req.TaskID = "e8320762-6615-4954-a852-1b72b09673be"
+	if retried := buildImageRef(req); retried == want {
+		t.Fatalf("retry reused an existing image tag: %q", retried)
+	}
+}
+
+func TestBuildImageRefKeepsLegacyRepositoryButUsesUniqueTagForRollingUpgrade(t *testing.T) {
+	req := BuildRequest{
+		TaskID:            "ac0c1220-9f0c-4234-9bd3-a98c5a0ae482",
+		RegistryAuthority: "registry.example.com",
+		NamespaceName:     "rayflow",
+		JobName:           "Orders SQL",
+		VersionNo:         3,
+	}
+
+	if got, want := buildImageRef(req), "registry.example.com/rayflow/orders-sql:v3-b-ac0c12209f0c42349bd3a98c5a0ae482"; got != want {
+		t.Fatalf("unexpected legacy image ref: got %q want %q", got, want)
+	}
+}
+
+func TestBuildIDTokenDoesNotCollapsePunctuationVariants(t *testing.T) {
+	left := buildIDToken("build-a")
+	right := buildIDToken("build_a")
+	if left == right {
+		t.Fatalf("distinct task IDs produced the same build token: %q", left)
+	}
+	if len(left) != 32 || len(right) != 32 {
+		t.Fatalf("fallback build tokens must be 32 hex characters: %q %q", left, right)
+	}
+}
+
+func TestBuildIDTokenDoesNotTruncateDistinctLongTaskIDs(t *testing.T) {
+	prefix := strings.Repeat("a", 32)
+	left := buildIDToken(prefix + "-left")
+	right := buildIDToken(prefix + "-right")
+	if left == right {
+		t.Fatalf("distinct long task IDs produced the same build token: %q", left)
+	}
+}
+
+func TestExtractDigestReturnsCanonicalDigestFromBuildkitMetadata(t *testing.T) {
+	metadataFile := filepath.Join(t.TempDir(), "metadata.json")
+	metadata := []byte(`{
+  "containerimage.config.digest": "sha256:config",
+  "containerimage.digest": "sha256:abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd"
+}`)
+	if err := os.WriteFile(metadataFile, metadata, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	got := extractDigest(metadataFile)
+	want := "sha256:abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd"
+	if got != want {
+		t.Fatalf("unexpected image digest: got %q want %q", got, want)
+	}
+}
+
+func TestExtractDigestRejectsMalformedBuildkitDigest(t *testing.T) {
+	metadataFile := filepath.Join(t.TempDir(), "metadata.json")
+	if err := os.WriteFile(metadataFile, []byte(`{"containerimage.digest":"sha256:not-a-digest"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := extractDigest(metadataFile); got != "" {
+		t.Fatalf("malformed digest was accepted: %q", got)
+	}
+}
+
+func TestPublishedImageURIProtectsLegacyBackendDuringRollingUpgrade(t *testing.T) {
+	imageRef := "registry.example.com/rayflow/orders:v1"
+	digest := "sha256:abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd"
+
+	if got, want := publishedImageURI(imageRef, digest, 0), imageRef+"@"+digest; got != want {
+		t.Fatalf("legacy request was not digest-pinned: got %q want %q", got, want)
+	}
+	if got := publishedImageURI(imageRef, digest, 91); got != imageRef {
+		t.Fatalf("new request should preserve its readable unique tag: %q", got)
 	}
 }

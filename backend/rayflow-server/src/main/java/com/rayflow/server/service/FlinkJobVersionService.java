@@ -28,6 +28,7 @@ import org.springframework.util.StringUtils;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -42,6 +43,7 @@ public class FlinkJobVersionService {
 
     private static final Pattern K8S_SQL_RUNNER_MANAGED_ARGS = Pattern.compile(
             "^\\s*--sql-file\\s+\\S+\\s+--job-name-base64\\s+\\S+\\s+--parallelism\\s+\\S+(?:\\s+--runtime-mode\\s+\\S+)?(?:\\s+|$)");
+    private static final Pattern OCI_IMAGE_DIGEST = Pattern.compile("sha256:[a-f0-9]{64}");
 
     private final FlinkJobMapper flinkJobMapper;
     private final FlinkJobVersionMapper flinkJobVersionMapper;
@@ -198,6 +200,9 @@ public class FlinkJobVersionService {
         if (PublishStatus.BUILDING.value().equalsIgnoreCase(version.getImagePublishStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "镜像构建中，不能删除版本，请等待构建结束后再删除");
         }
+        if (Objects.equals(version.getId(), currentRunningVersionId(job))) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前版本正在运行，停止作业后才能删除");
+        }
 
         FlinkJobVersion latest = latestVersion(job.getId(), job.getTenantId());
         boolean deletingLatest = latest != null && latest.getId().equals(version.getId());
@@ -229,7 +234,7 @@ public class FlinkJobVersionService {
             return;
         }
         FlinkJob snapshot = readSnapshot(version, job);
-        applyK8sPublishedImage(snapshot, imageUri);
+        applyK8sPublishedImage(snapshot, immutableImageReference(imageUri, imageDigest));
         version.setImageUri(imageUri);
         version.setImageDigest(imageDigest);
         version.setImagePublishLog(imagePublishLog);
@@ -251,6 +256,28 @@ public class FlinkJobVersionService {
             flinkJobMapper.update(null, update);
         }
         log.info("K8s application image published: jobId={}, versionId={}, image={}", job.getId(), version.getId(), imageUri);
+    }
+
+    static String immutableImageReference(String imageUri, String imageDigest) {
+        if (!StringUtils.hasText(imageUri) || !StringUtils.hasText(imageDigest)) {
+            return imageUri;
+        }
+        String digest = imageDigest.trim();
+        int digestSeparator = digest.lastIndexOf('@');
+        if (digestSeparator >= 0) {
+            digest = digest.substring(digestSeparator + 1);
+        }
+        if (!OCI_IMAGE_DIGEST.matcher(digest).matches()) {
+            log.warn("Worker returned an invalid OCI image digest; using unique image tag instead: {}", digest);
+            return imageUri;
+        }
+        String repository = imageUri.trim().split("@", 2)[0];
+        int lastSlash = repository.lastIndexOf('/');
+        int tagSeparator = repository.lastIndexOf(':');
+        if (tagSeparator > lastSlash) {
+            repository = repository.substring(0, tagSeparator);
+        }
+        return repository + "@" + digest;
     }
 
     public FlinkJobVersion latestVersionRequired(Long jobId, Long tenantId) {
@@ -388,7 +415,7 @@ public class FlinkJobVersionService {
     }
 
     private void pruneJobVersions(Long jobId, Long tenantId, int retention) {
-        List<Long> retainedIds = flinkJobVersionMapper.selectList(new LambdaQueryWrapper<FlinkJobVersion>()
+        Set<Long> retainedIds = new LinkedHashSet<>(flinkJobVersionMapper.selectList(new LambdaQueryWrapper<FlinkJobVersion>()
                         .select(FlinkJobVersion::getId)
                         .eq(FlinkJobVersion::getJobId, jobId)
                         .eq(FlinkJobVersion::getTenantId, tenantId)
@@ -396,7 +423,14 @@ public class FlinkJobVersionService {
                         .last("LIMIT " + Math.max(1, retention)))
                 .stream()
                 .map(FlinkJobVersion::getId)
-                .toList();
+                .toList());
+        FlinkJob job = flinkJobMapper.selectById(jobId);
+        if (job != null && Objects.equals(job.getTenantId(), tenantId)) {
+            Long runningVersionId = currentRunningVersionId(job);
+            if (runningVersionId != null) {
+                retainedIds.add(runningVersionId);
+            }
+        }
         LambdaQueryWrapper<FlinkJobVersion> query = new LambdaQueryWrapper<FlinkJobVersion>()
                 .eq(FlinkJobVersion::getJobId, jobId)
                 .eq(FlinkJobVersion::getTenantId, tenantId)
@@ -432,7 +466,8 @@ public class FlinkJobVersionService {
         if (FlinkK8sMode.isApplication(job)) {
             if (PublishStatus.PUBLISHED.value().equalsIgnoreCase(latest.getImagePublishStatus())
                     && StringUtils.hasText(latest.getImageUri())) {
-                applyK8sPublishedImage(job, latest.getImageUri());
+                applyK8sPublishedImage(job, immutableImageReference(
+                        latest.getImageUri(), latest.getImageDigest()));
             } else {
                 job.setApplicationImage(null);
                 applyK8sPublishedImage(job, null);

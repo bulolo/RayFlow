@@ -153,7 +153,8 @@ public class FlinkJobRuntimeSnapshotBuilder {
         }
         runtimeJob.setSubmitType("K8S_APPLICATION");
         runtimeJob.setExecutionMode("k8s-application");
-        runtimeJob.setApplicationImage(version.getImageUri());
+        runtimeJob.setApplicationImage(FlinkJobVersionService.immutableImageReference(
+                version.getImageUri(), version.getImageDigest()));
         if ("JAR".equalsIgnoreCase(runtimeJob.getJobType())) {
             runtimeJob.setJarUri(FlinkJobImagePublisher.JOB_JAR_URI);
         } else if (!StringUtils.hasText(runtimeJob.getJarUri())) {

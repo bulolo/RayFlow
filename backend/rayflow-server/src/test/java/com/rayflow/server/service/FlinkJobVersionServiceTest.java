@@ -1,6 +1,19 @@
 package com.rayflow.server.service;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rayflow.common.exception.BusinessException;
+import com.rayflow.server.mapper.FlinkJobExecutionMapper;
+import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.mapper.FlinkJobVersionMapper;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.FlinkJobExecution;
+import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.enums.FlinkExecutionStatus;
+import com.rayflow.server.model.enums.FlinkJobStatus;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -8,9 +21,23 @@ import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class FlinkJobVersionServiceTest {
+
+    @BeforeAll
+    static void initializeMybatisMetadata() {
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, FlinkJob.class);
+        TableInfoHelper.initTableInfo(assistant, FlinkJobVersion.class);
+        TableInfoHelper.initTableInfo(assistant, FlinkJobExecution.class);
+    }
 
     @Test
     void rebuildsManagedK8sSqlRunnerArgsAfterCopyOrRename() {
@@ -78,5 +105,70 @@ class FlinkJobVersionServiceTest {
         snapshot.setJobName("orders");
 
         assertFalse(FlinkJobVersionService.samePublishDefinition(current, snapshot));
+    }
+
+    @Test
+    void pinsPublishedImageToDigestWithoutKeepingMutableTag() {
+        assertEquals(
+                "registry.example.com/rayflow/flink-job-91@sha256:abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd",
+                FlinkJobVersionService.immutableImageReference(
+                        "registry.example.com/rayflow/flink-job-91:v1-b-ac0c12209f0c",
+                        "sha256:abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd"));
+    }
+
+    @Test
+    void fallsBackToUniqueTagWhenWorkerDoesNotReturnValidDigest() {
+        String image = "registry.example.com/rayflow/flink-job-91:v1-b-ac0c12209f0c";
+
+        assertEquals(image, FlinkJobVersionService.immutableImageReference(image, null));
+        assertEquals(image, FlinkJobVersionService.immutableImageReference(image, "invalid"));
+    }
+
+    @Test
+    void acceptsLegacyWorkerDigestContainingFullImageReference() {
+        assertEquals(
+                "registry.example.com/rayflow/flink-job-91@sha256:abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd",
+                FlinkJobVersionService.immutableImageReference(
+                        "registry.example.com/rayflow/flink-job-91:v1-b-ac0c12209f0c",
+                        "registry.example.com/rayflow/flink-job-91:v1@sha256:abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd"));
+    }
+
+    @Test
+    void refusesToDeleteTheCurrentlyRunningVersion() {
+        FlinkJobMapper jobMapper = mock(FlinkJobMapper.class);
+        FlinkJobVersionMapper versionMapper = mock(FlinkJobVersionMapper.class);
+        FlinkJobExecutionMapper executionMapper = mock(FlinkJobExecutionMapper.class);
+        TenantAccessService tenantAccessService = mock(TenantAccessService.class);
+        ImageRegistryConfigService registryService = mock(ImageRegistryConfigService.class);
+        FlinkJobVersionService service = new FlinkJobVersionService(
+                jobMapper,
+                versionMapper,
+                executionMapper,
+                tenantAccessService,
+                mock(SystemDefaultsService.class),
+                mock(FlinkJobImagePublisher.class),
+                registryService,
+                mock(UserService.class),
+                new ObjectMapper());
+        FlinkJob job = new FlinkJob();
+        job.setId(91L);
+        job.setTenantId(7L);
+        job.setStatus(FlinkJobStatus.RUNNING.value());
+        job.setCurrentExecutionId(700L);
+        FlinkJobVersion version = new FlinkJobVersion();
+        version.setId(133L);
+        version.setJobId(91L);
+        version.setTenantId(7L);
+        FlinkJobExecution execution = new FlinkJobExecution();
+        execution.setVersionId(133L);
+        execution.setStatus(FlinkExecutionStatus.RUNNING.value());
+
+        when(tenantAccessService.requireCurrentTenantId()).thenReturn(7L);
+        when(jobMapper.selectOne(any())).thenReturn(job);
+        when(versionMapper.selectOne(any())).thenReturn(version);
+        when(executionMapper.selectOne(any())).thenReturn(execution);
+
+        assertThrows(BusinessException.class, () -> service.deleteVersion(91L, 133L));
+        verify(registryService, never()).deletePublishedImage(any(), any(), any());
     }
 }

@@ -51,6 +51,7 @@ public class ImageBuildWorkerClient {
             body.put("password", payload.password());
             body.put("jobType", payload.jobType());
             body.put("sqlContent", payload.sqlContent());
+            body.put("jobId", payload.jobId());
             body.put("jobName", payload.jobName());
             body.put("versionNo", payload.versionNo());
             body.put("flinkBaseImage", payload.flinkBaseImage());
@@ -169,6 +170,7 @@ public class ImageBuildWorkerClient {
             String password,
             String jobType,
             String sqlContent,
+            Long jobId,
             String jobName,
             int versionNo,
             String flinkBaseImage,
