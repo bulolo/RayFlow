@@ -4,6 +4,7 @@ export * from './auth';
 export * from './debezium-cdc-job-management';
 export * from './debezium-connector-management';
 export * from './flink-jar-resource-management';
+export * from './flink-job-baseline-comparison';
 export * from './flink-job-management';
 export * from './flink-runtime-management';
 export * from './flink-sql-debugging';

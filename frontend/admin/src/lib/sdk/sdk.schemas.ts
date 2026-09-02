@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.2.1
+ * OpenAPI spec version: 1.2.2
  */
 export interface VariableRequest {
   /**
@@ -1380,6 +1380,44 @@ export interface FlinkJobCopyRequest {
   clusterId?: number;
 }
 
+export interface SqlDraft {
+  jobName?: string;
+  jobGroup?: string;
+  content?: string;
+}
+
+export interface FlinkSqlDraftComparisonDocument {
+  schemaVersion?: number;
+  kind?: string;
+  jobs?: SqlDraft[];
+}
+
+export interface FlinkJobBaselineRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  baselineName: string;
+  /**
+     * @minLength 0
+     * @maxLength 256
+     */
+  sourceFileName?: string;
+  document: FlinkSqlDraftComparisonDocument;
+}
+
+export interface FlinkJobBaselineResponse {
+  id?: number;
+  baselineName?: string;
+  sourceFileName?: string;
+  schemaVersion?: number;
+  snapshotHash?: string;
+  jobCount?: number;
+  status?: string;
+  createdBy?: number;
+  createdAt?: string;
+}
+
 export interface FlinkJarResourceResponse {
   id?: number;
   resourceName?: string;
@@ -2251,6 +2289,28 @@ export interface FlinkJobTemplateResponse {
 export interface PageResponseFlinkJobTemplateResponse {
   list?: FlinkJobTemplateResponse[];
   pagination?: Pagination;
+}
+
+export interface ComparisonItem {
+  key?: string;
+  status?: string;
+  localJobId?: number;
+  jobName?: string;
+  jobGroup?: string;
+  localSql?: string;
+  productionSql?: string;
+}
+
+export type FlinkJobComparisonResponseCounts = {[key: string]: number};
+
+export interface FlinkJobComparisonResponse {
+  baseline?: FlinkJobBaselineResponse;
+  counts?: FlinkJobComparisonResponseCounts;
+  items?: ComparisonItem[];
+}
+
+export interface FlinkJobBaselineStateResponse {
+  activeBaseline?: FlinkJobBaselineResponse;
 }
 
 export interface PageResponseFlinkJarResourceResponse {
@@ -3583,6 +3643,22 @@ export type CreateFlinkJobTemplate405 = { [key: string]: unknown };
 
 export type CreateFlinkJobTemplate500 = { [key: string]: unknown };
 
+export type ListFlinkJobBaselines400 = { [key: string]: unknown };
+
+export type ListFlinkJobBaselines404 = { [key: string]: unknown };
+
+export type ListFlinkJobBaselines405 = { [key: string]: unknown };
+
+export type ListFlinkJobBaselines500 = { [key: string]: unknown };
+
+export type SaveFlinkJobBaseline400 = { [key: string]: unknown };
+
+export type SaveFlinkJobBaseline404 = { [key: string]: unknown };
+
+export type SaveFlinkJobBaseline405 = { [key: string]: unknown };
+
+export type SaveFlinkJobBaseline500 = { [key: string]: unknown };
+
 export type ListFlinkJarResourcesParams = {
 isPager?: number;
 keyword?: string;
@@ -4299,6 +4375,14 @@ export type GetFlinkRuntimeLogContent405 = { [key: string]: unknown };
 
 export type GetFlinkRuntimeLogContent500 = { [key: string]: unknown };
 
+export type ExportFlinkSqlDraftComparison400 = { [key: string]: unknown };
+
+export type ExportFlinkSqlDraftComparison404 = { [key: string]: unknown };
+
+export type ExportFlinkSqlDraftComparison405 = { [key: string]: unknown };
+
+export type ExportFlinkSqlDraftComparison500 = { [key: string]: unknown };
+
 export type ListFlinkJobVersions400 = { [key: string]: unknown };
 
 export type ListFlinkJobVersions404 = { [key: string]: unknown };
@@ -4398,6 +4482,22 @@ export type ListFlinkJobTemplateCategories404 = { [key: string]: unknown };
 export type ListFlinkJobTemplateCategories405 = { [key: string]: unknown };
 
 export type ListFlinkJobTemplateCategories500 = { [key: string]: unknown };
+
+export type CompareFlinkJobBaseline400 = { [key: string]: unknown };
+
+export type CompareFlinkJobBaseline404 = { [key: string]: unknown };
+
+export type CompareFlinkJobBaseline405 = { [key: string]: unknown };
+
+export type CompareFlinkJobBaseline500 = { [key: string]: unknown };
+
+export type GetActiveFlinkJobBaseline400 = { [key: string]: unknown };
+
+export type GetActiveFlinkJobBaseline404 = { [key: string]: unknown };
+
+export type GetActiveFlinkJobBaseline405 = { [key: string]: unknown };
+
+export type GetActiveFlinkJobBaseline500 = { [key: string]: unknown };
 
 export type ListDebeziumRemoteConnectors400 = { [key: string]: unknown };
 

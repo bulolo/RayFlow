@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.2.1"
+    "version": "1.2.2"
   },
   "servers": [
     {
@@ -10074,6 +10074,139 @@
         }
       }
     },
+    "/api/flink/job-baselines": {
+      "get": {
+        "tags": [
+          "Flink Job Baseline Comparison"
+        ],
+        "summary": "查询生产草稿基线历史",
+        "operationId": "listFlinkJobBaselines",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlinkJobBaselineResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Flink Job Baseline Comparison"
+        ],
+        "summary": "保存生产草稿基线",
+        "operationId": "saveFlinkJobBaseline",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlinkJobBaselineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobBaselineResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/flink/jar-resources": {
       "get": {
         "tags": [
@@ -15371,6 +15504,67 @@
         }
       }
     },
+    "/api/flink/jobs:export-comparison": {
+      "get": {
+        "tags": [
+          "Flink Job Management"
+        ],
+        "summary": "导出当前工作空间全部 SQL 草稿用于环境对比",
+        "operationId": "exportFlinkSqlDraftComparison",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkSqlDraftComparisonDocument"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/flink/jobs/{id}/versions": {
       "get": {
         "tags": [
@@ -16219,6 +16413,139 @@
                   "items": {
                     "type": "string"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/job-baselines/{id}/comparisons": {
+      "get": {
+        "tags": [
+          "Flink Job Baseline Comparison"
+        ],
+        "summary": "对比测试和生产 SQL 草稿",
+        "operationId": "compareFlinkJobBaseline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobComparisonResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/job-baselines/active": {
+      "get": {
+        "tags": [
+          "Flink Job Baseline Comparison"
+        ],
+        "summary": "获取当前生产草稿基线",
+        "operationId": "getActiveFlinkJobBaseline",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobBaselineStateResponse"
                 }
               }
             }
@@ -19422,6 +19749,97 @@
           }
         }
       },
+      "FlinkJobBaselineRequest": {
+        "required": [
+          "baselineName",
+          "document"
+        ],
+        "type": "object",
+        "properties": {
+          "baselineName": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "sourceFileName": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          },
+          "document": {
+            "$ref": "#/components/schemas/FlinkSqlDraftComparisonDocument"
+          }
+        }
+      },
+      "FlinkSqlDraftComparisonDocument": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SqlDraft"
+            }
+          }
+        }
+      },
+      "SqlDraft": {
+        "type": "object",
+        "properties": {
+          "jobName": {
+            "type": "string"
+          },
+          "jobGroup": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          }
+        }
+      },
+      "FlinkJobBaselineResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "baselineName": {
+            "type": "string"
+          },
+          "sourceFileName": {
+            "type": "string"
+          },
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "snapshotHash": {
+            "type": "string"
+          },
+          "jobCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "FlinkJarResourceResponse": {
         "type": "object",
         "properties": {
@@ -21959,6 +22377,62 @@
           },
           "pagination": {
             "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "ComparisonItem": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "localJobId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "jobGroup": {
+            "type": "string"
+          },
+          "localSql": {
+            "type": "string"
+          },
+          "productionSql": {
+            "type": "string"
+          }
+        }
+      },
+      "FlinkJobComparisonResponse": {
+        "type": "object",
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/FlinkJobBaselineResponse"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComparisonItem"
+            }
+          }
+        }
+      },
+      "FlinkJobBaselineStateResponse": {
+        "type": "object",
+        "properties": {
+          "activeBaseline": {
+            "$ref": "#/components/schemas/FlinkJobBaselineResponse"
           }
         }
       },

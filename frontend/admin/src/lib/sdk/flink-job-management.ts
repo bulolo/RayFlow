@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.2.1
+ * OpenAPI spec version: 1.2.2
  */
 import {
   useMutation,
@@ -56,6 +56,10 @@ import type {
   ExportFlinkJobs404,
   ExportFlinkJobs405,
   ExportFlinkJobs500,
+  ExportFlinkSqlDraftComparison400,
+  ExportFlinkSqlDraftComparison404,
+  ExportFlinkSqlDraftComparison405,
+  ExportFlinkSqlDraftComparison500,
   FlinkCheckpointResponse,
   FlinkJobCopyRequest,
   FlinkJobExecutionResponse,
@@ -76,6 +80,7 @@ import type {
   FlinkK8sDiagnosticsResponse,
   FlinkSavepointRecordResponse,
   FlinkSavepointResponse,
+  FlinkSqlDraftComparisonDocument,
   ForceCancelFlinkJob200,
   ForceCancelFlinkJob400,
   ForceCancelFlinkJob404,
@@ -1775,7 +1780,107 @@ export const useRetryFlinkJobVersionImageBuild = <TError = RetryFlinkJobVersionI
       > => {
       return useMutation(getRetryFlinkJobVersionImageBuildMutationOptions(options), queryClient);
     }
-    export const getListFlinkJobVersionsUrl = (id: number,) => {
+    export const getExportFlinkSqlDraftComparisonUrl = () => {
+
+
+
+
+  return `/api/flink/jobs:export-comparison`
+}
+
+/**
+ * @summary 导出当前工作空间全部 SQL 草稿用于环境对比
+ */
+export const exportFlinkSqlDraftComparison = async ( options?: RequestInit): Promise<FlinkSqlDraftComparisonDocument> => {
+
+  return customFetch<FlinkSqlDraftComparisonDocument>(getExportFlinkSqlDraftComparisonUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportFlinkSqlDraftComparisonQueryKey = () => {
+    return [
+    `/api/flink/jobs:export-comparison`
+    ] as const;
+    }
+
+
+export const getExportFlinkSqlDraftComparisonQueryOptions = <TData = Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>, TError = ExportFlinkSqlDraftComparison400 | ExportFlinkSqlDraftComparison404 | ExportFlinkSqlDraftComparison405 | ExportFlinkSqlDraftComparison500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportFlinkSqlDraftComparisonQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>> = ({ signal }) => exportFlinkSqlDraftComparison({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportFlinkSqlDraftComparisonQueryResult = NonNullable<Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>>
+export type ExportFlinkSqlDraftComparisonQueryError = ExportFlinkSqlDraftComparison400 | ExportFlinkSqlDraftComparison404 | ExportFlinkSqlDraftComparison405 | ExportFlinkSqlDraftComparison500
+
+
+export function useExportFlinkSqlDraftComparison<TData = Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>, TError = ExportFlinkSqlDraftComparison400 | ExportFlinkSqlDraftComparison404 | ExportFlinkSqlDraftComparison405 | ExportFlinkSqlDraftComparison500>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>,
+          TError,
+          Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportFlinkSqlDraftComparison<TData = Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>, TError = ExportFlinkSqlDraftComparison400 | ExportFlinkSqlDraftComparison404 | ExportFlinkSqlDraftComparison405 | ExportFlinkSqlDraftComparison500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>,
+          TError,
+          Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportFlinkSqlDraftComparison<TData = Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>, TError = ExportFlinkSqlDraftComparison400 | ExportFlinkSqlDraftComparison404 | ExportFlinkSqlDraftComparison405 | ExportFlinkSqlDraftComparison500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 导出当前工作空间全部 SQL 草稿用于环境对比
+ */
+
+export function useExportFlinkSqlDraftComparison<TData = Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>, TError = ExportFlinkSqlDraftComparison400 | ExportFlinkSqlDraftComparison404 | ExportFlinkSqlDraftComparison405 | ExportFlinkSqlDraftComparison500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportFlinkSqlDraftComparison>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportFlinkSqlDraftComparisonQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListFlinkJobVersionsUrl = (id: number,) => {
 
 
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
+import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, GitCompare, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
 } from '@/shared/api';
@@ -20,6 +20,7 @@ import type { OpsSortField, OpsSortOrder } from '@/features/development/hooks/us
 import { ACTION_TOOLTIP_CLASS_NAME, publishActionTooltip, publishAttentionTone } from '@/features/development/lib/publish-status';
 import { ActionStatusDot } from '@/features/development/components/job-editor-shared';
 import { formatBackendUtcDateTime } from '@/lib/date';
+import { ProductionComparisonModal } from '@/features/development/components/production-comparison-modal';
 
 export type OpsColumnFilterOption = ColumnFilterOption;
 
@@ -134,6 +135,7 @@ export function JobOpsView({
   const actionMenuTriggerRef = useRef<HTMLElement | null>(null);
   const [tagDraft, setTagDraft] = useState('');
   const [savingTagJobId, setSavingTagJobId] = useState<number | null>(null);
+  const [comparisonOpen, setComparisonOpen] = useState(false);
 
   const startEditingTags = (job: FlinkJobResponse) => {
     if (!job.id) return;
@@ -214,6 +216,7 @@ export function JobOpsView({
 
   return (
     <section className="relative flex min-h-0 flex-1 flex-col bg-zinc-50/60">
+      <ProductionComparisonModal open={comparisonOpen} onOpenChange={setComparisonOpen} />
       <div className="flex h-12 shrink-0 items-center border-b border-slate-200 bg-white px-4">
         <div>
           <div className="text-sm font-bold text-slate-900">作业运维列表</div>
@@ -240,6 +243,9 @@ export function JobOpsView({
               className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </label>
+          <Button size="sm" variant="ghost" className="ml-auto h-9" onClick={() => setComparisonOpen(true)}>
+            <GitCompare className="h-4 w-4" />生产对比
+          </Button>
         </div>
         <TableShell className="min-h-[240px] flex flex-col justify-between">
           <table className="w-full min-w-[1160px] border-collapse text-left text-sm">
