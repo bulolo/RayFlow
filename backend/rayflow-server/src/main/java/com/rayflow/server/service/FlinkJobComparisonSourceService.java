@@ -144,7 +144,7 @@ public class FlinkJobComparisonSourceService {
 
     private static BusinessException sourceHttpError(int statusCode) {
         String message = switch (statusCode) {
-            case 401 -> "来源接口拒绝访问：访问密钥无效、已被轮换，或开放 API 未开启";
+            case 401 -> "来源接口拒绝访问：访问密钥无效、已被吊销，或开放 API 未开启";
             case 403 -> "来源接口拒绝访问：访问密钥与配置的工作空间标识不匹配";
             case 404 -> "来源接口不存在：请确认接口地址和工作空间标识";
             default -> "来源接口返回 HTTP " + statusCode;

@@ -9,8 +9,6 @@ import java.time.LocalDateTime;
 public class OpenApiConfig {
     @TableId(type = IdType.AUTO) private Long id;
     private Boolean enabled;
-    private String keyPrefix;
-    private String keyHash;
     private Long tenantId;
     private Long createdBy;
     @TableField(fill = FieldFill.INSERT) private LocalDateTime createdAt;

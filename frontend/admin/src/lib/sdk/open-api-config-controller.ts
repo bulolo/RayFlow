@@ -25,15 +25,22 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CreateOpenApiKey400,
+  CreateOpenApiKey404,
+  CreateOpenApiKey405,
+  CreateOpenApiKey500,
   GetOpenApiConfig400,
   GetOpenApiConfig404,
   GetOpenApiConfig405,
   GetOpenApiConfig500,
   OpenApiConfigResponse,
-  RotateOpenApiKey400,
-  RotateOpenApiKey404,
-  RotateOpenApiKey405,
-  RotateOpenApiKey500,
+  OpenApiKeyCreatedResponse,
+  OpenApiKeyRequest,
+  RevokeOpenApiKey200,
+  RevokeOpenApiKey400,
+  RevokeOpenApiKey404,
+  RevokeOpenApiKey405,
+  RevokeOpenApiKey500,
   SetOpenApiEnabled400,
   SetOpenApiEnabled404,
   SetOpenApiEnabled405,
@@ -141,25 +148,25 @@ export const useSetOpenApiEnabled = <TError = SetOpenApiEnabled400 | SetOpenApiE
       > => {
       return useMutation(getSetOpenApiEnabledMutationOptions(options), queryClient);
     }
-    export const getRotateOpenApiKeyUrl = () => {
+    export const getCreateOpenApiKeyUrl = () => {
 
 
 
 
-  return `/api/open-api/config/keys:rotate`
+  return `/api/open-api/config/keys`
 }
 
 /**
- * @summary 生成或轮换当前工作空间开放 API 密钥
+ * @summary 创建当前工作空间开放 API 密钥
  */
-export const rotateOpenApiKey = async ( options?: RequestInit): Promise<OpenApiConfigResponse> => {
+export const createOpenApiKey = async (openApiKeyRequest: OpenApiKeyRequest, options?: RequestInit): Promise<OpenApiKeyCreatedResponse> => {
 
-  return customFetch<OpenApiConfigResponse>(getRotateOpenApiKeyUrl(),
+  return customFetch<OpenApiKeyCreatedResponse>(getCreateOpenApiKeyUrl(),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(openApiKeyRequest)
   }
 );}
 
@@ -167,11 +174,11 @@ export const rotateOpenApiKey = async ( options?: RequestInit): Promise<OpenApiC
 
 
 
-export const getRotateOpenApiKeyMutationOptions = <TError = RotateOpenApiKey400 | RotateOpenApiKey404 | RotateOpenApiKey405 | RotateOpenApiKey500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rotateOpenApiKey>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof rotateOpenApiKey>>, TError,void, TContext> => {
+export const getCreateOpenApiKeyMutationOptions = <TError = CreateOpenApiKey400 | CreateOpenApiKey404 | CreateOpenApiKey405 | CreateOpenApiKey500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOpenApiKey>>, TError,{data: OpenApiKeyRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOpenApiKey>>, TError,{data: OpenApiKeyRequest}, TContext> => {
 
-const mutationKey = ['rotateOpenApiKey'];
+const mutationKey = ['createOpenApiKey'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -181,10 +188,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rotateOpenApiKey>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOpenApiKey>>, {data: OpenApiKeyRequest}> = (props) => {
+          const {data} = props ?? {};
 
-
-          return  rotateOpenApiKey(requestOptions)
+          return  createOpenApiKey(data,requestOptions)
         }
 
 
@@ -194,22 +201,22 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type RotateOpenApiKeyMutationResult = NonNullable<Awaited<ReturnType<typeof rotateOpenApiKey>>>
-
-    export type RotateOpenApiKeyMutationError = RotateOpenApiKey400 | RotateOpenApiKey404 | RotateOpenApiKey405 | RotateOpenApiKey500
+    export type CreateOpenApiKeyMutationResult = NonNullable<Awaited<ReturnType<typeof createOpenApiKey>>>
+    export type CreateOpenApiKeyMutationBody = OpenApiKeyRequest
+    export type CreateOpenApiKeyMutationError = CreateOpenApiKey400 | CreateOpenApiKey404 | CreateOpenApiKey405 | CreateOpenApiKey500
 
     /**
- * @summary 生成或轮换当前工作空间开放 API 密钥
+ * @summary 创建当前工作空间开放 API 密钥
  */
-export const useRotateOpenApiKey = <TError = RotateOpenApiKey400 | RotateOpenApiKey404 | RotateOpenApiKey405 | RotateOpenApiKey500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rotateOpenApiKey>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useCreateOpenApiKey = <TError = CreateOpenApiKey400 | CreateOpenApiKey404 | CreateOpenApiKey405 | CreateOpenApiKey500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOpenApiKey>>, TError,{data: OpenApiKeyRequest}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof rotateOpenApiKey>>,
+        Awaited<ReturnType<typeof createOpenApiKey>>,
         TError,
-        void,
+        {data: OpenApiKeyRequest},
         TContext
       > => {
-      return useMutation(getRotateOpenApiKeyMutationOptions(options), queryClient);
+      return useMutation(getCreateOpenApiKeyMutationOptions(options), queryClient);
     }
     export const getGetOpenApiConfigUrl = () => {
 
@@ -305,3 +312,79 @@ export function useGetOpenApiConfig<TData = Awaited<ReturnType<typeof getOpenApi
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+export const getRevokeOpenApiKeyUrl = (id: number,) => {
+
+
+
+
+  return `/api/open-api/config/keys/${id}`
+}
+
+/**
+ * @summary 吊销当前工作空间开放 API 密钥
+ */
+export const revokeOpenApiKey = async (id: number, options?: RequestInit): Promise<RevokeOpenApiKey200> => {
+
+  return customFetch<RevokeOpenApiKey200>(getRevokeOpenApiKeyUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeOpenApiKeyMutationOptions = <TError = RevokeOpenApiKey400 | RevokeOpenApiKey404 | RevokeOpenApiKey405 | RevokeOpenApiKey500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeOpenApiKey>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeOpenApiKey>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['revokeOpenApiKey'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeOpenApiKey>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  revokeOpenApiKey(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeOpenApiKeyMutationResult = NonNullable<Awaited<ReturnType<typeof revokeOpenApiKey>>>
+
+    export type RevokeOpenApiKeyMutationError = RevokeOpenApiKey400 | RevokeOpenApiKey404 | RevokeOpenApiKey405 | RevokeOpenApiKey500
+
+    /**
+ * @summary 吊销当前工作空间开放 API 密钥
+ */
+export const useRevokeOpenApiKey = <TError = RevokeOpenApiKey400 | RevokeOpenApiKey404 | RevokeOpenApiKey405 | RevokeOpenApiKey500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeOpenApiKey>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeOpenApiKey>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getRevokeOpenApiKeyMutationOptions(options), queryClient);
+    }

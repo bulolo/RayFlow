@@ -5,12 +5,17 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.mapper.OpenApiConfigMapper;
+import com.rayflow.server.mapper.OpenApiKeyMapper;
 import com.rayflow.server.mapper.TenantMapper;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.OpenApiConfig;
+import com.rayflow.server.model.entity.OpenApiKey;
 import com.rayflow.server.model.entity.Tenant;
+import com.rayflow.server.model.request.system.OpenApiKeyRequest;
 import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
 import com.rayflow.server.model.response.system.OpenApiConfigResponse;
+import com.rayflow.server.model.response.system.OpenApiKeyCreatedResponse;
+import com.rayflow.server.model.response.system.OpenApiKeyResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,14 +31,16 @@ import java.util.List;
 @RequiredArgsConstructor
 public class OpenApiService {
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int MAX_KEYS_PER_WORKSPACE = 20;
     private final OpenApiConfigMapper configMapper;
+    private final OpenApiKeyMapper keyMapper;
     private final TenantMapper tenantMapper;
     private final FlinkJobMapper jobMapper;
     private final TenantAccessService tenantAccessService;
 
     public OpenApiConfigResponse current() {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
-        return response(findByTenant(tenantId), tenantMapper.selectById(tenantId), null);
+        return response(findByTenant(tenantId), tenantMapper.selectById(tenantId), listKeys(tenantId));
     }
 
     @Transactional
@@ -51,33 +58,66 @@ public class OpenApiService {
             config.setEnabled(enabled);
             configMapper.updateById(config);
         }
-        return response(config, tenantMapper.selectById(tenantId), null);
+        return response(config, tenantMapper.selectById(tenantId), listKeys(tenantId));
     }
 
     @Transactional
-    public OpenApiConfigResponse rotateKey() {
+    public OpenApiKeyCreatedResponse createKey(OpenApiKeyRequest request) {
         tenantAccessService.requireCurrentTenantAdmin();
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         OpenApiConfig config = findByTenant(tenantId);
-        if (config == null) {
-            config = new OpenApiConfig();
-            config.setTenantId(tenantId);
-            config.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
-            config.setEnabled(true);
+        if (config == null || !Boolean.TRUE.equals(config.getEnabled())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请先启用当前工作空间的开放 API");
+        }
+        String keyName = request.getKeyName().trim();
+        List<OpenApiKey> keys = listKeyEntities(tenantId);
+        if (keys.size() >= MAX_KEYS_PER_WORKSPACE) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "每个工作空间最多创建 20 把访问密钥");
+        }
+        if (keys.stream().anyMatch(key -> keyName.equalsIgnoreCase(key.getKeyName()))) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "密钥名称已存在");
         }
         String apiKey = "rfk_" + Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes(32));
-        config.setKeyPrefix(apiKey.substring(0, Math.min(12, apiKey.length())));
-        config.setKeyHash(sha256(apiKey));
-        if (config.getId() == null) configMapper.insert(config); else configMapper.updateById(config);
-        return response(config, tenantMapper.selectById(tenantId), apiKey);
+        OpenApiKey key = new OpenApiKey();
+        key.setKeyName(keyName);
+        key.setKeyPrefix(apiKey.substring(0, Math.min(12, apiKey.length())));
+        key.setKeyHash(sha256(apiKey));
+        key.setTenantId(tenantId);
+        key.setCreatedBy(tenantAccessService.requireCurrentUser().getId());
+        keyMapper.insert(key);
+        return OpenApiKeyCreatedResponse.builder()
+                .id(key.getId())
+                .keyName(key.getKeyName())
+                .keyPrefix(key.getKeyPrefix())
+                .apiKey(apiKey)
+                .createdAt(key.getCreatedAt())
+                .build();
+    }
+
+    @Transactional
+    public void revokeKey(Long keyId) {
+        tenantAccessService.requireCurrentTenantAdmin();
+        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        OpenApiKey key = keyMapper.selectOne(new LambdaQueryWrapper<OpenApiKey>()
+                .eq(OpenApiKey::getId, keyId)
+                .eq(OpenApiKey::getTenantId, tenantId)
+                .last("LIMIT 1"));
+        if (key == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        keyMapper.deleteById(key.getId());
     }
 
     public FlinkJobExportDocument exportJobs(String workspaceSlug, String apiKey, String jobType) {
         if (apiKey == null || apiKey.isBlank()) throw new BusinessException(ResultCode.UNAUTHORIZED);
-        OpenApiConfig config = configMapper.selectOne(new LambdaQueryWrapper<OpenApiConfig>()
-                .eq(OpenApiConfig::getKeyHash, sha256(apiKey)).eq(OpenApiConfig::getEnabled, true).last("LIMIT 1"));
-        if (config == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
-        Tenant tenant = tenantMapper.selectById(config.getTenantId());
+        OpenApiKey key = keyMapper.selectOne(new LambdaQueryWrapper<OpenApiKey>()
+                .eq(OpenApiKey::getKeyHash, sha256(apiKey)).last("LIMIT 1"));
+        if (key == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
+        OpenApiConfig config = findByTenant(key.getTenantId());
+        if (config == null || !Boolean.TRUE.equals(config.getEnabled())) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED);
+        }
+        Tenant tenant = tenantMapper.selectById(key.getTenantId());
         if (tenant == null || !tenant.getTenantSlug().equals(workspaceSlug)) throw new BusinessException(ResultCode.FORBIDDEN);
         var query = new LambdaQueryWrapper<FlinkJob>().eq(FlinkJob::getTenantId, tenant.getId())
                 .orderByAsc(FlinkJob::getJobGroup, FlinkJob::getJobName).last("LIMIT 1000");
@@ -102,13 +142,22 @@ public class OpenApiService {
         return configMapper.selectOne(new LambdaQueryWrapper<OpenApiConfig>().eq(OpenApiConfig::getTenantId, tenantId).last("LIMIT 1"));
     }
 
-    private static OpenApiConfigResponse response(OpenApiConfig config, Tenant tenant, String apiKey) {
+    private List<OpenApiKey> listKeyEntities(Long tenantId) {
+        return keyMapper.selectList(new LambdaQueryWrapper<OpenApiKey>()
+                .eq(OpenApiKey::getTenantId, tenantId)
+                .orderByDesc(OpenApiKey::getCreatedAt, OpenApiKey::getId));
+    }
+
+    private List<OpenApiKeyResponse> listKeys(Long tenantId) {
+        return listKeyEntities(tenantId).stream().map(OpenApiKeyResponse::from).toList();
+    }
+
+    private static OpenApiConfigResponse response(OpenApiConfig config, Tenant tenant, List<OpenApiKeyResponse> keys) {
         return OpenApiConfigResponse.builder()
                 .enabled(config != null && Boolean.TRUE.equals(config.getEnabled()))
                 .workspaceName(tenant == null ? null : tenant.getTenantName())
                 .workspaceSlug(tenant == null ? null : tenant.getTenantSlug())
-                .keyPrefix(config == null ? null : config.getKeyPrefix())
-                .apiKey(apiKey)
+                .keys(keys)
                 .build();
     }
 

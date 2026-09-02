@@ -1,25 +1,68 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Copy, KeyRound, Power } from 'lucide-react';
+import { Copy, KeyRound, Power, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, SectionCard, SectionHeader, SectionRow } from '@/components/ui';
-import { getOpenApiConfig, rotateOpenApiKey, setOpenApiEnabled, type OpenApiConfigResponse } from '@/shared/api';
+import {
+  createOpenApiKey,
+  getOpenApiConfig,
+  revokeOpenApiKey,
+  setOpenApiEnabled,
+  type OpenApiConfigResponse,
+  type OpenApiKeyCreatedResponse,
+} from '@/shared/api';
 import { getErrorMessage } from '@/lib/error-message';
 import { useTenantStore } from '@/stores/tenant-store';
 
 export function OpenApiSettings() {
   const [config, setConfig] = useState<OpenApiConfigResponse | null>(null);
+  const [keyName, setKeyName] = useState('');
+  const [createdKey, setCreatedKey] = useState<OpenApiKeyCreatedResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
   useEffect(() => {
-    void getOpenApiConfig().then(setConfig).catch((error) => toast.error(getErrorMessage(error, '读取开放接口配置失败')));
+    void getOpenApiConfig().then((nextConfig) => {
+      setConfig(nextConfig);
+      setCreatedKey(null);
+      setKeyName('');
+    }).catch((error) => toast.error(getErrorMessage(error, '读取开放接口配置失败')));
   }, [selectedTenantSlug]);
   const currentConfig = config?.workspaceSlug === selectedTenantSlug ? config : null;
   async function toggle() {
     setBusy(true); try { setConfig(await setOpenApiEnabled({ enabled: !currentConfig?.enabled })); } catch (error) { toast.error(getErrorMessage(error, '更新开放接口失败')); } finally { setBusy(false); }
   }
-  async function rotate() {
-    setBusy(true); try { setConfig(await rotateOpenApiKey()); toast.success('新密钥已生成，请立即保存'); } catch (error) { toast.error(getErrorMessage(error, '生成密钥失败')); } finally { setBusy(false); }
+  async function createKey() {
+    const normalizedName = keyName.trim();
+    if (!normalizedName) {
+      toast.error('请输入密钥名称');
+      return;
+    }
+    setBusy(true);
+    try {
+      const created = await createOpenApiKey({ keyName: normalizedName });
+      setCreatedKey(created);
+      setKeyName('');
+      setConfig(await getOpenApiConfig());
+      toast.success('新密钥已生成，请立即保存');
+    } catch (error) {
+      toast.error(getErrorMessage(error, '生成密钥失败'));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function revokeKey(id: number, name?: string) {
+    if (!window.confirm(`确定吊销密钥“${name || id}”吗？使用该密钥的系统将立即无法访问。`)) return;
+    setBusy(true);
+    try {
+      await revokeOpenApiKey(id);
+      if (createdKey?.id === id) setCreatedKey(null);
+      setConfig(await getOpenApiConfig());
+      toast.success('密钥已吊销');
+    } catch (error) {
+      toast.error(getErrorMessage(error, '吊销密钥失败'));
+    } finally {
+      setBusy(false);
+    }
   }
   const endpoints = currentConfig?.workspaceSlug ? [{
     method: 'GET',
@@ -32,12 +75,36 @@ export function OpenApiSettings() {
       <SectionRow label="启用开放 API" description="默认关闭；关闭后已有密钥立即失效。">
         <Button variant={currentConfig?.enabled ? 'secondary' : 'primary'} className={currentConfig?.enabled ? 'text-rose-600' : undefined} disabled={busy || !currentConfig} onClick={() => void toggle()}><Power className="h-4 w-4" />{currentConfig?.enabled ? '关闭' : '开启'}</Button>
       </SectionRow>
-      <SectionRow label="只读访问密钥" description={currentConfig?.keyPrefix ? `当前密钥：${currentConfig.keyPrefix}…` : '尚未生成密钥'}>
-        <Button disabled={busy || !currentConfig?.enabled} onClick={() => void rotate()}><KeyRound className="h-4 w-4" />{currentConfig?.keyPrefix ? '轮换密钥' : '生成密钥'}</Button>
+      <SectionRow label="新增只读访问密钥" description="为每个第三方系统创建独立密钥，最多 20 把；可单独吊销。">
+        <div className="flex w-full max-w-md gap-2">
+          <input
+            value={keyName}
+            onChange={(event) => setKeyName(event.target.value)}
+            onKeyDown={(event) => { if (event.key === 'Enter') void createKey(); }}
+            maxLength={64}
+            placeholder="例如：生产差异对比"
+            disabled={busy || !currentConfig?.enabled}
+            className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-primary disabled:bg-slate-50"
+          />
+          <Button disabled={busy || !currentConfig?.enabled || !keyName.trim() || (currentConfig.keys?.length ?? 0) >= 20} onClick={() => void createKey()}><KeyRound className="h-4 w-4" />生成密钥</Button>
+        </div>
       </SectionRow>
-      {currentConfig?.apiKey ? <SectionRow label="新密钥（仅显示一次）" description="关闭或刷新页面后无法再次查看。">
-        <div className="flex max-w-xl gap-2"><input readOnly className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-slate-50 px-3 font-mono text-xs" value={currentConfig.apiKey} /><Button variant="ghost" onClick={() => void navigator.clipboard.writeText(currentConfig.apiKey ?? '')}><Copy className="h-4 w-4" />复制</Button></div>
+      {createdKey?.apiKey ? <SectionRow label={`新密钥：${createdKey.keyName ?? ''}`} description="明文仅显示一次，关闭或刷新页面后无法再次查看。">
+        <div className="flex max-w-xl gap-2"><input readOnly className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-slate-50 px-3 font-mono text-xs" value={createdKey.apiKey} /><Button variant="ghost" onClick={() => void navigator.clipboard.writeText(createdKey.apiKey ?? '')}><Copy className="h-4 w-4" />复制</Button></div>
       </SectionRow> : null}
+    </SectionCard>
+    <SectionCard title={`访问密钥（${currentConfig?.keys?.length ?? 0}）`}>
+      {currentConfig?.keys?.map((key) => <div key={key.id} className="flex items-center justify-between gap-4 border-b border-border px-5 py-4 last:border-b-0">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-bold text-foreground">{key.keyName}</div>
+          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <code>{key.keyPrefix}…</code>
+            <span>创建于 {key.createdAt ? new Date(key.createdAt).toLocaleString() : '-'}</span>
+          </div>
+        </div>
+        <Button variant="ghost" className="shrink-0 text-rose-600" disabled={busy || key.id == null} onClick={() => key.id != null && void revokeKey(key.id, key.keyName)}><Trash2 className="h-4 w-4" />吊销</Button>
+      </div>)}
+      {currentConfig && !currentConfig.keys?.length ? <div className="px-5 py-6 text-sm text-muted-foreground">尚未创建访问密钥。</div> : null}
     </SectionCard>
     <SectionCard title={`开放接口（${endpoints.length}）`}>
       {endpoints.map((endpoint) => <div key={`${endpoint.method}:${endpoint.path}`} className="grid gap-2 px-5 py-4">

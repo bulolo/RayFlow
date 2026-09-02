@@ -7111,13 +7111,23 @@
         }
       }
     },
-    "/api/open-api/config/keys:rotate": {
+    "/api/open-api/config/keys": {
       "post": {
         "tags": [
           "open-api-config-controller"
         ],
-        "summary": "生成或轮换当前工作空间开放 API 密钥",
-        "operationId": "rotateOpenApiKey",
+        "summary": "创建当前工作空间开放 API 密钥",
+        "operationId": "createOpenApiKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenApiKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "400": {
             "description": "Bad Request",
@@ -7164,7 +7174,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/OpenApiConfigResponse"
+                  "$ref": "#/components/schemas/OpenApiKeyCreatedResponse"
                 }
               }
             }
@@ -17325,6 +17335,78 @@
         }
       }
     },
+    "/api/open-api/config/keys/{id}": {
+      "delete": {
+        "tags": [
+          "open-api-config-controller"
+        ],
+        "summary": "吊销当前工作空间开放 API 密钥",
+        "operationId": "revokeOpenApiKey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/kafka/topics/{topicName}": {
       "delete": {
         "tags": [
@@ -18275,11 +18357,30 @@
           "workspaceSlug": {
             "type": "string"
           },
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenApiKeyResponse"
+            }
+          }
+        }
+      },
+      "OpenApiKeyResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "keyName": {
+            "type": "string"
+          },
           "keyPrefix": {
             "type": "string"
           },
-          "apiKey": {
-            "type": "string"
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -19466,6 +19567,41 @@
             "format": "int64"
           },
           "creatorName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OpenApiKeyRequest": {
+        "required": [
+          "keyName"
+        ],
+        "type": "object",
+        "properties": {
+          "keyName": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "OpenApiKeyCreatedResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "keyName": {
+            "type": "string"
+          },
+          "keyPrefix": {
+            "type": "string"
+          },
+          "apiKey": {
             "type": "string"
           },
           "createdAt": {

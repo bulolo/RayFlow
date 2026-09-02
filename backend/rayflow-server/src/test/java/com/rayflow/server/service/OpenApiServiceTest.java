@@ -3,11 +3,14 @@ package com.rayflow.server.service;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.mapper.OpenApiConfigMapper;
+import com.rayflow.server.mapper.OpenApiKeyMapper;
 import com.rayflow.server.mapper.TenantMapper;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.OpenApiConfig;
+import com.rayflow.server.model.entity.OpenApiKey;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.User;
+import com.rayflow.server.model.request.system.OpenApiKeyRequest;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -22,46 +25,76 @@ import static org.mockito.Mockito.when;
 
 class OpenApiServiceTest {
     @Test
-    void generatesOneTimeKeyAndStoresOnlyItsHash() {
+    void createsOneTimeKeyWithoutReplacingExistingKeys() {
         OpenApiConfigMapper configMapper = mock(OpenApiConfigMapper.class);
+        OpenApiKeyMapper keyMapper = mock(OpenApiKeyMapper.class);
         TenantAccessService access = mock(TenantAccessService.class);
         User user = new User(); user.setId(9L);
         when(access.requireCurrentTenantId()).thenReturn(1L);
         when(access.requireCurrentUser()).thenReturn(user);
-        OpenApiService service = service(configMapper, mock(TenantMapper.class), mock(FlinkJobMapper.class), access);
+        OpenApiConfig config = new OpenApiConfig(); config.setTenantId(1L); config.setEnabled(true);
+        when(configMapper.selectOne(any())).thenReturn(config);
+        when(keyMapper.selectList(any())).thenReturn(List.of());
+        OpenApiService service = service(configMapper, keyMapper, mock(TenantMapper.class), mock(FlinkJobMapper.class), access);
+        OpenApiKeyRequest request = new OpenApiKeyRequest(); request.setKeyName("生产对比");
 
-        var response = service.rotateKey();
+        var response = service.createKey(request);
 
-        ArgumentCaptor<OpenApiConfig> captor = ArgumentCaptor.forClass(OpenApiConfig.class);
-        verify(configMapper).insert(captor.capture());
+        ArgumentCaptor<OpenApiKey> captor = ArgumentCaptor.forClass(OpenApiKey.class);
+        verify(keyMapper).insert(captor.capture());
         assertThat(response.getApiKey()).startsWith("rfk_");
         assertThat(captor.getValue().getKeyHash()).hasSize(64).doesNotContain(response.getApiKey());
         assertThat(captor.getValue().getKeyPrefix()).isEqualTo(response.getApiKey().substring(0, 12));
+        assertThat(captor.getValue().getKeyName()).isEqualTo("生产对比");
     }
 
     @Test
     void rejectsMissingKeyBeforeReadingWorkspace() {
-        OpenApiService service = service(mock(OpenApiConfigMapper.class), mock(TenantMapper.class),
+        OpenApiService service = service(mock(OpenApiConfigMapper.class), mock(OpenApiKeyMapper.class), mock(TenantMapper.class),
                 mock(FlinkJobMapper.class), mock(TenantAccessService.class));
         assertThatThrownBy(() -> service.exportJobs("prod", null, "SQL"))
                 .isInstanceOf(BusinessException.class);
     }
 
     @Test
+    void returnsAllKeysForCurrentWorkspace() {
+        OpenApiConfigMapper configMapper = mock(OpenApiConfigMapper.class);
+        OpenApiKeyMapper keyMapper = mock(OpenApiKeyMapper.class);
+        TenantMapper tenantMapper = mock(TenantMapper.class);
+        TenantAccessService access = mock(TenantAccessService.class);
+        OpenApiConfig config = new OpenApiConfig(); config.setEnabled(true); config.setTenantId(1L);
+        OpenApiKey first = new OpenApiKey(); first.setId(1L); first.setKeyName("生产对比");
+        OpenApiKey second = new OpenApiKey(); second.setId(2L); second.setKeyName("审计平台");
+        Tenant tenant = new Tenant(); tenant.setId(1L); tenant.setTenantName("开发"); tenant.setTenantSlug("dev");
+        when(access.requireCurrentTenantId()).thenReturn(1L);
+        when(configMapper.selectOne(any())).thenReturn(config);
+        when(keyMapper.selectList(any())).thenReturn(List.of(second, first));
+        when(tenantMapper.selectById(1L)).thenReturn(tenant);
+
+        var response = service(configMapper, keyMapper, tenantMapper, mock(FlinkJobMapper.class), access).current();
+
+        assertThat(response.isEnabled()).isTrue();
+        assertThat(response.getKeys()).extracting("keyName").containsExactly("审计平台", "生产对比");
+    }
+
+    @Test
     void exportsOnlyDefinitionsFromKeyBoundWorkspace() {
         OpenApiConfigMapper configMapper = mock(OpenApiConfigMapper.class);
+        OpenApiKeyMapper keyMapper = mock(OpenApiKeyMapper.class);
         TenantMapper tenantMapper = mock(TenantMapper.class);
         FlinkJobMapper jobMapper = mock(FlinkJobMapper.class);
         OpenApiConfig config = new OpenApiConfig(); config.setTenantId(2L); config.setEnabled(true);
+        OpenApiKey key = new OpenApiKey(); key.setTenantId(2L); key.setKeyHash("hash");
         Tenant tenant = new Tenant(); tenant.setId(2L); tenant.setTenantSlug("prod"); tenant.setTenantName("生产");
         FlinkJob job = new FlinkJob(); job.setJobName("orders"); job.setJobGroup("dwd"); job.setJobType("JAR");
         job.setContent("orders.jar"); job.setMainClass("com.example.OrdersJob"); job.setArgs("[\"--prod\"]");
         job.setJarUri("local:///opt/flink/usrlib/orders.jar");
         when(configMapper.selectOne(any())).thenReturn(config);
+        when(keyMapper.selectOne(any())).thenReturn(key);
         when(tenantMapper.selectById(2L)).thenReturn(tenant);
         when(jobMapper.selectList(any())).thenReturn(List.of(job));
 
-        var document = service(configMapper, tenantMapper, jobMapper, mock(TenantAccessService.class))
+        var document = service(configMapper, keyMapper, tenantMapper, jobMapper, mock(TenantAccessService.class))
                 .exportJobs("prod", "rfk_example", "JAR");
 
         assertThat(document.getSourceWorkspaceSlug()).isEqualTo("prod");
@@ -74,8 +107,42 @@ class OpenApiServiceTest {
         });
     }
 
-    private static OpenApiService service(OpenApiConfigMapper configMapper, TenantMapper tenantMapper,
+    @Test
+    void rejectsExistingKeyWhenWorkspaceOpenApiIsDisabled() {
+        OpenApiConfigMapper configMapper = mock(OpenApiConfigMapper.class);
+        OpenApiKeyMapper keyMapper = mock(OpenApiKeyMapper.class);
+        OpenApiKey key = new OpenApiKey(); key.setTenantId(2L);
+        OpenApiConfig config = new OpenApiConfig(); config.setTenantId(2L); config.setEnabled(false);
+        when(keyMapper.selectOne(any())).thenReturn(key);
+        when(configMapper.selectOne(any())).thenReturn(config);
+
+        assertThatThrownBy(() -> service(configMapper, keyMapper, mock(TenantMapper.class),
+                mock(FlinkJobMapper.class), mock(TenantAccessService.class))
+                .exportJobs("prod", "rfk_example", null))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void rejectsDuplicateKeyNamesIgnoringCase() {
+        OpenApiConfigMapper configMapper = mock(OpenApiConfigMapper.class);
+        OpenApiKeyMapper keyMapper = mock(OpenApiKeyMapper.class);
+        TenantAccessService access = mock(TenantAccessService.class);
+        OpenApiConfig config = new OpenApiConfig(); config.setEnabled(true);
+        OpenApiKey existing = new OpenApiKey(); existing.setKeyName("Production");
+        when(access.requireCurrentTenantId()).thenReturn(1L);
+        when(configMapper.selectOne(any())).thenReturn(config);
+        when(keyMapper.selectList(any())).thenReturn(List.of(existing));
+        OpenApiKeyRequest request = new OpenApiKeyRequest(); request.setKeyName("production");
+
+        assertThatThrownBy(() -> service(configMapper, keyMapper, mock(TenantMapper.class),
+                mock(FlinkJobMapper.class), access).createKey(request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("密钥名称已存在");
+    }
+
+    private static OpenApiService service(OpenApiConfigMapper configMapper, OpenApiKeyMapper keyMapper,
+                                          TenantMapper tenantMapper,
                                           FlinkJobMapper jobMapper, TenantAccessService access) {
-        return new OpenApiService(configMapper, tenantMapper, jobMapper, access);
+        return new OpenApiService(configMapper, keyMapper, tenantMapper, jobMapper, access);
     }
 }

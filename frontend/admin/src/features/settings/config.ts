@@ -149,7 +149,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     icon: Unplug,
     caps: [
       { key: 'open-api:read', label: '查看配置', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
-      { key: 'open-api:manage', label: '启停并轮换密钥', defaults: ['ADMIN'] },
+      { key: 'open-api:manage', label: '启停并管理访问密钥', defaults: ['ADMIN'] },
     ],
   },
 ];

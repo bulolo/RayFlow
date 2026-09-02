@@ -406,12 +406,18 @@ export interface PaimonCatalogRequest {
   description?: string;
 }
 
+export interface OpenApiKeyResponse {
+  id?: number;
+  keyName?: string;
+  keyPrefix?: string;
+  createdAt?: string;
+}
+
 export interface OpenApiConfigResponse {
   enabled?: boolean;
   workspaceName?: string;
   workspaceSlug?: string;
-  keyPrefix?: string;
-  apiKey?: string;
+  keys?: OpenApiKeyResponse[];
 }
 
 export type NotificationChannelRequestConfig = {[key: string]: string};
@@ -1084,6 +1090,22 @@ export interface SchedulerVersionResponse {
   currentRunning?: boolean;
   createdBy?: number;
   creatorName?: string;
+  createdAt?: string;
+}
+
+export interface OpenApiKeyRequest {
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  keyName: string;
+}
+
+export interface OpenApiKeyCreatedResponse {
+  id?: number;
+  keyName?: string;
+  keyPrefix?: string;
+  apiKey?: string;
   createdAt?: string;
 }
 
@@ -3314,13 +3336,13 @@ export type CheckPaimonCatalog405 = { [key: string]: unknown };
 
 export type CheckPaimonCatalog500 = { [key: string]: unknown };
 
-export type RotateOpenApiKey400 = { [key: string]: unknown };
+export type CreateOpenApiKey400 = { [key: string]: unknown };
 
-export type RotateOpenApiKey404 = { [key: string]: unknown };
+export type CreateOpenApiKey404 = { [key: string]: unknown };
 
-export type RotateOpenApiKey405 = { [key: string]: unknown };
+export type CreateOpenApiKey405 = { [key: string]: unknown };
 
-export type RotateOpenApiKey500 = { [key: string]: unknown };
+export type CreateOpenApiKey500 = { [key: string]: unknown };
 
 export type MarkAllNotificationRecordsReadParams = {
 channelType?: string;
@@ -4650,6 +4672,16 @@ export type DeletePaimonTable404 = { [key: string]: unknown };
 export type DeletePaimonTable405 = { [key: string]: unknown };
 
 export type DeletePaimonTable500 = { [key: string]: unknown };
+
+export type RevokeOpenApiKey200 = { [key: string]: unknown };
+
+export type RevokeOpenApiKey400 = { [key: string]: unknown };
+
+export type RevokeOpenApiKey404 = { [key: string]: unknown };
+
+export type RevokeOpenApiKey405 = { [key: string]: unknown };
+
+export type RevokeOpenApiKey500 = { [key: string]: unknown };
 
 export type DeleteKafkaTopicParams = {
 clusterId: number;
