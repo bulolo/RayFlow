@@ -21,11 +21,13 @@ final class FlinkJobDefinitionPolicy {
 
     private static final Map<String, String> K8S_STRUCTURED_RESOURCE_KEYS = new LinkedHashMap<>();
     private static final Map<String, String> STANDALONE_CONTROLLED_RESOURCE_KEYS = Map.of(
+            "pipeline.name", "作业名称",
             "execution.runtime-mode", "运行模式",
             "parallelism.default", "作业并行度",
             "taskmanager.numberOfTaskSlots", "TM Slots（集群级）");
 
     static {
+        K8S_STRUCTURED_RESOURCE_KEYS.put("pipeline.name", "作业名称");
         K8S_STRUCTURED_RESOURCE_KEYS.put("execution.runtime-mode", "运行模式");
         K8S_STRUCTURED_RESOURCE_KEYS.put("kubernetes.jobmanager.cpu.amount", "JM CPU");
         K8S_STRUCTURED_RESOURCE_KEYS.put("kubernetes.taskmanager.cpu.amount", "TM CPU");
@@ -134,8 +136,8 @@ final class FlinkJobDefinitionPolicy {
                     .toList();
             if (!duplicates.isEmpty()) {
                 String message = k8sApplication
-                        ? "检测到 K8s 结构化或运行时管理项，请先使用“运行资源”迁移或改用运行时目录: "
-                        : "检测到 Standalone 受控配置：运行模式和并行度请使用作业上方配置，TM Slots 请在运行时集群配置中修改: ";
+                        ? "检测到 K8s 受控配置，请迁移作业名称、运行模式或运行资源，目录配置请改用运行时目录: "
+                        : "检测到 Standalone 受控配置：作业名称、运行模式和并行度请使用作业上方配置，TM Slots 请在运行时集群配置中修改: ";
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), message + String.join("、", duplicates));
             }
         } catch (BusinessException exception) {

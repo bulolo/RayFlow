@@ -23,9 +23,13 @@ public class FlinkJobComparisonResponse {
         private Long localJobId;
         private String jobName;
         private String jobGroup;
+        private String localJobType;
+        private String productionJobType;
         private List<String> differences;
         private String localSql;
         private String productionSql;
+        private String localJarConfig;
+        private String productionJarConfig;
         private Integer localParallelism;
         private Integer productionParallelism;
         private String localFlinkConfig;

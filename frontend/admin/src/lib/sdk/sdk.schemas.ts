@@ -3,7 +3,7 @@
  * Do not edit manually.
  * RayFlow API
  * 🐟 RayFlow - Flink/Fluss/Paimon 任务发布管理平台 API 文档
- * OpenAPI spec version: 1.2.2
+ * OpenAPI spec version: 1.2.3
  */
 export interface VariableRequest {
   /**
@@ -404,6 +404,14 @@ export interface PaimonCatalogRequest {
   /** @pattern ACTIVE|INACTIVE */
   status?: string;
   description?: string;
+}
+
+export interface OpenApiConfigResponse {
+  enabled?: boolean;
+  workspaceName?: string;
+  workspaceSlug?: string;
+  keyPrefix?: string;
+  apiKey?: string;
 }
 
 export type NotificationChannelRequestConfig = {[key: string]: string};
@@ -813,6 +821,37 @@ export interface FlinkJobTemplateRequest {
   sortOrder?: number;
   /** @pattern ACTIVE|INACTIVE */
   status?: string;
+}
+
+export interface FlinkJobComparisonSourceRequest {
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  sourceName: string;
+  /**
+     * @minLength 0
+     * @maxLength 512
+     */
+  baseUrl: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  workspaceSlug: string;
+  /**
+     * @minLength 0
+     * @maxLength 4096
+     */
+  apiKey?: string;
+}
+
+export interface FlinkJobComparisonSourceResponse {
+  id?: number;
+  sourceName?: string;
+  baseUrl?: string;
+  workspaceSlug?: string;
+  apiKeyConfigured?: boolean;
 }
 
 export interface FlinkJarResourceRequest {
@@ -2295,9 +2334,13 @@ export interface ComparisonItem {
   localJobId?: number;
   jobName?: string;
   jobGroup?: string;
+  localJobType?: string;
+  productionJobType?: string;
   differences?: string[];
   localSql?: string;
   productionSql?: string;
+  localJarConfig?: string;
+  productionJarConfig?: string;
   localParallelism?: number;
   productionParallelism?: number;
   localFlinkConfig?: string;
@@ -2581,6 +2624,18 @@ export type DeletePaimonCatalog405 = { [key: string]: unknown };
 
 export type DeletePaimonCatalog500 = { [key: string]: unknown };
 
+export type SetOpenApiEnabledParams = {
+enabled: boolean;
+};
+
+export type SetOpenApiEnabled400 = { [key: string]: unknown };
+
+export type SetOpenApiEnabled404 = { [key: string]: unknown };
+
+export type SetOpenApiEnabled405 = { [key: string]: unknown };
+
+export type SetOpenApiEnabled500 = { [key: string]: unknown };
+
 export type UpdateNotificationChannel400 = { [key: string]: unknown };
 
 export type UpdateNotificationChannel404 = { [key: string]: unknown };
@@ -2828,6 +2883,22 @@ export type DeleteFlinkJobTemplate404 = { [key: string]: unknown };
 export type DeleteFlinkJobTemplate405 = { [key: string]: unknown };
 
 export type DeleteFlinkJobTemplate500 = { [key: string]: unknown };
+
+export type GetFlinkJobComparisonSource400 = { [key: string]: unknown };
+
+export type GetFlinkJobComparisonSource404 = { [key: string]: unknown };
+
+export type GetFlinkJobComparisonSource405 = { [key: string]: unknown };
+
+export type GetFlinkJobComparisonSource500 = { [key: string]: unknown };
+
+export type SaveFlinkJobComparisonSource400 = { [key: string]: unknown };
+
+export type SaveFlinkJobComparisonSource404 = { [key: string]: unknown };
+
+export type SaveFlinkJobComparisonSource405 = { [key: string]: unknown };
+
+export type SaveFlinkJobComparisonSource500 = { [key: string]: unknown };
 
 export type GetFlinkJarResource400 = { [key: string]: unknown };
 
@@ -3243,6 +3314,14 @@ export type CheckPaimonCatalog405 = { [key: string]: unknown };
 
 export type CheckPaimonCatalog500 = { [key: string]: unknown };
 
+export type RotateOpenApiKey400 = { [key: string]: unknown };
+
+export type RotateOpenApiKey404 = { [key: string]: unknown };
+
+export type RotateOpenApiKey405 = { [key: string]: unknown };
+
+export type RotateOpenApiKey500 = { [key: string]: unknown };
+
 export type MarkAllNotificationRecordsReadParams = {
 channelType?: string;
 };
@@ -3651,6 +3730,14 @@ export type CreateFlinkJobTemplate404 = { [key: string]: unknown };
 export type CreateFlinkJobTemplate405 = { [key: string]: unknown };
 
 export type CreateFlinkJobTemplate500 = { [key: string]: unknown };
+
+export type TestFlinkJobComparisonSource400 = { [key: string]: unknown };
+
+export type TestFlinkJobComparisonSource404 = { [key: string]: unknown };
+
+export type TestFlinkJobComparisonSource405 = { [key: string]: unknown };
+
+export type TestFlinkJobComparisonSource500 = { [key: string]: unknown };
 
 export type ListFlinkJobBaselines400 = { [key: string]: unknown };
 
@@ -4263,6 +4350,26 @@ export type GetPaimonTableDefinition405 = { [key: string]: unknown };
 
 export type GetPaimonTableDefinition500 = { [key: string]: unknown };
 
+export type OpenListFlinkJobsParams = {
+jobType?: string;
+};
+
+export type OpenListFlinkJobs400 = { [key: string]: unknown };
+
+export type OpenListFlinkJobs404 = { [key: string]: unknown };
+
+export type OpenListFlinkJobs405 = { [key: string]: unknown };
+
+export type OpenListFlinkJobs500 = { [key: string]: unknown };
+
+export type GetOpenApiConfig400 = { [key: string]: unknown };
+
+export type GetOpenApiConfig404 = { [key: string]: unknown };
+
+export type GetOpenApiConfig405 = { [key: string]: unknown };
+
+export type GetOpenApiConfig500 = { [key: string]: unknown };
+
 export type ListNotificationRecordsParams = {
 isPager?: number;
 page?: number;
@@ -4483,6 +4590,14 @@ export type ListFlinkJobTemplateCategories404 = { [key: string]: unknown };
 export type ListFlinkJobTemplateCategories405 = { [key: string]: unknown };
 
 export type ListFlinkJobTemplateCategories500 = { [key: string]: unknown };
+
+export type CompareConfiguredFlinkJobSource400 = { [key: string]: unknown };
+
+export type CompareConfiguredFlinkJobSource404 = { [key: string]: unknown };
+
+export type CompareConfiguredFlinkJobSource405 = { [key: string]: unknown };
+
+export type CompareConfiguredFlinkJobSource500 = { [key: string]: unknown };
 
 export type CompareFlinkJobBaseline400 = { [key: string]: unknown };
 

@@ -494,7 +494,7 @@ $job$;
   SELECT
     'learning-preview-select-values', 'learning/preview', 'SQL', 'STREAMING', 'SQL_GATEWAY', 'standalone',
     v_cluster_id, 'CREATED', 'PUBLISHED', v_preview_select_values_sql, '',
-    '{"pipeline.name":"learning-preview-select-values","table.exec.resource.default-parallelism":"1"}', 1,
+    '{"table.exec.resource.default-parallelism":"1"}', 1,
     '调试预览示例 1/3 - 纯 INSERT 追加流：持续产生 +I。',
     'learning,preview,select,values', v_channel_id, 'FAILED', v_tenant_id, v_user_id
   WHERE NOT EXISTS (
@@ -510,7 +510,7 @@ $job$;
   SELECT
     'learning-preview-select-bounded', 'learning/preview', 'SQL', 'STREAMING', 'SQL_GATEWAY', 'standalone',
     v_cluster_id, 'CREATED', 'PUBLISHED', v_preview_select_bounded_sql, '',
-    '{"pipeline.name":"learning-preview-select-bounded","table.exec.resource.default-parallelism":"1"}', 1,
+    '{"table.exec.resource.default-parallelism":"1"}', 1,
     '调试预览示例 2/3 - 修改事件：聚合计数持续产生 -U/+U。',
     'learning,preview,select,datagen,bounded', v_channel_id, 'FAILED', v_tenant_id, v_user_id
   WHERE NOT EXISTS (
@@ -526,7 +526,7 @@ $job$;
   SELECT
     'learning-preview-insert-mapping', 'learning/preview', 'SQL', 'STREAMING', 'SQL_GATEWAY', 'standalone',
     v_cluster_id, 'CREATED', 'PUBLISHED', v_preview_insert_sql, '',
-    '{"pipeline.name":"learning-preview-insert-mapping","table.exec.resource.default-parallelism":"1"}', 1,
+    '{"table.exec.resource.default-parallelism":"1"}', 1,
     '调试预览示例 3/3 - 删除事件：INSERT Top-N 产生 -D 并替换为 Preview Sink。',
     'learning,preview,insert,mapping', v_channel_id, 'FAILED', v_tenant_id, v_user_id
   WHERE NOT EXISTS (
@@ -551,7 +551,7 @@ $job$;
     'PUBLISHED',
     v_quickstart_sql,
     '',
-    '{"pipeline.name":"learning-paimon-quickstart","table.exec.resource.default-parallelism":"1"}',
+    '{"table.exec.resource.default-parallelism":"1"}',
     1,
     '学习示例 - Paimon 快速上手：创建订单表并写入少量数据。',
     'learning,paimon,batch,quickstart',
@@ -583,7 +583,7 @@ $job$;
     'PUBLISHED',
     v_overwrite_sql,
     '',
-    '{"pipeline.name":"learning-paimon-insert-overwrite","table.exec.resource.default-parallelism":"1"}',
+    '{"table.exec.resource.default-parallelism":"1"}',
     1,
     '学习示例 - Paimon 覆盖写入：使用 INSERT OVERWRITE 重算每日汇总。',
     'learning,paimon,batch,overwrite',
@@ -615,7 +615,7 @@ $job$;
     'PUBLISHED',
     v_remove_orphan_sql,
     '',
-    '{"pipeline.name":"learning-paimon-remove-orphan-files","table.exec.resource.default-parallelism":"1"}',
+    '{"table.exec.resource.default-parallelism":"1"}',
     1,
     '学习示例 - Paimon 维护：清理 quickstart_orders 表目录下的孤儿文件。',
     'learning,paimon,batch,maintenance',
@@ -649,7 +649,7 @@ $job$;
     v_word_count_jar_uri,
     'org.apache.flink.streaming.examples.wordcount.WordCount',
     '--execution-mode BATCH --output ' || v_word_count_output_uri,
-    '{"pipeline.name":"learning-flink-word-count-jar"}',
+    '{}',
     1,
     v_word_count_jar_uri,
     '学习示例 - Flink 官方 WordCount JAR：演示资源中心 JAR 作业的 REST 提交流程。',
@@ -683,7 +683,7 @@ $job$;
     'PUBLISHED',
     v_ods_sql,
     '',
-    '{"pipeline.name":"learning-ods-order-events","table.exec.resource.default-parallelism":"1"}',
+    '{"table.exec.resource.default-parallelism":"1"}',
     1,
     '学习示例 - ODS：写入 Paimon 原始订单事件表。',
     'learning,paimon,batch,ods',
@@ -723,7 +723,7 @@ $job$;
     'PUBLISHED',
     v_dwd_sql,
     '',
-    '{"pipeline.name":"learning-dwd-paid-orders","table.exec.resource.default-parallelism":"1"}',
+    '{"table.exec.resource.default-parallelism":"1"}',
     1,
     '学习示例 - DWD：过滤有效支付订单，形成清洗事实表。',
     'learning,paimon,batch,dwd',
@@ -763,7 +763,7 @@ $job$;
     'PUBLISHED',
     v_dws_sql,
     '',
-    '{"pipeline.name":"learning-dws-daily-sales","table.exec.resource.default-parallelism":"1"}',
+    '{"table.exec.resource.default-parallelism":"1"}',
     1,
     '学习示例 - DWS：按日期汇总订单数、买家数和销售额。',
     'learning,paimon,batch,dws',

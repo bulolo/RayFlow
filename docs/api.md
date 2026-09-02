@@ -2,6 +2,21 @@
 
 Base URL: `/api`
 
+## 开放 API
+
+开放 API 用于第三方系统以只读方式读取指定工作空间的当前 Flink 作业定义。工作空间管理员需要先在“设置 → 开放 API”中开启功能并生成密钥；密钥仅在生成时显示一次。
+
+```bash
+curl -H 'X-RayFlow-API-Key: rfk_xxx' \
+  'https://rayflow.example.com/api/open/v1/workspaces/prod/flink/jobs?jobType=SQL'
+```
+
+- `GET /open/v1/workspaces/{workspaceSlug}/flink/jobs`
+- 请求头：`X-RayFlow-API-Key`
+- 可选参数：`jobType=SQL` 或 `jobType=JAR`
+- 密钥只对生成它的工作空间有效；工作空间标识不匹配时返回 `403`
+- 关闭开放 API 或轮换密钥后，旧密钥立即失效
+
 ## Flink
 
 - `GET /flink/jobs`

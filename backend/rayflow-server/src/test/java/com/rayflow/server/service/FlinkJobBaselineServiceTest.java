@@ -197,6 +197,60 @@ class FlinkJobBaselineServiceTest {
         assertThat(result.getProductionWorkspaceName()).isEqualTo("生产工作空间");
     }
 
+    @Test
+    void comparesJarDefinitionsFromLiveSource() throws Exception {
+        FlinkJobMapper jobMapper = mock(FlinkJobMapper.class);
+        TenantAccessService tenantAccessService = mock(TenantAccessService.class);
+        ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+        FlinkJobBaselineService service = new FlinkJobBaselineService(
+                mock(FlinkJobBaselineMapper.class), jobMapper, tenantAccessService, objectMapper);
+
+        Tenant localWorkspace = new Tenant();
+        localWorkspace.setId(1L);
+        localWorkspace.setTenantName("开发");
+        when(tenantAccessService.requireCurrentTenant()).thenReturn(localWorkspace);
+
+        FlinkJob local = new FlinkJob();
+        local.setId(11L);
+        local.setJobName("jar-job");
+        local.setJobGroup("batch");
+        local.setJobType("JAR");
+        local.setContent("artifact.jar");
+        local.setMainClass("com.example.CurrentJob");
+        local.setArgs("[\"--date\",\"2026-09-02\"]");
+        local.setJarUri("local:///opt/flink/usrlib/artifact.jar");
+        local.setFlinkConfig("{}");
+        when(jobMapper.selectList(any())).thenReturn(List.of(local));
+
+        FlinkJobExportDocument.JobDefinition production = FlinkJobExportDocument.JobDefinition.builder()
+                .jobName("jar-job")
+                .jobGroup("batch")
+                .jobType("JAR")
+                .content("artifact.jar")
+                .mainClass("com.example.ProductionJob")
+                .args("[\"--date\", \"2026-09-02\"]")
+                .jarUri("local:///opt/flink/usrlib/artifact.jar")
+                .flinkConfig("{}")
+                .build();
+        FlinkJobExportDocument document = FlinkJobExportDocument.builder()
+                .schemaVersion(FlinkJobTransferService.SCHEMA_VERSION)
+                .kind(FlinkJobTransferService.DOCUMENT_KIND)
+                .sourceWorkspaceName("生产")
+                .jobs(List.of(production))
+                .build();
+
+        FlinkJobComparisonResponse result = service.compareDocument(document);
+
+        assertThat(result.getItems()).singleElement().satisfies(item -> {
+            assertThat(item.getStatus()).isEqualTo("CHANGED");
+            assertThat(item.getLocalJobType()).isEqualTo("JAR");
+            assertThat(item.getProductionJobType()).isEqualTo("JAR");
+            assertThat(item.getDifferences()).containsExactly("JAR");
+            assertThat(item.getLocalJarConfig()).contains("com.example.CurrentJob");
+            assertThat(item.getProductionJarConfig()).contains("com.example.ProductionJob");
+        });
+    }
+
     private static FlinkJobExportDocument.JobDefinition definition(String name, String group, String sql) {
         return FlinkJobExportDocument.JobDefinition.builder()
                 .jobName(name).jobGroup(group).jobType("SQL").content(sql).build();

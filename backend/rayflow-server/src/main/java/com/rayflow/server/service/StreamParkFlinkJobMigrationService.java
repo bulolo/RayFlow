@@ -61,6 +61,7 @@ public class StreamParkFlinkJobMigrationService {
     private static final Set<String> K8S_RUNTIME_STORAGE_CONFIG_KEYS = Set.of(
             "execution.checkpointing.dir",
             "execution.checkpointing.savepoint-dir");
+    private static final Set<String> PLATFORM_CONTROLLED_CONFIG_KEYS = Set.of("pipeline.name");
     private static final Map<String, String> PLATFORM_DEPENDENCY_VERSIONS = platformDependencyVersions();
 
     private static Map<String, String> platformDependencyVersions() {
@@ -448,8 +449,13 @@ public class StreamParkFlinkJobMigrationService {
         mergeJsonConfig(config, job.getOptions(), "streampark.options");
         mergeJsonConfig(config, job.getHotParams(), "streampark.hot_params");
         mergeDynamicProperties(config, job.getDynamicProperties());
-        config.putIfAbsent("pipeline.name", job.getJobName());
+        removePlatformControlledConfig(config);
         return config;
+    }
+
+    static void removePlatformControlledConfig(Map<String, Object> config) {
+        config.keySet().removeIf(key -> PLATFORM_CONTROLLED_CONFIG_KEYS.stream()
+                .anyMatch(controlledKey -> controlledKey.equalsIgnoreCase(key)));
     }
 
     private String writeFlinkConfig(Map<String, Object> config) {

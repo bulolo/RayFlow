@@ -10,6 +10,7 @@ import {
   ImageRegistry,
   ModelProviders,
   Permissions,
+  OpenApiSettings,
   SettingsShell,
   Users,
 } from './components';
@@ -38,6 +39,7 @@ export function SettingsModal() {
       {activeTab === 'defaults' && <DefaultSettings />}
       {activeTab === 'image-registry' && <ImageRegistry />}
       {activeTab === 'model-providers' && <ModelProviders />}
+      {activeTab === 'open-api' && <OpenApiSettings />}
     </SettingsShell>
   );
 }

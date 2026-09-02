@@ -428,7 +428,7 @@ make setup-prod SETUP_TARGET=prod
 | `make check-admin` | Admin lint + typecheck |
 | `make check-backend` | 后端 compile + migration verify |
 | `make check-all` | 全量检查 |
-| `make migration-new desc=add_xxx` | 创建当前版本分支的 Flyway migration |
+| `make migration-new` | 创建当前版本分支的 `V<版本>__changes.sql` |
 | `make migration-verify` | 校验数据库迁移规范 |
 | `make migrate-streampark-jobs` | 从 StreamPark 迁移 batch/stream 标签作业 |
 | `make set-version v=1.0.0` | 统一修改项目版本号 |
@@ -512,15 +512,15 @@ frontend/admin/src/lib/sdk/
 RayFlow 使用 Flyway 管理结构变更：
 
 - migration 文件位于 `backend/rayflow-server/src/main/resources/db/migration`。
-- 当前基线文件为 `V0.0.1__init_schema.sql`。
+- 当前初始结构文件为 `V1.0.0__init_schema.sql`。
 - `scripts/setup-dev.sql` 只维护本地开发数据，不承载结构变更。
 - `scripts/init-db.sql` 已废弃，不作为升级依据。
-- 新增结构变更使用 `make migration-new desc=add_xxx` 创建模板。
+- 新增结构变更使用 `make migration-new` 创建当前版本的 `__changes.sql` 模板。
 
 常用命令：
 
 ```bash
-make migration-new desc=add_scheduler_indexes
+make migration-new
 make migration-verify
 ```
 

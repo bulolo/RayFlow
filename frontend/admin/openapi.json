@@ -10,7 +10,7 @@
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
-    "version": "1.2.2"
+    "version": "1.2.3"
   },
   "servers": [
     {
@@ -1768,6 +1768,77 @@
               "*/*": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/open-api/config/enabled": {
+      "put": {
+        "tags": [
+          "open-api-config-controller"
+        ],
+        "summary": "启用或关闭当前工作空间开放 API",
+        "operationId": "setOpenApiEnabled",
+        "parameters": [
+          {
+            "name": "enabled",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenApiConfigResponse"
                 }
               }
             }
@@ -3747,6 +3818,136 @@
               "*/*": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/job-comparison-source": {
+      "get": {
+        "tags": [
+          "flink-job-comparison-source-controller"
+        ],
+        "summary": "获取作业差异对比来源",
+        "operationId": "getFlinkJobComparisonSource",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobComparisonSourceResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "flink-job-comparison-source-controller"
+        ],
+        "summary": "保存作业差异对比来源",
+        "operationId": "saveFlinkJobComparisonSource",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlinkJobComparisonSourceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobComparisonSourceResponse"
                 }
               }
             }
@@ -6903,6 +7104,67 @@
               "*/*": {
                 "schema": {
                   "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/open-api/config/keys:rotate": {
+      "post": {
+        "tags": [
+          "open-api-config-controller"
+        ],
+        "summary": "生成或轮换当前工作空间开放 API 密钥",
+        "operationId": "rotateOpenApiKey",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenApiConfigResponse"
                 }
               }
             }
@@ -10067,6 +10329,67 @@
               "*/*": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flink/job-comparison-source/test": {
+      "post": {
+        "tags": [
+          "flink-job-comparison-source-controller"
+        ],
+        "summary": "测试作业差异对比来源",
+        "operationId": "testFlinkJobComparisonSource",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobExportDocument"
                 }
               }
             }
@@ -14658,6 +14981,151 @@
         }
       }
     },
+    "/api/open/v1/workspaces/{workspaceSlug}/flink/jobs": {
+      "get": {
+        "tags": [
+          "open-flink-job-controller"
+        ],
+        "summary": "读取工作空间当前 Flink 作业定义",
+        "operationId": "openListFlinkJobs",
+        "parameters": [
+          {
+            "name": "workspaceSlug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobExportDocument"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "rayflowOpenApiKey": []
+          }
+        ]
+      }
+    },
+    "/api/open-api/config": {
+      "get": {
+        "tags": [
+          "open-api-config-controller"
+        ],
+        "summary": "获取当前工作空间开放 API 配置",
+        "operationId": "getOpenApiConfig",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenApiConfigResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/notifications": {
       "get": {
         "tags": [
@@ -16359,6 +16827,67 @@
         }
       }
     },
+    "/api/flink/job-comparison-source/comparison": {
+      "get": {
+        "tags": [
+          "flink-job-comparison-source-controller"
+        ],
+        "summary": "实时对比已配置来源",
+        "operationId": "compareConfiguredFlinkJobSource",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobComparisonResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/flink/job-baselines/{id}/comparisons": {
       "get": {
         "tags": [
@@ -17734,6 +18263,26 @@
           }
         }
       },
+      "OpenApiConfigResponse": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "workspaceName": {
+            "type": "string"
+          },
+          "workspaceSlug": {
+            "type": "string"
+          },
+          "keyPrefix": {
+            "type": "string"
+          },
+          "apiKey": {
+            "type": "string"
+          }
+        }
+      },
       "NotificationChannelRequest": {
         "required": [
           "name",
@@ -18377,6 +18926,57 @@
           "status": {
             "pattern": "ACTIVE|INACTIVE",
             "type": "string"
+          }
+        }
+      },
+      "FlinkJobComparisonSourceRequest": {
+        "required": [
+          "baseUrl",
+          "sourceName",
+          "workspaceSlug"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceName": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "baseUrl": {
+            "maxLength": 512,
+            "minLength": 0,
+            "type": "string"
+          },
+          "workspaceSlug": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "apiKey": {
+            "maxLength": 4096,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "FlinkJobComparisonSourceResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sourceName": {
+            "type": "string"
+          },
+          "baseUrl": {
+            "type": "string"
+          },
+          "workspaceSlug": {
+            "type": "string"
+          },
+          "apiKeyConfigured": {
+            "type": "boolean"
           }
         }
       },
@@ -22316,6 +22916,12 @@
           "jobGroup": {
             "type": "string"
           },
+          "localJobType": {
+            "type": "string"
+          },
+          "productionJobType": {
+            "type": "string"
+          },
           "differences": {
             "type": "array",
             "items": {
@@ -22326,6 +22932,12 @@
             "type": "string"
           },
           "productionSql": {
+            "type": "string"
+          },
+          "localJarConfig": {
+            "type": "string"
+          },
+          "productionJarConfig": {
             "type": "string"
           },
           "localParallelism": {
@@ -22518,6 +23130,14 @@
             "type": "string"
           }
         }
+      }
+    },
+    "securitySchemes": {
+      "rayflowOpenApiKey": {
+        "type": "apiKey",
+        "description": "在来源工作空间的“设置 → 开放 API”中生成",
+        "name": "X-RayFlow-API-Key",
+        "in": "header"
       }
     }
   },

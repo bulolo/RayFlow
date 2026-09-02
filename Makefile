@@ -14,7 +14,7 @@
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-worker check-scripts check-all \
 	gen-swagger gen-sdk init init-system-artifacts setup-default setup-dev setup-prod migrate-reset migrate-streampark-jobs backfill-k8s-sql-paimon-hadoop-dependency \
-	migration-verify sync-ce publish-ce-github publish-ee-images set-version
+	migration-new migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
 # 基础配置
@@ -149,6 +149,7 @@ help:
 	@echo "  make migrate-streampark-jobs SETUP_TARGET=prod 迁移 StreamPark 作业到生产 Compose 的 dev 工作空间"
 	@echo "  make backfill-k8s-sql-paimon-hadoop-dependency SETUP_TARGET=prod 补齐已迁移 K8s SQL Paimon 作业的 Hadoop 依赖"
 	@echo "    只预览不写入: 在上述命令后添加 DRY_RUN=1"
+	@echo "  make migration-new       创建当前版本的 V<版本>__changes.sql"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
 	@echo " 🚀 [版本管理]"
@@ -630,6 +631,9 @@ backfill-k8s-sql-paimon-hadoop-dependency: $(call setup_env_check,$(MIGRATE_STRE
 
 migration-verify:
 	@./scripts/verify_migration_rules.sh
+
+migration-new:
+	@./scripts/create_migration.sh
 
 set-version:
 	@if [ -z "$(v)" ]; then echo "❌ Usage: make set-version v=<version>"; exit 2; fi

@@ -13,26 +13,26 @@ RayFlow 的数据库结构变更统一通过 Flyway 管理，避免手工 SQL、
 
 ## 文件命名
 
-- 版本迁移：`V<版本号>__<描述>.sql`
+- 版本迁移：`V<版本号>__changes.sql`
 - 重复迁移：`R__<描述>.sql`
-- 版本分支采用语义化版本号，例如 `0.0.4`
-- 对应版本迁移示例：`V0.0.4__add_tenant_indexes.sql`
+- 版本分支采用语义化版本号，例如 `1.2.3`
+- 对应版本迁移示例：`V1.2.3__changes.sql`
 
 ## 初始基线
 
-- 项目正式使用前，数据库初始结构统一收敛在 `V0.0.1__init_schema.sql`
+- 项目初始结构位于 `V1.0.0__init_schema.sql`
 - 该文件是全新环境的唯一初始化脚本，包含当前版本需要的所有表、索引和约束
 - 项目正式发布后，已发布 migration 禁止回写，只允许新增后续版本文件
 
 ## 分支约定
 
 - 在版本分支上创建迁移，例如 `0.0.4`
-- 当前版本分支内新增的结构变更，优先落在与该分支同版本号的 migration 中
+- 当前版本分支内新增的结构变更统一追加到同版本的 `__changes.sql`
 - 已发布 migration 禁止回写，只允许新增后续版本文件
 
 ## 编写原则
 
-- 一个 migration 只处理一组清晰的结构变更
+- 一个发布版本只维护一个 `V<版本号>__changes.sql`
 - 大表变更、长事务、批量数据修复需要单独评估锁影响
 - 结构变更和开发数据初始化分离
 - 禁止把 schema 变更塞回 `setup-dev.sql`
@@ -40,7 +40,7 @@ RayFlow 的数据库结构变更统一通过 Flyway 管理，避免手工 SQL、
 ## 常用命令
 
 ```bash
-make migration-new desc=add_tenant_indexes
+make migration-new
 make migration-verify
 make setup-dev
 make setup-prod

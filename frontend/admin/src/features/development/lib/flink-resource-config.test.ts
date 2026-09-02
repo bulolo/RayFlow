@@ -12,10 +12,12 @@ describe('K8s resource Flink config', () => {
   it('finds resource keys owned by the structured K8s form', () => {
     expect(findK8sResourceFlinkConfig(JSON.stringify({
       'execution.checkpointing.interval': '30s',
+      'pipeline.name': 'legacy-name',
       'execution.runtime-mode': 'batch',
       'jobmanager.memory.process.size': '2048Mi',
       'parallelism.default': 4,
     }))).toEqual([
+      { key: 'pipeline.name', label: '作业名称', value: 'legacy-name' },
       { key: 'execution.runtime-mode', label: '运行模式', value: 'batch' },
       { key: 'jobmanager.memory.process.size', label: 'JM 内存', value: '2048Mi' },
       { key: 'parallelism.default', label: '作业并行度', value: 4 },
@@ -29,6 +31,7 @@ describe('K8s resource Flink config', () => {
       parallelism: 33,
       flinkConfig: JSON.stringify({
         'execution.checkpointing.interval': '30s',
+        'pipeline.name': 'legacy-name',
         'execution.runtime-mode': 'batch',
         'jobmanager.memory.process.size': '2048 mb',
         'kubernetes.jobmanager.cpu.amount': '0.5',
@@ -40,7 +43,7 @@ describe('K8s resource Flink config', () => {
     });
 
     expect(result.invalidKeys).toEqual([]);
-    expect(result.migratedKeys).toHaveLength(7);
+    expect(result.migratedKeys).toHaveLength(8);
     expect(result.draft).toMatchObject({
       jobManagerMemory: '2048Mi',
       jobManagerCpu: 0.5,
@@ -90,6 +93,7 @@ describe('Standalone controlled Flink config', () => {
       jobName: 'demo',
       parallelism: 1,
       flinkConfig: JSON.stringify({
+        'pipeline.name': 'legacy-name',
         'parallelism.default': 5,
         'execution.runtime-mode': 'batch',
         'taskmanager.numberOfTaskSlots': 5,
@@ -97,7 +101,7 @@ describe('Standalone controlled Flink config', () => {
       }),
     };
 
-    expect(findStandaloneControlledFlinkConfig(draft.flinkConfig)).toHaveLength(3);
+    expect(findStandaloneControlledFlinkConfig(draft.flinkConfig)).toHaveLength(4);
     const result = migrateStandaloneControlledFlinkConfig(draft);
     expect(result.invalidKeys).toEqual([]);
     expect(result.draft.parallelism).toBe(5);

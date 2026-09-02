@@ -56,6 +56,7 @@ class FlinkJobDefinitionPolicyTest {
         FlinkJob job = job("SQL", "k8s-application", "K8S_APPLICATION");
         job.setFlinkConfig("""
                 {
+                  "pipeline.name": "legacy-name",
                   "execution.checkpointing.interval": "30s",
                   "kubernetes.jobmanager.cpu.amount": "0.5",
                   "taskmanager.memory.process.size": "2048m"
@@ -65,6 +66,7 @@ class FlinkJobDefinitionPolicyTest {
         BusinessException exception = assertThrows(BusinessException.class,
                 () -> FlinkJobDefinitionPolicy.validateResourceConfigOwnership(job, new ObjectMapper()));
         assertTrue(exception.getMessage().contains("运行资源"));
+        assertTrue(exception.getMessage().contains("pipeline.name"));
         assertTrue(exception.getMessage().contains("kubernetes.jobmanager.cpu.amount"));
         assertTrue(exception.getMessage().contains("taskmanager.memory.process.size"));
     }
@@ -86,10 +88,11 @@ class FlinkJobDefinitionPolicyTest {
     }
 
     @Test
-    void rejectsParallelismAndClusterSlotsInStandaloneAdvancedConfig() {
+    void rejectsJobNameParallelismAndClusterSlotsInStandaloneAdvancedConfig() {
         FlinkJob job = job("SQL", "standalone", "SQL_GATEWAY");
         job.setFlinkConfig("""
                 {
+                  "pipeline.name": "legacy-name",
                   "execution.runtime-mode": "batch",
                   "parallelism.default": 5,
                   "taskmanager.numberOfTaskSlots": 5
@@ -98,7 +101,8 @@ class FlinkJobDefinitionPolicyTest {
 
         BusinessException exception = assertThrows(BusinessException.class,
                 () -> FlinkJobDefinitionPolicy.validateResourceConfigOwnership(job, new ObjectMapper()));
-        assertTrue(exception.getMessage().contains("运行模式和并行度"));
+        assertTrue(exception.getMessage().contains("作业名称、运行模式和并行度"));
+        assertTrue(exception.getMessage().contains("pipeline.name"));
         assertTrue(exception.getMessage().contains("execution.runtime-mode"));
         assertTrue(exception.getMessage().contains("parallelism.default"));
         assertTrue(exception.getMessage().contains("taskmanager.numberOfTaskSlots"));

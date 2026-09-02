@@ -1,34 +1,28 @@
 'use client';
 
-import { ArrowLeft, FileUp, GitCompare, Loader2, RefreshCw } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, GitCompare, Loader2, RefreshCw, Unplug } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  compareFlinkJobBaseline,
-  getActiveFlinkJobBaseline,
-  listFlinkJobBaselines,
-  saveFlinkJobBaseline,
+  compareConfiguredFlinkJobSource,
+  getFlinkJobComparisonSource,
+  saveFlinkJobComparisonSource,
+  type FlinkJobComparisonSourceRequest,
   type ComparisonItem as GeneratedComparisonItem,
-  type FlinkJobBaselineResponse,
   type FlinkJobComparisonResponse,
-  type FlinkJobExportDocument,
 } from '@/shared/api';
 import { Button, Modal } from '@/components/ui';
 import { CodeMergeDiffView } from '@/features/development/components/code-merge-diff-view';
 import { getErrorMessage } from '@/lib/error-message';
-import { formatBackendUtcDateTime } from '@/lib/date';
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
 type ComparisonStatus = 'CHANGED' | 'TEST_ONLY' | 'PROD_ONLY' | 'IDENTICAL';
-type DifferenceKind = 'SQL' | 'PARALLELISM' | 'EXECUTION_MODE' | 'FLINK_RESOURCES' | 'FLINK_CONFIG';
-type Baseline = FlinkJobBaselineResponse & { id: number };
+type DifferenceKind = 'JOB_TYPE' | 'SQL' | 'JAR' | 'PARALLELISM' | 'EXECUTION_MODE' | 'FLINK_RESOURCES' | 'FLINK_CONFIG';
 type ComparisonItem = Omit<GeneratedComparisonItem, 'key' | 'status' | 'differences'> & {
   key: string;
   status: ComparisonStatus;
   differences: DifferenceKind[];
 };
 type Comparison = {
-  baseline: Baseline;
   localWorkspaceName?: string;
   productionWorkspaceName?: string;
   items: ComparisonItem[];
@@ -42,7 +36,9 @@ const STATUS_META: Record<ComparisonStatus, { className: string }> = {
 };
 
 const DIFFERENCE_LABEL: Record<DifferenceKind, string> = {
+  JOB_TYPE: '作业类型',
   SQL: 'SQL',
+  JAR: 'JAR 配置',
   PARALLELISM: '并行度',
   EXECUTION_MODE: '执行模式',
   FLINK_RESOURCES: 'Flink 运行资源',
@@ -74,14 +70,18 @@ function executionModeLabel(value?: string) {
 }
 
 function statusLabel(status: ComparisonStatus, localWorkspaceName: string, productionWorkspaceName: string) {
-  if (status === 'TEST_ONLY') return `仅存在于「${localWorkspaceName}」`;
-  if (status === 'PROD_ONLY') return `仅存在于「${productionWorkspaceName}」`;
+  if (status === 'TEST_ONLY') return `仅当前「${localWorkspaceName}」`;
+  if (status === 'PROD_ONLY') return `仅来源「${productionWorkspaceName}」`;
   if (status === 'CHANGED') return '有差异';
   return '完全一致';
 }
 
+function initialDetailTab(item: ComparisonItem): DifferenceKind {
+  if (item.differences.length) return item.differences[0];
+  return item.localJobType === 'JAR' || item.productionJobType === 'JAR' ? 'JAR' : 'SQL';
+}
+
 function normalizeComparison(data: FlinkJobComparisonResponse): Comparison {
-  if (!data.baseline?.id) throw new Error('差异对比结果缺少来源基线信息');
   const validStatuses = new Set<ComparisonStatus>(Object.keys(STATUS_META) as ComparisonStatus[]);
   const validDifferences = new Set<DifferenceKind>(Object.keys(DIFFERENCE_LABEL) as DifferenceKind[]);
   const items = (data.items ?? [])
@@ -97,7 +97,6 @@ function normalizeComparison(data: FlinkJobComparisonResponse): Comparison {
       ),
     }));
   return {
-    baseline: { ...data.baseline, id: data.baseline.id },
     localWorkspaceName: data.localWorkspaceName,
     productionWorkspaceName: data.productionWorkspaceName,
     items,
@@ -105,11 +104,12 @@ function normalizeComparison(data: FlinkJobComparisonResponse): Comparison {
 }
 
 export function ProductionComparisonModal({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const fileRef = useRef<HTMLInputElement | null>(null);
   const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
   const [comparison, setComparison] = useState<Comparison | null>(null);
-  const [baselines, setBaselines] = useState<Baseline[]>([]);
+  const [liveSource, setLiveSource] = useState(false);
+  const [configuring, setConfiguring] = useState(false);
+  const [savingConnection, setSavingConnection] = useState(false);
+  const [sourceDraft, setSourceDraft] = useState<FlinkJobComparisonSourceRequest>({ sourceName: '生产环境', baseUrl: '', workspaceSlug: '', apiKey: '' });
   const [selected, setSelected] = useState<ComparisonItem | null>(null);
   const [filter, setFilter] = useState<ComparisonStatus | 'ALL'>('ALL');
   const [keyword, setKeyword] = useState('');
@@ -119,19 +119,18 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
 
   async function loadActive() {
     setLoading(true);
+    setComparison(null);
     try {
-      const [{ activeBaseline: baseline }, history] = await Promise.all([
-        getActiveFlinkJobBaseline(),
-        listFlinkJobBaselines(),
-      ]);
-      setBaselines(history.filter((item): item is Baseline => Boolean(item.id)));
-      if (!baseline?.id) {
-        setComparison(null);
+      const source = await getFlinkJobComparisonSource();
+      if (source) {
+        setSourceDraft({ sourceName: source.sourceName ?? '生产环境', baseUrl: source.baseUrl ?? '', workspaceSlug: source.workspaceSlug ?? '', apiKey: '' });
+        setLiveSource(true);
+        setComparison(normalizeComparison(await compareConfiguredFlinkJobSource()));
         return;
       }
-      setComparison(normalizeComparison(await compareFlinkJobBaseline(baseline.id)));
+      setLiveSource(false);
     } catch (error) {
-      toast.error(getErrorMessage(error, '读取来源基线失败'));
+      toast.error(getErrorMessage(error, '读取差异来源失败'));
     } finally {
       setLoading(false);
     }
@@ -143,52 +142,26 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
     return () => window.clearTimeout(timer);
   }, [open]);
 
-  async function upload(file?: File) {
-    if (!file) return;
-    if (file.size > MAX_FILE_BYTES) {
-      toast.error('文件不能超过 10 MB');
-      return;
-    }
-    setUploading(true);
+  async function saveConnection() {
+    setSavingConnection(true);
     try {
-      const document = JSON.parse(await file.text()) as FlinkJobExportDocument;
-      if (document.kind !== 'RayFlowFlinkJobs' || document.schemaVersion !== 2 || !document.jobs?.some((job) => job.jobType === 'SQL')) {
-        throw new Error('请选择现有“导出作业”功能生成且包含 SQL 作业的文件');
-      }
-      const now = new Date();
-      const baseline = await saveFlinkJobBaseline({
-        baselineName: `${document.sourceWorkspaceName || '来源工作空间'}草稿 ${now.toLocaleString('zh-CN', { hour12: false })}`,
-        sourceFileName: file.name,
-        document,
+      const source = await saveFlinkJobComparisonSource(sourceDraft);
+      setSourceDraft({
+        sourceName: source.sourceName ?? '生产环境',
+        baseUrl: source.baseUrl ?? '',
+        workspaceSlug: source.workspaceSlug ?? '',
+        apiKey: '',
       });
-      if (!baseline.id) throw new Error('来源基线保存成功但未返回 ID');
-      const [result, history] = await Promise.all([
-        compareFlinkJobBaseline(baseline.id),
-        listFlinkJobBaselines(),
-      ]);
-      setComparison(normalizeComparison(result));
-      setBaselines(history.filter((item): item is Baseline => Boolean(item.id)));
-      setFilter('ALL');
+      const result = normalizeComparison(await compareConfiguredFlinkJobSource());
+      setComparison(result);
+      setLiveSource(true);
+      setConfiguring(false);
       setSelected(null);
-      toast.success('来源工作空间草稿已保存并完成对比');
+      toast.success('连接成功，已完成实时对比');
     } catch (error) {
-      toast.error(getErrorMessage(error, '来源基线上传失败'));
+      toast.error(getErrorMessage(error, '保存或测试来源连接失败'));
     } finally {
-      setUploading(false);
-      if (fileRef.current) fileRef.current.value = '';
-    }
-  }
-
-  async function selectBaseline(id: number) {
-    setLoading(true);
-    try {
-      setComparison(normalizeComparison(await compareFlinkJobBaseline(id)));
-      setFilter('ALL');
-      setSelected(null);
-    } catch (error) {
-      toast.error(getErrorMessage(error, '读取历史来源基线失败'));
-    } finally {
-      setLoading(false);
+      setSavingConnection(false);
     }
   }
 
@@ -228,6 +201,17 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
     && selected.localExecutionMode === 'k8s-application';
   const localWorkspaceName = comparison?.localWorkspaceName || '当前工作空间';
   const productionWorkspaceName = comparison?.productionWorkspaceName || '来源工作空间';
+  const selectedJobTypes = new Set([selected?.localJobType, selected?.productionJobType].filter(Boolean));
+  const detailTabs: DifferenceKind[] = [
+    ...(selectedJobTypes.size > 1 ? ['JOB_TYPE' as const] : []),
+    ...(selectedJobTypes.has('SQL') ? ['SQL' as const] : []),
+    ...(selectedJobTypes.has('JAR') ? ['JAR' as const] : []),
+    'PARALLELISM',
+    'EXECUTION_MODE',
+    'FLINK_RESOURCES',
+    'FLINK_CONFIG',
+  ];
+  const codeDetail = detailTab === 'SQL' || detailTab === 'JAR' || detailTab === 'FLINK_CONFIG';
 
   return (
     <Modal
@@ -237,14 +221,13 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
         onOpenChange(nextOpen);
       }}
       title="作业差异对比"
-      description="上传原有“导出作业”文件，对比 SQL 草稿、并行度、执行模式、高级 Flink 配置及 K8s Application 作业资源；如需判断工作空间独有作业，请导出完整对比范围。"
+      description="连接已配置来源的开放 API，实时对比当前工作空间与来源的最新作业配置。"
       showSubmit={false}
       cancelLabel="关闭"
       size="fullscreen"
       className="h-[90vh]"
       bodyClassName="overflow-hidden p-0"
     >
-      <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(event) => void upload(event.target.files?.[0])} />
       {selected ? (
         <div className="flex h-full min-h-0 flex-col">
           <div className="flex shrink-0 items-center justify-between border-b border-border-subtle bg-slate-50 px-4 py-3">
@@ -257,7 +240,7 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
                 </div>
               </div>
             </div>
-            {detailTab === 'SQL' || detailTab === 'FLINK_CONFIG' ? (
+            {codeDetail ? (
               <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
                 <input type="checkbox" checked={changesOnly} onChange={(event) => setChangesOnly(event.target.checked)} />
                 只显示差异
@@ -265,7 +248,7 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
             ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-2 border-b border-border-subtle bg-white px-4 py-2">
-            {(['SQL', 'PARALLELISM', 'EXECUTION_MODE', 'FLINK_RESOURCES', 'FLINK_CONFIG'] as DifferenceKind[]).map((tab) => (
+            {detailTabs.map((tab) => (
               <Button key={tab} size="sm" variant={detailTab === tab ? 'secondary' : 'ghost'} onClick={() => setDetailTab(tab)}>
                 {DIFFERENCE_LABEL[tab]}{selected.differences.includes(tab) ? ' · 有差异' : ''}
               </Button>
@@ -274,19 +257,23 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
           <div className="grid shrink-0 grid-cols-2 border-b border-slate-700 bg-slate-900 px-4 py-2 text-xs font-bold text-slate-300">
             <span>{productionWorkspaceName} · 已保存草稿</span><span className="pl-4">{localWorkspaceName} · 已保存草稿</span>
           </div>
-          <div className={`min-h-0 flex-1 ${detailTab === 'SQL' || detailTab === 'FLINK_CONFIG' ? 'bg-slate-950' : 'bg-slate-50 p-8'}`}>
-            {detailTab === 'PARALLELISM' || detailTab === 'EXECUTION_MODE' ? (
+          <div className={`min-h-0 flex-1 ${codeDetail ? 'bg-slate-950' : 'bg-slate-50 p-8'}`}>
+            {detailTab === 'JOB_TYPE' || detailTab === 'PARALLELISM' || detailTab === 'EXECUTION_MODE' ? (
               <div className="grid h-full grid-cols-2 gap-6">
                 <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-white">
                   <div className="text-sm font-semibold text-slate-500">{productionWorkspaceName} · {DIFFERENCE_LABEL[detailTab]}</div>
                   <div className="mt-3 text-4xl font-bold text-slate-900">
-                    {detailTab === 'PARALLELISM' ? selected.productionParallelism ?? '-' : executionModeLabel(selected.productionExecutionMode)}
+                    {detailTab === 'JOB_TYPE' ? selected.productionJobType ?? '-'
+                      : detailTab === 'PARALLELISM' ? selected.productionParallelism ?? '-'
+                        : executionModeLabel(selected.productionExecutionMode)}
                   </div>
                 </div>
                 <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-white">
                   <div className="text-sm font-semibold text-slate-500">{localWorkspaceName} · {DIFFERENCE_LABEL[detailTab]}</div>
                   <div className="mt-3 text-4xl font-bold text-slate-900">
-                    {detailTab === 'PARALLELISM' ? selected.localParallelism ?? '-' : executionModeLabel(selected.localExecutionMode)}
+                    {detailTab === 'JOB_TYPE' ? selected.localJobType ?? '-'
+                      : detailTab === 'PARALLELISM' ? selected.localParallelism ?? '-'
+                        : executionModeLabel(selected.localExecutionMode)}
                   </div>
                 </div>
               </div>
@@ -313,8 +300,8 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
               <CodeMergeDiffView
                 changesOnly={changesOnly}
                 languageKind={detailTab === 'SQL' ? 'sql' : 'json'}
-                left={detailTab === 'SQL' ? selected.productionSql ?? '' : selected.productionFlinkConfig ?? '{}'}
-                right={detailTab === 'SQL' ? selected.localSql ?? '' : selected.localFlinkConfig ?? '{}'}
+                left={detailTab === 'SQL' ? selected.productionSql ?? '' : detailTab === 'JAR' ? selected.productionJarConfig ?? '{}' : selected.productionFlinkConfig ?? '{}'}
+                right={detailTab === 'SQL' ? selected.localSql ?? '' : detailTab === 'JAR' ? selected.localJarConfig ?? '{}' : selected.localFlinkConfig ?? '{}'}
               />
             )}
           </div>
@@ -324,24 +311,10 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
           <div className="shrink-0 border-b border-border-subtle bg-slate-50/80 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="text-sm font-bold text-slate-900">{comparison?.baseline.baselineName ?? '尚未上传来源基线'}</div>
+                <div className="text-sm font-bold text-slate-900">{liveSource ? `${sourceDraft.sourceName} · 实时连接` : '尚未配置来源'}</div>
                 <div className="mt-1 text-xs text-slate-500">
-                  {comparison ? `${comparison.baseline.sourceFileName ?? '生产导出文件'} · ${comparison.baseline.jobCount ?? 0} 个 SQL 作业 · 上传于 ${formatBackendUtcDateTime(comparison.baseline.createdAt)}` : '请上传从生产环境原有“导出作业”功能获得的 JSON 文件。'}
+                  {liveSource ? `${sourceDraft.baseUrl} · 工作空间 ${sourceDraft.workspaceSlug} · 刷新时实时读取` : '请先配置来源开放接口。'}
                 </div>
-                {comparison && baselines.length > 1 ? (
-                  <select
-                    aria-label="来源基线历史"
-                    className="mt-2 h-8 max-w-sm rounded-md border border-border bg-white px-2 text-xs text-slate-700 outline-none focus:border-primary"
-                    value={comparison.baseline.id}
-                    onChange={(event) => void selectBaseline(Number(event.target.value))}
-                  >
-                    {baselines.map((baseline) => (
-                      <option key={baseline.id} value={baseline.id}>
-                        {baseline.status === 'ACTIVE' ? '当前 · ' : '历史 · '}{baseline.baselineName ?? baseline.sourceFileName ?? `基线 ${baseline.id}`}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
               </div>
               <div className="flex gap-2">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-white px-3 py-1.5">
@@ -360,14 +333,22 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
                 <Button size="sm" variant="ghost" disabled={loading || !comparison} onClick={() => void loadActive()}>
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}刷新对比
                 </Button>
-                <Button size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
-                  {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
-                  {comparison ? '更新来源基线' : '上传来源基线'}
-                </Button>
+                <Button size="sm" variant="secondary" onClick={() => setConfiguring((value) => !value)}>配置接口</Button>
               </div>
             </div>
+            {configuring ? <div className="mt-4 grid gap-3 rounded-lg border border-border bg-white p-4 md:grid-cols-4">
+              <p className="text-xs text-slate-500 md:col-span-4">来源服务地址只填写协议和 Host/域名，不需要填写任何 API 路径。Docker 开发环境可使用 http://host.docker.internal:8080。</p>
+              <label className="grid gap-1 text-xs font-semibold text-slate-600">来源名称<input className="h-9 rounded-lg border border-border px-3 text-sm font-normal" placeholder="如：生产" value={sourceDraft.sourceName} onChange={(event) => setSourceDraft({ ...sourceDraft, sourceName: event.target.value })} /></label>
+              <label className="grid gap-1 text-xs font-semibold text-slate-600">来源服务地址<input className="h-9 rounded-lg border border-border px-3 text-sm font-normal" placeholder="https://rayflow.example.com" value={sourceDraft.baseUrl} onChange={(event) => setSourceDraft({ ...sourceDraft, baseUrl: event.target.value })} /></label>
+              <label className="grid gap-1 text-xs font-semibold text-slate-600">工作空间标识<input className="h-9 rounded-lg border border-border px-3 text-sm font-normal" placeholder="如：prod" value={sourceDraft.workspaceSlug} onChange={(event) => setSourceDraft({ ...sourceDraft, workspaceSlug: event.target.value })} /></label>
+              <div className="grid gap-1 text-xs font-semibold text-slate-600"><span>访问密钥</span><div className="flex gap-2"><input aria-label="访问密钥" type="password" autoComplete="new-password" className="h-9 min-w-0 flex-1 rounded-lg border border-border px-3 text-sm font-normal" placeholder="留空则保持不变" value={sourceDraft.apiKey} onChange={(event) => setSourceDraft({ ...sourceDraft, apiKey: event.target.value })} /><Button size="sm" variant="primary" disabled={savingConnection} onClick={() => void saveConnection()}>{savingConnection ? '连接中…' : '保存并测试'}</Button></div></div>
+            </div> : null}
             {comparison ? (
-              <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
+              <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-5">
+                <button type="button" onClick={() => setFilter('ALL')} className={`rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-slate-700 transition ${filter === 'ALL' ? 'ring-2 ring-primary/30' : ''}`}>
+                  <div className="text-lg font-bold">{displayedItems.length}</div>
+                  <div className="text-xs font-semibold">全部作业</div>
+                </button>
                 {(Object.keys(STATUS_META) as ComparisonStatus[]).map((status) => (
                   <button key={status} type="button" onClick={() => setFilter(filter === status ? 'ALL' : status)} className={`rounded-lg border px-3 py-2 text-left transition ${STATUS_META[status].className} ${filter === status ? 'ring-2 ring-primary/30' : ''}`}>
                     <div className="text-lg font-bold">{displayedCounts[status]}</div>
@@ -378,7 +359,7 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
             ) : null}
           </div>
           {loading ? (
-            <div className="flex flex-1 items-center justify-center text-sm text-slate-500"><Loader2 className="mr-2 h-5 w-5 animate-spin" />正在读取来源基线…</div>
+            <div className="flex flex-1 items-center justify-center text-sm text-slate-500"><Loader2 className="mr-2 h-5 w-5 animate-spin" />正在读取来源作业…</div>
           ) : comparison ? (
             <div className="flex min-h-0 flex-1 flex-col p-4">
               <div className="mb-3 flex items-center gap-2">
@@ -387,19 +368,20 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
               </div>
               <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-white">
                 <table className="w-full border-collapse text-left text-sm">
-                  <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500"><tr><th className="px-4 py-3">作业</th><th className="px-4 py-3">目录</th><th className="px-4 py-3">结论</th><th className="px-4 py-3">差异内容</th><th className="px-4 py-3 text-right">操作</th></tr></thead>
+                  <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500"><tr><th className="px-4 py-3">作业</th><th className="px-4 py-3">类型</th><th className="px-4 py-3">目录</th><th className="px-4 py-3">结论</th><th className="px-4 py-3">差异内容</th><th className="px-4 py-3 text-right">操作</th></tr></thead>
                   <tbody>
-                    {visibleItems.map((item) => <tr key={`${item.status}:${item.key}`} className="border-t border-border-subtle"><td className="px-4 py-3 font-semibold text-slate-800">{item.jobName || '-'}</td><td className="px-4 py-3 text-slate-500">{item.jobGroup || '根目录'}</td><td className="px-4 py-3"><span className={`inline-flex rounded-md border px-2 py-1 text-xs font-semibold ${STATUS_META[item.status].className}`}>{statusLabel(item.status, localWorkspaceName, productionWorkspaceName)}</span></td><td className="px-4 py-3"><div className="flex flex-wrap gap-1">{item.differences.length ? item.differences.map((difference) => <span key={difference} className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{DIFFERENCE_LABEL[difference]}</span>) : <span className="text-xs text-slate-400">—</span>}</div></td><td className="px-4 py-3 text-right"><Button size="sm" variant="ghost" onClick={() => { setDetailTab(item.differences[0] ?? 'SQL'); setSelected(item); }}><GitCompare className="h-4 w-4" />{item.status === 'IDENTICAL' ? '查看内容' : '查看差异'}</Button></td></tr>)}
-                    {!visibleItems.length ? <tr><td colSpan={5} className="px-4 py-12 text-center text-sm text-slate-400">当前筛选没有作业</td></tr> : null}
+                    {visibleItems.map((item) => <tr key={`${item.status}:${item.key}`} className="border-t border-border-subtle"><td className="px-4 py-3 font-semibold text-slate-800">{item.jobName || '-'}</td><td className="px-4 py-3 text-slate-500">{item.localJobType ?? item.productionJobType ?? '-'}</td><td className="px-4 py-3 text-slate-500">{item.jobGroup || '根目录'}</td><td className="px-4 py-3"><span className={`inline-flex rounded-md border px-2 py-1 text-xs font-semibold ${STATUS_META[item.status].className}`}>{statusLabel(item.status, localWorkspaceName, productionWorkspaceName)}</span></td><td className="px-4 py-3"><div className="flex flex-wrap gap-1">{item.differences.length ? item.differences.map((difference) => <span key={difference} className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{DIFFERENCE_LABEL[difference]}</span>) : <span className="text-xs text-slate-400">—</span>}</div></td><td className="px-4 py-3 text-right"><Button size="sm" variant="ghost" onClick={() => { setDetailTab(initialDetailTab(item)); setSelected(item); }}><GitCompare className="h-4 w-4" />{item.status === 'IDENTICAL' ? '查看内容' : '查看差异'}</Button></td></tr>)}
+                    {!visibleItems.length ? <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-400">当前筛选没有作业</td></tr> : null}
                   </tbody>
                 </table>
               </div>
             </div>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-              <FileUp className="h-10 w-10 text-slate-300" />
-              <div className="mt-3 text-sm font-bold text-slate-800">上传一次，长期保留</div>
-              <p className="mt-2 max-w-md text-xs leading-5 text-slate-500">请在来源工作空间使用原有“导出作业”，再到当前工作空间上传。同一份文件既可用于上线导入，也可用于作业配置对比；这里不会执行导入。</p>
+              <Unplug className="h-10 w-10 text-slate-300" />
+              <div className="mt-3 text-sm font-bold text-slate-800">{liveSource ? '来源接口暂不可用' : '尚未配置生产接口'}</div>
+              <p className="mt-2 max-w-md text-xs leading-5 text-slate-500">{liveSource ? '请检查接口地址、工作空间标识、开放 API 状态和访问密钥。' : '请配置来源环境的服务地址、工作空间标识和开放 API 密钥。连接后将实时读取最新作业。'}</p>
+              <Button className="mt-4" size="sm" variant="secondary" onClick={() => setConfiguring(true)}>配置接口</Button>
             </div>
           )}
         </div>

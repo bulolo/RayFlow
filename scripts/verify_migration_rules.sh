@@ -105,8 +105,18 @@ fi
 
 while IFS= read -r file; do
   base="$(basename "$file")"
-  if [[ "$base" =~ ^V([0-9]+\.[0-9]+\.[0-9]+)__[a-z0-9_]+\.sql$ ]]; then
-    printf '%s\n' "${BASH_REMATCH[1]}" >> "$TMP_VERSIONS"
+  if [[ "$base" =~ ^V([0-9]+\.[0-9]+\.[0-9]+)__([a-z0-9_]+)\.sql$ ]]; then
+    version="${BASH_REMATCH[1]}"
+    description="${BASH_REMATCH[2]}"
+    if [[ "$description" != "changes" \
+      && "$base" != "V1.0.0__init_schema.sql" \
+      && "$base" != "V1.2.1__scheduler_execution_heartbeat_index.sql" \
+      && "$base" != "V1.2.2__flink_job_baseline.sql" ]]; then
+      echo "[ERROR] New version migrations must use V<version>__changes.sql: $base"
+      echo "[HINT] Historical deployed migration names are preserved by an explicit compatibility allowlist."
+      exit 1
+    fi
+    printf '%s\n' "$version" >> "$TMP_VERSIONS"
     continue
   fi
 
@@ -115,7 +125,7 @@ while IFS= read -r file; do
   fi
 
   echo "[ERROR] Invalid migration file name: $base"
-  echo "[HINT] Allowed formats: V1.0.1__add_xxx.sql or R__refresh_xxx.sql"
+  echo "[HINT] Allowed formats: V1.2.3__changes.sql or R__refresh_xxx.sql"
   exit 1
 done < <(find "$MIGRATION_DIR" -maxdepth 1 -type f -name '*.sql' | sort)
 

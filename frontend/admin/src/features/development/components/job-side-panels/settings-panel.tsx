@@ -501,7 +501,7 @@ export function SettingsPanel({
                 <div className="mt-1 leading-5">
                   {reservedStandaloneEntries.map((entry) => `${entry.label}（${entry.key}）`).join('、')}
                 </div>
-                <div className="mt-1 text-amber-800">运行模式、并行度由上方配置统一管理；TM Slots 是 Standalone 集群启动级配置。</div>
+                <div className="mt-1 text-amber-800">作业名称、运行模式和并行度由上方配置统一管理；TM Slots 是 Standalone 集群启动级配置。</div>
                 <Button type="button" size="sm" variant="secondary" className="mt-2 h-7 px-2 text-xs" onClick={migrateReservedStandaloneConfig}>
                   迁移并清理配置
                 </Button>
@@ -513,7 +513,7 @@ export function SettingsPanel({
                 <div className="mt-1 leading-5">
                   {reservedK8sResourceEntries.map((entry) => `${entry.label}（${entry.key}）`).join('、')}
                 </div>
-                <div className="mt-1 text-amber-800">运行模式、并行度及运行资源由上方配置统一管理。</div>
+                <div className="mt-1 text-amber-800">作业名称、运行模式、并行度及运行资源由上方配置统一管理。</div>
                 <Button type="button" size="sm" variant="secondary" className="mt-2 h-7 px-2 text-xs" onClick={migrateReservedK8sResources}>
                   迁移并清理
                 </Button>

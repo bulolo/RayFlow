@@ -171,6 +171,17 @@ class StreamParkFlinkJobMigrationServiceTest {
     }
 
     @Test
+    void removesPlatformControlledPipelineNameFromMigratedConfig() {
+        Map<String, Object> config = new java.util.HashMap<>(Map.of(
+                "Pipeline.Name", "legacy-name",
+                "execution.checkpointing.interval", "30s"));
+
+        StreamParkFlinkJobMigrationService.removePlatformControlledConfig(config);
+
+        assertEquals(Map.of("execution.checkpointing.interval", "30s"), config);
+    }
+
+    @Test
     void rewritesLegacyWarehouseOnlyForPaimonCatalogVariable() {
         String value = "CREATE CATALOG `paimon-prod` WITH (\n'warehouse' = 's3://lakedata/paimon',\n'type' = 'paimon'\n);";
 
