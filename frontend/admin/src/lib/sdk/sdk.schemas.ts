@@ -1380,18 +1380,6 @@ export interface FlinkJobCopyRequest {
   clusterId?: number;
 }
 
-export interface SqlDraft {
-  jobName?: string;
-  jobGroup?: string;
-  content?: string;
-}
-
-export interface FlinkSqlDraftComparisonDocument {
-  schemaVersion?: number;
-  kind?: string;
-  jobs?: SqlDraft[];
-}
-
 export interface FlinkJobBaselineRequest {
   /**
      * @minLength 0
@@ -1403,7 +1391,7 @@ export interface FlinkJobBaselineRequest {
      * @maxLength 256
      */
   sourceFileName?: string;
-  document: FlinkSqlDraftComparisonDocument;
+  document: FlinkJobExportDocument;
 }
 
 export interface FlinkJobBaselineResponse {
@@ -2297,8 +2285,13 @@ export interface ComparisonItem {
   localJobId?: number;
   jobName?: string;
   jobGroup?: string;
+  differences?: string[];
   localSql?: string;
   productionSql?: string;
+  localParallelism?: number;
+  productionParallelism?: number;
+  localFlinkConfig?: string;
+  productionFlinkConfig?: string;
 }
 
 export type FlinkJobComparisonResponseCounts = {[key: string]: number};
@@ -4374,14 +4367,6 @@ export type GetFlinkRuntimeLogContent404 = { [key: string]: unknown };
 export type GetFlinkRuntimeLogContent405 = { [key: string]: unknown };
 
 export type GetFlinkRuntimeLogContent500 = { [key: string]: unknown };
-
-export type ExportFlinkSqlDraftComparison400 = { [key: string]: unknown };
-
-export type ExportFlinkSqlDraftComparison404 = { [key: string]: unknown };
-
-export type ExportFlinkSqlDraftComparison405 = { [key: string]: unknown };
-
-export type ExportFlinkSqlDraftComparison500 = { [key: string]: unknown };
 
 export type ListFlinkJobVersions400 = { [key: string]: unknown };
 

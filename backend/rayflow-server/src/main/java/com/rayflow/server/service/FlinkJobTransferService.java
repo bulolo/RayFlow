@@ -13,7 +13,6 @@ import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
 import com.rayflow.server.model.response.flink.FlinkJobImportResponse;
 import com.rayflow.server.model.response.flink.FlinkJobImportValidationResponse;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
-import com.rayflow.server.model.response.flink.FlinkSqlDraftComparisonDocument;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,9 +31,6 @@ public class FlinkJobTransferService {
 
     public static final int SCHEMA_VERSION = 2;
     public static final String DOCUMENT_KIND = "RayFlowFlinkJobs";
-    public static final int COMPARISON_SCHEMA_VERSION = 1;
-    public static final String COMPARISON_DOCUMENT_KIND = "RayFlowFlinkSqlDraftComparison";
-    public static final int MAX_COMPARISON_JOBS = 1000;
 
     private final FlinkJobService flinkJobService;
     private final FlinkClusterService flinkClusterService;
@@ -64,34 +60,6 @@ public class FlinkJobTransferService {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请选择要导出的作业");
         }
         return exportDefinitions(flinkJobService.listDefinitionsRequired(ids));
-    }
-
-    /**
-     * 导出当前工作空间的全部 SQL 草稿用于环境对比。
-     * 与普通勾选导出分开，避免不完整文件导致“测试独有”误判。
-     */
-    public FlinkSqlDraftComparisonDocument exportAllSqlDrafts() {
-        Long tenantId = tenantAccessService.requireCurrentTenantId();
-        List<FlinkJob> jobs = flinkJobService.lambdaQuery()
-                .eq(FlinkJob::getTenantId, tenantId)
-                .eq(FlinkJob::getJobType, "SQL")
-                .orderByAsc(FlinkJob::getJobGroup, FlinkJob::getJobName)
-                .list();
-        if (jobs.size() > MAX_COMPARISON_JOBS) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "环境对比最多支持 1000 个 SQL 作业");
-        }
-        List<FlinkSqlDraftComparisonDocument.SqlDraft> definitions = jobs.stream()
-                .map(job -> FlinkSqlDraftComparisonDocument.SqlDraft.builder()
-                        .jobName(job.getJobName())
-                        .jobGroup(job.getJobGroup())
-                        .content(job.getContent())
-                        .build())
-                .toList();
-        return FlinkSqlDraftComparisonDocument.builder()
-                .schemaVersion(COMPARISON_SCHEMA_VERSION)
-                .kind(COMPARISON_DOCUMENT_KIND)
-                .jobs(definitions)
-                .build();
     }
 
     private FlinkJobExportDocument exportDefinitions(List<FlinkJob> jobs) {

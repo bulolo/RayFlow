@@ -14,7 +14,7 @@ import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.request.flink.FlinkJobBaselineRequest;
 import com.rayflow.server.model.response.flink.FlinkJobBaselineResponse;
 import com.rayflow.server.model.response.flink.FlinkJobComparisonResponse;
-import com.rayflow.server.model.response.flink.FlinkSqlDraftComparisonDocument;
+import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,6 +38,7 @@ public class FlinkJobBaselineService {
     private static final String ACTIVE = "ACTIVE";
     private static final String ARCHIVED = "ARCHIVED";
     private static final int RETAINED_BASELINES = 10;
+    private static final int MAX_BASELINE_JOBS = 1000;
 
     private final FlinkJobBaselineMapper baselineMapper;
     private final FlinkJobMapper jobMapper;
@@ -47,8 +49,7 @@ public class FlinkJobBaselineService {
     public FlinkJobBaselineResponse save(FlinkJobBaselineRequest request) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         User user = tenantAccessService.requireCurrentUser();
-        FlinkSqlDraftComparisonDocument document = request.getDocument();
-        validateDocument(document);
+        FlinkJobExportDocument document = comparisonSnapshot(request.getDocument());
         String json = writeDocument(document);
         if (json.getBytes(StandardCharsets.UTF_8).length > MAX_SNAPSHOT_BYTES) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生产基线不能超过 10 MB");
@@ -96,15 +97,18 @@ public class FlinkJobBaselineService {
     public FlinkJobComparisonResponse compare(Long baselineId) {
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         FlinkJobBaseline baseline = required(baselineId, tenantId);
-        FlinkSqlDraftComparisonDocument document = readDocument(baseline);
+        FlinkJobExportDocument document = readDocument(baseline);
+        boolean includesSettings = FlinkJobTransferService.DOCUMENT_KIND.equals(document.getKind())
+                && Objects.equals(FlinkJobTransferService.SCHEMA_VERSION, document.getSchemaVersion());
         List<FlinkJob> localJobs = jobMapper.selectList(new LambdaQueryWrapper<FlinkJob>()
-                .select(FlinkJob::getId, FlinkJob::getJobName, FlinkJob::getJobGroup, FlinkJob::getContent)
+                .select(FlinkJob::getId, FlinkJob::getJobName, FlinkJob::getJobGroup, FlinkJob::getContent,
+                        FlinkJob::getParallelism, FlinkJob::getFlinkConfig)
                 .eq(FlinkJob::getTenantId, tenantId)
                 .eq(FlinkJob::getJobType, "SQL")
                 .orderByAsc(FlinkJob::getJobGroup, FlinkJob::getJobName));
 
-        Map<String, FlinkSqlDraftComparisonDocument.SqlDraft> productionByKey = new LinkedHashMap<>();
-        for (FlinkSqlDraftComparisonDocument.SqlDraft job : document.getJobs()) {
+        Map<String, FlinkJobExportDocument.JobDefinition> productionByKey = new LinkedHashMap<>();
+        for (FlinkJobExportDocument.JobDefinition job : document.getJobs()) {
             if (job != null) {
                 productionByKey.putIfAbsent(jobKey(job.getJobGroup(), job.getJobName()), job);
             }
@@ -113,22 +117,25 @@ public class FlinkJobBaselineService {
         List<FlinkJobComparisonResponse.ComparisonItem> items = new ArrayList<>();
         for (FlinkJob local : localJobs) {
             String key = jobKey(local.getJobGroup(), local.getJobName());
-            FlinkSqlDraftComparisonDocument.SqlDraft production = productionByKey.remove(key);
+            FlinkJobExportDocument.JobDefinition production = productionByKey.remove(key);
             String localSql = value(local.getContent());
             String productionSql = production == null ? null : value(production.getContent());
-            String status = production == null
-                    ? "TEST_ONLY"
-                    : Objects.equals(normalizeSql(localSql), normalizeSql(productionSql)) ? "IDENTICAL" : "SQL_CHANGED";
-            items.add(item(key, status, local.getId(), local.getJobName(), local.getJobGroup(), localSql, productionSql));
+            List<String> differences = production == null ? List.of() : differences(local, production, includesSettings);
+            String status = production == null ? "TEST_ONLY" : differences.isEmpty() ? "IDENTICAL" : "CHANGED";
+            items.add(item(key, status, local.getId(), local.getJobName(), local.getJobGroup(), differences,
+                    localSql, productionSql, local.getParallelism(),
+                    production == null ? null : production.getParallelism(), value(local.getFlinkConfig()),
+                    production == null ? null : value(production.getFlinkConfig())));
         }
-        for (Map.Entry<String, FlinkSqlDraftComparisonDocument.SqlDraft> entry : productionByKey.entrySet()) {
-            FlinkSqlDraftComparisonDocument.SqlDraft production = entry.getValue();
-            items.add(item(entry.getKey(), "PROD_ONLY", null, production.getJobName(), production.getJobGroup(), null,
-                    value(production.getContent())));
+        for (Map.Entry<String, FlinkJobExportDocument.JobDefinition> entry : productionByKey.entrySet()) {
+            FlinkJobExportDocument.JobDefinition production = entry.getValue();
+            items.add(item(entry.getKey(), "PROD_ONLY", null, production.getJobName(), production.getJobGroup(),
+                    List.of(), null, value(production.getContent()), null, production.getParallelism(), null,
+                    value(production.getFlinkConfig())));
         }
 
         Map<String, Long> counts = new LinkedHashMap<>();
-        for (String status : List.of("SQL_CHANGED", "TEST_ONLY", "PROD_ONLY", "IDENTICAL")) {
+        for (String status : List.of("CHANGED", "TEST_ONLY", "PROD_ONLY", "IDENTICAL")) {
             counts.put(status, items.stream().filter(item -> status.equals(item.getStatus())).count());
         }
         return FlinkJobComparisonResponse.builder()
@@ -174,10 +181,40 @@ public class FlinkJobBaselineService {
 
     private static FlinkJobComparisonResponse.ComparisonItem item(String key, String status, Long localJobId,
                                                                    String jobName, String jobGroup,
-                                                                   String localSql, String productionSql) {
+                                                                   List<String> differences,
+                                                                   String localSql, String productionSql,
+                                                                   Integer localParallelism, Integer productionParallelism,
+                                                                   String localFlinkConfig, String productionFlinkConfig) {
         return FlinkJobComparisonResponse.ComparisonItem.builder()
                 .key(key).status(status).localJobId(localJobId).jobName(jobName).jobGroup(jobGroup)
-                .localSql(localSql).productionSql(productionSql).build();
+                .differences(differences).localSql(localSql).productionSql(productionSql)
+                .localParallelism(localParallelism).productionParallelism(productionParallelism)
+                .localFlinkConfig(localFlinkConfig).productionFlinkConfig(productionFlinkConfig).build();
+    }
+
+    private List<String> differences(FlinkJob local, FlinkJobExportDocument.JobDefinition production,
+                                     boolean includesSettings) {
+        List<String> differences = new ArrayList<>();
+        if (!Objects.equals(normalizeSql(local.getContent()), normalizeSql(production.getContent()))) {
+            differences.add("SQL");
+        }
+        if (includesSettings && !Objects.equals(local.getParallelism(), production.getParallelism())) {
+            differences.add("PARALLELISM");
+        }
+        if (includesSettings && !sameFlinkConfig(local.getFlinkConfig(), production.getFlinkConfig())) {
+            differences.add("FLINK_CONFIG");
+        }
+        return differences;
+    }
+
+    private boolean sameFlinkConfig(String left, String right) {
+        try {
+            return Objects.equals(
+                    StringUtils.hasText(left) ? objectMapper.readTree(left) : objectMapper.createObjectNode(),
+                    StringUtils.hasText(right) ? objectMapper.readTree(right) : objectMapper.createObjectNode());
+        } catch (JsonProcessingException exception) {
+            return Objects.equals(value(left).trim(), value(right).trim());
+        }
     }
 
     private static String jobKey(String group, String name) {
@@ -198,25 +235,45 @@ public class FlinkJobBaselineService {
         return result.toString();
     }
 
-    private void validateDocument(FlinkSqlDraftComparisonDocument document) {
-        if (document == null || !FlinkJobTransferService.COMPARISON_DOCUMENT_KIND.equals(document.getKind())
-                || !Objects.equals(FlinkJobTransferService.COMPARISON_SCHEMA_VERSION, document.getSchemaVersion())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请选择“导出本环境 SQL 草稿”生成的对比文件");
+    private FlinkJobExportDocument comparisonSnapshot(FlinkJobExportDocument document) {
+        if (document == null || !FlinkJobTransferService.DOCUMENT_KIND.equals(document.getKind())
+                || !Objects.equals(FlinkJobTransferService.SCHEMA_VERSION, document.getSchemaVersion())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请选择现有“导出作业”功能生成的文件");
         }
         if (document.getJobs() == null || document.getJobs().isEmpty()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生产作业定义中没有作业");
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生产导出文件中没有作业");
         }
-        if (document.getJobs().size() > FlinkJobTransferService.MAX_COMPARISON_JOBS) {
+        if (document.getJobs().size() > MAX_BASELINE_JOBS) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生产基线最多包含 1000 个作业");
         }
-        for (FlinkSqlDraftComparisonDocument.SqlDraft job : document.getJobs()) {
-            if (job == null || !StringUtils.hasText(job.getJobName())) {
-                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生产基线包含无效的 SQL 作业定义");
-            }
+        List<FlinkJobExportDocument.JobDefinition> sqlJobs = document.getJobs().stream()
+                .filter(Objects::nonNull)
+                .filter(job -> "SQL".equalsIgnoreCase(job.getJobType()))
+                .sorted(Comparator
+                        .comparing((FlinkJobExportDocument.JobDefinition job) -> trimToEmpty(job.getJobGroup()))
+                        .thenComparing(job -> trimToEmpty(job.getJobName())))
+                .toList();
+        if (sqlJobs.isEmpty()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生产导出文件中没有 SQL 作业");
         }
+        if (sqlJobs.stream().anyMatch(job -> !StringUtils.hasText(job.getJobName()))) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生产基线包含无效的 SQL 作业定义");
+        }
+        return FlinkJobExportDocument.builder()
+                .schemaVersion(FlinkJobTransferService.SCHEMA_VERSION)
+                .kind(FlinkJobTransferService.DOCUMENT_KIND)
+                .jobs(sqlJobs.stream().map(job -> FlinkJobExportDocument.JobDefinition.builder()
+                        .jobName(job.getJobName())
+                        .jobGroup(job.getJobGroup())
+                        .jobType("SQL")
+                        .content(job.getContent())
+                        .parallelism(job.getParallelism())
+                        .flinkConfig(job.getFlinkConfig())
+                        .build()).toList())
+                .build();
     }
 
-    private String writeDocument(FlinkSqlDraftComparisonDocument document) {
+    private String writeDocument(FlinkJobExportDocument document) {
         try {
             return objectMapper.writeValueAsString(document);
         } catch (JsonProcessingException exception) {
@@ -224,9 +281,9 @@ public class FlinkJobBaselineService {
         }
     }
 
-    private FlinkSqlDraftComparisonDocument readDocument(FlinkJobBaseline baseline) {
+    private FlinkJobExportDocument readDocument(FlinkJobBaseline baseline) {
         try {
-            return objectMapper.readValue(baseline.getSnapshotJson(), FlinkSqlDraftComparisonDocument.class);
+            return objectMapper.readValue(baseline.getSnapshotJson(), FlinkJobExportDocument.class);
         } catch (JsonProcessingException exception) {
             throw new BusinessException(ResultCode.INTERNAL_ERROR.getCode(), "生产基线内容损坏，无法读取");
         }

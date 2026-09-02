@@ -15504,67 +15504,6 @@
         }
       }
     },
-    "/api/flink/jobs:export-comparison": {
-      "get": {
-        "tags": [
-          "Flink Job Management"
-        ],
-        "summary": "导出当前工作空间全部 SQL 草稿用于环境对比",
-        "operationId": "exportFlinkSqlDraftComparison",
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkSqlDraftComparisonDocument"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/flink/jobs/{id}/versions": {
       "get": {
         "tags": [
@@ -19767,39 +19706,7 @@
             "type": "string"
           },
           "document": {
-            "$ref": "#/components/schemas/FlinkSqlDraftComparisonDocument"
-          }
-        }
-      },
-      "FlinkSqlDraftComparisonDocument": {
-        "type": "object",
-        "properties": {
-          "schemaVersion": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "jobs": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SqlDraft"
-            }
-          }
-        }
-      },
-      "SqlDraft": {
-        "type": "object",
-        "properties": {
-          "jobName": {
-            "type": "string"
-          },
-          "jobGroup": {
-            "type": "string"
-          },
-          "content": {
-            "type": "string"
+            "$ref": "#/components/schemas/FlinkJobExportDocument"
           }
         }
       },
@@ -22399,10 +22306,30 @@
           "jobGroup": {
             "type": "string"
           },
+          "differences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "localSql": {
             "type": "string"
           },
           "productionSql": {
+            "type": "string"
+          },
+          "localParallelism": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productionParallelism": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "localFlinkConfig": {
+            "type": "string"
+          },
+          "productionFlinkConfig": {
             "type": "string"
           }
         }

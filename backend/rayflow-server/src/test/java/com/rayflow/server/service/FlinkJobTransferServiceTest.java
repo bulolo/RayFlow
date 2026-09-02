@@ -9,7 +9,6 @@ import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
-import com.rayflow.server.model.response.flink.FlinkSqlDraftComparisonDocument;
 import com.rayflow.server.model.response.flink.FlinkJobImportResponse;
 import com.rayflow.server.model.response.flink.FlinkJobImportValidationResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,13 +34,12 @@ class FlinkJobTransferServiceTest {
     private final FlinkJarResourceService flinkJarResourceService = mock(FlinkJarResourceService.class);
     private final NotificationChannelService notificationChannelService = mock(NotificationChannelService.class);
     private final TenantAccessService tenantAccessService = mock(TenantAccessService.class);
-    private LambdaQueryChainWrapper<FlinkJob> jobQuery;
     private FlinkJobTransferService service;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
-        jobQuery = mock(LambdaQueryChainWrapper.class, Answers.RETURNS_SELF);
+        LambdaQueryChainWrapper<FlinkJob> jobQuery = mock(LambdaQueryChainWrapper.class, Answers.RETURNS_SELF);
         when(flinkJobService.lambdaQuery()).thenReturn(jobQuery);
         when(jobQuery.eq(any(SFunction.class), any())).thenReturn(jobQuery);
         when(tenantAccessService.requireCurrentTenantId()).thenReturn(1L);
@@ -52,26 +50,6 @@ class FlinkJobTransferServiceTest {
                 flinkJarResourceService,
                 notificationChannelService,
                 tenantAccessService);
-    }
-
-    @Test
-    void comparisonExportIncludesAllCurrentSqlDraftsWithoutChangingRegularExport() {
-        FlinkCluster cluster = cluster(7L, "production-runtime");
-        FlinkJob sqlJob = job(2L, "events", "SQL", null);
-        sqlJob.setContent("SELECT * FROM events;");
-        when(jobQuery.list()).thenReturn(List.of(sqlJob));
-        when(flinkClusterService.listCurrentTenantClusters()).thenReturn(List.of(cluster));
-        when(flinkJarResourceService.listCurrentTenantResources()).thenReturn(List.of());
-        when(notificationChannelService.listCurrentTenantChannelEntities()).thenReturn(List.of());
-
-        FlinkSqlDraftComparisonDocument document = service.exportAllSqlDrafts();
-
-        assertThat(document.getKind()).isEqualTo(FlinkJobTransferService.COMPARISON_DOCUMENT_KIND);
-        assertThat(document.getSchemaVersion()).isEqualTo(FlinkJobTransferService.COMPARISON_SCHEMA_VERSION);
-        assertThat(document.getJobs()).singleElement().satisfies(exported -> {
-            assertThat(exported.getJobName()).isEqualTo("events");
-            assertThat(exported.getContent()).isEqualTo("SELECT * FROM events;");
-        });
     }
 
     @Test
@@ -309,13 +287,6 @@ class FlinkJobTransferServiceTest {
                 .jobs(List.of(sqlDefinition("orders", "prod")))
                 .build();
         assertThrows(BusinessException.class, () -> service.validateImport(legacy));
-
-        FlinkJobExportDocument comparisonSnapshot = FlinkJobExportDocument.builder()
-                .schemaVersion(FlinkJobTransferService.SCHEMA_VERSION)
-                .kind(FlinkJobTransferService.COMPARISON_DOCUMENT_KIND)
-                .jobs(List.of(sqlDefinition("orders", "prod")))
-                .build();
-        assertThrows(BusinessException.class, () -> service.validateImport(comparisonSnapshot));
 
         String json = """
                 {

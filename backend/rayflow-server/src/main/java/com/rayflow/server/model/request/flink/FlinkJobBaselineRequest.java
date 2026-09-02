@@ -1,6 +1,6 @@
 package com.rayflow.server.model.request.flink;
 
-import com.rayflow.server.model.response.flink.FlinkSqlDraftComparisonDocument;
+import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -14,5 +14,5 @@ public class FlinkJobBaselineRequest {
     @Size(max = 256, message = "源文件名不能超过 256 字符")
     private String sourceFileName;
     @NotNull(message = "生产作业定义不能为空")
-    private FlinkSqlDraftComparisonDocument document;
+    private FlinkJobExportDocument document;
 }

@@ -17,7 +17,6 @@ import com.rayflow.server.model.response.flink.FlinkJobExecutionResponse;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
 import com.rayflow.server.model.response.flink.FlinkJobSummaryResponse;
 import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
-import com.rayflow.server.model.response.flink.FlinkSqlDraftComparisonDocument;
 import com.rayflow.server.model.response.flink.FlinkJobImportResponse;
 import com.rayflow.server.model.response.flink.FlinkJobImportValidationResponse;
 import com.rayflow.server.model.response.flink.FlinkJobVersionResponse;
@@ -142,12 +141,6 @@ public class FlinkJobController {
     @PostMapping("/jobs:export")
     public R<FlinkJobExportDocument> exportJobs(@Valid @RequestBody FlinkJobExportRequest request) {
         return R.ok(flinkJobTransferService.exportJobs(request.getIds()));
-    }
-
-    @Operation(summary = "导出当前工作空间全部 SQL 草稿用于环境对比", operationId = "exportFlinkSqlDraftComparison")
-    @GetMapping("/jobs:export-comparison")
-    public R<FlinkSqlDraftComparisonDocument> exportSqlDraftComparison() {
-        return R.ok(flinkJobTransferService.exportAllSqlDrafts());
     }
 
     @Operation(summary = "校验导入作业", operationId = "validateFlinkJobImport")
