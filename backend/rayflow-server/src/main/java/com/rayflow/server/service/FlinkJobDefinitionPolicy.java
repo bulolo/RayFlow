@@ -44,6 +44,12 @@ final class FlinkJobDefinitionPolicy {
         return FlinkJobStatus.isStartBlocked(status);
     }
 
+    static Set<String> controlledFlinkConfigKeys(String executionMode) {
+        return "k8s-application".equalsIgnoreCase(executionMode)
+                ? Set.copyOf(K8S_STRUCTURED_RESOURCE_KEYS.keySet())
+                : Set.copyOf(STANDALONE_CONTROLLED_RESOURCE_KEYS.keySet());
+    }
+
     static void normalize(FlinkJob job) {
         normalizeRuntimeMode(job);
         String jobType = StringUtils.hasText(job.getJobType()) ? job.getJobType().trim().toUpperCase() : "SQL";

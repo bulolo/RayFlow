@@ -1292,6 +1292,16 @@ export interface FlinkJobExportDocument {
   schemaVersion: number;
   kind: string;
   /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  sourceWorkspaceName?: string;
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  sourceWorkspaceSlug?: string;
+  /**
      * @minItems 0
      * @maxItems 100
      */
@@ -2292,12 +2302,18 @@ export interface ComparisonItem {
   productionParallelism?: number;
   localFlinkConfig?: string;
   productionFlinkConfig?: string;
+  localFlinkResources?: string;
+  productionFlinkResources?: string;
+  localExecutionMode?: string;
+  productionExecutionMode?: string;
 }
 
 export type FlinkJobComparisonResponseCounts = {[key: string]: number};
 
 export interface FlinkJobComparisonResponse {
   baseline?: FlinkJobBaselineResponse;
+  localWorkspaceName?: string;
+  productionWorkspaceName?: string;
   counts?: FlinkJobComparisonResponseCounts;
   items?: ComparisonItem[];
 }

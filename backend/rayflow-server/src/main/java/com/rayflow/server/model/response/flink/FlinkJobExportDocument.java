@@ -52,6 +52,12 @@ public class FlinkJobExportDocument extends StrictImportNode {
     @NotBlank(message = "kind 不能为空")
     private String kind;
 
+    @Size(max = 128, message = "来源工作空间名称不能超过 128 字符")
+    private String sourceWorkspaceName;
+
+    @Size(max = 64, message = "来源工作空间标识不能超过 64 字符")
+    private String sourceWorkspaceSlug;
+
     @Valid
     @NotEmpty(message = "导入文档中没有作业")
     @Size(max = 100, message = "单次最多导入 100 个作业")

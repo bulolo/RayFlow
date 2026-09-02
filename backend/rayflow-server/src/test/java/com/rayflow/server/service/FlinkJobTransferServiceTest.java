@@ -7,6 +7,7 @@ import com.rayflow.common.exception.BusinessException;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
+import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
 import com.rayflow.server.model.response.flink.FlinkJobImportResponse;
@@ -43,6 +44,11 @@ class FlinkJobTransferServiceTest {
         when(flinkJobService.lambdaQuery()).thenReturn(jobQuery);
         when(jobQuery.eq(any(SFunction.class), any())).thenReturn(jobQuery);
         when(tenantAccessService.requireCurrentTenantId()).thenReturn(1L);
+        Tenant tenant = new Tenant();
+        tenant.setId(1L);
+        tenant.setTenantName("测试工作空间");
+        tenant.setTenantSlug("test");
+        when(tenantAccessService.requireCurrentTenant()).thenReturn(tenant);
         when(flinkJobService.listCurrentTenantJobNames()).thenReturn(Set.of());
         service = new FlinkJobTransferService(
                 flinkJobService,
@@ -83,6 +89,8 @@ class FlinkJobTransferServiceTest {
 
         assertThat(single.getJobs()).hasSize(1);
         assertThat(batch.getJobs()).hasSize(2);
+        assertThat(batch.getSourceWorkspaceName()).isEqualTo("测试工作空间");
+        assertThat(batch.getSourceWorkspaceSlug()).isEqualTo("test");
         assertThat(json)
                 .doesNotContain("exportedAt")
                 .doesNotContain("\"id\"")

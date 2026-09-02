@@ -10,6 +10,8 @@ import java.util.Map;
 @Builder
 public class FlinkJobComparisonResponse {
     private FlinkJobBaselineResponse baseline;
+    private String localWorkspaceName;
+    private String productionWorkspaceName;
     private Map<String, Long> counts;
     private List<ComparisonItem> items;
 
@@ -28,5 +30,9 @@ public class FlinkJobComparisonResponse {
         private Integer productionParallelism;
         private String localFlinkConfig;
         private String productionFlinkConfig;
+        private String localFlinkResources;
+        private String productionFlinkResources;
+        private String localExecutionMode;
+        private String productionExecutionMode;
     }
 }

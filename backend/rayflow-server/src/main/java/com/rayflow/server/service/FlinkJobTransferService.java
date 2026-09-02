@@ -6,6 +6,7 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.NotificationChannel;
+import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.enums.FlinkJarLoadTarget;
 import com.rayflow.server.model.enums.ResourceStatus;
 import com.rayflow.server.model.request.flink.FlinkJobCopyRequest;
@@ -63,6 +64,7 @@ public class FlinkJobTransferService {
     }
 
     private FlinkJobExportDocument exportDefinitions(List<FlinkJob> jobs) {
+        Tenant tenant = tenantAccessService.requireCurrentTenant();
         List<FlinkCluster> clusters = flinkClusterService.listCurrentTenantClusters();
         List<FlinkJarResource> resources = flinkJarResourceService.listCurrentTenantResources();
         List<NotificationChannel> channels = notificationChannelService.listCurrentTenantChannelEntities();
@@ -73,6 +75,8 @@ public class FlinkJobTransferService {
         return FlinkJobExportDocument.builder()
                 .schemaVersion(SCHEMA_VERSION)
                 .kind(DOCUMENT_KIND)
+                .sourceWorkspaceName(tenant.getTenantName())
+                .sourceWorkspaceSlug(tenant.getTenantSlug())
                 .jobs(definitions)
                 .build();
     }

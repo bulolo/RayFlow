@@ -19311,6 +19311,16 @@
           "kind": {
             "type": "string"
           },
+          "sourceWorkspaceName": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "sourceWorkspaceSlug": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
           "jobs": {
             "maxItems": 100,
             "minItems": 0,
@@ -22331,6 +22341,18 @@
           },
           "productionFlinkConfig": {
             "type": "string"
+          },
+          "localFlinkResources": {
+            "type": "string"
+          },
+          "productionFlinkResources": {
+            "type": "string"
+          },
+          "localExecutionMode": {
+            "type": "string"
+          },
+          "productionExecutionMode": {
+            "type": "string"
           }
         }
       },
@@ -22339,6 +22361,12 @@
         "properties": {
           "baseline": {
             "$ref": "#/components/schemas/FlinkJobBaselineResponse"
+          },
+          "localWorkspaceName": {
+            "type": "string"
+          },
+          "productionWorkspaceName": {
+            "type": "string"
           },
           "counts": {
             "type": "object",

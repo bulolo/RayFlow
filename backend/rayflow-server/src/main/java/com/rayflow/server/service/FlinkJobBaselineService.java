@@ -3,13 +3,17 @@ package com.rayflow.server.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.mapper.FlinkJobBaselineMapper;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobBaseline;
+import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.entity.User;
 import com.rayflow.server.model.request.flink.FlinkJobBaselineRequest;
 import com.rayflow.server.model.response.flink.FlinkJobBaselineResponse;
@@ -28,8 +32,11 @@ import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
 
 @Service
 @RequiredArgsConstructor
@@ -39,6 +46,7 @@ public class FlinkJobBaselineService {
     private static final String ARCHIVED = "ARCHIVED";
     private static final int RETAINED_BASELINES = 10;
     private static final int MAX_BASELINE_JOBS = 1000;
+    private static final String K8S_APPLICATION = "k8s-application";
 
     private final FlinkJobBaselineMapper baselineMapper;
     private final FlinkJobMapper jobMapper;
@@ -95,14 +103,17 @@ public class FlinkJobBaselineService {
     }
 
     public FlinkJobComparisonResponse compare(Long baselineId) {
-        Long tenantId = tenantAccessService.requireCurrentTenantId();
+        Tenant localWorkspace = tenantAccessService.requireCurrentTenant();
+        Long tenantId = localWorkspace.getId();
         FlinkJobBaseline baseline = required(baselineId, tenantId);
         FlinkJobExportDocument document = readDocument(baseline);
         boolean includesSettings = FlinkJobTransferService.DOCUMENT_KIND.equals(document.getKind())
                 && Objects.equals(FlinkJobTransferService.SCHEMA_VERSION, document.getSchemaVersion());
         List<FlinkJob> localJobs = jobMapper.selectList(new LambdaQueryWrapper<FlinkJob>()
                 .select(FlinkJob::getId, FlinkJob::getJobName, FlinkJob::getJobGroup, FlinkJob::getContent,
-                        FlinkJob::getParallelism, FlinkJob::getFlinkConfig)
+                        FlinkJob::getParallelism, FlinkJob::getFlinkConfig, FlinkJob::getJobManagerMemory,
+                        FlinkJob::getJobManagerCpu, FlinkJob::getTaskManagerMemory, FlinkJob::getTaskManagerCpu,
+                        FlinkJob::getTaskSlots, FlinkJob::getExecutionMode)
                 .eq(FlinkJob::getTenantId, tenantId)
                 .eq(FlinkJob::getJobType, "SQL")
                 .orderByAsc(FlinkJob::getJobGroup, FlinkJob::getJobName));
@@ -124,14 +135,19 @@ public class FlinkJobBaselineService {
             String status = production == null ? "TEST_ONLY" : differences.isEmpty() ? "IDENTICAL" : "CHANGED";
             items.add(item(key, status, local.getId(), local.getJobName(), local.getJobGroup(), differences,
                     localSql, productionSql, local.getParallelism(),
-                    production == null ? null : production.getParallelism(), value(local.getFlinkConfig()),
-                    production == null ? null : value(production.getFlinkConfig())));
+                    production == null ? null : production.getParallelism(),
+                    comparableFlinkConfig(local.getFlinkConfig(), local.getExecutionMode()),
+                    production == null ? null : comparableFlinkConfig(
+                            production.getFlinkConfig(), production.getExecutionMode()),
+                    flinkResources(local), production == null ? null : flinkResources(production),
+                    local.getExecutionMode(), production == null ? null : production.getExecutionMode()));
         }
         for (Map.Entry<String, FlinkJobExportDocument.JobDefinition> entry : productionByKey.entrySet()) {
             FlinkJobExportDocument.JobDefinition production = entry.getValue();
             items.add(item(entry.getKey(), "PROD_ONLY", null, production.getJobName(), production.getJobGroup(),
                     List.of(), null, value(production.getContent()), null, production.getParallelism(), null,
-                    value(production.getFlinkConfig())));
+                    comparableFlinkConfig(production.getFlinkConfig(), production.getExecutionMode()), null,
+                    flinkResources(production), null, production.getExecutionMode()));
         }
 
         Map<String, Long> counts = new LinkedHashMap<>();
@@ -140,6 +156,8 @@ public class FlinkJobBaselineService {
         }
         return FlinkJobComparisonResponse.builder()
                 .baseline(FlinkJobBaselineResponse.from(baseline))
+                .localWorkspaceName(localWorkspace.getTenantName())
+                .productionWorkspaceName(trimToNull(document.getSourceWorkspaceName()))
                 .counts(counts)
                 .items(items)
                 .build();
@@ -184,12 +202,16 @@ public class FlinkJobBaselineService {
                                                                    List<String> differences,
                                                                    String localSql, String productionSql,
                                                                    Integer localParallelism, Integer productionParallelism,
-                                                                   String localFlinkConfig, String productionFlinkConfig) {
+                                                                   String localFlinkConfig, String productionFlinkConfig,
+                                                                   String localFlinkResources, String productionFlinkResources,
+                                                                   String localExecutionMode, String productionExecutionMode) {
         return FlinkJobComparisonResponse.ComparisonItem.builder()
                 .key(key).status(status).localJobId(localJobId).jobName(jobName).jobGroup(jobGroup)
                 .differences(differences).localSql(localSql).productionSql(productionSql)
                 .localParallelism(localParallelism).productionParallelism(productionParallelism)
-                .localFlinkConfig(localFlinkConfig).productionFlinkConfig(productionFlinkConfig).build();
+                .localFlinkConfig(localFlinkConfig).productionFlinkConfig(productionFlinkConfig)
+                .localFlinkResources(localFlinkResources).productionFlinkResources(productionFlinkResources)
+                .localExecutionMode(localExecutionMode).productionExecutionMode(productionExecutionMode).build();
     }
 
     private List<String> differences(FlinkJob local, FlinkJobExportDocument.JobDefinition production,
@@ -201,20 +223,103 @@ public class FlinkJobBaselineService {
         if (includesSettings && !Objects.equals(local.getParallelism(), production.getParallelism())) {
             differences.add("PARALLELISM");
         }
-        if (includesSettings && !sameFlinkConfig(local.getFlinkConfig(), production.getFlinkConfig())) {
+        boolean productionModeKnown = StringUtils.hasText(production.getExecutionMode());
+        boolean sameExecutionMode = Objects.equals(local.getExecutionMode(), production.getExecutionMode());
+        if (includesSettings && productionModeKnown && !sameExecutionMode) {
+            differences.add("EXECUTION_MODE");
+        }
+        if (includesSettings && !sameFlinkConfig(local.getFlinkConfig(), local.getExecutionMode(),
+                production.getFlinkConfig(), production.getExecutionMode())) {
             differences.add("FLINK_CONFIG");
+        }
+        if (includesSettings && sameExecutionMode && isK8sApplication(local.getExecutionMode())
+                && isK8sApplication(production.getExecutionMode())
+                && !flinkResourceValues(local).equals(flinkResourceValues(production))) {
+            differences.add("FLINK_RESOURCES");
         }
         return differences;
     }
 
-    private boolean sameFlinkConfig(String left, String right) {
+    private String flinkResources(FlinkJob job) {
+        return writeComparableJson(flinkResourceValues(job));
+    }
+
+    private String flinkResources(FlinkJobExportDocument.JobDefinition job) {
+        return writeComparableJson(flinkResourceValues(job));
+    }
+
+    private static Map<String, Object> flinkResourceValues(FlinkJob job) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        if (!isK8sApplication(job.getExecutionMode())) return values;
+        values.put("jobManagerMemory", job.getJobManagerMemory());
+        values.put("jobManagerCpu", job.getJobManagerCpu());
+        values.put("taskManagerMemory", job.getTaskManagerMemory());
+        values.put("taskManagerCpu", job.getTaskManagerCpu());
+        values.put("taskSlots", job.getTaskSlots());
+        return values;
+    }
+
+    private static Map<String, Object> flinkResourceValues(FlinkJobExportDocument.JobDefinition job) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        if (!isK8sApplication(job.getExecutionMode())) return values;
+        values.put("jobManagerMemory", job.getJobManagerMemory());
+        values.put("jobManagerCpu", job.getJobManagerCpu());
+        values.put("taskManagerMemory", job.getTaskManagerMemory());
+        values.put("taskManagerCpu", job.getTaskManagerCpu());
+        values.put("taskSlots", job.getTaskSlots());
+        return values;
+    }
+
+    private String writeComparableJson(Map<String, Object> values) {
         try {
-            return Objects.equals(
-                    StringUtils.hasText(left) ? objectMapper.readTree(left) : objectMapper.createObjectNode(),
-                    StringUtils.hasText(right) ? objectMapper.readTree(right) : objectMapper.createObjectNode());
+            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(values);
         } catch (JsonProcessingException exception) {
-            return Objects.equals(value(left).trim(), value(right).trim());
+            throw new IllegalStateException(exception);
         }
+    }
+
+    private boolean sameFlinkConfig(String left, String leftExecutionMode,
+                                    String right, String rightExecutionMode) {
+        return Objects.equals(comparableFlinkConfig(left, leftExecutionMode),
+                comparableFlinkConfig(right, rightExecutionMode));
+    }
+
+    private String comparableFlinkConfig(String value, String executionMode) {
+        try {
+            JsonNode parsed = canonicalJson(objectMapper.readTree(StringUtils.hasText(value) ? value : "{}"));
+            if (parsed.isObject()) {
+                ObjectNode object = (ObjectNode) parsed;
+                Set<String> controlledKeys = FlinkJobDefinitionPolicy.controlledFlinkConfigKeys(executionMode);
+                List<String> keysToRemove = new ArrayList<>();
+                object.fieldNames().forEachRemaining(key -> {
+                    if (controlledKeys.contains(key.toLowerCase(Locale.ROOT))) keysToRemove.add(key);
+                });
+                keysToRemove.forEach(object::remove);
+            }
+            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(parsed);
+        } catch (JsonProcessingException exception) {
+            return value.trim();
+        }
+    }
+
+    private static boolean isK8sApplication(String executionMode) {
+        return K8S_APPLICATION.equalsIgnoreCase(trimToEmpty(executionMode));
+    }
+
+    private JsonNode canonicalJson(JsonNode node) {
+        if (node.isObject()) {
+            ObjectNode result = objectMapper.createObjectNode();
+            Map<String, JsonNode> fields = new TreeMap<>();
+            node.fields().forEachRemaining(field -> fields.put(field.getKey(), field.getValue()));
+            fields.forEach((key, child) -> result.set(key, canonicalJson(child)));
+            return result;
+        }
+        if (node.isArray()) {
+            ArrayNode result = objectMapper.createArrayNode();
+            node.forEach(child -> result.add(canonicalJson(child)));
+            return result;
+        }
+        return node;
     }
 
     private static String jobKey(String group, String name) {
@@ -259,16 +364,28 @@ public class FlinkJobBaselineService {
         if (sqlJobs.stream().anyMatch(job -> !StringUtils.hasText(job.getJobName()))) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生产基线包含无效的 SQL 作业定义");
         }
+        if (sqlJobs.stream().map(job -> jobKey(job.getJobGroup(), job.getJobName())).distinct().count()
+                != sqlJobs.size()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生产导出文件包含重复的 SQL 作业名称和目录");
+        }
         return FlinkJobExportDocument.builder()
                 .schemaVersion(FlinkJobTransferService.SCHEMA_VERSION)
                 .kind(FlinkJobTransferService.DOCUMENT_KIND)
+                .sourceWorkspaceName(trimToNull(document.getSourceWorkspaceName()))
+                .sourceWorkspaceSlug(trimToNull(document.getSourceWorkspaceSlug()))
                 .jobs(sqlJobs.stream().map(job -> FlinkJobExportDocument.JobDefinition.builder()
                         .jobName(job.getJobName())
                         .jobGroup(job.getJobGroup())
                         .jobType("SQL")
+                        .executionMode(job.getExecutionMode())
                         .content(job.getContent())
                         .parallelism(job.getParallelism())
-                        .flinkConfig(job.getFlinkConfig())
+                        .flinkConfig(comparableFlinkConfig(job.getFlinkConfig(), job.getExecutionMode()))
+                        .jobManagerMemory(isK8sApplication(job.getExecutionMode()) ? job.getJobManagerMemory() : null)
+                        .jobManagerCpu(isK8sApplication(job.getExecutionMode()) ? job.getJobManagerCpu() : null)
+                        .taskManagerMemory(isK8sApplication(job.getExecutionMode()) ? job.getTaskManagerMemory() : null)
+                        .taskManagerCpu(isK8sApplication(job.getExecutionMode()) ? job.getTaskManagerCpu() : null)
+                        .taskSlots(isK8sApplication(job.getExecutionMode()) ? job.getTaskSlots() : null)
                         .build()).toList())
                 .build();
     }

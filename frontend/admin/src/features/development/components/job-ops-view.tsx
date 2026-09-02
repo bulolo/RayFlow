@@ -244,7 +244,7 @@ export function JobOpsView({
             />
           </label>
           <Button size="sm" variant="ghost" className="ml-auto h-9" onClick={() => setComparisonOpen(true)}>
-            <GitCompare className="h-4 w-4" />生产对比
+            <GitCompare className="h-4 w-4" />差异对比
           </Button>
         </div>
         <TableShell className="min-h-[240px] flex flex-col justify-between">
