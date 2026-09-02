@@ -164,8 +164,14 @@ export function ModelProviders() {
               <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">API Key</span>
               <div className="flex gap-2">
                 <input
-                  className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10"
-                  type={secretVisible ? 'text' : 'password'}
+                  className={`h-9 min-w-0 flex-1 rounded-lg border border-border bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 ${secretVisible ? '' : '[-webkit-text-security:disc]'}`}
+                  type="text"
+                  name="model-provider-api-key"
+                  autoComplete="off"
+                  data-1p-ignore="true"
+                  data-lpignore="true"
+                  data-form-type="other"
+                  spellCheck={false}
                   value={config.apiKey}
                   onChange={(event) => setConfig({ ...config, apiKey: event.target.value })}
                   placeholder="sk-..."
