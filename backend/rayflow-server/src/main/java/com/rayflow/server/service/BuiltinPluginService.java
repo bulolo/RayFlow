@@ -121,18 +121,18 @@ public class BuiltinPluginService {
         values.put(JOB_DIFFERENCE_COMPARISON, new Definition(
                 JOB_DIFFERENCE_COMPARISON,
                 "作业差异对比",
-                "通过来源工作空间的开放 API，实时比较 SQL、JAR 和 Flink 配置。",
+                "连接其他 RayFlow 工作空间的开放 API，实时比较 SQL、JAR 与 Flink 作业配置。",
                 "WORKSPACE_APP",
                 "1.0.0",
-                "安装后前往开发运维的作业列表配置来源接口。",
+                "在此配置来源 RayFlow 开放 API；配置完成后，可在作业运维中查看实时差异。",
                 "/development?view=ops&plugin=job-difference-comparison"));
         values.put(STREAMPARK_MIGRATION, new Definition(
                 STREAMPARK_MIGRATION,
                 "StreamPark 迁移",
-                "将 StreamPark 作业、依赖和变量迁入当前工作空间。",
+                "读取 StreamPark 数据库中的作业定义，并将作业、依赖与变量迁移到当前工作空间。",
                 "WORKSPACE_TOOL",
                 "1.0.0",
-                "添加后在插件中配置 StreamPark 数据库来源，预览并迁移所需作业。",
+                "在此配置 StreamPark 数据库来源；配置完成后，可预览并迁移来源作业。",
                 null));
         return Collections.unmodifiableMap(values);
     }

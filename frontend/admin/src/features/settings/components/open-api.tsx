@@ -22,12 +22,19 @@ export function OpenApiSettings() {
   const [busy, setBusy] = useState(false);
   const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
   useEffect(() => {
+    let active = true;
     void getOpenApiConfig().then((nextConfig) => {
+      if (!active) return;
       setConfig(nextConfig);
       setCreatedKey(null);
       setKeyName('');
       setPendingRevoke(null);
-    }).catch((error) => toast.error(getErrorMessage(error, '读取开放接口配置失败')));
+    }).catch((error) => {
+      if (active) toast.error(getErrorMessage(error, '读取开放接口配置失败'));
+    });
+    return () => {
+      active = false;
+    };
   }, [selectedTenantSlug]);
   const currentConfig = config?.workspaceSlug === selectedTenantSlug ? config : null;
   async function toggle() {
@@ -72,8 +79,14 @@ export function OpenApiSettings() {
     description: '读取当前工作空间的 SQL 和 JAR 作业定义；可使用 jobType 查询参数筛选类型。',
   }] : [];
   return <div className="w-full space-y-6">
-    <SectionHeader title="开放 API" description={`允许外部系统以只读密钥读取当前工作空间的作业定义${currentConfig?.workspaceName && currentConfig.workspaceSlug ? `；当前为“${currentConfig.workspaceName}”（${currentConfig.workspaceSlug}）` : ''}。`} />
+    <SectionHeader title="开放 API" description="为第三方系统提供受控的只读接口，并独立管理访问密钥。" />
     <SectionCard title="访问控制">
+      <SectionRow label="作用工作空间" description="开放状态、访问密钥和接口路径均按工作空间隔离。">
+        <div className="flex items-center justify-end gap-2">
+          <span className="text-sm font-semibold text-foreground">{currentConfig?.workspaceName || '正在读取…'}</span>
+          {currentConfig?.workspaceSlug ? <code className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">{currentConfig.workspaceSlug}</code> : null}
+        </div>
+      </SectionRow>
       <SectionRow label="启用开放 API" description="默认关闭；关闭后已有密钥立即失效。">
         <Button variant={currentConfig?.enabled ? 'secondary' : 'primary'} className={currentConfig?.enabled ? 'text-rose-600' : undefined} disabled={busy || !currentConfig} onClick={() => void toggle()}><Power className="h-4 w-4" />{currentConfig?.enabled ? '关闭' : '开启'}</Button>
       </SectionRow>
@@ -91,7 +104,7 @@ export function OpenApiSettings() {
           <Button disabled={busy || !currentConfig?.enabled || !keyName.trim() || (currentConfig.keys?.length ?? 0) >= 20} onClick={() => void createKey()}><KeyRound className="h-4 w-4" />生成密钥</Button>
         </div>
       </SectionRow>
-      {createdKey?.apiKey ? <SectionRow label={`新密钥：${createdKey.keyName ?? ''}`} description="明文仅显示一次，关闭或刷新页面后无法再次查看。">
+      {currentConfig && createdKey?.apiKey ? <SectionRow label={`新密钥：${createdKey.keyName ?? ''}`} description="明文仅显示一次，关闭或刷新页面后无法再次查看。">
         <div className="flex max-w-xl gap-2"><input readOnly className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-slate-50 px-3 font-mono text-xs" value={createdKey.apiKey} /><Button variant="ghost" onClick={() => void navigator.clipboard.writeText(createdKey.apiKey ?? '')}><Copy className="h-4 w-4" />复制</Button></div>
       </SectionRow> : null}
     </SectionCard>

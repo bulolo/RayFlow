@@ -141,12 +141,12 @@ export function Tenants() {
   const rows = tenants.data?.list ?? [];
   const total = tenants.data?.pagination?.total ?? rows.length;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  const tenantNameError = form.tenantName.trim() ? '' : '工作空间名称不能为空';
+  const tenantNameError = form.tenantName.trim() ? '' : '名称不能为空';
   const tenantSlugError = !form.tenantSlug.trim()
-    ? '工作空间标识不能为空'
+    ? '标识不能为空'
     : tenantSlugPattern.test(form.tenantSlug)
       ? ''
-      : '工作空间标识仅支持小写字母、数字和中划线，且长度需在 2-63 之间';
+      : '标识仅支持小写字母、数字和中划线，且长度需在 2-63 之间';
   const adminUsernameError = !editing && !form.adminUsername.trim() ? (adminMode === 'existing' ? '初始管理员用户名或邮箱不能为空' : '初始管理员用户名不能为空') : '';
   const adminPasswordError = !editing && adminMode === 'new' && form.adminPassword.length < 8 ? '新用户密码至少 8 位' : '';
   const adminEmailError =
@@ -193,7 +193,7 @@ export function Tenants() {
             <SectionCard title="工作空间信息">
               <div className="grid gap-4 p-5 md:grid-cols-2">
                 <Field
-                  label="工作空间名称"
+                  label="名称"
                   value={form.tenantName}
                   error={tenantNameError}
                   disabled={editingLockedTenant}
@@ -202,11 +202,11 @@ export function Tenants() {
                   onChange={(event) => setForm((current) => ({ ...current, tenantName: event.target.value }))}
                 />
                 <Field
-                  label="工作空间标识"
+                  label="标识"
                   value={form.tenantSlug}
                   error={tenantSlugError}
                   disabled={Boolean(editing?.systemBuiltIn) || editingLockedTenant}
-                  hint={editingLockedTenant ? '锁定工作空间仅允许解锁，不能修改基础信息。' : editing?.systemBuiltIn ? '系统默认工作空间标识不能修改。' : '只支持小写字母、数字和中划线，建议创建后保持稳定。'}
+                  hint={editingLockedTenant ? '锁定工作空间仅允许解锁，不能修改基础信息。' : editing?.systemBuiltIn ? '系统默认标识不能修改。' : '只支持小写字母、数字和中划线，建议创建后保持稳定。'}
                   required
                   onChange={(event) => setForm((current) => ({ ...current, tenantSlug: event.target.value.toLowerCase() }))}
                 />
@@ -383,7 +383,7 @@ export function Tenants() {
               setKeyword(value);
               setPage(1);
             }}
-            searchPlaceholder="搜索工作空间名称、标识或说明"
+            searchPlaceholder="搜索名称、标识或说明"
             searchValue={keyword}
           />
 
@@ -392,8 +392,8 @@ export function Tenants() {
               <table className="w-full border-collapse text-left text-sm">
                 <thead className="border-b border-border-subtle bg-slate-50/70 text-xs font-semibold text-slate-500">
                   <tr>
-                    <th className="px-5 py-3 font-semibold">工作空间名称</th>
-                    <th className="px-5 py-3 font-semibold">工作空间标识</th>
+                    <th className="px-5 py-3 font-semibold">名称</th>
+                    <th className="px-5 py-3 font-semibold">标识</th>
                     <th className="px-5 py-3 font-semibold">状态</th>
                     <th className="px-5 py-3 font-semibold">操作锁定</th>
                     <th className="px-5 py-3 font-semibold">说明</th>
@@ -411,7 +411,7 @@ export function Tenants() {
                           </div>
                         </td>
                         <td className="px-5 py-3">
-                          <Badge className="border border-border bg-zinc-100 px-1.5 text-[10px] font-bold uppercase tracking-tight text-muted-foreground">
+                          <Badge className="border border-border bg-zinc-100 px-1.5 text-[10px] font-bold tracking-tight text-muted-foreground">
                             {tenant.tenantSlug || '-'}
                           </Badge>
                         </td>

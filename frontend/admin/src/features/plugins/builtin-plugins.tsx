@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Boxes, DatabaseZap, GitCompare, Loader2, PlugZap, Trash2 } from 'lucide-react';
+import { Boxes, DatabaseZap, GitCompare, Loader2, PlugZap, Settings2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   installBuiltinPlugin,
@@ -17,18 +18,18 @@ import { getErrorMessage } from '@/lib/error-message';
 import { isPlatformSuperAdmin } from '@/shared/auth/roles';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
+import { JobDifferenceComparisonConfigModal } from './job-difference-comparison-config-modal';
+import { StreamParkMigrationConfigModal } from './streampark-migration-config-modal';
 import { StreamParkMigrationModal } from './streampark-migration-modal';
 
 const PLUGIN_META = {
   'job-difference-comparison': {
     icon: GitCompare,
-    typeLabel: '工作空间应用',
     actionLabel: '进入差异对比',
   },
   'streampark-migration': {
     icon: DatabaseZap,
-    typeLabel: '工作空间工具',
-    actionLabel: '配置并迁移',
+    actionLabel: '执行迁移',
   },
 } as const;
 
@@ -36,16 +37,19 @@ type DisplayPlugin = PlatformBuiltinPluginResponse & Partial<Pick<
   BuiltinPluginResponse,
   'configurationHint' | 'entryPath' | 'installed' | 'installedVersion'
 >>;
+type ConfigurablePluginKey = 'job-difference-comparison' | 'streampark-migration';
 
 export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [pendingUninstall, setPendingUninstall] = useState<DisplayPlugin | null>(null);
   const [streamParkOpen, setStreamParkOpen] = useState(false);
+  const [configPluginKey, setConfigPluginKey] = useState<ConfigurablePluginKey | null>(null);
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedConfiguration = searchParams.get('configure');
   const selectedTenantSlug = useTenantStore((state) => (
     scope === 'workspace' ? state.selectedTenantSlug : null
-  ));
-  const selectedOrg = useTenantStore((state) => (
-    scope === 'workspace' ? state.selectedOrg : null
   ));
   const selectedTenantRole = useTenantStore((state) => (
     scope === 'workspace'
@@ -58,6 +62,7 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
     const timer = window.setTimeout(() => {
       setPendingUninstall(null);
       setStreamParkOpen(false);
+      setConfigPluginKey(null);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [selectedTenantSlug]);
@@ -74,6 +79,17 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
   const marketLoading = scope === 'platform' ? platformPlugins.isLoading : workspacePlugins.isLoading;
   const loadError = scope === 'platform' ? platformPlugins.error : workspacePlugins.error;
   const refetchPlugins = scope === 'platform' ? platformPlugins.refetch : workspacePlugins.refetch;
+  const requestedPluginInstalled = plugins.some((plugin) => (
+    plugin.pluginKey === requestedConfiguration && plugin.installed
+  ));
+  useEffect(() => {
+    if (scope === 'workspace' && canManageWorkspacePlugins && requestedPluginInstalled
+        && (requestedConfiguration === 'job-difference-comparison' || requestedConfiguration === 'streampark-migration')) {
+      const timer = window.setTimeout(() => setConfigPluginKey(requestedConfiguration), 0);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [canManageWorkspacePlugins, requestedConfiguration, requestedPluginInstalled, scope]);
 
   async function install(plugin: DisplayPlugin) {
     if (!plugin.pluginKey) return;
@@ -104,12 +120,25 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
     }
   }
 
+  function closeRequestedConfiguration(pluginKey: string) {
+    if (requestedConfiguration === pluginKey) {
+      const nextParams = new URLSearchParams(searchParams.toString());
+      nextParams.delete('configure');
+      router.replace(`${pathname}?${nextParams.toString()}#${pluginKey}`, { scroll: false });
+    }
+  }
+
+  function changePluginConfig(pluginKey: ConfigurablePluginKey, open: boolean) {
+    setConfigPluginKey(open ? pluginKey : null);
+    if (!open) closeRequestedConfiguration(pluginKey);
+  }
+
   return <div className="w-full space-y-6">
     <SectionHeader
       title={scope === 'platform' ? '平台插件市场' : '插件'}
       description={scope === 'platform'
-        ? '查看 RayFlow 平台当前提供的内置插件；工作空间可按需添加使用。'
-        : `从平台目录添加插件到当前工作空间${selectedOrg ? `“${selectedOrg}”` : ''}，并管理插件配置。`}
+        ? '统一展示平台提供的内置插件；各工作空间可按需添加。'
+        : '按需添加平台内置插件，并在当前工作空间维护插件配置与使用入口。'}
     />
     {marketLoading ? <div className="flex items-center justify-center rounded-xl border border-border bg-white py-16 text-sm text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />正在读取内置插件…</div> : null}
     {!marketLoading && loadError ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-6 py-10 text-center">
@@ -128,7 +157,6 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-bold text-foreground">{plugin.name}</h3>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{meta?.typeLabel ?? plugin.pluginType}</span>
                   <span className="text-[11px] text-muted-foreground">v{plugin.version}</span>
                   {scope === 'workspace' && plugin.installedVersion && plugin.installedVersion !== plugin.version
                     ? <span className="text-[11px] font-semibold text-amber-700">已装 v{plugin.installedVersion}</span>
@@ -143,9 +171,11 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
           </div>
           {scope === 'workspace' && plugin.configurationHint ? <div className="mt-4 rounded-lg border border-border bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">{plugin.configurationHint}</div> : null}
           {scope === 'workspace' ? <div className="mt-4 flex justify-end gap-2">
+            {plugin.installed && plugin.pluginKey === 'streampark-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => changePluginConfig('streampark-migration', true)}><Settings2 className="h-4 w-4" />配置</Button> : null}
             {plugin.installed && plugin.pluginKey === 'streampark-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => setStreamParkOpen(true)}><PlugZap className="h-4 w-4" />{meta?.actionLabel}</Button> : null}
+            {plugin.installed && plugin.pluginKey === 'job-difference-comparison' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => changePluginConfig('job-difference-comparison', true)}><Settings2 className="h-4 w-4" />配置</Button> : null}
             {plugin.installed && plugin.pluginKey !== 'streampark-migration' && meta?.actionLabel && plugin.entryPath ? <Button asChild variant="secondary"><Link href={plugin.entryPath}><PlugZap className="h-4 w-4" />{meta.actionLabel}</Link></Button> : null}
-            {!canManageWorkspacePlugins ? <span className="self-center text-xs text-muted-foreground">仅工作空间管理员可添加或移除</span> : null}
+            {!canManageWorkspacePlugins ? <span className="self-center text-xs text-muted-foreground">仅工作空间管理员可管理插件</span> : null}
             {canManageWorkspacePlugins && plugin.installed ? <Button variant="ghost" className="text-rose-600" disabled={busy} onClick={() => setPendingUninstall(plugin)}><Trash2 className="h-4 w-4" />移除</Button> : null}
             {canManageWorkspacePlugins && !plugin.installed ? <Button disabled={busy} onClick={() => void install(plugin)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}添加到工作空间</Button> : null}
           </div> : null}
@@ -153,6 +183,8 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
       })}
     </div> : null}
     {scope === 'workspace' ? <StreamParkMigrationModal open={streamParkOpen} onOpenChange={setStreamParkOpen} workspaceKey={selectedTenantSlug} /> : null}
+    {scope === 'workspace' ? <StreamParkMigrationConfigModal open={configPluginKey === 'streampark-migration'} onOpenChange={(nextOpen) => changePluginConfig('streampark-migration', nextOpen)} workspaceKey={selectedTenantSlug} /> : null}
+    {scope === 'workspace' ? <JobDifferenceComparisonConfigModal open={configPluginKey === 'job-difference-comparison'} onOpenChange={(nextOpen) => changePluginConfig('job-difference-comparison', nextOpen)} workspaceKey={selectedTenantSlug} /> : null}
     <ConfirmModal
       open={Boolean(pendingUninstall)}
       title="移除插件"

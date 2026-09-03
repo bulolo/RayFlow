@@ -1,21 +1,23 @@
 'use client';
 
-import { ArrowLeft, GitCompare, Loader2, RefreshCw, Unplug } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowLeft, GitCompare, Loader2, RefreshCw, Settings2, Unplug } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   compareConfiguredFlinkJobSource,
-  deleteFlinkJobComparisonSource,
   getFlinkJobComparisonSource,
-  saveFlinkJobComparisonSource,
-  type FlinkJobComparisonSourceRequest,
   type ComparisonItem as GeneratedComparisonItem,
   type FlinkJobComparisonResponse,
+  type FlinkJobComparisonSourceResponse,
 } from '@/shared/api';
 import { ColumnFilterHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
-import { Button, ConfirmModal, Modal, Tooltip } from '@/components/ui';
+import { Button, Modal, Tooltip } from '@/components/ui';
 import { CodeMergeDiffView } from '@/features/development/components/code-merge-diff-view';
 import { getErrorMessage } from '@/lib/error-message';
+import { isPlatformSuperAdmin } from '@/shared/auth/roles';
+import { useAuthStore } from '@/stores/auth-store';
+import { useTenantStore } from '@/stores/tenant-store';
 
 type ComparisonStatus = 'CHANGED' | 'TEST_ONLY' | 'PROD_ONLY' | 'IDENTICAL';
 type DifferenceKind = 'JOB_TYPE' | 'SQL' | 'JAR' | 'PARALLELISM' | 'RUNTIME_MODE' | 'EXECUTION_MODE' | 'FLINK_RESOURCES' | 'FLINK_CONFIG';
@@ -118,13 +120,17 @@ function normalizeComparison(data: FlinkJobComparisonResponse): Comparison {
 }
 
 export function ProductionComparisonModal({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const user = useAuthStore((state) => state.user);
+  const selectedTenantRole = useTenantStore((state) => (
+    state.tenantOptions.find((tenant) => tenant.tenantSlug === state.selectedTenantSlug)?.tenantRole
+  ));
+  const canManagePlugin = isPlatformSuperAdmin(user) || selectedTenantRole?.toUpperCase() === 'ADMIN';
+  const pluginConfigHref = canManagePlugin
+    ? '/config-center?tab=plugins&configure=job-difference-comparison#job-difference-comparison'
+    : '/config-center?tab=plugins#job-difference-comparison';
   const [loading, setLoading] = useState(false);
   const [comparison, setComparison] = useState<Comparison | null>(null);
-  const [liveSource, setLiveSource] = useState(false);
-  const [configuring, setConfiguring] = useState(false);
-  const [savingConnection, setSavingConnection] = useState(false);
-  const [clearConfirmationOpen, setClearConfirmationOpen] = useState(false);
-  const [sourceDraft, setSourceDraft] = useState<FlinkJobComparisonSourceRequest>({ sourceName: '生产环境', baseUrl: '', workspaceSlug: '', apiKey: '' });
+  const [source, setSource] = useState<FlinkJobComparisonSourceResponse | null>(null);
   const [selected, setSelected] = useState<ComparisonItem | null>(null);
   const [filter, setFilter] = useState<ComparisonStatus | 'ALL'>('ALL');
   const [differenceFilter, setDifferenceFilter] = useState<DifferenceFilter>('all');
@@ -137,14 +143,11 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
     setLoading(true);
     setComparison(null);
     try {
-      const source = await getFlinkJobComparisonSource();
-      if (source) {
-        setSourceDraft({ sourceName: source.sourceName ?? '生产环境', baseUrl: source.baseUrl ?? '', workspaceSlug: source.workspaceSlug ?? '', apiKey: '' });
-        setLiveSource(true);
+      const configuredSource = await getFlinkJobComparisonSource();
+      setSource(configuredSource ?? null);
+      if (configuredSource) {
         setComparison(normalizeComparison(await compareConfiguredFlinkJobSource()));
-        return;
       }
-      setLiveSource(false);
     } catch (error) {
       toast.error(getErrorMessage(error, '读取差异来源失败'));
     } finally {
@@ -157,47 +160,6 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
     const timer = window.setTimeout(() => void loadActive(), 0);
     return () => window.clearTimeout(timer);
   }, [open]);
-
-  async function saveConnection() {
-    setSavingConnection(true);
-    try {
-      const source = await saveFlinkJobComparisonSource(sourceDraft);
-      setSourceDraft({
-        sourceName: source.sourceName ?? '生产环境',
-        baseUrl: source.baseUrl ?? '',
-        workspaceSlug: source.workspaceSlug ?? '',
-        apiKey: '',
-      });
-      const result = normalizeComparison(await compareConfiguredFlinkJobSource());
-      setComparison(result);
-      setLiveSource(true);
-      setConfiguring(false);
-      setSelected(null);
-      toast.success('连接成功，已完成实时对比');
-    } catch (error) {
-      toast.error(getErrorMessage(error, '保存或测试来源连接失败'));
-    } finally {
-      setSavingConnection(false);
-    }
-  }
-
-  async function clearConnection() {
-    setSavingConnection(true);
-    try {
-      await deleteFlinkJobComparisonSource();
-      setSourceDraft({ sourceName: '生产环境', baseUrl: '', workspaceSlug: '', apiKey: '' });
-      setComparison(null);
-      setLiveSource(false);
-      setConfiguring(false);
-      setSelected(null);
-      setClearConfirmationOpen(false);
-      toast.success('已取消差异对比来源配置');
-    } catch (error) {
-      toast.error(getErrorMessage(error, '取消来源配置失败'));
-    } finally {
-      setSavingConnection(false);
-    }
-  }
 
   const displayedItems = useMemo(() => (comparison?.items ?? []).map((item) => {
     if (item.status !== 'CHANGED') return item;
@@ -253,18 +215,16 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
   ];
   const codeDetail = detailTab === 'SQL' || detailTab === 'JAR' || detailTab === 'FLINK_CONFIG';
 
-  return <>
-    <Modal
+  return <Modal
       open={open}
       onOpenChange={(nextOpen) => {
         if (!nextOpen) {
           setSelected(null);
-          setClearConfirmationOpen(false);
         }
         onOpenChange(nextOpen);
       }}
       title="作业差异对比"
-      description="连接已配置来源的开放 API，实时对比当前工作空间与来源的最新作业配置。"
+      description="读取插件中已配置的来源开放 API，实时对比当前工作空间与来源的最新作业配置。"
       size="fullscreen"
       className="h-[94vh]"
       showFooter={false}
@@ -366,9 +326,9 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
           <div className="shrink-0 border-b border-border-subtle bg-slate-50/80 px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="text-sm font-bold text-slate-900">{liveSource ? `${sourceDraft.sourceName} · 实时连接` : '尚未配置来源'}</div>
+                <div className="text-sm font-bold text-slate-900">{source ? `${source.sourceName || '来源环境'} · ${comparison ? '连接正常' : '已配置'}` : '尚未配置来源'}</div>
                 <div className="mt-1 text-xs text-slate-500">
-                  {liveSource ? `${sourceDraft.baseUrl} · 工作空间 ${sourceDraft.workspaceSlug} · 刷新时实时读取` : '请先配置来源开放接口。'}
+                  {source ? `${source.baseUrl} · 工作空间 ${source.workspaceSlug} · 刷新时实时读取` : '请先在配置中心的插件配置中设置来源开放接口。'}
                 </div>
               </div>
               <div className="flex gap-2">
@@ -385,19 +345,12 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
                     </label>
                   ))}
                 </div>
-                <Button size="sm" variant="ghost" disabled={loading || !comparison} onClick={() => void loadActive()}>
+                <Button size="sm" variant="ghost" disabled={loading || !source} onClick={() => void loadActive()}>
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}刷新对比
                 </Button>
-                <Button size="sm" variant="secondary" onClick={() => setConfiguring((value) => !value)}>配置接口</Button>
+                <Button asChild size="sm" variant="secondary"><Link href={pluginConfigHref}><Settings2 className="h-4 w-4" />{canManagePlugin ? (source ? '修改配置' : '去配置') : '查看插件'}</Link></Button>
               </div>
             </div>
-            {configuring ? <div className="mt-3 grid gap-3 rounded-lg border border-border bg-white p-3 md:grid-cols-4">
-              <p className="text-xs text-slate-500 md:col-span-4">来源服务地址只填写协议和 Host/域名，不需要填写任何 API 路径。Docker 开发环境可使用 http://host.docker.internal:8080。</p>
-              <label className="grid gap-1 text-xs font-semibold text-slate-600">来源名称<input className="h-9 rounded-lg border border-border px-3 text-sm font-normal" placeholder="如：生产" value={sourceDraft.sourceName} onChange={(event) => setSourceDraft({ ...sourceDraft, sourceName: event.target.value })} /></label>
-              <label className="grid gap-1 text-xs font-semibold text-slate-600">来源服务地址<input className="h-9 rounded-lg border border-border px-3 text-sm font-normal" placeholder="https://rayflow.example.com" value={sourceDraft.baseUrl} onChange={(event) => setSourceDraft({ ...sourceDraft, baseUrl: event.target.value })} /></label>
-              <label className="grid gap-1 text-xs font-semibold text-slate-600">工作空间标识<input className="h-9 rounded-lg border border-border px-3 text-sm font-normal" placeholder="如：prod" value={sourceDraft.workspaceSlug} onChange={(event) => setSourceDraft({ ...sourceDraft, workspaceSlug: event.target.value })} /></label>
-              <div className="grid gap-1 text-xs font-semibold text-slate-600"><span>访问密钥</span><div className="flex gap-2"><input aria-label="访问密钥" type="password" autoComplete="new-password" className="h-9 min-w-0 flex-1 rounded-lg border border-border px-3 text-sm font-normal" placeholder="留空则保持不变" value={sourceDraft.apiKey} onChange={(event) => setSourceDraft({ ...sourceDraft, apiKey: event.target.value })} /><Button size="sm" variant="primary" disabled={savingConnection} onClick={() => void saveConnection()}>{savingConnection ? '处理中…' : '保存并测试'}</Button>{liveSource ? <Button size="sm" variant="ghost" className="text-rose-600" disabled={savingConnection} onClick={() => setClearConfirmationOpen(true)}>取消配置</Button> : null}</div></div>
-            </div> : null}
             {comparison ? (
               <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
                 <div className="mr-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
@@ -441,23 +394,12 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
               <Unplug className="h-10 w-10 text-slate-300" />
-              <div className="mt-3 text-sm font-bold text-slate-800">{liveSource ? '来源接口暂不可用' : '尚未配置生产接口'}</div>
-              <p className="mt-2 max-w-md text-xs leading-5 text-slate-500">{liveSource ? '请检查接口地址、工作空间标识、开放 API 状态和访问密钥。' : '请配置来源环境的服务地址、工作空间标识和开放 API 密钥。连接后将实时读取最新作业。'}</p>
-              <Button className="mt-4" size="sm" variant="secondary" onClick={() => setConfiguring(true)}>配置接口</Button>
+              <div className="mt-3 text-sm font-bold text-slate-800">{source ? '来源接口暂不可用' : '尚未配置来源接口'}</div>
+              <p className="mt-2 max-w-md text-xs leading-5 text-slate-500">{source ? '请检查来源服务、工作空间开放 API 状态和访问密钥，或前往插件配置修改来源。' : canManagePlugin ? '请先在配置中心的插件配置中设置来源服务地址、工作空间标识和开放 API 密钥。' : '当前工作空间尚未配置来源接口，请联系工作空间管理员完成插件配置。'}</p>
+              <Button asChild className="mt-4" size="sm" variant="secondary"><Link href={pluginConfigHref}><Settings2 className="h-4 w-4" />{canManagePlugin ? (source ? '修改插件配置' : '去配置插件') : '查看插件'}</Link></Button>
             </div>
           )}
         </div>
       )}
-    </Modal>
-    <ConfirmModal
-      open={open && clearConfirmationOpen}
-      title="取消差异对比来源"
-      confirmLabel="确认取消"
-      description="确定取消当前来源配置吗？清除后需要重新填写地址、工作空间和访问密钥。"
-      tone="danger"
-      loading={savingConnection}
-      onClose={() => setClearConfirmationOpen(false)}
-      onConfirm={clearConnection}
-    />
-  </>;
+  </Modal>;
 }
