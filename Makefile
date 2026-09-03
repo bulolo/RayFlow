@@ -30,7 +30,6 @@ endif
 endif
 setup_target = $(if $(strip $(SETUP_TARGET)),$(strip $(SETUP_TARGET)),$(1))
 setup_compose = $(if $(filter dev,$(1)),$(DEV_COMPOSE),$(PROD_COMPOSE))
-setup_compose_file = $(if $(filter dev,$(1)),docker-compose.dev.yml,deploy/docker-compose.yml)
 setup_env_file = $(if $(filter dev,$(1)),backend/.env,deploy/.env)
 setup_env_check = $(if $(filter dev,$(1)),check-dev-env,check-prod-env)
 SETUP_DEV_TARGET = $(call setup_target,dev)
