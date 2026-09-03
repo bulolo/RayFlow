@@ -136,6 +136,23 @@ class FlinkJobDefinitionPolicyTest {
         assertEquals("BATCH", FlinkJobDefinitionPolicy.validateSqlRuntimeModeConsistency(job));
     }
 
+    @Test
+    void appliesSelectedRuntimeModeWhenSqlDoesNotSetOne() {
+        String sql = "INSERT INTO sink_table SELECT * FROM source_table";
+
+        assertEquals("SET 'execution.runtime-mode' = 'BATCH';\n\n" + sql,
+                FlinkJobDefinitionPolicy.applySqlRuntimeMode(sql, "BATCH"));
+        assertEquals("SET 'execution.runtime-mode' = 'STREAMING';\n\n" + sql,
+                FlinkJobDefinitionPolicy.applySqlRuntimeMode(sql, "STREAMING"));
+    }
+
+    @Test
+    void keepsMatchingSqlRuntimeModeWithoutAddingDuplicateSet() {
+        String sql = "SET 'execution.runtime-mode' = 'batch';\nINSERT INTO sink_table SELECT * FROM source_table";
+
+        assertEquals(sql, FlinkJobDefinitionPolicy.applySqlRuntimeMode(sql, "BATCH"));
+    }
+
     private static FlinkJob job(String jobType, String executionMode, String submitType) {
         FlinkJob job = new FlinkJob();
         job.setJobType(jobType);
