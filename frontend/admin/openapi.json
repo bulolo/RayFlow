@@ -23658,6 +23658,12 @@
           "productionFlinkResources": {
             "type": "string"
           },
+          "localRuntimeMode": {
+            "type": "string"
+          },
+          "productionRuntimeMode": {
+            "type": "string"
+          },
           "localExecutionMode": {
             "type": "string"
           },

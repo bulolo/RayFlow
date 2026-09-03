@@ -2424,6 +2424,8 @@ export interface ComparisonItem {
   productionFlinkConfig?: string;
   localFlinkResources?: string;
   productionFlinkResources?: string;
+  localRuntimeMode?: string;
+  productionRuntimeMode?: string;
   localExecutionMode?: string;
   productionExecutionMode?: string;
 }

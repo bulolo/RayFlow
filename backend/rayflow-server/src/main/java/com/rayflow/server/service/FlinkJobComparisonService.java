@@ -50,7 +50,7 @@ public class FlinkJobComparisonService {
                         FlinkJob::getJobType, FlinkJob::getMainClass, FlinkJob::getArgs, FlinkJob::getJarUri,
                         FlinkJob::getParallelism, FlinkJob::getFlinkConfig, FlinkJob::getJobManagerMemory,
                         FlinkJob::getJobManagerCpu, FlinkJob::getTaskManagerMemory, FlinkJob::getTaskManagerCpu,
-                        FlinkJob::getTaskSlots, FlinkJob::getExecutionMode)
+                        FlinkJob::getTaskSlots, FlinkJob::getRuntimeMode, FlinkJob::getExecutionMode)
                 .eq(FlinkJob::getTenantId, tenantId)
                 .in(FlinkJob::getJobType, "SQL", "JAR")
                 .orderByAsc(FlinkJob::getJobGroup, FlinkJob::getJobName));
@@ -77,6 +77,7 @@ public class FlinkJobComparisonService {
                     production == null ? null : comparableFlinkConfig(
                             production.getFlinkConfig(), production.getExecutionMode()),
                     flinkResources(local), production == null ? null : flinkResources(production),
+                    local.getRuntimeMode(), production == null ? null : production.getRuntimeMode(),
                     local.getExecutionMode(), production == null ? null : production.getExecutionMode(),
                     local.getJobType(), production == null ? null : production.getJobType(),
                     jarConfig(local), production == null ? null : jarConfig(production)));
@@ -86,7 +87,7 @@ public class FlinkJobComparisonService {
             items.add(item(entry.getKey(), "PROD_ONLY", null, production.getJobName(), production.getJobGroup(),
                     List.of(), null, value(production.getContent()), null, production.getParallelism(), null,
                     comparableFlinkConfig(production.getFlinkConfig(), production.getExecutionMode()), null,
-                    flinkResources(production), null, production.getExecutionMode(), null,
+                    flinkResources(production), null, production.getRuntimeMode(), null, production.getExecutionMode(), null,
                     production.getJobType(), null, jarConfig(production)));
         }
 
@@ -109,6 +110,7 @@ public class FlinkJobComparisonService {
                                                                    Integer localParallelism, Integer productionParallelism,
                                                                    String localFlinkConfig, String productionFlinkConfig,
                                                                    String localFlinkResources, String productionFlinkResources,
+                                                                   String localRuntimeMode, String productionRuntimeMode,
                                                                    String localExecutionMode, String productionExecutionMode,
                                                                    String localJobType, String productionJobType,
                                                                    String localJarConfig, String productionJarConfig) {
@@ -120,6 +122,7 @@ public class FlinkJobComparisonService {
                 .localParallelism(localParallelism).productionParallelism(productionParallelism)
                 .localFlinkConfig(localFlinkConfig).productionFlinkConfig(productionFlinkConfig)
                 .localFlinkResources(localFlinkResources).productionFlinkResources(productionFlinkResources)
+                .localRuntimeMode(localRuntimeMode).productionRuntimeMode(productionRuntimeMode)
                 .localExecutionMode(localExecutionMode).productionExecutionMode(productionExecutionMode).build();
     }
 
@@ -137,6 +140,11 @@ public class FlinkJobComparisonService {
         }
         if (includesSettings && !Objects.equals(local.getParallelism(), production.getParallelism())) {
             differences.add("PARALLELISM");
+        }
+        if (includesSettings && StringUtils.hasText(production.getRuntimeMode())
+                && !Objects.equals(normalizeRuntimeMode(local.getRuntimeMode()),
+                normalizeRuntimeMode(production.getRuntimeMode()))) {
+            differences.add("RUNTIME_MODE");
         }
         boolean productionModeKnown = StringUtils.hasText(production.getExecutionMode());
         boolean sameExecutionMode = Objects.equals(local.getExecutionMode(), production.getExecutionMode());
@@ -321,6 +329,7 @@ public class FlinkJobComparisonService {
                         .jobName(job.getJobName())
                         .jobGroup(job.getJobGroup())
                         .jobType(normalizeJobType(job.getJobType()))
+                        .runtimeMode(job.getRuntimeMode())
                         .executionMode(job.getExecutionMode())
                         .content(job.getContent())
                         .mainClass(job.getMainClass())
@@ -338,6 +347,10 @@ public class FlinkJobComparisonService {
     }
 
     private static String normalizeJobType(String value) {
+        return trimToEmpty(value).toUpperCase(Locale.ROOT);
+    }
+
+    private static String normalizeRuntimeMode(String value) {
         return trimToEmpty(value).toUpperCase(Locale.ROOT);
     }
 

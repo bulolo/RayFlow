@@ -55,6 +55,7 @@ class FlinkJobComparisonServiceTest {
         same.setTaskManagerCpu(2.0);
         same.setTaskSlots(2);
         FlinkJobExportDocument.JobDefinition changed = definition("changed", "dwd", "SELECT old_value;");
+        changed.setRuntimeMode("STREAMING");
         changed.setExecutionMode("k8s-application");
         changed.setJobManagerMemory("1024m");
         FlinkJobExportDocument.JobDefinition standaloneSame = definition("standalone-same", "ods", "SELECT 5;");
@@ -86,6 +87,7 @@ class FlinkJobComparisonServiceTest {
         sameLocal.setTaskSlots(2);
         FlinkJob changedLocal = job(2L, "changed", "dwd", "SELECT new_value;", 4,
                 "{\"execution.checkpointing.interval\":\"10s\"}");
+        changedLocal.setRuntimeMode("BATCH");
         changedLocal.setExecutionMode("k8s-application");
         changedLocal.setJobManagerMemory("2048m");
         FlinkJob standaloneLocal = job(4L, "standalone-same", "ods", "SELECT 5;", null, "{}");
@@ -110,7 +112,9 @@ class FlinkJobComparisonServiceTest {
         assertThat(result.getItems()).extracting(FlinkJobComparisonResponse.ComparisonItem::getStatus)
                 .containsExactly("IDENTICAL", "CHANGED", "IDENTICAL", "CHANGED", "TEST_ONLY", "PROD_ONLY");
         assertThat(result.getItems().get(1).getDifferences())
-                .containsExactly("SQL", "PARALLELISM", "FLINK_CONFIG", "FLINK_RESOURCES");
+                .containsExactly("SQL", "PARALLELISM", "RUNTIME_MODE", "FLINK_CONFIG", "FLINK_RESOURCES");
+        assertThat(result.getItems().get(1).getLocalRuntimeMode()).isEqualTo("BATCH");
+        assertThat(result.getItems().get(1).getProductionRuntimeMode()).isEqualTo("STREAMING");
         assertThat(result.getItems().get(2).getDifferences()).isEmpty();
         assertThat(result.getItems().get(3).getDifferences()).containsExactly("EXECUTION_MODE");
         assertThat(result.getLocalWorkspaceName()).isEqualTo("测试工作空间");

@@ -35,6 +35,8 @@ public class FlinkJobComparisonResponse {
         private String productionFlinkConfig;
         private String localFlinkResources;
         private String productionFlinkResources;
+        private String localRuntimeMode;
+        private String productionRuntimeMode;
         private String localExecutionMode;
         private String productionExecutionMode;
     }
