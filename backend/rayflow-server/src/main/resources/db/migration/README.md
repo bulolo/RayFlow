@@ -1,11 +1,56 @@
-# Database migration naming
+# 数据库迁移规则
 
-Applied Flyway migrations are immutable: never rename, edit, or remove a migration that may have run in an environment.
+## 核心约定
 
-New migrations use one aggregated file per release: `V<release>__changes.sql`, for example:
+Flyway 版本号与 RayFlow 发布分支号完全一致。这里的“一个分支一个文件”是指：**每个发布分支只新增并维护一个属于该分支的迁移文件**，不是整个目录只能保留一个文件；所有已发布的历史迁移必须继续保留。
 
-- `V1.1.2__changes.sql`
-- `V1.2.3__changes.sql`
-- `V1.2.4__changes.sql`
+- 发布分支 `1.2.4` 只能新增或修改 `V1.2.4__changes.sql`。
+- 一个发布分支只有一个版本迁移文件，分支内所有结构和数据迁移都追加到该文件。
+- 不要按功能、提交次数或开发日期创建 `V1.2.5`、`V1.2.6` 等文件；这些版本属于后续发布分支。
+- 文件统一命名为 `V<发布版本>__changes.sql`，例如 `V1.2.4__changes.sql`。
+- `make migration-new` 会按照当前发布分支创建或定位唯一的迁移文件。
 
-All schema changes for a release must be added before that release is deployed. Historical migrations keep their existing names for Flyway compatibility.
+例如在 `1.2.4` 分支开发三个功能时，三个功能的数据库变更都写入：
+
+```text
+V1.2.4__changes.sql
+```
+
+不能拆成 `V1.2.4`、`V1.2.5`、`V1.2.6` 三个迁移；切换到 `1.2.5` 发布分支后，才创建 `V1.2.5__changes.sql`。
+
+## 标准流程
+
+1. 确认当前 Git 分支是发布版本号，例如 `1.2.4`。
+2. 执行 `make migration-new`，创建或定位 `V1.2.4__changes.sql`。
+3. 将本分支的所有数据库变更持续追加到这个文件。
+4. 提交前执行 `make migration-verify`。
+5. 版本进入任一共享环境后冻结该文件；后续修正放到下一个发布分支的迁移文件。
+
+## 发布前
+
+同一发布分支尚未发布时，可以持续编辑该分支的 `V<发布版本>__changes.sql`。新增语句应尽量支持重复执行，例如使用 `IF NOT EXISTS`、`IF EXISTS` 或幂等的数据补种方式，方便本地开发环境重新校准。
+
+如果未发布迁移已经在一次性本地开发库执行，应先把内容合并回当前分支的唯一迁移文件，再重建本地数据库；确实需要保留本地数据时，才可仅针对本地库校准 Flyway 历史。不得用这种方式修改测试、预发或生产环境的迁移历史。
+
+## 发布后
+
+版本一旦部署到任何共享环境（测试、预发或生产），该版本迁移即永久冻结：
+
+- 禁止编辑、重命名或删除已经发布的迁移文件。
+- 后续修正必须切到新的发布分支，并写入该新分支唯一的 `V<新版本>__changes.sql`。
+- 历史上已经发布且命名不符合当前规范的文件必须原样保留，以保证 Flyway checksum 和升级链兼容。
+- 不要通过删除共享环境的 `flyway_schema_history` 记录、开启 `outOfOrder` 或忽略校验来掩盖版本规划错误。
+
+## 历史兼容文件
+
+以下旧文件已部署，名称必须保持不变：
+
+- `V1.0.0__init_schema.sql`
+- `V1.2.1__scheduler_execution_heartbeat_index.sql`
+- `V1.2.2__flink_job_baseline.sql`
+
+提交前运行：
+
+```bash
+make migration-verify
+```

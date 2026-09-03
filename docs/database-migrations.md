@@ -1,5 +1,9 @@
 # 数据库迁移规范
 
+> 完整且权威的命名、分支、发布前后处理规则，见
+> [`backend/rayflow-server/src/main/resources/db/migration/README.md`](../backend/rayflow-server/src/main/resources/db/migration/README.md)。
+> 本文只说明项目级边界，不重复维护具体规则。
+
 ## 目标
 
 RayFlow 的数据库结构变更统一通过 Flyway 管理，避免手工 SQL、开发数据脚本和部署编排同时维护表结构，导致环境漂移。
@@ -17,6 +21,7 @@ RayFlow 的数据库结构变更统一通过 Flyway 管理，避免手工 SQL、
 - 重复迁移：`R__<描述>.sql`
 - 版本分支采用语义化版本号，例如 `1.2.3`
 - 对应版本迁移示例：`V1.2.3__changes.sql`
+- 每个发布分支只新增并维护一个与分支同版本的迁移文件；目录中仍须保留所有历史迁移
 
 ## 初始基线
 
@@ -55,3 +60,5 @@ make setup-prod
 - `scripts/setup-prod.sql` 不包含 DDL
 - migration 文件命名是否合法
 - migration version 是否重复
+- 当前发布分支是否只修改同版本的 `V<版本>__changes.sql`
+- 是否误删或重命名历史迁移

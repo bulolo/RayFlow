@@ -1,0 +1,148 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import { Boxes, DatabaseZap, GitCompare, Loader2, PlugZap, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  installBuiltinPlugin,
+  uninstallBuiltinPlugin,
+  useListBuiltinPlugins,
+  useListPlatformBuiltinPlugins,
+  type BuiltinPluginResponse,
+  type PlatformBuiltinPluginResponse,
+} from '@/shared/api';
+import { Button, SectionHeader } from '@/components/ui';
+import { getErrorMessage } from '@/lib/error-message';
+import { isPlatformSuperAdmin } from '@/shared/auth/roles';
+import { useAuthStore } from '@/stores/auth-store';
+import { useTenantStore } from '@/stores/tenant-store';
+import { StreamParkMigrationModal } from './streampark-migration-modal';
+
+const PLUGIN_META = {
+  'job-difference-comparison': {
+    icon: GitCompare,
+    typeLabel: '工作空间应用',
+    actionLabel: '进入差异对比',
+  },
+  'streampark-migration': {
+    icon: DatabaseZap,
+    typeLabel: '工作空间工具',
+    actionLabel: '配置并迁移',
+  },
+} as const;
+
+type DisplayPlugin = PlatformBuiltinPluginResponse & Partial<Pick<
+  BuiltinPluginResponse,
+  'configurationHint' | 'entryPath' | 'installed' | 'installedVersion'
+>>;
+
+export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [streamParkOpen, setStreamParkOpen] = useState(false);
+  const selectedTenantSlug = useTenantStore((state) => (
+    scope === 'workspace' ? state.selectedTenantSlug : null
+  ));
+  const selectedOrg = useTenantStore((state) => (
+    scope === 'workspace' ? state.selectedOrg : null
+  ));
+  const selectedTenantRole = useTenantStore((state) => (
+    scope === 'workspace'
+      ? state.tenantOptions.find((tenant) => tenant.tenantSlug === state.selectedTenantSlug)?.tenantRole
+      : null
+  ));
+  const user = useAuthStore((state) => state.user);
+  const canManageWorkspacePlugins = isPlatformSuperAdmin(user) || selectedTenantRole?.toUpperCase() === 'ADMIN';
+  const platformPlugins = useListPlatformBuiltinPlugins({ query: { enabled: scope === 'platform' } });
+  const workspacePlugins = useListBuiltinPlugins({
+    query: {
+      enabled: scope === 'workspace',
+      queryKey: ['listBuiltinPlugins', selectedTenantSlug ?? 'default'],
+    },
+  });
+  const plugins: DisplayPlugin[] = scope === 'platform'
+    ? (platformPlugins.data ?? [])
+    : (workspacePlugins.data ?? []);
+  const marketLoading = scope === 'platform' ? platformPlugins.isLoading : workspacePlugins.isLoading;
+  const loadError = scope === 'platform' ? platformPlugins.error : workspacePlugins.error;
+  const refetchPlugins = scope === 'platform' ? platformPlugins.refetch : workspacePlugins.refetch;
+
+  async function install(plugin: DisplayPlugin) {
+    if (!plugin.pluginKey) return;
+    setBusyKey(plugin.pluginKey);
+    try {
+      await installBuiltinPlugin(plugin.pluginKey);
+      await refetchPlugins();
+      toast.success(`已将“${plugin.name}”添加到当前工作空间`);
+    } catch (error) {
+      toast.error(getErrorMessage(error, '安装插件失败'));
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function uninstall(plugin: DisplayPlugin) {
+    if (!plugin.pluginKey || !window.confirm(`确定从当前工作空间移除“${plugin.name}”吗？已保存的插件配置会保留，重新添加后可继续使用。`)) return;
+    setBusyKey(plugin.pluginKey);
+    try {
+      await uninstallBuiltinPlugin(plugin.pluginKey);
+      await refetchPlugins();
+      toast.success(`已从当前工作空间移除“${plugin.name}”`);
+    } catch (error) {
+      toast.error(getErrorMessage(error, '卸载插件失败'));
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  return <div className="w-full space-y-6">
+    <SectionHeader
+      title={scope === 'platform' ? '平台插件市场' : '插件'}
+      description={scope === 'platform'
+        ? '查看 RayFlow 平台当前提供的内置插件；工作空间可按需添加使用。'
+        : `从平台目录添加插件到当前工作空间${selectedOrg ? `“${selectedOrg}”` : ''}，并管理插件配置。`}
+    />
+    {marketLoading ? <div className="flex items-center justify-center rounded-xl border border-border bg-white py-16 text-sm text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />正在读取内置插件…</div> : null}
+    {!marketLoading && loadError ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-6 py-10 text-center">
+      <p className="text-sm font-semibold text-rose-700">{getErrorMessage(loadError, '读取插件失败')}</p>
+      <Button className="mt-4" variant="secondary" onClick={() => void refetchPlugins()}>重新加载</Button>
+    </div> : null}
+    {!marketLoading && !loadError ? <div className="grid gap-4 xl:grid-cols-2">
+      {plugins.map((plugin) => {
+        const meta = PLUGIN_META[plugin.pluginKey as keyof typeof PLUGIN_META];
+        const Icon = meta?.icon ?? Boxes;
+        const busy = busyKey === plugin.pluginKey;
+        return <article id={plugin.pluginKey} key={plugin.pluginKey} className="rounded-xl border border-border bg-white p-5 shadow-sm">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex min-w-0 gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-bold text-foreground">{plugin.name}</h3>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{meta?.typeLabel ?? plugin.pluginType}</span>
+                  <span className="text-[11px] text-muted-foreground">v{plugin.version}</span>
+                  {scope === 'workspace' && plugin.installedVersion && plugin.installedVersion !== plugin.version
+                    ? <span className="text-[11px] font-semibold text-amber-700">已装 v{plugin.installedVersion}</span>
+                    : null}
+                </div>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">{plugin.description}</p>
+              </div>
+            </div>
+            {scope === 'platform'
+              ? <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">平台内置</span>
+              : <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${plugin.installed ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{plugin.installed ? '已添加' : '未添加'}</span>}
+          </div>
+          {scope === 'workspace' && plugin.configurationHint ? <div className="mt-4 rounded-lg border border-border bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">{plugin.configurationHint}</div> : null}
+          {scope === 'workspace' ? <div className="mt-4 flex justify-end gap-2">
+            {plugin.installed && plugin.pluginKey === 'streampark-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => setStreamParkOpen(true)}><PlugZap className="h-4 w-4" />{meta?.actionLabel}</Button> : null}
+            {plugin.installed && plugin.pluginKey !== 'streampark-migration' && meta?.actionLabel && plugin.entryPath ? <Button asChild variant="secondary"><Link href={plugin.entryPath}><PlugZap className="h-4 w-4" />{meta.actionLabel}</Link></Button> : null}
+            {!canManageWorkspacePlugins ? <span className="self-center text-xs text-muted-foreground">仅工作空间管理员可添加或移除</span> : null}
+            {canManageWorkspacePlugins && plugin.installed ? <Button variant="ghost" className="text-rose-600" disabled={busy} onClick={() => void uninstall(plugin)}><Trash2 className="h-4 w-4" />移除</Button> : null}
+            {canManageWorkspacePlugins && !plugin.installed ? <Button disabled={busy} onClick={() => void install(plugin)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}添加到工作空间</Button> : null}
+          </div> : null}
+        </article>;
+      })}
+    </div> : null}
+    {scope === 'workspace' ? <StreamParkMigrationModal open={streamParkOpen} onOpenChange={setStreamParkOpen} workspaceKey={selectedTenantSlug} /> : null}
+  </div>;
+}

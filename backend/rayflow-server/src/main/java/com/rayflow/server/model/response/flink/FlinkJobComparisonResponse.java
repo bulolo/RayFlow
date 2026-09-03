@@ -9,7 +9,6 @@ import java.util.Map;
 @Data
 @Builder
 public class FlinkJobComparisonResponse {
-    private FlinkJobBaselineResponse baseline;
     private String localWorkspaceName;
     private String productionWorkspaceName;
     private Map<String, Long> counts;

@@ -8,6 +8,7 @@ SETUP_DEV="$ROOT_DIR/scripts/setup-dev.sql"
 SETUP_DEFAULT="$ROOT_DIR/scripts/setup-default.sql"
 SETUP_PROD="$ROOT_DIR/scripts/setup-prod.sql"
 TMP_VERSIONS="$(mktemp)"
+CURRENT_BRANCH="$(git -C "$ROOT_DIR" rev-parse --abbrev-ref HEAD)"
 trap 'rm -f "$TMP_VERSIONS"' EXIT
 
 has_forbidden_ddl() {
@@ -103,11 +104,30 @@ if [[ ! -d "$MIGRATION_DIR" ]]; then
   exit 1
 fi
 
+while IFS= read -r status_line; do
+  status="${status_line:0:2}"
+  relative_file="${status_line:3}"
+  if [[ ("$status" == *D* || "$status" == *R*) && "$relative_file" == *.sql ]]; then
+    echo "[ERROR] Applied migration files must not be deleted or renamed: $(basename "$relative_file")"
+    echo "[HINT] Keep historical migrations unchanged and add fixes to the current release migration."
+    exit 1
+  fi
+done < <(git -C "$ROOT_DIR" status --porcelain=v1 -- \
+  "backend/rayflow-server/src/main/resources/db/migration")
+
 while IFS= read -r file; do
   base="$(basename "$file")"
   if [[ "$base" =~ ^V([0-9]+\.[0-9]+\.[0-9]+)__([a-z0-9_]+)\.sql$ ]]; then
     version="${BASH_REMATCH[1]}"
     description="${BASH_REMATCH[2]}"
+    relative_file="${file#$ROOT_DIR/}"
+    if [[ "$CURRENT_BRANCH" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ \
+      && -n "$(git -C "$ROOT_DIR" status --porcelain -- "$relative_file")" \
+      && "$version" != "$CURRENT_BRANCH" ]]; then
+      echo "[ERROR] Release branch $CURRENT_BRANCH may only change V${CURRENT_BRANCH}__changes.sql: $base"
+      echo "[HINT] One release branch has exactly one aggregated migration file."
+      exit 1
+    fi
     if [[ "$description" != "changes" \
       && "$base" != "V1.0.0__init_schema.sql" \
       && "$base" != "V1.2.1__scheduler_execution_heartbeat_index.sql" \

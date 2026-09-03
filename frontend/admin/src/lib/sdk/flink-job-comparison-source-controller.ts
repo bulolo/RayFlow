@@ -29,6 +29,11 @@ import type {
   CompareConfiguredFlinkJobSource404,
   CompareConfiguredFlinkJobSource405,
   CompareConfiguredFlinkJobSource500,
+  DeleteFlinkJobComparisonSource200,
+  DeleteFlinkJobComparisonSource400,
+  DeleteFlinkJobComparisonSource404,
+  DeleteFlinkJobComparisonSource405,
+  DeleteFlinkJobComparisonSource500,
   FlinkJobComparisonResponse,
   FlinkJobComparisonSourceRequest,
   FlinkJobComparisonSourceResponse,
@@ -239,6 +244,76 @@ export const useSaveFlinkJobComparisonSource = <TError = SaveFlinkJobComparisonS
         TContext
       > => {
       return useMutation(getSaveFlinkJobComparisonSourceMutationOptions(options), queryClient);
+    }
+    export const getDeleteFlinkJobComparisonSourceUrl = () => {
+
+
+
+
+  return `/api/flink/job-comparison-source`
+}
+
+/**
+ * @summary 清空作业差异对比来源
+ */
+export const deleteFlinkJobComparisonSource = async ( options?: RequestInit): Promise<DeleteFlinkJobComparisonSource200> => {
+
+  return customFetch<DeleteFlinkJobComparisonSource200>(getDeleteFlinkJobComparisonSourceUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteFlinkJobComparisonSourceMutationOptions = <TError = DeleteFlinkJobComparisonSource400 | DeleteFlinkJobComparisonSource404 | DeleteFlinkJobComparisonSource405 | DeleteFlinkJobComparisonSource500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJobComparisonSource>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJobComparisonSource>>, TError,void, TContext> => {
+
+const mutationKey = ['deleteFlinkJobComparisonSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteFlinkJobComparisonSource>>, void> = () => {
+
+
+          return  deleteFlinkJobComparisonSource(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteFlinkJobComparisonSourceMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFlinkJobComparisonSource>>>
+
+    export type DeleteFlinkJobComparisonSourceMutationError = DeleteFlinkJobComparisonSource400 | DeleteFlinkJobComparisonSource404 | DeleteFlinkJobComparisonSource405 | DeleteFlinkJobComparisonSource500
+
+    /**
+ * @summary 清空作业差异对比来源
+ */
+export const useDeleteFlinkJobComparisonSource = <TError = DeleteFlinkJobComparisonSource400 | DeleteFlinkJobComparisonSource404 | DeleteFlinkJobComparisonSource405 | DeleteFlinkJobComparisonSource500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFlinkJobComparisonSource>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteFlinkJobComparisonSource>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeleteFlinkJobComparisonSourceMutationOptions(options), queryClient);
     }
     export const getTestFlinkJobComparisonSourceUrl = () => {
 

@@ -303,6 +303,43 @@ export interface SchedulerDefinitionResponse {
   variables?: SchedulerVariableResponse[];
 }
 
+export interface StreamParkMigrationSourceRequest {
+  /**
+     * @minLength 0
+     * @maxLength 255
+     */
+  host: string;
+  /**
+     * @minimum 1
+     * @maximum 65535
+     */
+  port: number;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  databaseName: string;
+  /**
+     * @minLength 0
+     * @maxLength 128
+     */
+  username: string;
+  /**
+     * @minLength 0
+     * @maxLength 4096
+     */
+  password?: string;
+}
+
+export interface StreamParkMigrationSourceResponse {
+  id?: number;
+  host?: string;
+  port?: number;
+  databaseName?: string;
+  username?: string;
+  passwordConfigured?: boolean;
+}
+
 export interface TenantRequest {
   /**
      * @minLength 0
@@ -1093,6 +1130,34 @@ export interface SchedulerVersionResponse {
   createdAt?: string;
 }
 
+export interface BuiltinPluginResponse {
+  pluginKey?: string;
+  name?: string;
+  description?: string;
+  pluginType?: string;
+  version?: string;
+  installedVersion?: string;
+  configurationHint?: string;
+  entryPath?: string;
+  installed?: boolean;
+}
+
+export interface StreamParkMigrationRequest {
+  /**
+     * @minItems 0
+     * @maxItems 2000
+     * @items.minLength 0
+     * @items.maxLength 255
+     */
+  jobNames: string[];
+  clusterId?: number;
+}
+
+export interface StreamParkMigrationResultResponse {
+  migratedCount?: number;
+  jobNames?: string[];
+}
+
 export interface OpenApiKeyRequest {
   /**
      * @minLength 0
@@ -1451,32 +1516,6 @@ export interface FlinkJobCopyRequest {
   clusterId?: number;
 }
 
-export interface FlinkJobBaselineRequest {
-  /**
-     * @minLength 0
-     * @maxLength 128
-     */
-  baselineName: string;
-  /**
-     * @minLength 0
-     * @maxLength 256
-     */
-  sourceFileName?: string;
-  document: FlinkJobExportDocument;
-}
-
-export interface FlinkJobBaselineResponse {
-  id?: number;
-  baselineName?: string;
-  sourceFileName?: string;
-  schemaVersion?: number;
-  snapshotHash?: string;
-  jobCount?: number;
-  status?: string;
-  createdBy?: number;
-  createdAt?: string;
-}
-
 export interface FlinkJarResourceResponse {
   id?: number;
   resourceName?: string;
@@ -1743,6 +1782,14 @@ export interface ObjectStorageContentResponse {
   message?: string;
 }
 
+export interface StreamParkSourceJobResponse {
+  jobName?: string;
+  jobType?: string;
+  tags?: string;
+  description?: string;
+  parallelism?: number;
+}
+
 export interface SystemInfoConnectionStatus {
   backend?: string;
   connection?: string;
@@ -1803,6 +1850,14 @@ export interface SystemInfoResponse {
   migration?: SystemInfoMigrationSummary;
   runtimes?: SystemInfoRuntimeSummary;
   resources?: SystemInfoResourceSummary;
+}
+
+export interface PlatformBuiltinPluginResponse {
+  pluginKey?: string;
+  name?: string;
+  description?: string;
+  pluginType?: string;
+  version?: string;
 }
 
 export interface PaimonCatalogResponse {
@@ -2376,15 +2431,10 @@ export interface ComparisonItem {
 export type FlinkJobComparisonResponseCounts = {[key: string]: number};
 
 export interface FlinkJobComparisonResponse {
-  baseline?: FlinkJobBaselineResponse;
   localWorkspaceName?: string;
   productionWorkspaceName?: string;
   counts?: FlinkJobComparisonResponseCounts;
   items?: ComparisonItem[];
-}
-
-export interface FlinkJobBaselineStateResponse {
-  activeBaseline?: FlinkJobBaselineResponse;
 }
 
 export interface PageResponseFlinkJarResourceResponse {
@@ -2583,6 +2633,32 @@ export type UpdateSchedulerWorkflowDefinition404 = { [key: string]: unknown };
 export type UpdateSchedulerWorkflowDefinition405 = { [key: string]: unknown };
 
 export type UpdateSchedulerWorkflowDefinition500 = { [key: string]: unknown };
+
+export type GetStreamParkMigrationSource400 = { [key: string]: unknown };
+
+export type GetStreamParkMigrationSource404 = { [key: string]: unknown };
+
+export type GetStreamParkMigrationSource405 = { [key: string]: unknown };
+
+export type GetStreamParkMigrationSource500 = { [key: string]: unknown };
+
+export type SaveStreamParkMigrationSource400 = { [key: string]: unknown };
+
+export type SaveStreamParkMigrationSource404 = { [key: string]: unknown };
+
+export type SaveStreamParkMigrationSource405 = { [key: string]: unknown };
+
+export type SaveStreamParkMigrationSource500 = { [key: string]: unknown };
+
+export type DeleteStreamParkMigrationSource200 = { [key: string]: unknown };
+
+export type DeleteStreamParkMigrationSource400 = { [key: string]: unknown };
+
+export type DeleteStreamParkMigrationSource404 = { [key: string]: unknown };
+
+export type DeleteStreamParkMigrationSource405 = { [key: string]: unknown };
+
+export type DeleteStreamParkMigrationSource500 = { [key: string]: unknown };
 
 export type UpdatePlatformTenant400 = { [key: string]: unknown };
 
@@ -2922,6 +2998,16 @@ export type SaveFlinkJobComparisonSource405 = { [key: string]: unknown };
 
 export type SaveFlinkJobComparisonSource500 = { [key: string]: unknown };
 
+export type DeleteFlinkJobComparisonSource200 = { [key: string]: unknown };
+
+export type DeleteFlinkJobComparisonSource400 = { [key: string]: unknown };
+
+export type DeleteFlinkJobComparisonSource404 = { [key: string]: unknown };
+
+export type DeleteFlinkJobComparisonSource405 = { [key: string]: unknown };
+
+export type DeleteFlinkJobComparisonSource500 = { [key: string]: unknown };
+
 export type GetFlinkJarResource400 = { [key: string]: unknown };
 
 export type GetFlinkJarResource404 = { [key: string]: unknown };
@@ -3260,6 +3346,30 @@ export type CancelSchedulerExecution404 = { [key: string]: unknown };
 export type CancelSchedulerExecution405 = { [key: string]: unknown };
 
 export type CancelSchedulerExecution500 = { [key: string]: unknown };
+
+export type InstallBuiltinPlugin400 = { [key: string]: unknown };
+
+export type InstallBuiltinPlugin404 = { [key: string]: unknown };
+
+export type InstallBuiltinPlugin405 = { [key: string]: unknown };
+
+export type InstallBuiltinPlugin500 = { [key: string]: unknown };
+
+export type TestStreamParkMigrationSource400 = { [key: string]: unknown };
+
+export type TestStreamParkMigrationSource404 = { [key: string]: unknown };
+
+export type TestStreamParkMigrationSource405 = { [key: string]: unknown };
+
+export type TestStreamParkMigrationSource500 = { [key: string]: unknown };
+
+export type MigrateStreamParkJobs400 = { [key: string]: unknown };
+
+export type MigrateStreamParkJobs404 = { [key: string]: unknown };
+
+export type MigrateStreamParkJobs405 = { [key: string]: unknown };
+
+export type MigrateStreamParkJobs500 = { [key: string]: unknown };
 
 export type ListPlatformTenantsParams = {
 isPager?: number;
@@ -3761,22 +3871,6 @@ export type TestFlinkJobComparisonSource405 = { [key: string]: unknown };
 
 export type TestFlinkJobComparisonSource500 = { [key: string]: unknown };
 
-export type ListFlinkJobBaselines400 = { [key: string]: unknown };
-
-export type ListFlinkJobBaselines404 = { [key: string]: unknown };
-
-export type ListFlinkJobBaselines405 = { [key: string]: unknown };
-
-export type ListFlinkJobBaselines500 = { [key: string]: unknown };
-
-export type SaveFlinkJobBaseline400 = { [key: string]: unknown };
-
-export type SaveFlinkJobBaseline404 = { [key: string]: unknown };
-
-export type SaveFlinkJobBaseline405 = { [key: string]: unknown };
-
-export type SaveFlinkJobBaseline500 = { [key: string]: unknown };
-
 export type ListFlinkJarResourcesParams = {
 isPager?: number;
 keyword?: string;
@@ -4207,6 +4301,22 @@ export type DownloadWorkspaceObjectStorageObject405 = { [key: string]: unknown }
 
 export type DownloadWorkspaceObjectStorageObject500 = { [key: string]: unknown };
 
+export type ListBuiltinPlugins400 = { [key: string]: unknown };
+
+export type ListBuiltinPlugins404 = { [key: string]: unknown };
+
+export type ListBuiltinPlugins405 = { [key: string]: unknown };
+
+export type ListBuiltinPlugins500 = { [key: string]: unknown };
+
+export type ListStreamParkSourceJobs400 = { [key: string]: unknown };
+
+export type ListStreamParkSourceJobs404 = { [key: string]: unknown };
+
+export type ListStreamParkSourceJobs405 = { [key: string]: unknown };
+
+export type ListStreamParkSourceJobs500 = { [key: string]: unknown };
+
 export type GetPlatformSystemInfo400 = { [key: string]: unknown };
 
 export type GetPlatformSystemInfo404 = { [key: string]: unknown };
@@ -4214,6 +4324,14 @@ export type GetPlatformSystemInfo404 = { [key: string]: unknown };
 export type GetPlatformSystemInfo405 = { [key: string]: unknown };
 
 export type GetPlatformSystemInfo500 = { [key: string]: unknown };
+
+export type ListPlatformBuiltinPlugins400 = { [key: string]: unknown };
+
+export type ListPlatformBuiltinPlugins404 = { [key: string]: unknown };
+
+export type ListPlatformBuiltinPlugins405 = { [key: string]: unknown };
+
+export type ListPlatformBuiltinPlugins500 = { [key: string]: unknown };
 
 export type ListPlatformObjectStorageObjectsParams = {
 bucket?: string;
@@ -4621,22 +4739,6 @@ export type CompareConfiguredFlinkJobSource405 = { [key: string]: unknown };
 
 export type CompareConfiguredFlinkJobSource500 = { [key: string]: unknown };
 
-export type CompareFlinkJobBaseline400 = { [key: string]: unknown };
-
-export type CompareFlinkJobBaseline404 = { [key: string]: unknown };
-
-export type CompareFlinkJobBaseline405 = { [key: string]: unknown };
-
-export type CompareFlinkJobBaseline500 = { [key: string]: unknown };
-
-export type GetActiveFlinkJobBaseline400 = { [key: string]: unknown };
-
-export type GetActiveFlinkJobBaseline404 = { [key: string]: unknown };
-
-export type GetActiveFlinkJobBaseline405 = { [key: string]: unknown };
-
-export type GetActiveFlinkJobBaseline500 = { [key: string]: unknown };
-
 export type ListDebeziumRemoteConnectors400 = { [key: string]: unknown };
 
 export type ListDebeziumRemoteConnectors404 = { [key: string]: unknown };
@@ -4652,6 +4754,16 @@ export type GetCurrentUser404 = { [key: string]: unknown };
 export type GetCurrentUser405 = { [key: string]: unknown };
 
 export type GetCurrentUser500 = { [key: string]: unknown };
+
+export type UninstallBuiltinPlugin200 = { [key: string]: unknown };
+
+export type UninstallBuiltinPlugin400 = { [key: string]: unknown };
+
+export type UninstallBuiltinPlugin404 = { [key: string]: unknown };
+
+export type UninstallBuiltinPlugin405 = { [key: string]: unknown };
+
+export type UninstallBuiltinPlugin500 = { [key: string]: unknown };
 
 export type DeletePaimonDatabase200 = { [key: string]: unknown };
 

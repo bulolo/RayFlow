@@ -5,6 +5,7 @@ import {
   Bot,
   Container,
   LayoutDashboard,
+  Blocks,
   Settings2,
   ShieldCheck,
   Unplug,
@@ -12,9 +13,10 @@ import {
   Users,
 } from 'lucide-react';
 
-export type SettingsTabKey = 'alerts' | 'users' | 'permissions' | 'defaults' | 'model-providers' | 'image-registry' | 'open-api';
+export type SettingsTabKey = 'alerts' | 'users' | 'permissions' | 'defaults' | 'model-providers' | 'image-registry' | 'open-api' | 'plugins';
 
 export const settingsTabs: Array<SettingsTab<SettingsTabKey>> = [
+  { key: 'plugins', label: '插件', description: '已添加插件与当前工作空间配置', group: '插件', icon: Blocks },
   { key: 'defaults', label: '默认设置', description: '系统级默认参数', group: '配置', icon: SlidersHorizontal },
   { key: 'image-registry', label: '镜像仓库', description: '作业镜像推送仓库', group: '配置', icon: Container },
   { key: 'model-providers', label: '模型提供商', description: 'OpenAI 兼容接口与默认模型', group: '配置', icon: Bot },
@@ -141,6 +143,15 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: 'image-registry:read', label: '查看镜像仓库', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
       { key: 'image-registry:update', label: '修改配置', defaults: ['ADMIN'] },
       { key: 'image-registry:test', label: '测试连通性', defaults: ['ADMIN'] },
+    ],
+  },
+  {
+    label: '内置插件',
+    section: '系统设置',
+    icon: Blocks,
+    caps: [
+      { key: 'plugin:read', label: '查看插件', baseline: true, defaults: ['MEMBER', 'ADMIN'] },
+      { key: 'plugin:manage', label: '安装、配置与移除插件', defaults: ['ADMIN'] },
     ],
   },
   {

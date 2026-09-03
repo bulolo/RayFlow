@@ -33,12 +33,17 @@ public class FlinkJobComparisonSourceService {
     private final TenantAccessService tenantAccessService;
     private final SecretCipher secretCipher;
     private final ObjectMapper objectMapper;
-    private final FlinkJobBaselineService baselineService;
+    private final FlinkJobComparisonService comparisonService;
+    private final BuiltinPluginService pluginService;
 
-    public FlinkJobComparisonSourceResponse get() { return FlinkJobComparisonSourceResponse.from(entity()); }
+    public FlinkJobComparisonSourceResponse get() {
+        pluginService.requireInstalled(BuiltinPluginService.JOB_DIFFERENCE_COMPARISON);
+        return FlinkJobComparisonSourceResponse.from(entity());
+    }
 
     @Transactional
     public FlinkJobComparisonSourceResponse save(FlinkJobComparisonSourceRequest request) {
+        pluginService.requireInstalled(BuiltinPluginService.JOB_DIFFERENCE_COMPARISON);
         tenantAccessService.requireCurrentTenantAdmin();
         Long tenantId = tenantAccessService.requireCurrentTenantId();
         FlinkJobComparisonSource value = entity();
@@ -55,14 +60,26 @@ public class FlinkJobComparisonSourceService {
         return FlinkJobComparisonSourceResponse.from(value);
     }
 
+    @Transactional
+    public void clear() {
+        pluginService.requireInstalled(BuiltinPluginService.JOB_DIFFERENCE_COMPARISON);
+        tenantAccessService.requireCurrentTenantAdmin();
+        FlinkJobComparisonSource value = entity();
+        if (value != null) {
+            mapper.deleteById(value.getId());
+        }
+    }
+
     public FlinkJobComparisonResponse compare() {
+        pluginService.requireInstalled(BuiltinPluginService.JOB_DIFFERENCE_COMPARISON);
         FlinkJobComparisonSource source = requiredEntity();
-        FlinkJobComparisonResponse response = baselineService.compareDocument(fetch(source));
+        FlinkJobComparisonResponse response = comparisonService.compareDocument(fetch(source));
         response.setProductionWorkspaceName(source.getSourceName());
         return response;
     }
 
     public FlinkJobExportDocument test() {
+        pluginService.requireInstalled(BuiltinPluginService.JOB_DIFFERENCE_COMPARISON);
         return fetch(requiredEntity());
     }
 

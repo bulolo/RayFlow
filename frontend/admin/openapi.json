@@ -1271,6 +1271,195 @@
         }
       }
     },
+    "/api/plugins/streampark-migration/source": {
+      "get": {
+        "tags": [
+          "stream-park-migration-controller"
+        ],
+        "summary": "获取 StreamPark 迁移来源",
+        "operationId": "getStreamParkMigrationSource",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamParkMigrationSourceResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "stream-park-migration-controller"
+        ],
+        "summary": "保存 StreamPark 迁移来源",
+        "operationId": "saveStreamParkMigrationSource",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StreamParkMigrationSourceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamParkMigrationSourceResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "stream-park-migration-controller"
+        ],
+        "summary": "清空 StreamPark 迁移来源",
+        "operationId": "deleteStreamParkMigrationSource",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/platform/tenants/{id}": {
       "put": {
         "tags": [
@@ -3953,6 +4142,65 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "flink-job-comparison-source-controller"
+        ],
+        "summary": "清空作业差异对比来源",
+        "operationId": "deleteFlinkJobComparisonSource",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/flink/jar-resources/{id}": {
@@ -6594,6 +6842,210 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/SchedulerExecutionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plugins/{pluginKey}:install": {
+      "post": {
+        "tags": [
+          "builtin-plugin-controller"
+        ],
+        "summary": "添加内置插件到当前工作空间",
+        "operationId": "installBuiltinPlugin",
+        "parameters": [
+          {
+            "name": "pluginKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuiltinPluginResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plugins/streampark-migration/source:test": {
+      "post": {
+        "tags": [
+          "stream-park-migration-controller"
+        ],
+        "summary": "测试 StreamPark 数据库连接",
+        "operationId": "testStreamParkMigrationSource",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plugins/streampark-migration/jobs:migrate": {
+      "post": {
+        "tags": [
+          "stream-park-migration-controller"
+        ],
+        "summary": "迁移选中的 StreamPark 作业",
+        "operationId": "migrateStreamParkJobs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StreamParkMigrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamParkMigrationResultResponse"
                 }
               }
             }
@@ -10407,139 +10859,6 @@
         }
       }
     },
-    "/api/flink/job-baselines": {
-      "get": {
-        "tags": [
-          "Flink Job Baseline Comparison"
-        ],
-        "summary": "查询生产草稿基线历史",
-        "operationId": "listFlinkJobBaselines",
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/FlinkJobBaselineResponse"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Flink Job Baseline Comparison"
-        ],
-        "summary": "保存生产草稿基线",
-        "operationId": "saveFlinkJobBaseline",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FlinkJobBaselineRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobBaselineResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/flink/jar-resources": {
       "get": {
         "tags": [
@@ -13774,6 +14093,134 @@
         }
       }
     },
+    "/api/plugins": {
+      "get": {
+        "tags": [
+          "builtin-plugin-controller"
+        ],
+        "summary": "查询当前工作空间可添加的内置插件",
+        "operationId": "listBuiltinPlugins",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BuiltinPluginResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plugins/streampark-migration/jobs": {
+      "get": {
+        "tags": [
+          "stream-park-migration-controller"
+        ],
+        "summary": "获取 StreamPark 来源作业",
+        "operationId": "listStreamParkSourceJobs",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StreamParkSourceJobResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/platform/system-info": {
       "get": {
         "tags": [
@@ -13828,6 +14275,70 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/SystemInfoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/plugins": {
+      "get": {
+        "tags": [
+          "platform-builtin-plugin-controller"
+        ],
+        "summary": "查询平台内置插件目录",
+        "operationId": "listPlatformBuiltinPlugins",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformBuiltinPluginResponse"
+                  }
                 }
               }
             }
@@ -16898,139 +17409,6 @@
         }
       }
     },
-    "/api/flink/job-baselines/{id}/comparisons": {
-      "get": {
-        "tags": [
-          "Flink Job Baseline Comparison"
-        ],
-        "summary": "对比测试和生产 SQL 草稿",
-        "operationId": "compareFlinkJobBaseline",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobComparisonResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/flink/job-baselines/active": {
-      "get": {
-        "tags": [
-          "Flink Job Baseline Comparison"
-        ],
-        "summary": "获取当前生产草稿基线",
-        "operationId": "getActiveFlinkJobBaseline",
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/FlinkJobBaselineStateResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/debezium/connectors/{id}/remote-connectors": {
       "get": {
         "tags": [
@@ -17160,6 +17538,77 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/UserProfile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plugins/{pluginKey}": {
+      "delete": {
+        "tags": [
+          "builtin-plugin-controller"
+        ],
+        "summary": "从当前工作空间移除内置插件",
+        "operationId": "uninstallBuiltinPlugin",
+        "parameters": [
+          {
+            "name": "pluginKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
                 }
               }
             }
@@ -18165,6 +18614,68 @@
           },
           "variableValue": {
             "type": "string"
+          }
+        }
+      },
+      "StreamParkMigrationSourceRequest": {
+        "required": [
+          "databaseName",
+          "host",
+          "port",
+          "username"
+        ],
+        "type": "object",
+        "properties": {
+          "host": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string"
+          },
+          "port": {
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "databaseName": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 4096,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "StreamParkMigrationSourceResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "host": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "databaseName": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "passwordConfigured": {
+            "type": "boolean"
           }
         }
       },
@@ -19575,6 +20086,75 @@
           }
         }
       },
+      "BuiltinPluginResponse": {
+        "type": "object",
+        "properties": {
+          "pluginKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "pluginType": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "installedVersion": {
+            "type": "string"
+          },
+          "configurationHint": {
+            "type": "string"
+          },
+          "entryPath": {
+            "type": "string"
+          },
+          "installed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StreamParkMigrationRequest": {
+        "required": [
+          "jobNames"
+        ],
+        "type": "object",
+        "properties": {
+          "jobNames": {
+            "maxItems": 2000,
+            "minItems": 0,
+            "type": "array",
+            "items": {
+              "maxLength": 255,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "StreamParkMigrationResultResponse": {
+        "type": "object",
+        "properties": {
+          "migratedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "OpenApiKeyRequest": {
         "required": [
           "keyName"
@@ -20434,65 +21014,6 @@
           }
         }
       },
-      "FlinkJobBaselineRequest": {
-        "required": [
-          "baselineName",
-          "document"
-        ],
-        "type": "object",
-        "properties": {
-          "baselineName": {
-            "maxLength": 128,
-            "minLength": 0,
-            "type": "string"
-          },
-          "sourceFileName": {
-            "maxLength": 256,
-            "minLength": 0,
-            "type": "string"
-          },
-          "document": {
-            "$ref": "#/components/schemas/FlinkJobExportDocument"
-          }
-        }
-      },
-      "FlinkJobBaselineResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "baselineName": {
-            "type": "string"
-          },
-          "sourceFileName": {
-            "type": "string"
-          },
-          "schemaVersion": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "snapshotHash": {
-            "type": "string"
-          },
-          "jobCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "status": {
-            "type": "string"
-          },
-          "createdBy": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
       "FlinkJarResourceResponse": {
         "type": "object",
         "properties": {
@@ -21246,6 +21767,27 @@
           }
         }
       },
+      "StreamParkSourceJobResponse": {
+        "type": "object",
+        "properties": {
+          "jobName": {
+            "type": "string"
+          },
+          "jobType": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "parallelism": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "SystemInfoConnectionStatus": {
         "type": "object",
         "properties": {
@@ -21421,6 +21963,26 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "PlatformBuiltinPluginResponse": {
+        "type": "object",
+        "properties": {
+          "pluginKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "pluginType": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
           }
         }
       },
@@ -23107,9 +23669,6 @@
       "FlinkJobComparisonResponse": {
         "type": "object",
         "properties": {
-          "baseline": {
-            "$ref": "#/components/schemas/FlinkJobBaselineResponse"
-          },
           "localWorkspaceName": {
             "type": "string"
           },
@@ -23128,14 +23687,6 @@
             "items": {
               "$ref": "#/components/schemas/ComparisonItem"
             }
-          }
-        }
-      },
-      "FlinkJobBaselineStateResponse": {
-        "type": "object",
-        "properties": {
-          "activeBaseline": {
-            "$ref": "#/components/schemas/FlinkJobBaselineResponse"
           }
         }
       },

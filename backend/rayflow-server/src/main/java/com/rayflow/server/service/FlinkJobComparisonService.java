@@ -1,7 +1,6 @@
 package com.rayflow.server.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -9,27 +8,17 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
-import com.rayflow.server.mapper.FlinkJobBaselineMapper;
 import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.entity.FlinkJob;
-import com.rayflow.server.model.entity.FlinkJobBaseline;
 import com.rayflow.server.model.entity.Tenant;
-import com.rayflow.server.model.entity.User;
-import com.rayflow.server.model.request.flink.FlinkJobBaselineRequest;
-import com.rayflow.server.model.response.flink.FlinkJobBaselineResponse;
 import com.rayflow.server.model.response.flink.FlinkJobComparisonResponse;
 import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -40,82 +29,19 @@ import java.util.TreeMap;
 
 @Service
 @RequiredArgsConstructor
-public class FlinkJobBaselineService {
-    private static final int MAX_SNAPSHOT_BYTES = 10 * 1024 * 1024;
-    private static final String ACTIVE = "ACTIVE";
-    private static final String ARCHIVED = "ARCHIVED";
-    private static final int RETAINED_BASELINES = 10;
-    private static final int MAX_BASELINE_JOBS = 1000;
+public class FlinkJobComparisonService {
+    private static final int MAX_SOURCE_JOBS = 1000;
     private static final String K8S_APPLICATION = "k8s-application";
 
-    private final FlinkJobBaselineMapper baselineMapper;
     private final FlinkJobMapper jobMapper;
     private final TenantAccessService tenantAccessService;
     private final ObjectMapper objectMapper;
 
-    @Transactional
-    public FlinkJobBaselineResponse save(FlinkJobBaselineRequest request) {
-        Long tenantId = tenantAccessService.requireCurrentTenantId();
-        User user = tenantAccessService.requireCurrentUser();
-        FlinkJobExportDocument document = comparisonSnapshot(request.getDocument());
-        String json = writeDocument(document);
-        if (json.getBytes(StandardCharsets.UTF_8).length > MAX_SNAPSHOT_BYTES) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生产基线不能超过 10 MB");
-        }
-        String hash = sha256(json);
-
-        FlinkJobBaseline current = activeEntity(tenantId);
-        if (current != null && hash.equals(current.getSnapshotHash())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "上传内容与当前生产基线完全相同");
-        }
-        baselineMapper.update(null, new LambdaUpdateWrapper<FlinkJobBaseline>()
-                .eq(FlinkJobBaseline::getTenantId, tenantId)
-                .eq(FlinkJobBaseline::getStatus, ACTIVE)
-                .set(FlinkJobBaseline::getStatus, ARCHIVED));
-
-        FlinkJobBaseline baseline = new FlinkJobBaseline();
-        baseline.setBaselineName(request.getBaselineName().trim());
-        baseline.setSourceFileName(trimToNull(request.getSourceFileName()));
-        baseline.setSchemaVersion(document.getSchemaVersion());
-        baseline.setSnapshotJson(json);
-        baseline.setSnapshotHash(hash);
-        baseline.setJobCount(document.getJobs().size());
-        baseline.setStatus(ACTIVE);
-        baseline.setTenantId(tenantId);
-        baseline.setCreatedBy(user.getId());
-        baselineMapper.insert(baseline);
-        pruneArchivedBaselines(tenantId);
-        return FlinkJobBaselineResponse.from(baseline);
-    }
-
-    public FlinkJobBaselineResponse active() {
-        FlinkJobBaseline baseline = activeEntity(tenantAccessService.requireCurrentTenantId());
-        return baseline == null ? null : FlinkJobBaselineResponse.from(baseline);
-    }
-
-    public List<FlinkJobBaselineResponse> list() {
-        Long tenantId = tenantAccessService.requireCurrentTenantId();
-        return baselineMapper.selectList(new LambdaQueryWrapper<FlinkJobBaseline>()
-                        .eq(FlinkJobBaseline::getTenantId, tenantId)
-                        .orderByDesc(FlinkJobBaseline::getCreatedAt, FlinkJobBaseline::getId)
-                        .last("LIMIT 10"))
-                .stream().map(FlinkJobBaselineResponse::from).toList();
-    }
-
-    public FlinkJobComparisonResponse compare(Long baselineId) {
-        Tenant localWorkspace = tenantAccessService.requireCurrentTenant();
-        Long tenantId = localWorkspace.getId();
-        FlinkJobBaseline baseline = required(baselineId, tenantId);
-        FlinkJobExportDocument document = readDocument(baseline);
-        return compareDocument(localWorkspace, document, baseline);
-    }
-
     public FlinkJobComparisonResponse compareDocument(FlinkJobExportDocument document) {
-        return compareDocument(tenantAccessService.requireCurrentTenant(), comparisonSnapshot(document, true), null);
+        return compareDocument(tenantAccessService.requireCurrentTenant(), comparisonSnapshot(document));
     }
 
-    private FlinkJobComparisonResponse compareDocument(Tenant localWorkspace, FlinkJobExportDocument document,
-                                                        FlinkJobBaseline baseline) {
+    private FlinkJobComparisonResponse compareDocument(Tenant localWorkspace, FlinkJobExportDocument document) {
         Long tenantId = localWorkspace.getId();
         boolean includesSettings = FlinkJobTransferService.DOCUMENT_KIND.equals(document.getKind())
                 && Objects.equals(FlinkJobTransferService.SCHEMA_VERSION, document.getSchemaVersion());
@@ -169,46 +95,11 @@ public class FlinkJobBaselineService {
             counts.put(status, items.stream().filter(item -> status.equals(item.getStatus())).count());
         }
         return FlinkJobComparisonResponse.builder()
-                .baseline(baseline == null ? null : FlinkJobBaselineResponse.from(baseline))
                 .localWorkspaceName(localWorkspace.getTenantName())
                 .productionWorkspaceName(trimToNull(document.getSourceWorkspaceName()))
                 .counts(counts)
                 .items(items)
                 .build();
-    }
-
-    private FlinkJobBaseline activeEntity(Long tenantId) {
-        return baselineMapper.selectOne(new LambdaQueryWrapper<FlinkJobBaseline>()
-                .eq(FlinkJobBaseline::getTenantId, tenantId)
-                .eq(FlinkJobBaseline::getStatus, ACTIVE)
-                .orderByDesc(FlinkJobBaseline::getCreatedAt)
-                .last("LIMIT 1"));
-    }
-
-    private FlinkJobBaseline required(Long id, Long tenantId) {
-        FlinkJobBaseline baseline = baselineMapper.selectOne(new LambdaQueryWrapper<FlinkJobBaseline>()
-                .eq(FlinkJobBaseline::getId, id)
-                .eq(FlinkJobBaseline::getTenantId, tenantId)
-                .last("LIMIT 1"));
-        if (baseline == null) {
-            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到生产对比基线");
-        }
-        return baseline;
-    }
-
-    private void pruneArchivedBaselines(Long tenantId) {
-        List<Long> retainedIds = baselineMapper.selectList(new LambdaQueryWrapper<FlinkJobBaseline>()
-                        .select(FlinkJobBaseline::getId)
-                        .eq(FlinkJobBaseline::getTenantId, tenantId)
-                        .orderByDesc(FlinkJobBaseline::getCreatedAt, FlinkJobBaseline::getId)
-                        .last("LIMIT " + RETAINED_BASELINES))
-                .stream().map(FlinkJobBaseline::getId).toList();
-        if (!retainedIds.isEmpty()) {
-            baselineMapper.delete(new LambdaQueryWrapper<FlinkJobBaseline>()
-                    .eq(FlinkJobBaseline::getTenantId, tenantId)
-                    .eq(FlinkJobBaseline::getStatus, ARCHIVED)
-                    .notIn(FlinkJobBaseline::getId, retainedIds));
-        }
     }
 
     private static FlinkJobComparisonResponse.ComparisonItem item(String key, String status, Long localJobId,
@@ -397,32 +288,23 @@ public class FlinkJobBaselineService {
     }
 
     private FlinkJobExportDocument comparisonSnapshot(FlinkJobExportDocument document) {
-        return comparisonSnapshot(document, false);
-    }
-
-    private FlinkJobExportDocument comparisonSnapshot(FlinkJobExportDocument document, boolean allowEmpty) {
         if (document == null || !FlinkJobTransferService.DOCUMENT_KIND.equals(document.getKind())
                 || !Objects.equals(FlinkJobTransferService.SCHEMA_VERSION, document.getSchemaVersion())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请选择现有“导出作业”功能生成的文件");
         }
-        if (document.getJobs() == null || (!allowEmpty && document.getJobs().isEmpty())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生产导出文件中没有作业");
+        if (document.getJobs() == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "来源作业定义无效");
         }
-        if (document.getJobs().size() > MAX_BASELINE_JOBS) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生产基线最多包含 1000 个作业");
+        if (document.getJobs().size() > MAX_SOURCE_JOBS) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "来源最多包含 1000 个作业");
         }
         List<FlinkJobExportDocument.JobDefinition> comparableJobs = document.getJobs().stream()
                 .filter(Objects::nonNull)
-                .filter(job -> allowEmpty
-                        ? "SQL".equalsIgnoreCase(job.getJobType()) || "JAR".equalsIgnoreCase(job.getJobType())
-                        : "SQL".equalsIgnoreCase(job.getJobType()))
+                .filter(job -> "SQL".equalsIgnoreCase(job.getJobType()) || "JAR".equalsIgnoreCase(job.getJobType()))
                 .sorted(Comparator
                         .comparing((FlinkJobExportDocument.JobDefinition job) -> trimToEmpty(job.getJobGroup()))
                         .thenComparing(job -> trimToEmpty(job.getJobName())))
                 .toList();
-        if (!allowEmpty && comparableJobs.isEmpty()) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生产导出文件中没有 SQL 作业");
-        }
         if (comparableJobs.stream().anyMatch(job -> !StringUtils.hasText(job.getJobName()))) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "来源包含无效的作业定义");
         }
@@ -457,31 +339,6 @@ public class FlinkJobBaselineService {
 
     private static String normalizeJobType(String value) {
         return trimToEmpty(value).toUpperCase(Locale.ROOT);
-    }
-
-    private String writeDocument(FlinkJobExportDocument document) {
-        try {
-            return objectMapper.writeValueAsString(document);
-        } catch (JsonProcessingException exception) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "生产作业定义无法序列化");
-        }
-    }
-
-    private FlinkJobExportDocument readDocument(FlinkJobBaseline baseline) {
-        try {
-            return objectMapper.readValue(baseline.getSnapshotJson(), FlinkJobExportDocument.class);
-        } catch (JsonProcessingException exception) {
-            throw new BusinessException(ResultCode.INTERNAL_ERROR.getCode(), "生产基线内容损坏，无法读取");
-        }
-    }
-
-    private static String sha256(String value) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException(exception);
-        }
     }
 
     private static String trimToNull(String value) {

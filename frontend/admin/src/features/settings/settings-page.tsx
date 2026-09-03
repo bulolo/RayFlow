@@ -13,6 +13,7 @@ import {
   SettingsShell,
   Users,
 } from './components';
+import { BuiltinPlugins } from '@/features/plugins';
 
 const DEFAULT_TAB: SettingsTabKey = 'defaults';
 const TAB_PARAM = 'tab';
@@ -64,6 +65,7 @@ export function SettingsPage() {
           {activeTab === 'image-registry' && <ImageRegistry />}
           {activeTab === 'model-providers' && <ModelProviders />}
           {activeTab === 'open-api' && <OpenApiSettings />}
+          {activeTab === 'plugins' && <BuiltinPlugins scope="workspace" />}
         </SettingsShell>
       </div>
     </main>

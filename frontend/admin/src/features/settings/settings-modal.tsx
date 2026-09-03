@@ -14,6 +14,7 @@ import {
   SettingsShell,
   Users,
 } from './components';
+import { BuiltinPlugins } from '@/features/plugins';
 
 export function SettingsModal() {
   const open = useUIStore((state) => state.settingsOpen);
@@ -40,6 +41,7 @@ export function SettingsModal() {
       {activeTab === 'image-registry' && <ImageRegistry />}
       {activeTab === 'model-providers' && <ModelProviders />}
       {activeTab === 'open-api' && <OpenApiSettings />}
+      {activeTab === 'plugins' && <BuiltinPlugins scope="workspace" />}
     </SettingsShell>
   );
 }

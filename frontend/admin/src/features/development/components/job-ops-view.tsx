@@ -1,14 +1,18 @@
 'use client';
 
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, GitCompare, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
 import {
   type FlinkJobResponse,
+  useListBuiltinPlugins,
 } from '@/shared/api';
 import { useDevelopmentNotificationChannels } from '@/features/development/hooks/use-development-options';
 import { TableEmpty, TablePagination, TableShell } from '@/components/data-display/table-shell';
 import { ColumnFilterHeader, SortHeader, type ColumnFilterOption } from '@/components/data-display/table-column-controls';
 import { useAuthStore } from '@/stores/auth-store';
+import { useTenantStore } from '@/stores/tenant-store';
 import { Badge, Button, Tooltip } from '@/components/ui';
 import { FloatingMenu } from '@/components/ui/floating-menu';
 import { getFlinkUiUrl } from '@/shared/domain/flink-ui';
@@ -130,12 +134,25 @@ export function JobOpsView({
   modeFilterValue: string;
 }) {
   const hasToken = useAuthStore((state) => state.authenticated);
+  const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
+  const searchParams = useSearchParams();
+  const plugins = useListBuiltinPlugins({
+    query: {
+      enabled: hasToken,
+      queryKey: ['listBuiltinPlugins', selectedTenantSlug ?? 'default'],
+    },
+  });
+  const comparisonInstalled = plugins.data?.some((plugin) => (
+    plugin.pluginKey === 'job-difference-comparison' && plugin.installed
+  )) ?? false;
   const [editingTagJobId, setEditingTagJobId] = useState<number | null>(null);
   const [actionMenuJobId, setActionMenuJobId] = useState<number | null>(null);
   const actionMenuTriggerRef = useRef<HTMLElement | null>(null);
   const [tagDraft, setTagDraft] = useState('');
   const [savingTagJobId, setSavingTagJobId] = useState<number | null>(null);
-  const [comparisonOpen, setComparisonOpen] = useState(false);
+  const [comparisonOpen, setComparisonOpen] = useState(
+    searchParams.get('plugin') === 'job-difference-comparison',
+  );
 
   const startEditingTags = (job: FlinkJobResponse) => {
     if (!job.id) return;
@@ -243,9 +260,9 @@ export function JobOpsView({
               className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </label>
-          <Button size="sm" variant="ghost" className="ml-auto h-9" onClick={() => setComparisonOpen(true)}>
+          {plugins.isFetching ? <Button size="sm" variant="ghost" className="ml-auto h-9" disabled><Loader2 className="h-4 w-4 animate-spin" />读取插件…</Button> : comparisonInstalled ? <Button size="sm" variant="ghost" className="ml-auto h-9" onClick={() => setComparisonOpen(true)}>
             <GitCompare className="h-4 w-4" />差异对比
-          </Button>
+          </Button> : <Button asChild size="sm" variant="ghost" className="ml-auto h-9"><Link href="/config-center?tab=plugins"><GitCompare className="h-4 w-4" />添加差异对比</Link></Button>}
         </div>
         <TableShell className="min-h-[240px] flex flex-col justify-between">
           <table className="w-full min-w-[1160px] border-collapse text-left text-sm">

@@ -2,9 +2,7 @@ package com.rayflow.server.service;
 
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
-import com.rayflow.server.config.properties.RayflowStreamParkProperties;
 import lombok.Data;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
@@ -24,19 +22,15 @@ import java.util.zip.Inflater;
 
 @Slf4j
 @Repository
-@RequiredArgsConstructor
 public class StreamParkSourceRepository {
 
     static final String STREAM_PARK_JOB_QUERY = """
             SELECT
-              a.id AS source_id,
               a.job_type AS source_job_type,
               a.job_name,
               a.tags,
               a.description,
-              COALESCE(NULLIF(TRIM(u.username), ''), NULLIF(TRIM(u.nick_name), '')) AS source_creator,
               COALESCE(NULLIF(a.total_task, 0), NULLIF(a.total_slot, 0), 1) AS parallelism,
-              a.jar,
               a.main_class,
               s.sql AS encoded_sql,
               a.args,
@@ -46,7 +40,6 @@ public class StreamParkSourceRepository {
               a.dependency AS app_dependency,
               s.dependency AS sql_dependency
             FROM t_flink_app a
-            LEFT JOIN t_user u ON u.user_id = a.user_id
             LEFT JOIN t_flink_effective e
               ON e.id = (
                 SELECT e2.id
@@ -71,31 +64,79 @@ public class StreamParkSourceRepository {
             WHERE a.job_name = ? LIMIT 1
             """;
 
-    private final RayflowStreamParkProperties streamParkProperties;
+    static final String STREAM_PARK_JOB_LIST_QUERY = """
+            SELECT
+              a.job_type AS source_job_type,
+              a.job_name,
+              a.tags,
+              a.description,
+              COALESCE(NULLIF(a.total_task, 0), NULLIF(a.total_slot, 0), 1) AS parallelism
+            FROM t_flink_app a
+            ORDER BY a.job_name
+            """;
 
-    public SourceJob fetchJob(String jobName) {
-        try (Connection conn = getStreamParkConnection();
+    public List<SourceJob> fetchJobsByNames(ConnectionDetails details, List<String> jobNames) {
+        List<SourceJob> jobs = new ArrayList<>();
+        try (Connection conn = getStreamParkConnection(details);
              PreparedStatement ps = conn.prepareStatement(STREAM_PARK_JOB_QUERY)) {
-            ps.setString(1, jobName);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return readSourceJob(rs);
+            for (String jobName : jobNames) {
+                ps.setString(1, jobName);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        jobs.add(readSourceJob(rs));
+                    }
                 }
             }
         } catch (Exception e) {
-            log.error("Failed to fetch job from StreamPark", e);
-            throw new BusinessException(ResultCode.INTERNAL_ERROR.getCode(), "从 StreamPark 读取作业失败: " + e.getMessage());
+            log.error("Failed to fetch jobs from StreamPark", e);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "从 StreamPark 读取作业失败: " + e.getMessage());
         }
-        return null;
+        return jobs;
     }
 
-    public List<SourceVariable> fetchVariables(Set<String> names) {
+    public List<SourceJob> fetchJobs(ConnectionDetails details) {
+        List<SourceJob> jobs = new ArrayList<>();
+        try (Connection conn = getStreamParkConnection(details);
+            PreparedStatement ps = conn.prepareStatement(STREAM_PARK_JOB_LIST_QUERY);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                SourceJob job = new SourceJob();
+                job.setSourceJobType(rs.getObject("source_job_type") != null ? rs.getInt("source_job_type") : null);
+                job.setJobName(rs.getString("job_name"));
+                job.setTags(rs.getString("tags"));
+                job.setDescription(rs.getString("description"));
+                job.setParallelism(rs.getInt("parallelism"));
+                jobs.add(job);
+            }
+        } catch (Exception e) {
+            log.error("Failed to list jobs from StreamPark", e);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "从 StreamPark 读取作业列表失败: " + e.getMessage());
+        }
+        return jobs;
+    }
+
+    public int testConnection(ConnectionDetails details) {
+        String sql = "SELECT COUNT(*) FROM t_flink_app";
+        try (Connection conn = getStreamParkConnection(details);
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getInt(1) : 0;
+        } catch (Exception e) {
+            log.warn("Failed to connect to StreamPark", e);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "连接 StreamPark 数据库失败: " + e.getMessage());
+        }
+    }
+
+    public List<SourceVariable> fetchVariables(ConnectionDetails details, Set<String> names) {
+        if (names.isEmpty()) {
+            return List.of();
+        }
         List<SourceVariable> list = new ArrayList<>();
         String placeholders = String.join(",", names.stream().map(name -> "?").toList());
         String sql = "SELECT variable_code, variable_value, description "
                 + "FROM t_variable WHERE variable_code IN (" + placeholders + ") "
                 + "ORDER BY modify_time DESC, id DESC";
-        try (Connection conn = getStreamParkConnection();
+        try (Connection conn = getStreamParkConnection(details);
              PreparedStatement ps = conn.prepareStatement(sql)) {
             int idx = 1;
             for (String name : names) {
@@ -117,21 +158,19 @@ public class StreamParkSourceRepository {
                 }
             }
         } catch (Exception e) {
-            log.warn("Failed to fetch variables from StreamPark", e);
+            log.error("Failed to fetch variables from StreamPark", e);
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "从 StreamPark 读取变量失败: " + e.getMessage());
         }
         return list;
     }
 
     private SourceJob readSourceJob(ResultSet rs) throws SQLException {
         SourceJob job = new SourceJob();
-        job.setSourceId(rs.getInt("source_id"));
         job.setSourceJobType(rs.getObject("source_job_type") != null ? rs.getInt("source_job_type") : null);
         job.setJobName(rs.getString("job_name"));
         job.setTags(rs.getString("tags"));
         job.setDescription(rs.getString("description"));
-        job.setSourceCreator(rs.getString("source_creator"));
         job.setParallelism(rs.getInt("parallelism"));
-        job.setJar(rs.getString("jar"));
         job.setMainClass(rs.getString("main_class"));
         job.setSql(rs.getString("encoded_sql"));
         validateSelectedSql(job.getSourceJobType(), job.getJobName(), job.getSql());
@@ -152,15 +191,15 @@ public class StreamParkSourceRepository {
         }
     }
 
-    private Connection getStreamParkConnection() throws SQLException {
-        if (!StringUtils.hasText(streamParkProperties.host())
-                || !StringUtils.hasText(streamParkProperties.username())
-                || !StringUtils.hasText(streamParkProperties.database())) {
+    private Connection getStreamParkConnection(ConnectionDetails details) throws SQLException {
+        if (details == null || !StringUtils.hasText(details.host())
+                || !StringUtils.hasText(details.username())
+                || !StringUtils.hasText(details.database())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StreamPark 数据源未配置");
         }
-        String url = String.format("jdbc:mysql://%s:%s/%s?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC",
-                streamParkProperties.host(), streamParkProperties.port(), streamParkProperties.database());
-        return DriverManager.getConnection(url, streamParkProperties.username(), streamParkProperties.password());
+        String url = String.format("jdbc:mysql://%s:%s/%s?connectTimeout=5000&socketTimeout=30000&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC",
+                details.host().trim(), details.port(), details.database().trim());
+        return DriverManager.getConnection(url, details.username().trim(), details.password() == null ? "" : details.password());
     }
 
     private static String decodeStreamParkSql(String encoded) {
@@ -189,14 +228,11 @@ public class StreamParkSourceRepository {
 
     @Data
     public static class SourceJob {
-        private int sourceId;
         private Integer sourceJobType;
         private String jobName;
         private String tags;
         private String description;
-        private String sourceCreator;
         private Integer parallelism;
-        private String jar;
         private String mainClass;
         private String sql;
         private String decodedSql;
@@ -213,5 +249,8 @@ public class StreamParkSourceRepository {
         private String variableName;
         private String variableValue;
         private String description;
+    }
+
+    public record ConnectionDetails(String host, int port, String database, String username, String password) {
     }
 }

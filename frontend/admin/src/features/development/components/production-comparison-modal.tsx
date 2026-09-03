@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   compareConfiguredFlinkJobSource,
+  deleteFlinkJobComparisonSource,
   getFlinkJobComparisonSource,
   saveFlinkJobComparisonSource,
   type FlinkJobComparisonSourceRequest,
@@ -160,6 +161,24 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
       toast.success('连接成功，已完成实时对比');
     } catch (error) {
       toast.error(getErrorMessage(error, '保存或测试来源连接失败'));
+    } finally {
+      setSavingConnection(false);
+    }
+  }
+
+  async function clearConnection() {
+    if (!window.confirm('确定取消当前来源配置吗？清除后需要重新填写地址、工作空间和访问密钥。')) return;
+    setSavingConnection(true);
+    try {
+      await deleteFlinkJobComparisonSource();
+      setSourceDraft({ sourceName: '生产环境', baseUrl: '', workspaceSlug: '', apiKey: '' });
+      setComparison(null);
+      setLiveSource(false);
+      setConfiguring(false);
+      setSelected(null);
+      toast.success('已取消差异对比来源配置');
+    } catch (error) {
+      toast.error(getErrorMessage(error, '取消来源配置失败'));
     } finally {
       setSavingConnection(false);
     }
@@ -341,7 +360,7 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
               <label className="grid gap-1 text-xs font-semibold text-slate-600">来源名称<input className="h-9 rounded-lg border border-border px-3 text-sm font-normal" placeholder="如：生产" value={sourceDraft.sourceName} onChange={(event) => setSourceDraft({ ...sourceDraft, sourceName: event.target.value })} /></label>
               <label className="grid gap-1 text-xs font-semibold text-slate-600">来源服务地址<input className="h-9 rounded-lg border border-border px-3 text-sm font-normal" placeholder="https://rayflow.example.com" value={sourceDraft.baseUrl} onChange={(event) => setSourceDraft({ ...sourceDraft, baseUrl: event.target.value })} /></label>
               <label className="grid gap-1 text-xs font-semibold text-slate-600">工作空间标识<input className="h-9 rounded-lg border border-border px-3 text-sm font-normal" placeholder="如：prod" value={sourceDraft.workspaceSlug} onChange={(event) => setSourceDraft({ ...sourceDraft, workspaceSlug: event.target.value })} /></label>
-              <div className="grid gap-1 text-xs font-semibold text-slate-600"><span>访问密钥</span><div className="flex gap-2"><input aria-label="访问密钥" type="password" autoComplete="new-password" className="h-9 min-w-0 flex-1 rounded-lg border border-border px-3 text-sm font-normal" placeholder="留空则保持不变" value={sourceDraft.apiKey} onChange={(event) => setSourceDraft({ ...sourceDraft, apiKey: event.target.value })} /><Button size="sm" variant="primary" disabled={savingConnection} onClick={() => void saveConnection()}>{savingConnection ? '连接中…' : '保存并测试'}</Button></div></div>
+              <div className="grid gap-1 text-xs font-semibold text-slate-600"><span>访问密钥</span><div className="flex gap-2"><input aria-label="访问密钥" type="password" autoComplete="new-password" className="h-9 min-w-0 flex-1 rounded-lg border border-border px-3 text-sm font-normal" placeholder="留空则保持不变" value={sourceDraft.apiKey} onChange={(event) => setSourceDraft({ ...sourceDraft, apiKey: event.target.value })} /><Button size="sm" variant="primary" disabled={savingConnection} onClick={() => void saveConnection()}>{savingConnection ? '处理中…' : '保存并测试'}</Button>{liveSource ? <Button size="sm" variant="ghost" className="text-rose-600" disabled={savingConnection} onClick={() => void clearConnection()}>取消配置</Button> : null}</div></div>
             </div> : null}
             {comparison ? (
               <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-5">

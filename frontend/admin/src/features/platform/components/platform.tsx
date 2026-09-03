@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Building2, FileCode2, HardDrive, Info, Paintbrush, Server, ShieldCheck } from 'lucide-react';
+import { Blocks, Building2, FileCode2, HardDrive, Info, Paintbrush, Server, ShieldCheck } from 'lucide-react';
 import { PlatformGlobalConfig } from './platform-global-config';
 import { PlatformJobTemplates } from './platform-job-templates';
 import { PlatformObjectStorage } from './platform-object-storage';
@@ -10,10 +10,18 @@ import { PlatformSystemInfo } from './platform-system-info';
 import { Tenants } from './tenants';
 import { useUIStore } from '@/stores/ui-store';
 import { SettingsShell, type SettingsTab } from '@/components/layout/settings-shell';
+import { BuiltinPlugins } from '@/features/plugins';
 
-type PlatformTabKey = 'system' | 'settings' | 'tenants' | 'clusters' | 'jobTemplates' | 'objectStorage';
+type PlatformTabKey = 'system' | 'settings' | 'tenants' | 'clusters' | 'jobTemplates' | 'objectStorage' | 'plugins';
 
 const platformTabs: Array<SettingsTab<PlatformTabKey>> = [
+  {
+    key: 'plugins',
+    label: '插件市场',
+    description: '查看平台提供的内置插件',
+    group: '插件',
+    icon: Blocks,
+  },
   {
     key: 'system',
     label: '系统信息',
@@ -80,6 +88,7 @@ export function Platform() {
       {activeTab === 'clusters' && <PlatformRuntimes />}
       {activeTab === 'jobTemplates' && <PlatformJobTemplates />}
       {activeTab === 'objectStorage' && <PlatformObjectStorage />}
+      {activeTab === 'plugins' && <BuiltinPlugins scope="platform" />}
     </SettingsShell>
   );
 }

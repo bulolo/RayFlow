@@ -430,7 +430,7 @@ make setup-prod SETUP_TARGET=prod
 | `make check-all` | 全量检查 |
 | `make migration-new` | 创建当前版本分支的 `V<版本>__changes.sql` |
 | `make migration-verify` | 校验数据库迁移规范 |
-| `make migrate-streampark-jobs` | 从 StreamPark 迁移 batch/stream 标签作业 |
+| `make migrate-streampark-jobs` | 兼容旧部署脚本；日常迁移请使用工作空间的 StreamPark 迁移插件 |
 | `make set-version v=1.0.0` | 统一修改项目版本号 |
 
 ---

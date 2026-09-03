@@ -14,6 +14,11 @@ public class FlinkJobComparisonSourceController {
     @GetMapping public R<FlinkJobComparisonSourceResponse> get() { return R.ok(service.get()); }
     @Operation(summary = "保存作业差异对比来源", operationId = "saveFlinkJobComparisonSource")
     @PutMapping public R<FlinkJobComparisonSourceResponse> save(@Valid @RequestBody FlinkJobComparisonSourceRequest request) { return R.ok(service.save(request)); }
+    @Operation(summary = "清空作业差异对比来源", operationId = "deleteFlinkJobComparisonSource")
+    @DeleteMapping public R<Void> delete() {
+        service.clear();
+        return R.ok();
+    }
     @Operation(summary = "测试作业差异对比来源", operationId = "testFlinkJobComparisonSource")
     @PostMapping("/test") public R<FlinkJobExportDocument> test() { return R.ok(service.test()); }
     @Operation(summary = "实时对比已配置来源", operationId = "compareConfiguredFlinkJobSource")
