@@ -272,18 +272,22 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
     >
       {selected ? (
         <div className="flex h-full min-h-0 flex-col">
-          <div className="flex shrink-0 items-center justify-between border-b border-border-subtle bg-slate-50 px-4 py-3">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border-subtle bg-slate-50 px-4 py-3">
             <div className="flex min-w-0 items-center gap-3">
-              <Button size="sm" variant="ghost" onClick={() => setSelected(null)}><ArrowLeft className="h-4 w-4" />返回列表</Button>
+              <Button className="h-8 w-8 shrink-0 rounded-full p-0" size="icon" variant="ghost" title="返回作业列表" onClick={() => setSelected(null)}><ArrowLeft className="h-4 w-4" /></Button>
+              <div className="h-8 w-px shrink-0 bg-slate-200" />
               <div className="min-w-0">
-                <div className="truncate text-sm font-bold text-slate-900">{selected.key}</div>
-                <div className="text-xs text-slate-500">
-                  {selected.differences.length ? `差异项：${selected.differences.map((item) => DIFFERENCE_LABEL[item]).join('、')}` : '当前比较项没有差异'}
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="truncate text-sm font-bold text-slate-900">{selected.jobName || '未命名作业'}</div>
+                  <span className="shrink-0 rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">{selected.localJobType ?? selected.productionJobType ?? '未知类型'}</span>
+                </div>
+                <div className="mt-0.5 truncate text-xs text-slate-500">
+                  {selected.jobGroup || '根目录'} · {selected.differences.length ? `差异项：${selected.differences.map((item) => DIFFERENCE_LABEL[item]).join('、')}` : '当前比较项没有差异'}
                 </div>
               </div>
             </div>
             {codeDetail ? (
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+              <label className="flex shrink-0 items-center gap-2 px-2 text-xs font-semibold text-slate-600">
                 <input type="checkbox" checked={changesOnly} onChange={(event) => setChangesOnly(event.target.checked)} />
                 只显示差异
               </label>
