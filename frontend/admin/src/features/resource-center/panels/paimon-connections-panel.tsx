@@ -335,7 +335,7 @@ export function PaimonConnectionsPanel() {
         showSubmit={false}
         title={`浏览 Paimon Catalog · ${browsingCatalog?.catalogName ?? ''}`}
       >
-        <PaimonBrowserSection catalog={browsingCatalog ?? undefined} />
+        <PaimonBrowserSection key={browsingCatalog?.id ?? 'none'} catalog={browsingCatalog ?? undefined} />
       </Modal>
       <ConfirmModal
         confirmLabel="删除"

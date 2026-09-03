@@ -1,6 +1,6 @@
 'use client';
 
-import { type MouseEvent as ReactMouseEvent, useEffect, useEffectEvent, useState } from 'react';
+import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useEffectEvent, useState } from 'react';
 import { ChevronLeft, Columns3, Database, Eye, File, FileText, Folder, FolderTree, History, RefreshCw, Table2, Trash2 } from 'lucide-react';
 import {
   type PaimonCatalogResponse,
@@ -20,7 +20,7 @@ import {
   useListPaimonTables,
   usePreviewPaimonTable,
 } from '@/shared/api';
-import { Button, ConfirmModal, Modal, Tooltip } from '@/components/ui';
+import { Button, ConfirmModal, Tooltip } from '@/components/ui';
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
 import { ResourceDefinitionCard } from '@/features/resource-center/components/resource-definition-card';
 import { formatBytes, formatDateTime } from '@/shared/domain/resource-format';
@@ -41,6 +41,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
   const [filesPath, setFilesPath] = useState('');
   const [filesPage, setFilesPage] = useState(1);
   const [selectedFilePath, setSelectedFilePath] = useState('');
+  const [filePathHistory, setFilePathHistory] = useState<string[]>([]);
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<number | null>(null);
   const [treeWidth, setTreeWidth] = useState(352);
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -170,6 +171,48 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
     setRefreshVersion((version) => version + 1);
   }
 
+  function clearDrilldown() {
+    setSelectedFilePath('');
+    setFilePathHistory([]);
+    setSelectedSnapshotId(null);
+  }
+
+  function switchDetail(detail: typeof activeDetail) {
+    clearDrilldown();
+    setActiveDetail(detail);
+  }
+
+  function openSnapshotLineage(snapshotId: number) {
+    setSelectedFilePath('');
+    setFilePathHistory([]);
+    setSelectedSnapshotId(snapshotId);
+  }
+
+  function openFile(path: string) {
+    setSelectedFilePath(path);
+    setFilePathHistory([]);
+  }
+
+  function drillIntoFile(path: string) {
+    if (selectedFilePath) setFilePathHistory((history) => [...history, selectedFilePath]);
+    setSelectedFilePath(path);
+  }
+
+  function backDrilldown() {
+    const previousPath = filePathHistory.at(-1);
+    if (selectedFilePath && previousPath) {
+      setSelectedFilePath(previousPath);
+      setFilePathHistory((history) => history.slice(0, -1));
+      return;
+    }
+    if (selectedFilePath) {
+      setSelectedFilePath('');
+      setFilePathHistory([]);
+      return;
+    }
+    setSelectedSnapshotId(null);
+  }
+
   function startTreeResize(event: ReactMouseEvent<HTMLDivElement>) {
     event.preventDefault();
     const startX = event.clientX;
@@ -198,7 +241,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
           setSelectedTable('');
           setFilesPath('');
           setFilesPage(1);
-          setSelectedFilePath('');
+          clearDrilldown();
         }
         await tables.refetch();
         toast.success(`Paimon Table「${pendingDelete.tableName}」已删除`);
@@ -209,7 +252,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
           setSelectedTable('');
           setFilesPath('');
           setFilesPage(1);
-          setSelectedFilePath('');
+          clearDrilldown();
         }
         await databases.refetch();
         toast.success(`Paimon Database「${pendingDelete.databaseName}」已删除`);
@@ -282,8 +325,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
                             setSelectedTable('');
                             setFilesPath('');
                             setFilesPage(1);
-                            setSelectedFilePath('');
-                            setSelectedSnapshotId(null);
+                            clearDrilldown();
                           }}
                           className={`flex h-9 min-w-0 flex-1 items-center justify-between pl-3 pr-2 text-left text-xs font-bold transition ${
                             activeDatabase ? 'text-primary' : 'text-slate-700 hover:bg-slate-50 hover:text-primary'
@@ -319,8 +361,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
                                       setSelectedTable(tableName);
                                       setFilesPath('');
                                       setFilesPage(1);
-                                      setSelectedFilePath('');
-                                      setSelectedSnapshotId(null);
+                                      clearDrilldown();
                                     }}
                                     className={`flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-xs font-semibold transition ${
                                       activeTable ? 'text-primary' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
@@ -378,7 +419,7 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() => setActiveDetail(item.key as 'definition' | 'schema' | 'snapshots' | 'files' | 'preview')}
+                    onClick={() => switchDetail(item.key as typeof activeDetail)}
                     className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-bold transition ${
                       activeDetail === item.key ? 'bg-white text-primary shadow-sm' : 'text-slate-500 hover:text-slate-800'
                     }`}
@@ -392,12 +433,40 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
           </div>
 
           <div className="min-h-0 overflow-auto p-5">
-            {detailError ? (
+            {!resolvedDatabase || !resolvedTable ? (
+              <div className="flex h-full min-h-[360px] items-center justify-center text-sm font-medium text-muted-foreground">请选择左侧库表。</div>
+            ) : selectedFilePath ? (
+              <DrilldownPanel
+                title={fileContent.data?.name || selectedFilePath.split('/').pop() || '文件预览'}
+                path={selectedFilePath}
+                onBack={backDrilldown}
+                onExit={selectedSnapshotId || filePathHistory.length ? clearDrilldown : undefined}
+                exitLabel={selectedSnapshotId ? '返回快照列表' : activeDetail === 'files' ? '返回文件目录' : '返回快照列表'}
+              >
+                <FileContentPreview
+                  content={fileContent.data}
+                  error={fileContent.error}
+                  loading={fileContent.isFetching}
+                  onOpenFile={drillIntoFile}
+                />
+              </DrilldownPanel>
+            ) : selectedSnapshotId ? (
+              <DrilldownPanel
+                title={`Snapshot #${selectedSnapshotId} 完整链路`}
+                path={`${resolvedDatabase}.${resolvedTable}`}
+                onBack={backDrilldown}
+              >
+                <SnapshotLineagePanel
+                  lineage={snapshotLineage.data}
+                  error={snapshotLineage.error}
+                  loading={snapshotLineage.isFetching}
+                  onOpenFile={drillIntoFile}
+                />
+              </DrilldownPanel>
+            ) : detailError ? (
               <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
                 {activeDetail === 'preview' ? 'Paimon 预览失败' : 'Paimon 浏览失败'}：{getErrorMessage(detailError, '请检查 Paimon Catalog 配置、后端 Paimon 依赖；预览功能还需检查内置运行时 SQL Gateway')}
               </div>
-            ) : !resolvedDatabase || !resolvedTable ? (
-              <div className="flex h-full min-h-[360px] items-center justify-center text-sm font-medium text-muted-foreground">请选择左侧库表。</div>
             ) : detailLoading ? (
               <div className="flex h-full min-h-[360px] items-center justify-center text-sm font-medium text-muted-foreground">正在加载 Paimon 元数据...</div>
             ) : activeDetail === 'definition' ? (
@@ -419,8 +488,8 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
               snapshotRows.length ? (
                 <SnapshotTable
                   rows={snapshotRows}
-                  onOpenLineage={setSelectedSnapshotId}
-                  onOpenManifest={(manifestListName) => setSelectedFilePath(`manifest/${manifestListName}`)}
+                  onOpenLineage={openSnapshotLineage}
+                  onOpenManifest={(manifestListName) => openFile(`manifest/${manifestListName}`)}
                 />
               ) : (
                 <div className="rounded-lg border border-dashed border-slate-200 px-4 py-10 text-center text-sm font-medium text-slate-400">
@@ -434,10 +503,10 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
                 onChangePath={(nextPath) => {
                   setFilesPath(nextPath);
                   setFilesPage(1);
-                  setSelectedFilePath('');
+                  clearDrilldown();
                 }}
                 onChangePage={setFilesPage}
-                onOpenFile={(path) => setSelectedFilePath(path)}
+                onOpenFile={openFile}
               />
             ) : activeDetail === 'preview' ? (
               <div className="space-y-3">
@@ -460,43 +529,6 @@ export function PaimonBrowserSection({ catalog }: { catalog?: PaimonCatalogRespo
       </div>
         </div>
       </div>
-      <Modal
-        open={Boolean(selectedSnapshotId)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedSnapshotId(null);
-        }}
-        size="fullscreen"
-        showSubmit={false}
-        cancelLabel="关闭"
-        title={`Snapshot #${selectedSnapshotId ?? ''} 完整链路`}
-        description="按 Snapshot 中记录的增量清单和变更清单展开到 Manifest 与数据文件"
-        bodyClassName="overflow-auto bg-slate-50/60"
-      >
-        <SnapshotLineagePanel
-          lineage={snapshotLineage.data}
-          error={snapshotLineage.error}
-          loading={snapshotLineage.isFetching}
-        />
-      </Modal>
-      <Modal
-        open={Boolean(selectedFilePath)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedFilePath('');
-        }}
-        size="fullscreen"
-        showSubmit={false}
-        cancelLabel="关闭"
-        title={fileContent.data?.name || selectedFilePath.split('/').pop() || '文件预览'}
-        description="Paimon 物理文件内容预览"
-        bodyClassName="overflow-hidden p-0 sm:p-0"
-      >
-        <FileContentPreview
-          content={fileContent.data}
-          error={fileContent.error}
-          loading={fileContent.isFetching}
-          onOpenFile={setSelectedFilePath}
-        />
-      </Modal>
       <ConfirmModal
         confirmLabel="删除"
         description={pendingDelete?.type === 'table'
@@ -693,17 +725,56 @@ function validMillis(value: unknown) {
   return Number.isNaN(new Date(millis).getTime()) ? undefined : millis;
 }
 
+function DrilldownPanel({
+  title,
+  path,
+  exitLabel,
+  onBack,
+  onExit,
+  children,
+}: {
+  title: string;
+  path: string;
+  exitLabel?: string;
+  onBack: () => void;
+  onExit?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-slate-50 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button size="sm" variant="ghost" className="h-8 shrink-0 px-2" onClick={onBack}>
+            <ChevronLeft className="h-3.5 w-3.5" />
+            返回上一级
+          </Button>
+          <div className="min-w-0 border-l border-slate-200 pl-3">
+            <div className="truncate text-sm font-bold text-slate-900">{title}</div>
+            <Tooltip asChild content={path}>
+              <div className="truncate font-mono text-[11px] font-semibold text-slate-400">{path}</div>
+            </Tooltip>
+          </div>
+        </div>
+        {onExit ? <Button size="sm" variant="ghost" className="h-8 shrink-0" onClick={onExit}>{exitLabel}</Button> : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function SnapshotLineagePanel({
   lineage,
   error,
   loading,
+  onOpenFile,
 }: {
   lineage?: PaimonSnapshotLineageResponse;
   error: unknown;
   loading: boolean;
+  onOpenFile: (path: string) => void;
 }) {
   if (loading) {
-    return <div className="flex min-h-[24rem] items-center justify-center text-sm font-semibold text-slate-400">正在展开 Snapshot 清单链路...</div>;
+    return <div className="flex min-h-[360px] items-center justify-center text-sm font-semibold text-slate-400">正在展开 Snapshot 清单链路...</div>;
   }
   if (error) {
     return (
@@ -784,6 +855,7 @@ function SnapshotLineagePanel({
                         bucket: file.bucket,
                         level: file.level,
                         file_name: file.fileName,
+                        file_path: file.filePath,
                         file_size: formatBytes(file.fileSize),
                         row_count: file.rowCount,
                         schema_id: file.schemaId,
@@ -793,6 +865,20 @@ function SnapshotLineagePanel({
                         external_path: file.externalPath,
                         extra_files: file.extraFiles,
                       }))}
+                      renderCell={(column, value, row) => {
+                        if (column !== 'file_name' || typeof row.file_path !== 'string') return undefined;
+                        return (
+                          <Tooltip asChild content={`查看数据文件 ${String(value)}`}>
+                            <button
+                              type="button"
+                              className="max-w-full truncate font-mono font-semibold text-primary underline decoration-primary/30 underline-offset-2 hover:decoration-primary"
+                              onClick={() => onOpenFile(row.file_path as string)}
+                            >
+                              {String(value)}
+                            </button>
+                          </Tooltip>
+                        );
+                      }}
                     />
                   ) : (
                     <div className="px-3 py-6 text-center text-xs font-semibold text-slate-400">该 Manifest 没有数据文件变更</div>
@@ -987,18 +1073,18 @@ function FileContentPreview({
   onOpenFile: (path: string) => void;
 }) {
   if (loading) {
-    return <div className="flex h-full min-h-[65vh] items-center justify-center bg-slate-50 px-4 py-6 text-sm font-medium text-slate-500">正在读取文件内容...</div>;
+    return <div className="flex min-h-[360px] items-center justify-center rounded-lg border border-border-subtle bg-slate-50 px-4 py-6 text-sm font-medium text-slate-500">正在读取文件内容...</div>;
   }
   if (error) {
-    return <div className="flex h-full min-h-[65vh] items-center justify-center bg-rose-50 px-4 py-6 text-sm font-semibold text-rose-700">文件预览失败：{getErrorMessage(error, '服务器内部错误')}</div>;
+    return <div className="flex min-h-[360px] items-center justify-center rounded-lg border border-rose-100 bg-rose-50 px-4 py-6 text-sm font-semibold text-rose-700">文件预览失败：{getErrorMessage(error, '服务器内部错误')}</div>;
   }
   if (!content) {
-    return <div className="flex h-full min-h-[65vh] items-center justify-center px-4 py-8 text-center text-sm font-medium text-slate-400">暂无文件内容。</div>;
+    return <div className="flex min-h-[360px] items-center justify-center rounded-lg border border-dashed border-slate-200 px-4 py-8 text-center text-sm font-medium text-slate-400">暂无文件内容。</div>;
   }
   const structuredRows = content.rows ?? [];
   const structuredColumns = content.columns ?? [];
   return (
-    <div className="flex h-full min-h-[65vh] flex-col bg-white">
+    <div className="flex min-h-[480px] flex-col overflow-hidden rounded-lg border border-border-subtle bg-white">
       <div className="flex flex-col gap-2 border-b border-border-subtle px-4 py-3 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0">
           <div className="truncate text-sm font-bold text-slate-900">{content.name || content.path}</div>
@@ -1014,8 +1100,8 @@ function FileContentPreview({
           <ObjectTable
             columns={structuredColumns}
             rows={structuredRows}
-            renderCell={(column, value) => {
-              const childPath = paimonChildFilePath(content.contentType, column, value);
+            renderCell={(column, value, row) => {
+              const childPath = paimonChildFilePath(content.contentType, column, value, row);
               if (!childPath) return undefined;
               return (
                 <Tooltip asChild content={`继续查看 ${String(value)}`}>
@@ -1044,10 +1130,16 @@ function FileContentPreview({
   );
 }
 
-function paimonChildFilePath(contentType: string | undefined, column: string, value: unknown) {
+function paimonChildFilePath(
+  contentType: string | undefined,
+  column: string,
+  value: unknown,
+  row: Record<string, unknown>,
+) {
   if (column !== 'file_name' || typeof value !== 'string' || !value) return '';
   if (contentType === 'application/x-paimon-manifest-list') return `manifest/${value}`;
   if (contentType === 'application/x-paimon-index-manifest') return `index/${value}`;
+  if (contentType === 'application/x-paimon-manifest' && typeof row.file_path === 'string') return row.file_path;
   return '';
 }
 

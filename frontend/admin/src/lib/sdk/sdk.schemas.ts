@@ -1924,6 +1924,7 @@ export interface DataFileNode {
   bucket?: number;
   level?: number;
   fileName?: string;
+  filePath?: string;
   fileSize?: number;
   rowCount?: number;
   schemaId?: number;

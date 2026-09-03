@@ -57,6 +57,7 @@ public class PaimonSnapshotLineageResponse {
         private Integer bucket;
         private Integer level;
         private String fileName;
+        private String filePath;
         private Long fileSize;
         private Long rowCount;
         private Long schemaId;

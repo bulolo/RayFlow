@@ -82,9 +82,9 @@ public class PaimonTableManifestReaderService {
             var manifestList = fileStoreTable.store().manifestListFactory().create();
             var manifestFile = fileStoreTable.store().manifestFileFactory().create();
             List<PaimonSnapshotLineageResponse.ManifestListNode> manifestLists = new ArrayList<>();
-            addManifestListNode(manifestLists, manifestList, manifestFile, "DELTA", "增量清单",
+            addManifestListNode(manifestLists, fileStoreTable, manifestList, manifestFile, "DELTA", "增量清单",
                     snapshot.deltaManifestList(), snapshot.deltaManifestListSize());
-            addManifestListNode(manifestLists, manifestList, manifestFile, "CHANGELOG", "变更清单",
+            addManifestListNode(manifestLists, fileStoreTable, manifestList, manifestFile, "CHANGELOG", "变更清单",
                     snapshot.changelogManifestList(), snapshot.changelogManifestListSize());
             int manifestCount = manifestLists.stream().mapToInt(PaimonSnapshotLineageResponse.ManifestListNode::getManifestCount).sum();
             int dataFileCount = manifestLists.stream().mapToInt(PaimonSnapshotLineageResponse.ManifestListNode::getDataFileCount).sum();
@@ -103,6 +103,7 @@ public class PaimonTableManifestReaderService {
 
     private void addManifestListNode(
             List<PaimonSnapshotLineageResponse.ManifestListNode> target,
+            FileStoreTable fileStoreTable,
             ManifestList manifestList,
             ManifestFile manifestFile,
             String type,
@@ -118,7 +119,7 @@ public class PaimonTableManifestReaderService {
             List<PaimonSnapshotLineageResponse.DataFileNode> dataFiles = manifestFile.read(
                             manifest.fileName(), null, null, null, row -> true, entry -> true)
                     .stream()
-                    .map(this::toDataFileNode)
+                    .map(entry -> toDataFileNode(fileStoreTable, entry))
                     .toList();
             dataFileCount += dataFiles.size();
             manifestNodes.add(PaimonSnapshotLineageResponse.ManifestNode.builder()
@@ -199,7 +200,7 @@ public class PaimonTableManifestReaderService {
             );
             List<Map<String, Object>> rows = entries.stream()
                     .limit(MAX_FILE_ENTRIES)
-                    .map(this::toManifestRow)
+                    .map(entry -> toManifestRow(fileStoreTable, entry))
                     .toList();
             return PaimonTableFileContentResponse.builder()
                     .databaseName(databaseName)
@@ -411,7 +412,7 @@ public class PaimonTableManifestReaderService {
         return path.startsWith("index/") && fileName(path).startsWith("index-");
     }
 
-    private Map<String, Object> toManifestRow(ManifestEntry entry) {
+    private Map<String, Object> toManifestRow(FileStoreTable table, ManifestEntry entry) {
         DataFileMeta file = entry.file();
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("kind", entry.kind() == null ? null : entry.kind().name());
@@ -419,6 +420,7 @@ public class PaimonTableManifestReaderService {
         row.put("bucket", entry.bucket());
         row.put("level", entry.level());
         row.put("file_name", entry.fileName());
+        row.put("file_path", dataFilePath(table, entry));
         row.put("file_size", file == null ? null : file.fileSize());
         row.put("row_count", entry.rowCount());
         row.put("schema_id", file == null ? null : file.schemaId());
@@ -429,7 +431,7 @@ public class PaimonTableManifestReaderService {
         return row;
     }
 
-    private PaimonSnapshotLineageResponse.DataFileNode toDataFileNode(ManifestEntry entry) {
+    private PaimonSnapshotLineageResponse.DataFileNode toDataFileNode(FileStoreTable table, ManifestEntry entry) {
         DataFileMeta file = entry.file();
         return PaimonSnapshotLineageResponse.DataFileNode.builder()
                 .kind(entry.kind() == null ? null : entry.kind().name())
@@ -437,6 +439,7 @@ public class PaimonTableManifestReaderService {
                 .bucket(entry.bucket())
                 .level(entry.level())
                 .fileName(entry.fileName())
+                .filePath(dataFilePath(table, entry))
                 .fileSize(file == null ? null : file.fileSize())
                 .rowCount(entry.rowCount())
                 .schemaId(file == null ? null : file.schemaId())
@@ -445,6 +448,16 @@ public class PaimonTableManifestReaderService {
                 .externalPath(entry.externalPath())
                 .extraFiles(entry.extraFiles())
                 .build();
+    }
+
+    private String dataFilePath(FileStoreTable table, ManifestEntry entry) {
+        String tableRoot = table.store().pathFactory().root().toString();
+        String resolvedPath = table.store().pathFactory()
+                .createDataFilePathFactory(entry.partition(), entry.bucket())
+                .toPath(entry)
+                .toString();
+        String prefix = tableRoot.endsWith("/") ? tableRoot : tableRoot + "/";
+        return resolvedPath.startsWith(prefix) ? resolvedPath.substring(prefix.length()) : null;
     }
 
     private Map<String, Object> toManifestFileMetaRow(ManifestFileMeta meta) {

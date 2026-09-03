@@ -22432,6 +22432,9 @@
           "fileName": {
             "type": "string"
           },
+          "filePath": {
+            "type": "string"
+          },
           "fileSize": {
             "type": "integer",
             "format": "int64"
