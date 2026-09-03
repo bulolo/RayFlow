@@ -364,7 +364,7 @@ make setup-default
 make setup-dev
 ```
 
-首次启动时，后端 Bootstrap 会自动将 RayFlow 托管的 Flink/Paimon/CDC JAR 上传到 Artifact S3、注册系统 JAR 资源，并初始化 `内置` 运行时、Paimon Catalog、站内通知、Paimon 与 Flink WordCount 学习示例，不需要额外的初始化容器。`make init-system-artifacts` 仅作为版本升级或对象丢失后的重新同步入口。`make setup-default` 为默认工作空间按需添加 K8s Application 运行时和镜像仓库，默认挂载 `flink-points-pvc` 到 `/mnt/points`，Checkpoint/Savepoint 根路径分别为 `file:///mnt/points/checkpoints` 和 `file:///mnt/points/savepoints`；`make setup-dev` 会写入 `standalone`、`k8s`、`k8s-cdc` 等本地调试运行时、测试连接和迁移验证数据。`k8s-cdc` 与 `k8s` 配置一致，仅使用 `env=dev` toleration，StreamPark 的 Paimon CDC JAR 作业会自动迁入该运行时。
+首次启动时，后端 Bootstrap 会自动将 RayFlow 托管的 Flink/Paimon/CDC JAR 上传到 Artifact S3、注册系统 JAR 资源，并初始化 `内置` 运行时、Paimon Catalog、站内通知、Paimon 与 Flink WordCount 学习示例，不需要额外的初始化容器。`make init-system-artifacts` 仅作为版本升级或对象丢失后的重新同步入口。`make setup-default` 为默认工作空间按需添加 K8s Application 运行时和镜像仓库，默认挂载 `flink-points-pvc` 到 `/mnt/points`，Checkpoint/Savepoint 根路径分别为 `file:///mnt/points/checkpoints` 和 `file:///mnt/points/savepoints`；`make setup-dev` 会写入 `standalone`、`k8s`、`k8s-cdc` 等本地调试运行时、测试连接和迁移验证数据。`k8s-cdc` 与 `k8s` 配置一致，仅使用 `env=dev` toleration；StreamPark 作业统一通过工作空间的 StreamPark 迁移插件按需迁移。
 
 ### 6. 生产部署
 
@@ -430,7 +430,6 @@ make setup-prod SETUP_TARGET=prod
 | `make check-all` | 全量检查 |
 | `make migration-new` | 创建当前版本分支的 `V<版本>__changes.sql` |
 | `make migration-verify` | 校验数据库迁移规范 |
-| `make migrate-streampark-jobs` | 兼容旧部署脚本；日常迁移请使用工作空间的 StreamPark 迁移插件 |
 | `make set-version v=1.0.0` | 统一修改项目版本号 |
 
 ---

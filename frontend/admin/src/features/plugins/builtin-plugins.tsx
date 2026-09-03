@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Boxes, DatabaseZap, GitCompare, Loader2, PlugZap, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -12,7 +12,7 @@ import {
   type BuiltinPluginResponse,
   type PlatformBuiltinPluginResponse,
 } from '@/shared/api';
-import { Button, SectionHeader } from '@/components/ui';
+import { Button, ConfirmModal, SectionHeader } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
 import { isPlatformSuperAdmin } from '@/shared/auth/roles';
 import { useAuthStore } from '@/stores/auth-store';
@@ -39,6 +39,7 @@ type DisplayPlugin = PlatformBuiltinPluginResponse & Partial<Pick<
 
 export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [pendingUninstall, setPendingUninstall] = useState<DisplayPlugin | null>(null);
   const [streamParkOpen, setStreamParkOpen] = useState(false);
   const selectedTenantSlug = useTenantStore((state) => (
     scope === 'workspace' ? state.selectedTenantSlug : null
@@ -53,6 +54,13 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
   ));
   const user = useAuthStore((state) => state.user);
   const canManageWorkspacePlugins = isPlatformSuperAdmin(user) || selectedTenantRole?.toUpperCase() === 'ADMIN';
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setPendingUninstall(null);
+      setStreamParkOpen(false);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [selectedTenantSlug]);
   const platformPlugins = useListPlatformBuiltinPlugins({ query: { enabled: scope === 'platform' } });
   const workspacePlugins = useListBuiltinPlugins({
     query: {
@@ -82,11 +90,12 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
   }
 
   async function uninstall(plugin: DisplayPlugin) {
-    if (!plugin.pluginKey || !window.confirm(`确定从当前工作空间移除“${plugin.name}”吗？已保存的插件配置会保留，重新添加后可继续使用。`)) return;
+    if (!plugin.pluginKey) return;
     setBusyKey(plugin.pluginKey);
     try {
       await uninstallBuiltinPlugin(plugin.pluginKey);
       await refetchPlugins();
+      setPendingUninstall(null);
       toast.success(`已从当前工作空间移除“${plugin.name}”`);
     } catch (error) {
       toast.error(getErrorMessage(error, '卸载插件失败'));
@@ -137,12 +146,22 @@ export function BuiltinPlugins({ scope }: { scope: 'platform' | 'workspace' }) {
             {plugin.installed && plugin.pluginKey === 'streampark-migration' && canManageWorkspacePlugins ? <Button variant="secondary" onClick={() => setStreamParkOpen(true)}><PlugZap className="h-4 w-4" />{meta?.actionLabel}</Button> : null}
             {plugin.installed && plugin.pluginKey !== 'streampark-migration' && meta?.actionLabel && plugin.entryPath ? <Button asChild variant="secondary"><Link href={plugin.entryPath}><PlugZap className="h-4 w-4" />{meta.actionLabel}</Link></Button> : null}
             {!canManageWorkspacePlugins ? <span className="self-center text-xs text-muted-foreground">仅工作空间管理员可添加或移除</span> : null}
-            {canManageWorkspacePlugins && plugin.installed ? <Button variant="ghost" className="text-rose-600" disabled={busy} onClick={() => void uninstall(plugin)}><Trash2 className="h-4 w-4" />移除</Button> : null}
+            {canManageWorkspacePlugins && plugin.installed ? <Button variant="ghost" className="text-rose-600" disabled={busy} onClick={() => setPendingUninstall(plugin)}><Trash2 className="h-4 w-4" />移除</Button> : null}
             {canManageWorkspacePlugins && !plugin.installed ? <Button disabled={busy} onClick={() => void install(plugin)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlugZap className="h-4 w-4" />}添加到工作空间</Button> : null}
           </div> : null}
         </article>;
       })}
     </div> : null}
     {scope === 'workspace' ? <StreamParkMigrationModal open={streamParkOpen} onOpenChange={setStreamParkOpen} workspaceKey={selectedTenantSlug} /> : null}
+    <ConfirmModal
+      open={Boolean(pendingUninstall)}
+      title="移除插件"
+      confirmLabel="确认移除"
+      description={`确定从当前工作空间移除“${pendingUninstall?.name ?? ''}”吗？已保存的插件配置会保留，重新添加后可继续使用。`}
+      tone="danger"
+      loading={Boolean(pendingUninstall?.pluginKey && busyKey === pendingUninstall.pluginKey)}
+      onClose={() => setPendingUninstall(null)}
+      onConfirm={() => pendingUninstall ? uninstall(pendingUninstall) : Promise.resolve()}
+    />
   </div>;
 }

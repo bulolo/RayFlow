@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, Camera, Check, CheckSquare, Copy, Download, ExternalLink, GitCompare, Loader2, Pencil, Play, RefreshCw, Rocket, Search, Square, Trash2, X } from 'lucide-react';
@@ -233,7 +232,7 @@ export function JobOpsView({
 
   return (
     <section className="relative flex min-h-0 flex-1 flex-col bg-zinc-50/60">
-      <ProductionComparisonModal open={comparisonOpen} onOpenChange={setComparisonOpen} />
+      <ProductionComparisonModal key={selectedTenantSlug ?? 'default'} open={comparisonOpen && comparisonInstalled} onOpenChange={setComparisonOpen} />
       <div className="flex h-12 shrink-0 items-center border-b border-slate-200 bg-white px-4">
         <div>
           <div className="text-sm font-bold text-slate-900">作业运维列表</div>
@@ -260,9 +259,9 @@ export function JobOpsView({
               className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </label>
-          {plugins.isFetching ? <Button size="sm" variant="ghost" className="ml-auto h-9" disabled><Loader2 className="h-4 w-4 animate-spin" />读取插件…</Button> : comparisonInstalled ? <Button size="sm" variant="ghost" className="ml-auto h-9" onClick={() => setComparisonOpen(true)}>
+          {comparisonInstalled ? <Button size="sm" variant="ghost" className="ml-auto h-9" onClick={() => setComparisonOpen(true)}>
             <GitCompare className="h-4 w-4" />差异对比
-          </Button> : <Button asChild size="sm" variant="ghost" className="ml-auto h-9"><Link href="/config-center?tab=plugins"><GitCompare className="h-4 w-4" />添加差异对比</Link></Button>}
+          </Button> : null}
         </div>
         <TableShell className="min-h-[240px] flex flex-col justify-between">
           <table className="w-full min-w-[1160px] border-collapse text-left text-sm">

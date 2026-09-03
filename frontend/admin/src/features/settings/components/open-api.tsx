@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Copy, KeyRound, Power, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button, SectionCard, SectionHeader, SectionRow } from '@/components/ui';
+import { Button, ConfirmModal, SectionCard, SectionHeader, SectionRow } from '@/components/ui';
 import {
   createOpenApiKey,
   getOpenApiConfig,
@@ -18,6 +18,7 @@ export function OpenApiSettings() {
   const [config, setConfig] = useState<OpenApiConfigResponse | null>(null);
   const [keyName, setKeyName] = useState('');
   const [createdKey, setCreatedKey] = useState<OpenApiKeyCreatedResponse | null>(null);
+  const [pendingRevoke, setPendingRevoke] = useState<{ id: number; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
   useEffect(() => {
@@ -25,6 +26,7 @@ export function OpenApiSettings() {
       setConfig(nextConfig);
       setCreatedKey(null);
       setKeyName('');
+      setPendingRevoke(null);
     }).catch((error) => toast.error(getErrorMessage(error, '读取开放接口配置失败')));
   }, [selectedTenantSlug]);
   const currentConfig = config?.workspaceSlug === selectedTenantSlug ? config : null;
@@ -50,13 +52,13 @@ export function OpenApiSettings() {
       setBusy(false);
     }
   }
-  async function revokeKey(id: number, name?: string) {
-    if (!window.confirm(`确定吊销密钥“${name || id}”吗？使用该密钥的系统将立即无法访问。`)) return;
+  async function revokeKey(id: number) {
     setBusy(true);
     try {
       await revokeOpenApiKey(id);
       if (createdKey?.id === id) setCreatedKey(null);
       setConfig(await getOpenApiConfig());
+      setPendingRevoke(null);
       toast.success('密钥已吊销');
     } catch (error) {
       toast.error(getErrorMessage(error, '吊销密钥失败'));
@@ -102,7 +104,7 @@ export function OpenApiSettings() {
             <span>创建于 {key.createdAt ? new Date(key.createdAt).toLocaleString() : '-'}</span>
           </div>
         </div>
-        <Button variant="ghost" className="shrink-0 text-rose-600" disabled={busy || key.id == null} onClick={() => key.id != null && void revokeKey(key.id, key.keyName)}><Trash2 className="h-4 w-4" />吊销</Button>
+        <Button variant="ghost" className="shrink-0 text-rose-600" disabled={busy || key.id == null} onClick={() => key.id != null && setPendingRevoke({ id: key.id, name: key.keyName || String(key.id) })}><Trash2 className="h-4 w-4" />吊销</Button>
       </div>)}
       {currentConfig && !currentConfig.keys?.length ? <div className="px-5 py-6 text-sm text-muted-foreground">尚未创建访问密钥。</div> : null}
     </SectionCard>
@@ -117,5 +119,15 @@ export function OpenApiSettings() {
       </div>)}
       {!endpoints.length ? <div className="px-5 py-6 text-sm text-muted-foreground">正在读取当前工作空间的接口信息…</div> : null}
     </SectionCard>
+    <ConfirmModal
+      open={Boolean(pendingRevoke && config?.workspaceSlug === selectedTenantSlug)}
+      title="吊销访问密钥"
+      confirmLabel="确认吊销"
+      description={`确定吊销密钥“${pendingRevoke?.name ?? ''}”吗？使用该密钥的系统将立即无法访问。`}
+      tone="danger"
+      loading={busy}
+      onClose={() => setPendingRevoke(null)}
+      onConfirm={() => pendingRevoke ? revokeKey(pendingRevoke.id) : Promise.resolve()}
+    />
   </div>;
 }

@@ -13,7 +13,7 @@
 	build-backend build-admin build-docs build-website \
 	run-backend run-admin run-docs run-website \
 	format check-admin check-website check-docs check-backend check-worker check-scripts check-all \
-	gen-swagger gen-sdk init init-system-artifacts setup-default setup-dev setup-prod migrate-reset migrate-streampark-jobs backfill-k8s-sql-paimon-hadoop-dependency \
+	gen-swagger gen-sdk init init-system-artifacts setup-default setup-dev setup-prod migrate-reset \
 	migration-new migration-verify sync-ce publish-ce-github publish-ee-images set-version
 
 # ------------------------------------------------------------------------------
@@ -37,7 +37,6 @@ SETUP_DEV_TARGET = $(call setup_target,dev)
 SETUP_DEFAULT_TARGET = $(call setup_target,dev)
 SETUP_PROD_TARGET = $(call setup_target,prod)
 INIT_SYSTEM_TARGET = $(call setup_target,dev)
-MIGRATE_STREAMPARK_TARGET = $(call setup_target,dev)
 OPENAPI_URL ?= http://localhost:3000/v3/api-docs
 DEV_SQL ?= scripts/setup-dev.sql
 DEFAULT_SQL ?= scripts/setup-default.sql
@@ -145,10 +144,6 @@ help:
 	@echo "  make setup-dev          初始化开发工作空间数据"
 	@echo "  make setup-prod         初始化生产工作空间、基础资源和运行时"
 	@echo "  make setup-{default,dev,prod} SETUP_TARGET={dev,prod} 指定数据写入目标"
-	@echo "  make migrate-streampark-jobs                  兼容旧流程：迁移 StreamPark 作业到开发/测试 Compose"
-	@echo "  make migrate-streampark-jobs SETUP_TARGET=prod 兼容旧流程：迁移 StreamPark 作业到生产 Compose"
-	@echo "  make backfill-k8s-sql-paimon-hadoop-dependency SETUP_TARGET=prod 补齐已迁移 K8s SQL Paimon 作业的 Hadoop 依赖"
-	@echo "    只预览不写入: 在上述命令后添加 DRY_RUN=1"
 	@echo "  make migration-new       创建当前版本的 V<版本>__changes.sql"
 	@echo "  make migration-verify    校验数据库迁移规范与脚本边界"
 	@echo ""
@@ -549,8 +544,6 @@ setup-dev: $(call setup_env_check,$(SETUP_DEV_TARGET))
 	fi
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_DEV_TARGET)) | tail -n 1); \
 	$(call setup_compose,$(SETUP_DEV_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v flink_version='"'"'$(DEFAULT_FLINK_VERSION)'"'"' -v k8s_image='"'"'$(DEFAULT_K8S_IMAGE)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(DEV_SQL)"
-	@echo "🔁 [RayFlow] 正在迁移 StreamPark 开发作业..."
-	@STREAMPARK_SOURCE_ENV=TEST DOLPHINSCHEDULER_SOURCE_ENV=TEST TARGET_TENANT_SLUG=dev TARGET_ALERT_CHANNEL_NAME=企业微信测试 $(MAKE) --no-print-directory migrate-streampark-jobs SETUP_TARGET=$(SETUP_DEV_TARGET)
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_DEV_TARGET)) | tail -n 1); \
 	LAKE_WEB_TARGET_ENV=TEST RAYFLOW_TARGET_TENANT_SLUG=dev RAYFLOW_DEBEZIUM_CONNECTOR_NAME="debezium connect" python3 scripts/migrate_lake_web_debezium_deployments.py | $(call setup_compose,$(SETUP_DEV_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_DEV_TARGET)) | tail -n 1); \
@@ -574,8 +567,6 @@ setup-prod: $(call setup_env_check,$(SETUP_PROD_TARGET))
 	fi
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_PROD_TARGET)) | tail -n 1); \
 	$(call setup_compose,$(SETUP_PROD_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -v runtime_url='"'"'$(PROD_FLINK_REST_URL)'"'"' -v runtime_gateway_url='"'"'$(PROD_FLINK_SQL_GATEWAY_URL)'"'"' -v flink_version='"'"'$(PROD_FLINK_VERSION)'"'"' -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < "$(PROD_SQL)"
-	@echo "🔁 [RayFlow] 正在迁移 StreamPark 生产作业..."
-	@STREAMPARK_SOURCE_ENV=PROD DOLPHINSCHEDULER_SOURCE_ENV=PROD TARGET_TENANT_SLUG=prod TARGET_ALERT_CHANNEL_NAME=企业微信生产 TARGET_CDC_CLUSTER_NAME=k8s-cdc $(MAKE) --no-print-directory migrate-streampark-jobs SETUP_TARGET=$(SETUP_PROD_TARGET)
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_PROD_TARGET)) | tail -n 1); \
 	LAKE_WEB_TARGET_ENV=PROD RAYFLOW_TARGET_TENANT_SLUG=prod RAYFLOW_DEBEZIUM_CONNECTOR_NAME="debezium connect" python3 scripts/migrate_lake_web_debezium_deployments.py | $(call setup_compose,$(SETUP_PROD_TARGET)) exec -T postgres sh -c 'PGOPTIONS="-c client_min_messages=warning -c TimeZone=UTC -c rayflow.timezone='"$${RAYFLOW_TZ:-UTC}"'" psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 	@RAYFLOW_TZ=$$(awk -F= '/^RAYFLOW_TIMEZONE=/{print $$2}' $(call setup_env_file,$(SETUP_PROD_TARGET)) | tail -n 1); \
@@ -592,42 +583,6 @@ migrate-reset:
 	$(DEV_COMPOSE) exec -T postgres psql -q -U rayflow -d rayflow < "$(RESET_DEV_SQL)"
 	@$(MAKE) setup-dev
 	@echo "✅ [RayFlow] Database reset completed"
-
-migrate-streampark-jobs:
-	@echo "[StreamPark] Target: $(MIGRATE_STREAMPARK_TARGET); PostgreSQL service: postgres ($(call setup_compose_file,$(MIGRATE_STREAMPARK_TARGET))); target workspace slug: $${TARGET_TENANT_SLUG:-dev}"
-	@echo "[StreamPark] Migrating batch tagged jobs to RayFlow warehouse groups..."
-	@SOURCE_TAG=batch \
-		RAYFLOW_PG_COMPOSE_ENV_FILE="$(call setup_env_file,$(MIGRATE_STREAMPARK_TARGET))" \
-		RAYFLOW_PG_COMPOSE_FILE="$(call setup_compose_file,$(MIGRATE_STREAMPARK_TARGET))" \
-		TARGET_TENANT_SLUG=$${TARGET_TENANT_SLUG:-dev} \
-		TARGET_JOB_GROUP_PREFIX=$${TARGET_BATCH_JOB_GROUP_PREFIX:-} \
-		TARGET_CLUSTER_NAME=$${TARGET_BATCH_CLUSTER_NAME:-standalone} \
-		TARGET_RUNTIME_MODE=BATCH \
-		TARGET_SUBMIT_TYPE=$${TARGET_BATCH_SUBMIT_TYPE:-SQL_GATEWAY} \
-		TARGET_EXECUTION_MODE=$${TARGET_BATCH_EXECUTION_MODE:-standalone} \
-		SCHEDULER_WORKFLOW_ON_CONFLICT=$${SCHEDULER_WORKFLOW_ON_CONFLICT:-update} \
-		REPORT_PATH=tmp/streampark-batch-migration-report.json \
-		DRY_RUN=$${DRY_RUN:-0} \
-		python3 scripts/migrate_streampark_jobs.py
-	@echo "[StreamPark] Migrating stream tagged jobs to RayFlow warehouse groups with k8s runtime..."
-	@SOURCE_TAG=stream \
-		RAYFLOW_PG_COMPOSE_ENV_FILE="$(call setup_env_file,$(MIGRATE_STREAMPARK_TARGET))" \
-		RAYFLOW_PG_COMPOSE_FILE="$(call setup_compose_file,$(MIGRATE_STREAMPARK_TARGET))" \
-		TARGET_TENANT_SLUG=$${TARGET_TENANT_SLUG:-dev} \
-		TARGET_JOB_GROUP_PREFIX=$${TARGET_STREAM_JOB_GROUP_PREFIX:-} \
-		TARGET_CLUSTER_NAME=$${TARGET_STREAM_CLUSTER_NAME:-k8s} \
-		TARGET_RUNTIME_MODE=STREAMING \
-		TARGET_SUBMIT_TYPE=$${TARGET_STREAM_SUBMIT_TYPE:-K8S_APPLICATION} \
-		TARGET_EXECUTION_MODE=$${TARGET_STREAM_EXECUTION_MODE:-k8s-application} \
-		SCHEDULER_WORKFLOW_ON_CONFLICT=$${SCHEDULER_WORKFLOW_ON_CONFLICT:-update} \
-		REPORT_PATH=tmp/streampark-stream-migration-report.json \
-		DRY_RUN=$${DRY_RUN:-0} \
-		python3 scripts/migrate_streampark_jobs.py
-	@$(MAKE) --no-print-directory backfill-k8s-sql-paimon-hadoop-dependency SETUP_TARGET=$(MIGRATE_STREAMPARK_TARGET)
-
-backfill-k8s-sql-paimon-hadoop-dependency: $(call setup_env_check,$(MIGRATE_STREAMPARK_TARGET))
-	@echo "[StreamPark] Backfilling K8s SQL Paimon Hadoop dependency (target: $(MIGRATE_STREAMPARK_TARGET))..."
-	@$(call setup_compose,$(MIGRATE_STREAMPARK_TARGET)) exec -T postgres sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < scripts/backfill-k8s-sql-paimon-hadoop-dependency.sql
 
 migration-verify:
 	@./scripts/verify_migration_rules.sh

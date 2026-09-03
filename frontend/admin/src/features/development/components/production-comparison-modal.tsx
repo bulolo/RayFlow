@@ -12,7 +12,7 @@ import {
   type ComparisonItem as GeneratedComparisonItem,
   type FlinkJobComparisonResponse,
 } from '@/shared/api';
-import { Button, Modal } from '@/components/ui';
+import { Button, ConfirmModal, Modal } from '@/components/ui';
 import { CodeMergeDiffView } from '@/features/development/components/code-merge-diff-view';
 import { getErrorMessage } from '@/lib/error-message';
 
@@ -110,6 +110,7 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
   const [liveSource, setLiveSource] = useState(false);
   const [configuring, setConfiguring] = useState(false);
   const [savingConnection, setSavingConnection] = useState(false);
+  const [clearConfirmationOpen, setClearConfirmationOpen] = useState(false);
   const [sourceDraft, setSourceDraft] = useState<FlinkJobComparisonSourceRequest>({ sourceName: '生产环境', baseUrl: '', workspaceSlug: '', apiKey: '' });
   const [selected, setSelected] = useState<ComparisonItem | null>(null);
   const [filter, setFilter] = useState<ComparisonStatus | 'ALL'>('ALL');
@@ -167,7 +168,6 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
   }
 
   async function clearConnection() {
-    if (!window.confirm('确定取消当前来源配置吗？清除后需要重新填写地址、工作空间和访问密钥。')) return;
     setSavingConnection(true);
     try {
       await deleteFlinkJobComparisonSource();
@@ -176,6 +176,7 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
       setLiveSource(false);
       setConfiguring(false);
       setSelected(null);
+      setClearConfirmationOpen(false);
       toast.success('已取消差异对比来源配置');
     } catch (error) {
       toast.error(getErrorMessage(error, '取消来源配置失败'));
@@ -232,11 +233,14 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
   ];
   const codeDetail = detailTab === 'SQL' || detailTab === 'JAR' || detailTab === 'FLINK_CONFIG';
 
-  return (
+  return <>
     <Modal
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) setSelected(null);
+        if (!nextOpen) {
+          setSelected(null);
+          setClearConfirmationOpen(false);
+        }
         onOpenChange(nextOpen);
       }}
       title="作业差异对比"
@@ -360,7 +364,7 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
               <label className="grid gap-1 text-xs font-semibold text-slate-600">来源名称<input className="h-9 rounded-lg border border-border px-3 text-sm font-normal" placeholder="如：生产" value={sourceDraft.sourceName} onChange={(event) => setSourceDraft({ ...sourceDraft, sourceName: event.target.value })} /></label>
               <label className="grid gap-1 text-xs font-semibold text-slate-600">来源服务地址<input className="h-9 rounded-lg border border-border px-3 text-sm font-normal" placeholder="https://rayflow.example.com" value={sourceDraft.baseUrl} onChange={(event) => setSourceDraft({ ...sourceDraft, baseUrl: event.target.value })} /></label>
               <label className="grid gap-1 text-xs font-semibold text-slate-600">工作空间标识<input className="h-9 rounded-lg border border-border px-3 text-sm font-normal" placeholder="如：prod" value={sourceDraft.workspaceSlug} onChange={(event) => setSourceDraft({ ...sourceDraft, workspaceSlug: event.target.value })} /></label>
-              <div className="grid gap-1 text-xs font-semibold text-slate-600"><span>访问密钥</span><div className="flex gap-2"><input aria-label="访问密钥" type="password" autoComplete="new-password" className="h-9 min-w-0 flex-1 rounded-lg border border-border px-3 text-sm font-normal" placeholder="留空则保持不变" value={sourceDraft.apiKey} onChange={(event) => setSourceDraft({ ...sourceDraft, apiKey: event.target.value })} /><Button size="sm" variant="primary" disabled={savingConnection} onClick={() => void saveConnection()}>{savingConnection ? '处理中…' : '保存并测试'}</Button>{liveSource ? <Button size="sm" variant="ghost" className="text-rose-600" disabled={savingConnection} onClick={() => void clearConnection()}>取消配置</Button> : null}</div></div>
+              <div className="grid gap-1 text-xs font-semibold text-slate-600"><span>访问密钥</span><div className="flex gap-2"><input aria-label="访问密钥" type="password" autoComplete="new-password" className="h-9 min-w-0 flex-1 rounded-lg border border-border px-3 text-sm font-normal" placeholder="留空则保持不变" value={sourceDraft.apiKey} onChange={(event) => setSourceDraft({ ...sourceDraft, apiKey: event.target.value })} /><Button size="sm" variant="primary" disabled={savingConnection} onClick={() => void saveConnection()}>{savingConnection ? '处理中…' : '保存并测试'}</Button>{liveSource ? <Button size="sm" variant="ghost" className="text-rose-600" disabled={savingConnection} onClick={() => setClearConfirmationOpen(true)}>取消配置</Button> : null}</div></div>
             </div> : null}
             {comparison ? (
               <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-5">
@@ -406,5 +410,15 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
         </div>
       )}
     </Modal>
-  );
+    <ConfirmModal
+      open={open && clearConfirmationOpen}
+      title="取消差异对比来源"
+      confirmLabel="确认取消"
+      description="确定取消当前来源配置吗？清除后需要重新填写地址、工作空间和访问密钥。"
+      tone="danger"
+      loading={savingConnection}
+      onClose={() => setClearConfirmationOpen(false)}
+      onConfirm={clearConnection}
+    />
+  </>;
 }

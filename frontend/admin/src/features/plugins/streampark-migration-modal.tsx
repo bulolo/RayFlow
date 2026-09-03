@@ -13,7 +13,7 @@ import {
   type StreamParkMigrationSourceRequest,
   type StreamParkSourceJobResponse,
 } from '@/shared/api';
-import { Button, Field, Modal } from '@/components/ui';
+import { Button, ConfirmModal, Field, Modal } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
 
 const EMPTY_SOURCE: StreamParkMigrationSourceRequest = {
@@ -40,6 +40,7 @@ export function StreamParkMigrationModal({
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [keyword, setKeyword] = useState('');
   const [busy, setBusy] = useState<'load' | 'save' | 'test' | 'migrate' | 'clear' | null>(null);
+  const [confirmation, setConfirmation] = useState<'clear' | 'migrate' | null>(null);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -50,6 +51,8 @@ export function StreamParkMigrationModal({
       setConfigured(false);
       setJobs([]);
       setSelected(new Set());
+      setKeyword('');
+      setConfirmation(null);
       try {
         const value = await getStreamParkMigrationSource();
         if (!active) return;
@@ -110,7 +113,6 @@ export function StreamParkMigrationModal({
   }
 
   async function clearSource() {
-    if (!window.confirm('确定清空当前工作空间的 StreamPark 数据库来源吗？')) return;
     setBusy('clear');
     try {
       await deleteStreamParkMigrationSource();
@@ -118,6 +120,7 @@ export function StreamParkMigrationModal({
       setConfigured(false);
       setJobs([]);
       setSelected(new Set());
+      setConfirmation(null);
       toast.success('已清空 StreamPark 数据库来源');
     } catch (error) {
       toast.error(getErrorMessage(error, '清空 StreamPark 来源失败'));
@@ -129,10 +132,10 @@ export function StreamParkMigrationModal({
   async function migrateSelected() {
     const jobNames = [...selected];
     if (!jobNames.length) return;
-    if (!window.confirm(`确定迁移选中的 ${jobNames.length} 个作业吗？同名作业将更新为 StreamPark 中的最新定义。`)) return;
     setBusy('migrate');
     try {
       const result = await migrateStreamParkJobs({ jobNames });
+      setConfirmation(null);
       toast.success(`迁移完成，共处理 ${result.migratedCount ?? jobNames.length} 个作业`);
     } catch (error) {
       toast.error(getErrorMessage(error, '迁移 StreamPark 作业失败'));
@@ -176,9 +179,12 @@ export function StreamParkMigrationModal({
     });
   }
 
-  return <Modal
+  return <><Modal
     open={open}
-    onOpenChange={onOpenChange}
+    onOpenChange={(nextOpen) => {
+      if (!nextOpen) setConfirmation(null);
+      onOpenChange(nextOpen);
+    }}
     title="StreamPark 迁移"
     description="配置当前工作空间可访问的 StreamPark MySQL 数据库，选择来源作业并直接迁移。"
     size="wide"
@@ -202,7 +208,7 @@ export function StreamParkMigrationModal({
           <div className="lg:col-span-2"><Field label="密码" type="password" value={source.password ?? ''} placeholder={configured ? '留空表示不修改' : '请输入数据库密码'} onChange={(event) => setSource({ ...source, password: event.target.value })} /></div>
         </div>
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          {configured ? <Button variant="ghost" className="text-rose-600" disabled={Boolean(busy)} onClick={() => void clearSource()}><Unplug className="h-4 w-4" />清空配置</Button> : null}
+          {configured ? <Button variant="ghost" className="text-rose-600" disabled={Boolean(busy)} onClick={() => setConfirmation('clear')}><Unplug className="h-4 w-4" />清空配置</Button> : null}
           <Button disabled={Boolean(busy) || !source.host.trim() || !source.databaseName.trim() || !source.username.trim() || source.port < 1 || source.port > 65535} onClick={() => void saveSource()}>{busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}保存来源</Button>
           <Button variant="primary" disabled={Boolean(busy) || !configured} onClick={() => void testAndLoad()}>{busy === 'test' ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}测试并读取作业</Button>
         </div>
@@ -215,7 +221,7 @@ export function StreamParkMigrationModal({
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <input className="h-9 w-full rounded-lg border border-border pl-9 pr-3 text-sm outline-none focus:border-primary" value={keyword} placeholder="搜索作业或标签" onChange={(event) => setKeyword(event.target.value)} />
           </label>
-          <Button variant="primary" disabled={Boolean(busy) || selected.size === 0} onClick={() => void migrateSelected()}>{busy === 'migrate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}迁移选中作业</Button>
+          <Button variant="primary" disabled={Boolean(busy) || selected.size === 0} onClick={() => setConfirmation('migrate')}>{busy === 'migrate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}迁移选中作业</Button>
         </div>
         {!jobs.length ? <div className="py-12 text-center text-sm text-muted-foreground">保存来源后，点击“测试并读取作业”预览可迁移内容。</div> : <div className="max-h-[42vh] overflow-auto">
           <table className="w-full text-left text-sm">
@@ -226,5 +232,18 @@ export function StreamParkMigrationModal({
         </div>}
       </section>
     </div>
-  </Modal>;
+  </Modal>
+  <ConfirmModal
+    open={open && confirmation !== null}
+    title={confirmation === 'clear' ? '清空 StreamPark 来源' : '迁移 StreamPark 作业'}
+    confirmLabel={confirmation === 'clear' ? '确认清空' : '确认迁移'}
+    description={confirmation === 'clear'
+      ? '确定清空当前工作空间的 StreamPark 数据库来源吗？'
+      : `确定迁移选中的 ${selected.size} 个作业吗？同名作业将更新为 StreamPark 中的最新定义。`}
+    tone={confirmation === 'clear' ? 'danger' : 'default'}
+    loading={busy === 'clear' || busy === 'migrate'}
+    onClose={() => setConfirmation(null)}
+    onConfirm={confirmation === 'clear' ? clearSource : migrateSelected}
+  />
+  </>;
 }
