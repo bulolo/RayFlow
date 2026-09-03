@@ -175,6 +175,20 @@ final class FlinkJobDefinitionPolicy {
         return sqlRuntimeMode;
     }
 
+    static String applySqlRuntimeMode(String sql, String runtimeMode) {
+        if (!StringUtils.hasText(sql)) {
+            return sql;
+        }
+        FlinkJob job = new FlinkJob();
+        job.setJobType("SQL");
+        job.setContent(sql);
+        job.setRuntimeMode("BATCH".equalsIgnoreCase(runtimeMode) ? "BATCH" : "STREAMING");
+        if (validateSqlRuntimeModeConsistency(job) != null) {
+            return sql;
+        }
+        return "SET 'execution.runtime-mode' = '" + job.getRuntimeMode() + "';\n\n" + sql.trim();
+    }
+
     private static void normalizeRuntimeMode(FlinkJob job) {
         if (!StringUtils.hasText(job.getRuntimeMode())) {
             job.setRuntimeMode("STREAMING");

@@ -447,6 +447,7 @@ export interface OpenApiKeyResponse {
   id?: number;
   keyName?: string;
   keyPrefix?: string;
+  allowJobOperations?: boolean;
   createdAt?: string;
 }
 
@@ -1158,123 +1159,6 @@ export interface StreamParkMigrationResultResponse {
   jobNames?: string[];
 }
 
-export interface OpenApiKeyRequest {
-  /**
-     * @minLength 0
-     * @maxLength 64
-     */
-  keyName: string;
-}
-
-export interface OpenApiKeyCreatedResponse {
-  id?: number;
-  keyName?: string;
-  keyPrefix?: string;
-  apiKey?: string;
-  createdAt?: string;
-}
-
-export interface NotificationRecordResponse {
-  id?: number;
-  title?: string;
-  content?: string;
-  channelId?: number;
-  channelName?: string;
-  channelType?: string;
-  sourceType?: string;
-  sourceId?: number;
-  sourceName?: string;
-  deliveryStatus?: string;
-  deliveryError?: string;
-  readAt?: string;
-  createdAt?: string;
-}
-
-export type KafkaTopicRequestConfigs = {[key: string]: string};
-
-export interface KafkaTopicRequest {
-  clusterId: number;
-  /**
-     * @minLength 0
-     * @maxLength 249
-     */
-  topicName: string;
-  /**
-     * @minimum 1
-     * @maximum 4096
-     */
-  partitions?: number;
-  /**
-     * @minimum 1
-     * @maximum 9
-     */
-  replicationFactor?: number;
-  configs?: KafkaTopicRequestConfigs;
-}
-
-export interface FlinkSqlValidateRequest {
-  clusterId: number;
-  sql: string;
-}
-
-export interface StatementResult {
-  index?: number;
-  type?: string;
-  sql?: string;
-  explain?: string;
-  error?: string;
-  parseTrue?: boolean;
-  explainTrue?: boolean;
-  explainTimeMs?: number;
-}
-
-export interface FlinkSqlValidateResponse {
-  valid?: boolean;
-  message?: string;
-  line?: number;
-  column?: number;
-  statementCount?: number;
-  results?: StatementResult[];
-}
-
-export interface FlinkSqlPreviewRequest {
-  clusterId: number;
-  sql: string;
-  jobName?: string;
-  dependencyRefs?: string;
-  limit?: number;
-  runtimeMode?: string;
-}
-
-export interface ColumnInfo {
-  name?: string;
-  type?: string;
-}
-
-export type FlinkSqlPreviewResponseDataItem = {[key: string]: { [key: string]: unknown }};
-
-export type FlinkSqlPreviewResponseChangeLogItem = {[key: string]: { [key: string]: unknown }};
-
-export interface FlinkSqlPreviewResponse {
-  previewType?: string;
-  columns?: ColumnInfo[];
-  data?: FlinkSqlPreviewResponseDataItem[];
-  changeLog?: FlinkSqlPreviewResponseChangeLogItem[];
-  eventCount?: number;
-  truncated?: boolean;
-  message?: string;
-  jobId?: string;
-  status?: string;
-}
-
-export interface FlinkRuntimeCheckResponse {
-  clusterReachable?: boolean;
-  clusterStatus?: string;
-  gatewayStatus?: string;
-  flinkVersion?: string;
-  failureReason?: string;
-}
-
 export interface FlinkJobResponse {
   id?: number;
   jobName?: string;
@@ -1319,6 +1203,128 @@ export interface FlinkJobResponse {
   updatedAt?: string;
 }
 
+export interface OpenApiKeyRequest {
+  /**
+     * @minLength 0
+     * @maxLength 64
+     */
+  keyName: string;
+  allowJobOperations?: boolean;
+}
+
+export interface OpenApiKeyCreatedResponse {
+  id?: number;
+  keyName?: string;
+  keyPrefix?: string;
+  apiKey?: string;
+  allowJobOperations?: boolean;
+  createdAt?: string;
+}
+
+export interface NotificationRecordResponse {
+  id?: number;
+  title?: string;
+  content?: string;
+  channelId?: number;
+  channelName?: string;
+  channelType?: string;
+  sourceType?: string;
+  sourceId?: number;
+  sourceName?: string;
+  deliveryStatus?: string;
+  deliveryError?: string;
+  readAt?: string;
+  createdAt?: string;
+}
+
+export type KafkaTopicRequestConfigs = {[key: string]: string};
+
+export interface KafkaTopicRequest {
+  clusterId: number;
+  /**
+     * @minLength 0
+     * @maxLength 249
+     */
+  topicName: string;
+  /**
+     * @minimum 1
+     * @maximum 4096
+     */
+  partitions?: number;
+  /**
+     * @minimum 1
+     * @maximum 9
+     */
+  replicationFactor?: number;
+  configs?: KafkaTopicRequestConfigs;
+}
+
+export interface FlinkSqlValidateRequest {
+  clusterId: number;
+  sql: string;
+  /** @pattern BATCH|STREAMING */
+  runtimeMode?: string;
+}
+
+export interface StatementResult {
+  index?: number;
+  type?: string;
+  sql?: string;
+  explain?: string;
+  error?: string;
+  parseTrue?: boolean;
+  explainTrue?: boolean;
+  explainTimeMs?: number;
+}
+
+export interface FlinkSqlValidateResponse {
+  valid?: boolean;
+  message?: string;
+  line?: number;
+  column?: number;
+  statementCount?: number;
+  results?: StatementResult[];
+}
+
+export interface FlinkSqlPreviewRequest {
+  clusterId: number;
+  sql: string;
+  jobName?: string;
+  dependencyRefs?: string;
+  limit?: number;
+  /** @pattern BATCH|STREAMING */
+  runtimeMode?: string;
+}
+
+export interface ColumnInfo {
+  name?: string;
+  type?: string;
+}
+
+export type FlinkSqlPreviewResponseDataItem = {[key: string]: { [key: string]: unknown }};
+
+export type FlinkSqlPreviewResponseChangeLogItem = {[key: string]: { [key: string]: unknown }};
+
+export interface FlinkSqlPreviewResponse {
+  previewType?: string;
+  columns?: ColumnInfo[];
+  data?: FlinkSqlPreviewResponseDataItem[];
+  changeLog?: FlinkSqlPreviewResponseChangeLogItem[];
+  eventCount?: number;
+  truncated?: boolean;
+  message?: string;
+  jobId?: string;
+  status?: string;
+}
+
+export interface FlinkRuntimeCheckResponse {
+  clusterReachable?: boolean;
+  clusterStatus?: string;
+  gatewayStatus?: string;
+  flinkVersion?: string;
+  failureReason?: string;
+}
+
 export interface AlertReference {
   name: string;
   type?: string;
@@ -1339,6 +1345,7 @@ export interface RuntimeReference {
 }
 
 export interface JobDefinition {
+  id?: number;
   /**
      * @minLength 0
      * @maxLength 256
@@ -3447,6 +3454,24 @@ export type CheckPaimonCatalog404 = { [key: string]: unknown };
 export type CheckPaimonCatalog405 = { [key: string]: unknown };
 
 export type CheckPaimonCatalog500 = { [key: string]: unknown };
+
+export type OpenStartFlinkJob400 = { [key: string]: unknown };
+
+export type OpenStartFlinkJob404 = { [key: string]: unknown };
+
+export type OpenStartFlinkJob405 = { [key: string]: unknown };
+
+export type OpenStartFlinkJob500 = { [key: string]: unknown };
+
+export type OpenCancelFlinkJob200 = { [key: string]: unknown };
+
+export type OpenCancelFlinkJob400 = { [key: string]: unknown };
+
+export type OpenCancelFlinkJob404 = { [key: string]: unknown };
+
+export type OpenCancelFlinkJob405 = { [key: string]: unknown };
+
+export type OpenCancelFlinkJob500 = { [key: string]: unknown };
 
 export type CreateOpenApiKey400 = { [key: string]: unknown };
 

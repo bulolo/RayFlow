@@ -51,7 +51,9 @@ public class SecurityConfig {
                     String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
                     boolean bearerRequest = authorization != null && authorization.startsWith("Bearer ");
                     boolean previewCollector = request.getRequestURI().startsWith("/internal/flink/sql-preview-results/");
-                    return !CSRF_SAFE_METHODS.contains(request.getMethod()) && !bearerRequest && !previewCollector;
+                    boolean openApiRequest = request.getRequestURI().startsWith("/api/open/v1/");
+                    return !CSRF_SAFE_METHODS.contains(request.getMethod())
+                            && !bearerRequest && !previewCollector && !openApiRequest;
                 })
             )
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -78,6 +80,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/health", "/doc.html", "/webjars/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/api/auth/login", "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/open/v1/**").permitAll()
+                .requestMatchers(HttpMethod.POST,
+                        "/api/open/v1/workspaces/*/flink/jobs/*:start",
+                        "/api/open/v1/workspaces/*/flink/jobs/*:cancel").permitAll()
                 .requestMatchers("/internal/flink/sql-preview-results/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/platform/settings").permitAll()
                 .requestMatchers("/api/**").authenticated()

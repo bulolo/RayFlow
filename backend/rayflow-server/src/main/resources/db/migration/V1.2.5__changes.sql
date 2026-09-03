@@ -1,0 +1,2 @@
+ALTER TABLE rf_open_api_key
+    ADD COLUMN IF NOT EXISTS allow_job_operations BOOLEAN NOT NULL DEFAULT FALSE;

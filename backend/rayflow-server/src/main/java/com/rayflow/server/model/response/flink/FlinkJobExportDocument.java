@@ -2,6 +2,7 @@ package com.rayflow.server.model.response.flink;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -70,6 +71,8 @@ public class FlinkJobExportDocument extends StrictImportNode {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class JobDefinition extends StrictImportNode {
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private Long id;
         @NotBlank(message = "作业名称不能为空")
         @Size(max = 256, message = "作业名称不能超过 256 字符")
         private String jobName;

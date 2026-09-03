@@ -2,6 +2,7 @@ package com.rayflow.server.model.request.flink;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 @Data
@@ -12,4 +13,7 @@ public class FlinkSqlValidateRequest {
 
     @NotBlank(message = "SQL 内容不能为空")
     private String sql;
+
+    @Pattern(regexp = "BATCH|STREAMING", message = "运行模式不合法")
+    private String runtimeMode = "STREAMING";
 }

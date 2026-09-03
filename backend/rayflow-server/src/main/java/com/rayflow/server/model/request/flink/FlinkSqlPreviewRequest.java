@@ -2,6 +2,7 @@ package com.rayflow.server.model.request.flink;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 /**
@@ -26,5 +27,6 @@ public class FlinkSqlPreviewRequest {
     private Integer limit;
 
     /** 草稿运行模式: BATCH / STREAMING */
-    private String runtimeMode = "BATCH";
+    @Pattern(regexp = "BATCH|STREAMING", message = "运行模式不合法")
+    private String runtimeMode = "STREAMING";
 }

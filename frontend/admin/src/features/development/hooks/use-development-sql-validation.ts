@@ -87,6 +87,7 @@ export function useDevelopmentSqlValidation({
         data: {
           clusterId: draft.clusterId,
           sql: draft.content,
+          runtimeMode: draft.runtimeMode ?? 'STREAMING',
         },
       });
       setSqlCheckOutputText(formatSqlCheckOutput(result));

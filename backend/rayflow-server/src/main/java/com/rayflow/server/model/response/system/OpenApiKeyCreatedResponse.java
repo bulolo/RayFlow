@@ -12,5 +12,6 @@ public class OpenApiKeyCreatedResponse {
     private String keyName;
     private String keyPrefix;
     private String apiKey;
+    private boolean allowJobOperations;
     private LocalDateTime createdAt;
 }

@@ -7563,6 +7563,176 @@
         }
       }
     },
+    "/api/open/v1/workspaces/{workspaceSlug}/flink/jobs/{jobId}:start": {
+      "post": {
+        "tags": [
+          "open-flink-job-controller"
+        ],
+        "summary": "启动工作空间中的 Flink 作业",
+        "operationId": "openStartFlinkJob",
+        "parameters": [
+          {
+            "name": "workspaceSlug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlinkJobResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "rayflowOpenApiKey": []
+          }
+        ]
+      }
+    },
+    "/api/open/v1/workspaces/{workspaceSlug}/flink/jobs/{jobId}:cancel": {
+      "post": {
+        "tags": [
+          "open-flink-job-controller"
+        ],
+        "summary": "取消工作空间中的 Flink 作业",
+        "operationId": "openCancelFlinkJob",
+        "parameters": [
+          {
+            "name": "workspaceSlug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "rayflowOpenApiKey": []
+          }
+        ]
+      }
+    },
     "/api/open-api/config/keys": {
       "post": {
         "tags": [
@@ -18889,6 +19059,9 @@
           "keyPrefix": {
             "type": "string"
           },
+          "allowJobOperations": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -20155,310 +20328,6 @@
           }
         }
       },
-      "OpenApiKeyRequest": {
-        "required": [
-          "keyName"
-        ],
-        "type": "object",
-        "properties": {
-          "keyName": {
-            "maxLength": 64,
-            "minLength": 0,
-            "type": "string"
-          }
-        }
-      },
-      "OpenApiKeyCreatedResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "keyName": {
-            "type": "string"
-          },
-          "keyPrefix": {
-            "type": "string"
-          },
-          "apiKey": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "NotificationRecordResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "title": {
-            "type": "string"
-          },
-          "content": {
-            "type": "string"
-          },
-          "channelId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "channelName": {
-            "type": "string"
-          },
-          "channelType": {
-            "type": "string"
-          },
-          "sourceType": {
-            "type": "string"
-          },
-          "sourceId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "sourceName": {
-            "type": "string"
-          },
-          "deliveryStatus": {
-            "type": "string"
-          },
-          "deliveryError": {
-            "type": "string"
-          },
-          "readAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "KafkaTopicRequest": {
-        "required": [
-          "clusterId",
-          "topicName"
-        ],
-        "type": "object",
-        "properties": {
-          "clusterId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "topicName": {
-            "maxLength": 249,
-            "minLength": 0,
-            "type": "string"
-          },
-          "partitions": {
-            "maximum": 4096,
-            "minimum": 1,
-            "type": "integer",
-            "format": "int32"
-          },
-          "replicationFactor": {
-            "maximum": 9,
-            "minimum": 1,
-            "type": "integer",
-            "format": "int32"
-          },
-          "configs": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "FlinkSqlValidateRequest": {
-        "required": [
-          "clusterId",
-          "sql"
-        ],
-        "type": "object",
-        "properties": {
-          "clusterId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "sql": {
-            "type": "string"
-          }
-        }
-      },
-      "FlinkSqlValidateResponse": {
-        "type": "object",
-        "properties": {
-          "valid": {
-            "type": "boolean"
-          },
-          "message": {
-            "type": "string"
-          },
-          "line": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "column": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "statementCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "results": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StatementResult"
-            }
-          }
-        }
-      },
-      "StatementResult": {
-        "type": "object",
-        "properties": {
-          "index": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "type": {
-            "type": "string"
-          },
-          "sql": {
-            "type": "string"
-          },
-          "explain": {
-            "type": "string"
-          },
-          "error": {
-            "type": "string"
-          },
-          "parseTrue": {
-            "type": "boolean"
-          },
-          "explainTrue": {
-            "type": "boolean"
-          },
-          "explainTimeMs": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "FlinkSqlPreviewRequest": {
-        "required": [
-          "clusterId",
-          "sql"
-        ],
-        "type": "object",
-        "properties": {
-          "clusterId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "sql": {
-            "type": "string"
-          },
-          "jobName": {
-            "type": "string"
-          },
-          "dependencyRefs": {
-            "type": "string"
-          },
-          "limit": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "runtimeMode": {
-            "type": "string"
-          }
-        }
-      },
-      "ColumnInfo": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          }
-        }
-      },
-      "FlinkSqlPreviewResponse": {
-        "type": "object",
-        "properties": {
-          "previewType": {
-            "type": "string"
-          },
-          "columns": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ColumnInfo"
-            }
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "object"
-              }
-            }
-          },
-          "changeLog": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "object"
-              }
-            }
-          },
-          "eventCount": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "truncated": {
-            "type": "boolean"
-          },
-          "message": {
-            "type": "string"
-          },
-          "jobId": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          }
-        }
-      },
-      "FlinkRuntimeCheckResponse": {
-        "type": "object",
-        "properties": {
-          "clusterReachable": {
-            "type": "boolean"
-          },
-          "clusterStatus": {
-            "type": "string"
-          },
-          "gatewayStatus": {
-            "type": "string"
-          },
-          "flinkVersion": {
-            "type": "string"
-          },
-          "failureReason": {
-            "type": "string"
-          }
-        }
-      },
       "FlinkJobResponse": {
         "type": "object",
         "properties": {
@@ -20598,6 +20467,321 @@
           }
         }
       },
+      "OpenApiKeyRequest": {
+        "required": [
+          "keyName"
+        ],
+        "type": "object",
+        "properties": {
+          "keyName": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "allowJobOperations": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OpenApiKeyCreatedResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "keyName": {
+            "type": "string"
+          },
+          "keyPrefix": {
+            "type": "string"
+          },
+          "apiKey": {
+            "type": "string"
+          },
+          "allowJobOperations": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "NotificationRecordResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "channelId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "channelName": {
+            "type": "string"
+          },
+          "channelType": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sourceName": {
+            "type": "string"
+          },
+          "deliveryStatus": {
+            "type": "string"
+          },
+          "deliveryError": {
+            "type": "string"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "KafkaTopicRequest": {
+        "required": [
+          "clusterId",
+          "topicName"
+        ],
+        "type": "object",
+        "properties": {
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "topicName": {
+            "maxLength": 249,
+            "minLength": 0,
+            "type": "string"
+          },
+          "partitions": {
+            "maximum": 4096,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "replicationFactor": {
+            "maximum": 9,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "configs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "FlinkSqlValidateRequest": {
+        "required": [
+          "clusterId",
+          "sql"
+        ],
+        "type": "object",
+        "properties": {
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sql": {
+            "type": "string"
+          },
+          "runtimeMode": {
+            "pattern": "BATCH|STREAMING",
+            "type": "string"
+          }
+        }
+      },
+      "FlinkSqlValidateResponse": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "column": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "statementCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementResult"
+            }
+          }
+        }
+      },
+      "StatementResult": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "type": "string"
+          },
+          "sql": {
+            "type": "string"
+          },
+          "explain": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "parseTrue": {
+            "type": "boolean"
+          },
+          "explainTrue": {
+            "type": "boolean"
+          },
+          "explainTimeMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "FlinkSqlPreviewRequest": {
+        "required": [
+          "clusterId",
+          "sql"
+        ],
+        "type": "object",
+        "properties": {
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sql": {
+            "type": "string"
+          },
+          "jobName": {
+            "type": "string"
+          },
+          "dependencyRefs": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "runtimeMode": {
+            "pattern": "BATCH|STREAMING",
+            "type": "string"
+          }
+        }
+      },
+      "ColumnInfo": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "FlinkSqlPreviewResponse": {
+        "type": "object",
+        "properties": {
+          "previewType": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ColumnInfo"
+            }
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object"
+              }
+            }
+          },
+          "changeLog": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object"
+              }
+            }
+          },
+          "eventCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "FlinkRuntimeCheckResponse": {
+        "type": "object",
+        "properties": {
+          "clusterReachable": {
+            "type": "boolean"
+          },
+          "clusterStatus": {
+            "type": "string"
+          },
+          "gatewayStatus": {
+            "type": "string"
+          },
+          "flinkVersion": {
+            "type": "string"
+          },
+          "failureReason": {
+            "type": "string"
+          }
+        }
+      },
       "AlertReference": {
         "required": [
           "name"
@@ -20665,6 +20849,10 @@
         ],
         "type": "object",
         "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
           "jobName": {
             "maxLength": 256,
             "minLength": 0,

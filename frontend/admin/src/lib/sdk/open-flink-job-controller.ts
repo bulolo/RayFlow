@@ -6,27 +6,41 @@
  * OpenAPI spec version: 1.2.5
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
   FlinkJobExportDocument,
+  FlinkJobResponse,
+  OpenCancelFlinkJob200,
+  OpenCancelFlinkJob400,
+  OpenCancelFlinkJob404,
+  OpenCancelFlinkJob405,
+  OpenCancelFlinkJob500,
   OpenListFlinkJobs400,
   OpenListFlinkJobs404,
   OpenListFlinkJobs405,
   OpenListFlinkJobs500,
-  OpenListFlinkJobsParams
+  OpenListFlinkJobsParams,
+  OpenStartFlinkJob400,
+  OpenStartFlinkJob404,
+  OpenStartFlinkJob405,
+  OpenStartFlinkJob500
 } from './sdk.schemas';
 
 import { customFetch } from '../../shared/api/client';
@@ -52,7 +66,151 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getOpenListFlinkJobsUrl = (workspaceSlug: string,
+export const getOpenStartFlinkJobUrl = (workspaceSlug: string,
+    jobId: number,) => {
+
+
+
+
+  return `/api/open/v1/workspaces/${workspaceSlug}/flink/jobs/${jobId}:start`
+}
+
+/**
+ * @summary 启动工作空间中的 Flink 作业
+ */
+export const openStartFlinkJob = async (workspaceSlug: string,
+    jobId: number, options?: RequestInit): Promise<FlinkJobResponse> => {
+
+  return customFetch<FlinkJobResponse>(getOpenStartFlinkJobUrl(workspaceSlug,jobId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getOpenStartFlinkJobMutationOptions = <TError = OpenStartFlinkJob400 | OpenStartFlinkJob404 | OpenStartFlinkJob405 | OpenStartFlinkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openStartFlinkJob>>, TError,{workspaceSlug: string;jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof openStartFlinkJob>>, TError,{workspaceSlug: string;jobId: number}, TContext> => {
+
+const mutationKey = ['openStartFlinkJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openStartFlinkJob>>, {workspaceSlug: string;jobId: number}> = (props) => {
+          const {workspaceSlug,jobId} = props ?? {};
+
+          return  openStartFlinkJob(workspaceSlug,jobId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OpenStartFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof openStartFlinkJob>>>
+
+    export type OpenStartFlinkJobMutationError = OpenStartFlinkJob400 | OpenStartFlinkJob404 | OpenStartFlinkJob405 | OpenStartFlinkJob500
+
+    /**
+ * @summary 启动工作空间中的 Flink 作业
+ */
+export const useOpenStartFlinkJob = <TError = OpenStartFlinkJob400 | OpenStartFlinkJob404 | OpenStartFlinkJob405 | OpenStartFlinkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openStartFlinkJob>>, TError,{workspaceSlug: string;jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof openStartFlinkJob>>,
+        TError,
+        {workspaceSlug: string;jobId: number},
+        TContext
+      > => {
+      return useMutation(getOpenStartFlinkJobMutationOptions(options), queryClient);
+    }
+    export const getOpenCancelFlinkJobUrl = (workspaceSlug: string,
+    jobId: number,) => {
+
+
+
+
+  return `/api/open/v1/workspaces/${workspaceSlug}/flink/jobs/${jobId}:cancel`
+}
+
+/**
+ * @summary 取消工作空间中的 Flink 作业
+ */
+export const openCancelFlinkJob = async (workspaceSlug: string,
+    jobId: number, options?: RequestInit): Promise<OpenCancelFlinkJob200> => {
+
+  return customFetch<OpenCancelFlinkJob200>(getOpenCancelFlinkJobUrl(workspaceSlug,jobId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getOpenCancelFlinkJobMutationOptions = <TError = OpenCancelFlinkJob400 | OpenCancelFlinkJob404 | OpenCancelFlinkJob405 | OpenCancelFlinkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openCancelFlinkJob>>, TError,{workspaceSlug: string;jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof openCancelFlinkJob>>, TError,{workspaceSlug: string;jobId: number}, TContext> => {
+
+const mutationKey = ['openCancelFlinkJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openCancelFlinkJob>>, {workspaceSlug: string;jobId: number}> = (props) => {
+          const {workspaceSlug,jobId} = props ?? {};
+
+          return  openCancelFlinkJob(workspaceSlug,jobId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OpenCancelFlinkJobMutationResult = NonNullable<Awaited<ReturnType<typeof openCancelFlinkJob>>>
+
+    export type OpenCancelFlinkJobMutationError = OpenCancelFlinkJob400 | OpenCancelFlinkJob404 | OpenCancelFlinkJob405 | OpenCancelFlinkJob500
+
+    /**
+ * @summary 取消工作空间中的 Flink 作业
+ */
+export const useOpenCancelFlinkJob = <TError = OpenCancelFlinkJob400 | OpenCancelFlinkJob404 | OpenCancelFlinkJob405 | OpenCancelFlinkJob500,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openCancelFlinkJob>>, TError,{workspaceSlug: string;jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof openCancelFlinkJob>>,
+        TError,
+        {workspaceSlug: string;jobId: number},
+        TContext
+      > => {
+      return useMutation(getOpenCancelFlinkJobMutationOptions(options), queryClient);
+    }
+    export const getOpenListFlinkJobsUrl = (workspaceSlug: string,
     params?: OpenListFlinkJobsParams,) => {
   const normalizedParams = new URLSearchParams();
 

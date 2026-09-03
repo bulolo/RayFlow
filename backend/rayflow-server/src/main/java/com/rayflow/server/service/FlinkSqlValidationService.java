@@ -34,23 +34,6 @@ public class FlinkSqlValidationService {
     private final RayflowFlinkProperties flinkProperties;
     private final RayflowPreviewProperties previewProperties;
 
-    public void ensurePreviewSqlValid(FlinkCluster cluster, List<String> statements) {
-        FlinkSqlValidateResponse validation = validateWithGateway(cluster, statements);
-        if (Boolean.TRUE.equals(validation.getValid())) {
-            return;
-        }
-        String message = validation.getMessage();
-        if (validation.getResults() != null) {
-            for (FlinkSqlValidateResponse.StatementResult result : validation.getResults()) {
-                if (!Boolean.TRUE.equals(result.getParseTrue()) || !Boolean.TRUE.equals(result.getExplainTrue())) {
-                    message = result.getError() == null || result.getError().isBlank() ? message : result.getError();
-                    break;
-                }
-            }
-        }
-        throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "查询预览检查失败: " + (message == null ? "SQL 未通过检查" : message));
-    }
-
     public FlinkSqlValidateResponse validate(FlinkSqlValidateRequest request) {
         FlinkCluster cluster = flinkClusterService.getRequired(request.getClusterId());
         ValidationRuntime validationRuntime = resolveValidationRuntime(cluster);
@@ -59,7 +42,9 @@ public class FlinkSqlValidationService {
         }
         try {
             String renderedSql = variableService.renderSqlForCurrentTenant(request.getSql());
-            FlinkSqlStatementInspector.SqlAnalysis analysis = FlinkSqlStatementInspector.analyze(renderedSql);
+            String runtimeSql = FlinkJobDefinitionPolicy.applySqlRuntimeMode(
+                    renderedSql, request.getRuntimeMode());
+            FlinkSqlStatementInspector.SqlAnalysis analysis = FlinkSqlStatementInspector.analyze(runtimeSql);
             if (analysis.statements().isEmpty()) {
                 return invalid("SQL 内容不能为空", 1, 1, 0);
             }

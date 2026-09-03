@@ -213,7 +213,7 @@ export function useDevelopmentSqlPreview({
           jobName: draft.jobName,
           dependencyRefs: draft.dependencyRefs,
           limit: SQL_PREVIEW_LIMIT,
-          runtimeMode: draft.runtimeMode ?? 'BATCH',
+          runtimeMode: draft.runtimeMode ?? 'STREAMING',
         },
       });
       if (requestGenerationsRef.current.get(requestContext) !== generation) {

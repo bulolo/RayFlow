@@ -125,10 +125,8 @@ public class FlinkJobRuntimeSnapshotBuilder {
         runtime.setUpdatedAt(source.getUpdatedAt());
         runtime.setDeleted(source.getDeleted());
         if ("SQL".equalsIgnoreCase(runtime.getJobType())) {
-            String sqlRuntimeMode = FlinkJobDefinitionPolicy.validateSqlRuntimeModeConsistency(runtime);
-            if (sqlRuntimeMode == null) {
-                runtime.setContent(prependRuntimeMode(runtime.getContent(), runtime.getRuntimeMode()));
-            }
+            runtime.setContent(FlinkJobDefinitionPolicy.applySqlRuntimeMode(
+                    runtime.getContent(), runtime.getRuntimeMode()));
         }
         return runtime;
     }
@@ -213,11 +211,4 @@ public class FlinkJobRuntimeSnapshotBuilder {
         return value.trim().replaceAll("[^A-Za-z0-9._-]", "-");
     }
 
-    private static String prependRuntimeMode(String sql, String runtimeMode) {
-        if (sql == null || sql.isBlank()) {
-            return sql;
-        }
-        String normalizedMode = "BATCH".equalsIgnoreCase(runtimeMode) ? "BATCH" : "STREAMING";
-        return "SET 'execution.runtime-mode' = '" + normalizedMode + "';\n\n" + sql.trim();
-    }
 }
