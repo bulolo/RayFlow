@@ -5,6 +5,7 @@ import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.config.properties.RayflowPaimonProperties;
 import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.model.response.resource.PaimonDatabaseResponse;
+import com.rayflow.server.model.response.resource.PaimonSnapshotLineageResponse;
 import com.rayflow.server.model.response.resource.PaimonTableFileContentResponse;
 import com.rayflow.server.model.response.resource.PaimonTableDefinitionResponse;
 import com.rayflow.server.model.response.resource.PaimonTableFilesResponse;
@@ -44,6 +45,7 @@ public class PaimonCatalogBrowserService {
     private final PaimonCatalogService paimonCatalogService;
     private final PaimonCatalogPreviewService paimonCatalogPreviewService;
     private final PaimonTableFileBrowserService paimonTableFileBrowserService;
+    private final PaimonTableManifestReaderService paimonTableManifestReaderService;
     private final Map<String, CacheEntry<?>> cache = new ConcurrentHashMap<>();
     private final RayflowPaimonProperties paimonProperties;
 
@@ -175,6 +177,10 @@ public class PaimonCatalogBrowserService {
             List<String> columns = List.of(
                     "snapshot_id",
                     "schema_id",
+                    "base_manifest_list",
+                    "delta_manifest_list",
+                    "changelog_manifest_list",
+                    "index_manifest",
                     "commit_user",
                     "commit_identifier",
                     "commit_kind",
@@ -207,6 +213,21 @@ public class PaimonCatalogBrowserService {
                     .rows(List.of())
                     .message("当前 Paimon/Flink 运行时暂不支持通过系统表读取快照，或该表暂无快照。")
                     .build();
+        }
+    }
+
+    public PaimonSnapshotLineageResponse getSnapshotLineage(
+            Long catalogId, String databaseName, String tableName, Long snapshotId) {
+        String normalizedDatabase = requireIdentifier(databaseName, "databaseName");
+        String normalizedTable = requireIdentifier(tableName, "tableName");
+        if (snapshotId == null || snapshotId <= 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "snapshotId 必须大于 0");
+        }
+        try {
+            return paimonTableManifestReaderService.readSnapshotLineage(
+                    catalogId, normalizedDatabase, normalizedTable, snapshotId);
+        } catch (Exception e) {
+            throw paimonApiException("读取 Paimon 快照链路失败", e);
         }
     }
 
@@ -301,6 +322,10 @@ public class PaimonCatalogBrowserService {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("snapshot_id", snapshot.id());
         row.put("schema_id", snapshot.schemaId());
+        row.put("base_manifest_list", snapshot.baseManifestList());
+        row.put("delta_manifest_list", snapshot.deltaManifestList());
+        row.put("changelog_manifest_list", snapshot.changelogManifestList());
+        row.put("index_manifest", snapshot.indexManifest());
         row.put("commit_user", snapshot.commitUser());
         row.put("commit_identifier", snapshot.commitIdentifier());
         row.put("commit_kind", snapshot.commitKind() == null ? null : snapshot.commitKind().name());
@@ -308,9 +333,13 @@ public class PaimonCatalogBrowserService {
         row.put("total_record_count", snapshot.totalRecordCount());
         row.put("delta_record_count", snapshot.deltaRecordCount());
         row.put("changelog_record_count", snapshot.changelogRecordCount());
-        row.put("watermark", snapshot.watermark());
+        row.put("watermark", normalizeWatermark(snapshot.watermark()));
         row.put("next_row_id", snapshot.nextRowId());
         return row;
+    }
+
+    private Long normalizeWatermark(Long watermark) {
+        return watermark == null || watermark <= 0 ? null : watermark;
     }
 
     private BusinessException paimonApiException(String message, Exception e) {

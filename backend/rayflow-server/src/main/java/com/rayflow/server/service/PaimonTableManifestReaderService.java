@@ -3,9 +3,11 @@ package com.rayflow.server.service;
 import com.rayflow.common.exception.BusinessException;
 import com.rayflow.common.result.ResultCode;
 import com.rayflow.server.model.entity.PaimonCatalog;
+import com.rayflow.server.model.response.resource.PaimonSnapshotLineageResponse;
 import com.rayflow.server.model.response.resource.PaimonTableFileContentResponse;
 import lombok.RequiredArgsConstructor;
 import org.apache.hadoop.conf.Configuration;
+import org.apache.paimon.Snapshot;
 import org.apache.paimon.catalog.Catalog;
 import org.apache.paimon.catalog.CatalogContext;
 import org.apache.paimon.catalog.CatalogFactory;
@@ -15,12 +17,15 @@ import org.apache.paimon.index.IndexFileMeta;
 import org.apache.paimon.io.DataFileMeta;
 import org.apache.paimon.manifest.IndexManifestEntry;
 import org.apache.paimon.manifest.ManifestEntry;
+import org.apache.paimon.manifest.ManifestFile;
 import org.apache.paimon.manifest.ManifestFileMeta;
+import org.apache.paimon.manifest.ManifestList;
 import org.apache.paimon.options.Options;
 import org.apache.paimon.table.FileStoreTable;
 import org.apache.paimon.table.Table;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +61,83 @@ public class PaimonTableManifestReaderService {
             return readIndexFileContent(catalogId, databaseName, tableName, path);
         }
         throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "不支持解析当前 Paimon 文件: " + path);
+    }
+
+    public PaimonSnapshotLineageResponse readSnapshotLineage(
+            Long catalogId,
+            String databaseName,
+            String tableName,
+            Long snapshotId) throws Exception {
+        try (Catalog catalog = createPaimonCatalog(catalogId)) {
+            Table table = catalog.getTable(Identifier.create(databaseName, tableName));
+            if (!(table instanceof FileStoreTable fileStoreTable)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "当前 Paimon 表类型暂不支持读取快照链路");
+            }
+
+            var snapshotManager = fileStoreTable.store().snapshotManager();
+            if (!snapshotManager.snapshotExists(snapshotId)) {
+                throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "未找到或已过期的 Paimon 快照: " + snapshotId);
+            }
+            Snapshot snapshot = snapshotManager.snapshot(snapshotId);
+            var manifestList = fileStoreTable.store().manifestListFactory().create();
+            var manifestFile = fileStoreTable.store().manifestFileFactory().create();
+            List<PaimonSnapshotLineageResponse.ManifestListNode> manifestLists = new ArrayList<>();
+            addManifestListNode(manifestLists, manifestList, manifestFile, "DELTA", "增量清单",
+                    snapshot.deltaManifestList(), snapshot.deltaManifestListSize());
+            addManifestListNode(manifestLists, manifestList, manifestFile, "CHANGELOG", "变更清单",
+                    snapshot.changelogManifestList(), snapshot.changelogManifestListSize());
+            int manifestCount = manifestLists.stream().mapToInt(PaimonSnapshotLineageResponse.ManifestListNode::getManifestCount).sum();
+            int dataFileCount = manifestLists.stream().mapToInt(PaimonSnapshotLineageResponse.ManifestListNode::getDataFileCount).sum();
+            return PaimonSnapshotLineageResponse.builder()
+                    .databaseName(databaseName)
+                    .tableName(tableName)
+                    .snapshotId(snapshot.id())
+                    .deltaRecordCount(snapshot.deltaRecordCount())
+                    .changelogRecordCount(snapshot.changelogRecordCount())
+                    .manifestCount(manifestCount)
+                    .dataFileCount(dataFileCount)
+                    .manifestLists(manifestLists)
+                    .build();
+        }
+    }
+
+    private void addManifestListNode(
+            List<PaimonSnapshotLineageResponse.ManifestListNode> target,
+            ManifestList manifestList,
+            ManifestFile manifestFile,
+            String type,
+            String label,
+            String fileName,
+            Long fileSize) throws Exception {
+        if (fileName == null || fileName.isBlank()) {
+            return;
+        }
+        List<PaimonSnapshotLineageResponse.ManifestNode> manifestNodes = new ArrayList<>();
+        int dataFileCount = 0;
+        for (ManifestFileMeta manifest : manifestList.read(fileName)) {
+            List<PaimonSnapshotLineageResponse.DataFileNode> dataFiles = manifestFile.read(
+                            manifest.fileName(), null, null, null, row -> true, entry -> true)
+                    .stream()
+                    .map(this::toDataFileNode)
+                    .toList();
+            dataFileCount += dataFiles.size();
+            manifestNodes.add(PaimonSnapshotLineageResponse.ManifestNode.builder()
+                    .fileName(manifest.fileName())
+                    .fileSize(manifest.fileSize())
+                    .addedFiles(manifest.numAddedFiles())
+                    .deletedFiles(manifest.numDeletedFiles())
+                    .dataFiles(dataFiles)
+                    .build());
+        }
+        target.add(PaimonSnapshotLineageResponse.ManifestListNode.builder()
+                .type(type)
+                .label(label)
+                .fileName(fileName)
+                .fileSize(fileSize)
+                .manifestCount(manifestNodes.size())
+                .dataFileCount(dataFileCount)
+                .manifests(manifestNodes)
+                .build());
     }
 
     private PaimonTableFileContentResponse readManifestListContent(
@@ -345,6 +427,24 @@ public class PaimonTableManifestReaderService {
         row.put("external_path", entry.externalPath());
         row.put("extra_files", entry.extraFiles());
         return row;
+    }
+
+    private PaimonSnapshotLineageResponse.DataFileNode toDataFileNode(ManifestEntry entry) {
+        DataFileMeta file = entry.file();
+        return PaimonSnapshotLineageResponse.DataFileNode.builder()
+                .kind(entry.kind() == null ? null : entry.kind().name())
+                .partition(entry.partition() == null || entry.partition().getFieldCount() == 0 ? "" : entry.partition().toString())
+                .bucket(entry.bucket())
+                .level(entry.level())
+                .fileName(entry.fileName())
+                .fileSize(file == null ? null : file.fileSize())
+                .rowCount(entry.rowCount())
+                .schemaId(file == null ? null : file.schemaId())
+                .minSequenceNumber(file == null ? null : file.minSequenceNumber())
+                .maxSequenceNumber(file == null ? null : file.maxSequenceNumber())
+                .externalPath(entry.externalPath())
+                .extraFiles(entry.extraFiles())
+                .build();
     }
 
     private Map<String, Object> toManifestFileMetaRow(ManifestFileMeta meta) {

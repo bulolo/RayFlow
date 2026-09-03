@@ -1918,6 +1918,50 @@ export interface PaimonTableSnapshotsResponse {
   message?: string;
 }
 
+export interface DataFileNode {
+  kind?: string;
+  partition?: string;
+  bucket?: number;
+  level?: number;
+  fileName?: string;
+  fileSize?: number;
+  rowCount?: number;
+  schemaId?: number;
+  minSequenceNumber?: number;
+  maxSequenceNumber?: number;
+  externalPath?: string;
+  extraFiles?: string[];
+}
+
+export interface ManifestNode {
+  fileName?: string;
+  fileSize?: number;
+  addedFiles?: number;
+  deletedFiles?: number;
+  dataFiles?: DataFileNode[];
+}
+
+export interface ManifestListNode {
+  type?: string;
+  label?: string;
+  fileName?: string;
+  fileSize?: number;
+  manifestCount?: number;
+  dataFileCount?: number;
+  manifests?: ManifestNode[];
+}
+
+export interface PaimonSnapshotLineageResponse {
+  databaseName?: string;
+  tableName?: string;
+  snapshotId?: number;
+  deltaRecordCount?: number;
+  changelogRecordCount?: number;
+  manifestCount?: number;
+  dataFileCount?: number;
+  manifestLists?: ManifestListNode[];
+}
+
 export interface PaimonTableSchemaColumn {
   name?: string;
   type?: string;
@@ -4453,6 +4497,14 @@ export type ListPaimonTableSnapshots404 = { [key: string]: unknown };
 export type ListPaimonTableSnapshots405 = { [key: string]: unknown };
 
 export type ListPaimonTableSnapshots500 = { [key: string]: unknown };
+
+export type GetPaimonSnapshotLineage400 = { [key: string]: unknown };
+
+export type GetPaimonSnapshotLineage404 = { [key: string]: unknown };
+
+export type GetPaimonSnapshotLineage405 = { [key: string]: unknown };
+
+export type GetPaimonSnapshotLineage500 = { [key: string]: unknown };
 
 export type GetPaimonTableSchemaParams = {
 refresh?: boolean;

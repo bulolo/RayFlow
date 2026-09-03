@@ -15159,6 +15159,103 @@
         }
       }
     },
+    "/api/paimon/catalogs/{id}/databases/{databaseName}/tables/{tableName}/snapshots/{snapshotId}/lineage": {
+      "get": {
+        "tags": [
+          "Paimon Management"
+        ],
+        "summary": "浏览 Paimon Snapshot 清单文件链路",
+        "operationId": "getPaimonSnapshotLineage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "databaseName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tableName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "snapshotId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaimonSnapshotLineageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/paimon/catalogs/{id}/databases/{databaseName}/tables/{tableName}/schema": {
       "get": {
         "tags": [
@@ -22312,6 +22409,152 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "DataFileNode": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "partition": {
+            "type": "string"
+          },
+          "bucket": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "level": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rowCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "schemaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "minSequenceNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "maxSequenceNumber": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "externalPath": {
+            "type": "string"
+          },
+          "extraFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ManifestListNode": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "manifestCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dataFileCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "manifests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ManifestNode"
+            }
+          }
+        }
+      },
+      "ManifestNode": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "addedFiles": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deletedFiles": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "dataFiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DataFileNode"
+            }
+          }
+        }
+      },
+      "PaimonSnapshotLineageResponse": {
+        "type": "object",
+        "properties": {
+          "databaseName": {
+            "type": "string"
+          },
+          "tableName": {
+            "type": "string"
+          },
+          "snapshotId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deltaRecordCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "changelogRecordCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "manifestCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dataFileCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "manifestLists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ManifestListNode"
+            }
           }
         }
       },

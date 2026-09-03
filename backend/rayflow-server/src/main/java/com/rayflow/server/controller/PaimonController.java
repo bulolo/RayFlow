@@ -14,6 +14,7 @@ import com.rayflow.server.model.response.resource.PaimonTablePreviewResponse;
 import com.rayflow.server.model.response.resource.PaimonTableResponse;
 import com.rayflow.server.model.response.resource.PaimonTableSchemaResponse;
 import com.rayflow.server.model.response.resource.PaimonTableSnapshotsResponse;
+import com.rayflow.server.model.response.resource.PaimonSnapshotLineageResponse;
 import com.rayflow.server.model.entity.PaimonCatalog;
 import com.rayflow.server.model.vo.PageRequestParams;
 import com.rayflow.server.model.vo.PageResponse;
@@ -175,6 +176,16 @@ public class PaimonController {
             @PathVariable String databaseName,
             @PathVariable String tableName) {
         return R.ok(paimonCatalogBrowserService.listTableSnapshots(id, databaseName, tableName));
+    }
+
+    @Operation(summary = "浏览 Paimon Snapshot 清单文件链路", operationId = "getPaimonSnapshotLineage")
+    @GetMapping("/{id}/databases/{databaseName}/tables/{tableName}/snapshots/{snapshotId}/lineage")
+    public R<PaimonSnapshotLineageResponse> getSnapshotLineage(
+            @PathVariable Long id,
+            @PathVariable String databaseName,
+            @PathVariable String tableName,
+            @PathVariable Long snapshotId) {
+        return R.ok(paimonCatalogBrowserService.getSnapshotLineage(id, databaseName, tableName, snapshotId));
     }
 
     @Operation(summary = "预览 Paimon Table 数据", operationId = "previewPaimonTable")

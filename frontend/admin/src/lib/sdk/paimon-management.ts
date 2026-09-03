@@ -53,6 +53,10 @@ import type {
   GetPaimonCatalog404,
   GetPaimonCatalog405,
   GetPaimonCatalog500,
+  GetPaimonSnapshotLineage400,
+  GetPaimonSnapshotLineage404,
+  GetPaimonSnapshotLineage405,
+  GetPaimonSnapshotLineage500,
   GetPaimonTableDefinition400,
   GetPaimonTableDefinition404,
   GetPaimonTableDefinition405,
@@ -96,6 +100,7 @@ import type {
   PaimonCatalogDetailResponse,
   PaimonCatalogRequest,
   PaimonDatabaseResponse,
+  PaimonSnapshotLineageResponse,
   PaimonTableDefinitionResponse,
   PaimonTableFileContentResponse,
   PaimonTableFilesResponse,
@@ -969,6 +974,130 @@ export function useListPaimonTableSnapshots<TData = Awaited<ReturnType<typeof li
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListPaimonTableSnapshotsQueryOptions(id,databaseName,tableName,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPaimonSnapshotLineageUrl = (id: number,
+    databaseName: string,
+    tableName: string,
+    snapshotId: number,) => {
+
+
+
+
+  return `/api/paimon/catalogs/${id}/databases/${databaseName}/tables/${tableName}/snapshots/${snapshotId}/lineage`
+}
+
+/**
+ * @summary 浏览 Paimon Snapshot 清单文件链路
+ */
+export const getPaimonSnapshotLineage = async (id: number,
+    databaseName: string,
+    tableName: string,
+    snapshotId: number, options?: RequestInit): Promise<PaimonSnapshotLineageResponse> => {
+
+  return customFetch<PaimonSnapshotLineageResponse>(getGetPaimonSnapshotLineageUrl(id,databaseName,tableName,snapshotId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPaimonSnapshotLineageQueryKey = (id: number,
+    databaseName: string,
+    tableName: string,
+    snapshotId: number,) => {
+    return [
+    `/api/paimon/catalogs/${id}/databases/${databaseName}/tables/${tableName}/snapshots/${snapshotId}/lineage`
+    ] as const;
+    }
+
+
+export const getGetPaimonSnapshotLineageQueryOptions = <TData = Awaited<ReturnType<typeof getPaimonSnapshotLineage>>, TError = GetPaimonSnapshotLineage400 | GetPaimonSnapshotLineage404 | GetPaimonSnapshotLineage405 | GetPaimonSnapshotLineage500>(id: number,
+    databaseName: string,
+    tableName: string,
+    snapshotId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPaimonSnapshotLineage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPaimonSnapshotLineageQueryKey(id,databaseName,tableName,snapshotId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPaimonSnapshotLineage>>> = ({ signal }) => getPaimonSnapshotLineage(id,databaseName,tableName,snapshotId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && databaseName !== null && databaseName !== undefined && tableName !== null && tableName !== undefined && snapshotId !== null && snapshotId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPaimonSnapshotLineage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPaimonSnapshotLineageQueryResult = NonNullable<Awaited<ReturnType<typeof getPaimonSnapshotLineage>>>
+export type GetPaimonSnapshotLineageQueryError = GetPaimonSnapshotLineage400 | GetPaimonSnapshotLineage404 | GetPaimonSnapshotLineage405 | GetPaimonSnapshotLineage500
+
+
+export function useGetPaimonSnapshotLineage<TData = Awaited<ReturnType<typeof getPaimonSnapshotLineage>>, TError = GetPaimonSnapshotLineage400 | GetPaimonSnapshotLineage404 | GetPaimonSnapshotLineage405 | GetPaimonSnapshotLineage500>(
+ id: number,
+    databaseName: string,
+    tableName: string,
+    snapshotId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPaimonSnapshotLineage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPaimonSnapshotLineage>>,
+          TError,
+          Awaited<ReturnType<typeof getPaimonSnapshotLineage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPaimonSnapshotLineage<TData = Awaited<ReturnType<typeof getPaimonSnapshotLineage>>, TError = GetPaimonSnapshotLineage400 | GetPaimonSnapshotLineage404 | GetPaimonSnapshotLineage405 | GetPaimonSnapshotLineage500>(
+ id: number,
+    databaseName: string,
+    tableName: string,
+    snapshotId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPaimonSnapshotLineage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPaimonSnapshotLineage>>,
+          TError,
+          Awaited<ReturnType<typeof getPaimonSnapshotLineage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPaimonSnapshotLineage<TData = Awaited<ReturnType<typeof getPaimonSnapshotLineage>>, TError = GetPaimonSnapshotLineage400 | GetPaimonSnapshotLineage404 | GetPaimonSnapshotLineage405 | GetPaimonSnapshotLineage500>(
+ id: number,
+    databaseName: string,
+    tableName: string,
+    snapshotId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPaimonSnapshotLineage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 浏览 Paimon Snapshot 清单文件链路
+ */
+
+export function useGetPaimonSnapshotLineage<TData = Awaited<ReturnType<typeof getPaimonSnapshotLineage>>, TError = GetPaimonSnapshotLineage400 | GetPaimonSnapshotLineage404 | GetPaimonSnapshotLineage405 | GetPaimonSnapshotLineage500>(
+ id: number,
+    databaseName: string,
+    tableName: string,
+    snapshotId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPaimonSnapshotLineage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPaimonSnapshotLineageQueryOptions(id,databaseName,tableName,snapshotId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Tooltip } from '@/components/ui';
 export function SimpleTable({ columns, empty, rows }: { columns: string[]; empty: string; rows: Array<Array<string>> }) {
   if (!rows.length) {
@@ -22,7 +23,15 @@ export function SimpleTable({ columns, empty, rows }: { columns: string[]; empty
   );
 }
 
-export function ObjectTable({ columns, rows }: { columns: string[]; rows: Array<Record<string, unknown>> }) {
+export function ObjectTable({
+  columns,
+  rows,
+  renderCell,
+}: {
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
+  renderCell?: (column: string, value: unknown, row: Record<string, unknown>) => ReactNode;
+}) {
   if (!rows.length) {
     return (
       <div className="rounded-lg border border-dashed border-border bg-zinc-50 px-3 py-8 text-center text-xs font-semibold text-muted-foreground">
@@ -42,11 +51,16 @@ export function ObjectTable({ columns, rows }: { columns: string[]; rows: Array<
         <tbody className="divide-y divide-border-subtle bg-white">
           {rows.map((row, index) => (
             <tr key={index}>
-              {resolvedColumns.map((column) => (
-                <Tooltip key={column} asChild content={formatCell(row[column])}><td className="truncate px-3 py-2 font-medium text-slate-700">
-                  {formatCell(row[column])}
-                </td></Tooltip>
-              ))}
+              {resolvedColumns.map((column) => {
+                const customCell = renderCell?.(column, row[column], row);
+                return customCell === undefined ? (
+                  <Tooltip key={column} asChild content={formatCell(row[column])}><td className="truncate px-3 py-2 font-medium text-slate-700">
+                    {formatCell(row[column])}
+                  </td></Tooltip>
+                ) : (
+                  <td key={column} className="truncate px-3 py-2 font-medium text-slate-700">{customCell}</td>
+                );
+              })}
             </tr>
           ))}
         </tbody>
