@@ -353,7 +353,7 @@ export function DevelopmentModals({
               <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">告警策略</div>
               <div className="flex flex-wrap gap-4 rounded-lg border border-border bg-slate-50/50 p-2.5">
                 {[
-                  { label: '运行失败', value: 'FAILED' },
+                  { label: '运行异常（含自动重启）', value: 'FAILED' },
                   { label: '作业取消', value: 'CANCELED' },
                   { label: '运行完成', value: 'FINISHED' },
                 ].map((item) => (

@@ -28,7 +28,7 @@ type SqlPreviewOutput = {
 };
 
 export function isActiveExecutionStatus(status?: string | null) {
-  return ['CREATED', 'SUBMITTING', 'RUNNING'].includes(status ?? '');
+  return ['CREATED', 'SUBMITTING', 'RUNNING', 'RESTARTING'].includes(status ?? '');
 }
 
 export function formatExecutionTime(value?: string) {
@@ -50,6 +50,7 @@ export function executionStageLabel(row?: FlinkJobExecutionResponse | null) {
   if (row.status === 'FAILED' && !row.flinkJobId) return '提交阶段失败';
   if (row.status === 'FAILED' && row.flinkJobId) return 'Flink 运行失败';
   if (row.status === 'FINISHED') return '执行完成';
+  if (row.status === 'RESTARTING') return 'Flink 自动重启中';
   if (isActiveExecutionStatus(row.status)) return '执行中';
   if (row.status === 'CANCELED') return '已取消';
   return row.status || '-';

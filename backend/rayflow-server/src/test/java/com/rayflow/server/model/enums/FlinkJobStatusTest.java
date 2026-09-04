@@ -9,6 +9,7 @@ class FlinkJobStatusTest {
     @Test
     void shouldNormalizeRuntimeStates() {
         assertThat(FlinkJobStatus.normalizeRuntimeState("RESTARTING")).isEqualTo("RUNNING");
+        assertThat(FlinkJobStatus.isRestartingRuntimeState(" restarting ")).isTrue();
         assertThat(FlinkJobStatus.normalizeRuntimeState("FAILING")).isEqualTo("FAILED");
         assertThat(FlinkJobStatus.normalizeRuntimeState("CANCELLED")).isEqualTo("CANCELED");
     }

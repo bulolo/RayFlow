@@ -153,7 +153,11 @@ public class FlinkJobVersionService {
                 .eq(FlinkJobExecution::getId, job.getCurrentExecutionId())
                 .eq(FlinkJobExecution::getJobId, job.getId())
                 .eq(FlinkJobExecution::getTenantId, job.getTenantId())
-                .in(FlinkJobExecution::getStatus, FlinkExecutionStatus.SUBMITTING.value(), FlinkExecutionStatus.RUNNING.value())
+                .in(
+                        FlinkJobExecution::getStatus,
+                        FlinkExecutionStatus.SUBMITTING.value(),
+                        FlinkExecutionStatus.RUNNING.value(),
+                        FlinkExecutionStatus.RESTARTING.value())
                 .last("LIMIT 1"));
         return execution == null ? null : execution.getVersionId();
     }

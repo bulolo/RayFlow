@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { FlinkJobExecutionResponse } from '@/shared/api';
-import { buildExecutionOutputText, buildSqlPreviewOutputText, executionErrorLabel, executionLogLabel } from '@/features/development/lib/job-executions';
+import {
+  buildExecutionOutputText,
+  buildSqlPreviewOutputText,
+  executionErrorLabel,
+  executionLogLabel,
+  executionStageLabel,
+  isActiveExecutionStatus,
+} from '@/features/development/lib/job-executions';
 
 describe('development job execution errors', () => {
   it('labels failures before a Flink job exists as RayFlow submission errors', () => {
@@ -43,5 +50,11 @@ describe('development job execution errors', () => {
     const row = { status: 'RUNNING', flinkJobId: 'flink-job-1' } as FlinkJobExecutionResponse;
     expect(executionLogLabel(row)).toBe('运行日志');
     expect(buildExecutionOutputText(row)).toContain('==== 运行日志 ====');
+  });
+
+  it('treats automatic restart as an active execution stage', () => {
+    const row = { status: 'RESTARTING', flinkJobId: 'flink-job-1' } as FlinkJobExecutionResponse;
+    expect(isActiveExecutionStatus(row.status)).toBe(true);
+    expect(executionStageLabel(row)).toBe('Flink 自动重启中');
   });
 });

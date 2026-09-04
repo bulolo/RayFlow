@@ -21,6 +21,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 class FlinkJobStatusSyncServiceTest {
@@ -78,5 +79,55 @@ class FlinkJobStatusSyncServiceTest {
                 FlinkJobStatus.FAILED.value(),
                 "Flink 集群中已找不到运行作业: missing-job-id");
         verify(jobMapper).update(any(), any());
+    }
+
+    @Test
+    void alertsOnceWhenFlinkReportsRestartingWithoutChangingJobStatus() {
+        FlinkJobMapper jobMapper = mock(FlinkJobMapper.class);
+        FlinkClusterService clusterService = mock(FlinkClusterService.class);
+        FlinkJobExecutionService executionService = mock(FlinkJobExecutionService.class);
+        FlinkJobAlertService alertService = mock(FlinkJobAlertService.class);
+        RayflowFlinkProperties flinkProperties = new RayflowFlinkProperties(
+                1, null, 3000, 10000, 10000, null, null, null, null, null);
+        FlinkJobStatusSyncService service = spy(new FlinkJobStatusSyncService(
+                jobMapper,
+                clusterService,
+                executionService,
+                mock(K8sOperatorApplicationSubmitter.class),
+                alertService,
+                mock(FlinkJobFailureDiagnosisService.class),
+                flinkProperties));
+        FlinkJob job = new FlinkJob();
+        job.setId(30L);
+        job.setTenantId(2L);
+        job.setClusterId(3L);
+        job.setCurrentExecutionId(1665L);
+        job.setStatus(FlinkJobStatus.RUNNING.value());
+        job.setFlinkJobId("flink-job-1");
+        FlinkJobExecution execution = new FlinkJobExecution();
+        execution.setId(1665L);
+        execution.setJobId(30L);
+        execution.setTenantId(2L);
+        execution.setRuntimeClusterId(3L);
+        execution.setFlinkJobId("flink-job-1");
+        FlinkCluster cluster = new FlinkCluster();
+        cluster.setId(3L);
+        cluster.setAddress("http://flink:8081");
+        when(jobMapper.selectOne(any())).thenReturn(job);
+        when(executionService.getCurrentRuntimeReference(job)).thenReturn(execution);
+        when(executionService.resolveRuntimeClusterId(execution, 3L)).thenReturn(3L);
+        when(clusterService.getRequiredForTenant(3L, 2L)).thenReturn(cluster);
+        when(executionService.markRestartingIfChanged(1665L, "task failure")).thenReturn(true);
+        FlinkRestClient restClient = mock(FlinkRestClient.class);
+        when(restClient.getJobState("flink-job-1")).thenReturn("RESTARTING");
+        when(restClient.getJobExceptionLog("flink-job-1")).thenReturn("task failure");
+        doReturn(restClient).when(service).createRestClient(cluster);
+
+        FlinkJob result = service.syncJobStatusForTenant(job, 2L);
+
+        assertEquals(FlinkJobStatus.RUNNING.value(), result.getStatus());
+        verify(alertService).notifyRestart(job, 1665L, "flink-job-1", "task failure");
+        verify(executionService, never()).syncStatus(any(), any(), any());
+        verify(jobMapper, never()).update(any(), any());
     }
 }

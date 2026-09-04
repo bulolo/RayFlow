@@ -98,6 +98,35 @@ class FlinkJobAlertServiceTest {
     }
 
     @Test
+    void sendsRestartAlertThroughExistingFailedRule() {
+        FlinkJob job = job();
+        job.setAlertChannelId(12L);
+        job.setAlertRule("FAILED");
+
+        service.notifyRestart(job, null, "flink-1", "task failure");
+
+        verify(notificationChannelService).sendAlert(
+                eq(12L),
+                contains("自动重启告警"),
+                contains("错误信息: task failure"),
+                eq("FLINK_JOB"),
+                eq(99L),
+                eq("orders"));
+    }
+
+    @Test
+    void skipsRestartAlertWhenFailedRuleIsDisabled() {
+        FlinkJob job = job();
+        job.setAlertChannelId(12L);
+        job.setAlertRule("FINISHED");
+
+        service.notifyRestart(job, null, "flink-1", "task failure");
+
+        verify(notificationChannelService, never()).sendAlert(
+                any(), contains("自动重启告警"), any(), any(), any(), any());
+    }
+
+    @Test
     void skipsWhenNoJobChannelConfigured() {
         service.notifyStatusChange(job(), "SUBMITTING", "FAILED", null);
 

@@ -161,6 +161,11 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
         syncStatus(executionId, FlinkExecutionStatus.CANCELED.value(), null);
     }
 
+    public boolean markRestartingIfChanged(Long executionId, String errorLog) {
+        return executionId != null
+                && baseMapper.markRestartingIfChanged(executionId, abbreviate(errorLog, 200_000)) == 1;
+    }
+
     public List<FlinkJobExecution> listCleanupCandidates(int limit) {
         LocalDateTime now = LocalDateTime.now();
         return this.list(new LambdaQueryWrapper<FlinkJobExecution>()

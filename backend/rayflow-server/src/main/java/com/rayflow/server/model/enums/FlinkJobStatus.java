@@ -37,6 +37,10 @@ public enum FlinkJobStatus {
         };
     }
 
+    public static boolean isRestartingRuntimeState(String status) {
+        return status != null && "RESTARTING".equalsIgnoreCase(status.trim());
+    }
+
     public static boolean isStartBlocked(String status) {
         return RUNNING.value().equalsIgnoreCase(status)
                 || SUBMITTING.value().equalsIgnoreCase(status);
@@ -49,6 +53,7 @@ public enum FlinkJobStatus {
     public static boolean isActive(String status) {
         return CREATED.value().equalsIgnoreCase(status)
                 || SUBMITTING.value().equalsIgnoreCase(status)
-                || RUNNING.value().equalsIgnoreCase(status);
+                || RUNNING.value().equalsIgnoreCase(status)
+                || "RESTARTING".equalsIgnoreCase(status);
     }
 }

@@ -183,6 +183,9 @@ public class NotificationDeliveryService {
         if (title.contains("运行失败")) {
             return new WecomAlertStyle("warning", "❌", "运行失败");
         }
+        if (title.contains("自动重启")) {
+            return new WecomAlertStyle("warning", "⚠️", "自动重启");
+        }
         if (title.contains("取消")) {
             return new WecomAlertStyle("comment", "⏹", "运行取消");
         }

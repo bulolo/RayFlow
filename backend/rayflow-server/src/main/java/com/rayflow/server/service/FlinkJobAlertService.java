@@ -82,6 +82,40 @@ public class FlinkJobAlertService {
         }
     }
 
+    public void notifyRestart(FlinkJob job, Long executionId, String flinkJobId, String errorLog) {
+        if (job == null) {
+            return;
+        }
+        FlinkJobExecution execution = executionId == null
+                ? resolveCurrentExecution(job)
+                : flinkJobExecutionService.getSummaryById(executionId);
+        FlinkJob alertJob = resolveAlertJob(job, execution);
+        if (alertJob.getAlertChannelId() == null || !rules(alertJob).contains(FlinkJobStatus.FAILED.value())) {
+            return;
+        }
+        String title = "[Flink作业] 自动重启告警";
+        String content = buildContent(
+                alertJob,
+                execution,
+                FlinkJobStatus.RUNNING.value(),
+                "RESTARTING",
+                flinkJobId,
+                errorLog,
+                "Flink 自动恢复");
+        try {
+            notificationChannelService.sendAlert(
+                    alertJob.getAlertChannelId(),
+                    title,
+                    content,
+                    "FLINK_JOB",
+                    job.getId(),
+                    alertJob.getJobName());
+        } catch (Exception e) {
+            log.error("[FlinkJobAlertService] failed to send job restart alert: jobId={}, channelId={}, error={}",
+                    job.getId(), alertJob.getAlertChannelId(), e.getMessage());
+        }
+    }
+
     private FlinkJobExecution resolveCurrentExecution(FlinkJob job) {
         if (job == null || job.getCurrentExecutionId() == null) {
             return null;

@@ -167,7 +167,7 @@ export function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
 }
 
 const ALERT_RULE_LABELS: Record<string, string> = {
-  FAILED: '失败',
+  FAILED: '异常/重启',
   CANCELED: '取消',
   FINISHED: '完成',
 };

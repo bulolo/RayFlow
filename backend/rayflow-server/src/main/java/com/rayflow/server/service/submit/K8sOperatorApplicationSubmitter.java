@@ -82,7 +82,7 @@ public class K8sOperatorApplicationSubmitter {
                     .get();
             if (resource == null) {
                 String error = "FlinkDeployment 已不存在，按人工取消处理: " + deploymentName;
-                return new OperatorStatus("CANCELED", null, error,
+                return new OperatorStatus("CANCELED", false, null, error,
                         operatorStatusSnapshot(deploymentName, null, null, null, error));
             }
             String jobState = stringValue(resource.get("status", "jobStatus", "state"));
@@ -96,6 +96,7 @@ public class K8sOperatorApplicationSubmitter {
             );
             return new OperatorStatus(
                     K8sOperatorJobPolicy.mapStatus(jobState, lifecycleState, jobManagerDeploymentStatus, error),
+                    FlinkJobStatus.isRestartingRuntimeState(jobState),
                     runtimeJobId,
                     error,
                     operatorStatusSnapshot(deploymentName, jobState, lifecycleState, jobManagerDeploymentStatus, error));
@@ -462,7 +463,7 @@ public class K8sOperatorApplicationSubmitter {
         return null;
     }
 
-    public record OperatorStatus(String status, String runtimeJobId, String errorLog, String statusSnapshot) {}
+    public record OperatorStatus(String status, boolean restarting, String runtimeJobId, String errorLog, String statusSnapshot) {}
 
     public record OperatorDeployment(String name, String runtimeJobId, String status, String errorLog, String statusSnapshot) {}
 }

@@ -60,6 +60,7 @@ class NotificationDeliveryServiceTest {
         assertWecomStyle("[任务调度] 工作流运行失败告警", "状态: 失败", "warning", "❌", "运行失败");
         assertWecomStyle("[任务调度] 工作流运行取消通知", "状态: 已取消", "comment", "⏹", "运行取消");
         assertWecomStyle("[任务调度] 工作流触发失败告警", "状态: 失败", "comment", "🚫", "触发失败");
+        assertWecomStyle("[Flink作业] 自动重启告警", "新状态: RESTARTING", "warning", "⚠️", "自动重启");
     }
 
     private void assertWecomStyle(String title, String content, String color, String icon, String label) throws Exception {
