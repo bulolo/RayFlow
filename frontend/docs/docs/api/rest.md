@@ -59,13 +59,18 @@ http://localhost:3000/api
 | `page` | 页码，从 1 开始。 |
 | `size` | 每页数量。 |
 
-## 认证
+## 控制台认证与 CSRF
+
+登录成功后，后端同时返回 Bearer Token，并写入 `HttpOnly` 的 `rf_token` Cookie。Admin 默认使用同源 Cookie；外部程序可以使用 `Authorization: Bearer <token>`。Cookie 模式下的非安全方法需要先请求 `/auth/csrf`，并按响应 Cookie/Token 携带 CSRF Header；Bearer 和开放 API 请求不走 Cookie CSRF 流程。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `POST` | `/auth/login` | 登录并获取 JWT。 |
 | `GET` | `/auth/me` | 获取当前用户资料。 |
+| `POST` | `/auth/password` | 修改当前登录用户密码。 |
 | `POST` | `/auth/logout` | 退出登录。 |
+
+除登录、健康检查、公开平台外观和 `/api/open/v1/**` 外，`/api/**` 默认要求登录。业务资源还会继续校验工作空间、角色、权限矩阵和企业许可证。
 
 ## Flink 作业
 
@@ -79,6 +84,14 @@ http://localhost:3000/api
 | `POST` | `/flink/jobs/{id}:start` | 启动作业。 |
 | `POST` | `/flink/jobs/{id}:cancel` | 取消作业。 |
 | `POST` | `/flink/jobs/{id}:triggerSavepoint` | 触发 Savepoint。 |
+| `POST` | `/flink/jobs/{id}:publish` | 发布作业版本；K8s Application 会进入镜像构建流程。 |
+| `GET` | `/flink/jobs/{id}/versions` | 查询发布版本。 |
+| `POST` | `/flink/jobs/{id}/versions/{versionId}:start` | 从指定发布版本启动。 |
+| `GET` | `/flink/jobs/{id}/executions` | 查询执行历史。 |
+| `GET` | `/flink/jobs/{id}/k8s-diagnostics` | 查询 K8s Application 诊断。 |
+| `POST` | `/flink/jobs:export` | 导出当前工作空间作业。 |
+| `POST` | `/flink/jobs:import/validate` | 校验导入文档。 |
+| `POST` | `/flink/jobs:import` | 导入作业。 |
 | `POST` | `/flink/sql:validate` | SQL 校验。 |
 | `POST` | `/flink/sql:preview` | SQL 查询预览。 |
 
@@ -96,6 +109,8 @@ http://localhost:3000/api
 | `POST` | `/scheduler/workflows/{id}:run` | 手动运行工作流。 |
 | `POST` | `/scheduler/workflows/{id}:validate` | 校验工作流。 |
 | `POST` | `/scheduler/workflows/{id}:publish` | 发布版本。 |
+| `GET` | `/scheduler/workflows/{id}/versions` | 查询发布版本。 |
+| `POST` | `/scheduler/workflows/{id}/versions/{versionId}:rollback` | 将历史快照恢复为当前草稿。 |
 | `GET` | `/scheduler/executions` | 查询执行记录。 |
 | `GET` | `/scheduler/executions/{id}/nodes` | 查询节点执行。 |
 | `GET` | `/scheduler/executions/{id}/logs` | 查询执行日志。 |
@@ -146,6 +161,15 @@ http://localhost:3000/api
 | `POST` | `/flink/jar-resources` | 登记已有 S3 JAR。 |
 | `POST` | `/flink/jar-resources/upload` | 上传 JAR。 |
 
+## Kafka、Fluss 与 Debezium
+
+| 资源 | 主要路径 | 说明 |
+| --- | --- | --- |
+| Kafka | `/kafka/clusters`、`/kafka/brokers`、`/kafka/topics`、`/kafka/consumers` | 集群连接、Broker、Topic、分区配置和 Consumer。 |
+| Fluss | `/fluss/clusters`、`/fluss/topics` | 集群连接、Topic 与统计。 |
+| Debezium | `/debezium/connectors`、`/debezium/jobs` | Kafka Connect 连接、远端 Connector 操作、CDC 检查和部署状态。 |
+| StarRocks 部署作业 | `/starrocks/deployment-jobs` | 管理、检测、部署、删除和同步部署状态。 |
+
 ## 配置中心
 
 | 方法 | 路径 | 说明 |
@@ -157,6 +181,20 @@ http://localhost:3000/api
 | `POST` | `/notification-channels/{id}:test` | 测试通知渠道。 |
 | `GET` | `/model-provider` | 查询模型提供商配置。 |
 | `PUT` | `/model-provider` | 保存模型提供商配置。 |
+
+配置中心还包含 `/image-registry`、`/system/defaults`、`/open-api/config`、`/plugins`、`/users` 等资源。平台超级管理员接口集中在 `/platform/**`，包括工作空间、系统信息、平台外观、内置运行时、SQL 模板、对象存储和插件目录。
+
+## 工作空间开放 API
+
+开放 API 使用独立的 `X-RayFlow-API-Key`，不使用控制台 JWT：
+
+| 方法 | 路径 | 权限 |
+| --- | --- | --- |
+| `GET` | `/open/v1/workspaces/{workspaceSlug}/flink/jobs` | 只读或作业操作密钥；可用 `jobType` 过滤。 |
+| `POST` | `/open/v1/workspaces/{workspaceSlug}/flink/jobs/{jobId}:start` | 作业操作密钥。 |
+| `POST` | `/open/v1/workspaces/{workspaceSlug}/flink/jobs/{jobId}:cancel` | 作业操作密钥。 |
+
+密钥管理和轮换方式见[插件与开放 API](../guide/plugins-open-api)。
 
 ## OpenAPI 与 SDK
 
@@ -178,4 +216,4 @@ SDK 文件位于：
 frontend/admin/src/lib/sdk
 ```
 
-不要手改 SDK，SDK 由 `make gen-sdk` 生成。
+不要手改 SDK，SDK 由 `make gen-sdk` 生成。本文只列常用入口；完整路径、参数和模型以当前发布版本的 OpenAPI JSON 为准。

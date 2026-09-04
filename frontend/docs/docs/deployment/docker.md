@@ -6,6 +6,7 @@ RayFlow 提供开发 Compose 和生产 Compose 两套入口。
 | --- | --- |
 | `docker-compose.dev.yml` | 本地开发环境。默认启动 backend、worker、admin、docs、nginx、postgres、redis、rustfs、flink。 |
 | `deploy/docker-compose.yml` | 生产部署模板。 |
+| `deploy/docker-compose.static.yml` | Docs 与 Website 的独立静态站点部署。 |
 
 ## 开发环境
 
@@ -15,11 +16,11 @@ make dev-up
 
 首次启动前先执行 `make dev-init`，从 `backend/.env.example` 生成并补齐本地配置。
 
-开发 Compose 内置轻量资源上限，9 个服务合计约 `6.6C/12.9G`；生产 Compose
+开发 Compose 内置轻量资源上限，9 个服务合计约 `7.6C/14.9G`；生产 Compose
 使用独立的生产标准。两套固定值分别维护在各自 Compose 文件中。开发容器
 使用固定的 `json-file` 日志轮转：单文件最大 `10m`，保留 `3` 个文件；所有
 开发服务均配置 Docker 健康检查和 `unless-stopped` 重启策略。Backend、Flink、
-PostgreSQL、Redis 等调试端口默认只绑定 `127.0.0.1`；Nginx 是统一访问入口，
+Redis 等调试端口默认只绑定 `127.0.0.1`；PostgreSQL 为便于本地工具连接默认监听 `0.0.0.0:5433`，应避免在不可信网络直接使用。Nginx 是统一访问入口，
 RustFS API 按 K8s 可访问的内网 IP 绑定。
 
 开发环境默认不启动 website，如需官网单独启动：
@@ -136,10 +137,19 @@ RayFlow 删除旧作业版本时会删除镜像 Manifest，但 OCI Registry 是�
 
 ## 生产部署要点
 
-执行 `make prod-init` 会生成 `deploy/.env`，并保留模板或现有配置中的数据库密码、初始化管理员密码、内置 RustFS 凭证、JWT 与加密密钥，不会自动覆盖这些值。该命令还会探测本机默认网卡 IP，将 `RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT` 更新为 `http://<本机IP>:9000`，并把 `RAYFLOW_RUSTFS_API_BIND` 设置为同一 IP，确保外部 Kubernetes Pod 可以连接 RustFS API；可用 `make prod-init AUTO_K8S_S3_ENDPOINT=0` 关闭此行为。初始化后先确认应用镜像仓库：
+执行 `make prod-init` 会生成 `deploy/.env`，并保留模板或现有配置中的数据库密码、初始化管理员密码、内置 RustFS 凭证、JWT 与加密密钥，不会自动覆盖这些值。模板值不是生产安全值，首次启动前必须逐项更换。该命令还会探测本机默认网卡 IP，将 `RAYFLOW_ARTIFACT_S3_K8S_ENDPOINT` 更新为 `http://<本机IP>:9000`，并把 `RAYFLOW_RUSTFS_API_BIND` 设置为同一 IP，确保外部 Kubernetes Pod 可以连接 RustFS API；可用 `make prod-init AUTO_K8S_S3_ENDPOINT=0` 关闭此行为。初始化后至少确认：
+
+`make check-prod-env` 会阻止缺少数据库、JWT、加密或对象存储必需项的配置，并对仍在使用模板弱凭据的项目给出警告。已有数据卷轮换数据库或对象存储密码时，必须同步修改服务端凭据，不能只修改 `.env`。
 
 ```dotenv
 RAYFLOW_IMAGE_REGISTRY=ccr.ccs.tencentyun.com/rayflow
+RAYFLOW_DB_PASSWORD=<strong-random-password>
+RAYFLOW_JWT_SECRET=<random-secret-at-least-32-bytes>
+RAYFLOW_SECRET_ENCRYPTION_KEY=<different-random-encryption-key>
+RAYFLOW_SUPER_ADMIN_PASSWORD=<strong-random-password>
+RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD=<strong-random-password>
+RAYFLOW_ARTIFACT_S3_ACCESS_KEY=<dedicated-access-key>
+RAYFLOW_ARTIFACT_S3_SECRET_KEY=<strong-random-secret-key>
 ```
 
 生产 Compose 的默认镜像 tag 写在 `deploy/docker-compose.yml` 中，并由 `make set-version` 同步更新。通常不需要在 `deploy/.env` 中设置 `RAYFLOW_IMAGE_TAG`；只有需要临时覆盖镜像版本时才手动增加。确认配置并登录镜像仓库后启动：
@@ -151,10 +161,6 @@ make setup-prod
 
 `make setup-prod` 是幂等操作，会初始化 `prod` 生产工作空间及基础资源。生产环境固定包含平台级 `内置`、工作空间级 `standalone` 和 `k8s` 三个运行时。`k8s` 运行时的 Namespace 与 ServiceAccount 均为 `flink`；Standalone 默认 REST 地址为 `http://192.168.103.230:8081`，地址和版本可按需覆盖：
 
-两个 setup 命令均支持 `SETUP_TARGET=dev|prod`。例如，`make setup-prod SETUP_TARGET=dev` 会在开发数据库生成生产工作空间；`make setup-dev SETUP_TARGET=prod` 会在生产数据库生成开发调试数据。后者会污染生产业务数据，仅应在明确需要时执行。未指定目标时，`setup-dev` 默认使用开发环境，`setup-prod` 默认使用生产环境。
-
-两类初始化数据使用独立的作业镜像 Namespace：开发为 `rayflow-dev`，生产为 `rayflow-prod`。即使共用同一个镜像仓库，同名作业的相同版本也不会互相覆盖。共享的 Flink 基础镜像仍可保留在 `rayflow/flink`，无需重复存储。
-
 ```bash
 make setup-prod \
   PROD_FLINK_REST_URL=http://192.168.103.230:8081 \
@@ -164,6 +170,10 @@ make setup-prod \
 
 未显式设置 `PROD_FLINK_SQL_GATEWAY_URL` 时，如果 REST 地址使用标准 `8081`
 端口，`make setup-prod` 会自动使用同一主机的 `8083` 端口。
+
+两个 setup 命令均支持 `SETUP_TARGET=dev|prod`。例如，`make setup-prod SETUP_TARGET=dev` 会在开发数据库生成生产工作空间；`make setup-dev SETUP_TARGET=prod` 会在生产数据库生成开发调试数据。后者会污染生产业务数据，仅应在明确需要时执行。未指定目标时，`setup-dev` 默认使用开发环境，`setup-prod` 默认使用生产环境。
+
+两类初始化数据使用独立的作业镜像 Namespace：开发为 `rayflow-dev`，生产为 `rayflow-prod`。即使共用同一个镜像仓库，同名作业的相同版本也不会互相覆盖。共享的 Flink 基础镜像仍可保留在 `rayflow/flink`，无需重复存储。
 
 运行时的 Flink UI 通过 RayFlow 后端代理打开，浏览器不需要直接访问 Flink 内部地址。如需对接外部数据库或外部 S3/MinIO/RustFS，再修改 `deploy/.env` 中对应地址、账号和 Bucket。Compose 内置 PostgreSQL 默认暴露到宿主机 `0.0.0.0:5432`，便于外部备份任务连接；生产环境应通过防火墙限制来源。
 
@@ -181,6 +191,8 @@ make prod-upgrade
 ```
 
 `make prod-upgrade` 会拉取配置的镜像标签、更新容器、清理孤立服务，并等待所有健康检查通过。数据库结构由后端启动时的 Flyway 自动升级；生产环境默认不要写入开发调试数据，只有明确需要时才执行 `make setup-dev SETUP_TARGET=prod`。
+
+完整的升级前检查、数据库边界、回滚原则和故障排查见[升级、回滚与故障排查](./operations)。
 
 如果生产使用外部 S3/MinIO/RustFS，可以移除 Compose 内置 RustFS 服务，但 Bucket 需要提前创建。
 
@@ -216,5 +228,5 @@ RAYFLOW_LOG_MAX_SIZE=20m
 RAYFLOW_LOG_MAX_FILE=3
 ```
 
-主生产 Compose 的固定资源上限按约 `10C/20G` 宿主机规划：容器 CPU 上限
-合计 `8.5` 核，内存上限约 `15.75G`，其余留给操作系统、Docker 和文件缓存。
+主生产 Compose 的固定资源上限至少按约 `12C/24G` 宿主机规划：当前容器 CPU 上限
+合计约 `10.25` 核，内存上限约 `19.25G`，还需要为操作系统、Docker、文件缓存和构建临时空间留出余量。

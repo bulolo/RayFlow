@@ -23,6 +23,7 @@ make dev-up
 ```
 
 `make dev-up` 会按 runtime manifest 自动补齐本地 Flink/Paimon JAR，无需提前手动下载。
+该命令以前台方式持续输出日志；后续初始化命令请在另一个终端执行。希望后台启动时可以使用 `make dev-rebuild`。
 
 启动完成后访问：
 
@@ -40,13 +41,20 @@ make dev-up
 
 ## 初始化开发数据
 
+首次启动不要求依次执行所有 setup 命令。后端 Bootstrap 会自动准备系统 Artifact、内置运行时、Paimon Catalog、站内通知和学习示例；按实际测试目标选择下面的附加初始化：
+
 ```bash
+# 可选：给 default 工作空间增加 K8s Application 运行时和镜像仓库
 make setup-default
+
+# 可选：写入本地调试运行时、测试连接和迁移验证数据
 make setup-dev
+
+# 高级调试：仅在开发数据库中模拟 prod 工作空间
 make setup-prod SETUP_TARGET=dev
 ```
 
-首次启动会由后端 Bootstrap 自动将 `deploy/docker/flink/custom-lib/rayflow` 中的托管 JAR 上传到 Artifact S3 并注册系统资源，无需维护额外的初始化容器。系统启动后已经具备：
+首次启动会由后端 Bootstrap 自动将 `deploy/docker/flink/custom-lib/rayflow` 中的托管 JAR 上传到 Artifact S3 并注册系统资源，无需维护额外的初始化容器。基础启动完成后已经具备：
 
 - 系统必要 Artifact。
 - Paimon Catalog。
@@ -65,6 +73,8 @@ make setup-prod SETUP_TARGET=dev
 | --- | --- | --- |
 | 超级管理员 | `superadmin@rayflow.cn` | `superadmin123` |
 | 默认租户管理员 | `admin@rayflow.cn` | `admin123` |
+
+这些凭据仅用于本地开发。任何共享、测试或生产环境都必须在首次对外开放前修改，并重新生成 JWT 与配置加密密钥。
 
 ## 更新 Flink/Paimon 运行依赖
 
@@ -113,8 +123,8 @@ deploy/docker/flink/custom-lib/rayflow
 | `make setup-default` | 初始化默认工作空间的 K8s 运行时和镜像仓库。 |
 | `make setup-dev` | 初始化本地开发数据。 |
 | `make gen-sdk` | 从 OpenAPI 生成 Admin TypeScript SDK。 |
-| `make format` | 统一格式化前后端代码。 |
-| `make check-all` | 执行后端、Admin、Website、Docs 和 Git 空白检查。 |
+| `make format` | 自动修复 Admin 与 Website 可格式化的 ESLint 问题。 |
+| `make check-all` | 执行后端、Worker、Admin、Website、Docs、维护脚本和 Git 空白检查。 |
 | `make migration-verify` | 校验 Flyway 迁移规范。 |
 | `make verify-flink-libs` | 校验 Flink/Paimon 运行依赖。 |
 

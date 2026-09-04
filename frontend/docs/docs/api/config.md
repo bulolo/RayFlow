@@ -13,13 +13,11 @@ RayFlow 应用服务通过 `.env` 文件注入环境变量。开发环境后端�
 | `RAYFLOW_DB_PASSWORD` | `rayflow123` | 数据库密码。`make prod-init` 保留模板或现有配置值。 |
 | `RAYFLOW_REDIS_HOST` | `redis` | Redis 主机名。 |
 | `RAYFLOW_REDIS_PORT` | `6379` | Redis 端口。 |
+| `RAYFLOW_REDIS_PASSWORD` | 空 | Redis 密码；使用外部 Redis 且启用认证时配置。 |
 | `SPRING_PROFILES_ACTIVE` | `dev` | Spring Boot Profile。 |
-| `RAYFLOW_ENVIRONMENT` | `development` | Pulse telemetry 环境：`local`、`development`、`staging`、`production` 或 `test`。 |
+| `RAYFLOW_ENVIRONMENT` | `development` | 运行环境标识：`local`、`development`、`staging`、`production` 或 `test`。 |
 | `RAYFLOW_EDITION` | `community` | 运行版本。支持 `community` 和 `enterprise`；非法值会按社区版处理。 |
 | `RAYFLOW_LICENSE_KEY` | 空 | Pulse 签发的 RayFlow license JWT；`enterprise` 模式必填。 |
-| `PULSE_HEARTBEAT_URL` | 按环境内置 | Pulse 加密心跳地址。 |
-| `PULSE_HEARTBEAT_INTERVAL_SECONDS` | `240` | 心跳周期（秒），应低于 Pulse 的迟缓阈值。 |
-| `PULSE_HEARTBEAT_TIMEOUT_SECONDS` | `30` | 单次心跳超时（秒）。 |
 | `RAYFLOW_TIMEZONE` | `Asia/Shanghai` | 业务默认时区，仅用于调度工作流默认时区和测试数据初始化；不影响数据库、JDBC、JVM 默认时区和 JSON 序列化，这些仍固定为 UTC。 |
 | `RAYFLOW_JWT_SECRET` | 无 | JWT 签名密钥。`make prod-init` 保留模板或现有配置值。 |
 | `RAYFLOW_SECRET_ENCRYPTION_KEY` | 无 | 敏感配置加密密钥，必须与 JWT 密钥分离。`make prod-init` 保留模板或现有配置值。 |
@@ -27,9 +25,11 @@ RayFlow 应用服务通过 `.env` 文件注入环境变量。开发环境后端�
 | `RAYFLOW_SUPER_ADMIN_PASSWORD` | `superadmin123` | 平台超级管理员密码。`make prod-init` 保留模板或现有配置值。 |
 | `RAYFLOW_DEFAULT_TENANT_ADMIN_USERNAME` | 空 | default 租户管理员用户名。 |
 | `RAYFLOW_DEFAULT_TENANT_ADMIN_PASSWORD` | `admin123` | default 租户管理员密码。`make prod-init` 保留模板或现有配置值。 |
+| `RAYFLOW_CORS_ALLOWED_ORIGINS` | 本地开发 Origin | 仅浏览器直接跨域访问后端时使用，多个 Origin 以英文逗号分隔；经 Nginx 同源访问通常无需修改。 |
 | `RAYFLOW_SCHEDULER_TRIGGER_FIXED_DELAY_MS` | `30000` | 工作流定时触发器扫描间隔，单位毫秒。仅影响已启用且配置 Cron 的任务调度工作流。 |
 | `RAYFLOW_SCHEDULER_HEARTBEAT_INTERVAL_MS` | `5000` | 排队及运行中工作流的独立心跳刷新间隔，应显著小于失联回收阈值。心跳覆盖执行器排队、Flink 提交、状态等待及节点重试等阶段。 |
 | `RAYFLOW_SCHEDULER_STALE_EXECUTION_TIMEOUT_MS` | `900000` | 运行实例心跳失联后的回收阈值，最小 15 分钟；与节点配置的运行超时相互独立。 |
+| `RAYFLOW_SCHEDULER_INSTANCE_ID` | 容器 `HOSTNAME` | 调度执行器实例标识。多后端实例不得配置成相同固定值。 |
 
 ## Artifact S3
 
@@ -64,6 +64,8 @@ K8s Application 会在运行时的 checkpoint/savepoint 根目录后追加 `<规
 | `RAYFLOW_WORKER_BUILDKIT_MAX_USED_SPACE` | `20gb` | 每次构建结束后执行 BuildKit GC 时保留的最大本地缓存空间。 |
 | `RAYFLOW_IMAGE_BUILD_TIMEOUT_SECONDS` | `900` | 后端等待镜像构建任务完成的最长时间。 |
 | `RAYFLOW_IMAGE_BUILD_PROXY` | 空 | Worker 执行 Docker Buildx 时使用的 HTTP/HTTPS 代理。 |
+| `RAYFLOW_IMAGE_BUILDKIT_IMAGE` | RayFlow 镜像源中的 BuildKit | Worker 启动 Buildx Builder 使用的镜像。内网环境可替换为可信镜像仓库地址。 |
+| `RAYFLOW_WORKER_URL` | `http://worker:8090` | 后端调用 Worker 的内部地址，Compose 已内联配置。 |
 
 ## Flink
 
@@ -85,13 +87,31 @@ K8s Application 会在运行时的 checkpoint/savepoint 根目录后追加 `<规
 | `RAYFLOW_BUILTIN_FLINK_SQL_GATEWAY_URL` | `http://flink-sql-gateway:8083` | 后端访问内置 SQL Gateway 的地址。 |
 | `RAYFLOW_BUILTIN_FLINK_VERSION` | runtime manifest | 内置运行时 Flink 版本，由初始化命令写入。 |
 | `RAYFLOW_BUILTIN_FLINK_IMAGE` | runtime manifest 对应官方镜像 | 内置运行时镜像，由初始化命令写入。 |
+| `RAYFLOW_FLINK_REST_CONNECT_TIMEOUT_MS` | `3000` | Flink REST 建连超时。 |
+| `RAYFLOW_FLINK_REST_READ_TIMEOUT_MS` | `120000` | Flink REST 常规读取超时。 |
+| `RAYFLOW_FLINK_REST_SUBMIT_READ_TIMEOUT_MS` | `300000` | 作业提交读取超时。 |
+| `RAYFLOW_FLINK_SQL_RUNNER_JAR` | 自动定位 | SQL Gateway 执行 SQL 时使用的 Runner JAR；仅在自定义运行时布局无法自动定位时覆盖。 |
+| `RAYFLOW_FLINK_SQL_GATEWAY_DDL_WAIT_TIMEOUT_MS` | `30000` | SQL Gateway DDL 等待上限。 |
+| `RAYFLOW_FLINK_SQL_GATEWAY_DML_WAIT_TIMEOUT_MS` | `60000` | SQL Gateway DML 返回 Job ID 的等待上限。 |
+| `RAYFLOW_FLINK_SQL_GATEWAY_MAINTENANCE_WAIT_TIMEOUT_MS` | `1800000` | SQL Gateway 维护操作等待上限。 |
 | `RAYFLOW_FLINK_WATCHER_INTERVAL_SECONDS` | `5` | K8s Application 与 Flink REST 作业状态同步周期。 |
 | `RAYFLOW_FLINK_K8S_FINISHED_RETENTION_SECONDS` | `300` | K8s Application 正常完成后保留 FlinkDeployment 和诊断现场的秒数。 |
-| `RAYFLOW_FLINK_K8S_FAILED_RETENTION_SECONDS` | `1800` | K8s Application 失败后保留诊断现场的秒数。 |
+| `RAYFLOW_FLINK_K8S_FAILED_RETENTION_SECONDS` | `300` | K8s Application 失败后保留诊断现场的秒数。生产排障需要更长窗口时应显式调大。 |
 | `RAYFLOW_FLINK_K8S_CANCELED_RETENTION_SECONDS` | `60` | K8s Application 取消后保留资源的秒数。 |
+| `RAYFLOW_FLINK_K8S_CLEANUP_INITIAL_DELAY_MS` | `15000` | 后端启动后首次扫描终态清理队列前的延迟。 |
 | `RAYFLOW_FLINK_K8S_CLEANUP_SCAN_INTERVAL_MS` | `10000` | 终态 K8s 资源清理任务的扫描周期；删除失败会自动重试。 |
 
 终态首先写入作业和执行历史，再进入持久化清理队列。清理器通过数据库原子抢占支持多后端实例，并对 Kubernetes API 临时失败执行指数退避重试。`SUSPENDED` 是可恢复暂停状态，不会进入终态清理队列。
+
+## 预览与资源浏览
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `RAYFLOW_PREVIEW_WAIT_TIMEOUT_MS` | `60000` | SQL 调试预览等待结果的最长时间。 |
+| `RAYFLOW_PREVIEW_CALLBACK_BASE_URL` | 空（初始化命令自动探测） | 外部 Standalone TaskManager 回调 RayFlow Preview Collector 的可达地址。 |
+| `RAYFLOW_PAIMON_BROWSER_CACHE_TTL_MS` | `10800000` | Paimon 元数据与文件浏览缓存，默认 3 小时。 |
+| `RAYFLOW_PAIMON_BROWSER_OPERATION_TIMEOUT_MS` | `30000` | 单次 Paimon 浏览操作超时。 |
+| `RAYFLOW_STARROCKS_BROWSER_CACHE_TTL_MS` | `10800000` | StarRocks 元数据浏览缓存，默认 3 小时。 |
 
 ## 模型提供商
 
@@ -101,6 +121,23 @@ K8s Application 会在运行时的 checkpoint/savepoint 根目录后追加 `<规
 - API Key。
 - 模型名。
 
+## Compose 运行参数
+
+以下变量主要控制宿主机端口、镜像和容器运行方式，不是后端业务配置：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `RAYFLOW_IMAGE_TAG` | Compose 当前默认版本 | Backend、Admin、Worker 的统一生产镜像标签。只建议用于临时覆盖；常规版本由 Compose 和 `make set-version` 维护。 |
+| `RAYFLOW_BACKEND_PORT` | `3000` | 开发 Compose 的 Backend 宿主机端口，仅绑定 `127.0.0.1`。 |
+| `RAYFLOW_WORKER_PORT` | `8090` | 开发 Compose 的 Worker 宿主机端口，仅绑定 `127.0.0.1`。 |
+| `RAYFLOW_REDIS_HOST_PORT` | `6379` | 开发 Compose 的 Redis 宿主机端口，仅绑定 `127.0.0.1`。 |
+| `RAYFLOW_RUSTFS_API_PORT` | `9000` | RustFS S3 API 的宿主机端口。 |
+| `RAYFLOW_RUSTFS_CONSOLE_PORT` | `9001` | RustFS Console 的宿主机端口。 |
+| `RAYFLOW_KUBECONFIG_DIR` | `${HOME}/.kube` | 只读挂载到 Backend 的宿主机 Kubeconfig 目录；应限制文件权限。 |
+| `RAYFLOW_BACKEND_JAVA_TOOL_OPTIONS` | `-Xms512m -Xmx1280m ...` | 生产 Backend JVM 内存、Heap Dump 和 OOM 退出参数。调整时同时核对容器内存上限。 |
+| `RAYFLOW_LOG_MAX_SIZE` | `20m` | 生产 Compose 与静态站点单个 Docker 日志文件上限。 |
+| `RAYFLOW_LOG_MAX_FILE` | `3` | 生产 Compose 与静态站点日志轮转保留文件数。 |
+
 ## 前端
 
 | 变量 | 默认值 | 说明 |
@@ -108,7 +145,9 @@ K8s Application 会在运行时的 checkpoint/savepoint 根目录后追加 `<规
 | `CI` | `true` | Admin 容器安装和构建时使用的 CI 标识。 |
 | `NEXT_PUBLIC_API_BASE_URL` | 空 | Admin 请求 API 的基础路径。为空时走同源反向代理，包括 `/api/health`。 |
 | `RAYFLOW_API_PROXY_TARGET` | `http://127.0.0.1:3000` | 仅 Next 服务端使用的同源代理目标。Docker Compose 环境应设为 `http://backend:3000`。 |
-| `RAYFLOW_STATIC_IMAGE_TAG` | `1.0.0` | 静态站点 Compose 使用的 Docs/Website 镜像标签。 |
+| `RAYFLOW_IMAGE_REGISTRY` | RayFlow 默认镜像仓库 | Compose 拉取应用、静态站点和 BuildKit 镜像使用的 Registry Namespace。 |
+| `RAYFLOW_NGINX_PORT` | `8080` | 统一控制台入口的宿主机端口。 |
+| `RAYFLOW_STATIC_IMAGE_TAG` | Compose 当前默认版本 | 静态站点 Compose 使用的 Docs/Website 镜像标签，由 `make set-version` 同步默认值。 |
 | `RAYFLOW_DOCS_PORT` | `8003` | 静态 Docs 站点宿主机端口。 |
 | `RAYFLOW_WEBSITE_PORT` | `8004` | 静态 Website 站点宿主机端口。 |
 | `RAYFLOW_WEBSITE_ADMIN_URL` | `http://localhost:8080` | Website 构建时注入的 Admin 控制台访问地址。 |

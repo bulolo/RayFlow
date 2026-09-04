@@ -1,6 +1,6 @@
 # 技术栈集成
 
-RayFlow 的技术栈围绕 Flink、Paimon、StarRocks、Fluss 展开。
+RayFlow 的技术栈围绕 Flink、Paimon、StarRocks、Fluss、Kafka、Debezium 和 Kubernetes 展开。
 
 <div class="tech-stack-grid">
   <a class="tech-stack-card" href="https://flink.apache.org/" target="_blank">
@@ -22,6 +22,11 @@ RayFlow 的技术栈围绕 Flink、Paimon、StarRocks、Fluss 展开。
     <img src="/tech-logos/fluss-icon.svg" alt="Apache Fluss">
     <strong>Apache Fluss</strong>
     <span>湖流一体方向的实时数据通道与 Topic 资源入口。</span>
+  </a>
+  <a class="tech-stack-card" href="https://kubernetes.io/" target="_blank">
+    <img src="/tech-logos/kubernetes.svg" alt="Kubernetes">
+    <strong>Kubernetes</strong>
+    <span>通过 Flink Kubernetes Operator 运行版本化 Application 作业。</span>
   </a>
 </div>
 
@@ -82,7 +87,17 @@ Fluss 在 RayFlow 中作为湖流一体方向的实时数据通道资源入口�
 - 连接检测。
 - Topic 管理。
 
-后续可继续扩展 Schema、权限、监控和消费链路治理。
+当前不负责 Schema Registry、细粒度 ACL、监控和消费链路治理，这些能力仍由外部 Fluss 配套系统提供。
+
+## Kafka 与 Debezium
+
+Kafka 作为消息与 CDC 运行链路的基础资源，RayFlow 提供集群、Broker、Topic 和 Consumer 浏览管理。Debezium 集成面向 Kafka Connect Connector 及 CDC 部署作业，提供来源检查、部署状态同步和远端 Connector 运维。
+
+平台不会取代 Kafka Connect 自身的高可用和监控系统。Connector 配置、Topic 保留策略、Schema History、ACL 与消费语义仍需由基础设施侧统一治理。
+
+## Flink Kubernetes Operator
+
+K8s Application 作业由 Worker 构建独立 OCI 镜像，再由后端创建和管理 `FlinkDeployment`。RayFlow 负责版本镜像、提交、状态同步、Savepoint、诊断、取消和终态清理；目标集群负责 Operator、Namespace、ServiceAccount、存储和镜像拉取能力。
 
 ## 安全原则
 

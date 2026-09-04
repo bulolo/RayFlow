@@ -1,6 +1,6 @@
 # 资源中心
 
-资源中心是 RayFlow 的连接资源与作业依赖管理入口。它把 Flink Runtime、Paimon Catalog、StarRocks、Fluss 和 JAR 资源统一托管，避免把连接参数、对象存储路径和依赖包散落在作业 SQL 或服务器目录中。
+资源中心是 RayFlow 的连接资源与作业依赖管理入口。它把 Flink Runtime、Paimon Catalog、StarRocks、Fluss、Debezium、Kafka、JAR 和工作空间对象存储统一托管，避免把连接参数、对象存储路径和依赖包散落在作业 SQL 或服务器目录中。
 
 ![资源中心](/screenshots/3.png)
 
@@ -73,7 +73,7 @@ JAR 资源用于管理作业主包和 SQL 作业依赖。
 推荐流程：
 
 1. 上传 JAR 到资源中心。
-2. 后端写入 S3，例如 `s3://rayflow-artifacts/flink-jars/test/my-job-1.0.0.jar`。
+2. 后端写入 S3，例如 `s3://rayflow-artifacts/flink-jars/test/my-job-<version>.jar`。
 3. SQL 作业把它作为依赖 JAR。
 4. JAR 作业把它作为主程序包。
 
@@ -91,9 +91,33 @@ JAR 资源用于管理作业主包和 SQL 作业依赖。
 
 ## Fluss 集群
 
-Fluss 作为实时数据通道资源入口，目前提供集群登记和 Topic 管理基础能力。
+Fluss 作为实时数据通道资源入口，提供集群登记、连接检测、Topic 列表与统计，以及 Topic 的创建、修改和删除。当前边界不包含 Schema Registry、细粒度 ACL 和消费链路监控；这些能力仍由外部 Fluss 配套系统负责。
 
-当前适合作为统一资源台的一部分，后续可继续扩展 Schema、权限、监控和消费链路治理。
+## Debezium CDC
+
+Debezium 资源包含 Connector 连接与 CDC 部署作业两部分：
+
+- 登记 Kafka Connect / Debezium 服务并检测连通性。
+- 查看远端 Connector 与 Task 状态，执行暂停、恢复、重启和删除。
+- 管理 CDC 作业定义、分组和来源表检查。
+- 部署、卸载、重置并同步实际部署状态。
+
+RayFlow 保存的是期望配置和最近同步状态，远端 Kafka Connect 才是 Connector 实际运行状态的权威来源。生产变更前应检查快照模式、Topic 前缀、Schema History、目标表和重复消费风险。
+
+## Kafka 集群
+
+Kafka 页面提供集群连接、Broker、Topic 和 Consumer 基础运维能力：
+
+- 创建并检测 Kafka 集群连接。
+- 查看 Broker 信息。
+- 创建、查看和删除 Topic，检查分区与配置。
+- 查看 Consumer Group 与消费进度。
+
+删除 Topic 属于高风险操作，是否真正删除还取决于 Broker 的 `delete.topic.enable`。生产环境应使用受限账号，并避免把平台连接配置成集群超级用户。
+
+## 工作空间对象存储
+
+工作空间对象存储入口用于浏览当前租户可见的 Artifact 对象，支持预览和下载。平台级 Bucket、上传和清理由超级管理员在平台设置中处理。对象删除前应确认没有被作业版本、JAR 资源或运行时快照引用。
 
 ## 租户隔离
 

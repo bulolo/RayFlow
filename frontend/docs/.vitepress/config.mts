@@ -13,7 +13,7 @@ export default defineConfig({
 
     nav: [
       { text: '首页', link: '/' },
-      { text: '产品指南', link: '/guide/introduction', activeMatch: '/guide/' },
+      { text: '使用指南', link: '/guide/admin-console', activeMatch: '/guide/' },
       { text: '部署运维', link: '/deployment/docker', activeMatch: '/deployment/' },
       { text: 'API', link: '/api/rest', activeMatch: '/api/' },
       { text: '更新日志', link: '/about/changelog' },
@@ -34,12 +34,20 @@ export default defineConfig({
           ],
         },
         {
-          text: '使用指南',
+          text: '控制台导航',
           items: [
-            { text: '控制台总览', link: '/guide/admin-console' },
+            { text: '总览', link: '/guide/admin-console' },
             { text: '开发运维', link: '/guide/flink-submission' },
-            { text: '资源中心', link: '/guide/resource-center' },
             { text: '任务调度', link: '/guide/scheduler' },
+            { text: '资源中心', link: '/guide/resource-center' },
+            { text: '配置中心与平台管理', link: '/guide/configuration' },
+          ],
+        },
+        {
+          text: '扩展与集成',
+          items: [
+            { text: '插件与开放 API', link: '/guide/plugins-open-api' },
+            { text: '外部 Standalone JAR', link: '/guide/flink-standalone-jars' },
             { text: '技术栈集成', link: '/guide/integrations' },
           ],
         },
@@ -50,6 +58,8 @@ export default defineConfig({
           text: '部署',
           items: [
             { text: 'Docker 开发环境', link: '/deployment/docker' },
+            { text: 'Kubernetes Helm', link: '/deployment/helm' },
+            { text: '升级、回滚与排障', link: '/deployment/operations' },
             { text: 'Pulse 许可证', link: '/deployment/pulse-license' },
           ],
         },

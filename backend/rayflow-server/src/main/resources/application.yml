@@ -82,7 +82,6 @@ rayflow:
   license-key: ${RAYFLOW_LICENSE_KEY:}
   environment: ${RAYFLOW_ENVIRONMENT:development}
   pulse:
-    heartbeat-url: ${PULSE_HEARTBEAT_URL:}
     heartbeat-interval-seconds: ${PULSE_HEARTBEAT_INTERVAL_SECONDS:240}
     heartbeat-timeout-seconds: ${PULSE_HEARTBEAT_TIMEOUT_SECONDS:30}
   timezone: ${RAYFLOW_TIMEZONE:UTC}

@@ -23,13 +23,13 @@ features:
   - title: 开发运维闭环
     details: Flink SQL/JAR 作业开发、变量替换、SQL 校验、格式化、预览、提交、状态追踪与 Flink UI 跳转在同一页面完成。
   - title: 资源中心
-    details: 统一管理 Flink 运行时、Paimon Catalog、StarRocks 数据源、Fluss 集群和 Flink JAR 资源。
+    details: 统一管理 Flink、Paimon、StarRocks、Fluss、Kafka、Debezium、Flink JAR 和工作空间对象存储。
   - title: 任务调度
-    details: 以开发运维中的 Flink 作业为原子节点，使用 DAG 串行编排批处理链路，并提供执行记录和日志审计。
+    details: 以 Flink 作业为节点，通过可发布 DAG、Cron、重试、超时和并发策略编排批处理链路。
   - title: 湖仓与数仓浏览
     details: Paimon 支持库表、Schema、表定义、快照、manifest、index 和文件浏览；StarRocks 支持库表、分区、预览和物化视图操作。
-  - title: 多租户管理
-    details: 超级管理员跨租户管理，租户管理员维护组织内用户、资源、配置和权限边界。
+  - title: 多工作空间管理
+    details: 超级管理员治理平台与工作空间，工作空间管理员维护成员、资源、插件、配置和权限边界。
   - title: 工程规范
     details: Flyway 管理数据库迁移，OpenAPI 生成前端 SDK，Makefile 收口启动、检查、格式化、依赖准备和测试数据初始化。
 ---
@@ -163,7 +163,7 @@ make setup-prod
     </div>
     <figcaption>
       <strong>资源中心</strong>
-      <span>集中管理 Flink、Paimon、StarRocks、Fluss 和 JAR 资源。</span>
+      <span>集中管理 Flink、Paimon、StarRocks、Fluss、Kafka、Debezium 和 JAR 资源。</span>
     </figcaption>
   </figure>
   <figure>
@@ -190,7 +190,7 @@ make setup-prod
     </div>
     <figcaption>
       <strong>任务调度</strong>
-      <span>基于 DAG 编排开发运维内的 Flink 作业。</span>
+      <span>基于发布版本、Cron 和 DAG 编排开发运维内的 Flink 作业。</span>
     </figcaption>
   </figure>
   <figure>

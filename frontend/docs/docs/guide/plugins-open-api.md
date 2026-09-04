@@ -1,0 +1,85 @@
+# 插件与开放 API
+
+RayFlow 的扩展能力分为工作空间内置插件和版本化开放 API。两者都由后端实施租户隔离和权限检查。
+
+## 内置插件
+
+平台设置中的“插件市场”展示可用目录，配置中心的“插件”页负责把插件添加到当前工作空间。安装记录按工作空间保存，不会自动影响其他空间。
+
+### 作业差异对比
+
+`job-difference-comparison` 连接另一个 RayFlow 工作空间的开放 API，对比当前作业与来源环境中的 SQL、JAR 和 Flink 配置。
+
+配置步骤：
+
+1. 在来源工作空间启用开放 API，并创建只读密钥。
+2. 在目标工作空间添加“作业差异对比”插件。
+3. 填写来源 RayFlow Base URL、工作空间 Slug 和访问密钥，执行连接测试。
+4. 进入开发运维的运维视图查看差异。
+
+来源接口最多返回 1000 个作业，可按 `jobType` 过滤。对比密钥通常只需要只读权限，不要无必要开启作业操作权限。
+
+### StreamPark 迁移
+
+`streampark-migration` 从 StreamPark 数据库读取作业定义，将作业、依赖和变量迁移到当前工作空间。
+
+建议流程：
+
+1. 使用只读数据库账号配置迁移来源并测试连接。
+2. 加载来源作业列表，先选择少量作业预演。
+3. 检查运行时映射、变量、JAR URI、Paimon Warehouse 和动态参数。
+4. 执行迁移后，在 RayFlow 中逐个校验并发布，不要直接批量启动。
+
+迁移是一次性配置转换，不会在两个系统之间建立持续同步。移除插件不会自动删除已经迁移的 RayFlow 作业。
+
+## 开放 API
+
+配置中心的“开放 API”按工作空间启停。每个工作空间最多创建 20 把密钥，密钥名称不可重复。
+
+密钥创建后只显示一次完整值，格式以 `rfk_` 开头；后端只保存 SHA-256 摘要和可展示前缀，无法再次找回。遗失后应吊销并创建新密钥。
+
+密钥分为：
+
+- 只读：读取当前工作空间的 Flink 作业定义，可用于跨环境比较。
+- 作业操作：在只读基础上允许启动和取消作业。
+
+所有开放接口使用请求头：
+
+```http
+X-RayFlow-API-Key: rfk_xxx
+```
+
+### 读取作业
+
+```bash
+curl -fsS \
+  -H 'X-RayFlow-API-Key: rfk_xxx' \
+  'https://rayflow.example.com/api/open/v1/workspaces/prod/flink/jobs?jobType=SQL'
+```
+
+返回的是带 `kind` 和 `schemaVersion` 的作业导出文档，不是普通分页列表。
+
+### 启动和取消
+
+```bash
+curl -fsS -X POST \
+  -H 'X-RayFlow-API-Key: rfk_xxx' \
+  'https://rayflow.example.com/api/open/v1/workspaces/prod/flink/jobs/123:start'
+
+curl -fsS -X POST \
+  -H 'X-RayFlow-API-Key: rfk_xxx' \
+  'https://rayflow.example.com/api/open/v1/workspaces/prod/flink/jobs/123:cancel'
+```
+
+操作接口要求密钥启用了作业操作权限。工作空间 Slug 必须与密钥所属空间完全一致，否则返回禁止访问。
+
+## 安全与轮换
+
+- 为每个调用方创建独立命名密钥，不要多人共享。
+- 默认创建只读密钥，仅在自动化确实需要时开放作业操作。
+- 密钥只放在 Secret 管理系统或 CI 受保护变量中，不写入 URL、日志和仓库。
+- 轮换时先创建新密钥、更新调用方并验证，再吊销旧密钥。
+- 紧急情况下可关闭整个工作空间开放 API；关闭后所有密钥立即不可用于鉴权。
+- 对外入口必须使用 HTTPS，并在反向代理层增加来源限制、速率限制和访问日志。
+
+完整请求/响应模型以运行中后端的 OpenAPI 文档为准，入口见 [REST API](../api/rest)。

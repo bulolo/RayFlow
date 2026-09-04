@@ -1,6 +1,6 @@
 # 产品简介
 
-RayFlow 是围绕 **Flink 作业从开发、提交、运维到编排** 建设的一体化控制台。它不是单纯的 SQL 编辑器，也不是只做连接登记的资源台，而是把 Flink、Paimon、StarRocks、Fluss 相关的日常操作收口到同一个多租户平台。
+RayFlow 是围绕 **Flink 作业从开发、提交、运维到编排** 建设的一体化控制台。它不是单纯的 SQL 编辑器，也不是只做连接登记的资源台，而是把 Flink、Paimon、StarRocks、Fluss、Kafka 与 Debezium 相关的日常操作收口到同一个多工作空间平台。
 
 ## RayFlow 解决什么问题
 
@@ -41,7 +41,7 @@ RayFlow 的定位是把这些操作收敛为产品化流程：**开发作业、�
 
 ### 资源中心
 
-资源中心统一维护 Flink Runtime、Paimon Catalog、StarRocks 连接、Fluss 集群和 Flink JAR 资源。
+资源中心统一维护 Flink Runtime、Paimon Catalog、StarRocks、Fluss、Kafka、Debezium、Flink JAR 和对象存储资源。
 
 ![资源中心](/screenshots/3.png)
 
@@ -56,11 +56,12 @@ RayFlow 的定位是把这些操作收敛为产品化流程：**开发作业、�
 - Flink SQL/JAR 作业研发、测试、提交和状态跟踪。
 - Paimon Catalog 和 StarRocks 数据源的自助浏览。
 - 多个 Flink 批任务的串行编排和执行审计。
-- 多租户下的资源隔离、用户管理和平台侧组织维护。
+- 多工作空间下的资源隔离、成员管理、插件配置和平台治理。
 - 希望用 OpenAPI SDK 保证前后端接口一致的工程团队。
 
-## 当前边界
+## 当前能力边界
 
-- 定时调度暂不作为第一阶段重点，当前任务调度优先保证手动触发和异步串行执行闭环。
-- K8s Application Runtime 通过 Flink Kubernetes Operator 支持镜像发布、独立执行、状态同步、Savepoint、诊断、取消和资源回收。
-- Paimon 数据预览依赖 Flink SQL Gateway；元数据浏览优先使用 Paimon Java API。
+- 任务调度支持手动运行和 Cron 定时触发，并以发布版本作为稳定执行快照；节点类型仍限定为平台内的 Flink SQL/JAR 作业。
+- K8s Application Runtime 通过 Flink Kubernetes Operator 支持镜像发布、独立执行、状态同步、Savepoint、诊断、取消和终态资源回收。
+- Paimon 数据预览依赖 Flink SQL Gateway；元数据、快照和文件浏览优先使用 Paimon Java API。
+- StreamPark 迁移和跨 RayFlow 环境作业对比以工作空间插件提供，不是全局默认入口。

@@ -17,6 +17,7 @@ rayflow-server
         +-- Paimon Java API   Catalog、库表、Schema、表定义、文件浏览
         +-- StarRocks JDBC    库表浏览、预览、分区和物化视图操作
         +-- Fluss             集群和 Topic 资源管理
+        +-- Kafka/Debezium    Broker、Topic、Consumer 与 CDC Connector 管理
         +-- worker (DinD)     K8s Application 镜像构建，http://worker:8090
 ```
 
@@ -45,8 +46,9 @@ RayFlow 使用 Flyway 管理数据库结构。
 
 规则：
 
-- `V0.0.1__init_schema.sql` 作为初始化 schema。
-- `V0.0.2__changes.sql` 等版本文件承载对应分支的结构变更。
+- `V1.0.0__init_schema.sql` 是已经发布的初始化基线。
+- `V1.0.5__changes.sql` 至 `V1.2.5__changes.sql` 等历史文件组成连续升级链，发布后不得修改、重命名或删除。
+- 只有目标发布分支确实包含结构变化时，才创建与分支同版本的迁移；没有结构变化时不要创建空迁移文件。
 - `scripts/setup-dev.sql` 只维护本地开发数据，不承载 DDL。
 - `make migration-verify` 校验迁移规范。
 
@@ -78,6 +80,8 @@ RayFlow 使用 Flyway 管理数据库结构。
 ```
 
 ## 权限与租户
+
+控制台面向使用者统一称为“工作空间”；后端类名、数据库字段和部分历史运维变量仍保留 `tenant` 命名。两者在当前版本表示同一隔离边界，不需要额外创建一层租户。
 
 - 超级管理员可以跨租户管理组织和平台资源。
 - 租户管理员管理当前组织内用户、资源和配置。

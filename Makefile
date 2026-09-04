@@ -6,8 +6,8 @@
 # ==============================================================================
 
 .PHONY: help \
-	check-dev-env dev-init dev-up dev-down dev-build dev-rebuild dev-restart dev-restart-backend dev-logs dev-logs-backend dev-clean dev-purge \
-	check-prod-env prod-init prod-up prod-upgrade prod-up-build prod-down prod-rebuild prod-restart prod-logs prod-clean \
+	check-dev-env dev-init dev-up dev-down dev-build dev-rebuild dev-restart dev-restart-backend dev-logs dev-logs-backend dev-clean dev-purge dev-standalone-runtime-hint \
+	check-prod-env prod-init prod-up prod-upgrade prod-up-build prod-down prod-rebuild prod-restart prod-logs prod-clean prod-standalone-runtime-hint \
 	prod-static-up prod-static-up-build prod-static-down prod-static-logs \
 	setup-flink-paimon prepare-flink-runtime verify-flink-libs verify-flink-paimon-matrix mirror-flink-base-image \
 	build-backend build-admin build-docs build-website \
@@ -128,7 +128,8 @@ help:
 	@echo "  make check-docs          检查 Docs 文档站构建"
 	@echo "  make check-backend       检查后端编译与迁移规范"
 	@echo "  make check-scripts       检查项目维护脚本"
-	@echo "  make check-all           全量检查 (后端 + Admin + Website + Docs + 脚本 + diff 空白)"
+	@echo "  make check-worker        检查 Worker 格式与测试"
+	@echo "  make check-all           全量检查 (后端 + Worker + Admin + Website + Docs + 脚本 + diff 空白)"
 	@echo ""
 	@echo " 🚀 [本地运行]"
 	@echo "  make run-backend         本地启动后端"
@@ -178,14 +179,7 @@ dev-init:
 	@AUTO_K8S_S3_ENDPOINT="$(AUTO_K8S_S3_ENDPOINT)" AUTO_PREVIEW_CALLBACK_BASE_URL="$(AUTO_PREVIEW_CALLBACK_BASE_URL)" bash scripts/init_compose_env.sh backend/.env dev
 
 check-prod-env:
-	@if [ ! -f "deploy/.env" ]; then \
-		echo "❌ [RayFlow] 未找到 deploy/.env，请先执行: make prod-init"; \
-		exit 1; \
-	fi
-	@if ! grep -Eq '^RAYFLOW_DB_PASSWORD=.+$$' deploy/.env; then \
-		echo "❌ [RayFlow] deploy/.env 缺少 RAYFLOW_DB_PASSWORD，请先执行: make prod-init"; \
-		exit 1; \
-	fi
+	@bash scripts/check_prod_env.sh deploy/.env
 
 prod-init:
 	@echo "🚀 [RayFlow] 正在初始化生产环境配置..."
@@ -292,18 +286,11 @@ dev-purge:
 # ------------------------------------------------------------------------------
 # 生产环境 (Docker Compose)
 # ------------------------------------------------------------------------------
-prod-up: check-prod-env prepare-flink-runtime
-	@echo "🚀 [PROD] 正在启动 RayFlow 生产集群..."
+prod-up prod-upgrade: check-prod-env prepare-flink-runtime
+	@echo "🚀 [PROD] 正在启动或升级 RayFlow 生产集群..."
 	$(PROD_COMPOSE) pull backend admin worker
 	$(PROD_COMPOSE) up -d --remove-orphans --wait
-	@echo "✅ RayFlow 生产集群已启动"
-	@$(MAKE) --no-print-directory prod-standalone-runtime-hint
-
-prod-upgrade: check-prod-env prepare-flink-runtime
-	@echo "⬆️  [PROD] 正在升级 RayFlow 生产集群..."
-	$(PROD_COMPOSE) pull backend admin worker
-	$(PROD_COMPOSE) up -d --remove-orphans --wait
-	@echo "✅ RayFlow 生产集群升级完成，所有服务已通过健康检查"
+	@echo "✅ RayFlow 生产集群已更新，所有服务均通过健康检查"
 	@$(MAKE) --no-print-directory prod-standalone-runtime-hint
 
 prod-up-build: check-prod-env prepare-flink-runtime
@@ -446,6 +433,7 @@ check-worker:
 
 check-scripts:
 	@echo "[Scripts] Running maintenance script tests..."
+	bash -n scripts/*.sh
 	python3 scripts/test_version.py
 
 check-all:

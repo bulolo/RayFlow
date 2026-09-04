@@ -1,6 +1,5 @@
 package com.rayflow.server.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rayflow.server.config.AppVersionProvider;
 import com.rayflow.server.config.properties.RayflowCoreProperties;
 import com.rayflow.server.mapper.FlinkJobMapper;
@@ -25,7 +24,6 @@ import java.util.concurrent.TimeUnit;
 public class PulseTelemetryService {
 
     private static final Instant STARTED_AT = Instant.now();
-
     private final RayflowCoreProperties coreProperties;
     private final EditionService editionService;
     private final PulseAgentClient pulseAgentClient;
@@ -35,14 +33,13 @@ public class PulseTelemetryService {
     private final UserMapper userMapper;
     private final FlinkJobMapper flinkJobMapper;
     private final SchedulerWorkflowMapper schedulerWorkflowMapper;
-    private final ObjectMapper objectMapper;
 
     @Scheduled(
             initialDelay = 10,
             fixedDelayString = "${PULSE_HEARTBEAT_INTERVAL_SECONDS:240}",
             timeUnit = TimeUnit.SECONDS)
     public void sendHeartbeat() {
-        if (!editionService.isLicensed()) {
+        if (!editionService.isEnterprise()) {
             return;
         }
         try {
@@ -50,7 +47,6 @@ public class PulseTelemetryService {
                     "product", "rayflow",
                     "license_key", coreProperties.licenseKey(),
                     "installation_id", installationIdentityService.getInstallationId(),
-                    "endpoint", resolveHeartbeatUrl(),
                     "timeout_seconds", Math.max(1, coreProperties.pulse().heartbeatTimeoutSeconds()),
                     "telemetry", buildTelemetry());
             long timeoutSeconds = Math.max(1, coreProperties.pulse().heartbeatTimeoutSeconds());
@@ -60,8 +56,9 @@ public class PulseTelemetryService {
             if (!"accepted".equals(result.status())) {
                 throw new IllegalStateException("Pulse Agent rejected heartbeat: " + result.error());
             }
+            log.info("Pulse heartbeat accepted: agentVersion={}", result.agentVersion());
         } catch (Exception ex) {
-            log.debug("Pulse heartbeat failed: {}", ex.getMessage());
+            log.warn("Pulse heartbeat failed: error={}", ex.getMessage());
         }
     }
 
@@ -90,20 +87,6 @@ public class PulseTelemetryService {
                 "scheduler_workflows", schedulerWorkflowMapper.selectCount(null)));
         telemetry.put("uptime_seconds", Duration.between(STARTED_AT, Instant.now()).toSeconds());
         return telemetry;
-    }
-
-    private String resolveHeartbeatUrl() {
-        if (coreProperties.pulse() != null && StringUtils.hasText(coreProperties.pulse().heartbeatUrl())) {
-            return coreProperties.pulse().heartbeatUrl();
-        }
-        return defaultHeartbeatUrl(coreProperties.environment());
-    }
-
-    static String defaultHeartbeatUrl(String environment) {
-        if ("production".equals(environment)) {
-            return "https://pulse.szplanner.com/api/rayflow/v1/telemetry/heartbeat";
-        }
-        return "http://host.docker.internal:7080/api/rayflow/v1/telemetry/heartbeat";
     }
 
     private static String hostname() {

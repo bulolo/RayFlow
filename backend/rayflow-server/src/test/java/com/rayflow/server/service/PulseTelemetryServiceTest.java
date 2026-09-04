@@ -1,56 +1,92 @@
 package com.rayflow.server.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rayflow.server.config.AppVersionProvider;
 import com.rayflow.server.config.properties.RayflowCoreProperties;
+import com.rayflow.server.mapper.FlinkJobMapper;
+import com.rayflow.server.mapper.SchedulerWorkflowMapper;
+import com.rayflow.server.mapper.TenantMapper;
+import com.rayflow.server.mapper.UserMapper;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.time.Duration;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PulseTelemetryServiceTest {
 
     @Test
-    void resolvesEnvironmentDefaultHeartbeatUrls() {
-        org.junit.jupiter.api.Assertions.assertEquals(
-                "https://pulse.szplanner.com/api/rayflow/v1/telemetry/heartbeat",
-                PulseTelemetryService.defaultHeartbeatUrl("production"));
-        org.junit.jupiter.api.Assertions.assertEquals(
-                "http://host.docker.internal:7080/api/rayflow/v1/telemetry/heartbeat",
-                PulseTelemetryService.defaultHeartbeatUrl("development"));
-    }
-
-    @Test
-    void submitsTelemetryThroughPulseAgent() throws Exception {
+    void submitsTelemetryForUnlicensedEnterpriseEdition() throws Exception {
         InstallationIdentityService identity = mock(InstallationIdentityService.class);
         when(identity.getInstallationId()).thenReturn("3f1a4be5-8284-4b22-8099-ee2ab067e167");
         RayflowCoreProperties properties = new RayflowCoreProperties(
-                "UTC", "enterprise", "token", "test", new RayflowCoreProperties.Pulse("http://pulse.test/heartbeat", 240, 10));
+                "UTC",
+                "enterprise",
+                "token",
+                "development",
+                new RayflowCoreProperties.Pulse(240, 10));
         EditionService editionService = mock(EditionService.class);
-        when(editionService.isLicensed()).thenReturn(true);
+        when(editionService.isEnterprise()).thenReturn(true);
+        when(editionService.isLicensed()).thenReturn(false);
         PulseAgentClient agent = mock(PulseAgentClient.class);
         when(agent.submitTelemetry(any(), eq(Duration.ofSeconds(10))))
                 .thenReturn(new PulseAgentClient.TelemetryResult("accepted", "", "0.1.0"));
-        com.rayflow.server.config.AppVersionProvider version = mock(com.rayflow.server.config.AppVersionProvider.class);
+        AppVersionProvider version = mock(AppVersionProvider.class);
         when(version.getVersion()).thenReturn("1.0.9");
-        com.rayflow.server.mapper.TenantMapper tenants = mock(com.rayflow.server.mapper.TenantMapper.class);
-        com.rayflow.server.mapper.UserMapper users = mock(com.rayflow.server.mapper.UserMapper.class);
-        com.rayflow.server.mapper.FlinkJobMapper jobs = mock(com.rayflow.server.mapper.FlinkJobMapper.class);
-        com.rayflow.server.mapper.SchedulerWorkflowMapper workflows = mock(com.rayflow.server.mapper.SchedulerWorkflowMapper.class);
+        TenantMapper tenants = mock(TenantMapper.class);
+        UserMapper users = mock(UserMapper.class);
+        FlinkJobMapper jobs = mock(FlinkJobMapper.class);
+        SchedulerWorkflowMapper workflows = mock(SchedulerWorkflowMapper.class);
         when(tenants.selectCount(null)).thenReturn(0L);
         when(users.selectCount(null)).thenReturn(0L);
         when(jobs.selectCount(null)).thenReturn(0L);
         when(workflows.selectCount(null)).thenReturn(0L);
         PulseTelemetryService service = new PulseTelemetryService(
-                properties, editionService, agent, identity, version, tenants, users, jobs, workflows, new ObjectMapper());
+                properties, editionService, agent, identity, version, tenants, users, jobs, workflows);
 
         service.sendHeartbeat();
 
-        verify(agent).submitTelemetry(any(Map.class), eq(Duration.ofSeconds(10)));
+        ArgumentCaptor<Map<String, Object>> request = ArgumentCaptor.forClass(Map.class);
+        verify(agent, atLeastOnce()).submitTelemetry(request.capture(), eq(Duration.ofSeconds(10)));
+        assertFalse(request.getValue().containsKey("endpoint"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> telemetry = (Map<String, Object>) request.getValue().get("telemetry");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> health = (Map<String, Object>) telemetry.get("health");
+        assertFalse((Boolean) health.get("license_valid"));
+    }
+
+    @Test
+    void skipsTelemetryForCommunityEdition() {
+        RayflowCoreProperties properties = new RayflowCoreProperties(
+                "UTC",
+                "community",
+                "",
+                "development",
+                new RayflowCoreProperties.Pulse(240, 10));
+        EditionService editionService = mock(EditionService.class);
+        PulseAgentClient agent = mock(PulseAgentClient.class);
+        PulseTelemetryService service = new PulseTelemetryService(
+                properties,
+                editionService,
+                agent,
+                mock(InstallationIdentityService.class),
+                mock(AppVersionProvider.class),
+                mock(TenantMapper.class),
+                mock(UserMapper.class),
+                mock(FlinkJobMapper.class),
+                mock(SchedulerWorkflowMapper.class));
+
+        service.sendHeartbeat();
+
+        verifyNoInteractions(agent);
     }
 }

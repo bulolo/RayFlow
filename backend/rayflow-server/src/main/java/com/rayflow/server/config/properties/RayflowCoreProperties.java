@@ -10,6 +10,6 @@ public record RayflowCoreProperties(
         String environment,
         Pulse pulse) {
 
-    public record Pulse(String heartbeatUrl, long heartbeatIntervalSeconds, long heartbeatTimeoutSeconds) {
+    public record Pulse(long heartbeatIntervalSeconds, long heartbeatTimeoutSeconds) {
     }
 }

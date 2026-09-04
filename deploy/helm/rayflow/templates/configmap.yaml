@@ -8,9 +8,6 @@ data:
   SPRING_PROFILES_ACTIVE: "prod"
   RAYFLOW_EDITION: {{ .Values.edition | quote }}
   RAYFLOW_ENVIRONMENT: {{ .Values.environment | quote }}
-  PULSE_HEARTBEAT_URL: {{ .Values.pulse.heartbeatUrl | quote }}
-  PULSE_HEARTBEAT_INTERVAL_SECONDS: {{ .Values.pulse.heartbeatIntervalSeconds | quote }}
-  PULSE_HEARTBEAT_TIMEOUT_SECONDS: {{ .Values.pulse.heartbeatTimeoutSeconds | quote }}
   RAYFLOW_TIMEZONE: {{ .Values.global.timezone | quote }}
   RAYFLOW_CORS_ALLOWED_ORIGINS: {{ default "" .Values.backend.env.RAYFLOW_CORS_ALLOWED_ORIGINS | quote }}
   RAYFLOW_DB_HOST: {{ include "rayflow.postgresHost" . | quote }}
@@ -46,9 +43,6 @@ data:
     "SPRING_PROFILES_ACTIVE"
     "RAYFLOW_EDITION"
     "RAYFLOW_ENVIRONMENT"
-    "PULSE_HEARTBEAT_URL"
-    "PULSE_HEARTBEAT_INTERVAL_SECONDS"
-    "PULSE_HEARTBEAT_TIMEOUT_SECONDS"
     "RAYFLOW_TIMEZONE"
     "RAYFLOW_CORS_ALLOWED_ORIGINS"
     "RAYFLOW_DB_HOST"

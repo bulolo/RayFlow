@@ -103,7 +103,7 @@ class EditionServiceTest {
 
     private EditionService service(String edition, String token) {
         RayflowCoreProperties properties = new RayflowCoreProperties(
-                "UTC", edition, token, "test", new RayflowCoreProperties.Pulse("", 240, 30));
+                "UTC", edition, token, "test", new RayflowCoreProperties.Pulse(240, 30));
         return new EditionService(properties, identity, agent);
     }
 }

@@ -11,6 +11,9 @@ if [[ "$PROFILE" != "dev" && "$PROFILE" != "prod" ]]; then
   exit 1
 fi
 
+# .env contains database passwords, signing keys, and object-storage credentials.
+chmod 600 "$ENV_FILE"
+
 manifest_value() {
   local value
   value="$(awk -F= -v key="$1" '$1 == key { print substr($0, length(key) + 2); exit }' "$MANIFEST")"
@@ -67,7 +70,6 @@ flink_version="$(manifest_value flink.version)"
 set_env SPRING_PROFILES_ACTIVE "$PROFILE"
 if [[ "$PROFILE" == "prod" ]]; then
   set_env RAYFLOW_ENVIRONMENT production
-  set_env PULSE_HEARTBEAT_URL https://pulse.szplanner.com/api/rayflow/v1/telemetry/heartbeat
 else
   set_env RAYFLOW_ENVIRONMENT development
   set_env PULSE_HEARTBEAT_URL http://host.docker.internal:7080/api/rayflow/v1/telemetry/heartbeat
@@ -79,7 +81,6 @@ set_env RAYFLOW_FLINK_KAFKA_CONNECTOR_VERSION "$(manifest_value flink-kafka.vers
 set_env RAYFLOW_MYSQL_DRIVER_VERSION "$(manifest_value mysql-driver.version)"
 set_env RAYFLOW_FLINK_HADOOP_SHADED_VERSION "$(manifest_value flink-hadoop-shaded.version)"
 set_env RAYFLOW_BUILTIN_FLINK_VERSION "$flink_version"
-set_env RAYFLOW_IMAGE_BUILDKIT_IMAGE "https://ccr.ccs.tencentyun.com/rayflow/buildkit:buildx-stable-1"
 set_default_runtime_image RAYFLOW_BUILTIN_FLINK_IMAGE "flink:$flink_version"
 set_default_runtime_image RAYFLOW_FLINK_IMAGE "flink:$flink_version"
 

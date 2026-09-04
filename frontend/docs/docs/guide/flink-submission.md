@@ -17,6 +17,18 @@
 /development?view=develop&jobId=123
 ```
 
+## 草稿、发布与运行
+
+作业编辑器保存的是当前草稿。首次保存后状态为未发布；已发布作业再次修改后会标记为存在未发布变更。
+
+- “调试运行草稿”直接使用当前已保存定义，适合 Standalone SQL/JAR 联调，不要求先发布。
+- “发布”生成不可变版本快照；SQL/JAR 定义、告警关联、依赖和运行配置会固化在版本中。Standalone 在每次运行时解析 `${variable}`；K8s SQL 会在发布构建镜像时解析并写入镜像，因此变量变更后需要重新发布。
+- “启动”默认运行最新发布版本。即使编辑器还有未发布修改，也不会把这些修改带入正式运行。
+- 历史版本可以单独启动，也可从已完成的 Savepoint/Checkpoint 恢复；恢复启动不会改写当前草稿。
+- K8s Application 不支持草稿调试，必须先发布并等待作业镜像构建成功。
+
+导入作业只创建新草稿，不携带来源环境的发布版本、镜像、运行状态、Savepoint、执行记录或日志；在目标环境检查运行时和依赖后重新发布。
+
 ## SQL 作业
 
 SQL 作业支持：
@@ -40,9 +52,9 @@ JAR 作业推荐使用资源中心上传的 JAR 资源。
 
 1. 在资源中心上传 JAR。
 2. 在作业配置里选择 JAR 资源。
-3. 配置 Main Class、programArgs、并行度和 Savepoint。
-4. 点击提交或运行。
-5. RayFlow 下载 S3 JAR、上传到 Flink JobManager 并调用 `/jars/:jarid/run`。
+3. 配置 Main Class、programArgs、并行度和可选 Savepoint。
+4. 保存后调试草稿，或发布版本后正式启动。
+5. Standalone 模式下，RayFlow 下载 S3 JAR、上传到 Flink JobManager 并调用 `/jars/:jarid/run`。
 
 ## SQL REST Runner
 
@@ -69,6 +81,15 @@ SQL Gateway 模式适合使用 Flink 官方 SQL Gateway 会话能力：
 
 Paimon 数据预览也依赖 SQL Gateway。
 
+## Kubernetes Application
+
+K8s Application 的发布与运行是两步流程：
+
+1. 发布版本时，Worker 从对象存储下载并校验 JAR，把版本快照对应的依赖写入独立 OCI 镜像并推送到工作空间镜像仓库。
+2. 镜像发布成功后，正式启动会创建 `FlinkDeployment`；后端持续同步 Operator 状态、Job ID、Pod 诊断和终态。
+
+镜像构建失败时先查看版本卡片中的构建日志，并检查 Worker、Registry 凭据和对象存储。作业提交后可触发 Savepoint、取消或恢复关联；目标集群仍需预先具备 Operator、Namespace、ServiceAccount、RBAC、存储和镜像拉取能力。
+
 ## 运行状态
 
 运维视图展示作业运行状态、Flink Job ID、最近启动时间和操作入口。
@@ -82,7 +103,7 @@ Paimon 数据预览也依赖 SQL Gateway。
 如果 Flink 提交失败或任务运行失败：
 
 - 开发运维页面会展示提交错误。
-- 后端会记录运行状态和错误信息。
+- 后端会为草稿调试、正式版本和历史版本分别记录执行状态、阶段和错误信息。
 - 任务调度中，节点失败会使工作流进入失败或按重试策略重试。
 - 对象存储、Paimon、依赖 JAR 等运行时错误应通过 Flink 日志定位。
 

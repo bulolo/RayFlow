@@ -553,7 +553,7 @@ RayFlow/
 
 ## 文档快速导航
 
-- [Pulse 许可证接入](./frontend/docs/docs/deployment/pulse-license.md) - 企业版密钥、安装绑定与加密心跳配置。
+- [Pulse 许可证接入](./frontend/docs/docs/deployment/pulse-license.md) - 企业版密钥与安装绑定配置。
 - [架构说明](./docs/architecture.md) - 后端、前端、资源中心和部署拓扑说明。
 - [REST API 说明](./docs/api.md) - API 设计、响应结构和认证约定。
 - [数据库迁移规范](./docs/database-migrations.md) - Flyway migration 命名、边界和校验规则。
