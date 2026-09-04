@@ -81,8 +81,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/login", "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/open/v1/**").permitAll()
                 .requestMatchers(HttpMethod.POST,
-                        "/api/open/v1/workspaces/*/flink/jobs/*:start",
-                        "/api/open/v1/workspaces/*/flink/jobs/*:cancel").permitAll()
+                        "/api/open/v1/flink/jobs/*:start",
+                        "/api/open/v1/flink/jobs/*:cancel").permitAll()
                 .requestMatchers("/internal/flink/sql-preview-results/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/platform/settings").permitAll()
                 .requestMatchers("/api/**").authenticated()

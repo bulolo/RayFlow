@@ -190,9 +190,10 @@ http://localhost:3000/api
 
 | 方法 | 路径 | 权限 |
 | --- | --- | --- |
-| `GET` | `/open/v1/workspaces/{workspaceSlug}/flink/jobs` | 只读或作业操作密钥；可用 `jobType` 过滤。 |
-| `POST` | `/open/v1/workspaces/{workspaceSlug}/flink/jobs/{jobId}:start` | 作业操作密钥。 |
-| `POST` | `/open/v1/workspaces/{workspaceSlug}/flink/jobs/{jobId}:cancel` | 作业操作密钥。 |
+| `GET` | `/open/v1/workspace` | 只读或作业操作密钥；返回密钥所属工作空间。 |
+| `GET` | `/open/v1/flink/jobs` | 只读或作业操作密钥；可用 `jobType` 过滤。 |
+| `POST` | `/open/v1/flink/jobs/{jobId}:start` | 作业操作密钥。 |
+| `POST` | `/open/v1/flink/jobs/{jobId}:cancel` | 作业操作密钥。 |
 
 密钥管理和轮换方式见[插件与开放 API](../guide/plugins-open-api)。
 

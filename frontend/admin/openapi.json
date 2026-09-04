@@ -7563,7 +7563,7 @@
         }
       }
     },
-    "/api/open/v1/workspaces/{workspaceSlug}/flink/jobs/{jobId}:start": {
+    "/api/open/v1/flink/jobs/{jobId}:start": {
       "post": {
         "tags": [
           "open-flink-job-controller"
@@ -7571,14 +7571,6 @@
         "summary": "启动工作空间中的 Flink 作业",
         "operationId": "openStartFlinkJob",
         "parameters": [
-          {
-            "name": "workspaceSlug",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "jobId",
             "in": "path",
@@ -7648,7 +7640,7 @@
         ]
       }
     },
-    "/api/open/v1/workspaces/{workspaceSlug}/flink/jobs/{jobId}:cancel": {
+    "/api/open/v1/flink/jobs/{jobId}:cancel": {
       "post": {
         "tags": [
           "open-flink-job-controller"
@@ -7656,14 +7648,6 @@
         "summary": "取消工作空间中的 Flink 作业",
         "operationId": "openCancelFlinkJob",
         "parameters": [
-          {
-            "name": "workspaceSlug",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "jobId",
             "in": "path",
@@ -15769,22 +15753,80 @@
         }
       }
     },
-    "/api/open/v1/workspaces/{workspaceSlug}/flink/jobs": {
+    "/api/open/v1/workspace": {
       "get": {
         "tags": [
           "open-flink-job-controller"
         ],
-        "summary": "读取工作空间当前 Flink 作业定义",
-        "operationId": "openListFlinkJobs",
-        "parameters": [
-          {
-            "name": "workspaceSlug",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
+        "summary": "读取访问密钥所属工作空间",
+        "operationId": "openGetWorkspace",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
             }
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method Not Allowed",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenApiWorkspaceResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "rayflowOpenApiKey": []
+          }
+        ]
+      }
+    },
+    "/api/open/v1/flink/jobs": {
+      "get": {
+        "tags": [
+          "open-flink-job-controller"
+        ],
+        "summary": "读取访问密钥所属工作空间的 Flink 作业定义",
+        "operationId": "openListFlinkJobs",
+        "parameters": [
           {
             "name": "jobType",
             "in": "query",
@@ -19814,8 +19856,7 @@
       "FlinkJobComparisonSourceRequest": {
         "required": [
           "baseUrl",
-          "sourceName",
-          "workspaceSlug"
+          "sourceName"
         ],
         "type": "object",
         "properties": {
@@ -19826,11 +19867,6 @@
           },
           "baseUrl": {
             "maxLength": 512,
-            "minLength": 0,
-            "type": "string"
-          },
-          "workspaceSlug": {
-            "maxLength": 64,
             "minLength": 0,
             "type": "string"
           },
@@ -19852,6 +19888,9 @@
             "type": "string"
           },
           "baseUrl": {
+            "type": "string"
+          },
+          "workspaceName": {
             "type": "string"
           },
           "workspaceSlug": {
@@ -22806,6 +22845,17 @@
             }
           },
           "createTableSql": {
+            "type": "string"
+          }
+        }
+      },
+      "OpenApiWorkspaceResponse": {
+        "type": "object",
+        "properties": {
+          "workspaceName": {
+            "type": "string"
+          },
+          "workspaceSlug": {
             "type": "string"
           }
         }

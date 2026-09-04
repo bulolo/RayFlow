@@ -9,6 +9,7 @@ import {
   saveFlinkJobComparisonSource,
   testFlinkJobComparisonSource,
   type FlinkJobComparisonSourceRequest,
+  type FlinkJobComparisonSourceResponse,
 } from '@/shared/api';
 import { Button, ConfirmModal, Field, Modal } from '@/components/ui';
 import { getErrorMessage } from '@/lib/error-message';
@@ -16,7 +17,6 @@ import { getErrorMessage } from '@/lib/error-message';
 const EMPTY_SOURCE: FlinkJobComparisonSourceRequest = {
   sourceName: '生产环境',
   baseUrl: '',
-  workspaceSlug: '',
   apiKey: '',
 };
 
@@ -30,6 +30,7 @@ export function JobDifferenceComparisonConfigModal({
   workspaceKey?: string | null;
 }) {
   const [source, setSource] = useState<FlinkJobComparisonSourceRequest>(EMPTY_SOURCE);
+  const [resolvedWorkspace, setResolvedWorkspace] = useState<Pick<FlinkJobComparisonSourceResponse, 'workspaceName' | 'workspaceSlug'> | null>(null);
   const [configured, setConfigured] = useState(false);
   const [busy, setBusy] = useState<'load' | 'save' | 'clear' | null>(null);
   const [clearConfirmationOpen, setClearConfirmationOpen] = useState(false);
@@ -40,6 +41,7 @@ export function JobDifferenceComparisonConfigModal({
     const timer = window.setTimeout(async () => {
       setBusy('load');
       setSource(EMPTY_SOURCE);
+      setResolvedWorkspace(null);
       setConfigured(false);
       setClearConfirmationOpen(false);
       try {
@@ -49,9 +51,9 @@ export function JobDifferenceComparisonConfigModal({
           setSource({
             sourceName: value.sourceName ?? '生产环境',
             baseUrl: value.baseUrl ?? '',
-            workspaceSlug: value.workspaceSlug ?? '',
             apiKey: '',
           });
+          setResolvedWorkspace({ workspaceName: value.workspaceName, workspaceSlug: value.workspaceSlug });
           setConfigured(true);
         }
       } catch (error) {
@@ -70,12 +72,13 @@ export function JobDifferenceComparisonConfigModal({
     setBusy('save');
     let saved = false;
     try {
-      await saveFlinkJobComparisonSource(source);
+      const value = await saveFlinkJobComparisonSource(source);
       saved = true;
       setConfigured(true);
+      setResolvedWorkspace({ workspaceName: value.workspaceName, workspaceSlug: value.workspaceSlug });
       setSource((current) => ({ ...current, apiKey: '' }));
       await testFlinkJobComparisonSource();
-      toast.success('来源配置已保存，连接测试成功');
+      toast.success(`来源配置已保存，已识别工作空间“${value.workspaceName || value.workspaceSlug || '-'}”`);
     } catch (error) {
       toast.error(getErrorMessage(error, saved ? '配置已保存，但连接测试失败' : '保存来源配置失败'));
     } finally {
@@ -88,6 +91,7 @@ export function JobDifferenceComparisonConfigModal({
     try {
       await deleteFlinkJobComparisonSource();
       setSource(EMPTY_SOURCE);
+      setResolvedWorkspace(null);
       setConfigured(false);
       setClearConfirmationOpen(false);
       toast.success('已清空差异对比来源配置');
@@ -101,7 +105,6 @@ export function JobDifferenceComparisonConfigModal({
   const savingDisabled = Boolean(busy)
     || !source.sourceName.trim()
     || !source.baseUrl.trim()
-    || !source.workspaceSlug.trim()
     || (!configured && !source.apiKey?.trim());
 
   return <>
@@ -130,7 +133,13 @@ export function JobDifferenceComparisonConfigModal({
         <div className="grid gap-3 md:grid-cols-2">
           <Field label="来源名称" required value={source.sourceName} placeholder="例如：生产" onChange={(event) => setSource({ ...source, sourceName: event.target.value })} />
           <Field label="来源服务地址" required value={source.baseUrl} placeholder="https://rayflow.example.com" onChange={(event) => setSource({ ...source, baseUrl: event.target.value })} />
-          <Field label="工作空间标识" required value={source.workspaceSlug} placeholder="例如：prod" onChange={(event) => setSource({ ...source, workspaceSlug: event.target.value })} />
+          <Field
+            label="工作空间"
+            readOnly
+            value={resolvedWorkspace ? `${resolvedWorkspace.workspaceName || '-'}（${resolvedWorkspace.workspaceSlug || '-'}）` : ''}
+            placeholder="保存时根据访问密钥自动识别"
+            hint="由来源服务根据访问密钥识别，不能手动修改。"
+          />
           <Field label="访问密钥" required={!configured} type="password" autoComplete="new-password" value={source.apiKey ?? ''} placeholder={configured ? '留空表示不修改' : '请输入来源工作空间访问密钥'} onChange={(event) => setSource({ ...source, apiKey: event.target.value })} />
         </div>
         <div className="mt-4 flex flex-wrap justify-end gap-2">

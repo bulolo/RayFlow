@@ -328,7 +328,7 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
               <div>
                 <div className="text-sm font-bold text-slate-900">{source ? `${source.sourceName || '来源环境'} · ${comparison ? '连接正常' : '已配置'}` : '尚未配置来源'}</div>
                 <div className="mt-1 text-xs text-slate-500">
-                  {source ? `${source.baseUrl} · 工作空间 ${source.workspaceSlug} · 刷新时实时读取` : '请先在配置中心的插件配置中设置来源开放接口。'}
+                  {source ? `${source.baseUrl} · 工作空间 ${source.workspaceName || source.workspaceSlug || '-'}${source.workspaceName && source.workspaceSlug ? `（${source.workspaceSlug}）` : ''} · 刷新时实时读取` : '请先在配置中心的插件配置中设置来源开放接口。'}
                 </div>
               </div>
               <div className="flex gap-2">
@@ -395,7 +395,7 @@ export function ProductionComparisonModal({ open, onOpenChange }: { open: boolea
             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
               <Unplug className="h-10 w-10 text-slate-300" />
               <div className="mt-3 text-sm font-bold text-slate-800">{source ? '来源接口暂不可用' : '尚未配置来源接口'}</div>
-              <p className="mt-2 max-w-md text-xs leading-5 text-slate-500">{source ? '请检查来源服务、工作空间开放 API 状态和访问密钥，或前往插件配置修改来源。' : canManagePlugin ? '请先在配置中心的插件配置中设置来源服务地址、工作空间标识和开放 API 密钥。' : '当前工作空间尚未配置来源接口，请联系工作空间管理员完成插件配置。'}</p>
+              <p className="mt-2 max-w-md text-xs leading-5 text-slate-500">{source ? '请检查来源服务、工作空间开放 API 状态和访问密钥，或前往插件配置修改来源。' : canManagePlugin ? '请先在配置中心的插件配置中设置来源服务地址和开放 API 密钥；工作空间会自动识别。' : '当前工作空间尚未配置来源接口，请联系工作空间管理员完成插件配置。'}</p>
               <Button asChild className="mt-4" size="sm" variant="secondary"><Link href={pluginConfigHref}><Settings2 className="h-4 w-4" />{canManagePlugin ? (source ? '修改插件配置' : '去配置插件') : '查看插件'}</Link></Button>
             </div>
           )}

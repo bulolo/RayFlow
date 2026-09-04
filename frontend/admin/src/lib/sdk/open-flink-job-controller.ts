@@ -27,11 +27,16 @@ import type {
 import type {
   FlinkJobExportDocument,
   FlinkJobResponse,
+  OpenApiWorkspaceResponse,
   OpenCancelFlinkJob200,
   OpenCancelFlinkJob400,
   OpenCancelFlinkJob404,
   OpenCancelFlinkJob405,
   OpenCancelFlinkJob500,
+  OpenGetWorkspace400,
+  OpenGetWorkspace404,
+  OpenGetWorkspace405,
+  OpenGetWorkspace500,
   OpenListFlinkJobs400,
   OpenListFlinkJobs404,
   OpenListFlinkJobs405,
@@ -66,22 +71,20 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getOpenStartFlinkJobUrl = (workspaceSlug: string,
-    jobId: number,) => {
+export const getOpenStartFlinkJobUrl = (jobId: number,) => {
 
 
 
 
-  return `/api/open/v1/workspaces/${workspaceSlug}/flink/jobs/${jobId}:start`
+  return `/api/open/v1/flink/jobs/${jobId}:start`
 }
 
 /**
  * @summary 启动工作空间中的 Flink 作业
  */
-export const openStartFlinkJob = async (workspaceSlug: string,
-    jobId: number, options?: RequestInit): Promise<FlinkJobResponse> => {
+export const openStartFlinkJob = async (jobId: number, options?: RequestInit): Promise<FlinkJobResponse> => {
 
-  return customFetch<FlinkJobResponse>(getOpenStartFlinkJobUrl(workspaceSlug,jobId),
+  return customFetch<FlinkJobResponse>(getOpenStartFlinkJobUrl(jobId),
   {
     ...options,
     method: 'POST'
@@ -95,8 +98,8 @@ export const openStartFlinkJob = async (workspaceSlug: string,
 
 
 export const getOpenStartFlinkJobMutationOptions = <TError = OpenStartFlinkJob400 | OpenStartFlinkJob404 | OpenStartFlinkJob405 | OpenStartFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openStartFlinkJob>>, TError,{workspaceSlug: string;jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof openStartFlinkJob>>, TError,{workspaceSlug: string;jobId: number}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openStartFlinkJob>>, TError,{jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof openStartFlinkJob>>, TError,{jobId: number}, TContext> => {
 
 const mutationKey = ['openStartFlinkJob'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -108,10 +111,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openStartFlinkJob>>, {workspaceSlug: string;jobId: number}> = (props) => {
-          const {workspaceSlug,jobId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openStartFlinkJob>>, {jobId: number}> = (props) => {
+          const {jobId} = props ?? {};
 
-          return  openStartFlinkJob(workspaceSlug,jobId,requestOptions)
+          return  openStartFlinkJob(jobId,requestOptions)
         }
 
 
@@ -129,31 +132,29 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 启动工作空间中的 Flink 作业
  */
 export const useOpenStartFlinkJob = <TError = OpenStartFlinkJob400 | OpenStartFlinkJob404 | OpenStartFlinkJob405 | OpenStartFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openStartFlinkJob>>, TError,{workspaceSlug: string;jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openStartFlinkJob>>, TError,{jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof openStartFlinkJob>>,
         TError,
-        {workspaceSlug: string;jobId: number},
+        {jobId: number},
         TContext
       > => {
       return useMutation(getOpenStartFlinkJobMutationOptions(options), queryClient);
     }
-    export const getOpenCancelFlinkJobUrl = (workspaceSlug: string,
-    jobId: number,) => {
+    export const getOpenCancelFlinkJobUrl = (jobId: number,) => {
 
 
 
 
-  return `/api/open/v1/workspaces/${workspaceSlug}/flink/jobs/${jobId}:cancel`
+  return `/api/open/v1/flink/jobs/${jobId}:cancel`
 }
 
 /**
  * @summary 取消工作空间中的 Flink 作业
  */
-export const openCancelFlinkJob = async (workspaceSlug: string,
-    jobId: number, options?: RequestInit): Promise<OpenCancelFlinkJob200> => {
+export const openCancelFlinkJob = async (jobId: number, options?: RequestInit): Promise<OpenCancelFlinkJob200> => {
 
-  return customFetch<OpenCancelFlinkJob200>(getOpenCancelFlinkJobUrl(workspaceSlug,jobId),
+  return customFetch<OpenCancelFlinkJob200>(getOpenCancelFlinkJobUrl(jobId),
   {
     ...options,
     method: 'POST'
@@ -167,8 +168,8 @@ export const openCancelFlinkJob = async (workspaceSlug: string,
 
 
 export const getOpenCancelFlinkJobMutationOptions = <TError = OpenCancelFlinkJob400 | OpenCancelFlinkJob404 | OpenCancelFlinkJob405 | OpenCancelFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openCancelFlinkJob>>, TError,{workspaceSlug: string;jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof openCancelFlinkJob>>, TError,{workspaceSlug: string;jobId: number}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openCancelFlinkJob>>, TError,{jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof openCancelFlinkJob>>, TError,{jobId: number}, TContext> => {
 
 const mutationKey = ['openCancelFlinkJob'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -180,10 +181,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openCancelFlinkJob>>, {workspaceSlug: string;jobId: number}> = (props) => {
-          const {workspaceSlug,jobId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openCancelFlinkJob>>, {jobId: number}> = (props) => {
+          const {jobId} = props ?? {};
 
-          return  openCancelFlinkJob(workspaceSlug,jobId,requestOptions)
+          return  openCancelFlinkJob(jobId,requestOptions)
         }
 
 
@@ -201,38 +202,29 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary 取消工作空间中的 Flink 作业
  */
 export const useOpenCancelFlinkJob = <TError = OpenCancelFlinkJob400 | OpenCancelFlinkJob404 | OpenCancelFlinkJob405 | OpenCancelFlinkJob500,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openCancelFlinkJob>>, TError,{workspaceSlug: string;jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openCancelFlinkJob>>, TError,{jobId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof openCancelFlinkJob>>,
         TError,
-        {workspaceSlug: string;jobId: number},
+        {jobId: number},
         TContext
       > => {
       return useMutation(getOpenCancelFlinkJobMutationOptions(options), queryClient);
     }
-    export const getOpenListFlinkJobsUrl = (workspaceSlug: string,
-    params?: OpenListFlinkJobsParams,) => {
-  const normalizedParams = new URLSearchParams();
+    export const getOpenGetWorkspaceUrl = () => {
 
-  Object.entries(params || {}).forEach(([key, value]) => {
 
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
 
-  const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/open/v1/workspaces/${workspaceSlug}/flink/jobs?${stringifiedParams}` : `/api/open/v1/workspaces/${workspaceSlug}/flink/jobs`
+  return `/api/open/v1/workspace`
 }
 
 /**
- * @summary 读取工作空间当前 Flink 作业定义
+ * @summary 读取访问密钥所属工作空间
  */
-export const openListFlinkJobs = async (workspaceSlug: string,
-    params?: OpenListFlinkJobsParams, options?: RequestInit): Promise<FlinkJobExportDocument> => {
+export const openGetWorkspace = async ( options?: RequestInit): Promise<OpenApiWorkspaceResponse> => {
 
-  return customFetch<FlinkJobExportDocument>(getOpenListFlinkJobsUrl(workspaceSlug,params),
+  return customFetch<OpenApiWorkspaceResponse>(getOpenGetWorkspaceUrl(),
   {
     ...options,
     method: 'GET'
@@ -245,31 +237,136 @@ export const openListFlinkJobs = async (workspaceSlug: string,
 
 
 
-export const getOpenListFlinkJobsQueryKey = (workspaceSlug: string,
-    params?: OpenListFlinkJobsParams,) => {
+export const getOpenGetWorkspaceQueryKey = () => {
     return [
-    `/api/open/v1/workspaces/${workspaceSlug}/flink/jobs`, ...(params ? [params] : [])
+    `/api/open/v1/workspace`
     ] as const;
     }
 
 
-export const getOpenListFlinkJobsQueryOptions = <TData = Awaited<ReturnType<typeof openListFlinkJobs>>, TError = OpenListFlinkJobs400 | OpenListFlinkJobs404 | OpenListFlinkJobs405 | OpenListFlinkJobs500>(workspaceSlug: string,
-    params?: OpenListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListFlinkJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getOpenGetWorkspaceQueryOptions = <TData = Awaited<ReturnType<typeof openGetWorkspace>>, TError = OpenGetWorkspace400 | OpenGetWorkspace404 | OpenGetWorkspace405 | OpenGetWorkspace500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetWorkspace>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getOpenListFlinkJobsQueryKey(workspaceSlug,params);
+  const queryKey =  queryOptions?.queryKey ?? getOpenGetWorkspaceQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof openListFlinkJobs>>> = ({ signal }) => openListFlinkJobs(workspaceSlug,params, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof openGetWorkspace>>> = ({ signal }) => openGetWorkspace({ signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, enabled: workspaceSlug !== null && workspaceSlug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof openListFlinkJobs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof openGetWorkspace>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type OpenGetWorkspaceQueryResult = NonNullable<Awaited<ReturnType<typeof openGetWorkspace>>>
+export type OpenGetWorkspaceQueryError = OpenGetWorkspace400 | OpenGetWorkspace404 | OpenGetWorkspace405 | OpenGetWorkspace500
+
+
+export function useOpenGetWorkspace<TData = Awaited<ReturnType<typeof openGetWorkspace>>, TError = OpenGetWorkspace400 | OpenGetWorkspace404 | OpenGetWorkspace405 | OpenGetWorkspace500>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetWorkspace>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof openGetWorkspace>>,
+          TError,
+          Awaited<ReturnType<typeof openGetWorkspace>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useOpenGetWorkspace<TData = Awaited<ReturnType<typeof openGetWorkspace>>, TError = OpenGetWorkspace400 | OpenGetWorkspace404 | OpenGetWorkspace405 | OpenGetWorkspace500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetWorkspace>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof openGetWorkspace>>,
+          TError,
+          Awaited<ReturnType<typeof openGetWorkspace>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useOpenGetWorkspace<TData = Awaited<ReturnType<typeof openGetWorkspace>>, TError = OpenGetWorkspace400 | OpenGetWorkspace404 | OpenGetWorkspace405 | OpenGetWorkspace500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetWorkspace>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 读取访问密钥所属工作空间
+ */
+
+export function useOpenGetWorkspace<TData = Awaited<ReturnType<typeof openGetWorkspace>>, TError = OpenGetWorkspace400 | OpenGetWorkspace404 | OpenGetWorkspace405 | OpenGetWorkspace500>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetWorkspace>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getOpenGetWorkspaceQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getOpenListFlinkJobsUrl = (params?: OpenListFlinkJobsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/open/v1/flink/jobs?${stringifiedParams}` : `/api/open/v1/flink/jobs`
+}
+
+/**
+ * @summary 读取访问密钥所属工作空间的 Flink 作业定义
+ */
+export const openListFlinkJobs = async (params?: OpenListFlinkJobsParams, options?: RequestInit): Promise<FlinkJobExportDocument> => {
+
+  return customFetch<FlinkJobExportDocument>(getOpenListFlinkJobsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getOpenListFlinkJobsQueryKey = (params?: OpenListFlinkJobsParams,) => {
+    return [
+    `/api/open/v1/flink/jobs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getOpenListFlinkJobsQueryOptions = <TData = Awaited<ReturnType<typeof openListFlinkJobs>>, TError = OpenListFlinkJobs400 | OpenListFlinkJobs404 | OpenListFlinkJobs405 | OpenListFlinkJobs500>(params?: OpenListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListFlinkJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getOpenListFlinkJobsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof openListFlinkJobs>>> = ({ signal }) => openListFlinkJobs(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof openListFlinkJobs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type OpenListFlinkJobsQueryResult = NonNullable<Awaited<ReturnType<typeof openListFlinkJobs>>>
@@ -277,8 +374,7 @@ export type OpenListFlinkJobsQueryError = OpenListFlinkJobs400 | OpenListFlinkJo
 
 
 export function useOpenListFlinkJobs<TData = Awaited<ReturnType<typeof openListFlinkJobs>>, TError = OpenListFlinkJobs400 | OpenListFlinkJobs404 | OpenListFlinkJobs405 | OpenListFlinkJobs500>(
- workspaceSlug: string,
-    params: undefined |  OpenListFlinkJobsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListFlinkJobs>>, TError, TData>> & Pick<
+ params: undefined |  OpenListFlinkJobsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListFlinkJobs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof openListFlinkJobs>>,
           TError,
@@ -288,8 +384,7 @@ export function useOpenListFlinkJobs<TData = Awaited<ReturnType<typeof openListF
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useOpenListFlinkJobs<TData = Awaited<ReturnType<typeof openListFlinkJobs>>, TError = OpenListFlinkJobs400 | OpenListFlinkJobs404 | OpenListFlinkJobs405 | OpenListFlinkJobs500>(
- workspaceSlug: string,
-    params?: OpenListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListFlinkJobs>>, TError, TData>> & Pick<
+ params?: OpenListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListFlinkJobs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof openListFlinkJobs>>,
           TError,
@@ -299,21 +394,19 @@ export function useOpenListFlinkJobs<TData = Awaited<ReturnType<typeof openListF
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useOpenListFlinkJobs<TData = Awaited<ReturnType<typeof openListFlinkJobs>>, TError = OpenListFlinkJobs400 | OpenListFlinkJobs404 | OpenListFlinkJobs405 | OpenListFlinkJobs500>(
- workspaceSlug: string,
-    params?: OpenListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListFlinkJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: OpenListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListFlinkJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary 读取工作空间当前 Flink 作业定义
+ * @summary 读取访问密钥所属工作空间的 Flink 作业定义
  */
 
 export function useOpenListFlinkJobs<TData = Awaited<ReturnType<typeof openListFlinkJobs>>, TError = OpenListFlinkJobs400 | OpenListFlinkJobs404 | OpenListFlinkJobs405 | OpenListFlinkJobs500>(
- workspaceSlug: string,
-    params?: OpenListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListFlinkJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: OpenListFlinkJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openListFlinkJobs>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getOpenListFlinkJobsQueryOptions(workspaceSlug,params,options)
+  const queryOptions = getOpenListFlinkJobsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

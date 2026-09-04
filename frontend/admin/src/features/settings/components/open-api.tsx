@@ -76,21 +76,27 @@ export function OpenApiSettings() {
       setBusy(false);
     }
   }
-  const endpoints = currentConfig?.workspaceSlug ? [{
+  const endpoints = currentConfig ? [{
     method: 'GET',
-    path: `/api/open/v1/workspaces/${currentConfig.workspaceSlug}/flink/jobs`,
+    path: '/api/open/v1/workspace',
+    name: '密钥所属工作空间',
+    requiresOperations: false,
+    description: '读取访问密钥绑定的工作空间名称和标识。',
+  }, {
+    method: 'GET',
+    path: '/api/open/v1/flink/jobs',
     name: 'Flink 作业定义',
     requiresOperations: false,
     description: '读取当前工作空间的 SQL 和 JAR 作业定义及作业 ID；可使用 jobType 查询参数筛选类型。',
   }, {
     method: 'POST',
-    path: `/api/open/v1/workspaces/${currentConfig.workspaceSlug}/flink/jobs/{jobId}:start`,
+    path: '/api/open/v1/flink/jobs/{jobId}:start',
     name: '启动 Flink 作业',
     requiresOperations: true,
     description: '按作业 ID 启动最新已发布版本。',
   }, {
     method: 'POST',
-    path: `/api/open/v1/workspaces/${currentConfig.workspaceSlug}/flink/jobs/{jobId}:cancel`,
+    path: '/api/open/v1/flink/jobs/{jobId}:cancel',
     name: '取消 Flink 作业',
     requiresOperations: true,
     description: '按作业 ID 取消当前运行实例。',

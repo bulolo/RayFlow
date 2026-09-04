@@ -10,6 +10,7 @@ public class FlinkJobComparisonSource {
     @TableId(type = IdType.AUTO) private Long id;
     private String sourceName;
     private String baseUrl;
+    private String workspaceName;
     private String workspaceSlug;
     private String encryptedApiKey;
     private Long tenantId;

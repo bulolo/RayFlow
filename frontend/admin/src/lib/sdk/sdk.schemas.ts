@@ -880,11 +880,6 @@ export interface FlinkJobComparisonSourceRequest {
   baseUrl: string;
   /**
      * @minLength 0
-     * @maxLength 64
-     */
-  workspaceSlug: string;
-  /**
-     * @minLength 0
      * @maxLength 4096
      */
   apiKey?: string;
@@ -894,6 +889,7 @@ export interface FlinkJobComparisonSourceResponse {
   id?: number;
   sourceName?: string;
   baseUrl?: string;
+  workspaceName?: string;
   workspaceSlug?: string;
   apiKeyConfigured?: boolean;
 }
@@ -2046,6 +2042,11 @@ export interface PaimonTableDefinitionResponse {
   numBuckets?: number;
   options?: PaimonTableDefinitionResponseOptions;
   createTableSql?: string;
+}
+
+export interface OpenApiWorkspaceResponse {
+  workspaceName?: string;
+  workspaceSlug?: string;
 }
 
 export interface PageResponseNotificationRecordResponse {
@@ -4569,6 +4570,14 @@ export type GetPaimonTableDefinition404 = { [key: string]: unknown };
 export type GetPaimonTableDefinition405 = { [key: string]: unknown };
 
 export type GetPaimonTableDefinition500 = { [key: string]: unknown };
+
+export type OpenGetWorkspace400 = { [key: string]: unknown };
+
+export type OpenGetWorkspace404 = { [key: string]: unknown };
+
+export type OpenGetWorkspace405 = { [key: string]: unknown };
+
+export type OpenGetWorkspace500 = { [key: string]: unknown };
 
 export type OpenListFlinkJobsParams = {
 jobType?: string;

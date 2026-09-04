@@ -17,6 +17,7 @@ import com.rayflow.server.model.response.flink.FlinkJobResponse;
 import com.rayflow.server.model.response.system.OpenApiConfigResponse;
 import com.rayflow.server.model.response.system.OpenApiKeyCreatedResponse;
 import com.rayflow.server.model.response.system.OpenApiKeyResponse;
+import com.rayflow.server.model.response.system.OpenApiWorkspaceResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -112,8 +113,16 @@ public class OpenApiService {
         keyMapper.deleteById(key.getId());
     }
 
-    public FlinkJobExportDocument exportJobs(String workspaceSlug, String apiKey, String jobType) {
-        Tenant tenant = requireAuthorizedWorkspace(workspaceSlug, apiKey, false);
+    public OpenApiWorkspaceResponse workspace(String apiKey) {
+        Tenant tenant = requireAuthorizedWorkspace(apiKey, false);
+        return OpenApiWorkspaceResponse.builder()
+                .workspaceName(tenant.getTenantName())
+                .workspaceSlug(tenant.getTenantSlug())
+                .build();
+    }
+
+    public FlinkJobExportDocument exportJobs(String apiKey, String jobType) {
+        Tenant tenant = requireAuthorizedWorkspace(apiKey, false);
         var query = new LambdaQueryWrapper<FlinkJob>().eq(FlinkJob::getTenantId, tenant.getId())
                 .orderByAsc(FlinkJob::getJobGroup, FlinkJob::getJobName).last("LIMIT 1000");
         if (jobType != null && !jobType.isBlank()) query.eq(FlinkJob::getJobType, jobType.trim().toUpperCase());
@@ -123,17 +132,17 @@ public class OpenApiService {
                 .sourceWorkspaceSlug(tenant.getTenantSlug()).jobs(jobs).build();
     }
 
-    public FlinkJobResponse startJob(String workspaceSlug, String apiKey, Long jobId) {
-        Tenant tenant = requireAuthorizedWorkspace(workspaceSlug, apiKey, true);
+    public FlinkJobResponse startJob(String apiKey, Long jobId) {
+        Tenant tenant = requireAuthorizedWorkspace(apiKey, true);
         return FlinkJobResponse.from(flinkJobRuntimeService.startJobForTenant(jobId, tenant.getId()));
     }
 
-    public void cancelJob(String workspaceSlug, String apiKey, Long jobId) {
-        Tenant tenant = requireAuthorizedWorkspace(workspaceSlug, apiKey, true);
+    public void cancelJob(String apiKey, Long jobId) {
+        Tenant tenant = requireAuthorizedWorkspace(apiKey, true);
         flinkJobRuntimeService.cancelJobForTenant(jobId, tenant.getId());
     }
 
-    private Tenant requireAuthorizedWorkspace(String workspaceSlug, String apiKey, boolean requireJobOperations) {
+    private Tenant requireAuthorizedWorkspace(String apiKey, boolean requireJobOperations) {
         if (apiKey == null || apiKey.isBlank()) throw new BusinessException(ResultCode.UNAUTHORIZED);
         OpenApiKey key = keyMapper.selectOne(new LambdaQueryWrapper<OpenApiKey>()
                 .eq(OpenApiKey::getKeyHash, sha256(apiKey)).last("LIMIT 1"));
@@ -143,7 +152,7 @@ public class OpenApiService {
             throw new BusinessException(ResultCode.UNAUTHORIZED);
         }
         Tenant tenant = tenantMapper.selectById(key.getTenantId());
-        if (tenant == null || !tenant.getTenantSlug().equals(workspaceSlug)) throw new BusinessException(ResultCode.FORBIDDEN);
+        if (tenant == null) throw new BusinessException(ResultCode.UNAUTHORIZED);
         if (requireJobOperations && !Boolean.TRUE.equals(key.getAllowJobOperations())) {
             throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "当前访问密钥仅支持只读接口，请使用全部接口密钥");
         }

@@ -14,7 +14,7 @@ RayFlow 的扩展能力分为工作空间内置插件和版本化开放 API。�
 
 1. 在来源工作空间启用开放 API，并创建只读密钥。
 2. 在目标工作空间添加“作业差异对比”插件。
-3. 填写来源 RayFlow Base URL、工作空间 Slug 和访问密钥，执行连接测试。
+3. 填写来源 RayFlow Base URL 和访问密钥；保存时系统自动识别并记录密钥所属工作空间。
 4. 进入开发运维的运维视图查看差异。
 
 来源接口最多返回 1000 个作业，可按 `jobType` 过滤。对比密钥通常只需要只读权限，不要无必要开启作业操作权限。
@@ -54,7 +54,7 @@ X-RayFlow-API-Key: rfk_xxx
 ```bash
 curl -fsS \
   -H 'X-RayFlow-API-Key: rfk_xxx' \
-  'https://rayflow.example.com/api/open/v1/workspaces/prod/flink/jobs?jobType=SQL'
+  'https://rayflow.example.com/api/open/v1/flink/jobs?jobType=SQL'
 ```
 
 返回的是带 `kind` 和 `schemaVersion` 的作业导出文档，不是普通分页列表。
@@ -64,14 +64,14 @@ curl -fsS \
 ```bash
 curl -fsS -X POST \
   -H 'X-RayFlow-API-Key: rfk_xxx' \
-  'https://rayflow.example.com/api/open/v1/workspaces/prod/flink/jobs/123:start'
+  'https://rayflow.example.com/api/open/v1/flink/jobs/123:start'
 
 curl -fsS -X POST \
   -H 'X-RayFlow-API-Key: rfk_xxx' \
-  'https://rayflow.example.com/api/open/v1/workspaces/prod/flink/jobs/123:cancel'
+  'https://rayflow.example.com/api/open/v1/flink/jobs/123:cancel'
 ```
 
-操作接口要求密钥启用了作业操作权限。工作空间 Slug 必须与密钥所属空间完全一致，否则返回禁止访问。
+操作接口要求密钥启用了作业操作权限。服务端根据访问密钥自动确定工作空间，无需在 URL 中传入工作空间标识。
 
 ## 安全与轮换
 
