@@ -5,6 +5,7 @@ import {
   buildStarRocksMaterializedViewPartitionRefreshSql,
   buildStarRocksMaterializedViewRefreshSql,
   extractStarRocksObjectComment,
+  formatStarRocksBrowserError,
   formatStarRocksColumnExtra,
   matchesStarRocksTreeKeyword,
   parseStarRocksPartitions,
@@ -51,11 +52,30 @@ describe('StarRocks SQL helpers', () => {
     expect(formatStarRocksColumnExtra('BLOOM_FILTER')).toBe('BLOOM_FILTER');
   });
 
+  it('does not duplicate the StarRocks browser error prefix', () => {
+    expect(formatStarRocksBrowserError('StarRocks 浏览失败：Cannot invoke Object.toString()'))
+      .toBe('StarRocks 浏览失败：Cannot invoke Object.toString()');
+    expect(formatStarRocksBrowserError(null))
+      .toBe('StarRocks 浏览失败：请检查连接、账号权限和默认库');
+  });
+
   it('derives partition dates from common partition names', () => {
     expect(parseStarRocksPartitions([{ PartitionName: 'p20260710' }])[0]).toMatchObject({
       end: '2026-07-11',
       source: 'name',
       start: '2026-07-10',
+    });
+  });
+
+  it('reads partition ranges returned by the partitions_meta fallback', () => {
+    expect(parseStarRocksPartitions([{
+      PARTITION_NAME: 'p20260901',
+      PARTITION_VALUE: '[2026-09-01, 2026-09-02)',
+    }])[0]).toMatchObject({
+      end: '2026-09-02',
+      range: '[2026-09-01, 2026-09-02)',
+      source: 'range',
+      start: '2026-09-01',
     });
   });
 });

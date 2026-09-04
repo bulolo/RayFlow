@@ -176,19 +176,21 @@ public class StarRocksBrowserService {
         return cached("starrocks:" + connectionId + ":partitions:" + catalog + "." + database + "." + object, refresh, () -> {
             List<StarRocksPreviewResponse.Column> columns = new ArrayList<>();
             List<Map<String, Object>> rows = new ArrayList<>();
-            executeQuery(connection, "SHOW PARTITIONS FROM " + qualifiedName(catalog, database, object), resultSet -> {
-                ResultSetMetaData metaData = resultSet.getMetaData();
-                for (int index = 1; index <= metaData.getColumnCount(); index++) {
-                    columns.add(new StarRocksPreviewResponse.Column(metaData.getColumnLabel(index), metaData.getColumnTypeName(index)));
+            boolean usedFallback = false;
+            try {
+                readPartitionRows(connection, "SHOW PARTITIONS FROM " + qualifiedName(catalog, database, object), columns, rows);
+            } catch (BusinessException e) {
+                if (!isShowPartitionsNullConversionFailure(e)) {
+                    throw e;
                 }
-                while (resultSet.next()) {
-                    Map<String, Object> row = new LinkedHashMap<>();
-                    for (int index = 1; index <= metaData.getColumnCount(); index++) {
-                        row.put(metaData.getColumnLabel(index), resultSet.getObject(index));
-                    }
-                    rows.add(row);
-                }
-            });
+                usedFallback = true;
+                columns.clear();
+                rows.clear();
+                String fallbackSql = buildPartitionsMetaSql(catalog, database, object);
+                log.info("SHOW PARTITIONS hit StarRocks null conversion bug, falling back to partitions_meta for {}.{}.{}",
+                        catalog, database, object);
+                readPartitionRows(connection, fallbackSql, columns, rows);
+            }
             return StarRocksPreviewResponse.builder()
                     .catalogName(catalog)
                     .databaseName(database)
@@ -196,9 +198,55 @@ public class StarRocksBrowserService {
                     .columns(columns)
                     .data(rows)
                     .truncated(false)
-                    .message("分区读取完成，返回 " + rows.size() + " 行")
+                    .message("分区读取完成，返回 " + rows.size() + " 行" + (usedFallback ? "（已使用兼容模式）" : ""))
                     .build();
         });
+    }
+
+    private void readPartitionRows(StarRocksConnection connection, String sql,
+                                   List<StarRocksPreviewResponse.Column> columns,
+                                   List<Map<String, Object>> rows) {
+        executeQuery(connection, sql, resultSet -> {
+            ResultSetMetaData metaData = resultSet.getMetaData();
+            for (int index = 1; index <= metaData.getColumnCount(); index++) {
+                columns.add(new StarRocksPreviewResponse.Column(metaData.getColumnLabel(index), metaData.getColumnTypeName(index)));
+            }
+            while (resultSet.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                for (int index = 1; index <= metaData.getColumnCount(); index++) {
+                    row.put(metaData.getColumnLabel(index), resultSet.getObject(index));
+                }
+                rows.add(row);
+            }
+        });
+    }
+
+    static boolean isShowPartitionsNullConversionFailure(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            String message = current.getMessage();
+            if (message != null
+                    && message.contains("Object.toString()")
+                    && message.contains("\"comparable\" is null")) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    static String buildPartitionsMetaSql(String catalog, String database, String object) {
+        return "SELECT * FROM " + quoteStaticIdentifier(catalog) + ".`information_schema`.`partitions_meta`"
+                + " WHERE DB_NAME = '" + escapeSqlLiteral(database) + "'"
+                + " AND TABLE_NAME = '" + escapeSqlLiteral(object) + "'";
+    }
+
+    private static String quoteStaticIdentifier(String identifier) {
+        return "`" + identifier.replace("`", "``") + "`";
+    }
+
+    private static String escapeSqlLiteral(String value) {
+        return value.replace("\\", "\\\\").replace("'", "''");
     }
 
     public StarRocksPreviewResponse preview(Long connectionId, String catalogName, String databaseName, String objectName, Integer limit) {
@@ -256,8 +304,20 @@ public class StarRocksBrowserService {
             consumer.accept(resultSet);
         } catch (Exception e) {
             log.warn("Failed to query StarRocks metadata: {}", sql, e);
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks 浏览失败：" + e.getMessage());
+            if (e instanceof BusinessException businessException) {
+                throw businessException;
+            }
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "StarRocks 浏览失败：" + rootMessage(e), e);
         }
+    }
+
+    private String rootMessage(Throwable throwable) {
+        Throwable root = throwable;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String message = root.getMessage();
+        return message == null || message.isBlank() ? root.getClass().getSimpleName() : message;
     }
 
     @SuppressWarnings("unchecked")

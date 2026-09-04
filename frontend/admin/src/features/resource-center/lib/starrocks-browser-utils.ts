@@ -4,6 +4,11 @@ export function objectTypeLabel(type?: string | null) {
   return '表';
 }
 
+export function formatStarRocksBrowserError(message?: string | null) {
+  const detail = message?.trim().replace(/^(?:StarRocks 浏览失败：)+/, '').trim();
+  return `StarRocks 浏览失败：${detail || '请检查连接、账号权限和默认库'}`;
+}
+
 export function buildStarRocksQuickCommands(catalogName: string, databaseName: string, objectName: string) {
   const commands = [
     { label: '查看 Catalog', sql: 'SHOW CATALOGS;' },
@@ -89,7 +94,7 @@ export type StarRocksPartitionOption = {
 export function parseStarRocksPartitions(rows: Array<Record<string, unknown>>): StarRocksPartitionOption[] {
   return rows.map((row, index) => {
     const name = pickRowText(row, ['partitionname', 'partition_name', 'name', 'partition']) || `分区 ${index + 1}`;
-    const range = pickRowText(row, ['range', 'partitionrange', 'partition_range', 'ranges', 'rangevalue', 'range_value']);
+    const range = pickRowText(row, ['range', 'partitionrange', 'partition_range', 'partitionvalue', 'partition_value', 'ranges', 'rangevalue', 'range_value']);
     const explicitStart = pickRowText(row, ['start', 'startdate', 'start_date', 'partitionstart', 'partition_start', 'lowerbound', 'lower_bound']);
     const explicitEnd = pickRowText(row, ['end', 'enddate', 'end_date', 'partitionend', 'partition_end', 'upperbound', 'upper_bound']);
     const parsedRange = parsePartitionRange(range);
