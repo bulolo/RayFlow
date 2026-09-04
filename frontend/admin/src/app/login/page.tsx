@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { LockKeyhole, UserRound } from 'lucide-react';
+import { Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui';
@@ -15,6 +15,7 @@ import { usePlatformBranding } from '@/shared/platform/branding-provider';
 export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [rememberPassword, setRememberPassword] = useState(false);
   const [rememberedLogins, setRememberedLogins] = useState<RememberedLogin[]>([]);
   const submittingRef = useRef(false);
@@ -173,11 +174,20 @@ export default function LoginPage() {
                     <input
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
-                      className="h-10 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm font-medium placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
-                      type="password"
+                      className="h-10 w-full rounded-lg border border-border bg-white pl-9 pr-10 text-sm font-medium placeholder-slate-400 outline-none transition duration-150 focus:border-primary focus:ring-2 focus:ring-primary/15"
+                      type={passwordVisible ? 'text' : 'password'}
                       autoComplete="current-password"
                       placeholder="请输入密码"
                     />
+                    <button
+                      type="button"
+                      className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                      aria-label={passwordVisible ? '隐藏密码' : '显示密码'}
+                      aria-pressed={passwordVisible}
+                      onClick={() => setPasswordVisible((visible) => !visible)}
+                    >
+                      {passwordVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
                   </div>
                 </label>
 
