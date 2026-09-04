@@ -11,13 +11,13 @@ curl -H 'X-RayFlow-API-Key: rfk_xxx' \
   'https://rayflow.example.com/api/open/v1/flink/jobs?jobType=SQL'
 ```
 
-- `GET /open/v1/workspace`
 - `GET /open/v1/flink/jobs`
 - `POST /open/v1/flink/jobs/{jobId}:start`
 - `POST /open/v1/flink/jobs/{jobId}:cancel`
 - 请求头：`X-RayFlow-API-Key`
 - 可选参数：`jobType=SQL` 或 `jobType=JAR`
 - 密钥只对生成它的工作空间有效；服务端根据密钥自动确定工作空间
+- 每把有效密钥均可调用当前工作空间的全部开放接口
 - 每个工作空间最多可创建 20 把密钥，密钥可单独吊销
 - 关闭开放 API 后，该工作空间的所有密钥立即暂停生效；重新开启后，未吊销的密钥恢复使用
 

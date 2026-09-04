@@ -12,7 +12,7 @@ RayFlow 把工作空间内配置与平台级配置分开。配置中心面向当
 | 默认设置 | `/config-center?tab=defaults` | 设置默认并行度，以及 Checkpoint、Savepoint、作业版本、作业执行和工作流版本的保留数量。 | 工作空间管理员 |
 | 镜像仓库 | `/config-center?tab=image-registry` | 配置 K8s Application 作业镜像的仓库地址、命名空间和凭据。 | 工作空间管理员 |
 | 模型提供商 | `/config-center?tab=model-providers` | 配置 OpenAI 兼容接口、API Key、可用模型和默认模型。 | 工作空间管理员 |
-| 开放 API | `/config-center?tab=open-api` | 启停工作空间 API，创建只读或可操作作业的访问密钥。 | 工作空间管理员 |
+| 开放 API | `/config-center?tab=open-api` | 启停工作空间 API，创建和吊销访问密钥。 | 工作空间管理员 |
 | 成员管理 | `/config-center?tab=users` | 创建、修改、禁用成员，重置密码。 | 工作空间管理员 |
 | 权限管理 | `/config-center?tab=permissions` | 调整成员角色的功能权限矩阵。 | 工作空间管理员 |
 | 告警渠道 | `/config-center?tab=alerts` | 管理站内、Webhook 等通知渠道并执行连通性测试。 | 工作空间管理员 |

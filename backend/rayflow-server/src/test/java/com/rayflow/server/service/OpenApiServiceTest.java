@@ -46,7 +46,6 @@ class OpenApiServiceTest {
         assertThat(captor.getValue().getKeyHash()).hasSize(64).doesNotContain(response.getApiKey());
         assertThat(captor.getValue().getKeyPrefix()).isEqualTo(response.getApiKey().substring(0, 12));
         assertThat(captor.getValue().getKeyName()).isEqualTo("生产对比");
-        assertThat(captor.getValue().getAllowJobOperations()).isFalse();
     }
 
     @Test
@@ -110,32 +109,13 @@ class OpenApiServiceTest {
     }
 
     @Test
-    void returnsWorkspaceBoundToKey() {
-        OpenApiConfigMapper configMapper = mock(OpenApiConfigMapper.class);
-        OpenApiKeyMapper keyMapper = mock(OpenApiKeyMapper.class);
-        TenantMapper tenantMapper = mock(TenantMapper.class);
-        OpenApiConfig config = new OpenApiConfig(); config.setTenantId(2L); config.setEnabled(true);
-        OpenApiKey key = new OpenApiKey(); key.setTenantId(2L);
-        Tenant tenant = new Tenant(); tenant.setId(2L); tenant.setTenantName("生产"); tenant.setTenantSlug("prod");
-        when(keyMapper.selectOne(any())).thenReturn(key);
-        when(configMapper.selectOne(any())).thenReturn(config);
-        when(tenantMapper.selectById(2L)).thenReturn(tenant);
-
-        var response = service(configMapper, keyMapper, tenantMapper, mock(FlinkJobMapper.class),
-                mock(TenantAccessService.class)).workspace("rfk_example");
-
-        assertThat(response.getWorkspaceName()).isEqualTo("生产");
-        assertThat(response.getWorkspaceSlug()).isEqualTo("prod");
-    }
-
-    @Test
-    void startsJobOnlyInKeyBoundWorkspace() {
+    void startsJobWithAnyValidWorkspaceKey() {
         OpenApiConfigMapper configMapper = mock(OpenApiConfigMapper.class);
         OpenApiKeyMapper keyMapper = mock(OpenApiKeyMapper.class);
         TenantMapper tenantMapper = mock(TenantMapper.class);
         FlinkJobRuntimeService runtimeService = mock(FlinkJobRuntimeService.class);
         OpenApiConfig config = new OpenApiConfig(); config.setTenantId(2L); config.setEnabled(true);
-        OpenApiKey key = new OpenApiKey(); key.setTenantId(2L); key.setAllowJobOperations(true);
+        OpenApiKey key = new OpenApiKey(); key.setTenantId(2L);
         Tenant tenant = new Tenant(); tenant.setId(2L); tenant.setTenantSlug("prod");
         FlinkJob job = new FlinkJob(); job.setId(21L); job.setJobName("orders");
         when(keyMapper.selectOne(any())).thenReturn(key);
@@ -158,7 +138,7 @@ class OpenApiServiceTest {
         TenantMapper tenantMapper = mock(TenantMapper.class);
         FlinkJobRuntimeService runtimeService = mock(FlinkJobRuntimeService.class);
         OpenApiConfig config = new OpenApiConfig(); config.setTenantId(2L); config.setEnabled(true);
-        OpenApiKey key = new OpenApiKey(); key.setTenantId(2L); key.setAllowJobOperations(true);
+        OpenApiKey key = new OpenApiKey(); key.setTenantId(2L);
         Tenant tenant = new Tenant(); tenant.setId(2L); tenant.setTenantSlug("prod");
         when(keyMapper.selectOne(any())).thenReturn(key);
         when(configMapper.selectOne(any())).thenReturn(config);
@@ -169,25 +149,6 @@ class OpenApiServiceTest {
         service.cancelJob("rfk_example", 21L);
 
         verify(runtimeService).cancelJobForTenant(21L, 2L);
-    }
-
-    @Test
-    void rejectsJobOperationWithReadOnlyKey() {
-        OpenApiConfigMapper configMapper = mock(OpenApiConfigMapper.class);
-        OpenApiKeyMapper keyMapper = mock(OpenApiKeyMapper.class);
-        OpenApiKey key = new OpenApiKey(); key.setTenantId(2L); key.setAllowJobOperations(false);
-        OpenApiConfig config = new OpenApiConfig(); config.setTenantId(2L); config.setEnabled(true);
-        Tenant tenant = new Tenant(); tenant.setId(2L); tenant.setTenantSlug("prod");
-        when(keyMapper.selectOne(any())).thenReturn(key);
-        when(configMapper.selectOne(any())).thenReturn(config);
-        TenantMapper tenantMapper = mock(TenantMapper.class);
-        when(tenantMapper.selectById(2L)).thenReturn(tenant);
-        OpenApiService service = service(configMapper, keyMapper, tenantMapper,
-                mock(FlinkJobMapper.class), mock(TenantAccessService.class));
-
-        assertThatThrownBy(() -> service.startJob("rfk_example", 21L))
-                .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("仅支持只读接口");
     }
 
     @Test

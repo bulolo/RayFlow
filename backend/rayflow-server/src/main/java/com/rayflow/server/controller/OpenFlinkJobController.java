@@ -4,7 +4,6 @@ import com.rayflow.common.result.R;
 import com.rayflow.server.config.SwaggerConfig;
 import com.rayflow.server.model.response.flink.FlinkJobResponse;
 import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
-import com.rayflow.server.model.response.system.OpenApiWorkspaceResponse;
 import com.rayflow.server.service.OpenApiService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -23,14 +22,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class OpenFlinkJobController {
     private final OpenApiService service;
-
-    @Operation(summary = "读取访问密钥所属工作空间", operationId = "openGetWorkspace")
-    @SecurityRequirement(name = SwaggerConfig.OPEN_API_KEY_SCHEME)
-    @GetMapping("/workspace")
-    public R<OpenApiWorkspaceResponse> workspace(@Parameter(hidden = true)
-                                                  @RequestHeader(name = "X-RayFlow-API-Key", required = false) String apiKey) {
-        return R.ok(service.workspace(apiKey));
-    }
 
     @Operation(summary = "读取访问密钥所属工作空间的 Flink 作业定义", operationId = "openListFlinkJobs")
     @SecurityRequirement(name = SwaggerConfig.OPEN_API_KEY_SCHEME)

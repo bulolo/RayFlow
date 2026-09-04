@@ -15753,72 +15753,6 @@
         }
       }
     },
-    "/api/open/v1/workspace": {
-      "get": {
-        "tags": [
-          "open-flink-job-controller"
-        ],
-        "summary": "读取访问密钥所属工作空间",
-        "operationId": "openGetWorkspace",
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "405": {
-            "description": "Method Not Allowed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpenApiWorkspaceResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "rayflowOpenApiKey": []
-          }
-        ]
-      }
-    },
     "/api/open/v1/flink/jobs": {
       "get": {
         "tags": [
@@ -19198,9 +19132,6 @@
           "keyPrefix": {
             "type": "string"
           },
-          "allowJobOperations": {
-            "type": "boolean"
-          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -20613,9 +20544,6 @@
             "maxLength": 64,
             "minLength": 0,
             "type": "string"
-          },
-          "allowJobOperations": {
-            "type": "boolean"
           }
         }
       },
@@ -20634,9 +20562,6 @@
           },
           "apiKey": {
             "type": "string"
-          },
-          "allowJobOperations": {
-            "type": "boolean"
           },
           "createdAt": {
             "type": "string",
@@ -22845,17 +22770,6 @@
             }
           },
           "createTableSql": {
-            "type": "string"
-          }
-        }
-      },
-      "OpenApiWorkspaceResponse": {
-        "type": "object",
-        "properties": {
-          "workspaceName": {
-            "type": "string"
-          },
-          "workspaceSlug": {
             "type": "string"
           }
         }

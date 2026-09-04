@@ -27,16 +27,11 @@ import type {
 import type {
   FlinkJobExportDocument,
   FlinkJobResponse,
-  OpenApiWorkspaceResponse,
   OpenCancelFlinkJob200,
   OpenCancelFlinkJob400,
   OpenCancelFlinkJob404,
   OpenCancelFlinkJob405,
   OpenCancelFlinkJob500,
-  OpenGetWorkspace400,
-  OpenGetWorkspace404,
-  OpenGetWorkspace405,
-  OpenGetWorkspace500,
   OpenListFlinkJobs400,
   OpenListFlinkJobs404,
   OpenListFlinkJobs405,
@@ -211,107 +206,7 @@ export const useOpenCancelFlinkJob = <TError = OpenCancelFlinkJob400 | OpenCance
       > => {
       return useMutation(getOpenCancelFlinkJobMutationOptions(options), queryClient);
     }
-    export const getOpenGetWorkspaceUrl = () => {
-
-
-
-
-  return `/api/open/v1/workspace`
-}
-
-/**
- * @summary 读取访问密钥所属工作空间
- */
-export const openGetWorkspace = async ( options?: RequestInit): Promise<OpenApiWorkspaceResponse> => {
-
-  return customFetch<OpenApiWorkspaceResponse>(getOpenGetWorkspaceUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getOpenGetWorkspaceQueryKey = () => {
-    return [
-    `/api/open/v1/workspace`
-    ] as const;
-    }
-
-
-export const getOpenGetWorkspaceQueryOptions = <TData = Awaited<ReturnType<typeof openGetWorkspace>>, TError = OpenGetWorkspace400 | OpenGetWorkspace404 | OpenGetWorkspace405 | OpenGetWorkspace500>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetWorkspace>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getOpenGetWorkspaceQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof openGetWorkspace>>> = ({ signal }) => openGetWorkspace({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof openGetWorkspace>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type OpenGetWorkspaceQueryResult = NonNullable<Awaited<ReturnType<typeof openGetWorkspace>>>
-export type OpenGetWorkspaceQueryError = OpenGetWorkspace400 | OpenGetWorkspace404 | OpenGetWorkspace405 | OpenGetWorkspace500
-
-
-export function useOpenGetWorkspace<TData = Awaited<ReturnType<typeof openGetWorkspace>>, TError = OpenGetWorkspace400 | OpenGetWorkspace404 | OpenGetWorkspace405 | OpenGetWorkspace500>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetWorkspace>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof openGetWorkspace>>,
-          TError,
-          Awaited<ReturnType<typeof openGetWorkspace>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useOpenGetWorkspace<TData = Awaited<ReturnType<typeof openGetWorkspace>>, TError = OpenGetWorkspace400 | OpenGetWorkspace404 | OpenGetWorkspace405 | OpenGetWorkspace500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetWorkspace>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof openGetWorkspace>>,
-          TError,
-          Awaited<ReturnType<typeof openGetWorkspace>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useOpenGetWorkspace<TData = Awaited<ReturnType<typeof openGetWorkspace>>, TError = OpenGetWorkspace400 | OpenGetWorkspace404 | OpenGetWorkspace405 | OpenGetWorkspace500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetWorkspace>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary 读取访问密钥所属工作空间
- */
-
-export function useOpenGetWorkspace<TData = Awaited<ReturnType<typeof openGetWorkspace>>, TError = OpenGetWorkspace400 | OpenGetWorkspace404 | OpenGetWorkspace405 | OpenGetWorkspace500>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openGetWorkspace>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getOpenGetWorkspaceQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-export const getOpenListFlinkJobsUrl = (params?: OpenListFlinkJobsParams,) => {
+    export const getOpenListFlinkJobsUrl = (params?: OpenListFlinkJobsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {

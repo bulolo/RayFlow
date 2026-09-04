@@ -12,7 +12,6 @@ public class OpenApiKeyResponse {
     private Long id;
     private String keyName;
     private String keyPrefix;
-    private boolean allowJobOperations;
     private LocalDateTime createdAt;
 
     public static OpenApiKeyResponse from(OpenApiKey key) {
@@ -20,7 +19,6 @@ public class OpenApiKeyResponse {
                 .id(key.getId())
                 .keyName(key.getKeyName())
                 .keyPrefix(key.getKeyPrefix())
-                .allowJobOperations(Boolean.TRUE.equals(key.getAllowJobOperations()))
                 .createdAt(key.getCreatedAt())
                 .build();
     }

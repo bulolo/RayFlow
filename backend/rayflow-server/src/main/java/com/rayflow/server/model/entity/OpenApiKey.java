@@ -17,7 +17,6 @@ public class OpenApiKey {
     private String keyName;
     private String keyPrefix;
     private String keyHash;
-    private Boolean allowJobOperations;
     private Long tenantId;
     private Long createdBy;
     @TableField(fill = FieldFill.INSERT) private LocalDateTime createdAt;

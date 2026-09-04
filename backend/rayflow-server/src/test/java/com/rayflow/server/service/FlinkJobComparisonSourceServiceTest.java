@@ -49,9 +49,9 @@ class FlinkJobComparisonSourceServiceTest {
     void resolvesWorkspaceFromApiKeyWhenSaving() throws Exception {
         AtomicReference<String> apiKeyHeader = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/api/open/v1/workspace", exchange -> {
+        server.createContext("/api/open/v1/flink/jobs", exchange -> {
             apiKeyHeader.set(exchange.getRequestHeaders().getFirst("X-RayFlow-API-Key"));
-            byte[] body = "{\"code\":0,\"msg\":\"success\",\"data\":{\"workspaceName\":\"生产\",\"workspaceSlug\":\"prod\"}}"
+            byte[] body = "{\"code\":0,\"msg\":\"success\",\"data\":{\"kind\":\"rayflow/FlinkJobs\",\"schemaVersion\":1,\"sourceWorkspaceName\":\"生产\",\"sourceWorkspaceSlug\":\"prod\",\"jobs\":[]}}"
                     .getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);

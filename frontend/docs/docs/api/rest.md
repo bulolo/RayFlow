@@ -188,14 +188,13 @@ http://localhost:3000/api
 
 开放 API 使用独立的 `X-RayFlow-API-Key`，不使用控制台 JWT：
 
-| 方法 | 路径 | 权限 |
+| 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/open/v1/workspace` | 只读或作业操作密钥；返回密钥所属工作空间。 |
-| `GET` | `/open/v1/flink/jobs` | 只读或作业操作密钥；可用 `jobType` 过滤。 |
-| `POST` | `/open/v1/flink/jobs/{jobId}:start` | 作业操作密钥。 |
-| `POST` | `/open/v1/flink/jobs/{jobId}:cancel` | 作业操作密钥。 |
+| `GET` | `/open/v1/flink/jobs` | 可用 `jobType` 过滤。 |
+| `POST` | `/open/v1/flink/jobs/{jobId}:start` | 启动作业。 |
+| `POST` | `/open/v1/flink/jobs/{jobId}:cancel` | 取消作业。 |
 
-密钥管理和轮换方式见[插件与开放 API](../guide/plugins-open-api)。
+每把有效密钥均可调用当前工作空间的全部开放接口。密钥管理和轮换方式见[插件与开放 API](../guide/plugins-open-api)。
 
 ## OpenAPI 与 SDK
 

@@ -12,7 +12,6 @@ import com.rayflow.server.model.request.flink.FlinkJobComparisonSourceRequest;
 import com.rayflow.server.model.response.flink.FlinkJobComparisonResponse;
 import com.rayflow.server.model.response.flink.FlinkJobComparisonSourceResponse;
 import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
-import com.rayflow.server.model.response.system.OpenApiWorkspaceResponse;
 import com.rayflow.server.security.SecretCipher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -57,9 +56,11 @@ public class FlinkJobComparisonSourceService {
         value.setBaseUrl(normalizeBaseUrl(request.getBaseUrl()));
         if (StringUtils.hasText(request.getApiKey())) value.setEncryptedApiKey(secretCipher.encrypt(request.getApiKey().trim()));
         if (!StringUtils.hasText(value.getEncryptedApiKey())) throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "首次配置必须填写访问密钥");
-        OpenApiWorkspaceResponse workspace = fetchWorkspace(value);
-        value.setWorkspaceName(workspace.getWorkspaceName());
-        value.setWorkspaceSlug(workspace.getWorkspaceSlug());
+        FlinkJobExportDocument document = fetch(value);
+        String workspaceName = normalizedWorkspaceField(document.getSourceWorkspaceName(), 128);
+        String workspaceSlug = normalizedWorkspaceField(document.getSourceWorkspaceSlug(), 64);
+        value.setWorkspaceName(workspaceName);
+        value.setWorkspaceSlug(workspaceSlug);
         if (value.getId() == null) mapper.insert(value); else mapper.updateById(value);
         return FlinkJobComparisonSourceResponse.from(value);
     }
@@ -85,27 +86,25 @@ public class FlinkJobComparisonSourceService {
     }
 
     private FlinkJobExportDocument fetch(FlinkJobComparisonSource source) {
-        return parseData(fetchData(source, "/api/open/v1/flink/jobs"), FlinkJobExportDocument.class);
+        try {
+            return objectMapper.treeToValue(fetchData(source), FlinkJobExportDocument.class);
+        } catch (JsonProcessingException exception) {
+            throw invalidSourceResponse(exception);
+        }
     }
 
-    private OpenApiWorkspaceResponse fetchWorkspace(FlinkJobComparisonSource source) {
-        JsonNode data = fetchData(source, "/api/open/v1/workspace");
-        String workspaceName = data.path("workspaceName").asText().trim();
-        String workspaceSlug = data.path("workspaceSlug").asText().trim();
-        if (!StringUtils.hasText(workspaceName) || workspaceName.length() > 128
-                || !StringUtils.hasText(workspaceSlug) || workspaceSlug.length() > 64) {
+    private String normalizedWorkspaceField(String value, int maxLength) {
+        if (!StringUtils.hasText(value) || value.trim().length() > maxLength) {
             throw invalidSourceResponse();
         }
-        return OpenApiWorkspaceResponse.builder()
-                .workspaceName(workspaceName)
-                .workspaceSlug(workspaceSlug)
-                .build();
+        return value.trim();
     }
 
-    private JsonNode fetchData(FlinkJobComparisonSource source, String path) {
+    private JsonNode fetchData(FlinkJobComparisonSource source) {
         HttpResponse<String> response;
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(source.getBaseUrl() + path)).timeout(Duration.ofSeconds(15))
+            HttpRequest request = HttpRequest.newBuilder(URI.create(source.getBaseUrl() + "/api/open/v1/flink/jobs"))
+                    .timeout(Duration.ofSeconds(15))
                     .header("X-RayFlow-API-Key", secretCipher.decrypt(source.getEncryptedApiKey())).GET().build();
             response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
         } catch (InterruptedException exception) {
@@ -127,14 +126,6 @@ public class FlinkJobComparisonSourceService {
                 throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), root.path("msg").asText("来源接口响应无效"));
             }
             return data;
-        } catch (JsonProcessingException exception) {
-            throw invalidSourceResponse(exception);
-        }
-    }
-
-    private <T> T parseData(JsonNode data, Class<T> type) {
-        try {
-            return objectMapper.treeToValue(data, type);
         } catch (JsonProcessingException exception) {
             throw invalidSourceResponse(exception);
         }
@@ -192,7 +183,7 @@ public class FlinkJobComparisonSourceService {
     private static BusinessException sourceHttpError(int statusCode) {
         String message = switch (statusCode) {
             case 401 -> "来源接口拒绝访问：访问密钥无效、已被吊销，或开放 API 未开启";
-            case 403 -> "来源接口拒绝访问：访问密钥没有执行当前操作的权限";
+            case 403 -> "来源接口拒绝访问：请检查来源服务的访问策略";
             case 404 -> "来源接口不存在：请确认来源服务地址和版本";
             default -> "来源接口返回 HTTP " + statusCode;
         };
