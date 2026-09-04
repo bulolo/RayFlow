@@ -1,7 +1,7 @@
 'use client';
 
 import { type MouseEvent as ReactMouseEvent, type ReactNode, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Columns3, Database, DatabaseZap, Eye, FileClock, FileText, Layers3, Play, RefreshCw, Rocket, Table2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Columns3, Database, DatabaseZap, Eye, FileClock, FileText, Layers3, Play, RefreshCw, Rocket, Search, Table2, X } from 'lucide-react';
 import {
   type StarRocksConnectionResponse,
   useExecuteStarRocksQuery,
@@ -17,7 +17,7 @@ import { Button, Tooltip } from '@/components/ui';
 import { ObjectTable, SimpleTable } from '@/features/resource-center/components/resource-data-table';
 import { StarRocksSqlCommandPanel } from '@/features/resource-center/components/starrocks-operation-ui';
 import { StarRocksObjectOperationsPanel } from '@/features/resource-center/components/starrocks-object-operations';
-import { buildStarRocksQuickCommands, buildStarRocksRefreshHistorySql, buildStarRocksRefreshTaskNameSql, extractStarRocksTaskNames, formatStarRocksColumnExtra, objectTypeLabel, sortStarRocksPartitionRows } from '@/features/resource-center/lib/starrocks-browser-utils';
+import { buildStarRocksQuickCommands, buildStarRocksRefreshHistorySql, buildStarRocksRefreshTaskNameSql, extractStarRocksTaskNames, formatStarRocksColumnExtra, matchesStarRocksTreeKeyword, objectTypeLabel, sortStarRocksPartitionRows } from '@/features/resource-center/lib/starrocks-browser-utils';
 import { getErrorMessage } from '@/lib/error-message';
 import { StarRocksDeploymentJobsPanel } from '@/features/resource-center/components/starrocks-deployment-jobs-content';
 import { cn } from '@/lib/utils';
@@ -64,6 +64,7 @@ export function StarRocksBrowserSection({
   const [selectedCatalog, setSelectedCatalog] = useState<string | null>(null);
   const [selectedDatabase, setSelectedDatabase] = useState<string | null>(null);
   const [selectedObject, setSelectedObject] = useState('');
+  const [treeKeyword, setTreeKeyword] = useState('');
   const [autoOpenDone, setAutoOpenDone] = useState(false);
   const [treeWidth, setTreeWidth] = useState(352);
   const [activeDetail, setActiveDetail] = useState<StarRocksDetailTab>('definition');
@@ -115,11 +116,35 @@ export function StarRocksBrowserSection({
       retry: false,
     },
   });
-  const objectRows = objects.data ?? [];
+  const objectRows = useMemo(() => objects.data ?? [], [objects.data]);
   const selectedObjectExists = objectRows.some((object) => object.objectName === selectedObject);
   const resolvedObject = selectedObjectExists ? selectedObject : '';
   const selectedObjectInfo = objectRows.find((object) => object.objectName === resolvedObject);
   const isMaterializedView = selectedObjectInfo?.objectType === 'MATERIALIZED_VIEW';
+  const activeCatalogInfo = catalogRows.find((catalog) => catalog.catalogName === resolvedCatalog);
+  const activeCatalogMatchesKeyword = matchesStarRocksTreeKeyword(treeKeyword, activeCatalogInfo?.catalogName, activeCatalogInfo?.catalogType);
+  const activeDatabaseMatchesKeyword = matchesStarRocksTreeKeyword(treeKeyword, resolvedDatabase);
+  const filteredObjectRows = objectRows.filter((object) => (
+    !treeKeyword.trim()
+    || activeCatalogMatchesKeyword
+    || activeDatabaseMatchesKeyword
+    || matchesStarRocksTreeKeyword(treeKeyword, object.objectName, objectTypeLabel(object.objectType))
+  ));
+  const currentObjectMatchesKeyword = objectRows.some((object) => (
+    matchesStarRocksTreeKeyword(treeKeyword, object.objectName, objectTypeLabel(object.objectType))
+  ));
+  const filteredDatabaseRows = databaseRows.filter((database) => (
+    !treeKeyword.trim()
+    || activeCatalogMatchesKeyword
+    || matchesStarRocksTreeKeyword(treeKeyword, database.databaseName)
+    || (database.databaseName === resolvedDatabase && currentObjectMatchesKeyword)
+  ));
+  const currentDatabaseMatchesKeyword = databaseRows.some((database) => matchesStarRocksTreeKeyword(treeKeyword, database.databaseName));
+  const filteredCatalogRows = catalogRows.filter((catalog) => (
+    !treeKeyword.trim()
+    || matchesStarRocksTreeKeyword(treeKeyword, catalog.catalogName, catalog.catalogType)
+    || (catalog.catalogName === resolvedCatalog && (currentDatabaseMatchesKeyword || currentObjectMatchesKeyword))
+  ));
   const refreshHistoryKey = connectionId && resolvedCatalog && resolvedDatabase && resolvedObject
     ? `${connectionId}:${resolvedCatalog}.${resolvedDatabase}.${resolvedObject}`
     : '';
@@ -282,7 +307,7 @@ export function StarRocksBrowserSection({
   return (
     <div className="flex min-h-0 h-full w-full flex-1 flex-col gap-0 bg-slate-50/60 xl:flex-row">
         <div
-          className="relative grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] border-r border-border-subtle bg-white xl:shrink-0"
+          className="relative grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] border-r border-border-subtle bg-white xl:shrink-0"
           style={{ width: `min(100%, ${treeWidth}px)` }}
         >
           <Tooltip content="拖动调整目录宽度" side="right" className="absolute -right-1 top-0 z-20 hidden h-full w-2 xl:block">
@@ -310,12 +335,35 @@ export function StarRocksBrowserSection({
               </Button>
             </Tooltip>
           </div>
+          <div className="border-b border-slate-100 p-2.5">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                aria-label="搜索 Catalog 目录"
+                value={treeKeyword}
+                onChange={(event) => setTreeKeyword(event.target.value)}
+                placeholder="搜索 Catalog、数据库或对象"
+                className="h-8 w-full rounded-md border border-slate-200 bg-slate-50 pl-8 pr-8 text-xs font-semibold text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary/40 focus:bg-white focus:ring-2 focus:ring-primary/10"
+              />
+              {treeKeyword ? (
+                <button
+                  type="button"
+                  aria-label="清空目录搜索"
+                  onClick={() => setTreeKeyword('')}
+                  className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
+          </div>
           <div className="min-h-0 overflow-auto p-3">
             {catalogs.isLoading ? (
               <div className="px-2 py-8 text-center text-xs font-semibold text-slate-400">正在加载 Catalog...</div>
-            ) : catalogRows.length ? (
+            ) : filteredCatalogRows.length ? (
               <div className="space-y-2">
-                {catalogRows.map((catalog) => {
+                {filteredCatalogRows.map((catalog) => {
                   const catalogName = catalog.catalogName ?? '';
                   const activeCatalog = resolvedCatalog === catalogName;
                   return (
@@ -352,9 +400,9 @@ export function StarRocksBrowserSection({
                         <div className="border-t border-slate-100 bg-slate-50/50 p-1.5">
                           {databases.isLoading ? (
                             <div className="px-7 py-4 text-xs font-semibold text-slate-400">正在加载 Database...</div>
-                          ) : databaseRows.length ? (
+                          ) : filteredDatabaseRows.length ? (
                             <div className="space-y-1">
-                              {databaseRows.map((database) => {
+                              {filteredDatabaseRows.map((database) => {
                                 const databaseName = database.databaseName ?? '';
                                 const activeDatabase = resolvedDatabase === databaseName;
                                 return (
@@ -381,8 +429,8 @@ export function StarRocksBrowserSection({
                                       <div className="border-t border-slate-100 p-1.5 pl-7">
                                         {objects.isFetching ? (
                                           <div className="px-2 py-3 text-xs font-semibold text-slate-400">加载对象...</div>
-                                        ) : objectRows.length ? (
-                                          objectRows.map((object) => {
+                                        ) : filteredObjectRows.length ? (
+                                          filteredObjectRows.map((object) => {
                                             const objectName = object.objectName ?? '';
                                             const activeObject = resolvedObject === objectName;
                                             return (
@@ -410,7 +458,7 @@ export function StarRocksBrowserSection({
                                             );
                                           })
                                         ) : (
-                                          <div className="px-2 py-3 text-xs font-semibold text-slate-400">暂无对象</div>
+                                          <div className="px-2 py-3 text-xs font-semibold text-slate-400">{treeKeyword.trim() ? '当前数据库没有匹配对象' : '暂无对象'}</div>
                                         )}
                                       </div>
                                     ) : null}
@@ -419,7 +467,7 @@ export function StarRocksBrowserSection({
                               })}
                             </div>
                           ) : (
-                            <div className="px-7 py-4 text-xs font-semibold text-slate-400">当前 Catalog 暂无 Database</div>
+                            <div className="px-7 py-4 text-xs font-semibold text-slate-400">{treeKeyword.trim() ? '当前 Catalog 没有匹配数据库或对象' : '当前 Catalog 暂无 Database'}</div>
                           )}
                         </div>
                       ) : null}
@@ -428,7 +476,7 @@ export function StarRocksBrowserSection({
                 })}
               </div>
             ) : (
-              <div className="px-2 py-8 text-center text-xs font-semibold text-slate-400">暂无可见 Catalog</div>
+              <div className="px-2 py-8 text-center text-xs font-semibold text-slate-400">{treeKeyword.trim() ? '没有匹配的 Catalog、数据库或对象' : '暂无可见 Catalog'}</div>
             )}
           </div>
         </div>

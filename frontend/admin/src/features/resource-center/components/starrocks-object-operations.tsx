@@ -5,6 +5,10 @@ import { useMemo, useState } from 'react';
 import { Button, Field } from '@/components/ui';
 import { OperationCard, OperationSection } from '@/features/resource-center/components/starrocks-operation-ui';
 import {
+  buildStarRocksMaterializedViewCancelSql,
+  buildStarRocksMaterializedViewDropSql,
+  buildStarRocksMaterializedViewPartitionRefreshSql,
+  buildStarRocksMaterializedViewRefreshSql,
   objectTypeLabel,
   parseStarRocksPartitions,
   quoteSqlIdentifier,
@@ -31,7 +35,7 @@ export function StarRocksObjectOperationsPanel({ catalogName, databaseName, disa
   const partitionOptions = useMemo(() => parseStarRocksPartitions(partitionRows).slice(0, 20), [partitionRows]);
   const selectedPartition = partitionOptions.find((partition) => partition.start === partitionStart && partition.end === partitionEnd);
   const dropSql = isMaterializedView
-    ? `DROP MATERIALIZED VIEW ${qualifiedName};`
+    ? buildStarRocksMaterializedViewDropSql(catalogName, databaseName, objectName)
     : isView ? `DROP VIEW ${qualifiedName};` : `DROP TABLE ${qualifiedName};`;
 
   function executeSafe(sql: string, successMessage: string) {
@@ -61,12 +65,12 @@ export function StarRocksObjectOperationsPanel({ catalogName, databaseName, disa
       tone={isMaterializedView ? 'primary' : 'muted'} title="刷新维护">
       <div className="grid gap-3">
         <div className="grid gap-3 md:grid-cols-3">
-          <OperationCard title="全量刷新" description={isMaterializedView ? '重算物化视图全量数据。' : '仅物化视图支持。'} actionLabel="全量刷新" featured
-            disabled={disabled || !isMaterializedView} onAction={() => executeSafe(`REFRESH MATERIALIZED VIEW ${qualifiedName} COMPLETE;`, '物化视图全量刷新已提交')} />
-          <OperationCard title="强制刷新" description={isMaterializedView ? '忽略常规判断，强制触发刷新。' : '仅物化视图支持。'} actionLabel="强制刷新"
-            disabled={disabled || !isMaterializedView} onAction={() => executeSafe(`REFRESH MATERIALIZED VIEW ${qualifiedName} FORCE;`, '物化视图强制刷新已提交')} />
+          <OperationCard title="常规刷新" description={isMaterializedView ? '由 StarRocks 判断并刷新需要更新的分区。' : '仅物化视图支持。'} actionLabel="刷新" featured
+            disabled={disabled || !isMaterializedView} onAction={() => executeSafe(buildStarRocksMaterializedViewRefreshSql(catalogName, databaseName, objectName), '物化视图刷新已提交')} />
+          <OperationCard title="全量刷新" description={isMaterializedView ? '忽略变化判断，强制刷新全部分区。' : '仅物化视图支持。'} actionLabel="全量刷新"
+            disabled={disabled || !isMaterializedView} onAction={() => executeSafe(buildStarRocksMaterializedViewRefreshSql(catalogName, databaseName, objectName, true), '物化视图全量刷新已提交')} />
           <OperationCard title="取消刷新" description={isMaterializedView ? '取消当前物化视图刷新任务。' : '仅物化视图支持。'} actionLabel="取消刷新"
-            disabled={disabled || !isMaterializedView} onAction={() => executeSafe(`CANCEL REFRESH MATERIALIZED VIEW ${qualifiedName};`, '物化视图刷新已取消')} />
+            disabled={disabled || !isMaterializedView} onAction={() => executeSafe(buildStarRocksMaterializedViewCancelSql(catalogName, databaseName, objectName), '物化视图刷新已取消')} />
         </div>
         <div className="grid gap-3 rounded-xl border border-sky-100 bg-sky-50/60 p-3 shadow-sm xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0 rounded-lg border border-white/70 bg-white/80 p-2">
@@ -102,7 +106,7 @@ export function StarRocksObjectOperationsPanel({ catalogName, databaseName, disa
               <Field label="END" value={partitionEnd} onChange={(event) => setPartitionEnd(event.target.value)} placeholder="2026-01-02" />
               <Button size="sm" variant="primary" className="h-8 whitespace-nowrap"
                 disabled={disabled || !isMaterializedView || !partitionStart.trim() || !partitionEnd.trim()}
-                onClick={() => executeSafe(`REFRESH MATERIALIZED VIEW ${qualifiedName} PARTITION START("${partitionStart.trim()}") END("${partitionEnd.trim()}");`, '物化视图分区刷新已提交')}>执行刷新</Button>
+                onClick={() => executeSafe(buildStarRocksMaterializedViewPartitionRefreshSql(catalogName, databaseName, objectName, partitionStart, partitionEnd), '物化视图分区刷新已提交')}>执行刷新</Button>
             </div>
           </div>
         </div>

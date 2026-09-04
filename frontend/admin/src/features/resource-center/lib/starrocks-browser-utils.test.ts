@@ -1,9 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { extractStarRocksObjectComment, formatStarRocksColumnExtra, parseStarRocksPartitions, quoteSqlIdentifier } from '@/features/resource-center/lib/starrocks-browser-utils';
+import {
+  buildStarRocksMaterializedViewCancelSql,
+  buildStarRocksMaterializedViewDropSql,
+  buildStarRocksMaterializedViewPartitionRefreshSql,
+  buildStarRocksMaterializedViewRefreshSql,
+  extractStarRocksObjectComment,
+  formatStarRocksColumnExtra,
+  matchesStarRocksTreeKeyword,
+  parseStarRocksPartitions,
+  quoteSqlIdentifier,
+} from '@/features/resource-center/lib/starrocks-browser-utils';
 
 describe('StarRocks SQL helpers', () => {
   it('quotes embedded identifier delimiters', () => {
     expect(quoteSqlIdentifier('sales`daily')).toBe('`sales``daily`');
+  });
+
+  it('matches StarRocks directory keywords across names and types', () => {
+    expect(matchesStarRocksTreeKeyword('  SALES ', 'default_catalog', 'sales_daily')).toBe(true);
+    expect(matchesStarRocksTreeKeyword('物化视图', 'orders_mv', '物化视图')).toBe(true);
+    expect(matchesStarRocksTreeKeyword('customer', 'orders', '表')).toBe(false);
+    expect(matchesStarRocksTreeKeyword('', 'orders')).toBe(true);
+  });
+
+  it('builds materialized view commands with fully qualified names', () => {
+    expect(buildStarRocksMaterializedViewRefreshSql('default_catalog', 'analytics', 'daily_sales'))
+      .toBe('REFRESH MATERIALIZED VIEW `default_catalog`.`analytics`.`daily_sales`;');
+    expect(buildStarRocksMaterializedViewRefreshSql('default_catalog', 'analytics', 'daily_sales', true))
+      .toBe('REFRESH MATERIALIZED VIEW `default_catalog`.`analytics`.`daily_sales` FORCE;');
+    expect(buildStarRocksMaterializedViewCancelSql('default_catalog', 'analytics', 'daily_sales'))
+      .toBe('CANCEL REFRESH MATERIALIZED VIEW `default_catalog`.`analytics`.`daily_sales`;');
+    expect(buildStarRocksMaterializedViewDropSql('default_catalog', 'analytics', 'daily_sales'))
+      .toBe('DROP MATERIALIZED VIEW `default_catalog`.`analytics`.`daily_sales`;');
+  });
+
+  it('escapes materialized view partition boundaries', () => {
+    expect(buildStarRocksMaterializedViewPartitionRefreshSql('default_catalog', 'analytics', 'daily_sales', ' 2026-07-10 ', '2026-07-11"test'))
+      .toBe('REFRESH MATERIALIZED VIEW `default_catalog`.`analytics`.`daily_sales` PARTITION START("2026-07-10") END("2026-07-11\\"test");');
   });
 
   it('extracts the object comment before table options', () => {

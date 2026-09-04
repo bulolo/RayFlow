@@ -36,6 +36,30 @@ export function quoteSqlIdentifier(identifier: string) {
   return `\`${identifier.replaceAll('`', '``')}\``;
 }
 
+export function matchesStarRocksTreeKeyword(keyword: string, ...values: Array<string | null | undefined>) {
+  const normalizedKeyword = keyword.trim().toLocaleLowerCase();
+  if (!normalizedKeyword) return true;
+  return values.some((value) => value?.toLocaleLowerCase().includes(normalizedKeyword));
+}
+
+export function buildStarRocksMaterializedViewRefreshSql(catalogName: string, databaseName: string, objectName: string, force = false) {
+  const materializedViewName = qualifyStarRocksObject(catalogName, databaseName, objectName);
+  return `REFRESH MATERIALIZED VIEW ${materializedViewName}${force ? ' FORCE' : ''};`;
+}
+
+export function buildStarRocksMaterializedViewPartitionRefreshSql(catalogName: string, databaseName: string, objectName: string, start: string, end: string) {
+  const materializedViewName = qualifyStarRocksObject(catalogName, databaseName, objectName);
+  return `REFRESH MATERIALIZED VIEW ${materializedViewName} PARTITION START(${quoteSqlString(start.trim())}) END(${quoteSqlString(end.trim())});`;
+}
+
+export function buildStarRocksMaterializedViewCancelSql(catalogName: string, databaseName: string, objectName: string) {
+  return `CANCEL REFRESH MATERIALIZED VIEW ${qualifyStarRocksObject(catalogName, databaseName, objectName)};`;
+}
+
+export function buildStarRocksMaterializedViewDropSql(catalogName: string, databaseName: string, objectName: string) {
+  return `DROP MATERIALIZED VIEW ${qualifyStarRocksObject(catalogName, databaseName, objectName)};`;
+}
+
 export function formatStarRocksColumnExtra(value?: string | null) {
   const normalized = value?.trim();
   if (!normalized || ['NONE', 'NULL'].includes(normalized.toUpperCase())) return '-';
@@ -134,6 +158,14 @@ export function stringifyPartitionValue(value: unknown) {
 
 function escapeSqlString(value: string) {
   return value.replaceAll('\\', '\\\\').replaceAll("'", "''");
+}
+
+function quoteSqlString(value: string) {
+  return `"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
+}
+
+function qualifyStarRocksObject(catalogName: string, databaseName: string, objectName: string) {
+  return [catalogName, databaseName, objectName].filter(Boolean).map(quoteSqlIdentifier).join('.');
 }
 
 function pickRowText(row: Record<string, unknown>, candidates: string[]) {
