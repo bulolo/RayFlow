@@ -5,6 +5,7 @@ import { type FlinkJobResponse } from '@/shared/api';
 import { Badge, Tooltip } from '@/components/ui';
 import { isActiveJobStatus, jobStatusLabel, jobStatusTone, runtimeModeLabel } from '@/shared/domain/job-labels';
 import { isK8sApplicationJob } from '@/features/development/lib/execution-mode';
+import { flinkJobAlertRuleCompactLabel, formatFlinkJobAlertRules } from '@/features/development/lib/job-alerts';
 
 export function RuntimeModeIcon({ jobType, mode }: { jobType?: string; mode?: string }) {
   if (jobType !== 'SQL' && jobType !== 'JAR') {
@@ -166,12 +167,6 @@ export function K8sOpsSummary({ job }: { job: FlinkJobResponse }) {
   );
 }
 
-const ALERT_RULE_LABELS: Record<string, string> = {
-  FAILED: '异常/重启',
-  CANCELED: '取消',
-  FINISHED: '完成',
-};
-
 const ALERT_RULE_TONES: Record<string, string> = {
   FAILED: 'border-rose-200 bg-rose-50 text-rose-600',
   CANCELED: 'border-slate-200 bg-slate-50 text-slate-600',
@@ -197,7 +192,7 @@ export function AlertCell({ channelName, job }: { channelName?: string; job: Fli
       content={(
         <div className="space-y-1">
           <div>通知渠道：{displayName}</div>
-          <div>触发策略：{rules.map((rule) => ALERT_RULE_LABELS[rule] || rule).join('、') || '未选择'}</div>
+          <div>触发策略：{formatFlinkJobAlertRules(rules)}</div>
         </div>
       )}
     >
@@ -212,7 +207,7 @@ export function AlertCell({ channelName, job }: { channelName?: string; job: Fli
                 ALERT_RULE_TONES[rule] || 'border-slate-200 bg-white text-slate-500',
               ].join(' ')}
             >
-              {ALERT_RULE_LABELS[rule] || rule}
+              {flinkJobAlertRuleCompactLabel(rule)}
             </span>
           )) : (
             <span className="inline-flex h-5 items-center rounded-full border border-amber-200 bg-amber-50 px-1.5 text-[10px] font-bold text-amber-600">未选择</span>

@@ -14,6 +14,7 @@ import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobExecution;
 import com.rayflow.server.model.entity.FlinkJobVersion;
+import com.rayflow.server.model.enums.FlinkExecutionStatus;
 import com.rayflow.server.model.enums.FlinkJobStatus;
 import com.rayflow.server.model.enums.PublishStatus;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
@@ -331,7 +332,7 @@ public class FlinkJobRuntimeService {
         return flinkJobExecutionService.listSummaryByJob(job.getId(), job.getTenantId(), 20)
                 .stream()
                 .filter(execution -> deploymentName.equals(execution.getK8sDeploymentName()))
-                .filter(execution -> FlinkJobStatus.isActive(execution.getStatus()))
+                .filter(execution -> FlinkExecutionStatus.isActive(execution.getStatus()))
                 .findFirst()
                 .orElse(null);
     }

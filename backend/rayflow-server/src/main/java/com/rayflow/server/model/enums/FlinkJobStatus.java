@@ -53,7 +53,6 @@ public enum FlinkJobStatus {
     public static boolean isActive(String status) {
         return CREATED.value().equalsIgnoreCase(status)
                 || SUBMITTING.value().equalsIgnoreCase(status)
-                || RUNNING.value().equalsIgnoreCase(status)
-                || "RESTARTING".equalsIgnoreCase(status);
+                || RUNNING.value().equalsIgnoreCase(status);
     }
 }

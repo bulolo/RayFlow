@@ -8,6 +8,7 @@ import com.rayflow.server.mapper.FlinkJobMapper;
 import com.rayflow.server.model.entity.FlinkCluster;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.FlinkJobExecution;
+import com.rayflow.server.model.enums.FlinkExecutionStatus;
 import com.rayflow.server.model.enums.FlinkJobStatus;
 import com.rayflow.server.service.submit.K8sOperatorApplicationSubmitter;
 import com.rayflow.server.service.submit.K8sOperatorJobPolicy;
@@ -89,7 +90,7 @@ public class FlinkJobStatusSyncService {
                 continue;
             }
             String trackingId = FlinkK8sMode.isApplication(cluster) ? execution.getK8sDeploymentName() : execution.getFlinkJobId();
-            if (!FlinkJobStatus.isActive(execution.getStatus()) || !StringUtils.hasText(trackingId)) {
+            if (!FlinkExecutionStatus.isActive(execution.getStatus()) || !StringUtils.hasText(trackingId)) {
                 continue;
             }
             try {
@@ -98,7 +99,12 @@ public class FlinkJobStatusSyncService {
                     continue;
                 }
                 if (runtimeStatus.restarting()) {
-                    changed = handleRestartEvent(job, execution.getId(), runtimeStatus, execution.getFlinkJobId()) || changed;
+                    changed = handleRestartEvent(
+                            job,
+                            execution.getId(),
+                            execution.getStatus(),
+                            runtimeStatus,
+                            execution.getFlinkJobId()) || changed;
                     continue;
                 }
                 if (runtimeStatus.status().equalsIgnoreCase(execution.getStatus())) {
@@ -161,7 +167,12 @@ public class FlinkJobStatusSyncService {
                         runtimeStatus.flinkJobId());
             }
             if (runtimeStatus.restarting()) {
-                handleRestartEvent(job, job.getCurrentExecutionId(), runtimeStatus, job.getFlinkJobId());
+                handleRestartEvent(
+                        job,
+                        job.getCurrentExecutionId(),
+                        job.getStatus(),
+                        runtimeStatus,
+                        job.getFlinkJobId());
                 return job;
             }
             syncExecutionStatus(job.getCurrentExecutionId(), cluster, runtimeStatus, trackingId);
@@ -239,6 +250,7 @@ public class FlinkJobStatusSyncService {
     private boolean handleRestartEvent(
             FlinkJob job,
             Long executionId,
+            String previousStatus,
             RuntimeStatus runtimeStatus,
             String flinkJobId) {
         if (!runtimeStatus.restarting()
@@ -250,7 +262,12 @@ public class FlinkJobStatusSyncService {
         }
         String currentFlinkJobId = StringUtils.hasText(runtimeStatus.flinkJobId())
                 ? runtimeStatus.flinkJobId() : flinkJobId;
-        flinkJobAlertService.notifyRestart(job, executionId, currentFlinkJobId, runtimeStatus.errorLog());
+        flinkJobAlertService.notifyRestart(
+                job,
+                executionId,
+                previousStatus,
+                currentFlinkJobId,
+                runtimeStatus.errorLog());
         return true;
     }
 

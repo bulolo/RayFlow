@@ -82,7 +82,12 @@ public class FlinkJobAlertService {
         }
     }
 
-    public void notifyRestart(FlinkJob job, Long executionId, String flinkJobId, String errorLog) {
+    public void notifyRestart(
+            FlinkJob job,
+            Long executionId,
+            String previousStatus,
+            String flinkJobId,
+            String errorLog) {
         if (job == null) {
             return;
         }
@@ -97,7 +102,7 @@ public class FlinkJobAlertService {
         String content = buildContent(
                 alertJob,
                 execution,
-                FlinkJobStatus.RUNNING.value(),
+                StringUtils.hasText(previousStatus) ? previousStatus : FlinkJobStatus.RUNNING.value(),
                 "RESTARTING",
                 flinkJobId,
                 errorLog,

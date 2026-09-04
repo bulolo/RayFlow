@@ -21,6 +21,16 @@ public enum FlinkExecutionStatus {
         return status != null && TERMINAL_ALIASES.contains(status.trim().toUpperCase(Locale.ROOT));
     }
 
+    public static boolean isActive(String status) {
+        if (status == null) {
+            return false;
+        }
+        String normalized = status.trim().toUpperCase(Locale.ROOT);
+        return SUBMITTING.value().equals(normalized)
+                || RUNNING.value().equals(normalized)
+                || RESTARTING.value().equals(normalized);
+    }
+
     public static long retentionSeconds(String status, long finishedSeconds, long failedSeconds, long canceledSeconds) {
         String normalized = status == null ? "" : status.trim().toUpperCase(Locale.ROOT);
         if ("FAILED".equals(normalized) || "ERROR".equals(normalized)) {

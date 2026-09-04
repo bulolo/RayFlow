@@ -126,7 +126,7 @@ class FlinkJobStatusSyncServiceTest {
         FlinkJob result = service.syncJobStatusForTenant(job, 2L);
 
         assertEquals(FlinkJobStatus.RUNNING.value(), result.getStatus());
-        verify(alertService).notifyRestart(job, 1665L, "flink-job-1", "task failure");
+        verify(alertService).notifyRestart(job, 1665L, "RUNNING", "flink-job-1", "task failure");
         verify(executionService, never()).syncStatus(any(), any(), any());
         verify(jobMapper, never()).update(any(), any());
     }

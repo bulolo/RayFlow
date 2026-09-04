@@ -6,6 +6,10 @@ import { useDevelopmentNotificationChannels } from '@/features/development/hooks
 import { SelectField } from '@/components/ui';
 import { InfoRow } from '@/features/development/components/job-editor-shared';
 import { useAuthStore } from '@/stores/auth-store';
+import {
+  FLINK_JOB_ALERT_RULE_OPTIONS,
+  formatFlinkJobAlertRules,
+} from '@/features/development/lib/job-alerts';
 
 export function AlertSettingsPanel({
   draft,
@@ -74,11 +78,7 @@ export function AlertSettingsPanel({
             <div>
               <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">触发策略</div>
               <div className="grid gap-2 rounded-lg border border-border bg-slate-50/50 p-2.5">
-                {[
-                  { label: '运行异常（含自动重启）', value: 'FAILED' },
-                  { label: '作业取消', value: 'CANCELED' },
-                  { label: '运行完成', value: 'FINISHED' },
-                ].map((item) => (
+                {FLINK_JOB_ALERT_RULE_OPTIONS.map((item) => (
                   <label key={item.value} className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-xs font-semibold text-slate-700 hover:bg-white">
                     <input
                       type="checkbox"
@@ -93,7 +93,7 @@ export function AlertSettingsPanel({
             </div>
             <div className="rounded-lg border border-border bg-zinc-50 px-3 py-2 text-xs font-medium text-muted-foreground">
               <InfoRow label="当前渠道" value={selectedChannel ? `${selectedChannel.name} (${selectedChannel.type})` : '当前渠道不可用'} />
-              <InfoRow label="触发条件" value={alertRules.size ? Array.from(alertRules).join(', ') : '未选择'} />
+              <InfoRow label="触发条件" value={formatFlinkJobAlertRules(alertRules)} />
             </div>
           </>
         ) : (

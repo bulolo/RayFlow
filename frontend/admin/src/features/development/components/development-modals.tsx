@@ -16,6 +16,7 @@ import type { DevelopmentConfirmDialogState } from '@/features/development/types
 import type { ExtendedFlinkJob } from '@/types/extended';
 import { useAuthStore } from '@/stores/auth-store';
 import { buildSubmitTypeOptions, isK8sApplicationJob, isRuntimeAvailableForExecutionMode, normalizeSubmitType } from '@/features/development/lib/execution-mode';
+import { FLINK_JOB_ALERT_RULE_OPTIONS } from '@/features/development/lib/job-alerts';
 import { cn } from '@/lib/utils';
 
 function getTemplateKey(template: FlinkJobTemplateResponse) {
@@ -352,11 +353,7 @@ export function DevelopmentModals({
             <div>
               <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">告警策略</div>
               <div className="flex flex-wrap gap-4 rounded-lg border border-border bg-slate-50/50 p-2.5">
-                {[
-                  { label: '运行异常（含自动重启）', value: 'FAILED' },
-                  { label: '作业取消', value: 'CANCELED' },
-                  { label: '运行完成', value: 'FINISHED' },
-                ].map((item) => (
+                {FLINK_JOB_ALERT_RULE_OPTIONS.map((item) => (
                   <label key={item.value} className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-700">
                     <input
                       type="checkbox"

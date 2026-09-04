@@ -103,7 +103,7 @@ class FlinkJobAlertServiceTest {
         job.setAlertChannelId(12L);
         job.setAlertRule("FAILED");
 
-        service.notifyRestart(job, null, "flink-1", "task failure");
+        service.notifyRestart(job, null, "RUNNING", "flink-1", "task failure");
 
         verify(notificationChannelService).sendAlert(
                 eq(12L),
@@ -120,7 +120,7 @@ class FlinkJobAlertServiceTest {
         job.setAlertChannelId(12L);
         job.setAlertRule("FINISHED");
 
-        service.notifyRestart(job, null, "flink-1", "task failure");
+        service.notifyRestart(job, null, "RUNNING", "flink-1", "task failure");
 
         verify(notificationChannelService, never()).sendAlert(
                 any(), contains("自动重启告警"), any(), any(), any(), any());
