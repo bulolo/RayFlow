@@ -82,7 +82,6 @@ public interface FlinkJobExecutionMapper extends BaseMapper<FlinkJobExecution> {
     FlinkJobExecution selectSyncStateById(@Param("executionId") Long executionId);
 
     @Update("""
-            <script>
             UPDATE rf_flink_job_execution
                SET status = 'RESTARTING',
                    error_log = CASE
@@ -93,7 +92,6 @@ public interface FlinkJobExecutionMapper extends BaseMapper<FlinkJobExecution> {
              WHERE id = #{executionId}
                AND deleted = 0
                AND status IN ('SUBMITTING', 'RUNNING')
-            </script>
             """)
     int markRestartingIfChanged(@Param("executionId") Long executionId, @Param("errorLog") String errorLog);
 

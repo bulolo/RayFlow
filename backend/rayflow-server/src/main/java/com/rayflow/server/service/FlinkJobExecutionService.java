@@ -163,7 +163,7 @@ public class FlinkJobExecutionService extends ServiceImpl<FlinkJobExecutionMappe
 
     public boolean markRestartingIfChanged(Long executionId, String errorLog) {
         return executionId != null
-                && baseMapper.markRestartingIfChanged(executionId, abbreviate(errorLog, 200_000)) == 1;
+                && baseMapper.markRestartingIfChanged(executionId, abbreviate(errorLog, EXECUTION_DETAIL_TEXT_LIMIT)) == 1;
     }
 
     public List<FlinkJobExecution> listCleanupCandidates(int limit) {
