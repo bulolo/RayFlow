@@ -1,21 +1,10 @@
 import { Suspense } from 'react';
-import { cookies } from 'next/headers';
 import { DevelopmentPageClient } from './development-page-client';
-import { DEVELOPMENT_VIEW_MODE_KEY, normalizeViewMode, type DevelopmentViewMode } from '@/features/development/lib/view-mode';
 
-type DevelopmentPageProps = {
-  searchParams?: Promise<Record<string, string | string[] | undefined>>;
-};
-
-export default async function DevelopmentPage({ searchParams }: DevelopmentPageProps) {
-  const params = await searchParams;
-  const cookieStore = await cookies();
-  const urlViewMode = normalizeViewMode(params?.view);
-  const initialViewMode: DevelopmentViewMode = urlViewMode ?? (cookieStore.get(DEVELOPMENT_VIEW_MODE_KEY)?.value === 'develop' ? 'develop' : 'ops');
-
+export default function DevelopmentPage() {
   return (
-    <Suspense fallback={null}>
-      <DevelopmentPageClient initialViewMode={initialViewMode} />
+    <Suspense fallback={<div className="h-80 animate-pulse rounded-xl border border-border bg-white" aria-label="开发运维页面加载中" />}>
+      <DevelopmentPageClient />
     </Suspense>
   );
 }

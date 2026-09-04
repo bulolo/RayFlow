@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { DevelopmentWorkspace } from '@/features/development';
 import { DEVELOPMENT_VIEW_MODE_KEY, normalizeViewMode, type DevelopmentViewMode } from '@/features/development/lib/view-mode';
@@ -20,14 +20,36 @@ function normalizeJobId(value: string | null) {
 
 function persistViewMode(mode: DevelopmentViewMode) {
   window.localStorage.setItem(DEVELOPMENT_VIEW_MODE_KEY, mode);
-  document.cookie = `${DEVELOPMENT_VIEW_MODE_KEY}=${mode}; path=/; max-age=31536000; SameSite=Lax`;
+  window.dispatchEvent(new Event(DEVELOPMENT_VIEW_MODE_KEY));
 }
 
-export function DevelopmentPageClient({ initialViewMode }: { initialViewMode: DevelopmentViewMode }) {
+function readStoredViewMode(): DevelopmentViewMode {
+  return normalizeViewMode(window.localStorage.getItem(DEVELOPMENT_VIEW_MODE_KEY)) ?? 'ops';
+}
+
+function getServerStoredViewMode(): DevelopmentViewMode {
+  return 'ops';
+}
+
+function subscribeStoredViewMode(onStoreChange: () => void) {
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === DEVELOPMENT_VIEW_MODE_KEY) onStoreChange();
+  };
+  window.addEventListener('storage', handleStorage);
+  window.addEventListener(DEVELOPMENT_VIEW_MODE_KEY, onStoreChange);
+  return () => {
+    window.removeEventListener('storage', handleStorage);
+    window.removeEventListener(DEVELOPMENT_VIEW_MODE_KEY, onStoreChange);
+  };
+}
+
+export function DevelopmentPageClient() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const viewMode = normalizeViewMode(searchParams.get('view')) ?? initialViewMode;
+  const urlViewMode = normalizeViewMode(searchParams.get('view'));
+  const storedViewMode = useSyncExternalStore(subscribeStoredViewMode, readStoredViewMode, getServerStoredViewMode);
+  const viewMode = urlViewMode ?? storedViewMode;
   const selectedJobId = normalizeJobId(searchParams.get('jobId'));
   const selectedTenantSlug = useTenantStore((state) => state.selectedTenantSlug);
   const previousTenantSlugRef = useRef<string | null>(null);

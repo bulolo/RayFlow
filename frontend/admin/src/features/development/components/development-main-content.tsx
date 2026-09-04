@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { Folder, FolderPlus, Plus, X } from 'lucide-react';
 import {
   type FlinkRuntimeResponse,
@@ -14,7 +15,6 @@ import {
   JarConfigPanel,
   PreviewPanel,
   type PreviewData,
-  SqlEditor,
 } from '@/features/development/components/job-editor-panels';
 import type { SqlValidationDiagnostic } from '@/features/development/lib/sql-editor-diagnostics';
 import { JobOpsView, type OpsColumnFilterOption } from '@/features/development/components/job-ops-view';
@@ -32,6 +32,15 @@ const editorSkeletonRows = Array.from({ length: 13 });
 const settingsSkeletonRows = Array.from({ length: 6 });
 const opsSkeletonColumns = Array.from({ length: 11 });
 const opsSkeletonRows = Array.from({ length: 8 });
+
+function SqlEditorLoading() {
+  return <div className="h-full min-h-80 animate-pulse bg-slate-100" aria-label="SQL 编辑器加载中" />;
+}
+
+const SqlEditor = dynamic(
+  () => import('@/features/development/components/sql-editor').then((module) => module.SqlEditor),
+  { loading: SqlEditorLoading },
+);
 
 function latestPublishedVersionLabel(versions: Array<{ versionName?: string; versionNo?: number }> | undefined) {
   const latest = [...(versions ?? [])]

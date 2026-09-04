@@ -35,7 +35,7 @@ export function useDevelopmentSqlValidation({
     setSqlCheckOutputText('');
   }, []);
 
-  function handleFormatSql() {
+  async function handleFormatSql() {
     if (!isSql) return;
     const content = draft.content?.trim();
     if (!content) {
@@ -43,7 +43,7 @@ export function useDevelopmentSqlValidation({
       return;
     }
     try {
-      setDraft({ ...draft, content: formatSql(content) });
+      setDraft({ ...draft, content: await formatSql(content) });
     } catch (error) {
       toast.error(getErrorMessage(error, 'SQL 格式化失败'));
     }

@@ -114,11 +114,11 @@ export function ImageRegistry() {
         description="配置 RayFlow 后续打包作业镜像时使用的目标镜像仓库和推送凭证。"
         action={
           <div className="flex gap-2">
-            <Button onClick={() => void testConfig()} disabled={!validConfig || testing || imageRegistryQuery.isLoading} className="h-9 px-4 text-xs font-bold">
+            <Button type="button" onClick={() => void testConfig()} disabled={!validConfig || testing || imageRegistryQuery.isLoading} className="h-9 px-4 text-xs font-bold">
               {testing ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Send className="mr-1 h-4 w-4" />}
               测试
             </Button>
-            <Button onClick={() => void persist(config)} disabled={!validConfig || saving || imageRegistryQuery.isLoading} variant="primary" className="h-9 px-4 text-xs font-bold shadow-sm">
+            <Button type="button" onClick={() => void persist(config)} disabled={!validConfig || saving || imageRegistryQuery.isLoading} variant="primary" className="h-9 px-4 text-xs font-bold shadow-sm">
               {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}
               保存
             </Button>
@@ -151,7 +151,12 @@ export function ImageRegistry() {
             label="用户名"
             value={config.username}
             hint="公开仓库或免认证仓库可以留空。"
+            name="image-registry-account"
             autoComplete="off"
+            data-1p-ignore="true"
+            data-lpignore="true"
+            data-form-type="other"
+            spellCheck={false}
             onChange={(event) => setConfig({ ...config, username: event.target.value })}
             placeholder="robot$rayflow"
           />
@@ -167,10 +172,15 @@ export function ImageRegistry() {
               <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">密码 / Token</span>
               <div className="flex gap-2">
                 <input
-                  className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10"
-                  type={secretVisible ? 'text' : 'password'}
+                  className={`h-9 min-w-0 flex-1 rounded-lg border border-border bg-white px-3 text-sm outline-none transition duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 ${secretVisible ? '' : '[-webkit-text-security:disc]'}`}
+                  type="text"
+                  name="image-registry-access-token"
                   value={config.password}
-                  autoComplete="new-password"
+                  autoComplete="off"
+                  data-1p-ignore="true"
+                  data-lpignore="true"
+                  data-form-type="other"
+                  spellCheck={false}
                   onChange={(event) => setConfig({ ...config, password: event.target.value })}
                   placeholder="用于 RayFlow 推送作业镜像"
                 />

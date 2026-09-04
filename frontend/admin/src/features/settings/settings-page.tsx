@@ -1,19 +1,23 @@
 'use client';
 
 import { Settings2 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { settingsTabs, type SettingsTabKey } from './config';
-import {
-  AlertChannels,
-  DefaultSettings,
-  ImageRegistry,
-  ModelProviders,
-  Permissions,
-  OpenApiSettings,
-  SettingsShell,
-  Users,
-} from './components';
-import { BuiltinPlugins } from '@/features/plugins';
+import { SettingsShell } from '@/components/layout/settings-shell';
+
+function SettingsPanelLoading() {
+  return <div className="h-48 animate-pulse rounded-xl bg-slate-100" aria-label="配置面板加载中" />;
+}
+
+const AlertChannels = dynamic(() => import('./components/alert-channels').then((module) => module.AlertChannels), { loading: SettingsPanelLoading });
+const DefaultSettings = dynamic(() => import('./components/defaults').then((module) => module.DefaultSettings), { loading: SettingsPanelLoading });
+const ImageRegistry = dynamic(() => import('./components/image-registry').then((module) => module.ImageRegistry), { loading: SettingsPanelLoading });
+const ModelProviders = dynamic(() => import('./components/model-providers').then((module) => module.ModelProviders), { loading: SettingsPanelLoading });
+const Permissions = dynamic(() => import('./components/permissions').then((module) => module.Permissions), { loading: SettingsPanelLoading });
+const OpenApiSettings = dynamic(() => import('./components/open-api').then((module) => module.OpenApiSettings), { loading: SettingsPanelLoading });
+const Users = dynamic(() => import('./components/users').then((module) => module.Users), { loading: SettingsPanelLoading });
+const BuiltinPlugins = dynamic(() => import('@/features/plugins/builtin-plugins').then((module) => module.BuiltinPlugins), { loading: SettingsPanelLoading });
 
 const DEFAULT_TAB: SettingsTabKey = 'defaults';
 const TAB_PARAM = 'tab';

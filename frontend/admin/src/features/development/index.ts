@@ -1,2 +1,2 @@
-export { DevelopmentWorkspace } from './components';
-export type { DevelopmentViewMode } from './components';
+export { DevelopmentWorkspace } from './components/development-workspace';
+export type { DevelopmentViewMode } from './lib/view-mode';

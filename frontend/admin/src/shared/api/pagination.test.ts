@@ -27,4 +27,21 @@ describe('collectAllPages', () => {
     expect(result).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
     expect(fetchPage).toHaveBeenCalledTimes(3);
   });
+
+  it('fetches known remaining pages concurrently with a bounded batch size', async () => {
+    let activeRequests = 0;
+    let peakRequests = 0;
+    const fetchPage = vi.fn(async (page: number) => {
+      activeRequests += 1;
+      peakRequests = Math.max(peakRequests, activeRequests);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      activeRequests -= 1;
+      return { list: [{ id: page }], pagination: { pages: 6 } };
+    });
+
+    const result = await collectAllPages(fetchPage, (item) => item.id, 200, 2);
+
+    expect(result).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }]);
+    expect(peakRequests).toBe(2);
+  });
 });

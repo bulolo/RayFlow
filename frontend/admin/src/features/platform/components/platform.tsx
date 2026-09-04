@@ -1,16 +1,22 @@
 'use client';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { Blocks, Building2, FileCode2, HardDrive, Info, Paintbrush, Server, ShieldCheck } from 'lucide-react';
-import { PlatformGlobalConfig } from './platform-global-config';
-import { PlatformJobTemplates } from './platform-job-templates';
-import { PlatformObjectStorage } from './platform-object-storage';
-import { PlatformRuntimes } from './platform-runtimes';
-import { PlatformSystemInfo } from './platform-system-info';
-import { Tenants } from './tenants';
 import { useUIStore } from '@/stores/ui-store';
 import { SettingsShell, type SettingsTab } from '@/components/layout/settings-shell';
-import { BuiltinPlugins } from '@/features/plugins';
+
+function PlatformPanelLoading() {
+  return <div className="h-48 animate-pulse rounded-xl bg-slate-100" aria-label="平台配置加载中" />;
+}
+
+const PlatformGlobalConfig = dynamic(() => import('./platform-global-config').then((module) => module.PlatformGlobalConfig), { loading: PlatformPanelLoading });
+const PlatformJobTemplates = dynamic(() => import('./platform-job-templates').then((module) => module.PlatformJobTemplates), { loading: PlatformPanelLoading });
+const PlatformObjectStorage = dynamic(() => import('./platform-object-storage').then((module) => module.PlatformObjectStorage), { loading: PlatformPanelLoading });
+const PlatformRuntimes = dynamic(() => import('./platform-runtimes').then((module) => module.PlatformRuntimes), { loading: PlatformPanelLoading });
+const PlatformSystemInfo = dynamic(() => import('./platform-system-info').then((module) => module.PlatformSystemInfo), { loading: PlatformPanelLoading });
+const Tenants = dynamic(() => import('./tenants').then((module) => module.Tenants), { loading: PlatformPanelLoading });
+const BuiltinPlugins = dynamic(() => import('@/features/plugins/builtin-plugins').then((module) => module.BuiltinPlugins), { loading: PlatformPanelLoading });
 
 type PlatformTabKey = 'system' | 'settings' | 'tenants' | 'clusters' | 'jobTemplates' | 'objectStorage' | 'plugins';
 

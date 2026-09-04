@@ -1,5 +1,4 @@
 import type { FlinkJobResponse, FlinkJobRequest } from '@/shared/api';
-import { format as formatWithSqlFormatter } from 'sql-formatter';
 
 export const SQL_PREVIEW_LIMIT = 50;
 const PLACEHOLDER_PATTERN = /\$\{[A-Za-z_][A-Za-z0-9_-]*\}/;
@@ -50,11 +49,12 @@ export const emptyJobForm = (firstClusterId?: number): FlinkJobRequest => ({
   alertRule: 'FAILED',
 });
 
-export function formatSql(sql: string): string {
+export async function formatSql(sql: string): Promise<string> {
   const normalized = sql.replace(/\r\n/g, '\n').trim();
   if (!normalized) return '';
   if (PLACEHOLDER_PATTERN.test(normalized)) return normalized;
   try {
+    const { format: formatWithSqlFormatter } = await import('sql-formatter');
     return formatWithSqlFormatter(normalized, {
       language: 'sql',
       keywordCase: 'upper',
