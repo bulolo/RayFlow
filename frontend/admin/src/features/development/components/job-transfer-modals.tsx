@@ -9,7 +9,6 @@ import type {
   NotificationChannelResponse,
 } from '@/shared/api';
 import { Field, Modal, SelectField } from '@/components/ui';
-import { isRuntimeAvailableForExecutionMode } from '@/features/development/lib/execution-mode';
 import { DEFAULT_JOB_GROUP } from '@/features/development/lib/job-groups';
 import type { ImportGroupMode } from '@/features/development/hooks/use-development-job-transfer';
 
@@ -22,7 +21,7 @@ export function JobTransferModals({
   importError,
   importFileName,
   importGroupMode,
-  importGroupOptions,
+  groupOptions,
   importOpen,
   importPending,
   importAlertMappings,
@@ -52,7 +51,7 @@ export function JobTransferModals({
   importError: string;
   importFileName: string;
   importGroupMode: ImportGroupMode;
-  importGroupOptions: string[];
+  groupOptions: string[];
   importOpen: boolean;
   importPending: boolean;
   importAlertMappings: Record<string, number>;
@@ -84,7 +83,7 @@ export function JobTransferModals({
         description={`复制「${copySource?.jobName ?? '-'}」的定义，不包含运行状态、版本和执行历史。`}
         submitLabel="复制"
         disabled={copyPending}
-        submitDisabled={copyPending || !copyDraft.jobName?.trim() || !copyDraft.clusterId}
+        submitDisabled={copyPending || !copyDraft.jobName?.trim()}
         size="compact"
       >
         <div className="grid gap-4">
@@ -94,23 +93,11 @@ export function JobTransferModals({
             onChange={(event) => onCopyDraftChange({ ...copyDraft, jobName: event.target.value })}
             required
           />
-          <Field
+          <SelectField
             label="所属目录"
             value={copyDraft.jobGroup ?? ''}
-            onChange={(event) => onCopyDraftChange({ ...copyDraft, jobGroup: event.target.value })}
-            placeholder="留空表示根目录"
-          />
-          <SelectField
-            label="Flink 运行时"
-            value={String(copyDraft.clusterId ?? '')}
-            onValueChange={(value) => onCopyDraftChange({ ...copyDraft, clusterId: Number(value) || undefined })}
-            options={clusterList.filter((cluster) => (
-              cluster.id && isRuntimeAvailableForExecutionMode(cluster, copySource?.executionMode ?? 'standalone')
-            )).map((cluster) => ({
-              label: cluster.clusterName || `运行时 ${cluster.id}`,
-              value: String(cluster.id),
-            }))}
-            required
+            onValueChange={(value) => onCopyDraftChange({ ...copyDraft, jobGroup: value })}
+            options={[{ label: '未分组', value: '' }, ...groupOptions.map((group) => ({ label: group, value: group }))]}
           />
         </div>
       </Modal>
@@ -143,7 +130,7 @@ export function JobTransferModals({
               onValueChange={(value) => void onImportTargetGroupChange(value === DEFAULT_JOB_GROUP ? '' : value)}
               options={[
                 { label: '根目录（未分组）', value: DEFAULT_JOB_GROUP },
-                ...importGroupOptions.map((group) => ({ label: group, value: group })),
+                ...groupOptions.map((group) => ({ label: group, value: group })),
               ]}
               disabled={importGroupMode === 'PRESERVE'}
             />

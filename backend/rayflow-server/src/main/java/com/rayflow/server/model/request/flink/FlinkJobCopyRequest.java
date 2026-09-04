@@ -11,6 +11,4 @@ public class FlinkJobCopyRequest {
 
     @Size(max = 128, message = "作业目录不能超过 128 字符")
     private String jobGroup;
-
-    private Long clusterId;
 }

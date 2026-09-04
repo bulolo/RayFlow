@@ -21256,10 +21256,6 @@
             "maxLength": 128,
             "minLength": 0,
             "type": "string"
-          },
-          "clusterId": {
-            "type": "integer",
-            "format": "int64"
           }
         }
       },

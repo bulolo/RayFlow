@@ -55,7 +55,6 @@ export function useDevelopmentJobTransfer({
     setCopyDraft({
       jobName: `${job.jobName || 'job'}-copy`,
       jobGroup: job.jobGroup ?? '',
-      clusterId: job.clusterId,
     });
   }
 

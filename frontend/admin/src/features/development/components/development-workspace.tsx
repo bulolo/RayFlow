@@ -1040,7 +1040,7 @@ export function DevelopmentWorkspace({
         importError={jobTransfer.importError}
         importFileName={jobTransfer.importFileName}
         importGroupMode={jobTransfer.importGroupMode}
-        importGroupOptions={groupOptions}
+        groupOptions={groupOptions}
         importOpen={jobTransfer.importOpen}
         importPending={jobTransfer.importPending}
         importAlertMappings={jobTransfer.importAlertMappings}

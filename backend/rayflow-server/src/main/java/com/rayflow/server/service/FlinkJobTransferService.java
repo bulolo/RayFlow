@@ -50,9 +50,6 @@ public class FlinkJobTransferService {
         if (request != null && request.getJobGroup() != null) {
             copy.setJobGroup(request.getJobGroup());
         }
-        if (request != null && request.getClusterId() != null) {
-            copy.setClusterId(request.getClusterId());
-        }
         return flinkJobService.createJob(copy);
     }
 

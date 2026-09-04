@@ -1513,7 +1513,6 @@ export interface FlinkJobCopyRequest {
      * @maxLength 128
      */
   jobGroup?: string;
-  clusterId?: number;
 }
 
 export interface FlinkJarResourceResponse {

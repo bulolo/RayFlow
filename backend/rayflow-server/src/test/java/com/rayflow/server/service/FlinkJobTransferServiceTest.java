@@ -9,6 +9,7 @@ import com.rayflow.server.model.entity.FlinkJarResource;
 import com.rayflow.server.model.entity.FlinkJob;
 import com.rayflow.server.model.entity.Tenant;
 import com.rayflow.server.model.enums.ResourceStatus;
+import com.rayflow.server.model.request.flink.FlinkJobCopyRequest;
 import com.rayflow.server.model.response.flink.FlinkJobExportDocument;
 import com.rayflow.server.model.response.flink.FlinkJobImportResponse;
 import com.rayflow.server.model.response.flink.FlinkJobImportValidationResponse;
@@ -56,6 +57,23 @@ class FlinkJobTransferServiceTest {
                 flinkJarResourceService,
                 notificationChannelService,
                 tenantAccessService);
+    }
+
+    @Test
+    void copyPreservesRuntimeAndDeploymentDefinition() {
+        FlinkJob source = job(1L, "orders", "SQL", null);
+        source.setExecutionMode("k8s-application");
+        source.setSubmitType("K8S_APPLICATION");
+        FlinkJobCopyRequest request = new FlinkJobCopyRequest();
+        request.setJobName("orders-copy");
+        when(flinkJobService.getRequired(1L)).thenReturn(source);
+        when(flinkJobService.createJob(any(FlinkJob.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        FlinkJob copied = service.copy(1L, request);
+
+        assertThat(copied.getClusterId()).isEqualTo(source.getClusterId());
+        assertThat(copied.getExecutionMode()).isEqualTo("k8s-application");
+        assertThat(copied.getSubmitType()).isEqualTo("K8S_APPLICATION");
     }
 
     @Test
