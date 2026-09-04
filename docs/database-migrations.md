@@ -13,7 +13,6 @@ RayFlow 的数据库结构变更统一通过 Flyway 管理，避免手工 SQL、
 - 所有表结构、索引、约束、列变更必须放在 `backend/rayflow-server/src/main/resources/db/migration`
 - `scripts/setup-dev.sql` 只允许维护本地开发数据
 - `scripts/setup-prod.sql` 只允许维护生产必要的幂等基础数据，不允许包含演示数据
-- `scripts/init-db.sql` 已废弃，不再承载任何可执行 DDL
 
 ## 文件命名
 
@@ -55,7 +54,6 @@ make setup-prod
 
 `make migration-verify` 会检查：
 
-- `scripts/init-db.sql` 不包含可执行 DDL
 - `scripts/setup-dev.sql` 不包含 DDL
 - `scripts/setup-prod.sql` 不包含 DDL
 - migration 文件命名是否合法

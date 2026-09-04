@@ -513,7 +513,6 @@ RayFlow 使用 Flyway 管理结构变更：
 - migration 文件位于 `backend/rayflow-server/src/main/resources/db/migration`。
 - 当前初始结构文件为 `V1.0.0__init_schema.sql`。
 - `scripts/setup-dev.sql` 只维护本地开发数据，不承载结构变更。
-- `scripts/init-db.sql` 已废弃，不作为升级依据。
 - 新增结构变更使用 `make migration-new` 创建当前版本的 `__changes.sql` 模板。
 
 常用命令：

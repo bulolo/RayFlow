@@ -25,7 +25,7 @@ RustFS API 按 K8s 可访问的内网 IP 绑定。
 开发环境默认不启动 website，如需官网单独启动：
 
 ```bash
-make dev-up-website
+make run-website
 ```
 
 ## 服务拓扑
