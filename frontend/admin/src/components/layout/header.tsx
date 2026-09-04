@@ -35,6 +35,7 @@ import {
   useMarkNotificationRecordRead,
 } from '@/shared/api';
 import { getPlatformRoleLabel, isPlatformSuperAdmin } from '@/shared/auth/roles';
+import { clearRememberedLoginPassword } from '@/shared/auth/remembered-logins';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTenantStore } from '@/stores/tenant-store';
 import { useUIStore } from '@/stores/ui-store';
@@ -277,6 +278,9 @@ export function Header() {
           newPassword: passwordForm.newPassword,
         },
       });
+      if (user?.username) {
+        clearRememberedLoginPassword(window.localStorage, user.username);
+      }
       toast.success('密码已修改');
       closePasswordModal();
     } catch (error) {

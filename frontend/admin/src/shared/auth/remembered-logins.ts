@@ -55,3 +55,16 @@ export function saveRememberedLogin(
   ].slice(0, MAX_REMEMBERED_LOGINS);
   storage.setItem(REMEMBERED_LOGINS_STORAGE_KEY, JSON.stringify(next));
 }
+
+export function clearRememberedLoginPassword(storage: LoginStorage, username: string) {
+  const normalizedUsername = username.trim();
+  if (!normalizedUsername) return;
+
+  const current = readRememberedLogins(storage);
+  const next = current.map((login) =>
+    login.username === normalizedUsername ? { username: login.username } : login,
+  );
+  if (next.some((login, index) => login.password !== current[index]?.password)) {
+    storage.setItem(REMEMBERED_LOGINS_STORAGE_KEY, JSON.stringify(next));
+  }
+}

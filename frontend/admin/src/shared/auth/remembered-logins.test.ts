@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { readRememberedLogins, saveRememberedLogin } from '@/shared/auth/remembered-logins';
+import {
+  clearRememberedLoginPassword,
+  readRememberedLogins,
+  saveRememberedLogin,
+} from '@/shared/auth/remembered-logins';
 
 function createStorage(initialValue?: string) {
   let value = initialValue ?? null;
@@ -40,5 +44,19 @@ describe('remembered logins', () => {
     }
     expect(readRememberedLogins(storage)).toHaveLength(8);
     expect(readRememberedLogins(storage)[0]).toEqual({ username: 'user-9' });
+  });
+
+  it('clears the changed account password without removing account history', () => {
+    const storage = createStorage(JSON.stringify([
+      { username: 'admin', password: 'old-secret' },
+      { username: 'other', password: 'other-secret' },
+    ]));
+
+    clearRememberedLoginPassword(storage, ' admin ');
+
+    expect(readRememberedLogins(storage)).toEqual([
+      { username: 'admin' },
+      { username: 'other', password: 'other-secret' },
+    ]);
   });
 });
